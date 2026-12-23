@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from sift.kernel.access import ObjectType, Repository, Viewer, bump_stamps_for_object
 from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.filter_parts import guest_shelf
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.audience import NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import About, announce, telling
@@ -178,11 +179,14 @@ SELECT u.id FROM users u
  WHERE u.role <> 'admin'
    AND (u.id = (SELECT c.owner_id FROM collections c WHERE c.id = :collection)
         OR (NOT {{GUEST_SHELF}}
-            AND EXISTS (SELECT 1 FROM viewer_entity_counts e
+            AND EXISTS (SELECT 1 FROM {{KEPT}} e
                          WHERE e.user_id = u.id AND e.kind = 'collection'
                            AND e.object_id = :collection AND e.permitted > 0)))
 """,
     GUEST_SHELF=guest_shelf(":collection"),
+    KEPT=kept_counts(
+        CountsOf.THING, "permitted", reader="u.id", kind="'collection'", object_id=":collection"
+    ),
 )
 
 

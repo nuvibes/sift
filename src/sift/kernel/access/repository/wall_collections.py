@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from sift.kernel.access.filter_parts import foreign_owner
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -98,7 +99,7 @@ whole(collection_id, item_count, size_bytes, duration_ms) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = 'collection'
 )
 -- Three scoped columns, and each of them is the same fact reached by a different route.
@@ -207,6 +208,9 @@ SELECT c.id, CASE WHEN {{LOCKED}} THEN '' ELSE c.name END AS name,
           CASE WHEN {{LOCKED}} THEN NULL ELSE COALESCE(c.name_sort, c.name) END ASC NULLS LAST, c.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'collection'"
+    ),
     LOCKED=locked_tile("collection", "c"),
     SHOWN=shown("collection", "c"),
     OWN_TAG=carries_own_tag("collection_tags", "collection_id", "collection", "c.id"),
@@ -230,9 +234,12 @@ _GUEST_SHELVES_TOTAL = splice(
          SELECT COUNT(*) FROM collections gc
           WHERE gc.owner_id = :viewer AND NOT {{HAS_FILES}} AND {{NOT_HIDDEN}}) END""",
     COUNTED_GC="(:list_empty = 1 OR {{HAS_FILES}}) AND {{NOT_HIDDEN}}",
-    HAS_FILES="EXISTS (SELECT 1 FROM viewer_entity_counts gn"
+    HAS_FILES="EXISTS (SELECT 1 FROM {{KEPT}} gn"
     " WHERE gn.user_id = :viewer AND gn.kind = 'collection' AND gn.object_id = gc.id"
     " AND gn.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE gn.concealed END > 0)",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'collection'", object_id="gc.id"
+    ),
     NOT_HIDDEN="(:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM collection_user_state gh"
     " WHERE gh.user_id = :viewer AND gh.collection_id = gc.id AND gh.hidden = 1))",
 )

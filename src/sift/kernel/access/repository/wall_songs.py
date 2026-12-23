@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -94,7 +95,7 @@ whole(song_id, item_count, size_bytes, duration_ms) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = 'song'
 )
 -- The same three scoped columns a Photo Set's wall carries, for the same reasons: `item_count` is
@@ -226,6 +227,7 @@ SELECT sg.id, CASE WHEN {{LOCKED}} THEN '' ELSE sg.name END AS name,
           CASE WHEN {{LOCKED}} THEN NULL ELSE COALESCE(sg.name_sort, sg.name) END ASC NULLS LAST, sg.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'song'"),
     LOCKED=locked_tile("song", "sg"),
     SHOWN=shown("song", "sg"),
 )

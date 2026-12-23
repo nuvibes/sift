@@ -12,6 +12,7 @@ import re
 
 from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
 from sift.kernel.access.filter_parts import foreign_shelf
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.loop_reach import loop_id_shown
 from sift.kernel.access.repository.wall_collections import _COLLECTIONS, _COLLECTIONS_STORED
 from sift.kernel.access.repository.wall_collections import (
@@ -275,12 +276,13 @@ SELECT p.id
  WHERE (:reveal_named = 1
         OR NOT EXISTS (SELECT 1 FROM person_user_state hp
                         WHERE hp.person_id = p.id AND hp.user_id = :viewer AND hp.hidden = 1))
-   AND (:is_admin = 1 OR EXISTS (SELECT 1 FROM viewer_entity_counts e
+   AND (:is_admin = 1 OR EXISTS (SELECT 1 FROM {{KEPT}} e
          WHERE e.user_id = :viewer AND e.kind = 'person' AND e.object_id = p.id
            AND e.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE e.concealed END > 0))
  ORDER BY COALESCE(p.name_sort, p.name) ASC, p.id ASC
  LIMIT :limit
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'person'", object_id="p.id"),
     SHOWN=shown("person", "p"),
     USERNAME_SHOWN=_A_USERNAME_SHOWS_ITS_PERSON.format(u="un"),
 )
@@ -325,15 +327,33 @@ CARD_TAB_OF_KIND: dict[str, str] = {
 #: the same vault test the cell reads. A pair is stored once in one order, so both are probed; each
 #: is a primary-key or B-index point read and one of the two finds nothing. `{partner_kind}` and
 #: `{partner}` are filled with a quoted kind and a column of the statement, nothing else.
-_ALIVE_PAIR = (
-    "(EXISTS (SELECT 1 FROM viewer_pair_counts ap"
+_ALIVE_PAIR = splice(
+    "(EXISTS (SELECT 1 FROM {{CARD_FIRST}} ap"
     " WHERE ap.user_id = :viewer AND ap.kind_a = :kind AND ap.id_a = s.id"
     " AND ap.kind_b = {partner_kind} AND ap.id_b = {partner}"
     " AND CASE WHEN :reveal = 1 THEN ap.permitted ELSE ap.permitted - ap.concealed END > 0)"
-    " OR EXISTS (SELECT 1 FROM viewer_pair_counts ap"
+    " OR EXISTS (SELECT 1 FROM {{CARD_SECOND}} ap"
     " WHERE ap.user_id = :viewer AND ap.kind_a = {partner_kind} AND ap.id_a = {partner}"
     " AND ap.kind_b = :kind AND ap.id_b = s.id"
-    " AND CASE WHEN :reveal = 1 THEN ap.permitted ELSE ap.permitted - ap.concealed END > 0))"
+    " AND CASE WHEN :reveal = 1 THEN ap.permitted ELSE ap.permitted - ap.concealed END > 0))",
+    CARD_FIRST=kept_counts(
+        CountsOf.PAIR,
+        *FILES,
+        reader=":viewer",
+        kind_a=":kind",
+        id_a="s.id",
+        kind_b="{partner_kind}",
+        id_b="{partner}",
+    ),
+    CARD_SECOND=kept_counts(
+        CountsOf.PAIR,
+        *FILES,
+        reader=":viewer",
+        kind_a="{partner_kind}",
+        id_a="{partner}",
+        kind_b=":kind",
+        id_b="s.id",
+    ),
 )
 
 #: How many of each kind of thing every card on one page of a wall reaches, read off the stored
@@ -393,26 +413,26 @@ sides(id, side) AS (
 reached(id, kind, partner) AS (
   SELECT s.id, p.kind_b, p.id_b
     FROM sides s
-    CROSS JOIN viewer_pair_counts p
+    CROSS JOIN {{USERNAME_FIRST}} p
       ON p.user_id = :viewer AND p.kind_a = 'username' AND p.id_a = s.side
    WHERE CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
   UNION ALL
   SELECT s.id, p.kind_a, p.id_a
     FROM sides s
-    CROSS JOIN viewer_pair_counts p
+    CROSS JOIN {{USERNAME_SECOND}} p
       ON p.user_id = :viewer AND p.kind_b = 'username' AND p.id_b = s.side
    WHERE CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
   UNION ALL
   SELECT s.id, 'username', p.id_b
     FROM page s
-    CROSS JOIN viewer_pair_counts p
+    CROSS JOIN {{CARD_THEN_USERNAME}} p
       ON p.user_id = :viewer AND p.kind_a = :kind AND p.id_a = s.id AND p.kind_b = 'username'
    WHERE :kind != 'site'
      AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
   UNION ALL
   SELECT s.id, 'username', p.id_a
     FROM page s
-    CROSS JOIN viewer_pair_counts p
+    CROSS JOIN {{USERNAME_THEN_CARD}} p
       ON p.user_id = :viewer AND p.kind_b = :kind AND p.id_b = s.id AND p.kind_a = 'username'
    WHERE :kind != 'site'
      AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
@@ -515,7 +535,7 @@ stored(id, kind, n) AS (
                                 WHERE h.user_id = :viewer AND h.hidden = 1 AND {{ALIVE_SONG}})
              ELSE 0 END) END
     FROM page s
-    CROSS JOIN viewer_partner_counts x
+    CROSS JOIN {{PARTNERS}} x
       ON x.user_id = :viewer AND x.kind = :kind AND x.object_id = s.id
    WHERE :kind != 'site' AND x.partner_kind NOT IN ('username', 'site')
   UNION ALL
@@ -527,7 +547,7 @@ stored(id, kind, n) AS (
   SELECT s.id, 'loop', COUNT(*)
     FROM page s
     CROSS JOIN loop_tags lt ON lt.tag_id = s.id
-    JOIN viewer_entity_counts ec
+    JOIN {{KEPT_LOOPS}} ec
       ON ec.user_id = :viewer AND ec.kind = 'loop' AND ec.object_id = lt.loop_id
    WHERE :kind = 'tag'
      AND CASE WHEN :reveal = 1 THEN ec.permitted ELSE ec.permitted - ec.concealed END > 0
@@ -564,7 +584,7 @@ stored(id, kind, n) AS (
 taken(id, kind, n) AS (
   SELECT s.id, 'loop', -COUNT(*)
     FROM page s
-    CROSS JOIN viewer_pair_counts p
+    CROSS JOIN {{CARD_THEN_LOOP}} p
       ON p.user_id = :viewer AND p.kind_a = :kind AND p.id_a = s.id AND p.kind_b = 'loop'
    WHERE :is_admin = 0 AND :kind != 'site'
      AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
@@ -576,7 +596,7 @@ taken(id, kind, n) AS (
   -- one order, so both are walked; one finds nothing. One this viewer hid is already off above.
   SELECT s.id, 'collection', -COUNT(*)
     FROM page s
-    CROSS JOIN viewer_pair_counts p
+    CROSS JOIN {{CARD_THEN_COLLECTION}} p
       ON p.user_id = :viewer AND p.kind_a = :kind AND p.id_a = s.id AND p.kind_b = 'collection'
    WHERE :kind != 'site'
      AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
@@ -588,7 +608,7 @@ taken(id, kind, n) AS (
   UNION ALL
   SELECT s.id, 'collection', -COUNT(*)
     FROM page s
-    CROSS JOIN viewer_pair_counts p
+    CROSS JOIN {{COLLECTION_THEN_CARD}} p
       ON p.user_id = :viewer AND p.kind_b = :kind AND p.id_b = s.id AND p.kind_a = 'collection'
    WHERE :kind != 'site'
      AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
@@ -612,7 +632,7 @@ within(id, kind, n) AS (
    WHERE :kind = 'site'
      AND (:reveal_named = 1 OR NOT {{SITE_CONCEALED_CHILD}})
      AND (:is_admin = 1 OR EXISTS (
-           SELECT 1 FROM viewer_entity_counts ec
+           SELECT 1 FROM {{KEPT_CHILD}} ec
             WHERE ec.user_id = :viewer AND ec.kind = 'site' AND ec.object_id = ch.id
               AND ec.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE ec.concealed END > 0))
    GROUP BY s.id
@@ -622,6 +642,28 @@ SELECT id, kind, SUM(n) AS n
         UNION ALL SELECT id, kind, n FROM within UNION ALL SELECT id, kind, n FROM taken)
  GROUP BY id, kind
 """,
+    USERNAME_FIRST=kept_counts(CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'username'"),
+    USERNAME_SECOND=kept_counts(CountsOf.PAIR, *FILES, reader=":viewer", kind_b="'username'"),
+    CARD_THEN_USERNAME=kept_counts(
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'username'"
+    ),
+    USERNAME_THEN_CARD=kept_counts(
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'username'", kind_b=":kind"
+    ),
+    CARD_THEN_LOOP=kept_counts(
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'loop'"
+    ),
+    CARD_THEN_COLLECTION=kept_counts(
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'collection'"
+    ),
+    COLLECTION_THEN_CARD=kept_counts(
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'collection'", kind_b=":kind"
+    ),
+    PARTNERS=kept_counts(CountsOf.PARTNERS, "permitted", "shown", reader=":viewer", kind=":kind"),
+    KEPT_LOOPS=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'loop'"),
+    KEPT_CHILD=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'site'", object_id="ch.id"
+    ),
     SITE_REACH=SITE_REACH,
     A_USERNAME_SHOWS_ITS_PERSON=_A_USERNAME_SHOWS_ITS_PERSON.format(u="ac"),
     SITE_CONCEALED_PARTNER=SITE_CONCEALED.format(site="r.partner"),

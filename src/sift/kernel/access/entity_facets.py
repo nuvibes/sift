@@ -21,6 +21,7 @@ from sift.kernel.access.filter_parts import (
     ConstraintError,
     guest_shelf,
 )
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.sites import SITE_CONCEALED
 from sift.kernel.access.viewer import Viewer, reveals_existence
 from sift.kernel.content.library import MAX_NAME_LENGTH
@@ -97,6 +98,9 @@ def _presence(condition: str) -> EntityFacet:
     return EntityFacet(value=value, narrow=value + " IN (SELECT value FROM json_each({}))")  # noqa: S608
 
 
+_KEPT_TAGS = kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'tag'")
+
+
 def tag_seen(tag: str, held: str) -> str:
     """Whether this viewer is shown the tag whose id is `tag`, as the Tags wall lists it: an admin
     every tag, anybody else one on a file they may see; and none they put in Hidden while it is
@@ -104,7 +108,7 @@ def tag_seen(tag: str, held: str) -> str:
     `:reveal_named` (`tag_seen_binds`)."""
     return (
         f"((:is_admin = 1 OR {tag} IN (SELECT {held}c.object_id"  # noqa: S608
-        f" FROM viewer_entity_counts {held}c WHERE {held}c.user_id = :viewer"
+        f" FROM {_KEPT_TAGS} {held}c WHERE {held}c.user_id = :viewer"
         f" AND {held}c.kind = 'tag'"
         f" AND {held}c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE {held}c.concealed END > 0))"
         f" AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM tag_user_state {held}"
@@ -153,13 +157,18 @@ def _own_tags(table: str, key: str, alias: str) -> EntityFacet:
     )
 
 
+_KEPT_USERNAMES = kept_counts(
+    CountsOf.THING, *FILES, reader=":viewer", kind="'username'", object_id="fxu.id"
+)
+
+
 def _usernames(column: str, alias: str) -> EntityFacet:
     """Whether the thing has a username this viewer is shown: one on a file they may see, under a
     Site the vault is not holding back. Binds what `tag_seen` binds."""
     return _presence(
         f"EXISTS (SELECT 1 FROM usernames fxu WHERE fxu.{column} = {alias}.id"  # noqa: S608
-        " AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fxu.site_id") + ")"
-        " AND (:is_admin = 1 OR EXISTS (SELECT 1 FROM viewer_entity_counts fxue"
+        " AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fxu.site_id") + ")"  # noqa: S608
+        f" AND (:is_admin = 1 OR EXISTS (SELECT 1 FROM {_KEPT_USERNAMES} fxue"
         " WHERE fxue.user_id = :viewer AND fxue.kind = 'username' AND fxue.object_id = fxu.id"
         " AND fxue.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE fxue.concealed END > 0)))"
     )

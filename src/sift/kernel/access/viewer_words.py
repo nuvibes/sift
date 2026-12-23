@@ -11,6 +11,7 @@ every start after the verdict's own check.
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import table_exists
@@ -221,13 +222,14 @@ _LEND_SLOTS = splice(
 #: How many rows a slot holds, and how many it is owed: off the kept counts while every file is
 #: indexed, else counted.
 _HELD = "SELECT COUNT(*) FROM <<T>>_docsize"
-_OWED = (
+_OWED = splice(
     "SELECT CASE WHEN (SELECT n FROM search_unindexed WHERE id = 1) = 0 THEN"
     " (SELECT COALESCE(SUM(t.permitted), 0) FROM viewer_word_slots s"
-    " JOIN viewer_stats t ON t.user_id = s.user_id WHERE s.slot = <<N>>)"
+    " JOIN {{KEPT}} t ON t.user_id = s.user_id WHERE s.slot = <<N>>)"
     " ELSE (SELECT COUNT(*) FROM viewer_word_slots s"
     " CROSS JOIN viewer_assets v ON v.user_id = s.user_id"
-    " CROSS JOIN assets_fts_rows r ON r.asset_id = v.asset_id WHERE s.slot = <<N>>) END"
+    " CROSS JOIN assets_fts_rows r ON r.asset_id = v.asset_id WHERE s.slot = <<N>>) END",
+    KEPT=kept_counts(CountsOf.LIBRARY, "permitted", reader=None),
 )
 _ROW = "rowid, asset_id, " + _LISTED
 _EXPECTED = (
@@ -257,7 +259,9 @@ def _stands_on() -> str:
         "SELECT s.permitted, s.concealed,"  # noqa: S608
         " CASE (SELECT w.slot FROM viewer_word_slots w WHERE w.user_id = s.user_id) "
         + held
-        + " END AS written FROM viewer_stats s WHERE s.user_id = ?"
+        + " END AS written FROM "
+        + kept_counts(CountsOf.LIBRARY, *FILES, reader=None)
+        + " s WHERE s.user_id = ?"
     )
 
 

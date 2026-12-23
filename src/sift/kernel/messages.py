@@ -16,11 +16,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, announce
 from sift.kernel.db import Connection, Database, Row, register_schema_initializer
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 
 log = get_logger(__name__)
 
@@ -182,7 +184,8 @@ async def take_back_on(connection: Connection, user_id: str, about: Thing) -> bo
 
 #: A User's own messages whose thing they may be shown now, newest first, with the total and the
 #: unread count over the same rows. `:open` is the reader's Hidden opened in this session.
-_SHOWN = """
+_SHOWN = splice(
+    """
 SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
        COUNT(*) OVER () AS total, SUM(m.read_at IS NULL) OVER () AS unread
   FROM messages m
@@ -200,25 +203,30 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
        JOIN users g ON g.id = r.user_id AND g.disabled = 0
        WHERE r.id = m.about_id AND (r.user_id = :viewer OR (:is_admin = 1
          AND r.state = 'waiting' AND r.expires_at > CAST(strftime('%s', 'now') AS INTEGER))))
-     ELSE EXISTS (SELECT 1 FROM viewer_entity_counts ve
+     ELSE EXISTS (SELECT 1 FROM {{KEPT}} ve
        WHERE ve.user_id = :viewer AND ve.kind = m.about_kind AND ve.object_id = m.about_id
          AND ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0)
    END)
  ORDER BY m.at DESC, m.id DESC
  LIMIT :limit OFFSET :offset
-"""
+""",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="m.about_kind", object_id="m.about_id"
+    ),
+)
 
 
 #: The folder each library folder is, only where the reader may be shown it now: `_SHOWN`'s own
 #: rule for a folder. The top one alone has an empty path.
-_LIBRARY_FOLDERS = (
+_LIBRARY_FOLDERS = splice(
     "SELECT f.root_id, f.id FROM json_each(:roots) w"
     # Scoped to this reader by their own counts, two lines down.
     " JOIN folders f"  # nosemgrep: sift-no-asset-sql-outside-kernel
     " ON f.root_id = w.value AND f.rel_path = ''"
-    " JOIN viewer_entity_counts ve"
+    " JOIN {{KEPT}} ve"
     " ON ve.user_id = :viewer AND ve.kind = 'folder' AND ve.object_id = f.id"
-    " WHERE ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0"
+    " WHERE ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'folder'"),
 )
 
 _SIGN_INS = (

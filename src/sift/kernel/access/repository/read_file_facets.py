@@ -19,6 +19,7 @@ from sift.kernel.access.constraints import (
     Where,
     shown_link,
 )
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import (
     BY_THING_COLUMNS,
     BY_THING_PRESENCE,
@@ -92,9 +93,10 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 #: Which partition each facet column counts, by the kind its counts are kept under.
 _PARTITION_COLUMNS = {"media": "media"}
 
+_KEPT_THINGS = kept_counts(CountsOf.THING, "permitted", reader=None)
 #: Whether any file shown to a viewer carries a dimension, off the counts kept of each thing.
 _CARRIES_ANY: dict[str, str] = {
-    dimension: "SELECT 1 FROM viewer_entity_counts WHERE user_id = ?"  # noqa: S608
+    dimension: f"SELECT 1 FROM {_KEPT_THINGS} WHERE user_id = ?"  # noqa: S608
     f" AND kind = '{'username' if kind == 'site' else kind}' AND permitted > 0 LIMIT 1"
     for dimension, (_link, kind) in PRESENCE_LINKS.items()
 }

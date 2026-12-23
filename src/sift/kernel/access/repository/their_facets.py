@@ -14,6 +14,7 @@ from sift.kernel.access.filter_parts import (
     THEIR_KEPT_LOCAL_HERE,
     from_theirs,
 )
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import _UNDER, FACETS
 from sift.kernel.access.sites import NETWORK_OF, SITE_REACH, concealed_from_above
 
@@ -123,6 +124,10 @@ _UNDER_ASKED: dict[str, str] = {
 }
 
 
+#: The counts every stored column reads from.
+_KEPT = kept_counts(CountsOf.THING, *FILES, reader=":viewer")
+
+
 def _shared_from_theirs(statement: str) -> str:
     """The count of a name two rows share, read once from the viewer's own files."""
     turned, found = _MEMBERS_FIRST.subn(_THEIR_FILES_ONCE, statement)
@@ -142,8 +147,8 @@ def counts_first(statement: str) -> str:
     thing each names, never from every thing the library holds to a count (`THEIR_FILES` says
     why the one-row list leads)."""
     led = statement.replace(
-        "FROM viewer_entity_counts c\n",
-        "FROM json_each('[0]') lead CROSS JOIN viewer_entity_counts c\n",
+        f"FROM {_KEPT} c\n",
+        f"FROM json_each('[0]') lead CROSS JOIN {_KEPT} c\n",
     )
     if _SHARED_NAMES in led:
         led = _shared_from_theirs(led)

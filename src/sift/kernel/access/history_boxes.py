@@ -16,6 +16,7 @@ from sift.kernel.access import sentences as say
 from sift.kernel.access.filing_address import BOX_SOURCE, Filing
 from sift.kernel.access.history_line import Actor, Detail, Event, Link
 from sift.kernel.access.history_unshown import shown_of
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.access.sentences import A_THING, SIFT, FilledField, Line, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause, point_read
@@ -149,10 +150,11 @@ SELECT s.subject_id AS id, COALESCE(u.name, s.name) AS name, u.person_id AS pers
 _SITE_NAMED = "SELECT id, name FROM sites WHERE name = ? COLLATE NOCASE"
 #: The same among the Sites this viewer may be shown, walked from theirs: the name is tied to
 #: the row, so no index finds one they may not be shown first.
-_SHOWN_SITE_NAMED = (
-    "SELECT s.id, s.name FROM viewer_entity_counts nm CROSS JOIN sites s ON s.id = nm.object_id"
+_SHOWN_SITE_NAMED = splice(
+    "SELECT s.id, s.name FROM {{KEPT}} nm CROSS JOIN sites s ON s.id = nm.object_id"
     " WHERE nm.user_id = ? AND nm.kind = 'site' AND nm.permitted > 0"
-    " AND CASE WHEN s.id = nm.object_id THEN s.name = ? COLLATE NOCASE END"
+    " AND CASE WHEN s.id = nm.object_id THEN s.name = ? COLLATE NOCASE END",
+    KEPT=kept_counts(CountsOf.THING, "permitted", reader=None, kind="'site'"),
 )
 
 

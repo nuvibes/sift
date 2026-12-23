@@ -9,6 +9,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, in_clause, point_read
 from sift.kernel.ledger import Actor, record_event
@@ -141,9 +142,9 @@ _BOX_QUESTIONS_IN = splice(_BOX_QUESTIONS, MORE="  AND ap.asset_id IN (?*) ")
 
 
 #: One user's face counts, by person and how each face was named. See `Store.face_bands`.
-_FACE_BANDS = (
-    "SELECT object_id, permitted, concealed FROM viewer_entity_counts"
-    " WHERE user_id = ? AND kind = ?"
+_FACE_BANDS = splice(
+    "SELECT object_id, permitted, concealed FROM {{KEPT}} WHERE user_id = ? AND kind = ?",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=None),
 )
 
 

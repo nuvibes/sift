@@ -12,6 +12,7 @@ import json
 from dataclasses import dataclass, replace
 
 from sift.kernel.access.group_things import held_from
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.viewer import Effect, ObjectType, Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -20,11 +21,14 @@ from sift.kernel.sql_splice import splice
 #: The most things one page of a kind lists: the ceiling every paged route shares.
 MOST_PER_PAGE = MAX_PAGE_SIZE
 
-_USER = """
+_USER = splice(
+    """
 SELECT u.id, u.username, u.role,
        COALESCE(s.permitted, 0) AS permitted, COALESCE(s.concealed, 0) AS concealed
-  FROM users u LEFT JOIN viewer_stats s ON s.user_id = u.id
- WHERE u.id = ?"""
+  FROM users u LEFT JOIN {{KEPT}} s ON s.user_id = u.id
+ WHERE u.id = ?""",
+    KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader=None),
+)
 
 _BY_KIND = """
 SELECT object_type, effect, COUNT(*) AS n FROM acl_grants
@@ -68,9 +72,10 @@ SELECT g.object_id AS id, g.created_at, {{NAME}} AS name, {{WITHIN}} AS within,
  ORDER BY g.id DESC
  LIMIT :limit OFFSET :offset"""
 
-_COUNTED = (
-    "\n  LEFT JOIN viewer_entity_counts c ON c.user_id = g.subject_user_id"
-    " AND c.kind = g.object_type AND c.object_id = g.object_id"
+_COUNTED = splice(
+    "\n  LEFT JOIN {{KEPT}} c ON c.user_id = g.subject_user_id"
+    " AND c.kind = g.object_type AND c.object_id = g.object_id",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":user", kind=":kind"),
 )
 
 
@@ -130,11 +135,12 @@ _ROOT_PAGE = splice(
     RESTRICTED=_RESTRICTED_EVERYWHERE
     + " OR "
     + splice(_RESTRICTED_NEAR_FOLDER, ROOT="g.object_id", AT="f.id"),
-    JOINS=(
+    JOINS=splice(
         "\n  LEFT JOIN library_roots t ON t.id = g.object_id"
         "\n  LEFT JOIN folders f ON f.root_id = g.object_id AND f.rel_path = ''"
-        "\n  LEFT JOIN viewer_entity_counts c ON c.user_id = g.subject_user_id"
-        " AND c.kind = 'folder' AND c.object_id = f.id"
+        "\n  LEFT JOIN {{KEPT}} c ON c.user_id = g.subject_user_id"
+        " AND c.kind = 'folder' AND c.object_id = f.id",
+        KEPT=kept_counts(CountsOf.THING, *FILES, reader=":user", kind="'folder'"),
     ),
     STATE="root_user_state",
     STATE_KEY="root_id",

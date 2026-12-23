@@ -15,6 +15,7 @@ from functools import partial
 import numpy as np
 import numpy.typing as npt
 
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
@@ -167,9 +168,10 @@ _SEEN_AMONG = splice(
 )
 # How many files the viewer may see, from the count kept for them, so the copies' first ask is
 # wide enough to fill the page from the viewer's files alone.
-_SHOWN = (
+_SHOWN = splice(
     "SELECT s.permitted - CASE WHEN :open = 1 THEN 0 ELSE s.concealed END AS shown"
-    " FROM viewer_stats s WHERE s.user_id = :viewer"
+    " FROM {{KEPT}} s WHERE s.user_id = :viewer",
+    KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader=":viewer"),
 )
 _NEAREST_FILES = (
     "WITH near AS (SELECT rowid, distance FROM semantic_files"

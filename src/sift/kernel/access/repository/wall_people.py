@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -53,12 +54,18 @@ from sift.kernel.sql_splice import splice
 _A_USERNAME_SHOWS_ITS_PERSON = splice(
     "((:reveal_named = 1 OR NOT {{SITE_CONCEALED}})"
     " AND (:is_admin = 1 OR ("
-    "EXISTS (SELECT 1 FROM viewer_entity_counts ue"
+    "EXISTS (SELECT 1 FROM {{KEPT_USERNAME}} ue"
     " WHERE ue.user_id = :viewer AND ue.kind = 'username' AND ue.object_id = {u}.id"
     " AND ue.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE ue.concealed END > 0)"
-    " AND EXISTS (SELECT 1 FROM viewer_entity_counts pe"
+    " AND EXISTS (SELECT 1 FROM {{KEPT_PERSON}} pe"
     " WHERE pe.user_id = :viewer AND pe.kind = 'person' AND pe.object_id = {u}.person_id"
     " AND pe.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE pe.concealed END > 0))))",
+    KEPT_USERNAME=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'username'", object_id="{u}.id"
+    ),
+    KEPT_PERSON=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'person'", object_id="{u}.person_id"
+    ),
     SITE_CONCEALED=SITE_CONCEALED.format(site="{u}.site_id"),
 )
 
@@ -138,7 +145,7 @@ whole(person_id, asset_count, size_bytes, duration_ms) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = 'person'
 )
 -- `:reveal_named` is a separate flag from `:reveal`, and the difference is the whole point of it.
@@ -358,6 +365,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
           COALESCE(c.asset_count, 0) DESC, CASE WHEN {{LOCKED}} THEN NULL ELSE COALESCE(p.name_sort, p.name) END ASC NULLS LAST, p.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'person'"),
     SITE_REACH=SITE_REACH,
     A_USERNAME_SHOWS_ITS_PERSON=_A_USERNAME_SHOWS_ITS_PERSON.format(u="un"),
     USERNAME_SHOWN_AC=_A_USERNAME_SHOWS_ITS_PERSON.format(u="ac"),

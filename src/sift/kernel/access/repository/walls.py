@@ -8,8 +8,10 @@ import re
 from dataclasses import dataclass
 
 from sift.kernel.access.constraints import PREDICATES, AllOf, AssetFilter, Where
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.db import PointRead, point_read
+from sift.kernel.sql_splice import splice
 
 #: What a wall of things may be ordered by, bound as a value, in the file grid's own words; the id
 #: is a ULID minted in time order; `largest` counts files, `largest_total` bytes, `longest_total` time.
@@ -166,11 +168,14 @@ def covers_by_ids(statement: str, name: str) -> str:
 #: may see is held back (`viewer_entity_counts`), the vault is shut and placeholders are on. It
 #: stays, since every card counts it, with its name and identifying columns withheld. `:by_id`
 #: keeps the name on a read by id. Probed only with the vault shut: an AND stops at a false term.
-_LOCKED_TILE = (
+_LOCKED_TILE = splice(
     "(:by_id = 0 AND :reveal = 1 AND :reveal_named = 0"
-    " AND EXISTS (SELECT 1 FROM viewer_entity_counts lk"
+    " AND EXISTS (SELECT 1 FROM {{KEPT}} lk"
     " WHERE lk.user_id = :viewer AND lk.kind = '{kind}' AND lk.object_id = {row}.id"
-    " AND lk.permitted > 0 AND lk.concealed = lk.permitted))"
+    " AND lk.permitted > 0 AND lk.concealed = lk.permitted))",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'{kind}'", object_id="{row}.id"
+    ),
 )
 
 
@@ -181,9 +186,10 @@ def locked_tile(kind: str, row: str) -> str:
 
 #: Anybody but an admin is matched only on what they may be shown, so hidden names cost nothing:
 #: the walls test it inside a CASE, so no planner tries the name first.
-_SHOWN = (
-    "(:is_admin = 1 OR {row}.id IN (SELECT nm.object_id FROM viewer_entity_counts nm"
-    " WHERE nm.user_id = :viewer AND nm.kind = '{kind}' AND nm.permitted > 0))"
+_SHOWN = splice(
+    "(:is_admin = 1 OR {row}.id IN (SELECT nm.object_id FROM {{KEPT}} nm"
+    " WHERE nm.user_id = :viewer AND nm.kind = '{kind}' AND nm.permitted > 0))",
+    KEPT=kept_counts(CountsOf.THING, "permitted", reader=":viewer", kind="'{kind}'"),
 )
 
 
@@ -194,10 +200,11 @@ def shown(kind: str, row: str) -> str:
 
 #: Whether a row carrying a tag itself is one of the tag's rows: the plain wall's rule for it (an
 #: admin sees every row, anybody else one with a file they may see), so a tag names no other row.
-_TAG_SHOWS = (
-    "(:is_admin = 1 OR EXISTS (SELECT 1 FROM viewer_entity_counts te"
+_TAG_SHOWS = splice(
+    "(:is_admin = 1 OR EXISTS (SELECT 1 FROM {{KEPT}} te"
     " WHERE te.user_id = :viewer AND te.kind = '{kind}' AND te.object_id = {row}"
-    " AND te.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE te.concealed END > 0))"
+    " AND te.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE te.concealed END > 0))",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'{kind}'", object_id="{row}"),
 )
 
 
@@ -254,17 +261,20 @@ _NOTHING = "1"
 
 #: An unfiltered wall's counts, off `viewer_entity_counts`. A filtered wall counts live, since no
 #: stored number knows a filter on files; unfiltered the two agree.
-_STORED_COUNTS = """counted({key}, {col}, {size}, {length}) AS (
+_STORED_COUNTS = splice(
+    """counted({key}, {col}, {size}, {length}) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = '{kind}'
 ),
 whole({key}, {col}, {size}, {length}) AS (
   SELECT {key}, {col}, {size}, {length} FROM counted
 )
-"""
+""",
+    KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'{kind}'"),
+)
 
 _COUNT_BLOCK = re.compile(
     r"^counted\((\w+), (\w+), (\w+), (\w+)\) AS \(\n.*?^\),\n(?:^--[^\n]*\n)*^whole\(\1, \2, \3, \4\) AS \(\n.*?^\)\n",
@@ -358,17 +368,21 @@ def _narrowed(where: str) -> bool:
 #: A plain wall's total off the stored totals rather than a window over every row: the whole table
 #: on an admin's plain wall, else the things with a file this viewer may see, less the ones this
 #: viewer hid where those are kept off. `{hidden}` selects the hidden ids, `{state}` holds the flag.
-_STORED_TOTAL = """(CASE WHEN :list_empty = 1 THEN (SELECT COUNT(*) FROM {table})
+_STORED_TOTAL = splice(
+    """(CASE WHEN :list_empty = 1 THEN (SELECT COUNT(*) FROM {table})
        ELSE COALESCE((SELECT CASE WHEN :reveal = 1 THEN wt.permitted ELSE wt.shown END
-                        FROM viewer_wall_totals wt
+                        FROM {{TOTAL}} wt
                        WHERE wt.user_id = :viewer AND wt.kind = '{kind}'), 0) END
      - CASE WHEN :reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM {state} hx
                                                    WHERE hx.user_id = :viewer AND hx.hidden = 1)
        THEN 0 ELSE (SELECT COUNT(*) FROM ({hidden}) hx JOIN {table} he ON he.id = hx.id
-                     WHERE :list_empty = 1 OR EXISTS (SELECT 1 FROM viewer_entity_counts hn
+                     WHERE :list_empty = 1 OR EXISTS (SELECT 1 FROM {{KEPT}} hn
                        WHERE hn.user_id = :viewer AND hn.kind = '{kind}' AND hn.object_id = hx.id
                          AND hn.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE hn.concealed END > 0))
-       END)"""
+       END)""",
+    TOTAL=kept_counts(CountsOf.WALL, "permitted", "shown", reader=":viewer", kind="'{kind}'"),
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'{kind}'", object_id="hx.id"),
+)
 
 _WINDOW_TOTAL = "COUNT(*) OVER ()"
 

@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from sift.kernel.access.constraints import NO_FILTER, PRESENCE_LINKS, AssetFilter, Where
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import PHOTO_SETS_BY_NAME
 from sift.kernel.access.repository.facet_column import (
     _EVERY_VALUE,
@@ -31,6 +32,7 @@ from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_by_media import LINK_PLACE_WHOLE_NOW, SET_NAME_WHOLE_NOW
 from sift.kernel.access.visibility_by_thing import ANY_THING
+from sift.kernel.sql_splice import splice
 
 #: Whether a viewer hides any one thing of a dimension: behind placeholders a Has row leaves out a
 #: file whose every name of it is hidden, so with none hidden it is the stored count.
@@ -40,9 +42,9 @@ _HIDES_ONE: dict[str, str] = {
 }
 
 #: Whether any file shown to a viewer carries a dimension at all (`has_<dimension>`).
-_ANY_CARRIES = (
-    "SELECT 1 FROM viewer_entity_counts"
-    " WHERE user_id = ? AND kind = ? AND object_id = 'any' AND permitted > 0"
+_ANY_CARRIES = splice(
+    "SELECT 1 FROM {{KEPT}} WHERE user_id = ? AND kind = ? AND object_id = 'any' AND permitted > 0",
+    KEPT=kept_counts(CountsOf.THING, "permitted", reader=None, object_id="'any'"),
 )
 
 

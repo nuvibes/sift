@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -105,7 +106,7 @@ whole(photo_set_id, item_count, size_bytes, duration_ms) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = 'photo_set'
 )
 -- Three scoped columns, and each of them is the same fact reached by a different route.
@@ -234,6 +235,9 @@ SELECT ps.id, CASE WHEN {{LOCKED}} THEN '' ELSE ps.name END AS name,
           CASE WHEN {{LOCKED}} THEN NULL ELSE COALESCE(ps.name_sort, ps.name) END ASC NULLS LAST, ps.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'photo_set'"
+    ),
     LOCKED=locked_tile("photo_set", "ps"),
     SHOWN=shown("photo_set", "ps"),
     OWN_TAG=carries_own_tag("photo_set_tags", "photo_set_id", "photo_set", "ps.id"),

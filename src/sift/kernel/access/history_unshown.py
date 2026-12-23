@@ -10,18 +10,21 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_line import Event, Link, without_paths
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.access.sentences import A_THING, KIND_BEFORE, Line, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, in_clause
+from sift.kernel.sql_splice import splice
 from sift.kernel.where import folder_said
 
 if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_events import LedgerEvent, Thing
     from sift.kernel.access.repository import Repository
 
-_SHOWN_OF = (
-    "SELECT object_id FROM viewer_entity_counts"
-    " WHERE user_id = ? AND kind = ? AND permitted > 0 AND object_id IN (?*)"
+_SHOWN_OF = splice(
+    "SELECT object_id FROM {{KEPT}}"
+    " WHERE user_id = ? AND kind = ? AND permitted > 0 AND object_id IN (?*)",
+    KEPT=kept_counts(CountsOf.THING, "permitted", reader=None),
 )
 
 

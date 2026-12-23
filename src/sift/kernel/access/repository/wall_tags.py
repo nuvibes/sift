@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -98,7 +99,7 @@ whole(tag_id, asset_count, size_bytes, duration_ms) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = 'tag'
 )
 -- An admin gets every tag, including ones nothing carries yet, because the editor has to be able
@@ -261,6 +262,7 @@ SELECT t.id, CASE WHEN {{LOCKED}} THEN '' ELSE t.name END AS name,
           COALESCE(c.asset_count, 0) DESC, CASE WHEN {{LOCKED}} THEN NULL ELSE COALESCE(t.name_sort, t.name) END ASC NULLS LAST, t.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'tag'"),
     LOCKED=locked_tile("tag", "t"),
     SHOWN=shown("tag", "t"),
     PARENT_SHOWN=shown("tag", "pt"),

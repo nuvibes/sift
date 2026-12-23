@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from sift.kernel.access.held_places import ANY_HELD, PATH_QUEUES, UNPLACED_HELD
 from sift.kernel.access.history_events import NOTHING_HIDDEN
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
@@ -46,7 +47,7 @@ hidden_named AS MATERIALIZED (
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
   UNION SELECT 'song', song_id FROM song_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT kind, object_id FROM viewer_entity_counts
+  UNION SELECT kind, object_id FROM {{KEPT}}
    WHERE :reveal = 0 AND user_id = :viewer
      AND kind IN ('person', 'tag', 'collection', 'site', 'photo_set', 'song')
      AND permitted <= concealed
@@ -97,6 +98,7 @@ held_back AS MATERIALIZED (
     ANY_HELD=ANY_HELD,
     PATH_QUEUES=PATH_QUEUES,
     UNPLACED_HELD=UNPLACED_HELD,
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer"),
 )
 
 _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"

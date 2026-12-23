@@ -12,6 +12,7 @@ from sift.kernel.access.filter_parts import foreign_shelf
 from sift.kernel.access.held_places import FOLDER_HELD, UNPLACED_HELD
 from sift.kernel.access.history_names import names_now as names_now
 from sift.kernel.access.history_names import objects_named
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.sql_splice import splice
@@ -106,37 +107,37 @@ NOTHING_HIDDEN = splice(
             AND ((named.kind = 'person' AND (
                  EXISTS (SELECT 1 FROM person_user_state hs
                           WHERE hs.person_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{NAMED_PERSON}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'person' AND hc.object_id = named.subject_id
                             AND hc.permitted <= hc.concealed)))
               OR (named.kind = 'tag' AND (
                  EXISTS (SELECT 1 FROM tag_user_state hs
                           WHERE hs.tag_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{NAMED_TAG}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'tag' AND hc.object_id = named.subject_id
                             AND hc.permitted <= hc.concealed)))
               OR (named.kind = 'collection' AND (
                  EXISTS (SELECT 1 FROM collection_user_state hs
                           WHERE hs.collection_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{NAMED_COLLECTION}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'collection' AND hc.object_id = named.subject_id
                             AND hc.permitted <= hc.concealed)))
               OR (named.kind = 'site' AND (
                  EXISTS (SELECT 1 FROM site_user_state hs
                           WHERE hs.site_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{NAMED_SITE}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'site' AND hc.object_id = named.subject_id
                             AND hc.permitted <= hc.concealed)))
               OR (named.kind = 'photo_set' AND (
                  EXISTS (SELECT 1 FROM photo_set_user_state hs
                           WHERE hs.photo_set_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{NAMED_PHOTO_SET}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'photo_set' AND hc.object_id = named.subject_id
                             AND hc.permitted <= hc.concealed)))
               OR (named.kind = 'song' AND (
                  EXISTS (SELECT 1 FROM song_user_state hs
                           WHERE hs.song_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{NAMED_SONG}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'song' AND hc.object_id = named.subject_id
                             AND hc.permitted <= hc.concealed)))
               OR (named.kind = 'folder' AND ({{FOLDER_NAMED}})))))
@@ -144,37 +145,37 @@ NOTHING_HIDDEN = splice(
         OR NOT ((d.object_kind = 'person' AND (
                  EXISTS (SELECT 1 FROM person_user_state hs
                           WHERE hs.person_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{OBJECT_PERSON}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'person' AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed)))
               OR (d.object_kind = 'tag' AND (
                  EXISTS (SELECT 1 FROM tag_user_state hs
                           WHERE hs.tag_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{OBJECT_TAG}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'tag' AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed)))
               OR (d.object_kind = 'collection' AND (
                  EXISTS (SELECT 1 FROM collection_user_state hs
                           WHERE hs.collection_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{OBJECT_COLLECTION}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'collection' AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed)))
               OR (d.object_kind = 'site' AND (
                  EXISTS (SELECT 1 FROM site_user_state hs
                           WHERE hs.site_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{OBJECT_SITE}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'site' AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed)))
               OR (d.object_kind = 'photo_set' AND (
                  EXISTS (SELECT 1 FROM photo_set_user_state hs
                           WHERE hs.photo_set_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{OBJECT_PHOTO_SET}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'photo_set' AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed)))
               OR (d.object_kind = 'song' AND (
                  EXISTS (SELECT 1 FROM song_user_state hs
                           WHERE hs.song_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1)
-              OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
+              OR EXISTS (SELECT 1 FROM {{OBJECT_SONG}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'song' AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed)))
               OR (d.object_kind = 'folder' AND ({{FOLDER_OBJECT}}))))
@@ -184,6 +185,13 @@ NOTHING_HIDDEN = splice(
     FOLDER_NAMED=splice(FOLDER_HELD, FOLDER="named.subject_id"),
     FOLDER_OBJECT=splice(FOLDER_HELD, FOLDER="d.object_id"),
     UNPLACED_HELD=UNPLACED_HELD,
+    **{
+        f"{at}_{kind.upper()}": kept_counts(
+            CountsOf.THING, *FILES, reader=":viewer", kind=f"'{kind}'", object_id=thing
+        )
+        for at, thing in (("NAMED", "named.subject_id"), ("OBJECT", "d.object_id"))
+        for kind in ("person", "tag", "collection", "site", "photo_set", "song")
+    },
 )
 
 _EVENT_COLUMNS = """

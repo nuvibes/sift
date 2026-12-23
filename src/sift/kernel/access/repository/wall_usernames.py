@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     HIDDEN_SITES,
@@ -109,7 +110,7 @@ whole(username_id, asset_count, size_bytes, duration_ms) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = 'username'
 )
 -- A username with nothing in it this viewer may see is not there for them, which is how a
@@ -227,6 +228,7 @@ SELECT ac.id, ac.name, ac.display_name, ac.url, ac.site_id,
           COALESCE(c.asset_count, 0) DESC, COALESCE(ac.name_sort, ac.name) ASC, ac.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'username'"),
     SITE_CONCEALED_USERNAME=SITE_CONCEALED.format(site="ac.site_id"),
     SHOWN=shown("username", "ac"),
     PERSON_SHOWN=shown("person", "pe"),

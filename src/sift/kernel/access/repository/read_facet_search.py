@@ -8,6 +8,7 @@ import json
 from collections.abc import Sequence
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import (
     BY_THING_COLUMNS,
     BY_THING_MATCHED,
@@ -53,7 +54,7 @@ HIDES_A_FOLDER = "SELECT 1 FROM folder_user_state WHERE user_id = ? AND hidden =
 _NAMES_FILES = """
 SELECT COALESCE(SUM(c.permitted), 0) AS files
   FROM <<NAMES>>
-  CROSS JOIN viewer_entity_counts c
+  CROSS JOIN <<KEPT>> c
     ON c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = <<THING>>
  WHERE instr(LOWER(fxn.name), LOWER(:match)) > 0
 """
@@ -67,6 +68,10 @@ def _names_files(facet: str, kind: str, link: str, thing: str) -> str:
     names, _, _ = SEARCHED_NAMES[facet][1].partition(f" CROSS JOIN {link} ")
     return (
         _NAMES_FILES.replace("<<NAMES>>", names)
+        .replace(
+            "<<KEPT>>",
+            kept_counts(CountsOf.THING, "permitted", reader=":viewer", kind="'<<KIND>>'"),
+        )
         .replace("<<KIND>>", kind)
         .replace("<<THING>>", thing)
     )

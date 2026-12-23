@@ -8,27 +8,34 @@ from collections.abc import Sequence
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import VIAS, Actor, Event, by_of
 from sift.kernel.access.history_actors import _names_of, _Who
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.sentences import SIFT, Piece, username_opens
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row
+from sift.kernel.sql_splice import splice
 from sift.kernel.when import day_number
 
 #: The usernames on this site, oldest first, grouped by day in Python. The nameless row is not a
 #: username. Only usernames this viewer may be told about: one with a file they may be shown, by the
 #: strict vault flag `:reveal_named`.
-_SITE_USERNAMES = """
+_SITE_USERNAMES = splice(
+    """
 SELECT un.id AS id, un.name AS name, un.person_id AS person_id, un.created_at AS created_at
   FROM usernames un
  WHERE un.site_id = :subject AND un.name <> ''
    AND ((:admin = 1 AND NOT EXISTS (SELECT 1 FROM asset_usernames any_file
                                     WHERE any_file.username_id = un.id))
-        OR EXISTS (SELECT 1 FROM viewer_entity_counts c
+        OR EXISTS (SELECT 1 FROM {{KEPT}} c
                     WHERE c.user_id = :viewer AND c.kind = 'username' AND c.object_id = un.id
                       AND c.permitted - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed END > 0))
  -- ordered by the clock: not every username has an id Sift minted in order; an old migration
  -- wrote random hex ones (access schema `_SITE_ONLY_ACCOUNT`)
  ORDER BY un.created_at ASC, COALESCE(un.name_sort, un.name) ASC, un.id ASC
-"""
+""",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'username'", object_id="un.id"
+    ),
+)
 
 #: How each username on this site arrived, from its `added` event, newest first.
 _ARRIVALS = """

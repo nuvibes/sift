@@ -9,6 +9,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from sift.kernel import chromaprint
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_these_files
 from sift.kernel.content import Lack
@@ -30,9 +31,10 @@ LACKS_AUDIO_FINGERPRINT = (
 )
 
 #: With the vault shut; no row is zero.
-_WAITING_FOR = (
-    "SELECT permitted - concealed AS files FROM viewer_entity_counts"
-    " WHERE user_id = ? AND kind = ? AND object_id = ?"
+_WAITING_FOR = splice(
+    "SELECT permitted - concealed AS files FROM {{KEPT}}"
+    " WHERE user_id = ? AND kind = ? AND object_id = ?",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=None),
 )
 
 _ANY_WAITING = "SELECT 1 AS ok FROM music_waiting LIMIT 1"

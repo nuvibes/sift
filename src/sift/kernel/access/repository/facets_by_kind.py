@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import (
     _KEYED_BY_KIND,
     _PEOPLE_BY_KIND,
@@ -14,29 +15,36 @@ from sift.kernel.access.repository.asset_facets import (
     name_holds,
 )
 from sift.kernel.access.visibility_by_media import LINK_WHOLE_NOW
+from sift.kernel.sql_splice import splice
 
 # A column under some kinds of file, off the counts kept per kind: each kind's rows a range of its
 # own (`kind/value`), summed by value, since a file is of one kind.
-_BY_KIND = """
+_BY_KIND = splice(
+    """
 WITH c(value, permitted, concealed) AS (
   SELECT substr(c.object_id, length(k.value) + 2), c.permitted, c.concealed
     FROM json_each(:kinds) k
-    CROSS JOIN viewer_entity_counts c
+    CROSS JOIN {{KEPT}} c
       ON c.user_id = :viewer AND c.kind = '<<KIND>>'
      AND c.object_id > k.value || '/' AND c.object_id < k.value || '0'
 ),
 summed(value, files) AS (
   SELECT value, SUM(<<SHOWN>>) FROM c GROUP BY value
 )
-"""
+""",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'<<KIND>>'"),
+)
 
 # How many files of some kinds carry any person, for the people column's Has row.
-_PRESENCE_BY_KIND = """
+_PRESENCE_BY_KIND = splice(
+    """
 SELECT COALESCE(SUM(<<SHOWN>>), 0) AS files
   FROM json_each(:kinds) k
-  CROSS JOIN viewer_entity_counts c
+  CROSS JOIN {{KEPT}} c
     ON c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = k.value
-"""
+""",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'<<KIND>>'"),
+)
 
 
 def _named_by_kind(facet: str, also: str = "") -> str:

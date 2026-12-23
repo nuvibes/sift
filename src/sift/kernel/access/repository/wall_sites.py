@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     HIDDEN_SITES,
@@ -122,7 +123,7 @@ whole(site_id, asset_count, size_bytes, duration_ms) AS (
   SELECT c.object_id, c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END,
          c.permitted_bytes - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_bytes END,
          c.permitted_ms - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed_ms END
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = 'site'
 )
 -- HOW MANY PEOPLE EACH SITE HAS MEDIA OF is NOT asked here. The card reads the People cell of its
@@ -293,6 +294,7 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
           COALESCE(c.asset_count, 0) DESC, CASE WHEN {{LOCKED}} THEN NULL ELSE COALESCE(pl.name_sort, pl.name) END ASC NULLS LAST, pl.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'site'"),
     SITE_REACH=SITE_REACH,
     SITE_CONCEALED_SITE=SITE_CONCEALED.format(site="pl.id"),
     SITE_ADDRESS=site_address("pl"),

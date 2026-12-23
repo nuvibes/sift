@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import BYTES, FILES, CountsOf, kept_counts
 from sift.kernel.access.visibility_verdict import (
     PLACE_REACHED_JOIN,
     PLACE_RESTRICTED,
@@ -61,9 +62,12 @@ _FOLDER_BYTES = "permitted_bytes - CASE WHEN :reveal = 1 THEN 0 ELSE concealed_b
 _COUNT_FILES_UNDER = splice(
     """
 SELECT {{FILES}} AS files, {{BYTES}} AS bytes
-  FROM viewer_entity_counts
+  FROM {{KEPT}}
  WHERE user_id = :viewer AND kind = 'folder' AND object_id = :folder_id
 """,
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, *BYTES, reader=":viewer", kind="'folder'", object_id=":folder_id"
+    ),
     FILES=_FOLDER_FILES,
     BYTES=_FOLDER_BYTES,
 )
@@ -82,11 +86,12 @@ SELECT COUNT(*) AS copies
 _FOLDER_FILE_COUNTS = splice(
     """
 SELECT object_id AS folder_id, {{FILES}} AS files
-  FROM viewer_entity_counts
+  FROM {{KEPT}}
  WHERE user_id = :viewer AND kind = 'folder'
    AND object_id IN (SELECT value FROM json_each(:folder_ids))
    AND {{FILES}} > 0
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'folder'"),
     FILES=_FOLDER_FILES,
 )
 
@@ -94,10 +99,11 @@ SELECT object_id AS folder_id, {{FILES}} AS files
 _FOLDER_FACTS = splice(
     """
 SELECT object_id AS folder_id, {{FILES}} AS files, {{BYTES}} AS bytes
-  FROM viewer_entity_counts
+  FROM {{KEPT}}
  WHERE user_id = :viewer AND kind = 'folder'
    AND object_id IN (SELECT value FROM json_each(:folder_ids))
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, reader=":viewer", kind="'folder'"),
     FILES=_FOLDER_FILES,
     BYTES=_FOLDER_BYTES,
 )
@@ -122,9 +128,12 @@ SELECT f.value AS folder_id,
                    WHERE an.ancestor_id = f.value AND (:reveal = 1 OR v.concealed = 0)
                    ORDER BY a.added_at DESC, a.id DESC LIMIT 1) END AS cover
   FROM json_each(:folder_ids) f
-  CROSS JOIN viewer_entity_counts c
+  CROSS JOIN {{FOLDERS}} c
     ON c.user_id = :viewer AND c.kind = 'folder' AND c.object_id = f.value
 """,
+    FOLDERS=kept_counts(
+        CountsOf.THING, "newest", "newest_shown", reader=":viewer", kind="'folder'"
+    ),
     KEPT=_KEPT_NEWEST,
 )
 
@@ -145,10 +154,11 @@ SELECT an.folder_id, an.ancestor_id
 FOLDER_FILES_KEPT = splice(
     """
 SELECT object_id AS folder_id, {{FILES}} AS files
-  FROM viewer_entity_counts
+  FROM {{KEPT}}
  WHERE user_id = :viewer AND kind = 'folder'
    AND object_id IN (SELECT value FROM json_each(:folder_ids))
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'folder'"),
     FILES=_FOLDER_FILES,
 )
 
@@ -158,9 +168,10 @@ NAMES_KEPT = splice(
     """
 SELECT n.value AS name, {{FILES}} AS files
   FROM json_each(:names) n
-  CROSS JOIN viewer_entity_counts c
+  CROSS JOIN {{KEPT}} c
     ON c.user_id = :viewer AND c.kind = 'place' AND c.object_id = n.value
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'place'"),
     FILES=_FOLDER_FILES,
 )
 

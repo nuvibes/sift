@@ -21,6 +21,7 @@ from sift.kernel.access.constraints import (
     Where,
 )
 from sift.kernel.access.filter_parts import FILES_LEAVING, LEAVING
+from sift.kernel.access.kept_counts import BYTES, FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_positions import LIBRARY_FILES, sorted_drive
 from sift.kernel.access.repository.assets import (
     RANKED_LIST,
@@ -47,9 +48,10 @@ _VIEWER_STATS = point_read(
         " (SELECT MAX(rowid) FROM assets) AS library, r.user_id IS NOT NULL AS refilling,"
         " {{LEAVING}} AS leaving"
         " FROM (SELECT ? AS user_id) v"
-        " LEFT JOIN viewer_stats s ON s.user_id = v.user_id"
+        " LEFT JOIN {{KEPT}} s ON s.user_id = v.user_id"
         " LEFT JOIN visibility_refill r ON r.user_id = v.user_id"
         " WHERE s.user_id IS NOT NULL OR r.user_id IS NOT NULL",
+        KEPT=kept_counts(CountsOf.LIBRARY, *FILES, *BYTES, reader=None),
         LEAVING=FILES_LEAVING,
     ),
 )
@@ -60,8 +62,11 @@ _HELD_HERE = "({{FILTER}}) AND {{LEAVING}}"
 # One thing's stored counts for one user, kept as the walls' are; no row is nothing permitted.
 _ENTITY_COUNT = point_read(
     "access.entity_count",
-    "SELECT permitted, concealed, permitted_bytes, concealed_bytes FROM viewer_entity_counts"
-    " WHERE user_id = ? AND kind = ? AND object_id = ?",
+    splice(
+        "SELECT permitted, concealed, permitted_bytes, concealed_bytes FROM {{KEPT}}"
+        " WHERE user_id = ? AND kind = ? AND object_id = ?",
+        KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, reader=None),
+    ),
 )
 
 # Whether a tag has a tag filed under it, which `tags:` then takes in.

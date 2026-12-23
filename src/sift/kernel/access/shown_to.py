@@ -9,8 +9,10 @@ import json
 from collections.abc import Sequence
 
 from sift.kernel import changes
+from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection
+from sift.kernel.sql_splice import splice
 
 # Led by the users, few, each ending at its first file: a guest shown them all costs one probe.
 _OF_FILES = """
@@ -20,13 +22,16 @@ SELECT u.id FROM users u
                 WHERE v.user_id = u.id AND v.asset_id IN (SELECT value FROM json_each(:files)))
 """
 
-_OF_THINGS = """
+_OF_THINGS = splice(
+    """
 SELECT u.id FROM users u
  WHERE u.role != 'admin'
-   AND EXISTS (SELECT 1 FROM viewer_entity_counts c
+   AND EXISTS (SELECT 1 FROM {{KEPT}} c
                 WHERE c.user_id = u.id AND c.kind = :kind AND c.permitted > 0
                   AND c.object_id IN (SELECT value FROM json_each(:things)))
-"""
+""",
+    KEPT=kept_counts(CountsOf.THING, "permitted", reader="u.id", kind=":kind"),
+)
 
 #: The users whose own files the write in progress touched: a pair the verdict held before it,
 #: or holds now. Read before the counts fold, which lets the touched pairs go.

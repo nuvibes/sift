@@ -17,6 +17,7 @@ from sift.kernel.access.constraints import (
     only_shown,
 )
 from sift.kernel.access.filter_parts import ASKED_BANDS, foreign_owner, guest_owner
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_link import SET_NAME, duration_band, release_year
@@ -497,12 +498,16 @@ _STORED_NAMED: dict[str, tuple[str, str, str, str, str]] = {
     "usernames": ("username", "usernames", "", "username_id", "asset_usernames"),
 }
 
+# The counts of the one kind a column is filled with.
+_OF_ONE_KIND = kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'<<KIND>>'")
+
 # A column grouped by NAME: each name one count row answers is read off it; a name two rows share
 # (two photo sets of one name) counts its files once, from those rows' memberships alone.
-_NAMED_COLUMN = """
+_NAMED_COLUMN = splice(
+    """
 WITH named(facet_value, object_id, files) AS (
   SELECT <<NAME>>, c.object_id, <<SHOWN>>
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
     JOIN <<TABLE>> fx ON fx.id = c.object_id<<HIDING>>
    WHERE c.user_id = :viewer AND c.kind = '<<KIND>>'<<CONCEALED>>
 ),
@@ -524,46 +529,60 @@ SELECT s.facet_value, COUNT(DISTINCT m.asset_id)
  GROUP BY s.facet_value
  ORDER BY files DESC, facet_value ASC
  LIMIT :limit
-"""
+""",
+    KEPT=_OF_ONE_KIND,
+)
 
 # People by id, named beside it.
-_PEOPLE_COLUMN = """
+_PEOPLE_COLUMN = splice(
+    """
 SELECT c.object_id AS facet_value, <<SHOWN>> AS files, fx.name AS facet_label
-  FROM viewer_entity_counts c
+  FROM {{KEPT}} c
   JOIN people fx ON fx.id = c.object_id
   LEFT JOIN person_user_state fxh ON fxh.person_id = fx.id AND fxh.user_id = :viewer
  WHERE c.user_id = :viewer AND c.kind = 'person'<<CONCEALED>> AND <<SHOWN>> > 0
  ORDER BY files DESC, facet_value ASC
  LIMIT :limit
-"""
+""",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'person'"),
+)
 
 # A column whose value is the count row's own key: the kind of file, a folder's name.
-_KEYED_COLUMN = """
+_KEYED_COLUMN = splice(
+    """
 SELECT c.object_id AS facet_value, <<SHOWN>> AS files
-  FROM viewer_entity_counts c
+  FROM {{KEPT}} c
  WHERE c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id <> '' AND <<SHOWN>> > 0
  ORDER BY files DESC, facet_value ASC
  LIMIT :limit
-"""
+""",
+    KEPT=_OF_ONE_KIND,
+)
 
 # Sites by id, each named by its own row, whose name is unique: a Site concealed by anything above
 # it is left out as the walked column leaves it out (`concealed_value`).
-_SITES_COLUMN = """
+_SITES_COLUMN = splice(
+    """
 SELECT fx.name AS facet_value, <<SHOWN>> AS files
-  FROM viewer_entity_counts c
+  FROM {{KEPT}} c
   JOIN sites fx ON fx.id = c.object_id
  WHERE c.user_id = :viewer AND c.kind = '<<KIND>>' AND fx.name <> ''<<CONCEALED>>
    AND <<SHOWN>> > 0
  ORDER BY files DESC, facet_value ASC
  LIMIT :limit
-"""
+""",
+    KEPT=_OF_ONE_KIND,
+)
 
 # How many files carry any of one dimension (`has_<facet>`), for its Has and No rows.
-_PRESENCE = """
+_PRESENCE = splice(
+    """
 SELECT <<SHOWN>> AS files
-  FROM viewer_entity_counts c
+  FROM {{KEPT}} c
  WHERE c.user_id = :viewer AND c.kind = :presence AND c.object_id = 'any'
-"""
+""",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind=":presence", object_id="'any'"),
+)
 
 
 _PEOPLE_BY_KIND = """<<BY_KIND>>
@@ -760,12 +779,13 @@ NATIONALITIES_AMONG = _column(
     """
 SELECT c.object_id AS facet_value, <<SHOWN>> AS files
   FROM json_each(:among) k
-  CROSS JOIN viewer_entity_counts c
+  CROSS JOIN <<KEPT>> c
     ON c.user_id = :viewer AND c.kind = 'nationality' AND c.object_id = k.value
  WHERE <<SHOWN>> > 0
  ORDER BY files DESC, facet_value ASC
  LIMIT :limit
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'nationality'"),
     SHOWN=_SHOWN,
 )
 
@@ -776,20 +796,24 @@ _THING_RANGE = (
     "c.user_id = :viewer AND c.kind = '<<KIND>>'"
     " AND c.object_id > :thing || '/' AND c.object_id < :thing || '0'"
 )
-_BY_THING = """
+_BY_THING = splice(
+    """
 WITH summed(value, files) AS (
   SELECT substr(c.object_id, length(:thing) + 2), <<SHOWN>>
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE <<RANGE>>
 )
-"""
+""",
+    KEPT=_OF_ONE_KIND,
+)
 
 # The named columns under one thing, as `_NAMED_COLUMN` reads them: a name two rows share counts
 # its files once, from those rows' memberships under the thing (`<<UNDER>>`).
-_NAMED_BY_THING = """
+_NAMED_BY_THING = splice(
+    """
 WITH named(facet_value, object_id, files) AS (
   SELECT fx.name, fx.id, <<SHOWN>>
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
     JOIN <<TABLE>> fx ON fx.id = substr(c.object_id, length(:thing) + 2)
     LEFT JOIN <<HIDING>> fxh ON fxh.<<KEY>> = fx.id AND fxh.user_id = :viewer
    WHERE <<RANGE>><<CONCEALED>>
@@ -813,7 +837,9 @@ SELECT s.facet_value, COUNT(DISTINCT m.asset_id)
  GROUP BY s.facet_value
  ORDER BY files DESC, facet_value ASC
  LIMIT :limit
-"""
+""",
+    KEPT=_OF_ONE_KIND,
+)
 
 #: The files under each thing, for a name two rows share: a Site with the Sites within it.
 _UNDER: dict[str, str] = {
@@ -827,11 +853,16 @@ _UNDER: dict[str, str] = {
 }
 
 # How many files under one thing carry any of a dimension, for its Has row.
-_PRESENCE_BY_THING = """
+_PRESENCE_BY_THING = splice(
+    """
 SELECT COALESCE(SUM(<<SHOWN>>), 0) AS files
-  FROM viewer_entity_counts c
+  FROM {{KEPT}} c
  WHERE c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = :thing || '/any'
-"""
+""",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'<<KIND>>'", object_id=":thing || '/any'"
+    ),
+)
 
 #: Each panel column a thing keeps, by the column kept (`visibility_by_thing`).
 THING_COLUMN_OF: dict[str, str] = {
@@ -905,10 +936,11 @@ BY_THING_PRESENCE: dict[str, dict[str, str | None]] = {
 
 # A column under what the viewer opened, off the counts of what each user viewed: the viewer's own
 # range of them (`user/value`), and the files opened by a resume point alone read with it.
-_BY_VIEWER = """
+_BY_VIEWER = splice(
+    """
 WITH c(value, permitted, concealed) AS (
   SELECT substr(c.object_id, length(:viewer) + 2), c.permitted, c.concealed
-    FROM viewer_entity_counts c
+    FROM {{KEPT}} c
    WHERE c.user_id = :viewer AND c.kind = '<<KIND>>'
      AND c.object_id > :viewer || '/' AND c.object_id < :viewer || '0'
   UNION ALL
@@ -917,7 +949,9 @@ WITH c(value, permitted, concealed) AS (
 summed(value, files) AS (
   SELECT value, SUM(<<SHOWN>>) FROM c GROUP BY value
 )
-"""
+""",
+    KEPT=_OF_ONE_KIND,
+)
 
 # Each column's held files, as rows of (value, permitted, concealed) like the counts' own.
 _HELD_ROWS = {

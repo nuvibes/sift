@@ -4,6 +4,7 @@ loses under No people and No Sites."""
 
 from __future__ import annotations
 
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import (
     _PRESENCE_BY_THING,
     _SHOWN,
@@ -40,13 +41,21 @@ CARRYING_FOLDERS: dict[str, str] = {
     asked: _column(
         """
 SELECT f.object_id AS folder_id, <<FILES>> - COALESCE((SELECT <<SHOWN>>
-         FROM viewer_entity_counts c
+         FROM <<CARRIED>> c
         WHERE c.user_id = :viewer AND c.kind = '<<KIND>>'
           AND c.object_id = :thing || '/' || f.object_id), 0) AS files
   FROM json_each(:folder_ids) w
-  CROSS JOIN viewer_entity_counts f
+  CROSS JOIN <<FOLDERS>> f
     ON f.user_id = :viewer AND f.kind = 'folder' AND f.object_id = w.value
 """,
+        CARRIED=kept_counts(
+            CountsOf.THING,
+            *FILES,
+            reader=":viewer",
+            kind="'<<KIND>>'",
+            object_id=":thing || '/' || f.object_id",
+        ),
+        FOLDERS=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'folder'"),
         FILES=_SHOWN.replace("c.", "f."),
         SHOWN=_SHOWN,
         KIND=kind_of(thing, "folder"),
@@ -58,9 +67,10 @@ FOLDERS_COUNTED = _column(
     """
 SELECT c.object_id AS folder_id, <<SHOWN>> AS files
   FROM json_each(:folder_ids) w
-  CROSS JOIN viewer_entity_counts c
+  CROSS JOIN <<FOLDERS>> c
     ON c.user_id = :viewer AND c.kind = 'folder' AND c.object_id = w.value
 """,
+    FOLDERS=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'folder'"),
     SHOWN=_SHOWN,
 )
 #: Whether those counts hold every file.

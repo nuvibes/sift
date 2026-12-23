@@ -9,6 +9,7 @@ import json
 from collections.abc import Sequence
 
 from sift.kernel.access.constraints import NO_FILTER
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.assets import (
     waiting_pile_count_query,
     waiting_pile_page_query,
@@ -82,10 +83,11 @@ _SEEN_OF = splice(
     """
 SELECT c.object_id AS pile_id, {{SEEN}} AS seen
   FROM json_each(:piles) p
-  JOIN viewer_entity_counts c
+  JOIN {{KEPT}} c
     ON c.user_id = :viewer AND c.kind = '{{KIND}}' AND c.object_id = p.value
  WHERE {{SEEN}} >= 1
 """,
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'{{KIND}}'"),
     SEEN=_SEEN,
     KIND=WAITING_FACES_KIND,
 )

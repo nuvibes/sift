@@ -21,6 +21,7 @@ from sift.kernel.access.constraints import (
     fts_contains,
     fts_match,
 )
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_orders import their_order, walks_order
 from sift.kernel.access.repository.asset_positions import (
     shuffled_query,
@@ -74,6 +75,7 @@ from sift.kernel.access.repository.views import (
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Row, point_read
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.sql_splice import splice
 
 #: How many pins a wall reads ahead of the page: bounded, so a runaway cannot cost a whole-set order.
 MAX_PINS = 500
@@ -81,9 +83,12 @@ MAX_PINS = 500
 #: Besides the mark: what they may see, and the index's structure record every write moves.
 _WORDS_STAND_ON = point_read(
     "access.words_stand_on",
-    "SELECT s.permitted, s.concealed,"
-    " (SELECT d.block FROM assets_fts_data d WHERE d.id = 10) AS written"
-    " FROM viewer_stats s WHERE s.user_id = ?",
+    splice(
+        "SELECT s.permitted, s.concealed,"
+        " (SELECT d.block FROM assets_fts_data d WHERE d.id = 10) AS written"
+        " FROM {{KEPT}} s WHERE s.user_id = ?",
+        KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader=None),
+    ),
 )
 
 #: The same for anybody else, of their own index: another's file written to the library's moves

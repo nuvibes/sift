@@ -17,6 +17,7 @@ from functools import wraps
 from sift.kernel.access.constraints import SEES_EVERY_FILE
 from sift.kernel.access.default_covers import ART_MARKS
 from sift.kernel.access.filter_parts import from_theirs
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS as ADMIN_FACETS
 from sift.kernel.access.repository.asset_facets import FACET_LABELS as FACET_LABELS
 from sift.kernel.access.repository.asset_facets import FACETS as FACETS
@@ -935,11 +936,12 @@ _WAITING_FACES = "c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed EN
 #: statement so the page, the order and the count are decided together.
 _WAITING_PILES = splice(
     """
-  FROM viewer_entity_counts c
+  FROM {{KEPT}} c
   JOIN face_piles fp ON fp.id = c.object_id AND fp.status = :pile_status
  WHERE c.user_id = :viewer AND c.kind = '{{KIND}}'
    AND {{FACES}} >= :pile_floor
    AND (:pile_ceiling = 0 OR {{FACES}} <= :pile_ceiling)""",
+    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'{{KIND}}'"),
     KIND=WAITING_FACES_KIND,
     FACES=_WAITING_FACES,
 )

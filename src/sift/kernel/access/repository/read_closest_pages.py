@@ -23,6 +23,7 @@ from sift.kernel.access.constraints import (
     Not,
     Where,
 )
+from sift.kernel.access.kept_counts import BYTES, FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.assets import (
     _CONDITIONS,
     _CTES,
@@ -187,7 +188,9 @@ def rest_query(*, by_list: bool) -> str:
         + "\n)\nSELECT s.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE s.concealed END"
         + " - rest.files AS files, s.permitted_bytes - CASE WHEN :reveal = 1 AND :reveal_named = 1"
         + " THEN 0 ELSE s.concealed_bytes END - rest.bytes AS bytes"
-        + "\n  FROM viewer_stats s CROSS JOIN rest WHERE s.user_id = :viewer"
+        + "\n  FROM "
+        + kept_counts(CountsOf.LIBRARY, *FILES, *BYTES, reader=":viewer")
+        + " s CROSS JOIN rest WHERE s.user_id = :viewer"
         + " AND NOT EXISTS (SELECT 1 FROM visibility_refill m WHERE m.user_id = :viewer)"
         # A large write's counts are folded after it, a page at a time.
         + f" AND NOT EXISTS ({ANY_OWED})"
