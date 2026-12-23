@@ -272,8 +272,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
             said = noted
         if said is not None:
             run.ended_with[said] = run.ended_with.get(said, 0) + 1
-        run.only.add(asset_id, units)
-        run.done.add(asset_id, units, new=arrived > 0)
+        run.finished_file(asset_id, units, new=arrived > 0)
         kind = media_type or "unknown"
         counted = run.files.setdefault(kind, FileCount())
         counted.n += max(0, units)
@@ -404,6 +403,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
                 self._busy(family, mono, mono - ticked, beside)
         for family, run in list(self._open.items()):
             run.settings = dict(settings)
+            await run.done.ask(self._db.fetch_all)
             if family in busy or (not run.stopped and self._batch_goes_on(family, busy, mono, now)):
                 if time.monotonic() - run.last_flushed >= FLUSH_EVERY_SECONDS:
                     await self._write(run, now)
@@ -476,6 +476,10 @@ class Ledger(RunReads, RowsSaid, Estimates):
         is a foreign key that would fail the transaction on every tick, so it is looked up here and
         a gone one reads as Sift, the row keeping the id. Told on the jobs bell.
         """
+        if run.family in LONG_PASSES:
+            # Before the write opens: of a long run's files these are many.
+            await run.done.ended(self._db.fetch_all)
+            await run.failures.ended(self._db.fetch_all)
         async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
             await connection.execute(_UPSERT, self._row(run, now))
             said = [Said(*one) for one in await connection.execute_fetchall(_SAID, (run.id,))]

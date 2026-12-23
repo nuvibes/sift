@@ -1161,7 +1161,7 @@ def test_a_count_of_failures_opens_to_each_file_and_why(client: TestClient) -> N
 
     line, what = ran_line(client)
 
-    assert what == "Sift ran Generate in 2 min: 8 files, 4 failed"
+    assert what == "Sift ran Generate in 2 min: 4 failed"
     assert "sealed" not in json.dumps(line)
     assert [
         (group["kind"], group["words"], [(one["kind"], one["id"]) for one in group["entries"]])
@@ -1380,7 +1380,7 @@ def test_a_run_over_one_file_that_failed_names_it_once(client: TestClient) -> No
     assert [group["words"] for group in line["detail"]] == ["It couldn't be read."]
 
 
-def test_a_run_over_a_hidden_file_is_counted_and_never_names_it(client: TestClient) -> None:
+def test_a_run_over_a_hidden_file_neither_counts_nor_names_it(client: TestClient) -> None:
     sign_in(client, "admin")
     hidden = seed_named_file(client, "sealed.mp4")
     hide_for_caller(client, "asset", hidden)
@@ -1388,7 +1388,7 @@ def test_a_run_over_a_hidden_file_is_counted_and_never_names_it(client: TestClie
 
     line, what = ran_line(client)
 
-    assert what == "Sift ran Generate in 2 min: 1 file, 1 new"
+    assert what == "Sift ran Generate in 2 min"
     assert "sealed" not in json.dumps(line) and hidden not in json.dumps(line)
 
 
@@ -1416,11 +1416,12 @@ def test_a_deleted_file_that_was_hidden_is_not_named_while_hidden_is_locked(
     client: TestClient,
 ) -> None:
     admin = sign_in(client, "admin")
+    give_pin(db_path(client), admin)
     seed_gone_failure(client, [admin])
 
     line, what = ran_line(client)
 
-    assert what == "Sift ran Generate in 2 min: 3 files"
+    assert what == "Sift ran Generate in 2 min"
     assert "gone.mp4" not in json.dumps(line)
 
 

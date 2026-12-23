@@ -463,6 +463,8 @@ class RunListed(RunFiles):
     files: tuple[Piece, ...] = ()
     more_new: bool = False
     more_files: bool = False
+    #: The line's own counts for this reader (`files`, `new`), where they are not the run's.
+    counted: Mapping[str, int] | None = None
 
 
 def _run_group(things: tuple[Piece, ...], more: bool, word: str) -> tuple[Group, ...]:
@@ -491,6 +493,8 @@ def _ran(by: str, pieces: Sequence[Piece], payload: Mapping[str, object], ran: R
     something: `failed_groups` says so where the reader handed over no reason."""
     failed = ran.failed or Failures(int(str(payload.get("jobs_failed") or 0)))
     run = subject_line_of(pieces) or said("a task")
+    if isinstance(ran, RunListed) and ran.counted is not None:
+        payload = {**payload, **ran.counted}
     return Said(
         _ran_line(by, run, payload, failed_said(failed, ran.only), ran.only),
         groups=(*_run_groups(ran), *failed_groups(failed)),

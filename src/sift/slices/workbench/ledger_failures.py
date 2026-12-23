@@ -2,19 +2,27 @@
 """The files a page's runs name, read for one viewer: a file hidden from them is left out of the
 list of failures and of the count, and one deleted since is named with nowhere to go unless it was
 in their Hidden and Hidden is locked. The one file a run was about is named by the same rule. The
-files a run finished are kept by id alone, so one hidden or deleted is neither listed nor counted."""
+files a run finished are kept by id alone, so one hidden or deleted is not listed. While Hidden is
+locked the line's counts leave out the files in it, and a count that cannot is not said."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_events import LedgerEvent, subjects_present
 from sift.kernel.access.history_names import names_now
 from sift.kernel.access.sentences_lines import RunListed
+from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
+
+#: Whether a User can have hidden anything: hiding asks for a PIN first.
+_CAN_HIDE = (
+    "SELECT 1 FROM users u WHERE u.id = :viewer AND (u.pin_hash IS NOT NULL OR EXISTS"
+    " (SELECT 1 FROM viewer_assets v WHERE v.user_id = u.id AND v.concealed = 1))"
+)
 
 
 async def files_among(
@@ -28,58 +36,29 @@ async def files_among(
     and the files each other run finished. A run from before failures were kept says the reasons
     its own record holds (`reported`), with no file under them."""
     ran = {one.id: say.payload_of(one.payload) for one in found if one.verb == "ran"}
-    kept = {key: say.failures_in(payload) for key, payload in ran.items()}
+    if not viewer.show_hidden:
+        # A locked tile says a file is there and not its name; these lines are names and counts.
+        viewer = replace(viewer, concealment=Concealment.FULLY_GONE)
+    counts = any(one.get("files") or one.get("jobs_failed") for one in ran.values())
+    shut = counts and not viewer.show_hidden and await _can_hide(database, viewer)
     only = {key: one for key, payload in ran.items() if (one := _only(payload)) is not None}
-    ids = [one.id for _total, rows in kept.values() for row in rows for one in _files(row)]
+    rows = [row for payload in ran.values() for row in say.failures_in(payload)[1]]
+    ids = [one.id for row in rows for one in _files(row)]
     ids += [one.id for one in only.values()]
-    there = {key for _kind, key in await subjects_present(database, {"asset": ids})}
     done = {key: _done(payload) for key, payload in ran.items()}
     finished = {one for each in done.values() for one in (*each.new, *each.files)}
+    ids += finished if shut else ()
+    there = {key for _kind, key in await subjects_present(database, {"asset": ids})}
     asked = sorted(there | finished)
     seen = await access.visible_of(viewer, asked) if access is not None and asked else set()
     called = await names_now(database, {"asset": sorted(finished & seen)})
-    answered: dict[str, say.Failures] = {}
-    for event in found:
-        if event.id not in ran:
-            continue
-        total, rows = kept[event.id]
-        if total is None:
-            why = next((reported[one.id] for one in event.subjects if one.id in reported), {})
-            # Tries that were tried again are in the older count, and reasons a finished job noted
-            # are in the record: the smaller of the two is what the reasons account for.
-            failed = int(str(ran[event.id].get("jobs_failed") or 0))
-            failed = min(failed, sum(why.values())) if why else failed
-            answered[event.id] = say.Failures(
-                failed, tuple(say.Failure(words, times=n) for words, n in why.items())
-            )
-            continue
-        each: list[say.Failure] = []
-        for row in rows:
-            files = _files(row)
-            shown = [
-                one
-                for one in files
-                if one.id in seen or (one.id not in there and one.sayable_gone(viewer))
-            ]
-            unseen = len(files) - len(shown)
-            total -= unseen
-            n = int(str(row.get("n") or 0)) - unseen
-            if n > 0:
-                pieces = tuple(_piece(one.id, one.name, gone=one.id not in there) for one in shown)
-                each.append(
-                    say.Failure(
-                        str(row.get("why") or ""),
-                        files=pieces,
-                        of_files=n if files else 0,
-                        times=0 if files else n,
-                    )
-                )
-        answered[event.id] = say.Failures(total, tuple(each))
-    about = {
-        key: _piece(one.id, one.name, gone=one.id not in there)
-        for key, one in only.items()
-        if one.id in seen or (one.id not in there and one.sayable_gone(viewer))
+    reader = _Reader(viewer, seen, there, shut)
+    answered = {
+        event.id: _failed(event, ran[event.id], reported, reader)
+        for event in found
+        if event.id in ran
     }
+    about = {key: reader.piece(one) for key, one in only.items() if reader.told_of(one)}
     return {
         key: RunListed(
             failed,
@@ -88,9 +67,125 @@ async def files_among(
             files=_listed(done[key].files, seen, called),
             more_new=done[key].more_new,
             more_files=done[key].more_files,
+            counted=(
+                None
+                if key in about or not shut
+                else _counted(ran[key], done[key], key in only, reader)
+            ),
         )
         for key, failed in answered.items()
     }
+
+
+@dataclass(frozen=True)
+class _Reader:
+    """Who a page is read for: the files it names they are shown, those still in the library, and
+    whether a count has to leave some out (Hidden is locked, and they can have hidden some)."""
+
+    viewer: Viewer
+    seen: Set[str]
+    there: Set[str]
+    shut: bool
+
+    def told_of(self, one: _Kept) -> bool:
+        return one.id in self.seen or (one.id not in self.there and one.sayable_gone(self.viewer))
+
+    def piece(self, one: _Kept) -> say.Piece:
+        return _piece(one.id, one.name, gone=one.id not in self.there)
+
+
+def _failed(
+    event: LedgerEvent,
+    payload: Mapping[str, object],
+    reported: Mapping[str, Mapping[str, int]],
+    reader: _Reader,
+) -> say.Failures:
+    """What one run failed at, less the files this reader is not told of."""
+    total, rows = say.failures_in(payload)
+    if total is None:
+        if reader.shut:
+            # Nothing says which files these were.
+            return say.Failures(0)
+        why = next((reported[one.id] for one in event.subjects if one.id in reported), {})
+        # Tries that were tried again are in the older count, and reasons a finished job noted
+        # are in the record: the smaller of the two is what the reasons account for.
+        failed = int(str(payload.get("jobs_failed") or 0))
+        failed = min(failed, sum(why.values())) if why else failed
+        return say.Failures(failed, tuple(say.Failure(words, times=n) for words, n in why.items()))
+    past = _past(payload, rows, total, reader.viewer) if reader.shut else {}
+    total -= sum(past.values())
+    each: list[say.Failure] = []
+    for row in rows:
+        why_one, files = str(row.get("why") or ""), _files(row)
+        shown = [one for one in files if reader.told_of(one)]
+        unseen = len(files) - len(shown)
+        total -= unseen
+        n = int(str(row.get("n") or 0)) - unseen - (past.get(why_one, 0) if files else 0)
+        if n > 0:
+            each.append(
+                say.Failure(
+                    why_one,
+                    files=tuple(reader.piece(one) for one in shown),
+                    of_files=n if files else 0,
+                    times=0 if files else n,
+                )
+            )
+    return say.Failures(total, tuple(each))
+
+
+async def _can_hide(database: Database, viewer: Viewer) -> bool:
+    return bool(await database.fetch_all(_CAN_HIDE, {"viewer": viewer.id}))
+
+
+def _past(
+    payload: Mapping[str, object],
+    rows: Sequence[Mapping[str, object]],
+    total: int,
+    viewer: Viewer,
+) -> dict[str, int]:
+    """By reason, the failed files past those listed that this reader is not shown; every one of
+    them where the line does not say (`RunFailures.kept`), those under no listed reason as ""."""
+    kept = payload.get("failed")
+    past = kept.get("past") if isinstance(kept, Mapping) else None
+    if isinstance(past, Mapping):
+        mine = past.get(viewer.id)
+        return {str(why): _whole(n) for why, n in mine.items()} if isinstance(mine, dict) else {}
+    unlisted = {
+        str(row.get("why") or ""): _whole(row.get("n")) - len(files)
+        for row in rows
+        if (files := _files(row))
+    }
+    return unlisted | {"": total - sum(_whole(row.get("n")) for row in rows)}
+
+
+def _counted(
+    payload: Mapping[str, object],
+    done: _Done,
+    one_file: bool,
+    reader: _Reader,
+) -> dict[str, int]:
+    """The line's counts for a reader whose Hidden is locked, by the keys the run kept them under:
+    less the files in Hidden now, less those past the list that were as the run ended; and nothing
+    where that is not known."""
+    said = [key for key in ("files", "new") if key in payload]
+    if one_file or done.hidden is None or _whole(done.hidden.get("unnamed")):
+        return dict.fromkeys(said, 0)
+    users, again = done.hidden.get("users"), done.hidden.get("again")
+    files, new, places = 0, 0, frozenset[int]()
+    if isinstance(users, Mapping) and isinstance(mine := users.get(reader.viewer.id), list):
+        files, new, places = mine[0], mine[1], frozenset(mine[2])
+    for at, one in enumerate((*done.new, *done.files)):
+        # Gone since: as it was when the run ended.
+        if one not in reader.seen and (one in reader.there or at in places):
+            times = again.get(one) if isinstance(again, Mapping) else None
+            n, times_new = times or (1, at < len(done.new))
+            files, new = files + n, new + times_new
+    less = {"files": files, "new": new}
+    return {key: max(0, _whole(payload[key]) - less[key]) for key in said}
+
+
+def _whole(value: object) -> int:
+    return value if isinstance(value, int) else 0
 
 
 @dataclass(frozen=True)
@@ -101,6 +196,8 @@ class _Done:
     files: tuple[str, ...] = ()
     more_new: bool = False
     more_files: bool = False
+    #: What each admin was not shown as it ended; None on a line from before that was kept.
+    hidden: Mapping[str, object] | None = None
 
 
 def _done(payload: Mapping[str, object]) -> _Done:
@@ -110,7 +207,8 @@ def _done(payload: Mapping[str, object]) -> _Done:
         return _Done()
     new, more_new = _ids(each.get("new"))
     files, more_files = _ids(each.get("files"))
-    return _Done(new, files, more_new, more_files)
+    hidden = payload.get("hidden")
+    return _Done(new, files, more_new, more_files, hidden if isinstance(hidden, Mapping) else None)
 
 
 def _ids(part: object) -> tuple[tuple[str, ...], bool]:

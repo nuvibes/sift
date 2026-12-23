@@ -160,6 +160,117 @@ async def test_a_run_keeps_which_files_it_finished_and_which_were_new(
     assert ".mp4" not in row["payload"]
 
 
+async def _shown_to(database: Database, user: str, role: str, files: dict[str, int]) -> None:
+    """A User and their verdict on each file: 1 in their Hidden, 0 shown."""
+    await database.execute(
+        "INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, 'x', ?, 0)",
+        (user, user, role),
+    )
+    for asset_id, concealed in files.items():
+        await database.execute(
+            "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, ?)",
+            (user, asset_id, concealed),
+        )
+
+
+async def test_a_run_keeps_by_admin_how_many_of_its_files_they_were_not_shown(
+    temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Past the list by number, on it by place. A guest is refused the record, so none is kept."""
+    await temp_db.initialize_schema()
+    monkeypatch.setattr(run_failures, "DONE_KEPT", 2)
+    a, b, c, d, e = [await _file(temp_db, f"{one}.mp4") for one in "abcde"]
+    await _shown_to(temp_db, "all", "admin", dict.fromkeys((a, b, c, d, e), 0))
+    await _shown_to(temp_db, "some", "admin", {a: 1, b: 1, c: 0, d: 0, e: 1})
+    await _shown_to(temp_db, "guest", "guest", {a: 1})
+    ledger = Ledger(temp_db, families_of={"probe": Family.SCAN})
+    for one, new in ((a, 1), (a, 0), (b, 0), (c, 0), (d, 0), (e, 1)):
+        ledger.finished("probe", duration_ms=1, ok=True, asset_id=one, arrived=new)
+        await ledger.settle({"probe": 1}, settings={})
+        # Asked about on the timer, so a long run holds one tick's files.
+        assert ledger._open[Family.SCAN].done.let_go == []
+    ledger.finished("probe", duration_ms=1, ok=True, units=2)
+    monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0)
+    await ledger.settle({}, settings={})
+
+    (row,) = await temp_db.fetch_all("SELECT payload FROM workbench_decisions WHERE verb = 'ran'")
+    held = json.loads(row["payload"])
+    assert held["each"] == {
+        "new": {"ids": [e, a], "more": False},
+        "files": {"ids": [], "more": True},
+    }
+    assert held["hidden"] == {
+        "unnamed": 2,
+        "again": {a: [2, 1]},
+        "users": {"some": [1, 0, [0, 1]]},
+    }
+
+
+async def test_a_file_gone_before_it_was_asked_about_is_kept_as_not_shown(
+    temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await temp_db.initialize_schema()
+    beach = await _file(temp_db, "beach.mp4")
+    await _shown_to(temp_db, "admin", "admin", {beach: 0})
+    kept = await _run_of(temp_db, monkeypatch, [(beach, 1), ("gone", 1)])
+    assert kept["hidden"]["users"] == {"admin": [0, 0, [0]]}
+
+
+async def test_the_files_let_go_are_asked_about_as_the_run_goes(monkeypatch: Any) -> None:
+    """In statements of a bounded length; what is let go during one is asked about next."""
+    monkeypatch.setattr(run_failures, "DONE_KEPT", 1)
+    monkeypatch.setattr(run_failures, "ASKED_TOGETHER", 2)
+    done, asked = FilesDone(), []
+
+    async def read(sql: str, params: Any) -> Any:
+        if "FROM users" in sql:
+            return [{"id": "u"}]
+        ids = json.loads(params["ids"])
+        asked.append(sorted(ids))
+        if len(asked) == 1:
+            for one in ("e", "f"):
+                done.add(one, 1, new=False)
+        return [{"asset_id": one} for one in ids]
+
+    for one in "abcd":
+        done.add(one, 1, new=True)
+    await done.ask(read)
+    assert (
+        sorted(one for ids in asked for one in ids) == ["a", "b", "c"] and max(map(len, asked)) == 2
+    )
+    assert (done.past, done.let_go) == ({"u": (3, 3)}, [("e", (1, 0))])
+    done.add("g", 1, new=False)
+    assert [one for one, _counted in done.let_go] == ["e", "f"]
+    await done.ended(read)
+    # `e` and `f` were let go, and `g` had no room beside the one new file.
+    assert done.hidden == {"unnamed": 0, "again": {}, "users": {"u": [6, 3, [0]]}}
+    before = done.hidden
+    await done.ended(read)
+    assert done.hidden == before
+
+
+async def test_a_run_outside_the_long_passes_holds_no_files(temp_db: Database) -> None:
+    """It writes no line, so what it let go would only pile up."""
+    ledger = Ledger(temp_db, families_of={})
+    ledger.finished("transcode", duration_ms=1, ok=True, asset_id="a")
+    assert ledger._open[Family.OTHER].done == FilesDone()
+
+
+async def test_failures_past_those_kept_by_name_say_whose_hidden_they_were_in(
+    temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await temp_db.initialize_schema()
+    monkeypatch.setattr(run_failures, "FAILED_KEPT", 1)
+    a, b, c = [await _file(temp_db, f"{one}.mp4") for one in "abc"]
+    await _shown_to(temp_db, "admin", "admin", {a: 1, b: 0, c: 1})
+    failures = RunFailures()
+    for one in (a, b, c):
+        failures.add(one, READ)
+    await failures.ended(temp_db.fetch_all)
+    async with temp_db.write() as connection:
+        assert (await failures.kept(connection))["past"] == {"admin": {READ: 1}}
+
+
 async def test_a_run_over_one_file_keeps_no_list_beside_it(
     temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -8,7 +8,7 @@ import time
 from collections import Counter, deque
 from dataclasses import dataclass, field
 
-from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_store import MINUTES_KEPT, STEPPED_BACK
 from sift.kernel.jobs.run_failures import FilesDone, OnlyFile, RunFailures
@@ -110,6 +110,12 @@ class Run:
     @property
     def bytes_total(self) -> int:
         return sum(one.bytes for one in self.files.values())
+
+    def finished_file(self, asset_id: str | None, units: int, *, new: bool) -> None:
+        """What its History line is told of a job's files; only a long pass writes one."""
+        if self.family in LONG_PASSES:
+            self.only.add(asset_id, units)
+            self.done.add(asset_id, units, new=new)
 
     def worked(self, now: float, seconds: float) -> None:
         """A job that ended `now` (`time.monotonic`) was being worked for these seconds."""
