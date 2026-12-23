@@ -157,6 +157,29 @@ async def test_file_names_say_the_title_first_and_skip_a_file_that_is_gone(
         "a-titled": "A title",
         "a-plain": "plain.mp4",
     }
+    await _file(database, "a-lost", 30, hidden=False)
+    await _run(
+        database,
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r1', 'm', '/m', 1)",
+    )
+    for asset, filename, status in (
+        ("a-plain", "renamed.mp4", "present"),
+        ("a-lost", "last.mp4", "missing"),
+    ):
+        await _run(
+            database,
+            "INSERT INTO asset_locations"
+            " (id, asset_id, root_id, rel_path, filename, status, first_seen_at, last_seen_at)"
+            " VALUES (?, ?, 'r1', ?, ?, ?, 1, 1)",
+            (f"l-{asset}", asset, filename, filename, status),
+        )
+    await _file(database, "a-bare", 40, hidden=False)
+    rows = await arrivals.file_names(database.fetch_all, ["a-plain", "a-lost", "a-bare"])
+    assert {str(row["id"]): str(row["name"]) for row in rows} == {
+        "a-plain": "renamed.mp4",
+        "a-lost": "last.mp4",
+        "a-bare": "an unnamed file",
+    }
     assert await arrivals.file_names(database.fetch_all, []) == []
 
 

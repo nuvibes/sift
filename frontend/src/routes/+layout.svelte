@@ -295,14 +295,20 @@
 		if (ready && (shut || !session.isSignedIn)) void bridge.closePopout();
 	});
 
+	function readQueue(): void {
+		imports.forgetRefusal();
+		void imports.refresh();
+		void imports.readDownloads();
+	}
+
 	/* What the work queue is doing, for the busy indicator: it outlives any screen. */
 	$effect(() => {
 		// Keyed on who is signed in: a remembered refusal ends when somebody else signs in.
 		const account = session.viewer?.id;
 		if (!session.adminUnlocked || account === undefined || !screenAsked) return;
-		imports.forgetRefusal();
-		void imports.refresh();
-		void imports.readDownloads();
+		// Untracked: the reads look at what they last wrote, and stopping resets it, so tracked
+		// they would start themselves again for ever.
+		untrack(readQueue);
 		return () => imports.stop();
 	});
 

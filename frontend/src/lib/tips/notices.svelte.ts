@@ -11,7 +11,6 @@ import type { NoticeTone } from '$lib/components/common/Notice.svelte';
 type NoticeId =
 	| 'notice.new_version'
 	| 'notice.signing_off'
-	| 'notice.swap_no_tunnel'
 	| 'notice.cookies_waiting'
 	| 'notice.models_changed'
 	| 'notice.updated';
@@ -20,7 +19,6 @@ type NoticeId =
 const NOTICE_ORDER: readonly NoticeId[] = [
 	'notice.new_version',
 	'notice.signing_off',
-	'notice.swap_no_tunnel',
 	'notice.cookies_waiting',
 	'notice.models_changed',
 	'notice.updated'

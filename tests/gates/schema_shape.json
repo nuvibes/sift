@@ -10,7 +10,7 @@
     "catalog": 100,
     "dedup": 9,
     "jobs": 23,
-    "download": 40,
+    "download": 41,
     "faces": 53,
     "file_moves": 5,
     "file_transfers": 1,
@@ -756,7 +756,8 @@
         "site_id": "text references sites ( id ) on delete set null",
         "person_id": "text references people ( id ) on delete set null",
         "reads_refused": "text",
-        "waiting": "text"
+        "waiting": "text",
+        "left_out_files": "text"
       },
       "constraints": [],
       "options": ""

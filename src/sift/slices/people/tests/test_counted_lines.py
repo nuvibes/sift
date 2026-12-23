@@ -35,7 +35,13 @@ def test_deleting_a_person_says_how_many_files_they_were_on(
 
     assert client.delete(f"/api/people/{ada}").status_code == 204
 
+    (line,) = client.get("/api/ledger", params={"verb": "deleted"}).json()["items"]
     assert "You deleted the person Ada Lumen, who was on 2 files" in _feed(client)
+    (opens,) = line["detail"]
+    assert (opens["words"], {one["id"] for one in opens["entries"]}) == (
+        "2 files",
+        {library.shared, library.private},
+    )
 
 
 def test_deleting_a_person_on_no_file_says_no_count(client: TestClient) -> None:
@@ -135,6 +141,16 @@ def test_deleting_a_site_records_how_many_files_were_under_it(
         filled: '{"filed": 2}',
         empty: "",
     }
+
+
+def test_deleting_a_site_says_how_many_files_it_had(client: TestClient, library: Library) -> None:
+    sign_in(client, "admin")
+    site = client.post("/api/sites", json={"name": "Mossfield"}).json()["id"]
+    body = {"asset_ids": [library.shared, library.private], "site_ids": [site]}
+    assert client.post("/api/assets/sites", json=body).status_code == 200
+    assert client.delete(f"/api/sites/{site}").status_code == 204
+
+    assert "You deleted the Site Mossfield, which had 2 files" in _feed(client)
 
 
 def test_files_named_before_a_merge_keep_their_moment_on_the_page_of_the_one_kept(

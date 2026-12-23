@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '$lib/api/client';
 import { signOut } from '$lib/shell/sign-out';
@@ -275,6 +276,37 @@ describe('whether one file is done with', () => {
 
 		expect(imports.landed('import-1')).toBe(true);
 		expect(imports.landed('import-2')).toBe(false);
+	});
+});
+
+describe('a read started from an effect', () => {
+	it('is not started again by what the read itself writes', async () => {
+		const get = vi
+			.spyOn(api, 'get')
+			.mockImplementation((path: string) =>
+				Promise.resolve(
+					(path === '/downloads/glance'
+						? { ...NOTHING_TO_GLANCE_AT, waiting_for_cookies: 1 }
+						: { sites: [] }) as never
+				)
+			);
+		const store = new Imports();
+		const end = $effect.root(() => {
+			$effect(() => {
+				void store.readDownloads();
+				return () => store.stop();
+			});
+		});
+		try {
+			for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+			flushSync();
+			for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+			const glances = get.mock.calls.filter(([path]) => path === '/downloads/glance');
+			expect(glances, 'one waiting Site made the page read without stopping').toHaveLength(1);
+		} finally {
+			end();
+			get.mockRestore();
+		}
 	});
 });
 

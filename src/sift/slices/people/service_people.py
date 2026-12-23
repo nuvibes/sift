@@ -18,6 +18,7 @@ from sift.kernel.access import (
     Viewer,
 )
 from sift.kernel.access.entity_facets import tag_seen_binds
+from sift.kernel.access.history_events import FEED_FOLD_SHOWN
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content.user_state import OpinionKind
@@ -68,6 +69,9 @@ from sift.slices.people.service_statements import (
 )
 
 log = get_logger(__name__)
+
+#: The first files a person is on, which the line about their delete opens to.
+_FIRST_FILES = "SELECT asset_id FROM asset_people WHERE person_id = ? ORDER BY asset_id LIMIT ?"
 
 
 class PersonRecordMixin(PeopleBase):
@@ -216,6 +220,8 @@ class PersonRecordMixin(PeopleBase):
             self._db, whoever_sees("person", person_id), About.LIBRARY
         ) as connection:
             (on,) = await connection.execute_fetchall(_FILES_OF_PERSON, (person_id,))
+            first = await connection.execute_fetchall(_FIRST_FILES, (person_id, FEED_FOLD_SHOWN))
+            files = [str(row["asset_id"]) for row in first]
             rows = list(await connection.execute_fetchall(_DELETE_PERSON, (person_id,)))
             if rows:
                 await record_event(
@@ -227,7 +233,8 @@ class PersonRecordMixin(PeopleBase):
                         id=person_id,
                         name=None if existing is None else str(existing["name"]),
                     ),
-                    payload=json.dumps({"was_on": int(on["n"])}) if int(on["n"]) else None,
+                    # Ids and no names: a file is named as its reader may be told of it.
+                    payload=json.dumps({"was_on": int(on["n"]), "files": files}) if files else None,
                 )
         deleted = bool(rows)
         if deleted:  # pragma: no cover (the router resolves the person first, so this holds)

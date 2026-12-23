@@ -28,7 +28,6 @@ _SHIFTS = frozenset(10 * power for power in range(2, 6))
 
 DIVIDED: Mapping[str, tuple[int, str]] = {
     "kernel/access/repository/asset_orders.py": (1, "the bits of a random stream"),
-    "kernel/db_repair_run.py": (1, "the room a repair needs, to a tenth"),
     "kernel/log.py": (1, "a tool's memory, a logged field"),
     "kernel/ml/child.py": (1, "a model's memory, a logged field"),
     "slices/diagnosis/router.py": (1, "a machine's memory, sold in whole 1024s"),
@@ -46,7 +45,6 @@ DIVIDED: Mapping[str, tuple[int, str]] = {
 WRITTEN: Mapping[str, tuple[int, str]] = {
     "kernel/content/hashing.py": (2, "a size that has to match to the byte"),
     "kernel/content/perceptual.py": (1, "a frame's length to the byte"),
-    "kernel/db_repair_run.py": (1, "the room a repair needs, to a tenth"),
     "logbundle.py": (1, "a log file's size to the byte"),
 }
 

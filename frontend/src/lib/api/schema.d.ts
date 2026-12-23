@@ -3228,7 +3228,7 @@ export interface paths {
         };
         /**
          * Files Of Download
-         * @description Every file one paste produced, named, asked for when a row is opened.
+         * @description Every file one paste produced, named, and what it left out; asked as a row is opened.
          */
         get: operations["files_of_download_api_downloads__download_id__files_get"];
         put?: never;
@@ -14749,7 +14749,7 @@ export interface components {
         };
         /**
          * DownloadFiles
-         * @description Everything one paste put in the library, in the order it landed.
+         * @description Everything one paste put in the library, in the order it landed, and what it left out.
          */
         DownloadFiles: {
             /**
@@ -14757,6 +14757,11 @@ export interface components {
              * @default []
              */
             files: components["schemas"]["DownloadFile"][];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["DownloadLeftOut"][];
         };
         /**
          * DownloadFolder
@@ -14802,6 +14807,8 @@ export interface components {
             id: string;
             /** Job Id */
             job_id: string | null;
+            /** Left Out Name */
+            left_out_name: string | null;
             /** Person Id */
             person_id: string | null;
             /** Position */
@@ -14837,6 +14844,16 @@ export interface components {
             via_address: string | null;
             /** Waiting */
             waiting: string | null;
+        };
+        /**
+         * DownloadLeftOut
+         * @description One file a link offered that the download left out, and why.
+         */
+        DownloadLeftOut: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
         };
         /**
          * DownloadPlace

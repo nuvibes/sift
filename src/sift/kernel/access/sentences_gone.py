@@ -6,7 +6,18 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from sift.kernel.access.sentences_downloads import A_FILE
-from sift.kernel.access.sentences_pieces import Line, Part, Piece, _fill, listed, many, said
+from sift.kernel.access.sentences_pieces import (
+    Line,
+    Part,
+    Piece,
+    _fill,
+    files,
+    listed,
+    many,
+    said,
+    text_of,
+    thing,
+)
 from sift.kernel.text import non_empty_str
 
 #: How many of the things a deleted file was on its own line names before it counts the rest.
@@ -50,9 +61,42 @@ NAMED_GONE: Mapping[str, str] = {
 }
 
 
-def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> str:
+#: What a person's delete keeps: how many files they were on, and the first of those files by id.
+WAS_ON = "was_on"
+FILES_KEPT = "files"
+#: The payload keys a page's reader adds (`history_deletes`) and nothing stores: those files as
+#: `[id, name]`, and, for a press of several kinds, the payload of each thing by its kind.
+FILES_NAMED = "files_named"
+EACH_DELETED = "each"
+
+
+def _counted(payload: Mapping[str, object], key: str) -> int:
+    held = payload.get(key)
+    return held if isinstance(held, int) and not isinstance(held, bool) else 0
+
+
+def files_named(payload: Mapping[str, object]) -> list[Piece]:
+    """The files a deleted person was on that the reader may be told of, as links."""
+    held = payload.get(FILES_NAMED)
+    return (
+        [thing("asset", str(one[0]), str(one[1])) for one in held] if isinstance(held, list) else []
+    )
+
+
+def with_clauses(things: Sequence[tuple[Line, Part]]) -> list[Line]:
+    """Each thing with its own clause, closed by a comma before the "and" of the last."""
+    return [
+        said(
+            one, clause, "," if at == len(things) - 2 and text_of(said(clause))[:1] == "," else None
+        )
+        for at, (one, clause) in enumerate(things)
+    ]
+
+
+def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> Part:
     """ " from the disk", " from Sift only", or nothing; a floor task's Photo Set, a person or
-    Site deleted for a reason, and a saved filter, say why instead."""
+    Site deleted for a reason, and a saved filter, say why instead. A person says the files they
+    were on and a Site the files it had, unless the line counts `several`."""
     named = NAMED_GONE.get(non_empty_str(payload.get("named")) or "")
     if named:
         return f" because {named} in {'each' if several else 'the'} filter was deleted"
@@ -62,9 +106,12 @@ def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> st
     why = DELETED_WHY.get(non_empty_str(payload.get("why")) or "")
     if why:
         return why
-    was_on = payload.get("was_on")
-    if isinstance(was_on, int) and not isinstance(was_on, bool) and was_on > 0:
-        return f", who was on {many(was_on)} {'file' if was_on == 1 else 'files'}"
+    if not several and (was_on := _counted(payload, WAS_ON)) > 0:
+        links = files_named(payload)
+        on: Part = links[0] if was_on == 1 and links else files(was_on)
+        return said(", who was on ", on)
+    if not several and (filed := _counted(payload, "filed")) > 0:
+        return f", which had {files(filed)}"
     where = non_empty_str(payload.get("from")) or ""
     if where == "sift" and payload.get("archive") is True:
         return DELETED_FROM_ARCHIVE

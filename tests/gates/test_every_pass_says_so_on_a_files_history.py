@@ -154,7 +154,7 @@ PRESSED_LINES: Mapping[str, Callable[[str], say.Line]] = {
     "history.watermark_read": lambda by: say.watermark_found(
         FILE, "site", "quillmark", "Quillhouse", None, filed=True, by=by
     ),
-    "history.details_read": lambda by: say.details_read_again(FILE, by=by),
+    "history.details_read": lambda by: say.details_read(FILE, by=by, again=True),
     "history.asked": lambda by: say.asked_and_found_nothing("Quillbox", FILE, by=by),
     "history.asked_waiting": lambda by: say.asked_and_waiting("Quillbox", FILE, by=by),
 }

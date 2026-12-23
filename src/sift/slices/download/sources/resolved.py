@@ -96,6 +96,14 @@ class NameFacts:
 
 
 @dataclass(frozen=True, slots=True)
+class LeftOut:
+    """A file a link offered that was left out for good: its name, and why in a sentence."""
+
+    name: str
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class Fetched:
     """The files one download produced, and the uploader the resolver learned along the way."""
 
@@ -105,7 +113,7 @@ class Fetched:
     #: Keyed by the path the fetch produced, so read before the rename.
     names: dict[Path, NameFacts] = field(default_factory=dict)
     offered: int = 0
-    left_out: int = 0
+    left_out: list[LeftOut] = field(default_factory=list)
 
 
 def item_name_facts(media: ResolvedMedia, item: ResolvedItem) -> NameFacts:
@@ -141,6 +149,7 @@ def tool_file_name_facts(
 __all__ = [
     "FetchRoute",
     "Fetched",
+    "LeftOut",
     "MediaType",
     "NameFacts",
     "ResolvedItem",

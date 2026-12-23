@@ -625,23 +625,38 @@ def test_an_ordinary_timing_still_logs_at_info(capsys: pytest.CaptureFixture[str
 # that queues says when its wait ended, and the record carries both numbers.
 
 
+class _Clock:
+    """`time` as the log reads it, moved only by the test."""
+
+    def __init__(self) -> None:
+        self.now = 100.0
+
+    def perf_counter(self) -> float:
+        return self.now
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(time, name)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
+    stand_in = _Clock()
+    monkeypatch.setattr(log_module, "time", stand_in)
+    return stand_in
+
+
 def test_a_block_that_declares_a_wait_reports_both_numbers(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], clock: _Clock
 ) -> None:
     configure_logging("DEBUG", redact_personal=True)
     with timing_hook("db.read", level="debug", sql="SELECT 1") as timing:
-        time.sleep(0.02)
+        clock.now += 0.02
         timing.acquired()
+        clock.now += 0.005
 
     record = _timing_record(capsys.readouterr().out, "db.read")
     assert record is not None
-    waited = record["waited_ms"]
-    ran = record["ran_ms"]
-    total = record["duration_ms"]
-    assert isinstance(waited, float) and isinstance(ran, float) and isinstance(total, float)
-    assert waited >= 15.0, "the sleep happened before the wait was declared over"
-    assert ran < waited, "nothing ran after the wait, so the work is the smaller number"
-    assert abs((waited + ran) - total) < 0.05, "the two halves are the whole"
+    assert (record["waited_ms"], record["ran_ms"], record["duration_ms"]) == (20.0, 5.0, 25.0)
 
 
 def test_a_block_that_declares_no_wait_carries_neither_number() -> None:
@@ -652,14 +667,15 @@ def test_a_block_that_declares_no_wait_carries_neither_number() -> None:
 
 
 def test_a_long_wait_on_a_fast_statement_is_not_reported_as_a_slow_one(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], clock: _Clock
 ) -> None:
     """`slow_ms` judges the work, not the wall clock, so a fast lookup that waited is not escalated
     as slow; the wait is the pool's question."""
     configure_logging("DEBUG", redact_personal=True)
     with timing_hook("db.read", level="debug", slow_ms=10.0, sql="SELECT 1") as timing:
-        time.sleep(0.05)
+        clock.now += 0.05
         timing.acquired()
+        clock.now += 0.009
 
     record = _timing_record(capsys.readouterr().out, "db.read")
     assert record is not None
@@ -766,12 +782,13 @@ def test_the_statement_text_still_reaches_the_wide_read_report() -> None:
     assert seen == [("db.read", 3, "SELECT * FROM notes")]
 
 
-def test_a_block_can_read_back_what_it_was_judged_on() -> None:
+def test_a_block_can_read_back_what_it_was_judged_on(clock: _Clock) -> None:
     """A block reads back what it was judged on, so the database layer never times twice."""
     with timing_hook("db.read", level="debug") as timing:
+        clock.now += 2.0
         timing.acquired()
-    assert timing.ran_ms >= 0.0
-    assert timing.ran_ms <= 1000.0
+        clock.now += 0.25
+    assert timing.ran_ms == 250.0, "the work, without the wait before it"
 
 
 def test_an_ordinary_page_of_rows_is_not_escalated(capsys: pytest.CaptureFixture[str]) -> None:

@@ -8,7 +8,13 @@ from sift.kernel.access.history_actors import _names_of, _Who
 from sift.kernel.access.history_boxes import kept_events
 from sift.kernel.access.history_folds import EPISODE_GAP, episodes, removals_on_a_file
 from sift.kernel.access.history_line import Actor, Event, by_of
-from sift.kernel.access.history_presses import _LEFT_OUT, NOBODY_PRESSED, Pressers, by_pressed
+from sift.kernel.access.history_presses import (
+    _LEFT_OUT,
+    NOBODY_PRESSED,
+    Pressers,
+    by_pressed,
+    read_before,
+)
 from sift.kernel.access.history_reads import _seconds
 from sift.kernel.access.history_unshown import shown_of
 from sift.kernel.access.sentences import A_THING, SIFT, Part, Piece
@@ -550,7 +556,8 @@ async def _passes_said(
     if {"music_lookups", "workbench_decisions", "workbench_decision_subjects"} <= here:
         events += await _music_asked(database, file, pressers)
     events += await _left_out(database, file, pressers)
-    events += await _details_read_again(database, file, pressers, arrived)
+    recorded = {"workbench_decisions", "workbench_decision_subjects"} <= here
+    events += await _details_read(database, file, pressers, arrived, recorded=recorded)
     if {"asset_stash_box_matches", "stash_boxes"} <= here:
         events += await _matches_waiting(database, file, pressers)
     return events
@@ -623,10 +630,16 @@ async def _left_out(database: Database, file: Piece, pressers: Pressers) -> list
     return events
 
 
-async def _details_read_again(
-    database: Database, file: Piece, pressers: Pressers, arrived: tuple[int, object] | None
+async def _details_read(
+    database: Database,
+    file: Piece,
+    pressers: Pressers,
+    arrived: tuple[int, object] | None,
+    *,
+    recorded: bool,
 ) -> list[Event]:
-    """The details read again after the file arrived."""
+    """The details read after the file was imported, said "again" where the record shows an earlier
+    read; without a record (`recorded`) nothing shows one."""
     events: list[Event] = []
     # The read that took the file in is part of its arrival, which is the line above everything
     # else here, as an arriving file's fingerprints are (`identity.record_fingerprints`). A read
@@ -637,13 +650,14 @@ async def _details_read_again(
             continue
         at = int(row["probed_at"])
         actor, actor_name, by = by_pressed(pressers.of(_DETAILS_READ.name, at))
+        again = recorded and bool(await read_before(database, {"read": ([file.id or ""], at)}))
         events.append(
             Event(
                 at=at,
                 actor=actor,
                 actor_name=actor_name,
                 kind="ready",
-                pieces=say.details_read_again(file, by=by),
+                pieces=say.details_read(file, by=by, again=again),
                 routine=by is None,
             )
         )

@@ -44,6 +44,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run python scripts/check_tunnel_client.py --skip-advisories
 
+      # Neither lock holds these: the pinned programs in the installer, and what is inside each.
+      - name: Known vulnerabilities in the shipped tools
+        if: ${{ !cancelled() }}
+        run: uv run python scripts/check_shipped_advisories.py
+
       # A resolve that writes nothing. Only uv's sentence for a current lock passes: with updates to
       # take, it lists them and still exits 0.
       - name: The code scanner's lock is current

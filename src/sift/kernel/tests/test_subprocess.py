@@ -24,7 +24,7 @@ import pytest
 from sift.kernel import subprocess as sp
 from sift.kernel import subprocess_jobs
 from sift.kernel import subprocess_priority as tool_priority
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
 
 
@@ -979,18 +979,21 @@ async def test_a_background_tool_that_asks_past_its_share_is_ended_and_says_so(
 ) -> None:
     monkeypatch.setattr(tool_priority, "_machine_memory", 800 * 2**20)
     argv = [REAL_PYTHON, "-c", _GREEDY]
-    started = asyncio.get_running_loop().time()
+    # Its own limit is far past the wait, so a tool left sitting at its share fails the wait.
     with pytest.raises(sp.SubprocessError, match="more memory than a background tool may use"):
-        if launcher == "run":
-            await sp.run(argv, time_limit=8, priority=sp.Priority.BACKGROUND)
-        elif launcher == "capture":
-            await sp.capture(argv, time_limit=8, priority=sp.Priority.BACKGROUND)
-        else:
-            async for _piece in sp.stream(
-                argv, frame_bytes=8, time_limit=8, priority=sp.Priority.BACKGROUND
-            ):
-                pass
-    assert asyncio.get_running_loop().time() - started < 6, "it sat at its limit until the clock"
+        async with asyncio.timeout(EVENTUALLY_SECONDS):
+            if launcher == "run":
+                await sp.run(argv, time_limit=HELD_SECONDS, priority=sp.Priority.BACKGROUND)
+            elif launcher == "capture":
+                await sp.capture(argv, time_limit=HELD_SECONDS, priority=sp.Priority.BACKGROUND)
+            else:
+                async for _piece in sp.stream(
+                    argv,
+                    frame_bytes=8,
+                    time_limit=HELD_SECONDS,
+                    priority=sp.Priority.BACKGROUND,
+                ):
+                    pass
     assert not sp._JOBS, "a job handle was left open"
 
 

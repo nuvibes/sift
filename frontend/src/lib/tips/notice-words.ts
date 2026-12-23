@@ -1,4 +1,4 @@
-/* The words of the six Notices: a badge, one sentence, one action. */
+/* The words of the Notices: a badge, one sentence, one action. */
 import { counted } from '$lib/entity/entity-counts';
 
 export const NOTICE_WORDS = {
@@ -12,7 +12,14 @@ export const NOTICE_WORDS = {
 		badge: (version: string) => `New in ${version}`,
 		sentence: (version: string) =>
 			`Sift was updated to ${version}, and its notes say what changed.`,
-		action: "See what's new"
+		action: "See what's new",
+		/** Where the pane has no notes of this version to lead to. */
+		noNotes: {
+			badge: (version: string) => `Sift ${version}`,
+			sentence: (version: string) =>
+				`Sift was updated to ${version}, the version Updates and Info now shows.`,
+			action: 'Open Updates and Info'
+		}
 	},
 	modelsChanged: {
 		badge: 'New models',
@@ -28,10 +35,5 @@ export const NOTICE_WORDS = {
 				? `${sites[0]} needs your cookies before its downloads can start.`
 				: `${counted(sites.length)} Sites need your cookies before their downloads can start.`,
 		action: 'Open Downloads'
-	},
-	swapNoTunnel: {
-		badge: 'Needs a tunnel',
-		sentence: "A swap goes through a tunnel, and you haven't added a tunnel yet.",
-		action: 'Open Sites and Tunnels settings'
 	}
 } as const;

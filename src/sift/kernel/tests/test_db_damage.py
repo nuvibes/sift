@@ -5,6 +5,7 @@ write from then on, and repaired into a fresh file with the damaged one kept."""
 from __future__ import annotations
 
 import asyncio
+import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +17,7 @@ from sift.kernel.db import Database, SqliteCapabilities, keep_the_log_folded
 from sift.kernel.db_damage import DamageWatch, LibraryDamaged, QuickCheck, is_damage
 from sift.kernel.db_repair_run import RepairRefused, RepairRun
 from sift.kernel.jobs import JobQueue
+from sift.kernel.sizes import size_said
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import FakeClock
 
@@ -714,7 +716,8 @@ async def test_a_repair_is_refused_with_nothing_damaged_or_no_room(damaged: Path
             sound.start(by="admin")
         database.damage.found(source="test", detail="database disk image is malformed")
         cramped = RepairRun(database, restart=lambda: False, free_bytes=lambda: 0)
-        with pytest.raises(RepairRefused, match="GB free"):
+        room = f"needs {size_said(db_repair.room_needed(damaged))} free on the disk"
+        with pytest.raises(RepairRefused, match=re.escape(room)):
             cramped.start(by="admin")
         assert cramped.state().state == "idle"
     finally:

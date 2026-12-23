@@ -24,7 +24,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.system_proxy import SIGN_IN, ProxyTrouble, trouble_of
 from sift.kernel.version import app_version
 from sift.kernel.wiring import Part
-from sift.slices.update_notify.version import is_newer
+from sift.slices.update_notify.version import is_newer, is_same
 
 log = get_logger(__name__)
 
@@ -82,8 +82,13 @@ class UpdateReport:
     latest_version: str | None
     update_available: bool
     notes: str
+    """What the update brings; empty unless one is available."""
+
+    installed_notes: str
+    """What the running version brought; empty unless it is the newest release a check read."""
+
     release_page: str
-    """Where the release is published, or empty. The only link the notes are drawn with."""
+    """Where the release these notes describe is published, or empty: the one link they may keep."""
 
     last_checked: int
     dismissed: bool
@@ -96,6 +101,7 @@ class UpdateReport:
             "latest_version": self.latest_version,
             "update_available": self.update_available,
             "notes": self.notes,
+            "installed_notes": self.installed_notes,
             "release_page": self.release_page,
             "last_checked": self.last_checked,
             "dismissed": self.dismissed,
@@ -164,16 +170,18 @@ class UpdateService:
         return "Sift is up to date."
 
     async def _describe(self) -> UpdateReport:
-        current = app_version()
-        latest = self._known.version if self._known is not None else None
+        current, known = app_version(), self._known
+        latest = known.version if known is not None else None
         available = latest is not None and is_newer(latest, current)
+        installed = latest is not None and is_same(latest, current)
         dismissed = latest is not None and await self._settings.get_app(DISMISSED_KEY) == latest
         return UpdateReport(
             current_version=current,
             latest_version=latest,
             update_available=available,
-            notes=self._known.notes if self._known is not None and available else "",
-            release_page=self._known.page if self._known is not None and available else "",
+            notes=known.notes if known is not None and available else "",
+            installed_notes=known.notes if known is not None and installed else "",
+            release_page=known.page if known is not None and (available or installed) else "",
             last_checked=self._last_checked,
             dismissed=dismissed,
             last_check=self._said,

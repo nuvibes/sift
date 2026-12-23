@@ -21,7 +21,7 @@ from sift.slices.download.sources import cookie_health, subproc
 from sift.slices.download.sources import downloader as downloader_mod
 from sift.slices.download.sources import fetcher as fetcher_mod
 from sift.slices.download.sources import tiktok as tiktok_mod
-from sift.slices.download.sources.downloader import Downloader
+from sift.slices.download.sources.downloader import Downloader, _left_out
 from sift.slices.download.sources.errors import (
     CookiesNeeded,
     DownloadError,
@@ -31,7 +31,7 @@ from sift.slices.download.sources.errors import (
     NothingFound,
     UnsupportedURL,
 )
-from sift.slices.download.sources.resolved import ResolvedItem, ResolvedMedia
+from sift.slices.download.sources.resolved import LeftOut, ResolvedItem, ResolvedMedia
 from sift.slices.download.sources.subproc import SubprocessResult
 from sift.slices.download.sources.tuning import GALLERYDL_BINARY, YTDLP_BINARY
 
@@ -889,8 +889,9 @@ async def test_a_file_gone_from_the_site_is_left_out_and_the_album_carries_on(
 
     assert len(asked) == 3
     assert len(fetched.files) == 2
-    # Said on the download's row, not only in the log: 2 of 3 files, 1 left out.
-    assert (fetched.offered, fetched.left_out) == (3, 1)
+    # Said on the download's row, not only in the log: 2 of 3 files, and which was left out.
+    assert fetched.offered == 3
+    assert fetched.left_out == [LeftOut("gone.mp4", "Bunkr answered 404 Not Found.")]
 
     async def unfinished(_session: object, *, url: str, dest: Path, **_k: object) -> Any:
         raise FetchFailed("The file did not finish.")
@@ -898,6 +899,18 @@ async def test_a_file_gone_from_the_site_is_left_out_and_the_album_carries_on(
     monkeypatch.setattr(fetcher_mod, "fetch_to_file", unfinished)
     with pytest.raises(FetchFailed):
         await Downloader().fetch("https://site/a", into=tmp_path)
+
+
+def test_a_file_left_out_with_no_name_goes_by_its_number_and_never_by_its_address() -> None:
+    from dataclasses import replace
+
+    refused = NothingFound("Bunkr answered 404 Not Found.")
+    named = ResolvedItem(
+        index=4, url="https://cdn.example/x?token=k", media_type="video", ext=".mp4"
+    )
+    assert _left_out(replace(named, filename="clip.webm"), refused).name == "clip.mp4"
+    assert _left_out(named, refused).name == "x.mp4"
+    assert _left_out(replace(named, url="https://cdn.example/?token=k"), refused).name == "File 5"
 
 
 async def test_a_signature_that_ran_out_is_signed_again_from_the_files_page(
@@ -1230,12 +1243,12 @@ _GALLERYDL_TOO_SMALL = (
         (
             _YTDLP_TOO_LARGE,
             "",
-            'Sift skipped this 292 KB file, because "Skip files larger than" is set to 100 KB.',
+            'Sift skipped this 300 kB file, because "Skip files larger than" is set to 102 kB.',
         ),
         (
             "",
             _GALLERYDL_TOO_SMALL,
-            'Sift skipped this 292 KB file, because "Skip files smaller than" is set to 1 MB.',
+            'Sift skipped this 300 kB file, because "Skip files smaller than" is set to 1.0 MB.',
         ),
     ],
 )

@@ -29,7 +29,8 @@
 
 <script lang="ts">
 	/* Everything about one download that is not worth a column. */
-	import { AssetLink, Button, Problem } from '$lib/components/common';
+	import { AssetLink, Button, FirstFew, Problem, ShowMore } from '$lib/components/common';
+	import { counted } from '$lib/entity/entity-counts';
 	import { whenText } from '$lib/components/common';
 	import { copyText } from '$lib/shell/clipboard';
 	import ExitAddress from '$lib/settings-ui/ExitAddress.svelte';
@@ -61,17 +62,30 @@
 	   a gallery, a playlist. */
 	type DownloadFiles = components['schemas']['DownloadFiles'];
 	type DownloadFile = DownloadFiles['files'][number];
+	type LeftOut = DownloadFiles['left_out'][number];
 	const manyFiles = $derived(item.status === 'done' && (item.progress?.total_files ?? 0) > 1);
 	let files = $state<DownloadFile[] | null>(null);
+	/* The files the link offered and the download left out, each with why. A row from before Sift
+	   kept which they were has only their count. */
+	const lost = $derived(
+		['done', 'duplicate'].includes(item.status) ? (item.files_left_out ?? 0) : 0
+	);
+	const keptWhich = $derived(lost > 0 && Boolean(item.left_out_name));
+	let leftOut = $state<LeftOut[]>([]);
+	let unread = $state(false);
+	const steps = new FirstFew(() => leftOut.length);
+	const id = $derived(item.id);
 	$effect(() => {
-		if (!manyFiles) return;
-		const id = item.id;
+		if (!manyFiles && !keptWhich) return;
 		api.get<DownloadFiles>(`/downloads/${id}/files` as ApiPath).then(
 			(page) => {
 				files = page.files;
+				leftOut = page.left_out;
+				unread = false;
 			},
 			() => {
 				files = [];
+				unread = true;
 			}
 		);
 	});
@@ -264,6 +278,35 @@
 			</dd>
 		{/if}
 
+		{#if lost > 0}
+			<dt>Files left out</dt>
+			<dd>
+				{#if !keptWhich}
+					{lost === 1
+						? "1 file. Sift didn't keep the file's name when the download finished."
+						: `${counted(lost)} files. Sift didn't keep the files' names when the download finished.`}
+				{:else if unread}
+					<Problem message="The files left out couldn't be loaded. Reload the page to try again." />
+				{:else}
+					<ul class="losses">
+						{#each steps.of(leftOut) as one, at (at)}
+							<li>
+								<span>{one.name}</span>
+								<span class="reason">{one.reason}</span>
+							</li>
+						{/each}
+					</ul>
+					<ShowMore of={steps} noun="files" />
+					{#if leftOut.length > 0 && lost > leftOut.length}
+						<p class="reason">
+							Sift kept the names of the first {counted(leftOut.length)} of {counted(lost)} files left
+							out.
+						</p>
+					{/if}
+				{/if}
+			</dd>
+		{/if}
+
 		{#if named}
 			<dt>File</dt>
 			<dd>
@@ -403,7 +446,16 @@
 		color: var(--sift-ink);
 		text-decoration: underline;
 	}
-	.files {
+
+	/* Why each file was left out, under its name and quieter. */
+	.reason {
+		display: block;
+		margin: 0;
+		color: var(--sift-ink-3);
+	}
+
+	.files,
+	.losses {
 		margin: 0;
 		padding: 0;
 		list-style: none;

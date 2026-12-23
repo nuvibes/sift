@@ -172,7 +172,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     # ones as plainly as the full.
     ("file: a music fingerprint", "Sift", say.music_fingerprinted(FILE, empty=False)),
     ("file: no sound to fingerprint", "Sift", say.music_fingerprinted(FILE, empty=True)),
-    ("file: details read again", "Sift", say.details_read_again(FILE)),
+    ("file: details read again", "Sift", say.details_read(FILE, again=True)),
     ("file: AcoustID did not know", "Sift", say.acoustid_answered(FILE, "nothing")),
     ("file: AcoustID gave no answer", "Sift", say.acoustid_answered(FILE, "failed")),
     ("file: AcoustID refused", "Sift", say.acoustid_answered(FILE, "refused")),

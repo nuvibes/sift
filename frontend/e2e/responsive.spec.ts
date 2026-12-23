@@ -95,12 +95,10 @@ test('no screen spills past the window after it is made smaller', async ({ page 
 			await page.setViewportSize(size);
 			/* After the ResizeObserver and the wall's re-layout have drawn. */
 			await page.waitForTimeout(400);
-			const over = await spilling();
-			expect(
-				over,
-				`${path} at ${size.width}px: ${over.length} elements past the right edge, ` +
-					`first ${over[0]?.tag}.${over[0]?.cls} ending at ${over[0]?.right}px`
-			).toEqual([]);
+			// Asked until it holds: a busy machine lays the wall out later than that.
+			await expect
+				.poll(spilling, `${path} at ${size.width}px has elements past the right edge`)
+				.toEqual([]);
 		}
 	}
 });
@@ -136,12 +134,9 @@ test('nothing in the rail hangs out of the rail, at either width', async ({ page
 		await expect(page.locator('nav.rail')).toBeVisible();
 		await page.waitForTimeout(600);
 
-		const seen = await fits();
-		expect(seen, 'there is no rail to measure').not.toBeNull();
-		expect(
-			seen?.over,
-			`at ${size.width}px the rail is ${seen?.railWidth}px and ${seen?.over.length} of its own ` +
-				`children stick out of it, first ${seen?.over[0]?.tag}.${seen?.over[0]?.cls}`
-		).toEqual([]);
+		// No rail at all reads as null, which never matches.
+		await expect
+			.poll(fits, `at ${size.width}px something in the rail sticks out of it`)
+			.toMatchObject({ over: [] });
 	}
 });

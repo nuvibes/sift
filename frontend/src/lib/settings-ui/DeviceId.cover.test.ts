@@ -75,7 +75,7 @@ afterEach(() => {
 
 it.each([
 	[true, [[COPY.copied]]],
-	[false, []]
+	[false, [["Couldn't copy the device id", { tone: 'error' }]]]
 ])('copies the id as it is read out, and says so only if it went: %s', async (copied, said) => {
 	mocks.copyText.mockResolvedValue(copied);
 	await draw({ device_id: 'abcd1234ef', locked: false });

@@ -826,6 +826,7 @@ _cov_webp() { _cov src/sift/kernel/tests/test_webp.py --cov=sift.kernel.webp; }
 _cov_kernel_records() { _cov src/sift/kernel/tests/test_records.py src/sift/kernel/tests/test_wire_admin_reads.py --cov=sift.kernel.records --cov=sift.kernel.records_registry --cov=sift.kernel.records_found; }
 # where: the one place a file's location is put into words for an admin, a guest and the vault.
 _cov_kernel_where() { _cov src/sift/kernel/tests/test_where.py --cov=sift.kernel.where; }
+_cov_storage_waits() { _cov src/sift/kernel/tests/test_storage_waits.py --cov=sift.kernel.storage_waits; }
 # Whether a folder is served from another machine, which decides whether it is watched or polled.
 # Wrong either way is quiet: a share treated as local simply never notices a new file.
 _cov_mounts() { _cov src/sift/kernel/tests/test_mounts.py --cov=sift.kernel.content.mounts; }
@@ -986,6 +987,7 @@ COV_LABELS=(
   "coverage: animated webp gate"
   "coverage: field registry gate"
   "coverage: kernel where gate"
+  "coverage: storage waits gate"
   "coverage: mount kind gate"
   "coverage: number parsing gate"
   "coverage: size wording gate"
@@ -1128,6 +1130,7 @@ COV_FNS=(
   _cov_webp
   _cov_kernel_records
   _cov_kernel_where
+  _cov_storage_waits
   _cov_mounts
   _cov_numbers
   _cov_sizes

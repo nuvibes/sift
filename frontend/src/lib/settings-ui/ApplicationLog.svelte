@@ -18,6 +18,7 @@
 	import { api, ApiError } from '$lib/api/client';
 	import { bridge } from '$lib/bridge';
 	import { triggerDownload } from '$lib/capture/copy-out';
+	import { size } from '$lib/library/facts';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { dayStarts, logTime, stampForAFileName } from '$lib/shell/when';
@@ -245,12 +246,6 @@
 
 	/* THE DAY, as a heading wherever it changes: "Today", "Yesterday", "Sep 12, 2026". */
 	const days = $derived(dayStarts(lines.map(({ line }) => momentOf(line))));
-
-	function size(bytes: number): string {
-		if (bytes < 1024) return `${bytes} bytes`;
-		if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} kB`;
-		return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-	}
 </script>
 
 <div class="log">
@@ -319,9 +314,11 @@
 
 	{#if shown}
 		<p class="where">
-			<span>{COPY.where(COPY.library, size(shown.library.size_bytes), shown.library.path)}</span>
+			<span>
+				{COPY.where(COPY.library, size(shown.library.size_bytes) ?? '', shown.library.path)}
+			</span>
 			{#if shown.app}
-				<span>{COPY.where(appName, size(shown.app.size_bytes), shown.app.path)}</span>
+				<span>{COPY.where(appName, size(shown.app.size_bytes) ?? '', shown.app.path)}</span>
 			{/if}
 		</p>
 	{/if}
@@ -331,7 +328,7 @@
 	{/if}
 	{#if shown && narrowed && !shown.library.whole && (shown.library.lines ?? []).length < LINES}
 		<!-- Said, because silence would read as "there are no more". The read stopped looking. -->
-		<p class="covers">{COPY.partly(size(shown.library.searched_bytes ?? 0))}</p>
+		<p class="covers">{COPY.partly(size(shown.library.searched_bytes) ?? '0 B')}</p>
 	{/if}
 	{#if leftOut}
 		<p class="covers">{COPY.olderLeftOut(markOf(leftOut))}</p>

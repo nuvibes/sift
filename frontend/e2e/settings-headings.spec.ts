@@ -1,5 +1,7 @@
+import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { stillFor } from './settled';
 
 /*
  * Every settings section is titled, with its own icon, and its groups are headed one way.
@@ -61,14 +63,20 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1600, height: 1000 });
 });
 
+/** Until the pane has drawn what it fetches: no placeholder left, and its box at rest. */
+async function drawn(page: Page): Promise<void> {
+	const body = page.locator('.section-body').first();
+	await expect(body.locator('h1').first()).toBeVisible();
+	await expect(body.locator('.bone, [aria-busy="true"]')).toHaveCount(0);
+	await stillFor(body, 400);
+}
+
 for (const section of SECTIONS) {
 	test(`${section} is titled with its own icon, and its groups are headed one way`, async ({
 		page
 	}) => {
 		await page.goto(`/settings/${section}`);
-		await expect(page.locator('.section-body h1').first()).toBeVisible();
-		// The pane fetches its own settings; groups drawn after that arrive are the ones that matter.
-		await page.waitForTimeout(400);
+		await drawn(page);
 
 		const seen = await page.evaluate(() => {
 			const body = document.querySelector('.section-body')!;
@@ -169,8 +177,7 @@ test('and enough groups are drawn across Settings for that to have meant anythin
 	let groups = 0;
 	for (const section of SECTIONS) {
 		await page.goto(`/settings/${section}`);
-		await expect(page.locator('.section-body h1').first()).toBeVisible();
-		await page.waitForTimeout(400);
+		await drawn(page);
 		groups += await page.locator('.section-body .section-heading:not(.band):visible').count();
 	}
 	expect(groups).toBeGreaterThanOrEqual(40);

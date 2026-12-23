@@ -94,12 +94,15 @@ async def test_an_available_update_is_reported_with_its_notes_and_its_page(
     assert report.latest_version == NEWER
     assert report.notes == NOTES
     assert report.release_page == page
+    # What an update would bring is never said to be what is running.
+    assert report.installed_notes == ""
     # Nothing to paste into a terminal: installing is the desktop application's, on a press.
     assert set(report.as_dict()) == {
         "current_version",
         "latest_version",
         "update_available",
         "notes",
+        "installed_notes",
         "release_page",
         "last_checked",
         "dismissed",
@@ -115,16 +118,42 @@ async def test_the_same_version_is_not_an_update(settings: SettingsService) -> N
 
     assert report.update_available is False
     assert report.latest_version == CURRENT
-    # Notes belong to an update somebody might apply. There is nothing to apply, so there is
-    # nothing to read about.
+    # There is nothing to apply, so there is nothing to read about an update.
     assert report.notes == ""
+
+
+@pytest.mark.parametrize("published", [CURRENT, f"v{CURRENT}"])
+async def test_the_newest_release_running_already_is_described_as_what_is_installed(
+    settings: SettingsService, published: str
+) -> None:
+    page = "https://releases.example/sift/tag/v1.4.0"
+    feed = Feed(Release(version=published, notes=NOTES, page=page))
+    service, _ = build(settings, feed)
+
+    assert (await service.report()).installed_notes == ""
+    await service.check()
+    report = await service.report()
+
+    assert report.installed_notes == NOTES
+    assert report.as_dict()["installed_notes"] == NOTES
+    assert report.release_page == page
+    assert report.notes == ""
+    assert report.update_available is False
+    # Saying what is installed asks for nothing: the one read is the check's own.
+    assert feed.calls == 1
 
 
 async def test_an_older_published_version_is_not_an_update(settings: SettingsService) -> None:
     service, _ = build(settings, Feed(Release(version="1.3.0", notes=NOTES)))
 
     await service.check()
-    assert (await service.report()).update_available is False
+    report = await service.report()
+
+    assert report.update_available is False
+    # Neither an update nor what is running, so its notes belong to nothing on the screen.
+    assert report.notes == ""
+    assert report.installed_notes == ""
+    assert report.release_page == ""
 
 
 async def test_with_no_network_the_check_answers_and_says_nothing_is_known(

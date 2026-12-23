@@ -14,7 +14,7 @@ from sift.kernel.log import get_logger
 log = get_logger(__name__)
 
 #: Below this much free space no new background work starts; a press still runs.
-ROOM_FLOOR_BYTES = 5 * 1024**3
+ROOM_FLOOR_BYTES = 5_000_000_000
 
 #: How often the disk is read. A claim asks many times a second, and the answer between two reads
 #: is the last one read.

@@ -26,6 +26,17 @@ const ACCOUNTED_FOR = {
 	// An entry lives here only while its advisory is in the tree.
 };
 
+/** Packages with an advisory under the threshold that no release fixes, judged and said. */
+const JUDGED_BELOW = {
+	'sprintf-js': {
+		reason:
+			'reached only when ELECTRON_GET_USE_PROXY is set as Electron is fetched for a build: ' +
+			'global-agent logs through roarr, which formats with it, and every format is a string ' +
+			'written in global-agent. A development package, so not in the installer.',
+		until: 'sprintf-js publishes a fix, or electron-builder moves off global-agent.'
+	}
+};
+
 // One string with `shell: true`, because `npm` on Windows is `npm.cmd` and Node refuses to spawn a
 // `.cmd` without a shell (CVE-2024-27980). An args array would answer EINVAL through `.error`, and
 // the empty stdout that follows reads exactly like an audit that found nothing.
@@ -78,6 +89,21 @@ if (unaccounted.length > 0) {
 			'reason and what would retire it. An entry with no "until" is a dismissal.'
 	);
 	process.exit(1);
+}
+
+// Only the rows that carry an advisory themselves: the rest are what depends on them.
+const below = found.filter(
+	(one) => !serious.includes(one) && one.via?.some((via) => typeof via === 'object')
+);
+for (const one of below) {
+	const judged = JUDGED_BELOW[one.name];
+	const said = judged ? `${judged.reason} Until ${judged.until}` : 'not judged yet';
+	console.log(`  ${one.name} (${one.severity}, ${idsBehind(one).join(', ')}): ${said}`);
+}
+for (const name of Object.keys(JUDGED_BELOW)) {
+	if (!below.some((one) => one.name === name)) {
+		console.log(`  ${name}: no longer reported, so its entry in JUDGED_BELOW can go`);
+	}
 }
 
 const accounted = Object.keys(ACCOUNTED_FOR).length;

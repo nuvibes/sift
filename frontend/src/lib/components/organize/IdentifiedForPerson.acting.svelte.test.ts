@@ -264,7 +264,7 @@ describe('the bar over the faces picked', () => {
 
 		button('Delete').click();
 		await settle();
-		expect(dialogTitle()).toBe('Delete 2 faces?');
+		expect(dialogTitle()).toBe('Delete these 2 faces?');
 		expect(server.posted).toEqual([]);
 
 		dialogButton('Delete permanently').click();

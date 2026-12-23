@@ -6,6 +6,7 @@ import { words } from '$lib/design/testing.svelte';
 import { exactly } from '$lib/shell/when';
 import codepoints from '$lib/generated/icon-codepoints.json';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import { noServerAt } from '../../test-setup';
 
 import DownloadRow from './DownloadRowProbe.test.svelte';
 import { downloadColumns } from './DownloadRow.svelte';
@@ -49,6 +50,7 @@ function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 		// How many an album offered and lost for good; null on a row that lost none.
 		files_offered: null,
 		files_left_out: null,
+		left_out_name: null,
 		reads_refused: null,
 		finished_at: null,
 		id: 'one',
@@ -215,12 +217,58 @@ describe('the three marks this screen knows better than the state does', () => {
 	});
 });
 
+describe('how much has come', () => {
+	const running = (known: Record<string, unknown>) => {
+		render(item('running', { progress: progress(known) }));
+		return words(host.querySelector('.size'));
+	};
+
+	it('is said to a tenth beside its total, and as every size is where the total is a guess', () => {
+		expect(running({ done_bytes: 23_400_000, total_bytes: 240_000_000 })).toBe(
+			'23.4 MB of 240.0 MB'
+		);
+		expect(
+			running({ done_bytes: 23_400_000, total_bytes: 240_300_000, total_is_estimated: true })
+		).toBe('23 MB of about 240 MB');
+		expect(running({ done_bytes: 23_400_000, total_bytes: null })).toBe('23 MB');
+	});
+});
+
+// The opened detail reads its own list; `DownloadDetail.svelte.test.ts` answers it.
+noServerAt('/api/downloads/one/files');
+
 describe('an album that landed without some of its files', () => {
 	/* One dead file does not fail the album, and the row, not only the log, says one was left
 	   out. */
 	it('says how many landed of how many, and how many were left out', () => {
 		render(item('done', { asset_id: 'a1', files_offered: 219, files_left_out: 1 }));
 		expect(words(host.querySelector('.left-out'))).toBe('218 of 219 files, 1 left out');
+	});
+
+	const showWhich = () =>
+		[...host.querySelectorAll('button')].find((one) => words(one) === 'Show which');
+
+	it('names the one, and counts several with a press that opens which', () => {
+		const onexpand = vi.fn();
+		const lost = { asset_id: 'a1', files_offered: 219, left_out_name: 'clip.mp4' };
+		render(item('done', { ...lost, files_left_out: 1 }), { onexpand });
+		expect(words(host.querySelector('.left-out'))).toBe('218 of 219 files, clip.mp4 left out');
+		expect(showWhich()).toBeUndefined();
+		render(item('done', { ...lost, files_left_out: 4 }), { onexpand });
+		expect(words(host.querySelector('.left-out'))).toBe('215 of 219 files, 4 left out');
+		showWhich()?.click();
+		expect(onexpand).toHaveBeenCalledExactlyOnceWith('one');
+	});
+
+	it('offers no list where the row kept only the count, or the list is open', () => {
+		const four = { asset_id: 'a1', files_offered: 219, files_left_out: 4 };
+		render(item('done', four), { onexpand: vi.fn() });
+		expect(showWhich()).toBeUndefined();
+		render(item('done', { ...four, left_out_name: 'clip.mp4' }), {
+			onexpand: vi.fn(),
+			expanded: true
+		});
+		expect(showWhich()).toBeUndefined();
 	});
 
 	it('says nothing of the kind for a row that lost none, or one still going', () => {
@@ -519,7 +567,7 @@ describe('cancelling asks only where something is lost', () => {
 			expect(document.body.textContent).toContain('Cancel this download?');
 		});
 		expect(document.body.textContent).toContain(
-			'148.0 MB of clip.mp4 is downloaded. Canceling deletes what has downloaded, and Try again starts from the beginning.'
+			'148 MB of clip.mp4 is downloaded. Canceling deletes what has downloaded, and Try again starts from the beginning.'
 		);
 		expect(HANDLERS.oncancel).not.toHaveBeenCalled();
 	});
@@ -596,7 +644,7 @@ describe('a download held where it stands', () => {
 		// The server measures the job's workspace for a paused row the progress registry lost with
 		// the process, and has only the bytes: no total, so no bar, and the figure alone.
 		render(paused({ progress: progress({ done_bytes: 148_000_000 }) }));
-		expect(words(host.querySelector('.size'))).toBe('148.0 MB kept');
+		expect(words(host.querySelector('.size'))).toBe('148 MB kept');
 		expect(host.querySelector('.track')).toBeNull();
 	});
 

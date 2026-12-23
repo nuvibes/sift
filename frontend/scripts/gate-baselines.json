@@ -104,7 +104,7 @@
 		},
 		"test_file_lines": {},
 		"comment_share": {
-			"desktop/scripts/check_audit.mjs": 35.9,
+			"desktop/scripts/check_audit.mjs": 29.4,
 			"desktop/scripts/check_desktop_coverage.mjs": 27.1,
 			"frontend/e2e/serve.mjs": 55.3,
 			"frontend/scripts/build_if_stale.js": 36.7,
@@ -166,7 +166,7 @@
 			"frontend/scripts/prepare_fonts.js": 34.5
 		},
 		"comment_lines": {
-			"desktop/scripts/check_audit.mjs": 28,
+			"desktop/scripts/check_audit.mjs": 30,
 			"desktop/scripts/check_desktop_coverage.mjs": 35,
 			"frontend/e2e/serve.mjs": 63,
 			"frontend/scripts/build_if_stale.js": 22,

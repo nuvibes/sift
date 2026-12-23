@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
+from sift.kernel.access.history_deletes import deletes_told
 from sift.kernel.access.history_events import (
     _EVENT_COLUMNS,
     _FILTERED,
@@ -28,6 +29,7 @@ from sift.kernel.access.history_events import (
     verdict_of,
 )
 from sift.kernel.access.history_held import HELD_BACK, Withheld, withheld
+from sift.kernel.access.history_presses import told_again
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.sql_splice import splice
@@ -502,7 +504,21 @@ async def presses_recent(
                 first=events.get(firsts[key]),
             )
         )
+    presses = await deletes_told(database, viewer, await _said_again(database, presses))
     return presses, int(rows[0]["total"])
+
+
+async def _said_again(database: Database, lines: Sequence[Press]) -> list[Press]:
+    """Each press that read files' details, saying "again" only where all its files are on the line
+    and each had been read before."""
+    told: list[tuple[LedgerEvent, list[str]]] = []
+    for one in lines:
+        things = one.subjects if one.folded > 1 else one.event.subjects
+        files = [thing.id for thing in things if thing.kind == "asset"]
+        whole = one.folded == 1 or one.subject_counts.get("asset", 0) == len(files)
+        told.append((one.event, files if whole else []))
+    events = await told_again(database, told)
+    return [replace(one, event=event) for one, event in zip(lines, events, strict=True)]
 
 
 async def _subjects_read(

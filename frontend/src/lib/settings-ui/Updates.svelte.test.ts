@@ -42,6 +42,7 @@ const AVAILABLE: UpdateState = {
 	update_available: true,
 	notes:
 		'## What changed\n\nFaster **thumbnails**.\n\n- one fix\n- [read more](https://releases.example/sift/tag/v1.5.0)\n- [elsewhere](https://evil.example/)\n\n<img src=x onerror=steal(1)>',
+	installed_notes: '',
 	release_page: 'https://releases.example/sift/tag/v1.5.0',
 	last_checked: 0,
 	dismissed: false,
@@ -53,6 +54,7 @@ const NOTHING_KNOWN: UpdateState = {
 	latest_version: null,
 	update_available: false,
 	notes: '',
+	installed_notes: '',
 	release_page: '',
 	last_checked: 0,
 	dismissed: false,
@@ -580,9 +582,37 @@ it('copies the version when it is pressed, the one copy helper the file name use
 	expect(press?.textContent).toContain('Sift 1.4.0');
 });
 
+describe('the release notes of the version that runs', () => {
+	const UP_TO_DATE: UpdateState = {
+		...NOTHING_KNOWN,
+		latest_version: '1.4.0',
+		installed_notes: 'Sorts by **date taken**.',
+		last_checked: 1_700_000_000
+	};
+
+	it('are drawn under their heading, with nothing to install', () => {
+		show(UP_TO_DATE);
+		expect(host.querySelector('#notes-heading')?.textContent).toBe(COPY.notes);
+		expect(host.querySelector('.notes-body strong')?.textContent).toBe('date taken');
+		expect(host.querySelector('#apply-heading')).toBeNull();
+		expect(text()).not.toContain('is available');
+	});
+
+	it('give way to the notes of a newer version', () => {
+		show({ ...AVAILABLE, installed_notes: 'Sorts by date taken.' });
+		expect(host.querySelector('.notes-body')?.textContent).toContain('What changed');
+		expect(host.querySelector('.notes-body')?.textContent).not.toContain('date taken');
+	});
+
+	it('leave no empty heading where there are none', () => {
+		show(NOTHING_KNOWN);
+		expect(host.querySelector('#notes-heading')).toBeNull();
+	});
+});
+
 /* A link to a row the pane leaves out says why rather than that the setting moved. */
 describe('a link to a row that is not drawn', () => {
-	it('says no notice is hidden, and that the notes wait for a new version', async () => {
+	it('says no notice is hidden, and that there are no release notes to show yet', async () => {
 		show(NOTHING_KNOWN);
 		host.className = 'section-body';
 		const { toasts } = await import('$lib/shell/toasts.svelte');
@@ -596,7 +626,9 @@ describe('a link to a row that is not drawn', () => {
 		}
 		said.mockClear();
 		await expect(revealSetting('notes-heading')).resolves.toBe(false);
-		expect(said).toHaveBeenCalledWith('Release notes are shown here when a new version is out.');
+		expect(said).toHaveBeenCalledWith(
+			'Sift has no release notes to show yet. Press Check now to read the public list of releases.'
+		);
 		expect(said).not.toHaveBeenCalledWith(ROW_NOT_FOUND);
 	});
 });

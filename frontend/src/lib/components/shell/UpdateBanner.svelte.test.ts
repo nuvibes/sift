@@ -7,6 +7,12 @@ vi.mock('$lib/shell/interface-state.svelte', () => ({
 	markSeen: (tip: string, occasion: string) => seen.set(tip, occasion)
 }));
 
+const openSettings = vi.fn();
+vi.mock('$lib/settings-ui/settings-view', async (original) => ({
+	...(await original<Record<string, unknown>>()),
+	openSettings
+}));
+
 const { session } = await import('$lib/shell/session.svelte');
 const { updates } = await import('$lib/shell/updates.svelte');
 const { notices } = await import('$lib/tips/notices.svelte');
@@ -21,6 +27,7 @@ const AVAILABLE: UpdateState = {
 	latest_version: '1.5.0',
 	update_available: true,
 	notes: 'Faster thumbnails.',
+	installed_notes: '',
 	release_page: '',
 	last_checked: 0,
 	last_check: null,
@@ -44,6 +51,7 @@ async function render(state: UpdateState | null, { admin = true }: { admin?: boo
 
 beforeEach(() => {
 	seen.clear();
+	openSettings.mockReset();
 	notices.withdraw('notice.new_version');
 	notices.withdraw('notice.updated');
 });
@@ -92,9 +100,52 @@ describe('an update', () => {
 		expect(seen.get('notice.updated')).toBe('1.4.0');
 	});
 
-	it('is said once a later version runs', async () => {
+	const UPDATED: UpdateState = {
+		...AVAILABLE,
+		update_available: false,
+		latest_version: '1.4.0',
+		notes: '',
+		installed_notes: 'Sorts by date taken.',
+		last_checked: 1_700_000_000
+	};
+
+	it('is said once a later version runs, and leads to the notes of that version', async () => {
 		seen.set('notice.updated', '1.3.0');
-		await render({ ...AVAILABLE, update_available: false, latest_version: '1.4.0' });
+		await render(UPDATED);
 		expect(notices.showing?.id).toBe('notice.updated');
+		expect(notices.showing?.sentence).toBe(
+			'Sift was updated to 1.4.0, and its notes say what changed.'
+		);
+		notices.press('notice.updated');
+		expect(openSettings).toHaveBeenCalledExactlyOnceWith('updates', 'notes-heading');
+		expect(seen.get('notice.updated')).toBe('1.4.0');
+	});
+
+	it.each([
+		['the check read no notes for it', { installed_notes: '', latest_version: null }],
+		[
+			'the pane shows the notes of a newer version',
+			{ notes: 'Faster thumbnails.', installed_notes: '', dismissed: true, update_available: true }
+		]
+	])('promises no notes where %s', async (_why, state) => {
+		seen.set('notice.updated', '1.3.0');
+		await render({ ...UPDATED, ...state });
+		expect(notices.showing?.sentence).toBe(
+			'Sift was updated to 1.4.0, the version Updates and Info now shows.'
+		);
+		notices.press('notice.updated');
+		expect(openSettings).toHaveBeenCalledExactlyOnceWith('updates', 'updates.version');
+	});
+
+	it('waits for the first check after a start, then says which it is', async () => {
+		seen.set('notice.updated', '1.3.0');
+		await render({ ...UPDATED, latest_version: null, installed_notes: '', last_checked: 0 });
+		expect(notices.showing).toBeNull();
+		expect(seen.get('notice.updated')).toBe('1.3.0');
+
+		updates.state = UPDATED;
+		flushSync();
+		await new Promise((done) => setTimeout(done, 0));
+		expect(notices.showing?.sentence).toContain('its notes say what changed');
 	});
 });

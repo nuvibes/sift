@@ -25,6 +25,9 @@ from sift.kernel.db import Database, in_clause
 #: The payload's key for all of this.
 SAID: Final = "said"
 
+#: The kinds whose name alone does not say what it names.
+_KIND_SAID = frozenset({"photo_set", "site", "tag"})
+
 #: The most things "Show which" keeps for one row.
 MOST_KEPT: Final = 100
 
@@ -39,8 +42,8 @@ _SET_NAMED_WHEN_DELETED = _NAMED_WHEN_DELETED.replace("'asset'", "'photo_set'")
 
 @dataclass(frozen=True, slots=True)
 class Kept:
-    """A file, a folder or a Photo Set in a task's line; `otherwise` is said where it may not be
-    named."""
+    """A file, a folder, a Photo Set, a person, a Site or a tag in a task's line; `otherwise` is
+    said where it may not be named."""
 
     kind: str
     id: str
@@ -156,7 +159,28 @@ async def _named(
         for key, one in (await access.visible_folders_of(viewer, folders)).items():
             if not one.concealed or viewer.show_hidden:
                 named["folder", key] = thing("folder", key, one.name)
+    named |= await _catalog_named(access, viewer, things)
     return named | await _sets_named(database, access, viewer, things)
+
+
+async def _catalog_named(
+    access: Repository, viewer: Viewer, things: Sequence[tuple[str, str]]
+) -> dict[tuple[str, str], Piece]:
+    """The people, Sites and tags among these that this reader may be shown."""
+    wanted: dict[str, list[str]] = {}
+    for kind, key in things:
+        wanted.setdefault(kind, []).append(key)
+    found: dict[tuple[str, str], str] = {}
+    if people := wanted.get("person"):
+        for key, person in (await access.visible_people(viewer, people)).items():
+            found["person", key] = person.name
+    if sites := wanted.get("site"):
+        for key, site in (await access.visible_sites(viewer, sites)).items():
+            found["site", key] = site.name
+    if tags := wanted.get("tag"):
+        for key, tag in (await access.visible_tags(viewer, tags)).items():
+            found["tag", key] = tag.name
+    return {(kind, key): thing(kind, key, name) for (kind, key), name in found.items()}
 
 
 async def _sets_named(
@@ -198,7 +222,7 @@ def _thing_said(one: Sequence[Any], named: Mapping[tuple[str, str], Piece]) -> L
     piece = named.get((kind, str(one[1])))
     if piece is None:
         return said(str(one[2]))
-    return with_its_kind(kind, piece) if kind == "photo_set" else said(piece)
+    return with_its_kind(kind, piece) if kind in _KIND_SAID else said(piece)
 
 
 def _which(each: Mapping[str, Any], named: Mapping[tuple[str, str], Piece]) -> tuple[Group, ...]:

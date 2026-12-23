@@ -5634,7 +5634,7 @@
         "type": "object"
       },
       "DownloadFiles": {
-        "description": "Everything one paste put in the library, in the order it landed.",
+        "description": "Everything one paste put in the library, in the order it landed, and what it left out.",
         "properties": {
           "files": {
             "default": [],
@@ -5643,10 +5643,19 @@
             },
             "title": "Files",
             "type": "array"
+          },
+          "left_out": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DownloadLeftOut"
+            },
+            "title": "Left Out",
+            "type": "array"
           }
         },
         "required": [
-          "files"
+          "files",
+          "left_out"
         ],
         "title": "DownloadFiles",
         "type": "object"
@@ -5816,6 +5825,17 @@
               }
             ],
             "title": "Job Id"
+          },
+          "left_out_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out Name"
           },
           "person_id": {
             "anyOf": [
@@ -6039,10 +6059,30 @@
           "folder",
           "files_offered",
           "files_left_out",
+          "left_out_name",
           "reads_refused",
           "waiting"
         ],
         "title": "DownloadItem",
+        "type": "object"
+      },
+      "DownloadLeftOut": {
+        "description": "One file a link offered that the download left out, and why.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "DownloadLeftOut",
         "type": "object"
       },
       "DownloadPlace": {
@@ -44900,7 +44940,7 @@
     },
     "/api/downloads/{download_id}/files": {
       "get": {
-        "description": "Every file one paste produced, named, asked for when a row is opened.",
+        "description": "Every file one paste produced, named, and what it left out; asked as a row is opened.",
         "operationId": "files_of_download_api_downloads__download_id__files_get",
         "parameters": [
           {

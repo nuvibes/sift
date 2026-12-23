@@ -192,9 +192,17 @@ async def test_a_pass_that_gave_up_says_what_it_could_not_do(
     assert all("the tool said" not in _words(one) for one in lines)
 
 
-async def test_the_details_read_again_are_said_and_the_read_that_took_the_file_in_is_not(
-    temp_db: Database, access: Repository, world: World, actors: Actors
+@pytest.mark.parametrize("read_before", [True, False])
+async def test_details_read_are_said_again_only_after_an_earlier_read_and_never_at_the_import(
+    temp_db: Database, access: Repository, world: World, actors: Actors, read_before: bool
 ) -> None:
+    if read_before:
+        # A picture is made only of a file that has been read.
+        await temp_db.execute(
+            "INSERT INTO derivatives (id, asset_id, kind, params, rel_cache_path, created_at)"
+            " VALUES ('d1', ?, 'thumb', '{}', 'x.jpg', ?)",
+            (world.solo, ARRIVED),
+        )
     for asset_id, at in ((world.solo, LATER), (world.twin, ARRIVED + EPISODE_GAP)):
         await temp_db.execute(
             "INSERT INTO asset_probes (asset_id, probe_version, tool, body, probed_at)"
@@ -202,8 +210,8 @@ async def test_the_details_read_again_are_said_and_the_read_that_took_the_file_i
             (asset_id, at),
         )
 
-    [again] = await _lines(temp_db, access, actors, world.solo)
-    assert _words(again) == "Sift read the details of solo.mp4 again"
+    said = [_words(one) for one in await _lines(temp_db, access, actors, world.solo)]
+    assert said[-1] == "Sift read the details of solo.mp4" + (" again" if read_before else "")
     assert await _lines(temp_db, access, actors, world.twin) == []
 
 

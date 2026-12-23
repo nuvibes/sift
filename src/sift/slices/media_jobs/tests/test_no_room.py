@@ -46,7 +46,7 @@ async def test_a_pass_with_work_waiting_says_the_disk_is_full_and_one_running_do
 
     full = await _families(work, None, _board(False), None, _Queue())  # type: ignore[arg-type]
     assert full["generate"].reason == NO_ROOM
-    assert NO_ROOM == "Blocked: less than 5.4 GB free on the disk Sift works on."
+    assert NO_ROOM == "Blocked: less than 5.0 GB free on the disk Sift works on."
     running = {"drawing": {"running": 1}}
     pressed = await _families(work, None, _board(False), None, _Queue(), running)  # type: ignore[arg-type]
     assert pressed["generate"].reason is None, "a press running on a full disk is under way"

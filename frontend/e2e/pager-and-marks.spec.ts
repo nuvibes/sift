@@ -7,6 +7,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { stillFor } from './settled';
 import { rewrite } from './routes';
 import { tileSizeSlider } from './tile-size';
 
@@ -247,7 +248,7 @@ test('the marks are the same size at every notch of the slider', async ({ page }
 	/* Zero removes the marks rather than resizing them. */
 	for (const notch of [1, 2, 3]) {
 		await slider.fill(String(notch));
-		await page.waitForTimeout(300);
+		await stillFor(page.locator('.tile').first(), 300);
 		/* The mark, not its wrapper, which takes its child's height. */
 		const height = await page.evaluate(() => {
 			const mark = document.querySelector('.marks .mark');

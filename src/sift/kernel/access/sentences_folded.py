@@ -15,7 +15,11 @@ from sift.kernel.access.sentences_feed import (
     _template,
     machine_line,
 )
-from sift.kernel.access.sentences_gone import deleted_where
+from sift.kernel.access.sentences_gone import (
+    EACH_DELETED,
+    deleted_where,
+    with_clauses,
+)
 from sift.kernel.access.sentences_ledger import A_THING, Group, Said
 from sift.kernel.access.sentences_pieces import (
     SIFT,
@@ -30,7 +34,7 @@ from sift.kernel.access.sentences_pieces import (
 )
 from sift.kernel.access.sentences_songs import _song_line
 from sift.kernel.access.sentences_swaps import _arrived_by_swap, swap_ended, swap_started
-from sift.kernel.access.sentences_things import group_of, slot, things_said
+from sift.kernel.access.sentences_things import files_were_on, group_of, slot, things_said
 from sift.kernel.access.sentences_who import FROM_PASS_MANY, pressed_act, times_said, today_words
 from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import UPDATE_TO
@@ -268,12 +272,11 @@ def _pressed(
     files = counts.get("asset", 0)
     named = by_kind.get("asset", [])
     file_line = things_said("asset", named, files)
+    did = pressed_act(passes_of(payload), file_line, again=payload.get("again") is True)
     if files == 1 and named:
-        return Said(
-            said(by, " had Sift ", pressed_act(passes_of(payload), file_line), times_said(acts))
-        )
+        return Said(said(by, " had Sift ", did, times_said(acts)))
     return Said(
-        said(by, " had Sift ", pressed_act(passes_of(payload), file_line)),
+        said(by, " had Sift ", did),
         groups=groups_of(["asset"]),
     )
 
@@ -293,7 +296,35 @@ def _tailed(
     )
 
 
-def _folded_delete(by: str, acts: int, what: Line, payload: Mapping[str, object]) -> Line:
+def _kinds_deleted(things: Mapping[str, Line], payload: Mapping[str, object]) -> Line:
+    """Things of several kinds one press deleted, each with its own clause: those with one last, so
+    no clause reads as another thing's."""
+    clauses = {
+        kind: clause
+        for kind, held in _each_deleted(payload).items()
+        if kind in things and (clause := deleted_where(held))
+    }
+    told = with_clauses([(things[kind], clause) for kind, clause in clauses.items()])
+    return listed([*(one for kind, one in things.items() if kind not in clauses), *told])
+
+
+def _each_deleted(payload: Mapping[str, object]) -> dict[str, Mapping[str, object]]:
+    held = payload.get(EACH_DELETED)
+    each = held if isinstance(held, Mapping) else {}
+    return {str(kind): one for kind, one in each.items() if isinstance(one, Mapping)}
+
+
+def _files_of_each(payload: Mapping[str, object]) -> tuple[Group, ...]:
+    return tuple(one for held in _each_deleted(payload).values() for one in files_were_on(held))
+
+
+def _folded_delete(
+    by: str, acts: int, things: Mapping[str, Line], payload: Mapping[str, object]
+) -> Line:
+    """Many deletes: `things` is what each kind of them is said as."""
+    if len(things) > 1:
+        return said(by, " deleted ", _kinds_deleted(things, payload))
+    what = listed(list(things.values())) or counted_line(acts, "files")
     floor = payload.get("under_floor")
     if not isinstance(floor, int) or isinstance(floor, bool):
         return said(by, " deleted ", what, deleted_where(payload, several=acts > 1))
@@ -327,8 +358,9 @@ def _folded_from_template(
     preferred = act.about_kind if act is not None and act.about_kind in by_kind else None
     kinds = [preferred] if preferred else [kind for kind in by_kind if kind != object_kind]
     kinds = kinds or list(by_kind)
+    always = act is not None and act.kinded
 
-    def subjects_said(with_kind: bool, always: bool = False) -> Line:
+    def subjects_said(with_kind: bool) -> Line:
         # A press whose acts recorded no subject this viewer may be told about still says how
         # many: in the words the act counts in ("3 files"), never "3 times".
         return listed(
@@ -345,7 +377,8 @@ def _folded_from_template(
 
     recognized = verb == "linked" and object_kind == "person" and by == SIFT and task == "faces"
     if verb == "deleted":
-        line = _folded_delete(by, acts, subjects_said(False, always=True), payload)
+        named = {k: things_said(k, by_kind[k], counts.get(k, 0), always=True) for k in kinds}
+        line = _folded_delete(by, acts, named, payload)
     elif recognized:
         line = said(by, " recognized ", objects_said(False), " in ", subjects_said(False))
     elif verb == "enriched" and not many_objects and objects and objects[0].text == by:
@@ -367,9 +400,7 @@ def _folded_from_template(
             template,
             {
                 "by": said(by),
-                **slot(
-                    "subjects", lambda kind: subjects_said(kind, act is not None and act.kinded)
-                ),
+                **slot("subjects", subjects_said),
                 **slot("object", objects_said),
             },
         )
@@ -380,7 +411,7 @@ def _folded_from_template(
     # ONE SWAP'S ARRIVALS FOLD APART FROM ANOTHER'S (the fold key holds the session), so the newest
     # act's device is the whole press's: "Sift added 38 files to the library by swap from device".
     line = _arrived_by_swap(line, by, verb, task, payload)
-    return Said(line, groups=groups_of(kinds))
+    return Said(line, groups=groups_of(kinds) + _files_of_each(payload))
 
 
 def subject_line_of(pieces: Sequence[Piece]) -> Line:

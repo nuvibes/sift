@@ -409,7 +409,7 @@ async def _join_in_shares(rig: _HostRig, **says: Any) -> None:
 
 @_needs_psk
 async def test_a_stream_carries_a_ready_file_rather_than_waiting_for_one_still_being_read(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE SLOW START FROM A SHARE. Every file is read whole (its digest) before its first piece
     leaves, so on a slow storage the files become ready one after another. A stream with nothing
@@ -431,11 +431,19 @@ async def test_a_stream_carries_a_ready_file_rather_than_waiting_for_one_still_b
     files = {"a": os.urandom(CHUNK_SIZE * 3), "b": b"b" * 1000, "c": b"c" * 1000}
     async with _host_rig(tmp_path, files, prepare=slow_share) as rig:
         await _join_in_shares(rig)
+        live = rig.live
+        asked: set[object] = set()
+        waiting = live._wait_for_work
+
+        async def found_nothing() -> None:
+            asked.add(asyncio.current_task())
+            await waiting()
+
+        monkeypatch.setattr(live, "_wait_for_work", found_nothing)
         await rig.transferring("a", "b", "c")
         streams = [await rig.stream() for _ in range(3)]
-        # Every stream has asked before anything is ready.
-        await _until(lambda: len(rig.live.stream_tasks) == 3)
-        await asyncio.sleep(0.1)
+        # Every stream has asked, and waits, before anything is ready.
+        await _until(lambda: len(asked) == 3)
         first_read.set()
 
         headers = [await stream.read(WITHIN) for stream in streams]

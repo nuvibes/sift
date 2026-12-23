@@ -2,6 +2,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { stillFor } from './settled';
 
 const ASSETS = [
 	{ id: 's1', media_type: 'video', width: 1920, height: 1080, duration_ms: 95_000 },
@@ -101,7 +102,7 @@ test('the list stays up while the pointer crosses the gap under the bar slowly',
 	await expect(list).toBeVisible();
 
 	// The list slides out from under the bar: its place is read once it has stopped.
-	await page.waitForTimeout(400);
+	await stillFor(list, 400);
 	const top = (await list.boundingBox())?.y ?? 0;
 	expect(top, 'the list touches the bar, so there is no gap to cross').toBeGreaterThan(
 		box.y + box.height

@@ -24,7 +24,7 @@ _AFTER_A_FIGURE = re.compile(r"\s?(?:bytes?|[kKMGT]i?B|B)\b(?!/)")
 _UNIT = re.compile(r"B|[kKMGT]i?B")
 
 SAID_ITSELF: Mapping[str, tuple[int, str]] = {
-    "diagnosis/verdict.py": (2, "a machine's memory, sold in whole 1024s"),
+    "diagnosis/verdict.py": (1, "a machine's memory, sold in whole 1024s"),
     "faces/service_starters.py": (1, "what a log names a picture by"),
     "media_edit/service.py": (2, "part of a file's name"),
     "media_edit/settings.py": (2, "an upload limit, in the unit it is published in"),

@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import json
 import time
-from dataclasses import replace
+from collections.abc import Sequence
+from dataclasses import asdict, replace
 
 from sift.kernel.access import (
     attribute_to_person,
@@ -41,6 +43,7 @@ from sift.slices.download.service_views import (
     UsernameFrom,
 )
 from sift.slices.download.sources.registry import Attribution, site_key
+from sift.slices.download.sources.resolved import LeftOut
 
 #: Rows the job behind them has given up on, which nothing will ever settle from the inside.
 _ORPHANED = """
@@ -101,8 +104,13 @@ _SET_DONE = (
     "UPDATE downloads SET state = ?, asset_id = ?, site = ?, username = ?, username_from = ?,"
     " filename = ?, finished_at = ?, seen_at = NULL, post_id = ?, title = ?, posted = ?,"
     " original = ?, files_offered = ?, files_left_out = ?, site_id = ?, person_id = ?,"
-    " reads_refused = ? WHERE id = ?"
+    " reads_refused = ?, left_out_files = ? WHERE id = ?"
 )
+
+#: How many of the files left out one row keeps by name; `files_left_out` counts every one.
+MOST_LEFT_OUT_KEPT = 100
+
+_LEFT_OUT_OF = "SELECT left_out_files FROM downloads WHERE id = ?"
 
 #: The earlier rows of the same link whose file has since been deleted, given the file this one
 #: landed. Held to the same name the row remembers, so a link whose contents change (a story tray,
@@ -148,6 +156,13 @@ class DownloadLedger(DownloadControls):
         """Every file this download produced that is still in the library, oldest first."""
         rows = await self._db.fetch_all(_FILES_OF, (download_id,))
         return [str(row["asset_id"]) for row in rows]
+
+    async def left_out_of(self, download_id: str) -> list[LeftOut]:
+        """The files this download left out, in the link's order; empty where none were kept."""
+        row = await self._db.fetch_one(_LEFT_OUT_OF, (download_id,))
+        if row is None or row["left_out_files"] is None:
+            return []
+        return [LeftOut(**one) for one in json.loads(row["left_out_files"])]
 
     async def item_already_done(self, hash_value: str, media_key: str) -> bool:
         """Whether one piece of media behind this link has already been fetched and kept.
@@ -295,7 +310,7 @@ class DownloadLedger(DownloadControls):
         username_from: UsernameFrom | None = None,
         named_from: naming.Facts | None = None,
         offered: int = 0,
-        left_out: int = 0,
+        left_out: Sequence[LeftOut] = (),
         reads_refused: str | None = None,
     ) -> None:
         """Record a finished download: `duplicate` where every file was already in the library.
@@ -326,10 +341,13 @@ class DownloadLedger(DownloadControls):
                     else named_from.posted.isoformat(),
                     None if named_from is None else named_from.original,
                     offered if left_out else None,
-                    left_out or None,
+                    len(left_out) or None,
                     site_id,
                     person_id,
                     reads_refused,
+                    json.dumps([asdict(one) for one in left_out[:MOST_LEFT_OUT_KEPT]])
+                    if left_out
+                    else None,
                     download_id,
                 ),
             )

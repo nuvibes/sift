@@ -25,7 +25,9 @@ from sift.slices.download.service import (
     site_home_of,
     site_name_of,
 )
+from sift.slices.download.service_ledger import MOST_LEFT_OUT_KEPT
 from sift.slices.download.sources import url_hash
+from sift.slices.download.sources.resolved import LeftOut
 
 _URL = "https://www.tiktok.com/@creator/video/1"
 
@@ -978,19 +980,44 @@ async def test_an_album_that_lost_a_file_keeps_how_many_on_its_row(
     )
 
     await download_service.mark_done(
-        album, asset_id="a1", site="TikTok", username="creator", offered=219, left_out=1
+        album,
+        asset_id="a1",
+        site="TikTok",
+        username="creator",
+        offered=219,
+        left_out=[LeftOut("clip.mp4", "Bunkr answered 404 Not Found.")],
     )
     await download_service.mark_done(
-        whole, asset_id="a1", site="TikTok", username="creator", offered=40, left_out=0
+        whole, asset_id="a1", site="TikTok", username="creator", offered=40, left_out=[]
     )
 
     lost = await _view(download_service, album)
     assert (lost.files_offered, lost.files_left_out) == (219, 1)
+    assert lost.left_out_name == "clip.mp4"
+    assert await download_service.left_out_of(album) == [
+        LeftOut("clip.mp4", "Bunkr answered 404 Not Found.")
+    ]
+    assert await download_service.left_out_of(whole) == []
     kept = await _view(download_service, whole)
-    assert (kept.files_offered, kept.files_left_out) == (None, None)
+    assert (kept.files_offered, kept.files_left_out, kept.left_out_name) == (None, None, None)
     page = await download_service.list_downloads(limit=10)
-    listed = {one.id: (one.files_offered, one.files_left_out) for one in page.downloads}
-    assert listed == {album: (219, 1), whole: (None, None)}
+    listed = {one.id: (one.files_left_out, one.left_out_name) for one in page.downloads}
+    assert listed == {album: (1, "clip.mp4"), whole: (None, None)}
+
+
+async def test_a_long_list_of_files_left_out_is_kept_in_part_and_counted_whole(
+    download_service: DownloadService, registered_download: None, temp_db: Database
+) -> None:
+    await _insert_asset(temp_db, "a1")
+    album = await download_service.submit_url(url=_URL, dest_folder_id=None)
+    lost = [LeftOut(f"clip-{n}.mp4", "Too large.") for n in range(MOST_LEFT_OUT_KEPT + 5)]
+
+    await download_service.mark_done(
+        album, asset_id="a1", site="TikTok", username="creator", offered=200, left_out=lost
+    )
+
+    assert await download_service.left_out_of(album) == lost[:MOST_LEFT_OUT_KEPT]
+    assert (await _view(download_service, album)).files_left_out == len(lost)
 
 
 async def test_a_read_its_tunnel_refused_stays_on_a_row_that_landed(

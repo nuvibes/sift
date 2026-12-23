@@ -23,6 +23,8 @@ export interface UpdateState {
 	update_available: boolean;
 	/** The release notes, as published: Markdown, drawn through `notesBlocks` and never as HTML. */
 	notes: string;
+	/** The release notes of the version that runs, where the last check read them; else empty. */
+	installed_notes: string;
 	/** The release's own page, https only, or empty. The one address the notes may link to. */
 	release_page: string;
 	/** Unix time of the last attempt, or 0 if none has happened. */

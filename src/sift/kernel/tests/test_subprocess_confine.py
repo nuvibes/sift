@@ -23,6 +23,7 @@ from sift.kernel import subprocess_jobs as jobs
 from sift.kernel import subprocess_policy as policy
 from sift.kernel.config import vendored_tool
 from sift.kernel.jobs.failure_words import in_one_line, in_plain_words
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.unit
 
@@ -171,7 +172,7 @@ def listener() -> Iterator[tuple[int, list[bytes]]]:
     thread.start()
     yield server.getsockname()[1], heard
     stop.set()
-    thread.join(5)
+    thread.join(EVENTUALLY_SECONDS)
     server.close()
 
 

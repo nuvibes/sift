@@ -43,12 +43,15 @@
 	});
 
 	$effect(() => {
-		const current = updates.state?.current_version;
-		if (!session.isAdmin || !current) return;
-		void sayUpdated(current);
+		const known = updates.state;
+		if (!session.isAdmin || !known?.current_version) return;
+		/* The pane draws a newer version's notes over these. */
+		const hasNotes = !known.notes && known.installed_notes.trim() !== '';
+		void sayUpdated(known.current_version, hasNotes, known.last_checked > 0);
 	});
 
-	async function sayUpdated(current: string): Promise<void> {
+	/** `checked`: before the first check after a start, whether there are notes isn't known. */
+	async function sayUpdated(current: string, hasNotes: boolean, checked: boolean): Promise<void> {
 		let seen: string | null;
 		try {
 			seen = await seenFor('notice.updated');
@@ -59,7 +62,8 @@
 			markSeen('notice.updated', current);
 			return;
 		}
-		const words = NOTICE_WORDS.updated;
+		if (!hasNotes && !checked) return;
+		const words = hasNotes ? NOTICE_WORDS.updated : NOTICE_WORDS.updated.noNotes;
 		void notices.offer({
 			id: 'notice.updated',
 			occasion: current,
@@ -67,7 +71,7 @@
 			tone: 'new',
 			sentence: words.sentence(current),
 			action: words.action,
-			onaction: () => openSettings('updates', 'notes-heading')
+			onaction: () => openSettings('updates', hasNotes ? 'notes-heading' : 'updates.version')
 		});
 	}
 </script>

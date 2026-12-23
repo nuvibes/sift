@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.constraints import NO_FILTER, AllOf, AssetFilter, Where
+from sift.kernel.access.job_lines import Kept, Run, kept, plain
+from sift.kernel.access.sentences_things import counted
 from sift.kernel.enrichment import (
     DEFAULT_STRATEGY,
     Enricher,
@@ -425,8 +427,9 @@ async def link_invented(
     for one in wanted:
         with _one_of_many(
             tally,
+            [],
             event="stashbox.link_invented.failed",
-            subject=one.subject.value,
+            subject=one.subject,
             subject_id=one.local_id,
         ):
             tally[
@@ -606,9 +609,21 @@ async def strategies_for(settings: SettingsSeam, subject: Subject) -> dict[str, 
     return out
 
 
+#: What went wrong in a batch, each by its kind and id.
+Failed = list[tuple[str, str]]
+
+
 @contextmanager
-def _one_of_many(tally: Counter[Outcome], *, event: str, **about: object) -> Iterator[None]:
-    """One item of a batch going wrong: logged with its ids, counted, and the loop carries on.
+def _one_of_many(
+    tally: Counter[Outcome],
+    failed: Failed,
+    *,
+    event: str,
+    subject: Subject,
+    subject_id: str,
+    **about: object,
+) -> Iterator[None]:
+    """One item of a batch going wrong: logged with its ids, kept, and the loop carries on.
 
     `JobBlocked` is re-raised: sealed keys are true of every subject, and the kernel parks the job.
     """
@@ -617,8 +632,9 @@ def _one_of_many(tally: Counter[Outcome], *, event: str, **about: object) -> Ite
     except JobBlocked:
         raise
     except Exception:
-        log.exception(event, **about)
+        log.exception(event, subject=subject.value, subject_id=subject_id, **about)
         tally[Outcome.FAILED] += 1
+        failed.append((subject.value, subject_id))
 
 
 async def enrich_entities(context: JobContext, *, entities: EntityEnricher) -> None:
@@ -631,6 +647,7 @@ async def enrich_entities(context: JobContext, *, entities: EntityEnricher) -> N
     # Named by whoever queued it, so one press stays one decision.
     only = str(context.payload.get("box") or "") or None
     tally: Counter[Outcome] = Counter()
+    failed: Failed = []
     for one in context.payload.get("subjects") or []:
         if not isinstance(one, dict):
             continue
@@ -646,8 +663,9 @@ async def enrich_entities(context: JobContext, *, entities: EntityEnricher) -> N
         known_box, remote_id = str(one.get("box") or ""), str(one.get("remote_id") or "")
         with _one_of_many(
             tally,
+            failed,
             event="stashbox.enrich.subject_failed",
-            subject=subject.value,
+            subject=subject,
             subject_id=local_id,
         ):
             if known_box and remote_id and only in (None, known_box):
@@ -658,7 +676,7 @@ async def enrich_entities(context: JobContext, *, entities: EntityEnricher) -> N
                 tally[await entities.enrich(subject, local_id, name, master_key, only=only)] += 1
 
     settled = sum(count for outcome, count in tally.items() if outcome.settled)
-    await context.set_note(_enriched(tally))
+    await _put_note(context, _note_of(tally, failed), failed)
     log.info(
         "stashbox.enrich.batch",
         asked=len(context.payload.get("subjects") or []),
@@ -683,10 +701,33 @@ def _enriched(tally: Counter[Outcome]) -> str:
         said.append(f"{tally[Outcome.UNKNOWN]} not found on any stash-box that's turned on")
     if tally[Outcome.KEPT_LOCAL]:
         said.append(f"{tally[Outcome.KEPT_LOCAL]} kept local, so nothing was sent")
-    if tally[Outcome.FAILED]:
-        # Last, and it says where to look: a traceback in a note helps nobody.
-        said.append(f"{tally[Outcome.FAILED]} failed, and the log says which")
     return ". ".join(said) + "." if said else "Nothing to ask about."
+
+
+def _note_of(tally: Counter[Outcome], failed: Failed) -> list[Run]:
+    """What the batch came to, ending on what failed: the one by name, several by their count."""
+    if not failed:
+        return [_enriched(tally)]
+    of_kind: dict[str, list[str]] = {}
+    for kind, one in dict.fromkeys(failed):
+        of_kind.setdefault(kind, []).append(one)
+    went = tally.total() > tally[Outcome.FAILED]
+    said: list[Run] = [f"{_enriched(tally)} " if went else "", "Sift couldn't look up "]
+    for nth, (kind, ids) in enumerate(of_kind.items()):
+        words = counted(kind, len(ids))
+        said += [" and " if nth else "", Kept(kind, ids[0], words) if len(ids) == 1 else words]
+    return [*said, ", and the log says why."]
+
+
+async def _put_note(context: JobContext, note: list[Run], failed: Failed) -> None:
+    """Put the note on the task, with what "Show which" opens to: the first kind that failed more
+    than once."""
+    each = list(dict.fromkeys(failed))
+    many = Counter(kind for kind, _id in each)
+    listed = next((kind for kind, count in many.items() if count > 1), "")
+    which = [one for kind, one in each if kind == listed]
+    await context.keep(kept(note=note, which=(listed, which), total=len(which)))
+    await context.set_note(plain(note))
 
 
 async def link_what_boxes_invented(
@@ -716,6 +757,7 @@ async def link_what_boxes_invented(
     if key is None:
         raise WaitingForPassword("the stash-box keys")
     tally: Counter[Outcome] = Counter()
+    failed: Failed = []
     not_asked = 0
     owed = [*people, *sites]
     done = 0
@@ -732,8 +774,9 @@ async def link_what_boxes_invented(
             before = tally[Outcome.FAILED]
             with _one_of_many(
                 tally,
+                failed,
                 event="stashbox.link_invented.subject_failed",
-                subject=subject.value,
+                subject=subject,
                 subject_id=local_id,
                 box_id=box_id,
             ):
@@ -743,13 +786,13 @@ async def link_what_boxes_invented(
             await context.set_progress(done / len(owed))
         for box_id in sorted(asking - faltered):
             await service.record_catch_up(remembered(box_id))
-    note = _enriched(tally)
+    note = _note_of(tally, failed)
     if not_asked:
-        note = (
-            f"{note} {not_asked} not asked yet, because their stash-box is turned off."
-            " The next lookup with that stash-box turned on includes them."
+        note.append(
+            f" {not_asked} not asked yet, because the stash-box each is linked to is turned off."
+            " Turn the stash-box on, and the next lookup asks about each."
         )
-    await context.set_note(note)
+    await _put_note(context, note, failed)
     log.info(
         "stashbox.link_invented.done",
         owed=len(owed),

@@ -8,6 +8,8 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
 from sift.kernel.db import Row, in_clause
+from sift.kernel.ledger import NAME_NOW
+from sift.kernel.sql_splice import splice
 
 #: How a reader runs a statement: a `Database.fetch_all` bound method, or what a feature hands in.
 Fetch = Callable[[str, Mapping[str, Any]], Awaitable[Sequence[Row]]]
@@ -108,9 +110,15 @@ async def download_bytes(fetch: Fetch, *, user_id: str, start: int, end: int) ->
     return await fetch(_DOWNLOAD_BYTES, {"user": user_id, "start": start, "end": end})
 
 
-_FILE_NAMES = (
-    "SELECT id, COALESCE(NULLIF(title, ''), original_filename, 'a file') AS name"
-    " FROM assets WHERE id IN (?*)"
+# Named as the file's own page names it, else by the last name it had on disk.
+_FILE_NAMES = splice(
+    """
+SELECT n.id AS id, COALESCE(n.name,
+       (SELECT l.filename FROM asset_locations l WHERE l.asset_id = n.id
+         ORDER BY l.last_seen_at DESC LIMIT 1), 'an unnamed file') AS name
+  FROM ({{NAMED}}) n
+""",
+    NAMED=NAME_NOW["asset"],
 )
 
 

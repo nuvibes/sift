@@ -29,6 +29,7 @@ from sift.kernel.ml.shared import SharedArray, SharedBlock, place
 from sift.kernel.ml.steps import Step, StepPool
 from sift.kernel.ml.weights import WeightStore
 from sift.kernel.tests.test_child import _example_model, machine
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 PROBE = "sift.kernel.tests.steps_probe"
 SHARES = Step(PROBE, "shares")
@@ -67,7 +68,7 @@ def gone(name: str) -> bool:
 
 
 def eventually_gone(name: str) -> bool:
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + EVENTUALLY_SECONDS
     while not gone(name):
         if time.monotonic() > deadline:
             return False

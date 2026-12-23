@@ -6,6 +6,8 @@ import { UNREACHABLE } from '$lib/shell/unreachable';
 import type { components } from '$lib/api/schema';
 import type { JobsPage } from '$lib/jobs/family';
 import { OneRead } from '$lib/jobs/one-read';
+import { untrack } from 'svelte';
+
 import { WalkingPace } from '$lib/library/changes.svelte';
 
 /* LIVE: followed by routes/+layout.svelte (heardJobs and heardDownloads on the jobs, downloads and settings bells) */
@@ -130,7 +132,7 @@ export class Imports {
 		if (this.#refused) return;
 		const turn = this.#turn;
 		try {
-			const waiting = this.waitingForCookies;
+			const waiting = untrack(() => this.waitingForCookies);
 			const facts = await api.get<Glance>('/downloads/glance');
 			if (turn !== this.#turn) return;
 			this.glance(facts);

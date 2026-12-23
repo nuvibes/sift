@@ -76,11 +76,14 @@
 		)
 	);
 
-	/* The release notes are drawn only while a new version is out. */
-	const NO_NOTES = 'Release notes are shown here when a new version is out.';
+	/* Said when a link names the release notes while there are none. */
+	const NO_NOTES =
+		'Sift has no release notes to show yet. Press Check now to read the public list of releases.';
 	$effect(() =>
 		explainAbsentRows((key) =>
-			key === 'notes-heading' && current !== null && !updates.waiting ? { because: NO_NOTES } : null
+			key === 'notes-heading' && current !== null && blocks.length === 0
+				? { because: NO_NOTES }
+				: null
 		)
 	);
 
@@ -156,7 +159,10 @@
 	const canInstall = bridge.canApplyUpdate();
 	const installsHere = $derived(canInstall && (here === null || behindHere));
 
-	const blocks = $derived(current ? notesBlocks(current.notes, current.release_page ?? '') : []);
+	/* A newer version's notes, or those of the version that runs. */
+	const blocks = $derived(
+		current ? notesBlocks(current.notes || current.installed_notes, current.release_page ?? '') : []
+	);
 
 	let installing = $state(false);
 
@@ -322,44 +328,44 @@
 		<DatabaseEngine />
 	{/if}
 
-	{#if updates.waiting}
-		{#if blocks.length > 0}
-			<section class="notes" aria-labelledby="notes-heading">
-				<SectionHeading id="notes-heading">{COPY.notes}</SectionHeading>
-				<Scroller>
-					<Panel inset="md" corner="md" floating>
-						<div class="notes-body">
-							{#each blocks as block, index (index)}
-								{#if block.kind === 'heading'}
-									<!-- A release's own headings are content, not the pane's: drawn as bold lines so
-									     the pane keeps one heading style, the frame's. -->
-									<p class="note-heading" data-level={Math.min(block.level, 3)}>
-										{@render runs(block.inline)}
-									</p>
-								{:else if block.kind === 'paragraph'}
-									<p>{@render runs(block.inline)}</p>
-								{:else if block.kind === 'list' && block.ordered}
-									<ol>
-										{#each block.items as item, at (at)}
-											<li>{@render runs(item)}</li>
-										{/each}
-									</ol>
-								{:else if block.kind === 'list'}
-									<ul>
-										{#each block.items as item, at (at)}
-											<li>{@render runs(item)}</li>
-										{/each}
-									</ul>
-								{:else if block.kind === 'code'}
-									<pre><code>{block.text}</code></pre>
-								{/if}
-							{/each}
-						</div>
-					</Panel>
-				</Scroller>
-			</section>
-		{/if}
+	{#if blocks.length > 0}
+		<section class="notes" aria-labelledby="notes-heading">
+			<SectionHeading id="notes-heading">{COPY.notes}</SectionHeading>
+			<Scroller>
+				<Panel inset="md" corner="md" floating>
+					<div class="notes-body">
+						{#each blocks as block, index (index)}
+							{#if block.kind === 'heading'}
+								<!-- A release's own headings are content, not the pane's: drawn as bold lines so
+								     the pane keeps one heading style, the frame's. -->
+								<p class="note-heading" data-level={Math.min(block.level, 3)}>
+									{@render runs(block.inline)}
+								</p>
+							{:else if block.kind === 'paragraph'}
+								<p>{@render runs(block.inline)}</p>
+							{:else if block.kind === 'list' && block.ordered}
+								<ol>
+									{#each block.items as item, at (at)}
+										<li>{@render runs(item)}</li>
+									{/each}
+								</ol>
+							{:else if block.kind === 'list'}
+								<ul>
+									{#each block.items as item, at (at)}
+										<li>{@render runs(item)}</li>
+									{/each}
+								</ul>
+							{:else if block.kind === 'code'}
+								<pre><code>{block.text}</code></pre>
+							{/if}
+						{/each}
+					</div>
+				</Panel>
+			</Scroller>
+		</section>
+	{/if}
 
+	{#if updates.waiting}
 		<section class="apply" aria-labelledby="apply-heading">
 			<SectionHeading id="apply-heading">{COPY.install.name}</SectionHeading>
 			{#if installsHere}

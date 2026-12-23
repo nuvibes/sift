@@ -18,7 +18,7 @@ function shorter(piece: ToastPiece): ToastPiece {
 }
 
 /** "1 face of Ada", or "3 faces of Ada". */
-export function facesNaming(count: number, name: string): string {
+function facesNaming(count: number, name: string): string {
 	return `${counted(count)} ${count === 1 ? 'face' : 'faces'} of ${name}`;
 }
 

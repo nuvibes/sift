@@ -67,6 +67,7 @@ from sift.kernel.access.sentences_swaps import (
     swap_undone,
 )
 from sift.kernel.access.sentences_things import (
+    files_were_on,
     group_of,
     grouped,
     same_slot,
@@ -511,7 +512,8 @@ def _feed_own_words(
         return _files_renamed(by, pieces, payload)
     if verb == "pressed":
         file = listed([(one,) for one in pieces]) or said(A_THING["asset"])
-        return Said(said(by, " had Sift ", pressed_act(passes_of(payload), file)))
+        again = payload.get("again") is True
+        return Said(said(by, " had Sift ", pressed_act(passes_of(payload), file, again=again)))
     if verb == "song_named":
         song = non_empty_str(payload.get("song"))
         return Said(
@@ -562,10 +564,10 @@ def _feed_built_lines(
         about = (
             counted_line(count, "files") if count is not None else things_named(kept, always=True)
         )
+        where = deleted_where(payload, several=count is None and len(kept) > 1)
         return Said(
-            _with_task(
-                said(by, " deleted ", about or NOT_NAMED, deleted_where(payload)), by, verb, task
-            )
+            _with_task(said(by, " deleted ", about or NOT_NAMED, where), by, verb, task),
+            groups=files_were_on(payload),
         )
     if verb in ("downloaded", "download_failed"):
         return Said(

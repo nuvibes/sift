@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from sift.slices.update_notify.version import Version, is_newer, parse
+from sift.slices.update_notify.version import Version, is_newer, is_same, parse
 
 
 @pytest.mark.parametrize(
@@ -111,3 +111,20 @@ def test_an_unreadable_version_is_never_an_update(candidate: str, current: str) 
     """The doubtful case is silence. A notice asks somebody to run a command, and a version nobody
     can read is not a reason to ask."""
     assert is_newer(candidate, current) is False
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "same"),
+    [
+        ("1.4.0", "1.4.0", True),
+        ("v1.4.0", "1.4.0", True),
+        ("1.4.0+abc123", "1.4.0", True),
+        ("1.4.0-rc.1", "1.4.0", False),
+        ("1.4.1", "1.4.0", False),
+        # Two that are not versions are not the same release, even written alike.
+        ("", "", False),
+        ("nightly", "nightly", False),
+    ],
+)
+def test_the_same_release_however_it_is_written(one: str, other: str, same: bool) -> None:
+    assert is_same(one, other) is same

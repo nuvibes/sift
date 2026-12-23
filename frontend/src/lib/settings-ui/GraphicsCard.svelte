@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { MoreAbout, ProgressBar } from '$lib/components/common';
 	import { accelWatch } from '$lib/jobs/accelerator.svelte';
+	import { size } from '$lib/library/facts';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -27,17 +28,15 @@
 
 	const accel = $derived(card.accel);
 
-	/** Gigabytes, to one place. The number is the decision: over a gigabyte is not something to
-	 *  start on somebody's connection and mention afterwards. */
-	const size = $derived(
-		accel ? `${(accel.download_bytes / 1_000_000_000).toFixed(1)} GB` : COPY.install.defaultSize
-	);
+	/** The number is the decision: over a gigabyte is not something to start on somebody's
+	 *  connection and mention afterwards. */
+	const download = $derived(size(accel?.download_bytes) ?? COPY.install.defaultSize);
 	/** The room it needs while it installs, which is more than twice what comes down: the wheels
 	 * and what they unpack to are both on the disk until the last one is through. */
 	const room = $derived(
-		accel && accel.peak_bytes > 0
-			? COPY.install.room((accel.peak_bytes / 1_000_000_000).toFixed(1))
-			: COPY.install.defaultRoom
+		(accel && accel.peak_bytes > 0 ? size(accel.peak_bytes) : null) === null
+			? COPY.install.defaultRoom
+			: COPY.install.room(size(accel?.peak_bytes) ?? '')
 	);
 
 	/** What the block says under its heading, which is a different sentence in each state. */
@@ -91,7 +90,7 @@
 			help={COPY.install.help}
 			action={COPY.install.action}
 			icon="download"
-			note={COPY.install.note(size, room)}
+			note={COPY.install.note(download, room)}
 			onclick={() => void card.install()}
 		>
 			<MoreAbout>

@@ -19,6 +19,7 @@ import pytest
 from sift.kernel import db as db_module
 from sift.kernel import db_writer
 from sift.kernel.db import Database
+from sift.testing.eventually import until
 
 pytestmark = pytest.mark.integration
 
@@ -33,6 +34,10 @@ def lines(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
     return said
 
 
+def _held(lines: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    return [fields for event, fields in lines if event == "db.writer_held"]
+
+
 async def test_a_block_holding_the_writer_is_said_while_held_and_when_it_lets_go(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
 ) -> None:
@@ -44,12 +49,15 @@ async def test_a_block_holding_the_writer_is_said_while_held_and_when_it_lets_go
         async with database.write() as connection:
             await connection.execute("CREATE TABLE held (n INTEGER)")
             await connection.execute("INSERT INTO held VALUES (1)")
-            await asyncio.sleep(0.5)
+            await until(
+                lambda: [one for one in _held(lines) if one["statements"] >= 2][1:],
+                "two lines said while the block is held",
+            )
+            await asyncio.sleep(0.2)
     finally:
         await database.close()
 
-    held = [fields for event, fields in lines if event == "db.writer_held"]
-    assert len(held) >= 2, "said every so many seconds while the block runs, not once"
+    held = _held(lines)
     # The block's own two statements, then whatever the before-commit hooks ran.
     assert all(f["statement"] is not None for f in held)
     assert held[-1]["statements"] >= 2
@@ -127,21 +135,15 @@ async def test_the_held_lines_stop_when_the_block_lets_go(
     monkeypatch.setattr(db_module, "WRITER_HELD_SECONDS", 0.02)
     database = Database(tmp_path / "held.sqlite3")
     await database.connect()
-    loop = asyncio.get_running_loop()
     try:
         async with database.write() as connection:
             await connection.execute("CREATE TABLE held (n INTEGER)")
-            said_twice = asyncio.Event()
-            loop.call_later(0.1, said_twice.set)
-            await said_twice.wait()
-        said = sum(1 for event, _fields in lines if event == "db.writer_held")
-        later = asyncio.Event()
-        loop.call_later(0.2, later.set)
-        await later.wait()
+            await until(lambda: _held(lines)[1:], "a second line, so a timer after the first")
+        said = len(_held(lines))
+        await asyncio.sleep(0.2)
     finally:
         await database.close()
-    assert said >= 2
-    assert sum(1 for event, _fields in lines if event == "db.writer_held") == said
+    assert len(_held(lines)) == said
 
 
 async def test_a_short_write_is_not_said_and_the_next_block_counts_afresh(

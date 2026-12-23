@@ -33,6 +33,7 @@ vi.mock('$lib/search/semantic.svelte', async (original) => ({
 import { words } from '$lib/design/testing.svelte';
 import { imports } from '$lib/library/imports.svelte';
 import { session } from '$lib/shell/session.svelte';
+import SwapDrawer from '$lib/swap/SwapDrawer.svelte';
 import { swapMode } from '$lib/swap/mode.svelte';
 import { dialogs } from '$lib/tips/dialogs.svelte';
 import { NOTICE_WORDS } from '$lib/tips/notice-words';
@@ -42,7 +43,6 @@ import NoticeHost from './NoticeHost.svelte';
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
 let waiting: string[] = [];
-let swapping = false;
 
 beforeEach(() => {
 	for (const one of Object.values(mocks)) one.mockReset();
@@ -50,11 +50,10 @@ beforeEach(() => {
 	mocks.tunnels.mockResolvedValue([]);
 	mocks.semantic.mockResolvedValue({ switch: null });
 	waiting = [];
-	swapping = false;
+	swapMode.leave();
 	vi.spyOn(imports, 'sitesWaiting', 'get').mockImplementation(() =>
 		waiting.map((name) => ({ key: name, name, downloads: 1 }))
 	);
-	vi.spyOn(swapMode, 'on', 'get').mockImplementation(() => swapping);
 	session.viewer = { role: 'admin' } as never;
 });
 
@@ -146,32 +145,47 @@ describe('new Smart Search models', () => {
 	});
 });
 
-describe('swap mode with no tunnel', () => {
-	it('is told with the way to the tunnels', async () => {
-		swapping = true;
+describe("beside swap mode's drawer", () => {
+	it('the drawer alone says a tunnel is missing, once, with one press to add one', async () => {
+		/* The first swap's tour holds every Notice back by itself. */
+		mocks.seenFor.mockImplementation(async (tip: string) =>
+			tip.startsWith('tour.') ? 'seen' : null
+		);
+		swapMode.enter();
+		const drawer = mount(SwapDrawer, {
+			target: document.body.appendChild(document.createElement('div'))
+		});
 		await draw();
-		await press(NOTICE_WORDS.swapNoTunnel.action);
-		expect(mocks.openSettings).toHaveBeenCalledWith('sites', 'sites.tunnels');
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words(document.body)).toContain("You don't have a tunnel yet");
+		});
+		expect(words(document.body).split('goes through a tunnel')).toHaveLength(2);
+		const presses = [...document.querySelectorAll('button')].filter(
+			(one) => words(one) === 'Open Sites and Tunnels settings'
+		);
+		expect(presses).toHaveLength(1);
+		expect(document.querySelector('.card.notice')).toBeNull();
+		void unmount(drawer);
 	});
 
-	it('is not told where there is one, or where that could not be asked', async () => {
-		swapping = true;
-		mocks.tunnels.mockResolvedValue([{ id: 't1' }]);
+	it('a Notice waits, so none covers the drawer, and is told once the mode is left', async () => {
+		waiting = ['Sunhollow'];
+		swapMode.enter();
 		await draw();
-		expect(notices.showing).toBeNull();
-		void unmount(drawn!);
-		mocks.tunnels.mockRejectedValue(new Error('no'));
-		await draw();
-		expect(notices.showing).toBeNull();
+		expect(notices.showing).not.toBeNull();
+		expect(document.querySelector('.card.notice')).toBeNull();
+		expect(mocks.markSeen).not.toHaveBeenCalled();
+		swapMode.leave();
+		flushSync();
+		expect(document.querySelector('.card.notice')).not.toBeNull();
 	});
 });
 
 it('tells nobody but an admin, and asks nothing for them', async () => {
 	session.viewer = { role: 'guest' } as never;
 	waiting = ['Sunhollow'];
-	swapping = true;
 	await draw();
 	expect(notices.showing).toBeNull();
 	expect(mocks.semantic).not.toHaveBeenCalled();
-	expect(mocks.tunnels).not.toHaveBeenCalled();
 });

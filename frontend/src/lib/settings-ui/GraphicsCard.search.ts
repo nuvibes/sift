@@ -48,7 +48,7 @@ export const COPY = {
 		more: 'Sift downloads GPU support once from its publisher, checks the download against a published fingerprint before unpacking it, and keeps it in its own folder. GPU support works with any NVIDIA GPU a current driver supports.',
 		action: 'Download',
 		note: (size: string, room: string) => `${size} to download, needing ${room}`,
-		room: (gb: string) => `${gb} GB free while it installs`,
+		room: (size: string) => `${size} free while it installs`,
 		defaultSize: 'about 1.3 GB',
 		defaultRoom: 'about 3.1 GB free while it installs',
 		cannotStart:

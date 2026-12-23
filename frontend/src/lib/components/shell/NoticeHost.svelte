@@ -2,12 +2,11 @@
 	/* NOT ON THE GALLERY: the one place the layout draws a Notice; the Notice is drawn there.
 	 *
 	 * Draws the Notice shown now, and asks the facts no screen of their own offers one for: a Site
-	 * waiting for Cookies, new Smart Search models, and swap mode entered with no tunnel. All six
-	 * Notices are an admin's: a guest can act on none of them.
+	 * waiting for Cookies, and new Smart Search models. Every Notice is an admin's: a guest can act
+	 * on none of them.
 	 */
 	import { goto } from '$app/navigation';
 	import Notice from '$lib/components/common/Notice.svelte';
-	import { swapTunnels } from '$lib/components/swap/swap';
 	import { imports } from '$lib/library/imports.svelte';
 	import { semanticStatus } from '$lib/search/semantic.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
@@ -18,8 +17,11 @@
 	import { dialogs } from '$lib/tips/dialogs.svelte';
 	import { guide } from '$lib/tips/guide.svelte';
 
-	/* A Notice waits while a tour walks: one tip over the page at a time. */
-	const showing = $derived(session.isAdmin && guide.tour === null ? notices.showing : null);
+	/* A Notice waits while a tour walks, one tip over the page at a time, and while swap mode's drawer
+	 * stands where a Notice would. The drawer itself says when a tunnel is missing. */
+	const showing = $derived(
+		session.isAdmin && guide.tour === null && !swapMode.on ? notices.showing : null
+	);
 	const anchor = $derived(
 		showing?.at ? document.querySelector<HTMLElement>(`[data-tip="${showing.at}"]`) : null
 	);
@@ -64,29 +66,6 @@
 			sentence: words.sentence,
 			action: words.action,
 			onaction: () => openSettings('semantic', 'semantic.switch')
-		});
-	}
-
-	$effect(() => {
-		if (session.isAdmin && swapMode.on) void offerTunnel();
-		else notices.withdraw('notice.swap_no_tunnel');
-	});
-
-	async function offerTunnel(): Promise<void> {
-		try {
-			if ((await swapTunnels()).length > 0) return;
-		} catch {
-			return;
-		}
-		const words = NOTICE_WORDS.swapNoTunnel;
-		void notices.offer({
-			id: 'notice.swap_no_tunnel',
-			occasion: 'seen',
-			badge: words.badge,
-			tone: 'off',
-			sentence: words.sentence,
-			action: words.action,
-			onaction: () => openSettings('sites', 'sites.tunnels')
 		});
 	}
 </script>

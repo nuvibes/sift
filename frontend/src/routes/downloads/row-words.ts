@@ -72,20 +72,6 @@ export function shorten(name: string): string {
 	return `${name.slice(0, NAME_CEILING - NAME_TAIL - 1)}\u2026${name.slice(-NAME_TAIL)}`;
 }
 
-export function size(bytes: number): string {
-	if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-	if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
-	if (bytes >= 1000) return `${Math.round(bytes / 1000)} kB`;
-	return `${bytes} B`;
-}
-
-/** A size nobody is sure of, with the false precision taken off. */
-export function roughly(bytes: number): string {
-	if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-	if (bytes >= 1_000_000) return `${Math.round(bytes / 1_000_000)} MB`;
-	return size(bytes);
-}
-
 /** The one estimate formatter's window, from the transfer's own rate. */
 export function howLong(seconds: number): string {
 	return `${sayWindow(seconds, seconds)} left`;

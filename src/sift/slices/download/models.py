@@ -155,6 +155,8 @@ class DownloadItem(Wire):
     folder: DownloadFolder | None = None
     files_offered: int | None = None
     files_left_out: int | None = None
+    #: The first of the files left out; absent on a row from before Sift kept which they were.
+    left_out_name: str | None = None
     reads_refused: str | None = None
     #: Why a queued or running download is held, such as a disk too full; absent otherwise.
     waiting: str | None = None
@@ -219,10 +221,19 @@ class DownloadFile(Wire):
     size_bytes: int | None = None
 
 
+class DownloadLeftOut(Wire):
+    """One file a link offered that the download left out, and why."""
+
+    name: str
+    reason: str
+
+
 class DownloadFiles(Wire):
-    """Everything one paste put in the library, in the order it landed."""
+    """Everything one paste put in the library, in the order it landed, and what it left out."""
 
     files: list[DownloadFile] = Field(default=[])
+    #: At most the first 100; the row's `files_left_out` counts every one.
+    left_out: list[DownloadLeftOut] = Field(default=[])
 
 
 class DownloadSiteCount(Wire):

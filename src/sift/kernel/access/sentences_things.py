@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
+from sift.kernel.access.sentences_gone import WAS_ON, files_named
 from sift.kernel.access.sentences_ledger import A_GONE, A_THING, Group
 from sift.kernel.access.sentences_pieces import GUEST_GROUP, Line, Piece, listed, many, plural, said
 
@@ -144,6 +145,14 @@ def group_of(kind: str, things: Sequence[Piece], total: int, *, newest: bool = T
     """One "Show each" group under its `heading`."""
     words = heading(kind, len(things), total, newest=newest)
     return Group(kind=things[0].kind or kind if things else kind, words=words, things=tuple(things))
+
+
+def files_were_on(payload: Mapping[str, object]) -> tuple[Group, ...]:
+    """The files a deleted person was on, under "Show each"; one is named on the line."""
+    named, total = files_named(payload), payload.get(WAS_ON)
+    if not named or not isinstance(total, int) or total < 2:
+        return ()
+    return (group_of("asset", named, total, newest=False),)
 
 
 def files_listed(shown: int, total: int) -> str:

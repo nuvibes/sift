@@ -49,9 +49,10 @@ async def test_a_send_through_the_probe_is_counted_by_the_sink() -> None:
     try:
         sent = await probes.send("t1", sink.address, sink.external_port, sink.secret, 1, 2)
         assert sent.streams == 2 and sent.failed == 0 and sent.sent > 0
-        await asyncio.sleep(0.1)
         reading = probes.reading("t1")
-        assert reading is not None and reading.connections == 2 and reading.refused == 0
+        assert reading is not None
+        await until(lambda: reading.received >= sent.sent, "every byte sent read by the sink")
+        assert reading.connections == 2 and reading.refused == 0
         assert reading.received == sent.sent
         assert reading.rate_bps is not None and reading.rate_bps > 0
     finally:

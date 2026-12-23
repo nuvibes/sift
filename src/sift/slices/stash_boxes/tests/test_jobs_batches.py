@@ -236,7 +236,37 @@ async def test_one_subject_going_wrong_does_not_stop_the_ones_after_it(
     # The partial result is reported in full: what landed, and that one of them did not.
     assert "1 filled in" in note
     assert "1 already agreed" in note
-    assert "1 failed, and the log says which" in note
+    assert "Sift couldn't look up 1 person, and the log says why." in note
+    # The one is kept by id, for the row to name to whoever may see her.
+    said = (await context.queue.get(context.job.id)).payload["said"]  # type: ignore[union-attr]
+    assert ["person", "p2", "1 person"] in said["note"]
+    assert "which" not in said
+
+
+async def test_several_that_went_wrong_are_counted_and_listed_for_show_which(
+    context_for: Callable[..., Awaitable[JobContext]],
+) -> None:
+    wrong = RuntimeError("that alias is already there")
+    entities = _Entities([wrong, wrong, wrong])
+    context = await context_for(
+        STASH_ENRICH,
+        {
+            "subjects": [
+                {"subject": "site", "id": "s1", "name": "Northlight"},
+                {"subject": "person", "id": "p1", "name": "Jane"},
+                {"subject": "person", "id": "p2", "name": "Doe"},
+            ],
+        },
+    )
+
+    await enrich_entities(context, entities=entities)  # type: ignore[arg-type]
+
+    job = await context.queue.get(context.job.id)
+    assert job is not None
+    # Nothing else happened, so nothing else is said.
+    assert job.note == "Sift couldn't look up 1 Site and 2 people, and the log says why."
+    assert job.payload["said"]["which"] == {"kind": "person", "ids": ["p1", "p2"], "total": 2}
+    assert len(job.payload["subjects"]) == 3, "what was asked stays on the task"
 
 
 async def test_sealed_keys_still_park_the_whole_batch(

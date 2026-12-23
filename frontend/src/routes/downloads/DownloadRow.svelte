@@ -58,7 +58,8 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { goto } from '$app/navigation';
 	import { canCancel, canPause, canResume, type DownloadItem } from './queue.svelte';
-	import { badgeOf, domainOf, howLong, roughly, shorten, size } from './row-words';
+	import { size, sizeOf } from '$lib/library/facts';
+	import { badgeOf, domainOf, howLong, shorten } from './row-words';
 
 	interface Props {
 		item: DownloadItem;
@@ -182,12 +183,11 @@
 		}
 		if (going.total_bytes) {
 			/* A video served in fragments has no declared size. */
-			const total = going.total_is_estimated
-				? `about ${roughly(going.total_bytes)}`
-				: size(going.total_bytes);
-			return `${size(going.done_bytes)} of ${total}`;
+			return going.total_is_estimated
+				? `${size(going.done_bytes)} of about ${size(going.total_bytes)}`
+				: (sizeOf(going.done_bytes, going.total_bytes) ?? '');
 		}
-		return size(going.done_bytes);
+		return size(going.done_bytes) ?? '';
 	});
 
 	/** WHERE IN THE QUEUE a waiting row is, in the words somebody would use for it. */
@@ -230,13 +230,16 @@
 		return item.finished_at ?? item.created_at;
 	});
 
-	/* An album that landed without some of its files (size settings, or gone from the Site). */
+	/* An album that landed without some of its files (size settings, or gone from the Site): the
+	   one by name, several counted, with the opened detail saying which and why. */
+	const lost = $derived(item.files_left_out ?? 0);
 	const leftOut = $derived.by(() => {
 		const offered = item.files_offered ?? 0;
-		const lost = item.files_left_out ?? 0;
 		if (!settled || lost < 1 || offered < lost) return '';
-		return `${counted(offered - lost)} of ${counted(offered)} files, ${counted(lost)} left out`;
+		const which = lost === 1 && item.left_out_name ? item.left_out_name : counted(lost);
+		return `${counted(offered - lost)} of ${counted(offered)} files, ${which} left out`;
 	});
+	const listsLeftOut = $derived(lost > 1 && Boolean(item.left_out_name) && !expanded);
 
 	/* Reads after the file landed that its tunnel refused; the row stays done. */
 	const refused = $derived(settled ? (item.reads_refused ?? '') : '');
@@ -574,6 +577,9 @@
 				{/if}
 				{#if leftOut}
 					<span class="whose left-out">{leftOut}</span>
+					{#if listsLeftOut && onexpand}
+						<Button tone="link" onclick={() => onexpand?.(item.id)}>Show which</Button>
+					{/if}
 				{/if}
 			{/if}
 		</span>

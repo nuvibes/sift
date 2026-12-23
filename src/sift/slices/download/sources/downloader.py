@@ -49,6 +49,7 @@ from sift.slices.download.sources.registry import Backend, chosen_backend, class
 from sift.slices.download.sources.resolve import resolve
 from sift.slices.download.sources.resolved import (
     Fetched,
+    LeftOut,
     NameFacts,
     ResolvedItem,
     ResolvedMedia,
@@ -82,12 +83,23 @@ def stage_name(item: ResolvedItem) -> str:
 
     Its own name, else the URL's last segment, else a digest; the index only when not zero.
     """
-    stem = _clean_stem(item.filename) or _clean_stem(_last_segment(item.url))
+    stem = _named_stem(item)
     if not stem:
         stem = hashlib.sha256(item.url.encode("utf-8")).hexdigest()[:12]
     if item.index:
         stem = f"{stem}-{item.index}"
     return f"{stem}{item.ext}"
+
+
+def _named_stem(item: ResolvedItem) -> str:
+    return _clean_stem(item.filename) or _clean_stem(_last_segment(item.url))
+
+
+def _left_out(item: ResolvedItem, refused: NothingFound) -> LeftOut:
+    """A refused file as its download keeps it, by its number in the post where it has no name."""
+    stem = _named_stem(item)
+    name = f"{stem}{item.ext}" if stem else f"File {item.index + 1}"
+    return LeftOut(name=name, reason=str(refused))
 
 
 def _bytes_already_here(dest: Path) -> int:
@@ -311,7 +323,7 @@ class Downloader:
         if not files and skipped is not None:
             raise skipped
         if left_out:
-            log.warning("download.files_left_out", left_out=left_out, of=len(direct))
+            log.warning("download.files_left_out", left_out=len(left_out), of=len(direct))
         return Fetched(
             files=files,
             username=media.username,
@@ -331,7 +343,9 @@ class Downloader:
         already_have: ItemCheck | None,
         report: progress.Report,
         run: RunPolicy,
-    ) -> tuple[list[Path], dict[Path, str], dict[Path, NameFacts], NothingFound | None, int]:
+    ) -> tuple[
+        list[Path], dict[Path, str], dict[Path, NameFacts], NothingFound | None, list[LeftOut]
+    ]:
         """Stream the direct items over one guarded session, leaving out a file refused for good."""
         files: list[Path] = []
         item_keys: dict[Path, str] = {}
@@ -340,7 +354,7 @@ class Downloader:
         carried = 0
         # Kept so a download of only such files says why it has nothing.
         skipped: NothingFound | None = None
-        left_out = 0
+        left_out: list[LeftOut] = []
         if direct:
             async with guarded_session(proxy=proxy, policy=run) as session:
                 for item in direct:
@@ -362,7 +376,7 @@ class Downloader:
                     except NothingFound as refused:
                         # A final refusal leaves that file out; an unfinished one ends the run.
                         skipped = refused
-                        left_out += 1
+                        left_out.append(_left_out(item, refused))
                         continue
                     carried += moved
                     files.append(landed)

@@ -20,10 +20,7 @@ const A_TEST = /\.(test|spec)\.(ts|js)$|\.test\.svelte$/;
 const DIVIDED = {
 	'lib/diagnosis/recording.svelte.ts': [1, 'a rate, in MB/s'],
 	'lib/player/facts.ts': [1, 'a rate, in Mbps'],
-	'lib/settings-ui/ApplicationLog.svelte': [1, 'a log file, still to say with `size`'],
-	'lib/settings-ui/GraphicsCard.svelte': [2, 'a download and its room, still to say with `size`'],
-	'lib/settings-ui/Performance.svelte': [1, "a machine's memory, sold in whole 1024s"],
-	'routes/downloads/row-words.ts': [4, 'a transfer, still to say with `size`']
+	'lib/settings-ui/Performance.svelte': [1, "a machine's memory, sold in whole 1024s"]
 };
 
 const MILLION = String.raw`(?:1(?:_?000){2,}|1e(?:6|9|12))\b`;

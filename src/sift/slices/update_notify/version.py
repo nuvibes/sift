@@ -48,6 +48,12 @@ def is_newer(candidate: str, current: str) -> bool:
     return running < later
 
 
+def is_same(one: str, other: str) -> bool:
+    """Whether both name one release, however each is written; False if either will not parse."""
+    parsed = parse(one)
+    return parsed is not None and parsed == parse(other)
+
+
 def _prerelease_lt(left: tuple[str, ...], right: tuple[str, ...]) -> bool:
     """Order two pre-release markers of one release; no marker sorts above every pre-release."""
     if not left:
@@ -68,4 +74,4 @@ def _prerelease_lt(left: tuple[str, ...], right: tuple[str, ...]) -> bool:
     return len(left) < len(right)
 
 
-__all__ = ["Version", "is_newer", "parse"]
+__all__ = ["Version", "is_newer", "is_same", "parse"]

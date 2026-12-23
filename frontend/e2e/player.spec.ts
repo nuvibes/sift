@@ -1088,18 +1088,33 @@ test('the bar and the way through the list wait a second after the pointer leave
 	const bar = page.locator('.player-bar');
 	await expect(bar).toHaveCSS('opacity', '1');
 
+	// Timed inside the page, so a slow runner cannot shorten the second it measures.
+	await page.evaluate(() => {
+		const seen = { left: 0, gone: 0 };
+		(window as unknown as { __bar: typeof seen }).__bar = seen;
+		document.querySelector('.stage')!.addEventListener('pointerleave', () => {
+			seen.left = performance.now();
+		});
+		const look = () => {
+			const bar = document.querySelector('.player-bar')!;
+			if (seen.left > 0 && Number(getComputedStyle(bar).opacity) < 1) seen.gone = performance.now();
+			else requestAnimationFrame(look);
+		};
+		look();
+	});
+
 	// Out across the bar: separate waits would let the bar's wake the stage.
 	const over = (await bar.boundingBox())!;
 	await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
 	await page.mouse.move(2, 2);
-	await page.waitForTimeout(300);
-	expect(
-		await bar.evaluate((el) => getComputedStyle(el).opacity),
-		'the bar went the moment the pointer left the picture'
-	).toBe('1');
-
-	// About a second, not four: stacked delays would fail nothing.
-	await expect(bar).toHaveCSS('opacity', '0', { timeout: 2200 });
+	await expect(bar).toHaveCSS('opacity', '0');
+	const held = await page.evaluate(() => {
+		const { left, gone } = (window as unknown as { __bar: Record<string, number> }).__bar;
+		return gone - left;
+	});
+	expect(held, 'the bar went the moment the pointer left the picture').toBeGreaterThan(900);
+	// About a second, never the idle clock's two and a half on top of it.
+	expect(held, 'the two delays were stacked').toBeLessThan(3400);
 });
 
 test('resting the pointer inside the drawer keeps it, and the bar, on screen', async ({ page }) => {

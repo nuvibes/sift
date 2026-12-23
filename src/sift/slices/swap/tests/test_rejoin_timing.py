@@ -4,7 +4,8 @@ promises: the guest asks for the host's new token within two minutes, and the ho
 about a minute after it noticed.
 
 A host and a guest on loopback, the guest's tunnel the session tests' own proxy. Every wait the
-sessions keep is shortened by one factor, so a measured time divided by it reads in seconds.
+sessions keep is shortened by one factor. What is held is the order the two sides' own waits end
+in against the promise's, on the one loop, so a machine that stalls delays both alike.
 """
 
 from __future__ import annotations
@@ -41,6 +42,16 @@ _SCALE = 0.05
 #: noticed the cut, the few seconds over it being the new hosting's own.
 _GUEST_ASKS_WITHIN = 120.0
 _HOST_SHOWS_WITHIN = 65.0
+
+
+async def _pass(seconds: float) -> None:
+    """`seconds` of the sessions' time, a moment the machine stalled counted as two at most."""
+    loop = asyncio.get_running_loop()
+    left = seconds * _SCALE
+    while left > 0:
+        since = loop.time()
+        await asyncio.sleep(_SCALE)
+        left -= min(loop.time() - since, 2 * _SCALE)
 
 
 class _Dropping(_Proxy):
@@ -125,9 +136,6 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
         await _until(lambda: (f := guest.facts(joined)) is not None and f.screen)
         await asyncio.sleep(5 * timing["ping_seconds"])
 
-        loop = asyncio.get_running_loop()
-        dropped_at = loop.time()
-        proxy.dropped.set()
         hosted = host.live(started.session_id)
         assert isinstance(hosted, HostSession)
 
@@ -139,19 +147,24 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
         def host_shows() -> bool:
             return hosted.token is not None and hosted.token.port != started.token.port
 
-        seen: dict[str, float] = {}
+        async def the_guest_in_time() -> None:
+            asking = asyncio.create_task(_until(guest_asks))
+            promised = asyncio.create_task(_pass(_GUEST_ASKS_WITHIN))
+            await asyncio.wait({asking, promised}, return_when=asyncio.FIRST_COMPLETED)
+            promised.cancel()
+            assert asking.done(), "the guest was still dialling"
+            await asking
 
-        async def clock(name: str, check: Any) -> None:
-            await _until(check, 300 * _SCALE)
-            seen[name] = (loop.time() - dropped_at) / _SCALE
+        async def the_host_in_time() -> None:
+            await _until(lambda: hosted._rehosted_for is not None)
+            # The host's own wait begins in the loop's next turn, so this one ends after it.
+            await asyncio.sleep(0)
+            await asyncio.sleep(_HOST_SHOWS_WITHIN * _SCALE)
+            assert hoster.stopped, "the host was still waiting on the old port"
+            await _until(host_shows)
 
-        await asyncio.gather(
-            clock("guest", guest_asks),
-            clock("host", host_shows),
-            clock("host noticed", lambda: hosted.cut_at is not None),
-        )
-        assert seen["guest"] <= _GUEST_ASKS_WITHIN, seen
-        assert seen["host"] - seen["host noticed"] <= _HOST_SHOWS_WITHIN, seen
+        proxy.dropped.set()
+        await asyncio.gather(the_guest_in_time(), the_host_in_time())
     finally:
         for task in tasks:
             task.cancel()

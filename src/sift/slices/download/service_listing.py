@@ -88,6 +88,8 @@ class DownloadView:
     #: How many files the link offered and how many were left out for good (`mark_done`).
     files_offered: int | None = None
     files_left_out: int | None = None
+    #: The first of the files left out, where the row kept which they were.
+    left_out_name: str | None = None
     reads_refused: str | None = None
     #: Why the row is held, while it waits for room on a full disk.
     waiting: str | None = None
@@ -304,7 +306,7 @@ SELECT d.id, d.state, d.dest_folder_id,
        d.asset_id, d.error, d.created_at, d.finished_at, d.error_code, d.error_tier, d.via,
        d.via_address, d.folder_id,
        d.url, d.filename AS remembered_filename, d.files_offered, d.files_left_out, d.reads_refused,
-       d.waiting,
+       d.waiting, json_extract(d.left_out_files, '$[0].name') AS left_out_name,
        d.site_id AS site_id,
        d.person_id AS person_id,
        d.job_id,
@@ -745,6 +747,7 @@ class DownloadListing(DownloadBase):
                 position=None if row["position"] is None else int(row["position"]),
                 files_offered=row["files_offered"],
                 files_left_out=row["files_left_out"],
+                left_out_name=row["left_out_name"],
                 reads_refused=row["reads_refused"],
                 waiting=row["waiting"],
             )
@@ -901,6 +904,9 @@ class DownloadListing(DownloadBase):
             job_id=row["job_id"],
             files_offered=row["files_offered"],
             files_left_out=row["files_left_out"],
+            left_out_name=next(
+                (one["name"] for one in json.loads(row["left_out_files"] or "[]")), None
+            ),
             reads_refused=row["reads_refused"],
             waiting=row["waiting"],
         )

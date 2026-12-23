@@ -15,7 +15,7 @@ describe("the entity pages' header verbs", () => {
 			const source = readFileSync(page, 'utf8');
 			for (const verb of ADMIN_ONLY)
 				for (const handed of source.matchAll(new RegExp(`\\s${verb}=\\{([^\\n]*)\\}\\n`, 'g')))
-					expect(handed[1], `${page} ${verb}`).toMatch(/^session\.isAdmin \?/);
+					expect(handed[1], `${page} ${verb}`).toMatch(/^session\.isAdmin(?: && \w+)? \?/);
 		});
 });
 

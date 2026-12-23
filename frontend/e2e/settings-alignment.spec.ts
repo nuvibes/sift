@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { stillFor } from './settled';
 
 /*
  * Every control on a settings pane stops at the same edge, measured from the drawn controls
@@ -53,7 +54,9 @@ async function edgesOn(page: Page, section: string) {
 	await page.goto(`/settings/${section}`);
 	await expect(page.locator('.settings-pane, .row').first()).toBeVisible();
 	// The pane fetches its own settings; nothing passes every claim below.
-	await page.waitForTimeout(400);
+	const body = page.locator('.section-body').first();
+	await expect(body.locator('.bone, [aria-busy="true"]')).toHaveCount(0);
+	await stillFor(body, 400);
 
 	return page.evaluate((controls) => {
 		/* What is DRAWN, clipped by whatever clips it: an overlong menu value is not on screen. */

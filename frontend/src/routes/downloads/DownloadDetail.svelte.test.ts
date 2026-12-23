@@ -4,6 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
 
+vi.mock('$lib/api/client', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/api/client')>()),
+	api: { get: vi.fn() }
+}));
+
+import { api } from '$lib/api/client';
 import DownloadDetail from './DownloadDetail.svelte';
 import type { DownloadItem } from './queue.svelte';
 
@@ -49,6 +55,7 @@ function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 		remembered_filename: null,
 		files_offered: null,
 		files_left_out: null,
+		left_out_name: null,
 		reads_refused: null,
 		shown_url: 'example.test/clip',
 		site_key: null,
@@ -246,6 +253,72 @@ describe('a download held for room', () => {
 		expect(host.querySelector('.waits')).toBeNull();
 		render(item('queued', { waiting: null }));
 		expect(host.querySelector('.waits')).toBeNull();
+	});
+});
+
+describe('the files a download left out', () => {
+	const lost = (count: number) =>
+		Array.from({ length: count }, (_, at) => ({
+			name: `clip-${at}.mp4`,
+			reason: 'Bunkr answered 404 Not Found.'
+		}));
+
+	async function opened(answer: Promise<unknown>, known: Partial<DownloadItem>, until: string) {
+		vi.mocked(api.get).mockReturnValue(answer as never);
+		render(item('done', { asset_id: 'a1', left_out_name: 'clip-0.mp4', ...known }));
+		await vi.waitFor(() => {
+			flushSync();
+			expect(valueOf('Files left out')).toContain(until);
+		});
+	}
+
+	it('names each with why, a first few and then more', async () => {
+		await opened(
+			Promise.resolve({ files: [], left_out: lost(7) }),
+			{ files_left_out: 7 },
+			'clip-0.mp4'
+		);
+		expect(api.get).toHaveBeenLastCalledWith('/downloads/one/files');
+		expect(host.querySelectorAll('.losses li')).toHaveLength(5);
+		expect(words(host.querySelector('.losses li'))).toBe(
+			'clip-0.mp4 Bunkr answered 404 Not Found.'
+		);
+		const more = [...host.querySelectorAll('button')].find((one) => words(one) === 'Show 2 more');
+		more?.click();
+		flushSync();
+		expect(host.querySelectorAll('.losses li')).toHaveLength(7);
+		expect(host.textContent).not.toContain('kept the names of the first');
+	});
+
+	it('says how many it kept the names of, where that is fewer', async () => {
+		await opened(
+			Promise.resolve({ files: [], left_out: lost(2) }),
+			{ files_left_out: 1200 },
+			'Sift kept the names of the first 2 of 1,200 files left out.'
+		);
+	});
+
+	it('says so when the list could not be read', async () => {
+		await opened(
+			Promise.reject(new Error('gone')),
+			{ files_left_out: 2 },
+			"The files left out couldn't be loaded. Reload the page to try again."
+		);
+	});
+
+	it('says a row kept only the count, and asks for nothing', () => {
+		vi.mocked(api.get).mockClear();
+		render(item('done', { asset_id: 'a1', files_left_out: 3 }));
+		expect(valueOf('Files left out')).toBe(
+			"3 files. Sift didn't keep the files' names when the download finished."
+		);
+		render(item('done', { asset_id: 'a1', files_left_out: 1 }));
+		expect(valueOf('Files left out')).toBe(
+			"1 file. Sift didn't keep the file's name when the download finished."
+		);
+		render(item('running', { files_left_out: 3 }));
+		expect(terms()).not.toContain('Files left out');
+		expect(api.get).not.toHaveBeenCalled();
 	});
 });
 

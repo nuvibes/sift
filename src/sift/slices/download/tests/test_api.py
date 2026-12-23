@@ -9,6 +9,7 @@ cookie can go in and never comes back out.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -598,6 +599,23 @@ def test_one_paste_that_produced_nothing_yet_lists_no_files(client: TestClient) 
 
     assert answer.status_code == 200
     assert answer.json()["files"] == []
+
+
+def test_a_paste_that_left_files_out_names_each_with_why(client: TestClient) -> None:
+    sign_in(client, "admin")
+    submitted = client.post("/api/downloads", json={"url": "https://www.tiktok.com/@a/video/1"})
+    download_id = submitted.json()["id"]
+    lost = [{"name": "clip.mp4", "reason": "Bunkr answered 404 Not Found."}]
+    _write_row(
+        client,
+        "UPDATE downloads SET state = 'done', files_offered = 3, files_left_out = 1,"
+        " left_out_files = ? WHERE id = ?",
+        (json.dumps(lost), download_id),
+    )
+
+    row = client.get("/api/downloads").json()["downloads"][0]
+    assert (row["files_left_out"], row["left_out_name"]) == (1, "clip.mp4")
+    assert client.get(f"/api/downloads/{download_id}/files").json()["left_out"] == lost
 
 
 def test_a_paste_of_several_links_queues_them_all(client: TestClient) -> None:

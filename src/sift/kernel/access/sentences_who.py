@@ -200,13 +200,14 @@ PRESSED_ACTS: Mapping[str, tuple[str, str]] = {
     **dict.fromkeys(("meaning", "semantic_describe"), ("index {file} for Smart Search", "")),
     "semantic_describe_beside": ("index {file} again for Smart Search with the new models", ""),
     **dict.fromkeys(("watermarks", "watermark_read"), ("look for a watermark on {file}", "")),
-    **dict.fromkeys(("details", "probe"), ("read the details of {file} again", "")),
+    **dict.fromkeys(("details", "probe"), ("read the details of {file}", "")),
     "stash_box_scan": ("ask a stash-box about {file}", ""),
 }
 
 
-def pressed_act(passes: Sequence[str], file: Part) -> Line:
-    """What one press had Sift do to `file` (`PRESSED_ACTS`); an unknown pass is said as the task."""
+def pressed_act(passes: Sequence[str], file: Part, *, again: bool = False) -> Line:
+    """What one press had Sift do to `file` (`PRESSED_ACTS`); an unknown pass is said as the task.
+    `again` where the press read details that had been read before."""
     whats: dict[str, list[str]] = {}
     for one in passes:
         if one in PRESSED_ACTS:
@@ -217,7 +218,10 @@ def pressed_act(passes: Sequence[str], file: Part) -> Line:
     if not whats:
         return said("run a task on ", file)
     acts = [
-        _fill(template, {"what": said(and_then(made)), "file": said(file)})
+        said(
+            _fill(template, {"what": said(and_then(made)), "file": said(file)}),
+            " again" if again and template == PRESSED_ACTS["details"][0] else None,
+        )
         for template, made in whats.items()
     ]
     return said(*[part for at, act in enumerate(acts) for part in (" and " if at else "", act)])
@@ -230,6 +234,8 @@ def times_said(times: int) -> str:
     return " twice" if times == 2 else f" {many(times)} times"
 
 
-def pressed_here(by: str, passes: Sequence[str], file: Piece, times: int = 1) -> Line:
+def pressed_here(
+    by: str, passes: Sequence[str], file: Piece, times: int = 1, *, again: bool = False
+) -> Line:
     """A press no pass line says: "You had Sift look for faces in beach.mp4", folded "3 times"."""
-    return said(by, " had Sift ", pressed_act(passes, file), times_said(times))
+    return said(by, " had Sift ", pressed_act(passes, file, again=again), times_said(times))

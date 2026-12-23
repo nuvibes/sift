@@ -543,6 +543,78 @@ def test_presses_folded_in_the_feed_say_their_passes() -> None:
     assert [group.words for group in run.groups] == ["The newest 1 of 40 files"]
 
 
+async def test_a_press_says_again_only_where_every_file_had_been_read_before(
+    temp_db: Database, access: Repository, world: World, actors: Actors
+) -> None:
+    """In App History and on a file's own page: a first import's read is no second one."""
+    from sift.kernel.access import sentences as say
+    from sift.kernel.access.history_feed import presses_recent
+
+    async def feed() -> str:
+        (press, *_older), _total = await presses_recent(temp_db, actors.admin, verb="pressed")
+        subjects = press.subjects if press.folded > 1 else press.event.subjects
+        named = [(one.kind, say.Piece(one.name or one.id)) for one in subjects]
+        payload = say.payload_of(press.event.payload)
+        said = (
+            say.feed_folded(
+                "pressed",
+                by=say.YOU,
+                acts=press.folded,
+                subjects=named,
+                subject_counts=press.subject_counts,
+                payload=payload,
+            )
+            if press.folded > 1
+            else say.feed_line("pressed", by=say.YOU, subjects=named, payload=payload)
+        )
+        return said.what
+
+    for asset in (world.solo, world.twin):
+        await _press(temp_db, asset, "details", actors.admin.id)
+    assert await feed() == "You had Sift read the details of 2 files"
+    page = [_words(one) for one in await _lines(temp_db, access, actors.admin, world.solo)]
+    assert page == ["You had Sift read the details of solo.mp4"]
+
+    # One of the two had been read before: not both, so the line does not say so.
+    later = LATER + 5_000
+    for asset in (world.solo, world.loose):
+        await _press(temp_db, asset, "details", actors.admin.id, at=later)
+    assert await feed() == "You had Sift read the details of 2 files"
+
+    for asset in (world.solo, world.loose):
+        await _press(temp_db, asset, "details", actors.admin.id, at=later + 5_000)
+    assert await feed() == "You had Sift read the details of 2 files again"
+    page = [_words(one) for one in await _lines(temp_db, access, actors.admin, world.solo)]
+    assert page[-1] == "You had Sift read the details of solo.mp4 again"
+
+
+async def test_a_picture_made_before_a_press_shows_an_earlier_read(
+    temp_db: Database, world: World
+) -> None:
+    from sift.kernel.access.history_presses import read_before
+
+    await temp_db.execute(
+        "INSERT INTO derivatives (id, asset_id, kind, params, rel_cache_path, created_at)"
+        " VALUES ('d1', ?, 'thumb', '{}', 'x.jpg', ?)",
+        (world.solo, LATER),
+    )
+    reads = {
+        "beside": ([world.solo], LATER + 30),
+        "after": ([world.solo], LATER + 3_600),
+        "one of two": ([world.solo, world.twin], LATER + 3_600),
+    }
+    assert await read_before(temp_db, reads) == {"after"}
+
+
+def test_again_is_said_of_the_read_and_not_of_another_pass_beside_it() -> None:
+    from sift.kernel.access import sentences as say
+
+    file = say.thing("asset", "a1", "holiday.mp4")
+    assert say.text_of(say.pressed_here("You", ["details", "faces"], file, again=True)) == (
+        "You had Sift read the details of holiday.mp4 again and look for faces in holiday.mp4"
+    )
+
+
 async def test_fingerprints_sift_made_with_nobody_pressing_are_sift_s(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:

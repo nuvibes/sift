@@ -26,6 +26,7 @@ const CURRENT: NonNullable<typeof updates.state> = {
 	latest_version: '1.4.0',
 	update_available: false,
 	notes: '',
+	installed_notes: 'Faster thumbnails.',
 	release_page: '',
 	last_checked: 0,
 	last_check: null,

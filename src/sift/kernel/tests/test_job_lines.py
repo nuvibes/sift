@@ -135,3 +135,31 @@ async def test_a_line_that_names_nothing_keeps_nothing_and_a_long_list_is_cut(
     listed = kept(which=("asset", [f"{n}" for n in range(MOST_KEPT + 5)]))["said"]["which"]
     assert (len(listed["ids"]), listed["total"]) == (MOST_KEPT, MOST_KEPT + 5)
     assert await lines_for(temp_db, access, actors.admin, {"a": None, "b": {"mode": "x"}}) == {}
+
+
+async def test_people_sites_and_tags_are_named_to_who_may_see_them_and_counted_to_the_rest(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    named = "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)"
+    for key, name in (
+        ("01HX0000000000000000000911", "Neve Arbor"),
+        ("01HX0000000000000000000912", "Ines Dray"),
+    ):
+        await temp_db.execute(named, (key, name, name.lower()))
+    await temp_db.execute(
+        "INSERT INTO sites (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
+        ("01HX0000000000000000000913", "Northlight", "northlight"),
+    )
+    people = ["01HX0000000000000000000911", "01HX0000000000000000000912"]
+    payload = kept(
+        note=["Sift couldn't look up ", Kept("site", "01HX0000000000000000000913", "1 Site"), "."],
+        which=("person", people),
+    )
+    admin = await _read(temp_db, access, actors.admin, payload)
+    assert text_of(admin.note) == "Sift couldn't look up the Site Northlight."
+    (group,) = admin.which
+    assert group.words == "2 people"
+    assert {one.text for one in group.things} == {"Neve Arbor", "Ines Dray"}
+    guest = await _read(temp_db, access, actors.guest, payload)
+    assert text_of(guest.note) == "Sift couldn't look up 1 Site."
+    assert guest.which == ()

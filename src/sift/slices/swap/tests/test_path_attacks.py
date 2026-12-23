@@ -28,6 +28,7 @@ from sift.slices.swap.session import SwapRefused, Taken
 from sift.slices.swap.tests.test_both_ways import _both_ways, _offer_of
 from sift.slices.swap.tests.test_lock import _certificate
 from sift.slices.swap.tests.test_session import _Hoster, _needs_psk, _Proxy, _until
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 EVIL = b"bytes the host never sent"
 
@@ -148,8 +149,8 @@ class _Keyless(_OnThePath):
 
 async def _swap_through(tmp_path: Path, proxy: type[_OnThePath], **extra: Any) -> Any:
     """A swap both ways through `proxy`, as far as it gets: both They match and Take where there
-    is a code to match, and a while to see what crosses. Returns what each side landed, the
-    guest's row once it has ended, and what the one on the path read."""
+    is a code to match, until the guest has ended. Returns what each side landed, the guest's
+    row, and what the one on the path read."""
     files = tmp_path / "files"
     files.mkdir()
     (files / "h.bin").write_bytes(b"the host's file " * 4)
@@ -170,17 +171,18 @@ async def _swap_through(tmp_path: Path, proxy: type[_OnThePath], **extra: Any) -
         live = rig.host.sessions.live(rig.host.id)
         assert live is not None
         path.secret = live.secret
+        guest = rig.guest.task
+        assert guest is not None
         with suppress(Exception):
-            await _until(lambda: rig.host.facts().code and rig.guest.facts().code, 3)
+            await _until(lambda: guest.done() or (rig.host.facts().code and rig.guest.facts().code))
             await rig.host.sessions.answer_code(rig.host.id, True)
             await rig.guest.sessions.answer_code(
                 rig.guest.id, True, viewer=_GUEST, chosen=[Chosen(kind="person", id="x")]
             )
-            await _until(lambda: rig.host.facts().screen, 3)
+            await _until(lambda: guest.done() or rig.host.facts().screen)
             await rig.host.sessions.take(rig.host.id, Taken())
-        assert rig.guest.task is not None
         with suppress(TimeoutError):
-            await asyncio.wait_for(asyncio.shield(rig.guest.task), 3)
+            await asyncio.wait_for(asyncio.shield(guest), EVENTUALLY_SECONDS)
         guest_row = await rig.guest.row()
         return dict(rig.host.landed), dict(rig.guest.landed), guest_row, list(path.seen)
 

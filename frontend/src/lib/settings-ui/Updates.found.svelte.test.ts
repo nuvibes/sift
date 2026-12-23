@@ -34,6 +34,7 @@ const NEVER_CHECKED: UpdateState = {
 	latest_version: null,
 	update_available: false,
 	notes: '',
+	installed_notes: '',
 	release_page: '',
 	last_checked: 0,
 	dismissed: false,

@@ -456,13 +456,22 @@ def _draw(
             runs.append(said)
             if piece.on_site:
                 runs.append(say.said(" on ", now.sites.get(piece.id, piece.on_site)))
-            named_first = named_first or (at == 0 and (link is not None or piece.kind == "box"))
+            named_first = named_first or (
+                at == 0 and (link is not None or (not piece.kind_said and _is_a_name(piece, words)))
+            )
         else:
             runs.append(piece)
     line = say.said(*runs)
     if not named_first:
         line = say.capitalized(line)
     return say.text_of(line), tuple(links), line
+
+
+def _is_a_name(piece: Named, words: str) -> bool:
+    """Whether `words` open on the thing's name rather than on the words for a thing with none."""
+    kind = piece.kind
+    unnamed = (A_THING.get(kind, NOT_NAMED), A_GONE.get(kind, f"{NOT_NAMED} that was deleted"))
+    return words not in unnamed and not words.startswith(f"{unnamed[0]} (since merged")
 
 
 def _is_own(piece: Named, now: _Now) -> bool:

@@ -51,6 +51,7 @@ const STATE: UpdateState = {
 	latest_version: '1.5.0',
 	update_available: true,
 	notes: '',
+	installed_notes: '',
 	release_page: '',
 	last_checked: 0,
 	dismissed: false,

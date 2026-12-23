@@ -367,9 +367,9 @@ async def test_a_read_is_not_blocked_by_the_job_workers_holding_connections(
         async with contextlib.AsyncExitStack() as busy:
             for _ in range(workers):
                 await busy.enter_async_context(database.read())
-            # The web server's read, with every worker holding one. A second is what makes the
-            # point: one spare connection would pass this and still serialize the whole interface.
-            async with asyncio.timeout(5):
+            # The web server's reads, with every worker holding one. Two, since one spare
+            # connection would still serialize the whole interface.
+            async with asyncio.timeout(EVENTUALLY_SECONDS):
                 async with database.read() as spare:
                     assert spare is not None
                 async with database.read() as another:

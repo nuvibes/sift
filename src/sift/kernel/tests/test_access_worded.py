@@ -316,6 +316,27 @@ async def test_a_thing_said_with_its_kind_leads_the_line_with_its_link(
     assert lines[receipt.id].said == "the person Jane Roe was kept"
 
 
+@pytest.mark.parametrize(
+    ("first", "said"),
+    [
+        (Named("person", DELETED, recorded="wren"), "wren (since deleted) was kept"),
+        (Named("person", "", recorded="wren"), "wren was kept"),
+        (Named("person", DELETED), "A person that was deleted was kept"),
+        (Named("tag", DELETED, recorded="wren", kind_said=True), "The tag wren (since deleted)"),
+    ],
+)
+async def test_a_name_with_no_link_leads_the_line_as_it_is_spelled(
+    library: Database, actors: Actors, first: Named, said: str
+) -> None:
+    receipt = await decide(library, "01HX0000000000000000000473", actor_kind="sift")
+    bench = Workbench()
+    bench.register_reverser(Area("words", {receipt.id: says(first, " was kept")}))
+
+    lines = await lines_of(library, bench, actors.admin, [(receipt, 1)])
+
+    assert lines[receipt.id].said.startswith(said)
+
+
 async def test_a_receipt_nobody_can_word_keeps_its_stored_title(
     library: Database, actors: Actors
 ) -> None:

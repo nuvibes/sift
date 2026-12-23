@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Literal
 
 from sift.kernel import lifecycle
 from sift.kernel.log import get_logger, security_event
+from sift.kernel.sizes import size_said
 from sift.kernel.wiring import Part
 
 if TYPE_CHECKING:
@@ -92,7 +93,7 @@ class RepairRun:
         needed = room_needed(self._database.path)
         if self._free_bytes() < needed:
             raise RepairRefused(
-                f"The repair needs {needed / 1e9:.1f} GB free on the disk the library is on, and "
+                f"The repair needs {size_said(needed)} free on the disk the library is on, and "
                 "the disk has less than that. Free some space and press Repair again."
             )
         self._size = needed // 2

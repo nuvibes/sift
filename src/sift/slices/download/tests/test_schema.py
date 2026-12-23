@@ -170,3 +170,27 @@ async def test_the_step_to_39_adds_why_a_download_waits_and_leaves_older_rows_wi
         assert row is not None and row["waiting"] is None
     finally:
         await database.close()
+
+
+async def test_the_step_to_41_adds_which_files_were_left_out_and_leaves_older_rows_without(
+    tmp_path: Path,
+) -> None:
+    database = await _bare(tmp_path, "at40")
+    try:
+        async with database.write() as connection:
+            for owner in (
+                "CREATE TABLE folders (id TEXT PRIMARY KEY)",
+                "CREATE TABLE assets (id TEXT PRIMARY KEY)",
+                "CREATE TABLE jobs (id TEXT PRIMARY KEY)",
+            ):
+                await connection.execute(owner)
+            await connection.execute(_CREATE_DOWNLOADS)
+            await connection.execute(
+                "INSERT INTO downloads (id, url, url_hash, created_at) VALUES ('d1', 'u', 'h', 0)"
+            )
+            await initialize_download(connection, 40)
+            await initialize_download(connection, 40)
+        row = await database.fetch_one("SELECT left_out_files FROM downloads WHERE id = 'd1'")
+        assert row is not None and row["left_out_files"] is None
+    finally:
+        await database.close()

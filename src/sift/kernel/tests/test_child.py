@@ -27,7 +27,7 @@ from sift.kernel.ml import runtime, session, tuned, worker
 from sift.kernel.ml.child import DEVICES_FLAG, ChildRunner, DeviceQuestion, receive, send
 from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory, Runner
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore, digest_of
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until_here
 
 pytestmark = pytest.mark.integration
 
@@ -744,16 +744,24 @@ def test_a_child_that_never_answers_is_ended(
         monkeypatch,
         f"import os, time\nopen({str(pid_file)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n",
     )
-    monkeypatch.setattr(ml_child, "DEVICES_TIMEOUT_SECONDS", 15.0)
+    monkeypatch.setattr(ml_child, "DEVICES_TIMEOUT_SECONDS", 1.0)
+    really = subprocess.Popen.communicate
 
-    with pytest.raises(DeviceUnavailable, match="didn't answer within 15 seconds"):
+    def once_it_runs(child: Any, *given: Any, **named: Any) -> Any:
+        # Its time is counted from here: a busy machine can take longer to start it.
+        until_here(lambda: pid_file.exists() and pid_file.read_text(encoding="utf-8"))
+        return really(child, *given, **named)
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", once_it_runs)
+
+    with pytest.raises(DeviceUnavailable, match="didn't answer within 1 seconds"):
         ml_child._one_shot(settings)
 
     assert not _alive(int(pid_file.read_text(encoding="utf-8")))
 
 
 def _alive(pid: int) -> bool:
-    """Whether this test's own child is still running five seconds on: ending takes a moment."""
+    """Whether this test's own child never ends: ending takes a moment."""
     if os.name == "nt":
         import ctypes
 
@@ -762,10 +770,11 @@ def _alive(pid: int) -> bool:
         if not handle:
             return False
         try:
-            return bool(kernel32.WaitForSingleObject(handle, 5000) != 0)
+            most = int(EVENTUALLY_SECONDS * 1000)
+            return bool(kernel32.WaitForSingleObject(handle, most) != 0)
         finally:
             kernel32.CloseHandle(handle)
-    for _ in range(50):
+    for _ in range(int(EVENTUALLY_SECONDS * 10)):
         try:
             os.kill(pid, 0)
         except ProcessLookupError:

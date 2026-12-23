@@ -42,7 +42,7 @@ it('says a deleted Site leaves its people and files, one or several', () => {
 		'Sift no longer knows where 1 file came from, and deletes any sharing set on the Site. The people and the files stay.'
 	);
 	expect(said('site', row('s1', 'Quillhouse', 1), row('s2', 'marram'))).toBe(
-		'Sift no longer knows where the files filed under it came from, and deletes any sharing set on these Sites. The people and the files stay.'
+		'Sift removes these Sites from the files filed under them. Any sharing set on these Sites is deleted too, and the people and the files stay.'
 	);
 });
 
@@ -51,7 +51,7 @@ it('says a deleted Collection is only a list, one or several', () => {
 		"Sift deletes the list of 3 files, and any sharing set on it. The files themselves aren't touched and stay exactly where they are."
 	);
 	expect(said('collection', row('c1', 'marram', 3), row('c2', 'dunes', 4))).toBe(
-		"Sift deletes the lists of 7 files, and any sharing set on them. The files themselves aren't touched and stay exactly where they are."
+		'Sift deletes "marram" (3 files) and "dunes" (4 files), and any sharing set on these Collections. The files themselves aren\'t touched and stay exactly where they are.'
 	);
 });
 
@@ -60,12 +60,12 @@ it.each([
 	[
 		'several pictures',
 		[row('x1', 'marram', 1200), row('x2', 'dunes', 34)],
-		'The 1,234 pictures stay exactly where they are on disk.'
+		'The pictures in "marram" (1,200 pictures) and "dunes" (34 pictures) stay exactly where they are on disk.'
 	],
 	[
 		'a count nobody has',
 		[row('x1', 'marram', 5), row('x2', 'dunes')],
-		'The pictures in it stay exactly where they are on disk.'
+		'The pictures in these Photo Sets stay exactly where they are on disk.'
 	]
 ])('says a deleted Photo Set of %s keeps them on disk', (_what, rows, words) => {
 	expect(said('photo_set', ...rows)).toBe(

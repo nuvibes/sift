@@ -297,9 +297,10 @@ RUN_OUT_OF_BAND = {
     # It cannot fail on Windows (no fork handlers), so a runner here would be a green light over
     # nothing; it runs out of band on a system that forks instead.
     "check_launch_survives_load.py": "a fork-family launch under a loaded pool; only fork can fail it",
-    # OSV's answer about the pinned tools changes with the day, not with a commit.
-    "check_shipped_advisories.py": "needs the network; the weekly advisories run asks",
 }
+
+#: Checks another check calls, and the one that does.
+CALLED_BY = {"check_copy.py": "check_docs.py"}
 
 #: What is allowed to run a check.
 RUNNERS = (
@@ -309,8 +310,10 @@ RUNNERS = (
 
 
 def what_runs_checks() -> str:
+    """Every line of what runs a check, but the comments: naming a check runs nothing."""
     sources = [REPO / rel for rel in RUNNERS] + workflow_files()
-    return "\n".join(path.read_text(encoding="utf-8") for path in sources)
+    lines = "\n".join(path.read_text(encoding="utf-8") for path in sources).splitlines()
+    return "\n".join(line for line in lines if not line.lstrip().startswith("#"))
 
 
 #: npm gates a build is not expected to name, and why. One entry, and it is not an exemption from
@@ -362,7 +365,7 @@ def test_every_check_script_is_run_by_something() -> None:
     orphans = [
         found.name
         for found in sorted((REPO / "scripts").glob("check_*"))
-        if found.name not in wired and found.name not in RUN_OUT_OF_BAND
+        if CALLED_BY.get(found.name, found.name) not in wired and found.name not in RUN_OUT_OF_BAND
     ]
     assert not orphans, (
         "these checks are run by nothing: "
@@ -371,12 +374,30 @@ def test_every_check_script_is_run_by_something() -> None:
     )
 
 
+def test_a_check_another_calls_really_is_called() -> None:
+    for name, caller in CALLED_BY.items():
+        body = (REPO / "scripts" / caller).read_text(encoding="utf-8")
+        assert f"\nimport {name.removesuffix('.py')}\n" in body, f"{caller} does not call {name}"
+
+
+def test_the_weekly_run_asks_about_the_locked_packages_and_the_shipped_tools() -> None:
+    """OSV's answer changes with the day, not with a commit, so a schedule asks."""
+    body = workflow(WORKFLOWS / "advisories.yml")
+    assert triggers(body).get("schedule"), "advisories.yml runs on no schedule"
+    commands = "\n".join(
+        str(step.get("run", "")) for job in body["jobs"].values() for step in steps(job)
+    )
+    for asked in ("pip-audit", "scripts/check_shipped_advisories.py"):
+        assert asked in commands, f"the weekly run never runs {asked}"
+
+
 def test_the_out_of_band_list_has_not_gone_stale() -> None:
     """An excuse for a file that no longer exists reads as coverage nobody has."""
     for name in RUN_OUT_OF_BAND:
         assert (REPO / "scripts" / name).is_file(), (
             f"RUN_OUT_OF_BAND excuses {name}, which is not there any more"
         )
+        assert name not in what_runs_checks(), f"{name} is run: its excuse is untrue"
 
 
 # ------------------------------------------------------------ 8. the suite's shards and its minutes

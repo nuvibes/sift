@@ -112,7 +112,9 @@ describe('a row that holds rows', () => {
 	const onselect = vi.fn();
 	const holder: Row = { label: 'Add to', children: rows({ label: 'marram', onselect }) };
 
-	beforeEach(() => onselect.mockReset());
+	beforeEach(() => {
+		onselect.mockReset();
+	});
 
 	it('is a sheet over the sheet on a phone, put back by pulling its head down', async () => {
 		phoneWidth.yes = true;

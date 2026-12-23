@@ -4,8 +4,9 @@ the press marks the record keeps for the feed's fold."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Final
 
@@ -51,6 +52,64 @@ class Press:
     passes: tuple[str, ...]
     began: int
     ended: int
+    #: It read the file's details, and the record shows an earlier read.
+    again: bool = False
+
+
+#: The passes that read a file's details.
+READS_DETAILS: Final = frozenset({"details", "probe"})
+
+# Which of the reads `:reads` (`[label, [file, ...], when]`) were a second read of every file: Sift
+# had made a picture of the file by then, which follows its first read, or an earlier press read it.
+_READ_BEFORE = """
+SELECT json_extract(r.value, '$[0]') AS label
+  FROM json_each(:reads) r
+ WHERE NOT EXISTS (
+   SELECT 1 FROM json_each(r.value, '$[1]') f
+    WHERE NOT EXISTS (SELECT 1 FROM derivatives v
+                       WHERE v.asset_id = f.value
+                         AND v.created_at < json_extract(r.value, '$[2]') - :slack)
+      AND NOT EXISTS (
+        SELECT 1 FROM workbench_decision_subjects s
+         CROSS JOIN workbench_decisions d ON d.id = s.decision_id
+         WHERE s.kind = 'asset' AND s.subject_id = f.value
+           AND d.verb = 'pressed' AND d.decided_at < json_extract(r.value, '$[2]')
+           AND EXISTS (SELECT 1 FROM json_each(d.payload, '$.passes') p
+                        WHERE p.value IN ('details', 'probe'))))
+"""
+
+
+async def read_before(
+    database: Database, reads: Mapping[str, tuple[Sequence[str], int]]
+) -> frozenset[str]:
+    """Of these reads of files' details, by label, each its files and when it began: those the
+    record shows were a second read of every file, the only ones said "again"."""
+    asked = [[label, list(files), at] for label, (files, at) in reads.items() if files]
+    if not asked:
+        return frozenset()
+    rows = await database.fetch_all(
+        _READ_BEFORE, {"reads": json.dumps(asked), "slack": PRESS_SLACK}
+    )
+    return frozenset(str(row["label"]) for row in rows)
+
+
+async def told_again(
+    database: Database, lines: Sequence[tuple[LedgerEvent, Sequence[str]]]
+) -> list[LedgerEvent]:
+    """Each line's act, its payload saying `again` where it is a press that read the details of its
+    files, each of them read before."""
+    reads: dict[str, tuple[Sequence[str], int]] = {}
+    for event, files in lines:
+        press = press_of(event) if event.verb == presses.VERB else None
+        if press is not None and not READS_DETAILS.isdisjoint(press.passes):
+            reads[event.id] = (files, press.began)
+    again = await read_before(database, reads)
+    return [
+        replace(one, payload=json.dumps({**say.payload_of(one.payload), "again": True}))
+        if one.id in again
+        else one
+        for one, _files in lines
+    ]
 
 
 def press_of(event: LedgerEvent) -> Press | None:
@@ -125,6 +184,15 @@ async def pressers_of(
     pressed = [one for one in found if one is not None]
     if not pressed:
         return NOBODY_PRESSED
+    again = await read_before(
+        database,
+        {
+            one.id: ([asset_id], one.began)
+            for one in pressed
+            if not READS_DETAILS.isdisjoint(one.passes)
+        },
+    )
+    pressed = [replace(one, again=one.id in again) for one in pressed]
     names = await _names_of(database, [one.user_id for one in pressed])
     return Pressers(presses=pressed, who=_Who(viewer=viewer, names=names))
 
@@ -161,7 +229,13 @@ def press_lines(pressers: Pressers, file: Piece) -> list[Event]:
                 actor=actor,
                 actor_name=name,
                 kind="pressed",
-                pieces=say.pressed_here(by_of(actor, name) or SIFT, newest.passes, file, len(run)),
+                pieces=say.pressed_here(
+                    by_of(actor, name) or SIFT,
+                    newest.passes,
+                    file,
+                    len(run),
+                    again=all(one.again for one in run),
+                ),
             )
         )
     return lines

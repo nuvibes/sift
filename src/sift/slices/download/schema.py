@@ -15,7 +15,7 @@ from sift.slices.download.sources.registry import site_key
 log = get_logger(__name__)
 
 DOWNLOAD_COMPONENT = "download"
-DOWNLOAD_VERSION = 40
+DOWNLOAD_VERSION = 41
 
 
 # `state` has no 'blocked': waiting for cookies is the job's state; `paused` survives a restart.
@@ -341,6 +341,16 @@ POINTER_INDEXES = (
 )
 
 
+# Version 41: which files were left out and why, as `service_ledger.mark_done` writes the list.
+_HAS_LEFT_OUT_FILES = "SELECT 1 FROM pragma_table_info('downloads') WHERE name = 'left_out_files'"
+_LEFT_OUT_FILES = "ALTER TABLE downloads ADD COLUMN left_out_files TEXT"
+
+
+async def _add_left_out_files(connection: Connection) -> None:
+    if not list(await connection.execute_fetchall(_HAS_LEFT_OUT_FILES)):
+        await connection.execute(_LEFT_OUT_FILES)
+
+
 async def initialize_download(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         for statement in (
@@ -376,6 +386,8 @@ async def _later_steps(connection: Connection, on_disk: int) -> None:
     if on_disk < 40:
         for statement in POINTER_INDEXES:
             await connection.execute(statement)
+    if on_disk < 41:
+        await _add_left_out_files(connection)
 
 
 # The tables these keys name are built first.

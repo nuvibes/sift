@@ -186,7 +186,7 @@ describe('filtering', () => {
 	it('says how much of the library log was searched where the search stopped early', async () => {
 		await draw();
 		expect(host.textContent).not.toContain('was searched');
-		mocks.get.mockResolvedValue(library([SCAN], { whole: false, searched_bytes: 5 * 1024 * 1024 }));
+		mocks.get.mockResolvedValue(library([SCAN], { whole: false, searched_bytes: 5_000_000 }));
 
 		await show(COPY.levels.error);
 
@@ -210,8 +210,8 @@ it('says how large each log is and where, in the unit that fits', async () => {
 
 	const where = [...host.querySelectorAll('.where span')].map((one) => one.textContent);
 	expect(where).toEqual([
-		COPY.where(COPY.library, '3.0 MB', 'C:\\Sift\\sift.log'),
-		COPY.where(COPY.app, '100 bytes', 'C:\\Sift\\shell.log')
+		COPY.where(COPY.library, '3.1 MB', 'C:\\Sift\\sift.log'),
+		COPY.where(COPY.app, '100 B', 'C:\\Sift\\shell.log')
 	]);
 });
 

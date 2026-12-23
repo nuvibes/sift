@@ -187,12 +187,11 @@ def nothing_to_fingerprint(by: str, about: Part) -> Line:
     return said(by, " found nothing to fingerprint in ", about)
 
 
-def details_read_again(file: Piece, *, by: str | None = None) -> Line:
-    """A file's size, length and kind read again from disk, after the sitting it arrived in. `by`
-    is who pressed it, where somebody did."""
-    if by is not None:
-        return had_sift(by, said("read the details of ", file, " again"))
-    return said("Sift read the details of ", file, " again")
+def details_read(file: Piece, *, by: str | None = None, again: bool = False) -> Line:
+    """A file's size, length and kind read from disk after the sitting that imported it; `again`
+    where the record shows an earlier read. `by` is who pressed it, where somebody did."""
+    asked = said("read the details of ", file, " again" if again else None)
+    return said("Sift ", asked) if by is None else had_sift(by, asked)
 
 
 def fingerprinted_by(by: str, file: Piece, *, empty: bool) -> Line:

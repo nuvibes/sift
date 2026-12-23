@@ -53,6 +53,7 @@ from sift.slices.download.models import (
     DownloadFiles,
     DownloadFolder,
     DownloadItem,
+    DownloadLeftOut,
     DownloadPlace,
     DownloadProgress,
     DownloadsAtAGlance,
@@ -216,6 +217,7 @@ def _item(
         job_id=view.job_id,
         files_offered=view.files_offered,
         files_left_out=view.files_left_out,
+        left_out_name=view.left_out_name,
         reads_refused=view.reads_refused,
         # Only on a row still to run: an ended row is not waiting for anything.
         waiting=view.waiting if view.status in ("queued", "running") else None,
@@ -819,7 +821,7 @@ async def files_of_download(
     viewer: Annotated[Viewer, Depends(require_admin)],
     access: Annotated[Repository, Depends(wiring.access)],
 ) -> DownloadFiles:
-    """Every file one paste produced, named, asked for when a row is opened."""
+    """Every file one paste produced, named, and what it left out; asked as a row is opened."""
     ids = await service.files_of(download_id)
     found = await access.assets_of(viewer, ids)
     names = await access.names_on_disk(viewer, list(found))
@@ -832,7 +834,11 @@ async def files_of_download(
             )
             for asset_id in ids
             if asset_id in found
-        ]
+        ],
+        left_out=[
+            DownloadLeftOut(name=one.name, reason=one.reason)
+            for one in await service.left_out_of(download_id)
+        ],
     )
 
 
