@@ -11,7 +11,15 @@ from typing import Any, cast
 
 import pytest
 
-from sift.kernel.access import AssetFilter, Effect, ObjectType, Repository, Viewer, Where
+from sift.kernel.access import (
+    AssetFilter,
+    Effect,
+    ObjectType,
+    Repository,
+    Viewer,
+    Where,
+    visibility_by_media,
+)
 from sift.kernel.access.repository import their_facets
 from sift.kernel.access.repository.asset_facets import BY_THING_COLUMNS, STORED_COLUMNS
 from sift.kernel.access.repository.read_files import FileReads
@@ -70,7 +78,12 @@ class _Files:
 
 
 @pytest.fixture
-async def files(access: Repository, actors: Actors, temp_db: Database) -> _Files:
+async def files(
+    access: Repository, actors: Actors, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> _Files:
+    """The library, its Photo Sets read as they are until their counts by name are whole."""
+    monkeypatch.setattr(visibility_by_media, "RUN_FILLS", False)
+    await temp_db.execute("UPDATE visibility_by_set_name SET upto = '', done = 0")
     root = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'root', '/library', ?)",

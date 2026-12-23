@@ -280,8 +280,10 @@ async def test_view_status_groups_only_the_files_part_way_through(
 async def test_a_guests_columns_of_links_share_one_walk(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """A guest is read from their own files whatever a column links to, so once for them all."""
+    """A guest is read from their own files whatever a column links to, so once for them all: here
+    while the counts per kind that answer these two are not yet whole."""
     ids = await _library(temp_db, plain=20)
+    await temp_db.execute("UPDATE visibility_by_link SET upto = '', done = 0")
     await access.grant(ObjectType.ROOT, ids["root"], actors.guest.id, Effect.SHARE)
     counted = Counted(tmp_path / "test.sqlite3")
     try:

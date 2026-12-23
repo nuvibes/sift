@@ -17,7 +17,6 @@ from sift.kernel.access.constraints import (
     Where,
 )
 from sift.kernel.access.repository.asset_facets import (
-    BY_KIND_PRESENCE,
     FACET_PRESENCE,
     FOLDERS_SHOWN,
     STORED_COLUMNS,
@@ -27,6 +26,7 @@ from sift.kernel.access.repository.assets import (
     concealed_value,
     facet_query,
 )
+from sift.kernel.access.repository.facets_by_kind import BY_KIND_PRESENCE
 from sift.kernel.access.repository.read_file_counts import (
     _ROW_LEAVES,
     WordMatches,
@@ -112,6 +112,13 @@ def _counts_below(
     )
 
 
+#: The files carrying a dimension: walked, counted off what is kept of them
+#: (`facets_carrying.CARRYING_COLUMNS`), or none of the viewer's.
+LESS_WALKED = "walked"
+LESS_KEPT = "kept"
+LESS_NOTHING = "nothing"
+
+
 @dataclass(frozen=True, slots=True)
 class _Column:
     """One facet column, decided: how its rows are read and what its Has and No rows need."""
@@ -147,6 +154,8 @@ class _Column:
     #: Under the absence of a dimension, read as the stored column less the files that carry it
     #: (`_absent`), or None.
     less: Where | None = None
+    #: Where what `less` takes away is read (`LESS_WALKED` and beside it).
+    less_from: str = LESS_WALKED
     #: The value the files outside `_MARKED_REST`'s condition hold, where the column groups only
     #: the marked files and counts the rest from the stored total (`_with_rest`), or None.
     rest: str | None = None
@@ -182,6 +191,7 @@ class _Kept:
     has_by_thing: bool = False
     others: tuple[str, ...] | None = None
     less: Where | None = None
+    less_from: str = LESS_WALKED
 
 
 def _asks_presence(column: _Column) -> bool:

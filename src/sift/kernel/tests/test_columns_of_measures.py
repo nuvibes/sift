@@ -11,7 +11,8 @@ import pytest
 
 from sift.kernel.access import AllOf, AssetFilter, Repository, Viewer, Where, visibility
 from sift.kernel.access import visibility_by_media as bm
-from sift.kernel.access.repository.asset_facets import BY_KIND_COLUMNS, STORED_COLUMNS
+from sift.kernel.access.repository.asset_facets import STORED_COLUMNS
+from sift.kernel.access.repository.facets_by_kind import BY_KIND_COLUMNS
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.db import Database

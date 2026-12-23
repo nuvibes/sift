@@ -221,6 +221,8 @@ async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_fi
     for made in _REEF[facet]:
         names = {name: value for name, value in bound.items() if f":{name}" in made}
         await temp_db.execute(made, names)
+    # Tags and collections are kept per kind too, and walked until those counts are whole.
+    await temp_db.execute("UPDATE visibility_by_link SET upto = '', done = 0")
     asked: list[str] = []
     fetch_all = temp_db.fetch_all
 

@@ -13,9 +13,9 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-import weakref
 from typing import Final
 
+from sift.kernel.access import tables_held
 from sift.kernel.db import Connection, Database, after_boot, before_commit
 from sift.kernel.db_base import OperationalError
 from sift.kernel.db_writer import PagePacer
@@ -181,21 +181,15 @@ SELECT d.press_id, s.kind, s.subject_id, MAX(s.name), COUNT(*), MAX(d.decided_at
 )
 ANY_OWED: Final = "SELECT 1 FROM workbench_totals_owed LIMIT 1"
 
-#: The connections already seen holding the owed table: asked once each, as `visibility_settled` does.
-_HOLDING: weakref.WeakSet[Connection] = weakref.WeakSet()
-_HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workbench_totals_owed'"
-
 
 async def sum_what_is_owed(connection: Connection) -> None:
     """Before a write commits: every thing it left owed summed again once. One read when none."""
-    if connection not in _HOLDING:
-        if not await connection.execute_fetchall(_HOLDS, ()):
-            return
-        _HOLDING.add(connection)
+    if not await tables_held.holds(connection, "workbench_totals_owed"):
+        return
     try:
         owed = await connection.execute_fetchall(ANY_OWED, ())
     except OperationalError:  # the table dropped since, as an older record's step does
-        _HOLDING.discard(connection)
+        tables_held.forget(connection)
         return
     if owed:
         for statement in SUM_OWED:

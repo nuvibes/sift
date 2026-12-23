@@ -11,6 +11,7 @@ from sift.kernel.access import (
     visibility_by_viewed,
     visibility_deferred,
     visibility_moving,
+    visibility_newest,
     visibility_panel,
     visibility_refill,
     visibility_settled,
@@ -288,8 +289,19 @@ def _file_going(halves: _Recompute) -> _Named:
                 halves.going(_EVERY_USER_ONE_FILE.format(asset="OLD.id")),
                 timing="BEFORE",
             ),
-        )
+        ),
+        *([] if halves.version_13 else [_file_timed()]),
     ]
+
+
+def _file_timed() -> tuple[str, str]:
+    """An import time written again moves no count, only which file is a folder's newest."""
+    name = "vis_assets_added"
+    body = [visibility_newest.RETIMED]
+    return (
+        name,
+        _trigger(name, "UPDATE OF added_at", "assets", body, when=_changed(["added_at"])),
+    )
 
 
 def _memberships(halves: _Recompute, by_table: dict[str, Counted]) -> _Named:
@@ -462,6 +474,36 @@ def _people(halves: _Recompute) -> _Named:
                     *halves.take(),
                     _CLEAR_PENDING,
                 ],
+                timing="BEFORE",
+            ),
+        ),
+    ]
+
+
+def _photo_sets() -> _Named:
+    """A Photo Set renamed makes the counts by its name stale, and one going with files in it: the
+    cascade on its files reads the name as already gone."""
+    from sift.kernel.access.visibility_by_media import SET_NAME_STALED
+
+    return [
+        (
+            "vis_photo_sets_name",
+            _trigger(
+                "vis_photo_sets_name",
+                "UPDATE OF name",
+                "photo_sets",
+                [SET_NAME_STALED],
+                when=_changed(["name"]),
+            ),
+        ),
+        (
+            "vis_photo_sets_delete_before",
+            _trigger(
+                "vis_photo_sets_delete_before",
+                "DELETE",
+                "photo_sets",
+                [SET_NAME_STALED],
+                when="EXISTS (SELECT 1 FROM photo_set_items WHERE photo_set_id = OLD.id)",
                 timing="BEFORE",
             ),
         ),
@@ -762,9 +804,12 @@ def user_step(halves: _Recompute) -> list[str]:
     ]
 
 
-def user_things_step(halves: _Recompute) -> list[str]:
-    """The counts under each Site and person for the user the user step rebuilds."""
-    return [halves.user_things().replace("<<USER>>", "NEW.user_id")]
+def user_part_steps(halves: _Recompute) -> list[tuple[str, list[str]]]:
+    """The counts read apart for the user the user step rebuilds, a step per part."""
+    return [
+        ("user" + part, [fill.replace("<<USER>>", "NEW.user_id")])
+        for part, fill in halves.user_parts().items()
+    ]
 
 
 #: A library of `DEFER_FROM` files or more: a user's every file is decided after the press there.
@@ -838,6 +883,7 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
         *_memberships(halves, by_table),
         *_sites(halves),
         *_people(halves),
+        *([] if halves.version_13 else _photo_sets()),
         *_grants(halves),
         *_hiding(halves, viewed),
         *_users(halves),
@@ -848,7 +894,7 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
         made += panel.emptied + visibility_walls.triggers()
         for step, body in (
             ("user", user_step(halves)),
-            (visibility_settled.USER_THINGS, user_things_step(halves)),
+            *user_part_steps(halves),
             (visibility_refill.STEP, list(visibility_refill.STEP_BODY)),
             *visibility_settled.steps(),
             *halves.moving,

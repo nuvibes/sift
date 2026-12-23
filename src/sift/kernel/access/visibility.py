@@ -14,6 +14,7 @@ from sift.kernel.access import (
     visibility_by_viewed,
     visibility_made,
     visibility_moving,
+    visibility_newest,
     visibility_panel,
     visibility_refill,
     visibility_settled,
@@ -38,7 +39,6 @@ from sift.kernel.access.visibility_kinds import Counted as Counted
 from sift.kernel.access.visibility_kinds import counted as counted
 from sift.kernel.access.visibility_settled import RUN as _RUN
 from sift.kernel.access.visibility_settled import RUN_USER as _RUN_USER
-from sift.kernel.access.visibility_settled import USER_THINGS
 from sift.kernel.access.visibility_tables import (
     _ADD_COLUMN,
     _ANCESTRY_CHECK,
@@ -124,7 +124,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 39
+VERSION = 40
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -156,7 +156,7 @@ class _Recompute:
     given: tuple[str, ...]
     fill_entity_counts: str
     fill_pair_counts: str
-    fill_thing_counts: str
+    fill_apart: tuple[tuple[str, str], ...]
     moving: tuple[tuple[str, tuple[str, ...]], ...] = ()
     version_13: bool = False
 
@@ -221,22 +221,22 @@ class _Recompute:
             _CLEAR_PLACES,
             _filled(_USER_STATS, USER=user),
             _filled(_filled(self.fill_entity_counts, SCOPE=_USER_SCOPE), USER=user),
-            # The counts under each Site and person in a statement of their own: by a call from
-            # the user step, so each is one program (`visibility_settled.split_kinds`).
-            (
-                _filled(self.user_things(), USER=user)
-                if self.version_13
-                else _filled(_RUN_USER_THINGS, USER=user)
+            # The counts read apart in statements of their own: by calls from the user step, so
+            # each is one program (`visibility_settled.split_kinds`).
+            *(
+                _filled(fill if self.version_13 else _RUN_USER_PART, USER=user, PART=part)
+                for part, fill in self.user_parts().items()
             ),
+            *([] if self.version_13 else [visibility_newest.filled(user)]),
             _filled(_filled(self.fill_pair_counts, SCOPE=_USER_SCOPE), USER=user),
         ]
 
-    def user_things(self) -> str:
-        """The counts under each Site and person for one user `<<USER>>`, filled from nothing."""
-        return _filled(self.fill_thing_counts, SCOPE=_USER_SCOPE)
+    def user_parts(self) -> dict[str, str]:
+        """The counts read apart for one user `<<USER>>`, filled from nothing, by part."""
+        return {part: _filled(fill, SCOPE=_USER_SCOPE) for part, fill in self.fill_apart}
 
 
-_RUN_USER_THINGS = _RUN.replace("<<STEP>>", USER_THINGS).replace("NULL", "<<USER>>")
+_RUN_USER_PART = "INSERT INTO visibility_step_user<<PART>> (user_id) VALUES (<<USER>>)"
 
 
 def _recompute_for(
@@ -244,7 +244,7 @@ def _recompute_for(
     pairs: Sequence[tuple[Counted, Counted]],
     fill_entity_counts: str,
     fill_pair_counts: str,
-    fill_thing_counts: str,
+    fill_apart: tuple[tuple[str, str], ...],
 ) -> _Recompute:
     return _Recompute(
         taken=(
@@ -267,7 +267,7 @@ def _recompute_for(
         ),
         fill_entity_counts=fill_entity_counts,
         fill_pair_counts=fill_pair_counts,
-        fill_thing_counts=fill_thing_counts,
+        fill_apart=fill_apart,
         moving=visibility_settled.moving(kinds, pairs),
     )
 
@@ -295,17 +295,18 @@ class _Built:
 def _built() -> _Built:
     kinds = counted()
     rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, kinds)
-    head, things = visibility_settled.split_kinds(kinds)
+    head, apart = visibility_settled.split_kinds(kinds)
     fill = _filled(_FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, head))
-    fill_things = _filled(
-        _FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, things)
+    fill_apart = tuple(
+        (part, _filled(_FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, kept)))
+        for part, kept in apart.items()
     )
     # The pairs name kernel kinds only, so a slice cannot remove one from under them.
     by_kind = {one.kind: one for one in kinds}
     pairs = tuple((by_kind[a], by_kind[b]) for a, b in PAIRED)
     pair_rows = " UNION ALL ".join(_each_pair(_PAIR_COUNT_ROWS_ONE, pairs))
     fill_pairs = _filled(_FILL_PAIR_COUNTS, ROWS=pair_rows)
-    recompute = _recompute_for(kinds, pairs, fill, fill_pairs, fill_things)
+    recompute = _recompute_for(kinds, pairs, fill, fill_pairs, fill_apart)
     triggers = (
         *visibility_triggers.build(recompute, kinds),
         *visibility_panel.SHELVES_EMPTIED_FIRST,
@@ -371,6 +372,10 @@ def triggered_tables() -> frozenset[str]:
 RETIRED_TRIGGERS = (
     # A rename recounted its subtree in the write, in two halves: now one trigger marks the set.
     "vis_folders_name_before",
+    # Its reads are the steps `fold_before_things` and `fold_before_links`.
+    "vis_recompute_fold_before",
+    # The kinds it moved are in the numbered steps `fold_answers_1` on.
+    "vis_recompute_fold_answers_things",
     "vis_recompute_take",
     "vis_recompute_give",
     "vis_stats_insert",
@@ -451,6 +456,7 @@ async def refresh_everything(connection: Connection) -> None:
     await connection.execute(_FILL_STATS)
     await connection.execute(_CLEAR_ENTITY_COUNTS)
     await connection.execute(_built().fill_every_entity_count)
+    await connection.execute(visibility_newest.filled())
     await visibility_walls.fill(connection)
     await connection.execute(_CLEAR_PAIR_COUNTS)
     await connection.execute(_built().fill_every_pair_count)
@@ -485,6 +491,7 @@ async def differences(connection: Connection) -> list[tuple[str, str, str | None
             _built().pair_count_differences,
             _PARTNER_COUNT_DIFFERENCES,
             visibility_walls.DIFFERENCES,
+            visibility_newest.DIFFERENCES,
         ):
             rows = await connection.execute_fetchall(statement)
             found.extend(
@@ -518,6 +525,7 @@ _CREATED = (
     _CREATE_CONCEALED_INDEX,
     _CREATE_VIEWER_STATS,
     _CREATE_ENTITY_COUNTS,
+    *visibility_newest.CREATE_INDEXES,
     _CREATE_PENDING,
     _CREATE_PLACES,
 )
@@ -557,6 +565,11 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 25, _alone(functools.partial(by.mark_unfilled, fill=by.BY_THING))),
         (1, 31, _alone(functools.partial(by.mark_unfilled, fill=by.BY_MEASURE))),
         (1, 34, _alone(functools.partial(by.mark_unfilled, fill=by.BY_COLUMN))),
+        *(
+            (1, 40, _alone(functools.partial(by.mark_unfilled, fill=one)))
+            for one in by.BY_LINK_FILLS
+        ),
+        (1, 40, _alone(visibility_newest.add_columns)),
         (1, 15, _timed_columns),
         (1, 11, _alone(_size_the_counts)),
         (11, 13, _rebuilt),
@@ -578,7 +591,18 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (36, 37, _alone(record_quiet_moves)),
         (37, 38, _alone(record_told_moves)),
         (38, 39, _alone(refill_who_lost_many)),
+        (1, 40, _alone(keep_the_newest)),
     )
+
+
+async def keep_the_newest(connection: Connection) -> None:
+    """The version 40 step, safe to run again: the triggers rewritten to keep each folder's newest
+    file and the panel's columns in `visibility_by_link`, both filled in pages after start-up.
+    Nothing stored is read whole here."""
+    await _drop_triggers(connection)
+    await visibility_newest.mark_to_find(connection)
+    await _create_triggers(connection)
+    log.info("visibility.newest_kept")
 
 
 async def refill_who_lost_many(connection: Connection) -> None:
@@ -667,6 +691,7 @@ async def count_files_under_folders(connection: Connection) -> None:
         began = time.monotonic()
         await connection.execute(_DROP_ONE_USER_KIND, (row[0], _FOLDER_KIND))
         await connection.execute(fill, (row[0],))
+        await connection.execute(visibility_newest.filled("?"), (row[0],))
         log.info(
             "visibility.folders_counted_for_user",
             user_id=row[0],
@@ -761,6 +786,7 @@ async def time_the_counts(connection: Connection) -> None:
     await _drop_triggers(connection)
     await connection.execute(_CLEAR_ENTITY_COUNTS)
     await connection.execute(_built().fill_every_entity_count)
+    await connection.execute(visibility_newest.filled())
     await _create_triggers(connection)
     log.info("visibility.timed")
 

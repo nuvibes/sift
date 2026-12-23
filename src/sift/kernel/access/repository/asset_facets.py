@@ -19,9 +19,11 @@ from sift.kernel.access.constraints import (
 from sift.kernel.access.filter_parts import ASKED_BANDS, foreign_owner, guest_owner
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
+from sift.kernel.access.visibility_by_link import SET_NAME, duration_band, release_year
 from sift.kernel.access.visibility_by_media import (
     COLUMN_WHOLE_NOW,
     FILE_WHOLE_NOW,
+    LINK_WHOLE_NOW,
     MEASURE_WHOLE_NOW,
     nationality,
     orientation,
@@ -189,14 +191,7 @@ FACETS: dict[str, tuple[str, str]] = {
     # Any other range typed or kept still parses and returns exactly its files.
     "duration": (
         "",
-        "CASE WHEN a.duration_ms IS NULL THEN NULL"
-        " WHEN a.duration_ms < 60000 THEN '0s..<1m'"
-        " WHEN a.duration_ms < 180000 THEN '1m..<3m'"
-        " WHEN a.duration_ms < 300000 THEN '3m..<5m'"
-        " WHEN a.duration_ms < 900000 THEN '5m..<15m'"
-        " WHEN a.duration_ms < 1800000 THEN '15m..<30m'"
-        " WHEN a.duration_ms < 3600000 THEN '30m..<60m'"
-        " ELSE '60m+' END",
+        duration_band("a.duration_ms"),
     ),
     # Six half-open bands, as `duration`'s.
     "size": ("", size_band("a.size_bytes")),
@@ -267,7 +262,7 @@ FACETS: dict[str, tuple[str, str]] = {
         " WHEN fx.at IS NULL THEN 'never'" + ASKED_BANDS.format(at="fx.at"),
     ),
     # The release year. A file with no date is NULL and left out of the column.
-    "released": ("", "substr(a.release_date, 1, 4)"),
+    "released": ("", release_year("a.release_date")),
     # The network a file was put out by: the root of its Site's `parent_id` chain, by ID because
     # two networks may share a name (`FACET_LABELS` names it). A root is a Site with no parent and
     # at least one Site within it; its own files count under it, as `network:<id>` selects them. A
@@ -571,21 +566,6 @@ SELECT <<SHOWN>> AS files
 """
 
 
-# A column under some kinds of file, off the counts kept per kind: each kind's rows a range of its
-# own (`kind/value`), summed by value, since a file is of one kind.
-_BY_KIND = """
-WITH c(value, permitted, concealed) AS (
-  SELECT substr(c.object_id, length(k.value) + 2), c.permitted, c.concealed
-    FROM json_each(:kinds) k
-    CROSS JOIN viewer_entity_counts c
-      ON c.user_id = :viewer AND c.kind = '<<KIND>>'
-     AND c.object_id > k.value || '/' AND c.object_id < k.value || '0'
-),
-summed(value, files) AS (
-  SELECT value, SUM(<<SHOWN>>) FROM c GROUP BY value
-)
-"""
-
 _PEOPLE_BY_KIND = """<<BY_KIND>>
 SELECT s.value AS facet_value, s.files AS files, fx.name AS facet_label
   FROM summed s
@@ -611,14 +591,6 @@ SELECT fx.name AS facet_value, s.files AS files
  WHERE s.files > 0 AND fx.name <> ''<<CONCEALED>>
  ORDER BY files DESC, facet_value ASC
  LIMIT :limit
-"""
-
-# How many files of some kinds carry any person, for the people column's Has row.
-_PRESENCE_BY_KIND = """
-SELECT COALESCE(SUM(<<SHOWN>>), 0) AS files
-  FROM json_each(:kinds) k
-  CROSS JOIN viewer_entity_counts c
-    ON c.user_id = :viewer AND c.kind = '<<KIND>>' AND c.object_id = k.value
 """
 
 
@@ -745,7 +717,15 @@ STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAM
     "size": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="size"),
     "orientation": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="orientation"),
     "nationality": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="nationality"),
+    **{
+        facet: _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND=facet)
+        for facet in ("acodec", "released", "duration")
+    },
 }
+
+#: The Photo Sets column off the counts kept by name, a file once under a name however many sets
+#: bear it: read where no name is held back, which a count by name cannot tell.
+PHOTO_SETS_BY_NAME = _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND=SET_NAME)
 
 #: The stored columns of `SEARCHED_NAMES`, kept to the names holding `:match`: a seek on the
 #: viewer's counts of that kind, each name tested, so the read costs the column's values.
@@ -765,6 +745,9 @@ FILLED_LATER: dict[str, str] = {
     "size": MEASURE_WHOLE_NOW,
     "orientation": COLUMN_WHOLE_NOW,
     "nationality": COLUMN_WHOLE_NOW,
+    "acodec": LINK_WHOLE_NOW,
+    "released": LINK_WHOLE_NOW,
+    "duration": LINK_WHOLE_NOW,
 }
 
 #: The columns whose counts kept per kind, under one thing, of what was viewed and whole by name
@@ -786,39 +769,6 @@ SELECT c.object_id AS facet_value, <<SHOWN>> AS files
     SHOWN=_SHOWN,
 )
 
-
-def _named_by_kind(facet: str, also: str = "") -> str:
-    """The people or Sites column kept per kind, `also` beside its concealed clause."""
-    template, kind = (
-        (_PEOPLE_BY_KIND, "media_person") if facet == "people" else (_SITES_BY_KIND, "media_site")
-    )
-    return _column(
-        template, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND=kind, CONCEALED=concealed_value(facet) + also
-    )
-
-
-#: The columns kept per kind of file, by facet: a question of kinds alone reads them once whole.
-BY_KIND_COLUMNS: dict[str, str] = {
-    "people": _named_by_kind("people"),
-    "in": _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_place"),
-    "filetype": _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_filetype"),
-    "sites": _named_by_kind("sites"),
-    **{
-        facet: _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_" + facet)
-        for facet in ("vcodec", "resolution", "size")
-    },
-}
-
-#: The searched columns kept per kind, kept to the names holding `:match`.
-BY_KIND_MATCHED: dict[str, str] = {
-    facet: _named_by_kind(facet, name_holds("fx.name")) for facet in ("people", "sites")
-}
-
-#: The Has row of a column kept per kind, by facet.
-BY_KIND_PRESENCE: dict[str, str] = {
-    "people": _column(_PRESENCE_BY_KIND, SHOWN=_SHOWN, KIND="media_has_people"),
-    "sites": _column(_PRESENCE_BY_KIND, SHOWN=_SHOWN, KIND="media_has_sites"),
-}
 
 # A column under one Site or person (`:thing`), off the counts kept under it: its range of rows
 # (`thing/value`), each value once (`visibility_by_thing`).
@@ -872,6 +822,8 @@ _UNDER: dict[str, str] = {
         " JOIN (" + SITE_REACH + ") tr ON tr.site_id = tn.site_id WHERE tr.ancestor_id = :thing"
     ),
     "person": "SELECT tp.asset_id FROM asset_people tp WHERE tp.person_id = :thing",
+    "with_people": "SELECT tc.asset_id FROM asset_people tc WHERE :thing = 'any'",
+    "with_sites": "SELECT tc.asset_id FROM asset_usernames tc WHERE :thing = 'any'",
 }
 
 # How many files under one thing carry any of a dimension, for its Has row.

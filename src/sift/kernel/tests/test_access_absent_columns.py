@@ -131,21 +131,24 @@ async def test_a_column_under_an_absence_is_the_column_its_files_give(
         asked["calls"] += found is not None
         return found
 
+    async def never(*_: Any, **__: Any) -> None:
+        return None
+
     for hidden in (False, True):
         if hidden:
             await hide(temp_db, "tag", ids["tag_b"], actors.admin.id)
             await hide(temp_db, "asset", ids["file0"], actors.admin.id)
         for viewer in _ways(actors):
             with monkeypatch.context() as patched:
+                # As before what the carrying files hold is counted, when they are read instead.
+                patched.setattr(read_file_facets.FileFacets, "_lacked", never)
                 patched.setattr(read_file_facets.FileFacets, "_absent", counted)
                 subtracted = await _columns(access, viewer, dimension)
             with monkeypatch.context() as walked:
-
-                async def never(*_: Any, **__: Any) -> None:
-                    return None
-
+                walked.setattr(read_file_facets.FileFacets, "_lacked", never)
                 walked.setattr(read_file_facets.FileFacets, "_absent", never)
                 assert subtracted == await _columns(access, viewer, dimension), (viewer, hidden)
+            assert subtracted == await _columns(access, viewer, dimension), (viewer, hidden)
     # Fewer files carry each dimension than lack it, so some column was read the stored way.
     assert asked["calls"] > 0
 

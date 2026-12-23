@@ -79,8 +79,8 @@ CLEARED = (
 
 USERNAME, SITE, FOLDER, PERSON = "username", "site", "folder", "person"
 
-#: The step that reads the listed files as the counts hold them, and its kinds under one thing.
-WAS, WAS_THINGS = "was", "was_things"
+#: The step that reads the listed files as the counts hold them.
+WAS = "was"
 
 # Each table a move changes, read as it was: the one row the move wrote takes its old value back.
 _THEN = (

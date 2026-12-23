@@ -12,11 +12,16 @@ from __future__ import annotations
 
 import functools
 import re
-import weakref
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from sift.kernel.access import shown_to, visibility_moving, visibility_verdict
+from sift.kernel.access import (
+    shown_to,
+    tables_held,
+    visibility_moving,
+    visibility_newest,
+    visibility_verdict,
+)
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.access.visibility_deferred import (
     _DEFERRED,
@@ -62,8 +67,10 @@ _DROP_ONE_VIEW = "DROP VIEW IF EXISTS visibility_recompute"
 #: A call of one step. `touch` and `rows` work on the staged pairs; `user` re-decides one user.
 RUN = "INSERT INTO visibility_step_<<STEP>> (user_id) VALUES (NULL)"
 RUN_USER = "INSERT INTO visibility_step_user (user_id) VALUES (<<USER>>)"
-#: The user step's own call of the counts under each Site and person (`split_kinds`).
-USER_THINGS = "user_things"
+#: The parts of a step's kinds read apart, each by a step of its own named with its part
+#: (`split_kinds`): `touch_things`, `touch_links`.
+THINGS, LINKS = "_things", "_links"
+PARTS = (THINGS, LINKS)
 
 #: Scratch: the staged pairs' new answers, filled by the settle step and read by the give after it.
 CREATE = """
@@ -225,11 +232,12 @@ FOLD_PAGE = "fold_page"
 #: from 3.54 refuses a CTE in a program already holding `SQLITE_LIMIT_EXPR_DEPTH` cursors (1,000,
 #: its ceiling), so no step may carry the whole fold.
 FOLD_READ, FOLD_ANSWERS = "fold_read", "fold_answers"
+#: The kinds one program of the answers' move holds, 24 cursors each: the rest go to more programs,
+#: so another kind lengthens none.
+ANSWERS_A_STEP = 12
 
-#: The same reads and moves of the kinds kept under one Site or person (`split_kinds`), and the
-#: side 1 read of them for the files this write touched.
-TOUCH_THINGS, FOLD_READ_THINGS = "touch_things", "fold_read_things"
-FOLD_ANSWERS_THINGS, FOLD_BEFORE = "fold_answers_things", "fold_before"
+#: The side 1 read of the kinds read apart, for the files this write touched.
+FOLD_BEFORE = "fold_before"
 
 #: From this many pairs a write's counts are left to the pages after it (`_settled`): about 1,240
 #: steps a pair at one million files, so at most about 100 ms counted while a press waits.
@@ -570,7 +578,7 @@ def fold(
     paired = ", ".join(f"('{a.kind}', '{b.kind}')" for a, b in pairs)
     things, files = "m.kind != ''", "m.kind = ''"
     own = _own(kinds, pairs)
-    head, _rest = split_kinds(kinds)
+    head, _apart = split_kinds(kinds)
     made = [
         _FILL_MOVED,
         # A file some of whose kinds a touch read, and whose answer moved: the rest read now, as
@@ -578,12 +586,12 @@ def fold(
         # sides below move it whole and the statements after them read no marks.
         RUN.replace("<<STEP>>", FOLD_READ),
         # The kinds a touch read before its change: by what each file held against what it holds
-        # (nothing, for a file going, whose rows are already gone). The kinds kept under one
-        # thing are read by a step of their own (`FOLD_BEFORE`), over the files this write touched.
+        # (nothing, for a file going, whose rows are already gone). The kinds read apart are read
+        # by steps of their own (`FOLD_BEFORE`), over the files this write touched.
         *(
             [
                 _LIST_READ,
-                RUN.replace("<<STEP>>", FOLD_BEFORE),
+                *_each_part(FOLD_BEFORE),
                 _read_members(head, 1, _READ_LISTED, own),
                 CLEAR_READ,
             ]
@@ -597,6 +605,7 @@ def fold(
         # The rest, where only an answer moved: their members are what the counts hold, since a
         # change to a member is read before it lands, so each moves by the answer's difference.
         RUN.replace("<<STEP>>", FOLD_ANSWERS),
+        *visibility_newest.FOLDED,
         _MEMBERS_PAID,
         _PAID,
     ]
@@ -641,19 +650,26 @@ def _answers_moved(
     return made
 
 
-def split_kinds(kinds: Sequence[Counted]) -> tuple[list[Counted], list[Counted]]:
-    """The kinds read in a step's own statement, and the kinds read in a step of their own: those
-    kept under one Site or person (`visibility_by_thing`) and those a column of the filter panel
-    is counted by (`visibility_by_media.BY_COLUMN_KINDS`). Every statement of a trigger is one
-    program, and the engine opens a cursor for each table each of them reads: with every kind in
-    one step its program held 805 cursors, over half the 1,000 the engine compiles."""
+def split_kinds(kinds: Sequence[Counted]) -> tuple[list[Counted], dict[str, list[Counted]]]:
+    """The kinds read in a step's own statement, and by part those read in a step of their own:
+    the ones kept under one Site or person (`visibility_by_thing`) or for a column of the filter
+    panel (`visibility_by_media.BY_COLUMN_KINDS`), and the ones over the files carrying a person
+    or username at all (`visibility_by_link`). Every statement of a trigger is one program, and
+    the engine compiles at most 1,000 cursors in one, one for each table each statement reads."""
+    from sift.kernel.access.visibility_by_link import KINDS as BY_LINK
     from sift.kernel.access.visibility_by_media import BY_COLUMN_KINDS
-    from sift.kernel.access.visibility_by_thing import KINDS
+    from sift.kernel.access.visibility_by_thing import KINDS as BY_THING
 
-    apart = {*KINDS, *BY_COLUMN_KINDS}
-    return [one for one in kinds if one.kind not in apart], [
-        one for one in kinds if one.kind in apart
-    ]
+    things = {*BY_THING, *BY_COLUMN_KINDS} - BY_LINK
+    return [one for one in kinds if one.kind not in things | BY_LINK], {
+        THINGS: [one for one in kinds if one.kind in things],
+        LINKS: [one for one in kinds if one.kind in BY_LINK],
+    }
+
+
+def _each_part(step: str) -> list[str]:
+    """The calls of a step's parts (`split_kinds`)."""
+    return [RUN.replace("<<STEP>>", step + part) for part in PARTS]
 
 
 def kinds_over(
@@ -696,13 +712,13 @@ def moving_steps(
     from sift.kernel.access import visibility as v
 
     own = _own(kinds, pairs)
-    head, things = split_kinds(kinds)
+    head, apart = split_kinds(kinds)
     # A side 0 read marks what it read, and a kind marked by the file is read only while the file
-    # is not: the kinds under one thing are read first, then the rest with the file.
+    # is not: the kinds read apart are read first, then the rest with the file.
     touch = [
         _STALE_MEMBERS,
         *_WAS_STAGED,
-        RUN.replace("<<STEP>>", TOUCH_THINGS),
+        *_each_part(TOUCH),
         _read_members(head, 0, _STAGED_THERE, own),
         _DUE_NOW,
         _RECORD,
@@ -745,7 +761,10 @@ def moving_steps(
         *alone,
         (ROWS, rows),
         (OWE, [_OWE]),
-        (TOUCH_THINGS, [_read_members(things, 0, _STAGED_THERE, own, file=False)]),
+        *(
+            (TOUCH + part, [_read_members(kept, 0, _STAGED_THERE, own, file=False)])
+            for part, kept in apart.items()
+        ),
         *_fold_steps(kinds, pairs),
         (GOING, going),
         *_was_steps(kinds, pairs),
@@ -758,29 +777,34 @@ def _fold_steps(
 ) -> list[tuple[str, list[str]]]:
     """The fold of a write and of a page, and the parts both share, each a step of its own."""
     own = _own(kinds, pairs)
-    head, things = split_kinds(kinds)
+    head, apart = split_kinds(kinds)
+    parts = [
+        step
+        for part, kept in apart.items()
+        for step in (
+            (FOLD_READ + part, [_read_members(kept, 0, _MOVED_READ, own, file=False)]),
+            (FOLD_BEFORE + part, [_read_members(kept, 1, _READ_LISTED, own, file=False)]),
+        )
+    ]
+    answers = [
+        (
+            f"{FOLD_ANSWERS}_{at // ANSWERS_A_STEP + 1}",
+            _answers_moved(kinds[at : at + ANSWERS_A_STEP], (), file=False),
+        )
+        for at in range(0, len(kinds), ANSWERS_A_STEP)
+    ]
     return [
-        (
-            FOLD_READ,
-            [
-                RUN.replace("<<STEP>>", FOLD_READ_THINGS),
-                _read_members(head, 0, _MOVED_READ, own),
-            ],
-        ),
-        (FOLD_READ_THINGS, [_read_members(things, 0, _MOVED_READ, own, file=False)]),
-        (
-            FOLD_BEFORE,
-            [_read_members(things, 1, _READ_LISTED, own, file=False)],
-        ),
+        (FOLD_READ, [*_each_part(FOLD_READ), _read_members(head, 0, _MOVED_READ, own)]),
         (
             FOLD_ANSWERS,
             [
-                RUN.replace("<<STEP>>", FOLD_ANSWERS_THINGS),
-                *_answers_moved(head, pairs),
+                *(RUN.replace("<<STEP>>", step) for step, _moved in answers),
+                *_answers_moved((), pairs),
                 CLEAR_MOVED,
             ],
         ),
-        (FOLD_ANSWERS_THINGS, _answers_moved(things, (), file=False)),
+        *answers,
+        *parts,
         (FOLD, [*_WAS_TOUCHED, *fold(kinds, pairs, _TOUCHED)]),
         (FOLD_PAGE, [*_WAS_TOUCHED, *fold(kinds, pairs, _TOUCHED, paged=True)]),
     ]
@@ -797,18 +821,23 @@ def _was_steps(
     kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]
 ) -> list[tuple[str, list[str]]]:
     """The `was` step: the listed files' members read through the moved fact as it was, the
-    kinds under one thing in a step of their own, as a touch reads them."""
+    kinds read apart in steps of their own, as a touch reads them."""
     own = _own(kinds, pairs)
-    head, things = split_kinds(kinds)
-    listed = visibility_moving.LISTED
+    head, apart = split_kinds(kinds)
+    listed, was = visibility_moving.LISTED, visibility_moving.WAS
     read = [
-        RUN.replace("<<STEP>>", visibility_moving.WAS_THINGS),
+        *_each_part(was),
         _read_members(visibility_moving.as_it_was(head), 0, listed, own),
     ]
-    then = _read_members(visibility_moving.as_it_was(things), 0, listed, own, file=False)
     return [
-        (visibility_moving.WAS, visibility_moving.was_body(read)),
-        (visibility_moving.WAS_THINGS, [then]),
+        (was, visibility_moving.was_body(read)),
+        *(
+            (
+                was + part,
+                [_read_members(visibility_moving.as_it_was(kept), 0, listed, own, file=False)],
+            )
+            for part, kept in apart.items()
+        ),
     ]
 
 
@@ -842,47 +871,23 @@ _HOLDS_FILING = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vi
 OWED_FOLD_PAGE = 500
 
 
-#: The connections already seen holding this component's tables: asked once each, since a
-#: database being made writes before they exist, and another kind of database never has them.
-_HOLDING: weakref.WeakSet[Connection] = weakref.WeakSet()
-
-_HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_owed'"
-
-
-#: The same, of the table a filing is recorded in: a library a step has not reached has none.
-_DECIDING: weakref.WeakSet[Connection] = weakref.WeakSet()
-
-_HOLDS_UNDECIDED = (
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_undecided'"
-)
-
-
 async def decide_once(connection: Connection) -> bool:
     """The answers of every file recorded in this write (`CREATE_UNDECIDED`) decided, and whether
     any was: before anything in the write reads a stored answer, and before it commits. One read
     when none was recorded."""
-    if connection not in _DECIDING:
-        if not await connection.execute_fetchall(_HOLDS_UNDECIDED):
-            return False
-        _DECIDING.add(connection)
+    if not await tables_held.holds(connection, "visibility_undecided"):
+        return False
     if not await connection.execute_fetchall(ANY_UNDECIDED):
         return False
     await connection.execute(RUN_DECIDE)
     return True
 
 
-#: The same, of the tables a filing's thing is checked against.
-_FILING: weakref.WeakSet[Connection] = weakref.WeakSet()
-_HOLDS_MOVE = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_move'"
-
-
 async def _keep_filings_whole(connection: Connection) -> None:
     """A filing whose thing this write may have taken files from is made one of the whole library
     (`FILE_THE_REST`). One read when none is under way."""
-    if connection not in _FILING:
-        if not await connection.execute_fetchall(_HOLDS_MOVE):
-            return
-        _FILING.add(connection)
+    if not await tables_held.holds(connection, "visibility_move"):
+        return
     if await connection.execute_fetchall(MAY_HAVE_LEFT):
         for statement in FILE_THE_REST:
             await connection.execute(statement)
@@ -896,10 +901,8 @@ async def move_counts_once(connection: Connection) -> None:
 
 
 async def _settled(connection: Connection) -> frozenset[str]:
-    if connection not in _HOLDING:
-        if not await connection.execute_fetchall(_HOLDS):
-            return frozenset()
-        _HOLDING.add(connection)
+    if not await tables_held.holds(connection, "visibility_owed"):
+        return frozenset()
     # First: the fold below lets go of the members this reads.
     await _keep_filings_whole(connection)
     await decide_once(connection)

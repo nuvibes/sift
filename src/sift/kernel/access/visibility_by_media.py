@@ -2,8 +2,9 @@
 """The Filter panel's counts of people per kind of file, so a column under one kind (Theater's
 people) reads the kind's stored rows rather than every file of it;
 of each file's type and Site, whole and per kind of file (`BY_FILE`); and of its video codec,
-resolution and size, whole and per kind (`BY_MEASURE`); and of the folder column by subtree, every
-way it is kept, each file's orientation and the nationalities of its people (`BY_COLUMN`).
+resolution and size, whole and per kind (`BY_MEASURE`); of the folder column by subtree, every
+way it is kept, each file's orientation and the nationalities of its people (`BY_COLUMN`); and of
+the sets in `visibility_by_link`.
 
 Kept by the same triggers and fold as every other count. A library that had none is filled after
 start-up, a page of files per write in the order of their ids: the counts hold every file up to
@@ -25,6 +26,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
+    visibility_by_link,
     visibility_by_thing,
     visibility_by_viewed,
     visibility_refill,
@@ -279,6 +281,7 @@ _ONCE_A_FILE = (
         }
     )
     | visibility_by_thing.KINDS
+    | visibility_by_link.ONCE_A_FILE
 )
 
 # What each kind is kept on: its table, the columns an update moves it by, and the table's keys.
@@ -313,6 +316,7 @@ _KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "orientation": ("assets", "UPDATE OF width, height", _FILE_KEYS),
     "nationality": ("asset_people", "UPDATE", _PEOPLE_KEYS),
     **visibility_by_thing.KEPT_ON,
+    **visibility_by_link.KEPT_ON,
 }
 
 
@@ -339,18 +343,24 @@ BY_FILE = Fill("visibility_by_file", _FILE_SOURCES)
 #: The panel's columns under one Site or person (`visibility_by_thing`).
 BY_THING = Fill(
     "visibility_by_thing",
-    {
-        kind: source
-        for kind, source in visibility_by_thing.SOURCES.items()
-        if kind not in visibility_by_thing.PLACE_KINDS
-    },
+    {kind: visibility_by_thing.SOURCES[kind] for kind in visibility_by_thing.THING_KINDS},
 )
 #: Every file's video codec, resolution and size, whole and per kind.
 BY_MEASURE = Fill("visibility_by_measure", _MEASURE_SOURCES)
 #: The folder column by subtree, whole, per kind, under each thing and of what each user viewed;
 #: each file's orientation, its people's nationalities.
 BY_COLUMN = Fill("visibility_by_column", _COLUMN_SOURCES)
-FILLS = (BY_MEDIA, BY_FILE, BY_THING, BY_MEASURE, BY_COLUMN)
+#: The columns over the files carrying any person or username, and the rest of that set.
+BY_LINK = Fill("visibility_by_link", visibility_by_link.SOURCES)
+#: The folder column by name over the same files.
+BY_LINK_PLACE = Fill("visibility_by_link_place", visibility_by_link.PLACE_SOURCES)
+#: Photo Sets by name.
+BY_SET_NAME = Fill("visibility_by_set_name", visibility_by_link.SET_NAME_SOURCES)
+#: The sets the version 40 step added.
+BY_LINK_FILLS = (BY_LINK, BY_LINK_PLACE, BY_SET_NAME)
+FILLS = (BY_MEDIA, BY_FILE, BY_THING, BY_MEASURE, BY_COLUMN, *BY_LINK_FILLS)
+#: The sets a rename makes stale: each keeps counts by a name.
+STALED_BY_A_NAME = (BY_COLUMN, BY_LINK_PLACE, BY_SET_NAME)
 
 CREATE = BY_MEDIA.sql(_CREATE)
 WHOLE = BY_MEDIA.sql(_WHOLE)
@@ -366,7 +376,14 @@ COLUMN_WHOLE_NOW = BY_COLUMN.sql(_WHOLE_NOW)
 _COLUMN_HELD = BY_COLUMN.sql(_HELD)
 #: A trigger's statement: the fourth set made stale, in a write of any size.
 COLUMN_STALED = BY_COLUMN.sql(_STALED)
-_COLUMN_STALE_NOW = BY_COLUMN.sql(_STALE_NOW)
+#: What a folder renamed, and a Photo Set renamed, makes stale.
+FOLDER_STALED = (COLUMN_STALED, BY_LINK_PLACE.sql(_STALED))
+SET_NAME_STALED = BY_SET_NAME.sql(_STALED)
+_ANY_STALE_NOW = " UNION ALL ".join(fill.sql(_STALE_NOW) for fill in STALED_BY_A_NAME)
+#: Whether each set of `visibility_by_link` holds every file.
+LINK_WHOLE_NOW = BY_LINK.sql(_WHOLE_NOW)
+LINK_PLACE_WHOLE_NOW = BY_LINK_PLACE.sql(_WHOLE_NOW)
+SET_NAME_WHOLE_NOW = BY_SET_NAME.sql(_WHOLE_NOW)
 _COLUMN_HOLDS = BY_COLUMN.sql(_HOLDS)
 
 
@@ -438,7 +455,7 @@ FILL_STATEMENTS = _FILLED[BY_MEDIA.marker]
 async def mark_unfilled(connection: Connection, fill: Fill = BY_MEDIA) -> None:
     """A step's first half, safe to run again: the set's marker, at nothing held unless a rebuild
     already made its counts whole (`BY_MEDIA` version 21, `BY_FILE` 23, `BY_THING` 25,
-    `BY_MEASURE` 31, `BY_COLUMN` 34)."""
+    `BY_MEASURE` 31, `BY_COLUMN` 34, `BY_LINK_FILLS` 40)."""
     await connection.execute(fill.sql(_CREATE))
     await connection.execute(fill.sql(_UNFILLED))
 
@@ -571,14 +588,14 @@ FILL_TASK = "visibility.columns"
 
 
 async def wake_columns(connection: Connection) -> None:
-    """Before a write commits: where it left the fourth set stale, its drop and fill start once
-    the write has landed."""
+    """Before a write commits: where it left a set stale, its drop and fill start once the write
+    has landed."""
     database = visibility_refill.database_of(connection)
     if database is None or not RUN_FILLS:
         return
     try:
         # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
-        stale = await connection.execute_fetchall(_COLUMN_STALE_NOW)
+        stale = await connection.execute_fetchall(_ANY_STALE_NOW)
     except OperationalError:
         # No such set: a write must never fail on this question.
         return

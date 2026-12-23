@@ -315,6 +315,12 @@ async def test_a_library_at_version_twenty_four_keeps_its_counts_and_fills_after
         await connection.execute("DROP TABLE visibility_by_thing")
         # Nor had it the folder column's set, which keeps the folder column under each thing.
         await connection.execute("DROP TABLE visibility_by_column")
+        # Nor the sets that keep what files with anyone, or any Site, carry.
+        for later in bm.BY_LINK_FILLS:
+            for kind in later.sources:
+                await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
+            # nosemgrep: sift-no-string-built-sql (a module constant's name)
+            await connection.execute(f"DROP TABLE {later.marker}")
     stored = await temp_db.fetch_all("SELECT * FROM viewer_assets ORDER BY user_id, asset_id")
 
     async def no_rebuild(_connection: object) -> None:

@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import functools
 import json
-import weakref
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access import tables_held
 from sift.kernel.content.presence import HAS_A_PRESENT_COPY
 from sift.kernel.db import (
     Connection,
@@ -165,7 +165,6 @@ _OWED_ENTITIES = (
 
 _ANY_OWED = "SELECT 1 FROM default_cover_owed LIMIT 1"
 _CLEAR_OWED = "DELETE FROM default_cover_owed"
-_HOLDS_OWED = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'default_cover_owed'"
 
 _EMPTY = (
     "{{ROW}}.cover_asset_id IS NULL AND {{ROW}}.cover_upload_id IS NULL"
@@ -732,17 +731,8 @@ def _picks_owed() -> tuple[str, ...]:
     )
 
 
-#: The connections known to hold `default_cover_owed`, so a write that moved nothing in Hidden
-#: costs one read.
-_HOLDING: weakref.WeakSet[Connection] = weakref.WeakSet()
-
-
 async def _holds_owed(connection: Connection) -> bool:
-    if connection not in _HOLDING:
-        if not await connection.execute_fetchall(_HOLDS_OWED):
-            return False
-        _HOLDING.add(connection)
-    return True
+    return await tables_held.holds(connection, "default_cover_owed")
 
 
 async def pick_again_once(connection: Connection) -> None:

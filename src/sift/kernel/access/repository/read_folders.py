@@ -225,8 +225,8 @@ class FolderReads(RepositoryCore):
         self, viewer: Viewer, folders: Sequence[Folder], *, newest: bool
     ) -> list[FolderFacts] | None:
         """What an order of these folders reads, each over everything under it: the kept files and
-        bytes, and with `newest` when its newest file was imported, which walks its files. Only
-        folders already given to the viewer; None for a guest, as `folder_contents`."""
+        bytes, and with `newest` when its newest file was imported. Only folders already given to
+        the viewer; None for a guest, as `folder_contents`."""
         if not viewer.is_admin:
             return None
         found: list[FolderFacts] = []

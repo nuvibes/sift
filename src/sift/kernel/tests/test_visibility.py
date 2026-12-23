@@ -28,6 +28,7 @@ from sift.kernel.access import (
     Repository,
     sites,
     visibility,
+    visibility_newest,
     visibility_settled,
     visibility_verdict,
 )
@@ -1339,6 +1340,8 @@ async def test_the_version_26_step_narrows_the_state_triggers_and_keeps_every_an
                 # nosemgrep: sift-no-string-built-sql
                 await connection.execute(f'DROP TRIGGER "{name}"')
                 await connection.execute(re.sub(r" WHEN .* BEGIN\n", " BEGIN\n", ddl, count=1))
+        # A folder whose newest file went is found again by the version 29 step's own read.
+        await visibility_newest.find_page(connection)
     stored = await temp_db.fetch_all("SELECT * FROM viewer_entity_counts ORDER BY 1, 2, 3")
 
     async def no_rebuild(_connection: object) -> None:

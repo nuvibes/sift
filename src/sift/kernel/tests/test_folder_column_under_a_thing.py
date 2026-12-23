@@ -245,11 +245,12 @@ async def test_a_library_at_version_33_drops_its_folder_counts_and_fills_them_af
     async def no_rebuild(_connection: object) -> None:
         raise AssertionError("the step rebuilt the stored answers")
 
-    monkeypatch.setattr(visibility, "refresh_everything", no_rebuild)
-    for _ in range(2):
-        async with temp_db.write() as connection:
-            await visibility.initialize(connection, 33)
-    monkeypatch.undo()
+    monkeypatch.setattr(bm, "RUN_FILLS", False)
+    with monkeypatch.context() as patch:
+        patch.setattr(visibility, "refresh_everything", no_rebuild)
+        for _ in range(2):
+            async with temp_db.write() as connection:
+                await visibility.initialize(connection, 33)
     after = await temp_db.fetch_all("SELECT * FROM viewer_assets ORDER BY user_id, asset_id")
     assert [tuple(row) for row in after] == [tuple(row) for row in stored]
     (held,) = await temp_db.fetch_all("SELECT upto, done FROM visibility_by_column")

@@ -118,6 +118,8 @@ _UNDER_ASKED: dict[str, str] = {
         "EXISTS (SELECT 1 FROM asset_people tp"
         " WHERE tp.asset_id = m.asset_id AND tp.person_id = :thing)"
     ),
+    "with_people": "EXISTS (SELECT 1 FROM asset_people tc WHERE tc.asset_id = m.asset_id)",
+    "with_sites": "EXISTS (SELECT 1 FROM asset_usernames tc WHERE tc.asset_id = m.asset_id)",
 }
 
 

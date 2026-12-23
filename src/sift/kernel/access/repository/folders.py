@@ -102,18 +102,37 @@ SELECT object_id AS folder_id, {{FILES}} AS files, {{BYTES}} AS bytes
     BYTES=_FOLDER_BYTES,
 )
 
-# When the newest file under each folder was imported (NULL for an empty one): a walk of its files,
-# so read only for an order by time. One walk per folder, which a GROUP BY over them all is not.
-_NEWEST_UNDER = """
+# The newest file under each folder the user may see, off the one kept beside its count
+# (`visibility_newest`), NULL for a folder holding none. The folder is walked only where the kept
+# one went and the next is still to be found, by its text or by the answer itself: between a write
+# and the pages behind it the file kept may be one the user is no longer shown.
+_KEPT_NEWEST = "CASE WHEN :reveal = 1 THEN c.newest ELSE c.newest_shown END"
+_NEWEST_FILE = splice(
+    """
 SELECT f.value AS folder_id,
-       (SELECT MAX(a.added_at)
-          FROM folder_ancestry an
-          CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
-          CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
-          CROSS JOIN assets a ON a.id = l.asset_id
-         WHERE an.ancestor_id = f.value AND (:reveal = 1 OR v.concealed = 0)) AS newest
+       CASE WHEN {{KEPT}} IS NULL THEN NULL
+            WHEN EXISTS (SELECT 1 FROM viewer_assets k
+                          WHERE k.user_id = :viewer AND k.asset_id = {{KEPT}}
+                            AND (:reveal = 1 OR k.concealed = 0)) THEN {{KEPT}}
+            ELSE (SELECT l.asset_id
+                    FROM folder_ancestry an
+                    CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
+                    CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
+                    CROSS JOIN assets a ON a.id = l.asset_id
+                   WHERE an.ancestor_id = f.value AND (:reveal = 1 OR v.concealed = 0)
+                   ORDER BY a.added_at DESC, a.id DESC LIMIT 1) END AS cover
   FROM json_each(:folder_ids) f
-"""
+  CROSS JOIN viewer_entity_counts c
+    ON c.user_id = :viewer AND c.kind = 'folder' AND c.object_id = f.value
+""",
+    KEPT=_KEPT_NEWEST,
+)
+
+# When the newest file under each folder was imported, for an order by time.
+_NEWEST_UNDER = splice(
+    "SELECT n.folder_id, a.added_at AS newest FROM ({{NEWEST}}) n CROSS JOIN assets a ON a.id = n.cover",
+    NEWEST=_NEWEST_FILE,
+)
 
 #: The folders above each of these, nearest or not: one seek per folder named.
 FOLDERS_ABOVE = """
@@ -149,18 +168,8 @@ SELECT n.value AS name, {{FILES}} AS files
 #: every one of them.
 FOLDERS_PER_NAME = "SELECT name, COUNT(*) AS folders FROM folders GROUP BY name"
 
-# The newest file under each folder the user may see; asked only for the folders on a screen.
-_FOLDER_COVERS = """
-SELECT w.value AS folder_id,
-       (SELECT l.asset_id
-          FROM folder_ancestry an
-          CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
-          CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
-          CROSS JOIN assets a ON a.id = l.asset_id
-         WHERE an.ancestor_id = w.value AND (:reveal = 1 OR v.concealed = 0)
-         ORDER BY a.added_at DESC, a.id DESC LIMIT 1) AS cover
-  FROM json_each(:folder_ids) w
-"""
+# A folder's cover is its newest file.
+_FOLDER_COVERS = _NEWEST_FILE
 
 _COUNT_FOLDERS_UNDER = """
 SELECT COUNT(*) - 1 AS folders

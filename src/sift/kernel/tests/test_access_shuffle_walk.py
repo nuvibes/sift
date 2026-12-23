@@ -11,7 +11,6 @@ import pytest
 
 from sift.kernel.access import NO_FILTER, AllOf, AssetFilter, Repository, Where, index_assets
 from sift.kernel.access.repository import read_files
-from sift.kernel.access.repository.asset_facets import BY_KIND_COLUMNS
 from sift.kernel.access.repository.asset_positions import (
     SHUFFLED_AT,
     shuffled_query,
@@ -20,6 +19,7 @@ from sift.kernel.access.repository.asset_positions import (
     walks_positions,
 )
 from sift.kernel.access.repository.assets import shuffle_binds
+from sift.kernel.access.repository.facets_by_kind import BY_KIND_COLUMNS
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id

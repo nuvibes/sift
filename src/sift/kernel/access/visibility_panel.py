@@ -118,15 +118,15 @@ def triggers(halves: _Recompute, own: Counted | None) -> Panel:
     from sift.kernel.access import visibility as v
     from sift.kernel.access import visibility_by_media
 
-    # Only the counts by folder name read a name, every one in the fourth set. Recounting the
-    # subtree here held the writer about 1 ms a file: the set goes stale and is filled again.
+    # Only the counts by folder name read a name. Recounting the subtree here held the writer
+    # about 1 ms a file: their sets go stale and are filled again.
     renamed = (
         "vis_folders_name",
         v._trigger(
             "vis_folders_name",
             "UPDATE OF name",
             "folders",
-            [visibility_by_media.COLUMN_STALED],
+            visibility_by_media.FOLDER_STALED,
             when=v._changed(["name"]),
         ),
     )

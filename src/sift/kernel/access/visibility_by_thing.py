@@ -23,7 +23,15 @@ _THINGS: dict[str, tuple[str, str, str]] = {
         "btr.ancestor_id",
     ),
     "person": ("asset_people btp", "btp.asset_id", "btp.person_id"),
+    # Every file carrying any person, or any username: one thing, whichever they are.
+    "with_people": ("asset_people btw", "btw.asset_id", "'any'"),
+    "with_sites": ("asset_usernames btw", "btw.asset_id", "'any'"),
 }
+
+#: The things that are a dimension carried at all, by the condition asking for it.
+CARRYING: dict[str, str] = {"has_people": "with_people", "has_sites": "with_sites"}
+#: The one id each is counted under.
+ANY_THING = "any"
 
 #: The query word naming one thing, by thing: `sites:` and `people:`.
 THING_TERMS: dict[str, str] = {"sites": "site", "people": "person"}
@@ -38,6 +46,13 @@ _COLUMNS: dict[str, tuple[str, str, str]] = {
         " JOIN folder_ancestry bcn ON bcn.folder_id = bcl.folder_id"
         " JOIN folders bcf ON bcf.id = bcn.ancestor_id",
         "bcf.name",
+        "",
+    ),
+    # Each folder above a copy, for a name only some of whose folders a viewer is shown.
+    "folder": (
+        " JOIN asset_locations bcl ON bcl.asset_id = {file}"
+        " JOIN folder_ancestry bcn ON bcn.folder_id = bcl.folder_id",
+        "bcn.ancestor_id",
         "",
     ),
     "media": (" JOIN assets bca ON bca.id = {file}", "bca.media_type", ""),
@@ -92,6 +107,30 @@ _KEPT: dict[str, tuple[str, ...]] = {
         "has_sites",
         "has_collections",
     ),
+    "with_people": (
+        "place",
+        "folder",
+        "media",
+        "tag",
+        "filed_site",
+        "collection",
+        "filetype",
+        "has_tags",
+        "has_sites",
+        "has_collections",
+    ),
+    "with_sites": (
+        "person",
+        "place",
+        "folder",
+        "media",
+        "tag",
+        "collection",
+        "filetype",
+        "has_people",
+        "has_tags",
+        "has_collections",
+    ),
 }
 
 #: Where a thing ends and the value counted under it begins, in an `object_id`.
@@ -104,13 +143,15 @@ _FILE_KEYS = (("id",), ("identity",))
 _FILED_KEYS = (("asset_id", "username_id"),)
 _TAG_KEYS = (("asset_id", "tag_id"),)
 _COLLECTION_KEYS = (("collection_id", "asset_id"),)
+_ON_COPIES = (
+    "asset_locations",
+    "UPDATE OF asset_id, root_id, folder_id",
+    (("id",), ("root_id", "rel_path")),
+)
 _COLUMN_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "person": ("asset_people", "UPDATE", _PEOPLE_KEYS),
-    "place": (
-        "asset_locations",
-        "UPDATE OF asset_id, root_id, folder_id",
-        (("id",), ("root_id", "rel_path")),
-    ),
+    "place": _ON_COPIES,
+    "folder": _ON_COPIES,
     "media": ("assets", "UPDATE OF media_type", _FILE_KEYS),
     "tag": ("asset_tags", "UPDATE", _TAG_KEYS),
     "filed_site": ("asset_usernames", "UPDATE", _FILED_KEYS),
@@ -160,9 +201,23 @@ KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
 #: Every kind counts files: a file reaches one Site through two usernames.
 KINDS = frozenset(SOURCES)
 
-#: The folder column under each thing, filled with the folder column's other kinds
+#: The folder column under each Site and person, filled with the folder column's other kinds
 #: (`visibility_by_media.BY_COLUMN`), not with the rest of these.
-PLACE_KINDS = tuple(kind_of(thing, "place") for thing in _KEPT)
+PLACE_KINDS = tuple(kind_of(thing, "place") for thing in THING_TERMS.values())
+
+#: The kinds over the files carrying a dimension at all (`visibility_by_link`), by name of folder
+#: apart.
+CARRYING_PLACE_KINDS = tuple(kind_of(thing, "place") for thing in CARRYING.values())
+CARRYING_KINDS = tuple(
+    kind_of(thing, column)
+    for thing in CARRYING.values()
+    for column in _KEPT[thing]
+    if column != "place"
+)
+#: The rest: every other column under one Site or person.
+THING_KINDS = tuple(
+    kind for kind in SOURCES if kind not in {*PLACE_KINDS, *CARRYING_KINDS, *CARRYING_PLACE_KINDS}
+)
 
 
 def kept(thing: str, column: str) -> bool:

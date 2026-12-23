@@ -24,8 +24,8 @@ from sift.kernel.access import (
     visibility,
     visibility_by_media,
 )
-from sift.kernel.access.repository.asset_facets import BY_KIND_COLUMNS, BY_KIND_PRESENCE
 from sift.kernel.access.repository.assets import FACETS
+from sift.kernel.access.repository.facets_by_kind import BY_KIND_COLUMNS, BY_KIND_PRESENCE
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.content.schema import initialize_user_state

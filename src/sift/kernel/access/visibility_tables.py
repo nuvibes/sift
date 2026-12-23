@@ -93,6 +93,9 @@ CREATE TABLE IF NOT EXISTS viewer_entity_counts (
   concealed_bytes INTEGER NOT NULL DEFAULT 0,
   permitted_ms INTEGER NOT NULL DEFAULT 0,
   concealed_ms INTEGER NOT NULL DEFAULT 0,
+  -- A folder's own: its newest file, and its newest not held back (`visibility_newest`).
+  newest TEXT,
+  newest_shown TEXT,
   PRIMARY KEY (user_id, kind, object_id)
 ) WITHOUT ROWID
 """

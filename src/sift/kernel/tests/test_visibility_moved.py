@@ -110,13 +110,14 @@ async def test_a_large_share_owes_its_counts_and_they_follow_exactly(tmp_path: P
         await _share(database, root, guest)
         owed = await _owed(database)
         assert owed >= visibility_settled.OWED_FROM
-        # The rows are the press's: only counts and totals wait.
+        # The rows are the press's: only counts, totals and each folder's newest wait.
         waiting = {what for what, *_ in await _differences(database)}
         assert waiting and waiting <= {
             "count missing",
             "count extra",
             "pair missing",
             "pair extra",
+            "folder newest",
             "stats",
         }
         # Writes meanwhile: a file of the share tagged, another hidden, a third gone.

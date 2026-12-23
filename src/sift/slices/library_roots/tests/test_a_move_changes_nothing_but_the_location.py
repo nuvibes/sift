@@ -81,6 +81,7 @@ CHANGE_ALSO = {
     "folders.rel_path": "paths from the new top",
     "folders.name": "the top is named as the new place",
     "visibility_by_column": "the counts by folder name are filled again after the new name",
+    "visibility_by_link_place": "the counts by folder name are filled again after the new name",
     "folder_ancestry": "the folder's chain is the new library folder's",
     "acl_grants": "what was shared or kept from above is given on the folder",
     "folder_user_state": "Hidden from above is Hidden on the folder",

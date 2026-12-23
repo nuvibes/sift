@@ -9,8 +9,6 @@ from collections.abc import Sequence
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
 from sift.kernel.access.repository.asset_facets import (
-    BY_KIND_COLUMNS,
-    BY_KIND_MATCHED,
     BY_THING_COLUMNS,
     BY_THING_MATCHED,
     FILLED_LATER,
@@ -25,6 +23,11 @@ from sift.kernel.access.repository.asset_facets import (
     searched_files,
 )
 from sift.kernel.access.repository.assets import DEFAULT_SORT, FACET_LABELS, facet_query
+from sift.kernel.access.repository.facets_by_kind import (
+    BY_KIND_COLUMNS,
+    BY_KIND_FILLED_LATER,
+    BY_KIND_MATCHED,
+)
 from sift.kernel.access.repository.read_file_counts import (
     FileCounts,
     WordMatches,
@@ -296,6 +299,8 @@ class FacetSearch(FileCounts):
         if hides and await self._db.fetch_one(HIDES_A_FOLDER, (viewer.id,)) is not None:
             return None
         whole = await self._whole(
-            KEPT_FILLED_LATER.get(facet) or FILLED_LATER.get(facet, WHOLE_NOW)
+            KEPT_FILLED_LATER.get(facet)
+            or BY_KIND_FILLED_LATER.get(facet)
+            or FILLED_LATER.get(facet, WHOLE_NOW)
         )
         return kinds if whole else None

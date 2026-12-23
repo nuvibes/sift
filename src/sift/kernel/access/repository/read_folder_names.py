@@ -63,6 +63,7 @@ class FolderNameCounts(FileCounts):
         read: Sequence[Any] | None = None,
         words: WordMatches | None = None,
         folders: Sequence[Folder] = (),
+        apart: tuple[str, Mapping[str, object]] | None = None,
     ) -> list[Any]:
         """The folder column with each name the viewer is shown counted as choosing it filters,
         every name where `size` is None. A name is read off rows counted by exact name where they
@@ -70,7 +71,8 @@ class FolderNameCounts(FileCounts):
         question (whole, per kind, under one thing, of what was viewed) once they hold every
         file; `read` holds such rows already read; every value of each. A name no folder of the
         viewer's bears keeps its row, which only an admin is shown. Ties by name, as the walk of
-        a filter's files breaks them. `folders`, those the viewer may see, where already read."""
+        a filter's files breaks them. `folders`, those the viewer may see, where already read;
+        `apart` reads the question's own counts by folder, for a name of one top folder."""
         folders = folders or await self._folders(viewer)
         named = folders_named(folders, "", viewer)
         named.pop("", None)
@@ -90,6 +92,7 @@ class FolderNameCounts(FileCounts):
             limit=max(1, len(named)),
             words=words,
             said=said,
+            apart=apart,
         )
         found: list[Any] = [{"facet_value": one.value, "files": one.count} for one in counted]
         borne = {name.casefold() for name in named}
@@ -132,6 +135,7 @@ class FolderNameCounts(FileCounts):
         words: WordMatches | None = None,
         walk: bool = False,
         said: Mapping[str, int] | None = None,
+        apart: tuple[str, Mapping[str, object]] | None = None,
     ) -> list[FacetCount]:
         """How many of the files this query reaches sit under each folder name: in a folder of
         that name or anywhere below one, as `in:` reads a name. `names` maps each name to the ids
@@ -155,7 +159,7 @@ class FolderNameCounts(FileCounts):
             )
         ):
             return await self._folder_names_kept(
-                viewer, names, limit, said, asset_filter, hidden_only, words
+                viewer, names, limit, said, asset_filter, hidden_only, words, apart
             )
         first = len(asset_filter.folder_scope)
         scoped = replace(
@@ -199,18 +203,22 @@ class FolderNameCounts(FileCounts):
         asset_filter: AssetFilter,
         hidden_only: bool,
         words: WordMatches | None,
+        apart: tuple[str, Mapping[str, object]] | None = None,
     ) -> list[FacetCount]:
         """`folder_names_counted` off counts by name: a name they say off them, any other of one
-        top folder off that folder's kept count, asked of nothing else; the rest walked, in the
-        order the walk sorts its rows."""
+        top folder off that folder's kept count, asked of nothing else or read by `apart`; the
+        rest walked, in the order the walk sorts its rows."""
         order = {name: index for index, name in enumerate(names)}
         plain = not _constrains(asset_filter.where) and not hidden_only and words is None
+        by_folder = plain or apart is not None
         by_name = await self._names_kept(viewer, names, said)
         names = {name: folders for name, folders in names.items() if name not in by_name}
         named = list(names)
         above: dict[str, set[str]] = {}
         every = (
-            list(dict.fromkeys(folder for one in named for folder in names[one])) if plain else []
+            list(dict.fromkeys(folder for one in named for folder in names[one]))
+            if by_folder
+            else []
         )
         for row in await self._db.fetch_all(FOLDERS_ABOVE, {"folder_ids": json.dumps(every)}):
             above.setdefault(str(row["folder_id"]), set()).add(str(row["ancestor_id"]))
@@ -219,17 +227,19 @@ class FolderNameCounts(FileCounts):
             for index, name in enumerate(named)
         }
         alone = {
-            index: folders[0] for index, folders in tops.items() if len(folders) == 1 and plain
+            index: folders[0] for index, folders in tops.items() if len(folders) == 1 and by_folder
         }
         files: dict[str, int] = {}
         wanted = list(alone.values())
+        read, binds = apart or (FOLDER_FILES_KEPT, {})
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
             asked = {
                 "viewer": viewer.id,
                 "reveal": self._reveal_existence(viewer),
                 "folder_ids": json.dumps(wanted[start : start + MAX_PAGE_SIZE]),
             }
-            rows = await self._db.fetch_all(FOLDER_FILES_KEPT, asked)
+            # nosemgrep: sift-no-string-built-sql (module constants)
+            rows = await self._db.fetch_all(read, {**asked, **binds})
             files.update((str(row["folder_id"]), int(row["files"])) for row in rows)
         by_top = {index: files.get(folder, 0) for index, folder in alone.items()}
         rest = {named[index]: names[named[index]] for index in tops if index not in by_top}
