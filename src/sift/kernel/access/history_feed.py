@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
+from sift.kernel.access.held_places import gone_file_said
 from sift.kernel.access.history_deletes import deletes_told
 from sift.kernel.access.history_events import (
     _EVENT_COLUMNS,
@@ -28,7 +29,7 @@ from sift.kernel.access.history_events import (
     subjects_of,
     verdict_of,
 )
-from sift.kernel.access.history_held import HELD_BACK, Withheld, withheld
+from sift.kernel.access.history_held import HELD_BACK, HELD_SURELY, Withheld, withheld
 from sift.kernel.access.history_presses import told_again
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
@@ -61,7 +62,7 @@ SELECT (SELECT d.id FROM workbench_decisions d WHERE {{IN_PRESS}}
 {{FILTERED}}
          ORDER BY d.decided_at, d.id LIMIT 1) AS first,
        p.press_id AS press_id,
-       {{TOTAL}} AS total
+       {{TOTAL}} AS total{{BESIDE}}
   FROM page p
  ORDER BY p.decided_at DESC, p.id DESC
 """
@@ -74,8 +75,8 @@ def _shown(press: str) -> str:
     )
 
 
-def _lines(total: str) -> str:
-    """`_LINES` with the pager's count read by `total`."""
+def _lines(total: str, beside: str = "") -> str:
+    """`_LINES` with the pager's count read by `total`, and any column more a page carries."""
     return splice(
         _LINES,
         IN_PRESS=_IN_PRESS,
@@ -83,6 +84,7 @@ def _lines(total: str) -> str:
         NOTHING_HIDDEN=NOTHING_HIDDEN,
         FILTERED=_FILTERED,
         TOTAL=total,
+        BESIDE=beside,
     )
 
 
@@ -115,7 +117,8 @@ _FOLDED_TOTAL = splice(
 # The same page and count for an admin, read from what the vault holds back rather than by asking it
 # of every press. A closing the narrowing keeps is on the feed unless no act of its press passes the
 # vault; then the closing itself fails it, so it is among the acts held back (`history_held`), and
-# only those closings are asked. A page deep in the feed so steps over each closing above it once.
+# only those closings are asked, of a press with no act beside those held back, and only where it is
+# not certain of each. A page deep in the feed so steps over each closing above it once.
 _NARROWED = (
     "(:verb IS NULL OR {{C}}.verb = :verb) AND (:decisions = 0 OR {{C}}.queue <> :ledger)"
     " AND {{C}}.under IS NULL"
@@ -123,10 +126,22 @@ _NARROWED = (
 
 _UNSHOWN = splice(
     """,
+pressed AS MATERIALIZED (
+  SELECT d.id AS id, COALESCE(d.press_id, d.id) AS press_id, d.closes AS closes,
+         {{HELD_SURELY}} AS surely
+    FROM held_back h CROSS JOIN workbench_decisions d ON d.id = h.id
+),
 unshown AS MATERIALIZED (
-  SELECT t.id AS id FROM held_back held CROSS JOIN workbench_decisions t ON t.id = held.id
-   WHERE t.closes = 1 AND {{KEPT}} AND NOT ({{SHOWN}})
+  SELECT t.id AS id
+    FROM (SELECT press_id, COUNT(*) AS acts, SUM(surely) AS surely,
+                 MAX(CASE WHEN closes = 1 THEN id END) AS closing
+            FROM pressed GROUP BY press_id) held
+   CROSS JOIN workbench_decisions t ON t.id = held.closing
+    LEFT JOIN workbench_press_totals w ON w.press_id = held.press_id AND w.whole = 1
+   WHERE {{KEPT}} AND held.acts >= COALESCE(w.acts, 0)
+     AND (held.surely >= w.acts OR NOT ({{SHOWN}}))
 )""",
+    HELD_SURELY=HELD_SURELY,
     KEPT=splice(_NARROWED, C="t"),
     SHOWN=_shown("t"),
 )
@@ -136,6 +151,11 @@ _ADMIN_COUNT = splice(
  - (SELECT COUNT(*) FROM unshown))""",
     KEPT=splice(_NARROWED, C="t"),
 )
+
+# The acts held back from the page's own presses, for what comes off its lines (`withheld`).
+_NEAR = """,
+       (SELECT json_group_array(json_array(id, surely)) FROM pressed
+         WHERE press_id IN (SELECT press_id FROM page)) AS near"""
 
 # `_FOLDED_PAGE` and `_FOLDED_TOTAL` for an admin, counted as above.
 _ADMIN_PAGE = splice(
@@ -152,7 +172,7 @@ page AS (
     HELD_BACK=HELD_BACK,
     UNSHOWN=_UNSHOWN,
     KEPT=splice(_NARROWED, C="c"),
-    LINES=_lines(_ADMIN_COUNT),
+    LINES=_lines(_ADMIN_COUNT, _NEAR),
 )
 _ADMIN_TOTAL = splice(
     "WITH {{HELD_BACK}}{{UNSHOWN}}\nSELECT {{COUNT}} AS total\n",
@@ -270,11 +290,12 @@ SELECT 1, f.top, s.kind, s.subject_id, MAX(s.name), 0, 0, 0, MAX(f.at), MAX(f.id
     OR EXISTS (SELECT 1 FROM viewer_assets v
                 WHERE v.user_id = :viewer AND v.asset_id = s.subject_id
                   AND (:reveal = 1 OR v.concealed = 0))
-    OR (:admin = 1 AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = s.subject_id))
+    OR {{GONE}}
  GROUP BY f.top, s.kind, s.subject_id
  ORDER BY part, at DESC, latest DESC
 """,
     MEMBERS=_MEMBERS,
+    GONE=gone_file_said("s.subject_id"),
 )
 
 # A folded line read from its press's stored totals (`history_press_totals`) less what the vault holds
@@ -478,7 +499,7 @@ async def presses_recent(
     ]
     held: dict[str, _Held] = {}
     if viewer.is_admin and kind is None and not decisions and spans:
-        held = await _stored(database, values, spans)
+        held = await _stored(database, values, spans, near=str(rows[0]["near"]))
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
     # A line of one act that is a receipt may have acts written under it.
     alone = [key for row in rows if (key := str(row["id"])) not in firsts and key in events]
@@ -596,7 +617,10 @@ _NO_EVENT = LedgerEvent(
 
 
 async def _stored(
-    database: Database, values: dict[str, object], spans: Sequence[list[object]]
+    database: Database,
+    values: dict[str, object],
+    spans: Sequence[list[object]],
+    near: str | None = None,
 ) -> dict[str, _Held]:
     """The folded lines among `spans` whose press is summed whole, read from its stored totals less
     what the vault holds back from this admin, by the line's newest act; the rest are walked."""
@@ -604,7 +628,7 @@ async def _stored(
     totals = await database.fetch_all(_STORED_TOTALS, {"presses": json.dumps(list(tops))})
     if not totals:
         return {}
-    taken = await withheld(database, values, [str(row["press_id"]) for row in totals])
+    taken = await withheld(database, values, [str(row["press_id"]) for row in totals], near)
     held: dict[str, _Held] = {}
     wanted: list[list[object]] = []
     more = 0

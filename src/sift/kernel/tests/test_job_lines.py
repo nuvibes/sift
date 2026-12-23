@@ -81,6 +81,11 @@ async def test_a_file_deleted_since_goes_by_the_name_its_history_line_kept_to_an
     admin = await _read(temp_db, access, actors.admin, payload)
     assert text_of(admin.title) == "Delete clip.mp4"
     assert all(one.id is None for one in admin.title), "a deleted file has nowhere to go"
+    # With a PIN their Hidden may have held it, which is told only while Hidden is open.
+    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (actors.admin.id,))
+    shut = await _read(temp_db, access, actors.admin, payload)
+    opened = await _read(temp_db, access, replace(actors.admin, show_hidden=True), payload)
+    assert "1 file" in text_of(shut.title) and opened == admin
     guest = await _read(temp_db, access, actors.guest, payload)
     assert text_of(guest.title) == "Delete 1 file"
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from sift.kernel.access.filter_parts import foreign_shelf
-from sift.kernel.access.held_places import FOLDER_HELD, UNPLACED_HELD
+from sift.kernel.access.held_places import FOLDER_HELD, UNPLACED_HELD, gone_file_said
 from sift.kernel.access.history_names import names_now as names_now
 from sift.kernel.access.history_names import objects_named
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
@@ -59,10 +59,11 @@ class LedgerEvent:
 
 #: The vault's answer, spliced into every read: no file the event names is one the viewer may not
 #: see, and nothing it names is in the viewer's Hidden, a folder by `held_places`, one known only
-#: by its path too, which is asked first as the cheapest. A deleted subject is cleared for an admin
-#: only. A press on many files (`touched` counted, `ledger.record_press`) is shown where any file it
-#: names may be seen, and lists only those (`press_files`); every other act carrying a count names
-#: at most one subject, so the two rules answer alike for it.
+#: by its path too, which is asked first as the cheapest. A file no longer there is cleared for an
+#: admin whose Hidden did not hold it as it went (`held_places.gone_file_said`). A press on many
+#: files (`touched` counted, `ledger.record_press`) is shown where any file it names may be seen,
+#: and lists only those (`press_files`); every other act carrying a count names at most one
+#: subject, so the two rules answer alike for it.
 NOTHING_HIDDEN = splice(
     """
    AND (:reveal = 1 OR NOT {{UNPLACED_HELD}})
@@ -74,8 +75,7 @@ NOTHING_HIDDEN = splice(
             AND NOT EXISTS (SELECT 1 FROM viewer_assets v
                              WHERE v.user_id = :viewer AND v.asset_id = hidden.subject_id
                                AND (:reveal = 1 OR v.concealed = 0))
-            AND NOT (:admin = 1
-                     AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = hidden.subject_id)))
+            AND NOT {{GONE_HIDDEN}})
         ELSE NOT EXISTS (SELECT 1 FROM workbench_decision_subjects pa
                           WHERE pa.decision_id = d.id AND pa.kind = 'asset')
           OR EXISTS (SELECT 1 FROM workbench_decision_subjects seen
@@ -83,16 +83,14 @@ NOTHING_HIDDEN = splice(
                         AND (EXISTS (SELECT 1 FROM viewer_assets sv
                                       WHERE sv.user_id = :viewer AND sv.asset_id = seen.subject_id
                                         AND (:reveal = 1 OR sv.concealed = 0))
-                             OR (:admin = 1 AND NOT EXISTS (
-                                  SELECT 1 FROM assets sgone WHERE sgone.id = seen.subject_id))))
+                             OR {{GONE_SEEN}}))
         END)
    AND (d.object_kind IS NULL
         OR d.object_kind <> 'asset'
         OR EXISTS (SELECT 1 FROM viewer_assets vo
                     WHERE vo.user_id = :viewer AND vo.asset_id = d.object_id
                       AND (:reveal = 1 OR vo.concealed = 0))
-        OR (:admin = 1
-            AND NOT EXISTS (SELECT 1 FROM assets ogone WHERE ogone.id = d.object_id)))
+        OR {{GONE_OBJECT}})
    -- A guest's own collection is named in nobody else's history but an admin's.
    AND (:admin = 1 OR d.object_kind IS NULL OR d.object_kind <> 'collection'
         OR NOT {{FOREIGN_OBJECT}})
@@ -180,6 +178,9 @@ NOTHING_HIDDEN = splice(
                             AND hc.permitted <= hc.concealed)))
               OR (d.object_kind = 'folder' AND ({{FOLDER_OBJECT}}))))
 """,
+    GONE_HIDDEN=gone_file_said("hidden.subject_id"),
+    GONE_SEEN=gone_file_said("seen.subject_id"),
+    GONE_OBJECT=gone_file_said("d.object_id"),
     FOREIGN_OBJECT=foreign_shelf("d.object_id"),
     FOREIGN_SUBJECT=foreign_shelf("gsn.subject_id"),
     FOLDER_NAMED=splice(FOLDER_HELD, FOLDER="named.subject_id"),
@@ -504,9 +505,10 @@ WHERE {{ACTS}} AND s.kind = 'asset'
   AND (EXISTS (SELECT 1 FROM viewer_assets v
                 WHERE v.user_id = :viewer AND v.asset_id = s.subject_id
                   AND (:reveal = 1 OR v.concealed = 0))
-       OR (:admin = 1 AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = s.subject_id)))
+       OR {{GONE}})
 """
-_PRESS_SEEN = splice(_SEEN_OF, ACTS="s.decision_id = :event")
+_GONE_SEEN = gone_file_said("s.subject_id")
+_PRESS_SEEN = splice(_SEEN_OF, ACTS="s.decision_id = :event", GONE=_GONE_SEEN)
 _PRESS_FILES = splice(
     "SELECT s.subject_id AS id, s.name AS name {{SEEN}} ORDER BY s.subject_id LIMIT :limit OFFSET :offset",
     SEEN=_PRESS_SEEN,
@@ -569,7 +571,11 @@ async def press_files(
 
 
 # The same for a line folding several acts: each file once, however many of its acts named it.
-_FOLD_SEEN = splice(_SEEN_OF, ACTS="s.decision_id IN (SELECT value FROM json_each(:events))")
+_FOLD_SEEN = splice(
+    _SEEN_OF,
+    ACTS="s.decision_id IN (SELECT value FROM json_each(:events))",
+    GONE=_GONE_SEEN,
+)
 _FOLD_FILES = splice(
     "SELECT s.subject_id AS id, MAX(s.name) AS name {{SEEN}} GROUP BY s.subject_id"
     " ORDER BY s.subject_id LIMIT :limit OFFSET :offset",
@@ -772,6 +778,19 @@ async def subjects_present(
             mapping = dict(row)
             found[(kind, str(mapping["id"]))] = str(mapping["address"])
     return found
+
+
+_GONE_TOLD = splice(
+    "SELECT value AS id FROM json_each(:files) WHERE {{TOLD}}", TOLD=gone_file_said("value")
+)
+
+
+async def gone_files_told(database: Database, viewer: Viewer, ids: Sequence[str]) -> list[str]:
+    """Which of these files are no longer there and may still be named to this viewer."""
+    rows = await database.fetch_all(
+        _GONE_TOLD, {**verdict_of(viewer), "files": json.dumps(sorted(set(ids)))}
+    )
+    return [str(row["id"]) for row in rows]
 
 
 def can_be_found(kind: str) -> bool:

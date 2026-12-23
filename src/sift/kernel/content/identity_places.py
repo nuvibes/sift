@@ -11,7 +11,7 @@ from typing import Any, NamedTuple
 
 from sift.kernel import lanes
 from sift.kernel.archives import extract_member
-from sift.kernel.changes import announce_arrival, whose_files_went
+from sift.kernel.changes import announce_arrival, who_may_see_these_files
 from sift.kernel.content.identity_local_copies import LocalCopies, _handed_out
 from sift.kernel.content.identity_models import Carrier, Location, location_from_row
 from sift.kernel.content.identity_paths import _confine_to_root, check_rel_path
@@ -133,7 +133,8 @@ SELECT DISTINCT l.asset_id
  LIMIT ?
 """
 
-_DELETE_LOCATIONS = "DELETE FROM asset_locations WHERE id IN (?*) RETURNING asset_id"
+_FILES_AT_LOCATIONS = "SELECT asset_id FROM asset_locations WHERE id IN (?*)"
+_DELETE_LOCATIONS = "DELETE FROM asset_locations WHERE id IN (?*)"
 
 _LOCATIONS_OF_ASSETS = (
     "SELECT * FROM asset_locations WHERE asset_id IN (?*) ORDER BY asset_id, first_seen_at, id"
@@ -352,12 +353,17 @@ class Places(LocalCopies):
         async with self._db.write() as connection:
             touched: list[str] = []
             for start in range(0, len(wanted), MAX_PAGE_SIZE):
-                sql, params = in_clause(_DELETE_LOCATIONS, wanted[start : start + MAX_PAGE_SIZE])
+                sql, params = in_clause(_FILES_AT_LOCATIONS, wanted[start : start + MAX_PAGE_SIZE])
                 rows = await connection.execute_fetchall(sql, params)
                 touched.extend(str(row["asset_id"]) for row in rows)
-            # Read before a file's row goes: its viewers are told it went.
-            gone = await whose_files_went(connection)
-            ended = await self._end_unplaced(connection, touched)
+            # Read before a file goes: its viewers are told it went.
+            gone = await who_may_see_these_files(connection, touched)
+            # A file goes while its last copies are there, since nobody's view holds a file with
+            # none, and what is kept of who could see it is read as it goes.
+            ended = await self._end_unplaced(connection, touched, wanted)
+            for start in range(0, len(wanted), MAX_PAGE_SIZE):
+                sql, params = in_clause(_DELETE_LOCATIONS, wanted[start : start + MAX_PAGE_SIZE])
+                await connection.execute(sql, params)
             if recorded is not None and ended:
                 await recorded(connection, ended)
             if touched:

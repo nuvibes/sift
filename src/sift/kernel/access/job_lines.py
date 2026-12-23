@@ -3,7 +3,8 @@
 
 A task's payload keeps the line as words and ids (`kept`), never a name: payloads travel in backups.
 Each name is looked up as the row is read. A file the reader may not be shown is said as a count,
-and one deleted since goes by the name its History line kept, with nowhere to go.
+and one deleted since goes by the name its History line kept, with nowhere to go, unless the reader's
+Hidden held it.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from sift.kernel.access.history_events import subjects_present
+from sift.kernel.access.history_events import gone_files_told, subjects_present
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences_failed import FAILED
 from sift.kernel.access.sentences_ledger import Group
@@ -152,8 +153,7 @@ async def _named(
         for key, name in (await names_for_assets(database, shown)).items():
             named["asset", key] = thing("asset", key, name)
         if viewer.is_admin:
-            there = await subjects_present(database, {"asset": files})
-            gone = [one for one in files if ("asset", one) not in there]
+            gone = await gone_files_told(database, viewer, files)
             named |= await _when_deleted(database, "asset", _NAMED_WHEN_DELETED, gone)
     if folders:
         for key, one in (await access.visible_folders_of(viewer, folders)).items():

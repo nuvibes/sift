@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -59,12 +60,14 @@ ON CONFLICT(root_id, rel_path) DO UPDATE SET
 RETURNING *
 """
 
-# The files among these that are nowhere any more. The delete is its own check: a row with a copy
-# left is not touched, and a row already gone is not reported.
+# The files among these with no copy but the ones named, which go with them. The delete is its own
+# check: a row with another copy left is not touched, and a row already gone is not reported.
 _END_UNPLACED = """
 DELETE FROM assets
  WHERE id IN (?*)
-   AND NOT EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = assets.id)
+   AND NOT EXISTS (SELECT 1 FROM asset_locations l
+                    WHERE l.asset_id = assets.id
+                      AND l.id NOT IN (SELECT value FROM json_each(?)))
 RETURNING id
 """
 
@@ -93,15 +96,19 @@ class StoreCore:
     def _now(self) -> int:
         return int(self._clock())
 
-    async def _end_unplaced(self, connection: Connection, asset_ids: Sequence[str]) -> list[str]:
-        """Remove the rows among these with no copy left. The one statement that ends a file."""
+    async def _end_unplaced(
+        self, connection: Connection, asset_ids: Sequence[str], going: Sequence[str] = ()
+    ) -> list[str]:
+        """Remove the rows among these with no copy left but those `going`, which go with them.
+        The one statement that ends a file."""
         if not asset_ids:
             return []
         ended: list[str] = []
         wanted = list(dict.fromkeys(asset_ids))
+        copies = json.dumps(list(going))
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
             sql, params = in_clause(_END_UNPLACED, wanted[start : start + MAX_PAGE_SIZE])
-            rows = await connection.execute_fetchall(sql, params)
+            rows = await connection.execute_fetchall(sql, [*params, copies])
             ended.extend(str(row["id"]) for row in rows)
         return ended
 

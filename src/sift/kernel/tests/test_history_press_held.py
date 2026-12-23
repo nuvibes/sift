@@ -124,7 +124,7 @@ def _line(press: Press) -> tuple[object, ...]:
 async def _walked(db: Database, viewer: Viewer) -> list[tuple[object, ...]]:
     with pytest.MonkeyPatch.context() as patch:
 
-        async def none(*_args: object) -> dict[str, object]:
+        async def none(*_args: object, near: object = None) -> dict[str, object]:
             return {}
 
         patch.setattr(history_feed, "_stored", none)

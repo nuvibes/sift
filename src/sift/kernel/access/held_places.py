@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether a folder or a library folder is in a viewer's Hidden: the one rule, as SQL.
+"""Whether a folder, a library folder or a file no longer there is in a viewer's Hidden: the one
+rule, as SQL.
 
 A folder is held by its own hide, by a folder above it and by its library folder. Each fragment
 binds `:viewer` and names the id through `{{FOLDER}}` or `{{ROOT}}`.
@@ -102,3 +103,25 @@ UNPLACED_HELD = splice(
     RECEIPT_HELD=_RECEIPT_HELD,
     GONE_HELD=_GONE_HELD,
 )
+
+_GONE_FILE_HELD = """COALESCE((SELECT went.concealed FROM file_departure_viewers went
+          WHERE went.user_id = :viewer AND went.asset_id = {{FILE}}),
+         EXISTS (SELECT 1 FROM users pinned
+                  WHERE pinned.id = :viewer AND pinned.pin_hash IS NOT NULL)) = 1"""
+
+
+def gone_file_held(file: str) -> str:
+    """Whether an admin's Hidden holds a file no longer there: as it held the file when it went, and
+    where that was not kept, unless they have no PIN, without which nothing can be hidden."""
+    return splice(_GONE_FILE_HELD, FILE=file)
+
+
+def gone_file_said(file: str) -> str:
+    """Whether an act may name a file as one no longer there: to an admin, and with Hidden shut only
+    one their Hidden does not hold."""
+    return splice(
+        """(:admin = 1 AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = {{FILE}})
+          AND (:reveal = 1 OR NOT {{HELD}}))""",
+        FILE=file,
+        HELD=gone_file_held(file),
+    )

@@ -11,20 +11,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from sift.kernel.access.held_places import ANY_HELD, PATH_QUEUES, UNPLACED_HELD
+from sift.kernel.access.held_places import (
+    ANY_HELD,
+    PATH_QUEUES,
+    UNPLACED_HELD,
+    gone_file_held,
+)
 from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
-# What an admin's Hidden holds: files in it or with no row of theirs (a file gone from the library
-# passes), and people, tags, collections, Sites, Photo Sets, songs and folders in it. `held_back` is
-# every act that names one of these as a subject or as its object, and, while a folder is in it,
-# every act that says one by its path alone (`held_places.UNPLACED_HELD`): a superset of the acts
-# the vault fails, so whoever reads it asks the vault again of what it holds and of nothing else. The
-# objects are sought by name: where most acts were done with nothing, the statistics say a scan is as
-# good. `actors` steps the index by its first column, so a queue's acts are sought and never scanned.
-HELD_BACK = splice(
+_HIDDEN_ASSETS = splice(
     """
 hidden_assets AS MATERIALIZED (
   SELECT v.asset_id AS id FROM viewer_assets v
@@ -33,7 +31,24 @@ hidden_assets AS MATERIALIZED (
   SELECT a.id FROM assets a
    WHERE :missing = 1
      AND NOT EXISTS (SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)
-),
+  UNION
+  SELECT f.asset_id FROM file_departures f
+   WHERE :reveal = 0 AND {{GONE_FILE_HELD}}
+     AND NOT EXISTS (SELECT 1 FROM assets there WHERE there.id = f.asset_id)
+)""",
+    GONE_FILE_HELD=gone_file_held("f.asset_id"),
+)
+
+# What an admin's Hidden holds: files in it, with no row of theirs, or held by it as they went, and
+# people, tags, collections, Sites, Photo Sets, songs and folders in it. `held_back` is every act
+# that names one of these as a subject or as its object, and, while a folder is in it, every act
+# that says one by its path alone (`held_places.UNPLACED_HELD`): a superset of the acts the vault
+# fails, so whoever reads it asks the vault again of what it holds and of nothing else. The objects
+# are sought by name: where most acts were done with nothing, the statistics say a scan is as good.
+# `actors` steps the index by its first column, so a queue's acts are sought and never scanned.
+HELD_BACK = splice(
+    """
+{{HIDDEN_ASSETS}},
 hidden_named AS MATERIALIZED (
   SELECT 'person' AS kind, person_id AS id FROM person_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
@@ -78,46 +93,56 @@ unplaced AS (
    WHERE NOT EXISTS (SELECT 1 FROM folders gone WHERE gone.id = d.object_id)
 ),
 held_back AS MATERIALIZED (
-  SELECT s.decision_id AS id FROM hidden_assets h
-   CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
-  UNION
-  SELECT s.decision_id FROM hidden_named h
-   CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
-  UNION
-  SELECT d.id FROM hidden_assets h
-   CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
-      ON d.object_kind = 'asset' AND d.object_id = h.id
-  UNION
-  SELECT d.id FROM hidden_named h
-   CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
-      ON d.object_kind = h.kind AND d.object_id = h.id
-  UNION
-  SELECT d.id FROM unplaced u CROSS JOIN workbench_decisions d ON d.id = u.id
-   WHERE {{UNPLACED_HELD}}
+  SELECT id, MAX(file) AS file FROM (
+    SELECT s.decision_id AS id, 1 AS file FROM hidden_assets h
+     CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
+    UNION ALL
+    SELECT s.decision_id, 0 FROM hidden_named h
+     CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
+    UNION ALL
+    SELECT d.id, 2 FROM hidden_assets h
+     CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
+        ON d.object_kind = 'asset' AND d.object_id = h.id
+    UNION ALL
+    SELECT d.id, 0 FROM hidden_named h
+     CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
+        ON d.object_kind = h.kind AND d.object_id = h.id
+    UNION ALL
+    SELECT d.id, 0 FROM unplaced u CROSS JOIN workbench_decisions d ON d.id = u.id
+     WHERE {{UNPLACED_HELD}}
+  ) GROUP BY id
 )""",
+    HIDDEN_ASSETS=_HIDDEN_ASSETS,
     ANY_HELD=ANY_HELD,
     PATH_QUEUES=PATH_QUEUES,
     UNPLACED_HELD=UNPLACED_HELD,
     KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer"),
 )
 
+# Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: a file in
+# Hidden is what it was done with, or is among what it was about where it is no press on many files,
+# which one file in sight is enough to show (`NOTHING_HIDDEN`). Any other is asked of the vault.
+HELD_SURELY = "(h.file = 2 OR (h.file = 1 AND d.touched IS NULL))"
+
 _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"
+
 
 # The acts of the presses `:presses` the vault holds back from this admin, summed per press (part 0),
 # per thing done with (1) and per thing about (2), each beside its stored row; then the files a press
 # names that are in this admin's Hidden, which no line lists even where an act naming them is shown
-# (3).
-_WITHHELD = splice(
-    """
+# (3), found from the acts that name them, all of which are in `held_back`; the unary plus keeps an
+# act's files read once each, not sought once for every file in Hidden.
+def _withheld_by(near: str) -> str:
+    return splice(
+        """
 WITH lines AS MATERIALIZED (SELECT value AS press_id FROM json_each(:presses)),
-{{HELD_BACK}},
+{{NEAR}},
 held AS MATERIALIZED (
   SELECT d.id AS id, d.press_id AS press_id, d.decided_at AS at, d.object_kind AS object_kind,
          d.object_id AS object_id, d.object_name AS object_name,
          d.actor_id IS NULL AS untold, {{STANDS}} AS standing
-    FROM held_back h CROSS JOIN workbench_decisions d ON d.id = h.id
-   WHERE d.press_id IN (SELECT press_id FROM lines)
-     AND NOT (1 = 1 {{NOTHING_HIDDEN}})
+    FROM near n CROSS JOIN workbench_decisions d ON d.id = n.id
+   WHERE n.surely OR NOT (1 = 1 {{NOTHING_HIDDEN}})
 )
 SELECT 0 AS part, press_id, NULL AS kind, NULL AS thing, COUNT(*) AS acts, SUM(untold) AS untold,
        SUM(standing) AS standing, NULL AS name, NULL AS at, NULL AS latest,
@@ -142,14 +167,41 @@ SELECT 2, g.press_id, g.kind, g.thing, g.acts, 0, 0, g.name, g.at, g.latest,
   CROSS JOIN workbench_press_subjects p
     ON p.press_id = g.press_id AND p.kind = g.kind AND p.subject_id = g.thing
 UNION ALL
-SELECT 3, l.press_id, 'asset', a.id, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL
-  FROM lines l CROSS JOIN hidden_assets a
-  CROSS JOIN workbench_press_subjects p
-    ON p.press_id = l.press_id AND p.kind = 'asset' AND p.subject_id = a.id
+SELECT DISTINCT 3, n.press_id, 'asset', s.subject_id, 0, 0, 0,
+       NULL, NULL, NULL, NULL, NULL, NULL, NULL
+  FROM near n CROSS JOIN workbench_decision_subjects s ON s.decision_id = n.id AND s.kind = 'asset'
+ WHERE +s.subject_id IN (SELECT id FROM hidden_assets)
 """,
-    HELD_BACK=HELD_BACK,
-    STANDS=_STANDS,
-    NOTHING_HIDDEN=NOTHING_HIDDEN,
+        NEAR=near,
+        STANDS=_STANDS,
+        NOTHING_HIDDEN=NOTHING_HIDDEN,
+    )
+
+
+# The acts held back near these presses, found from what is held back.
+_WITHHELD = _withheld_by(
+    splice(
+        """{{HELD_BACK}},
+near AS MATERIALIZED (
+  SELECT d.id AS id, d.press_id AS press_id, {{HELD_SURELY}} AS surely
+    FROM held_back h CROSS JOIN workbench_decisions d ON d.id = h.id
+   WHERE d.press_id IN (SELECT press_id FROM lines)
+)""",
+        HELD_BACK=HELD_BACK,
+        HELD_SURELY=HELD_SURELY,
+    )
+)
+# The same acts as the page's own read found them, so what is held back is sought once a page.
+_WITHHELD_NEAR = _withheld_by(
+    splice(
+        """{{HIDDEN_ASSETS}},
+near AS MATERIALIZED (
+  SELECT d.id AS id, d.press_id AS press_id, json_extract(e.value, '$[1]') AS surely
+    FROM json_each(:near) e CROSS JOIN workbench_decisions d ON d.id = json_extract(e.value, '$[0]')
+   WHERE d.press_id IN (SELECT press_id FROM lines)
+)""",
+        HIDDEN_ASSETS=_HIDDEN_ASSETS,
+    )
 )
 
 _WANTED = """
@@ -257,14 +309,22 @@ class _Asks:
 
 
 async def withheld(
-    database: Database, values: Mapping[str, object], presses: Sequence[str]
+    database: Database,
+    values: Mapping[str, object],
+    presses: Sequence[str],
+    near: str | None = None,
 ) -> dict[str, Withheld]:
-    """What the vault holds back from each of `presses` for the admin `values` binds, by press."""
-    bound = {**values, "presses": json.dumps(list(presses))}
+    """What the vault holds back from each of `presses` for the admin `values` binds, by press.
+    `near` is every act held back from them where a read has found those: a JSON list, each its id
+    and whether that is certain (`HELD_SURELY`)."""
+    if near == "[]":
+        return {}
+    statement = _WITHHELD if near is None else _WITHHELD_NEAR
+    bound = {**values, "presses": json.dumps(list(presses)), "near": near}
     found: dict[str, Withheld] = {}
     asks = _Asks()
     unlisted: list[tuple[str, Key]] = []
-    for row in await database.fetch_all(_WITHHELD, bound):
+    for row in await database.fetch_all(statement, bound):
         one = found.setdefault(str(row["press_id"]), Withheld())
         part = int(row["part"])
         if part == 0:

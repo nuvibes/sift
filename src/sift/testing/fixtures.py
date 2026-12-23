@@ -14,6 +14,7 @@ import zlib
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -197,9 +198,18 @@ def clean_settings_registry() -> Iterator[None]:
         registry._REMOVED.update(saved_removed)
 
 
+def historys_tables_are_whole() -> None:
+    """Beside the tables History is kept in, those its filter reads: which files left, and from
+    whose Hidden. Read from what is loaded, so a test of neither imports no slice."""
+    if "sift.slices.workbench.schema" in sys.modules:
+        for slice_name in ("player", "theater", "insights"):
+            import_module(f"sift.slices.{slice_name}.schema")
+
+
 @pytest.fixture
 async def temp_db(tmp_path: Path) -> AsyncIterator[Database]:
     """A real SQLite database in WAL mode, on disk."""
+    historys_tables_are_whole()
     database = Database(tmp_path / "test.sqlite3")
     await database.connect()
     try:

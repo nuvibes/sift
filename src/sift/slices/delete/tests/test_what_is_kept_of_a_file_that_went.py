@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Every way a file leaves keeps who could see it then and whose Hidden held it, read while it still
+had a location to be hidden by, and History names it no more than it did."""
+
+from __future__ import annotations
+
+import errno
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import sift.main  # noqa: F401 (every component registers its tables on import)
+from sift.kernel.access import Role, Viewer
+from sift.kernel.access.history_feed import presses_recent
+from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.kernel.ledger import Actor, record_event
+from sift.kernel.vocabulary import Subject
+from sift.slices.delete import service
+from sift.slices.delete.service import Deleter
+from sift.slices.delete.tests.conftest import Library
+from sift.testing.fixtures import create_user, hide
+
+pytestmark = pytest.mark.anyio
+
+FOLDER = "Low Tide"
+WAYS = ("one, sift", "one, disk", "many, sift", "many, disk", "folder")
+
+
+async def _went(deleter: Deleter, way: str, asset_id: str, folder_id: str, viewer: Viewer) -> None:
+    """The file leaves by `way`, by an admin with Hidden open."""
+    actor = replace(viewer, show_hidden=True)
+    if way == "folder":
+        await deleter.remove_folder(folder_id, actor=actor)
+        return
+    how, mode = way.split(", ")
+    if how == "one":
+        await deleter.remove(asset_id, mode=mode, actor=actor)  # type: ignore[arg-type]
+    else:
+        await deleter.remove_many([asset_id], mode=mode, actor=actor)  # type: ignore[arg-type]
+
+
+async def _kept(database: Database, asset_id: str) -> tuple[int, dict[str, int]]:
+    row = await database.fetch_one(
+        "SELECT viewers_known FROM file_departures WHERE asset_id = ?", (asset_id,)
+    )
+    assert row is not None
+    seen = await database.fetch_all(
+        "SELECT user_id, concealed FROM file_departure_viewers WHERE asset_id = ?", (asset_id,)
+    )
+    return int(row["viewers_known"]), {str(one["user_id"]): int(one["concealed"]) for one in seen}
+
+
+@pytest.mark.parametrize(
+    ("way", "held", "copies"),
+    [
+        *((way, held, 1) for way in WAYS for held in ("folder", None)),
+        *((way, "asset", 2) for way in WAYS),
+        ("one, disk", "person", 1),
+    ],
+)
+async def test_whose_hidden_held_a_file_is_kept_as_it_goes(
+    deleter: Deleter,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    guest: Viewer,
+    temp_db: Database,
+    way: str,
+    held: str | None,
+    copies: int,
+) -> None:
+    await create_user(temp_db, Role.GUEST)
+    folder = await deleter._library.upsert_folder(managed.root.id, FOLDER)
+    for n in range(copies):
+        added = await add_file(managed, f"{FOLDER}/{n}-sandbar.mp4", folder_id=folder.id)
+    asset_id, person = added.asset.id, new_id()
+    await temp_db.execute(
+        "INSERT INTO people (id, name, created_at) VALUES (?, 'Neve Alder', 0)", (person,)
+    )
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (asset_id, person)
+    )
+    await temp_db.execute(
+        "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
+        " VALUES (?, 'folder', ?, ?, 'share', 0)",
+        (new_id(), folder.id, guest.id),
+    )
+    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
+    if held is not None:
+        things = {"asset": asset_id, "folder": folder.id, "person": person}
+        await hide(temp_db, held, things[held], admin.id)
+
+    await _went(deleter, way, asset_id, folder.id, admin)
+
+    # The guest was shown the file and hid nothing; the User it was never shared with has no row.
+    assert await _kept(temp_db, asset_id) == (1, {admin.id: int(held is not None), guest.id: 0})
+    opened = replace(admin, show_hidden=True)
+    assert "sandbar" in repr(await presses_recent(temp_db, opened))
+    lines, total = await presses_recent(temp_db, admin)
+    assert ("sandbar" in repr(lines), len(lines)) == (held is None, total)
+
+
+async def test_a_file_cleared_after_its_library_folder_went_is_held_as_nobody_can_say_it_was_shown(
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    library_store: LibraryStore,
+    content_store: ContentStore,
+    temp_db: Database,
+) -> None:
+    folder = await library_store.upsert_folder(managed.root.id, FOLDER)
+    added = await add_file(managed, f"{FOLDER}/sandbar.mp4", folder_id=folder.id)
+    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
+    await hide(temp_db, "folder", folder.id, admin.id)
+    async with temp_db.write() as connection:
+        await record_event(
+            connection,
+            actor=Actor.user(admin.id),
+            verb="edited",
+            subject=Subject(kind="asset", id=added.asset.id, name="sandbar.mp4"),
+        )
+
+    await library_store.delete_root(managed.root.id, actor=Actor.user(admin.id))
+    assert await content_store.remove_asset_if_unplaced(added.asset.id)
+
+    assert await _kept(temp_db, added.asset.id) == (0, {})
+    lines, total = await presses_recent(temp_db, admin)
+    assert "sandbar" not in repr(lines) and len(lines) == total
+
+
+def _refuses(monkeypatch: pytest.MonkeyPatch, called: str, name: str) -> None:
+    """The disk refuses to delete the file called `name`, through the service's `called`."""
+    real = getattr(service, called)
+
+    def delete(target: Path) -> None:
+        if target.name == name:
+            raise OSError(errno.EIO, "input/output error")
+        real(target)
+
+    monkeypatch.setattr(service, called, delete)
+
+
+async def test_a_refused_copy_leaves_the_file_with_that_copy_alone(
+    deleter: Deleter,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    content_store: ContentStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("a/clip.mp4", "b/kept.mp4"):
+        added = await add_file(managed, name)
+    _refuses(monkeypatch, "_unlink", "kept.mp4")
+    with pytest.raises(OSError, match="input/output"):
+        await deleter.remove(added.asset.id, mode="disk", actor=admin)
+    left = await content_store.locations(added.asset.id)
+    assert [one.filename for one in left] == ["kept.mp4"]
+
+
+async def test_a_folder_delete_that_stops_still_records_the_files_that_went(
+    deleter: Deleter,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder = await deleter._library.upsert_folder(managed.root.id, FOLDER)
+    names: dict[str, str] = {}
+    for name, source in (("reef.mp4", None), ("shoal.webm", "accepted.webm")):
+        more = {"source": source} if source else {}
+        added = await add_file(managed, f"{FOLDER}/{name}", folder_id=folder.id, **more)
+        names[added.asset.id] = name
+    first, second = sorted(names)
+    _refuses(monkeypatch, "_delete_file", names[second])
+    with pytest.raises(OSError, match="input/output"):
+        await deleter.remove_folder(folder.id, actor=admin)
+    assert await deleter.gone_of([first, second]) == [first]
+    lines, _total = await presses_recent(temp_db, admin, verb="deleted")
+    assert [one.id for line in lines for one in line.event.subjects if one.kind == "asset"] == [
+        first
+    ]
+
+
+async def test_a_file_whose_last_copy_went_meanwhile_is_removed(
+    deleter: Deleter,
+    managed: Library,
+    add_file: Callable[..., Any],
+    library_store: LibraryStore,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, "clip.mp4")
+    await library_store.delete_root(managed.root.id, actor=Actor.user(admin.id))
+    assert await deleter._let_go(added.asset.id, [])
+    assert await deleter.gone_of([added.asset.id]) == [added.asset.id]

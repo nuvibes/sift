@@ -699,23 +699,26 @@ class Deleter:
             names.setdefault(location.asset_id, location.filename)
         was_on = await self._was_on(list(names))
 
-        touched: set[str] = set()
+        copies: dict[str, list[tuple[Location, Path]]] = {}
         for location, path in wanted:
-            await asyncio.to_thread(_delete_file, path)
-            await self._content.remove_location(location.id)
-            touched.add(location.asset_id)
+            copies.setdefault(location.asset_id, []).append((location, path))
         ended: list[tuple[str, str | None]] = []
-        for asset_id in sorted(touched):
-            if await self._end_if_unplaced(asset_id):
-                ended.append((asset_id, names.get(asset_id)))
-        # One event per file that ENDED, with the folder as its object.
-        await self._record_deletions(
-            actor,
-            ended,
-            was_on,
-            within=Object(kind="folder", id=folder.id, name=folder.rel_path or folder.name),
-            removed_from="disk",
-        )
+        try:
+            for asset_id in sorted(copies):
+                for _, path in copies[asset_id]:
+                    await asyncio.to_thread(_delete_file, path)
+                if await self._let_go(asset_id, [location for location, _ in copies[asset_id]]):
+                    ended.append((asset_id, names.get(asset_id)))
+        finally:
+            # One event per file that ENDED, with the folder as its object, where a later one would
+            # not go too.
+            await self._record_deletions(
+                actor,
+                ended,
+                was_on,
+                within=Object(kind="folder", id=folder.id, name=folder.rel_path or folder.name),
+                removed_from="disk",
+            )
 
         removed = await self._remove_directories(directories)
         cleared = FolderCleared(
@@ -810,10 +813,7 @@ class Deleter:
         """Drop the index entries, touching no file. True when the file itself ended."""
         # Remembered before the row goes, or the next scan undoes the removal.
         await self._remember_members(locations)
-        for location in locations:
-            await self._content.remove_location(location.id)
-
-        removed_asset = await self._end_if_unplaced(asset_id)
+        removed_asset = await self._let_go(asset_id, locations)
         log.info(
             "delete.forgotten",
             asset_id=asset_id,
@@ -870,6 +870,7 @@ class Deleter:
         resolved, absent = await self._paths_of(locations, lost)
 
         moved = False
+        went: list[Location] = []
         for location, path in resolved:
             try:
                 await asyncio.to_thread(_unlink, path)
@@ -879,13 +880,12 @@ class Deleter:
                     moved = True
                     continue
             except OSError as error:
+                await self._let_go(asset_id, went)
                 await say_kept(asset_id, path, error)
                 raise
-            await self._content.remove_location(location.id)
-        for location in absent:
-            await self._content.remove_location(location.id)
+            went.append(location)
 
-        removed_asset = await self._end_if_unplaced(asset_id)
+        removed_asset = await self._let_go(asset_id, [*went, *absent])
         if moved:
             raise Moved(MOVED)
         log.info(
@@ -994,8 +994,9 @@ class Deleter:
                 payload=json.dumps(said),
             )
 
-    async def _end_if_unplaced(self, asset_id: str) -> bool:
-        """Remove the asset once nothing points at it, and take its access grants with it.
+    async def _let_go(self, asset_id: str, copies: Sequence[Location]) -> bool:
+        """Forget these copies in one write, and the file with them where it has no other; its access
+        grants go too.
 
         A grant has no foreign key to cascade, and one outliving its item would apply to the next
         id.
@@ -1003,7 +1004,9 @@ class Deleter:
         # Read before the row goes, which takes the list with it.
         pictures = await self._content.derivatives(asset_id)
 
-        removed = await self._content.remove_asset_if_unplaced(asset_id)
+        removed = bool(await self._content.forget_locations([one.id for one in copies]))
+        # A file that had no copy to forget.
+        removed = removed or await self._content.remove_asset_if_unplaced(asset_id)
         if removed:
             await self._access.forget_object(ObjectType.ITEM, asset_id)
             await self._drop_pictures(pictures)
