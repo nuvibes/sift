@@ -1,0 +1,314 @@
+diff -ruN a/sources.go b/sources.go
+--- /dev/null
++++ b/sources.go
+@@ -0,0 +1,88 @@
++package wireproxy
++
++import (
++	"net"
++	"net/netip"
++	"time"
++
++	"golang.zx2c4.com/wireguard/device"
++)
++
++// sourceCheckInterval is how soon a tunnel notices that this computer's address changed.
++const sourceCheckInterval = 5 * time.Second
++
++// localSources holds the local address the WireGuard socket of each family is bound to. A
++// family no peer is reached over has none, and no socket.
++type localSources struct{ v4, v6 netip.Addr }
++
++// findSources asks the system which local address it reaches each peer from. While there is no
++// route, an address already held is kept, and a socket not yet open waits on loopback.
++func findSources(peers []PeerConfig, held localSources) localSources {
++	every := localSources{netip.IPv4Unspecified(), netip.IPv6Unspecified()}
++	var found localSources
++	for _, peer := range peers {
++		if peer.Endpoint == nil {
++			// Only the peer can start this conversation, and it may come from anywhere.
++			return every
++		}
++		to, err := netip.ParseAddrPort(*peer.Endpoint)
++		if err != nil {
++			return every
++		}
++		source, was, wildcard, loopback := &found.v4, held.v4, every.v4, netip.AddrFrom4([4]byte{127, 0, 0, 1})
++		if !to.Addr().Unmap().Is4() {
++			source, was, wildcard, loopback = &found.v6, held.v6, every.v6, netip.IPv6Loopback()
++		}
++		local := sourceTo(to)
++		if !local.IsValid() {
++			local = was
++		}
++		if !local.IsValid() {
++			local = loopback
++		}
++		if source.IsValid() && *source != local {
++			// One socket serves every peer, so peers on different routes need every address.
++			local = wildcard
++		}
++		*source = local
++	}
++	return found
++}
++
++// sourceTo is the local address packets to an endpoint leave from. Connecting a UDP socket only
++// looks up the route: nothing is sent.
++func sourceTo(to netip.AddrPort) netip.Addr {
++	probe, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(to))
++	if err != nil {
++		return netip.Addr{}
++	}
++	defer probe.Close()
++	return probe.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap()
++}
++
++// followSources opens the sockets again whenever this computer reaches its peers from another
++// address, as after a change of network. A socket on the old address would carry nothing.
++func followSources(dev *device.Device, logger *device.Logger, peers []PeerConfig, held *localSources) {
++	ticker := time.NewTicker(sourceCheckInterval)
++	defer ticker.Stop()
++	closed := false
++	for {
++		select {
++		case <-dev.Wait():
++			return
++		case <-ticker.C:
++		}
++		found := findSources(peers, *held)
++		if found == *held && !closed {
++			continue
++		}
++		*held = found
++		err := dev.BindUpdate()
++		if closed = err != nil; closed {
++			logger.Errorf("Unable to reopen the WireGuard socket: %v", err)
++			continue
++		}
++		// The peer learns the new address from the next packet, so one is sent now.
++		dev.SendKeepalivesToPeersWithCurrentKeypair()
++	}
++}
+diff -ruN a/vendor/golang.zx2c4.com/wireguard/conn/bind_std.go b/vendor/golang.zx2c4.com/wireguard/conn/bind_std.go
+--- a/vendor/golang.zx2c4.com/wireguard/conn/bind_std.go
++++ b/vendor/golang.zx2c4.com/wireguard/conn/bind_std.go
+@@ -30,6 +30,7 @@
+ // methods for sending and receiving multiple datagrams per-syscall. See the
+ // proposal in https://github.com/golang/go/issues/45886#issuecomment-1218301564.
+ type StdNetBind struct {
++	sources       Sources
+ 	mu            sync.Mutex // protects all fields except as specified
+ 	ipv4          *net.UDPConn
+ 	ipv6          *net.UDPConn
+@@ -48,8 +49,12 @@
+ 	blackhole6 bool
+ }
+ 
+-func NewStdNetBind() Bind {
++func NewStdNetBind() Bind { return newStdNetBindFrom(nil) }
++
++func newStdNetBindFrom(sources Sources) Bind {
+ 	return &StdNetBind{
++		sources: sources,
++
+ 		udpAddrPool: sync.Pool{
+ 			New: func() any {
+ 				return &net.UDPAddr{
+@@ -119,8 +124,11 @@
+ 	return e.AddrPort.String()
+ }
+ 
+-func listenNet(network string, port int) (*net.UDPConn, int, error) {
+-	conn, err := listenConfig().ListenPacket(context.Background(), network, ":"+strconv.Itoa(port))
++func listenNet(network string, addr netip.Addr, port int) (*net.UDPConn, int, error) {
++	if !addr.IsValid() {
++		return nil, port, syscall.EAFNOSUPPORT
++	}
++	conn, err := listenConfig().ListenPacket(context.Background(), network, net.JoinHostPort(addr.String(), strconv.Itoa(port)))
+ 	if err != nil {
+ 		return nil, 0, err
+ 	}
+@@ -148,6 +156,8 @@
+ 		return nil, 0, ErrBindAlreadyOpen
+ 	}
+ 
++	v4, v6 := s.sources.addresses()
++
+ 	// Attempt to open ipv4 and ipv6 listeners on the same port.
+ 	// If uport is 0, we can retry on failure.
+ again:
+@@ -156,13 +166,13 @@
+ 	var v4pc *ipv4.PacketConn
+ 	var v6pc *ipv6.PacketConn
+ 
+-	v4conn, port, err = listenNet("udp4", port)
++	v4conn, port, err = listenNet("udp4", v4, port)
+ 	if err != nil && !errors.Is(err, syscall.EAFNOSUPPORT) {
+ 		return nil, 0, err
+ 	}
+ 
+ 	// Listen on the same port as we're using for ipv4.
+-	v6conn, port, err = listenNet("udp6", port)
++	v6conn, port, err = listenNet("udp6", v6, port)
+ 	if uport == 0 && errors.Is(err, syscall.EADDRINUSE) && tries < 100 {
+ 		v4conn.Close()
+ 		tries++
+diff -ruN a/vendor/golang.zx2c4.com/wireguard/conn/bind_windows.go b/vendor/golang.zx2c4.com/wireguard/conn/bind_windows.go
+--- a/vendor/golang.zx2c4.com/wireguard/conn/bind_windows.go
++++ b/vendor/golang.zx2c4.com/wireguard/conn/bind_windows.go
+@@ -72,20 +72,24 @@
+ 
+ // WinRingBind uses Windows registered I/O for fast ring buffered networking.
+ type WinRingBind struct {
+-	v4, v6 afWinRingBind
+-	mu     sync.RWMutex
+-	isOpen atomic.Uint32 // 0, 1, or 2
++	sources Sources
++	v4, v6  afWinRingBind
++	mu      sync.RWMutex
++	isOpen  atomic.Uint32 // 0, 1, or 2
+ }
+ 
+ func NewDefaultBind() Bind { return NewWinRingBind() }
+ 
+-func NewWinRingBind() Bind {
++// NewBindFrom is NewDefaultBind on the addresses sources gives.
++func NewBindFrom(sources Sources) Bind {
+ 	if !winrio.Initialize() {
+-		return NewStdNetBind()
++		return newStdNetBindFrom(sources)
+ 	}
+-	return new(WinRingBind)
++	return &WinRingBind{sources: sources}
+ }
+ 
++func NewWinRingBind() Bind { return NewBindFrom(nil) }
++
+ type WinRingEndpoint struct {
+ 	family uint16
+ 	data   [30]byte
+@@ -279,28 +283,41 @@
+ 	if bind.isOpen.Load() != 0 {
+ 		return nil, 0, ErrBindAlreadyOpen
+ 	}
++	v4, v6 := bind.sources.addresses()
++	selectedPort = port
+ 	var sa windows.Sockaddr
+-	sa, err = bind.v4.Open(windows.AF_INET, &windows.SockaddrInet4{Port: int(port)})
+-	if err != nil {
+-		return nil, 0, err
+-	}
+-	sa, err = bind.v6.Open(windows.AF_INET6, &windows.SockaddrInet6{Port: sa.(*windows.SockaddrInet4).Port})
+-	if err != nil {
+-		return nil, 0, err
+-	}
+-	selectedPort = uint16(sa.(*windows.SockaddrInet6).Port)
+-	for i := 0; i < packetsPerRing; i++ {
+-		err = bind.v4.InsertReceiveRequest()
++	if v4.IsValid() {
++		sa, err = bind.v4.Open(windows.AF_INET, &windows.SockaddrInet4{Addr: v4.As4(), Port: int(selectedPort)})
+ 		if err != nil {
+ 			return nil, 0, err
+ 		}
+-		err = bind.v6.InsertReceiveRequest()
++		selectedPort = uint16(sa.(*windows.SockaddrInet4).Port)
++		recvFns = append(recvFns, bind.receiveIPv4)
++	}
++	if v6.IsValid() {
++		sa, err = bind.v6.Open(windows.AF_INET6, &windows.SockaddrInet6{Addr: v6.As16(), Port: int(selectedPort)})
+ 		if err != nil {
+ 			return nil, 0, err
+ 		}
++		selectedPort = uint16(sa.(*windows.SockaddrInet6).Port)
++		recvFns = append(recvFns, bind.receiveIPv6)
++	}
++	for i := 0; i < packetsPerRing; i++ {
++		if v4.IsValid() {
++			err = bind.v4.InsertReceiveRequest()
++			if err != nil {
++				return nil, 0, err
++			}
++		}
++		if v6.IsValid() {
++			err = bind.v6.InsertReceiveRequest()
++			if err != nil {
++				return nil, 0, err
++			}
++		}
+ 	}
+ 	bind.isOpen.Store(1)
+-	return []ReceiveFunc{bind.receiveIPv4, bind.receiveIPv6}, selectedPort, err
++	return recvFns, selectedPort, err
+ }
+ 
+ func (bind *WinRingBind) Close() error {
+@@ -438,6 +455,9 @@
+ 	if isOpen.Load() != 1 {
+ 		return net.ErrClosed
+ 	}
++	if bind.sock == 0 {
++		return windows.WSAEAFNOSUPPORT
++	}
+ 	if len(buf) > bytesPerPacket {
+ 		return io.ErrShortBuffer
+ 	}
+diff -ruN a/vendor/golang.zx2c4.com/wireguard/conn/default.go b/vendor/golang.zx2c4.com/wireguard/conn/default.go
+--- a/vendor/golang.zx2c4.com/wireguard/conn/default.go
++++ b/vendor/golang.zx2c4.com/wireguard/conn/default.go
+@@ -8,3 +8,6 @@
+ package conn
+ 
+ func NewDefaultBind() Bind { return NewStdNetBind() }
++
++// NewBindFrom is NewDefaultBind on the addresses sources gives.
++func NewBindFrom(sources Sources) Bind { return newStdNetBindFrom(sources) }
+diff -ruN a/vendor/golang.zx2c4.com/wireguard/conn/sources.go b/vendor/golang.zx2c4.com/wireguard/conn/sources.go
+--- /dev/null
++++ b/vendor/golang.zx2c4.com/wireguard/conn/sources.go
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: MIT
++ *
++ * Copyright (C) 2017-2025 WireGuard LLC. All Rights Reserved.
++ */
++
++package conn
++
++import "net/netip"
++
++// Sources gives the local address to bind the socket of each family to, and is
++// asked at every Open. A family whose address is not valid gets no socket. A nil
++// Sources is every address of both families.
++type Sources func() (v4, v6 netip.Addr)
++
++func (s Sources) addresses() (v4, v6 netip.Addr) {
++	if s == nil {
++		return netip.IPv4Unspecified(), netip.IPv6Unspecified()
++	}
++	return s()
++}
+diff -ruN a/wireguard.go b/wireguard.go
+--- a/wireguard.go
++++ b/wireguard.go
+@@ -71,7 +71,12 @@
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	dev := device.NewDevice(tun, conn.NewDefaultBind(), device.NewLogger(logLevel, ""))
++	// With the socket on every address, Windows Firewall asks a person to allow this program, so
++	// the socket is on the one address the peers are reached from.
++	held := findSources(deviceConf.Peers, localSources{})
++	bind := conn.NewBindFrom(func() (v4, v6 netip.Addr) { return held.v4, held.v6 })
++	logger := device.NewLogger(logLevel, "")
++	dev := device.NewDevice(tun, bind, logger)
+ 	err = dev.IpcSet(setting.IpcRequest)
+ 	if err != nil {
+ 		return nil, err
+@@ -81,6 +86,7 @@
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	go followSources(dev, logger, deviceConf.Peers, &held)
+ 
+ 	hasV4 := false
+ 	hasV6 := false

@@ -1962,12 +1962,12 @@
   "built": [
     {
       "name": "wireproxy",
-      "version": "1.1.3+sift.1",
+      "version": "1.1.3+sift.2",
       "advisories": {
         "commit": "31a9a34498267d7fb8aeff05aba79d929b15eb39"
       },
       "file": "bin/wireproxy.exe",
-      "sha256": "20d51a3f8532e8e1b77f2741fbc63b118111bf7689420aec563a1297befa9546",
+      "sha256": "ac00d4b971b851bae0636b3a7b181bba895d416db854e17fa0a53c4a1c132bb6",
       "recipe": "scripts/vendor_build/wireproxy/build.py",
       "source": {
         "repository": "https://github.com/windtf/wireproxy",
@@ -1992,6 +1992,10 @@
         {
           "file": "scripts/vendor_build/wireproxy/02-stack.patch",
           "sha256": "0c3b21de4aea990003d673bc4225d0a49de34ba10be1555a4656696a5fc43fc9"
+        },
+        {
+          "file": "scripts/vendor_build/wireproxy/03-bind.patch",
+          "sha256": "f41ab96ca34467c4cddd14ce183802043f670700668997411ab4c19b668720fd"
         }
       ],
       "extra_files": [
@@ -2011,7 +2015,7 @@
           "dest": "bin/wireproxy-wireguard-go-LICENSE",
           "url": "https://raw.githubusercontent.com/WireGuard/wireguard-go/f333402bd9cbe0f3eeb02507bd14e23d7d639280/LICENSE",
           "sha256": "91276db973f25602d1aa43491f59cbc84cb88e6f151e1d0cc82a755563ce0195",
-          "why": "wireguard-go is compiled into the program, and 02-stack.patch modifies its netstack package. MIT requires the notice to travel with a binary redistribution, so the text ships from the exact revision the module version names (GitHub's mirror of git.zx2c4.com/wireguard-go); it is the same file go mod vendor copies into the build."
+          "why": "wireguard-go is compiled into the program, 02-stack.patch modifies its netstack package and 03-bind.patch its conn package. MIT requires the notice to travel with a binary redistribution, so the text ships from the exact revision the module version names (GitHub's mirror of git.zx2c4.com/wireguard-go); it is the same file go mod vendor copies into the build."
         }
       ],
       "known_findings": [
@@ -2132,7 +2136,7 @@
           "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (suah.dev/protect@v1.2.3)"
         }
       ],
-      "note": "The userspace WireGuard client every tunnel runs as its own process. Vendored because nothing on Windows puts it on PATH, and a tunnel whose client cannot be found fails with an error that names nothing. BUILT HERE FROM SOURCE, NOT DOWNLOADED: the recipe builds wireproxy at the pinned commit with the pinned Go release and the two patches beside it, and refuses any output whose digest is not this one. The upstream release pins a gVisor whose TCP loss detection misreads Windows' coarse clock and treats every acknowledgement as a loss, which holds one upload through a tunnel to a few megabytes a second; 01-gomod.patch moves gVisor to the revision named under modules, which carries the upstream repair, with the golang.org/x/time and golang.org/x/exp it needs, and moves golang.org/x/crypto and golang.org/x/net to the releases that fix the advisories below (golang.org/x/sys moves with them). 02-stack.patch gives the stack CUBIC, a fine-grained clock on Windows and 16 MiB buffer limits, and repairs four faults in gVisor's TCP sender that cut the window under reordering. THE UPSTREAM REPOSITORY HAS CHANGED HANDS FOUR TIMES: the source is pinned by commit, and another handover means reading the diff before moving the pin rather than bumping it. The toolchain is Go 1.27.0, and `go version -m` on the built file lists every module compiled into it with its version. KNOWN FINDINGS: govulncheck v1.1.4 in binary mode, against the Go vulnerability database when this digest was pinned, reports one, GO-2026-5932: golang.org/x/crypto's openpgp package is unmaintained, and the advisory names no fixed release. The upstream release (Go 1.26.5, golang.org/x/crypto v0.52.0, golang.org/x/net v0.55.0) carries twelve; the eleven others are fixed by Go 1.27.0, golang.org/x/crypto v0.56.0 (GO-2026-6355, GO-2026-6354, GO-2026-6303) and golang.org/x/net v0.57.0 (GO-2026-5942)."
+      "note": "The userspace WireGuard client every tunnel runs as its own process. Vendored because nothing on Windows puts it on PATH, and a tunnel whose client cannot be found fails with an error that names nothing. BUILT HERE FROM SOURCE, NOT DOWNLOADED: the recipe builds wireproxy at the pinned commit with the pinned Go release and the three patches beside it, and refuses any output whose digest is not this one. The upstream release pins a gVisor whose TCP loss detection misreads Windows' coarse clock and treats every acknowledgement as a loss, which holds one upload through a tunnel to a few megabytes a second; 01-gomod.patch moves gVisor to the revision named under modules, which carries the upstream repair, with the golang.org/x/time and golang.org/x/exp it needs, and moves golang.org/x/crypto and golang.org/x/net to the releases that fix the advisories below (golang.org/x/sys moves with them). 02-stack.patch gives the stack CUBIC, a fine-grained clock on Windows and 16 MiB buffer limits, and repairs four faults in gVisor's TCP sender that cut the window under reordering. 03-bind.patch binds the WireGuard socket to the one local address the server is reached from, asked of the system, and opens it again when that address changes: the upstream release binds every address, and Windows Firewall then asks a person to allow the program. THE UPSTREAM REPOSITORY HAS CHANGED HANDS FOUR TIMES: the source is pinned by commit, and another handover means reading the diff before moving the pin rather than bumping it. The toolchain is Go 1.27.0, and `go version -m` on the built file lists every module compiled into it with its version. KNOWN FINDINGS: govulncheck v1.1.4 in binary mode, against the Go vulnerability database when this digest was pinned, reports one, GO-2026-5932: golang.org/x/crypto's openpgp package is unmaintained, and the advisory names no fixed release. The upstream release (Go 1.26.5, golang.org/x/crypto v0.52.0, golang.org/x/net v0.55.0) carries twelve; the eleven others are fixed by Go 1.27.0, golang.org/x/crypto v0.56.0 (GO-2026-6355, GO-2026-6354, GO-2026-6303) and golang.org/x/net v0.57.0 (GO-2026-5942)."
     }
   ],
   "cpp_runtime": {

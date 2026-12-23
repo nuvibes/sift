@@ -174,9 +174,9 @@ BUNDLED WITH THE WINDOWS DESKTOP APPLICATION
                           yt-dlp runs a site's challenge script in.
 
   wireproxy               vendor/bin/wireproxy.exe
-                          1.1.3+sift.1, built by Sift from wireproxy 1.1.3 (commit
+                          1.1.3+sift.2, built by Sift from wireproxy 1.1.3 (commit
                           31a9a34498267d7fb8aeff05aba79d929b15eb39) with gVisor at
-                          v0.0.0-20261001051044-03e83cf5cce1 and the two patches
+                          v0.0.0-20261001051044-03e83cf5cce1 and the three patches
                           under scripts/vendor_build/wireproxy/, by the build.py
                           beside them. wireproxy is ISC
                           (vendor/bin/wireproxy-LICENSE). Compiled into it: gVisor,
@@ -186,8 +186,12 @@ BUNDLED WITH THE WINDOWS DESKTOP APPLICATION
                           MODIFIED FILES: 02-stack.patch changes gVisor's
                           pkg/tcpip/transport/tcp/rack.go and snd.go, and
                           wireguard-go's tun/netstack/tun.go, and adds
-                          tun/netstack/clock_windows.go and clock_other.go; the
-                          patch is the record of every change.
+                          tun/netstack/clock_windows.go and clock_other.go.
+                          03-bind.patch changes wireproxy's wireguard.go and adds
+                          its sources.go, and changes wireguard-go's
+                          conn/bind_windows.go, bind_std.go and default.go and
+                          adds conn/sources.go. The patches are the record of
+                          every change.
 
   Electron                The desktop application's window, from the electron
                           package pinned in desktop/package-lock.json. MIT

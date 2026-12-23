@@ -961,14 +961,14 @@ def _sha256_of(data: bytes) -> str:
 def test_the_tunnel_client_is_built_from_the_pinned_patches_in_this_tree() -> None:
     """The patches are pinned byte for byte: a patch that differs from its digest is a program
     nobody reviewed. The module versions the manifest names are the ones the first patch moves to,
-    and the licence of every project whose files the second patch changes ships beside it."""
+    and the licence of every project whose files the later patches change ships beside it."""
     entry = _tunnel_entry()
     assert REPO / str(entry["recipe"]) == _BUILD
     assert _BUILD.is_file()
     assert _SHA256.match(str(entry["sha256"]))
     assert entry["file"] == "bin/wireproxy.exe"
     patches = entry["patches"]
-    assert len(patches) == 2
+    assert len(patches) == 3
     for patch in patches:
         path = REPO / str(patch["file"])
         assert path.parent == _BUILD.parent
@@ -1092,7 +1092,7 @@ def test_the_tunnel_build_installs_the_pinned_program(tmp_path: Path) -> None:
 
     assert dest == tmp_path / "v" / "bin" / "wireproxy.exe"
     assert dest.read_bytes() == b"MZ built"
-    # The go.mod patch before the vendor tree is made, the stack patch on the vendor tree after.
+    # The go.mod patch before the vendor tree is made, the other two on the vendor tree after.
     assert steps.steps() == [
         "version",
         "clone",
@@ -1101,11 +1101,15 @@ def test_the_tunnel_build_installs_the_pinned_program(tmp_path: Path) -> None:
         "mod",
         "mod",
         "apply",
+        "apply",
         "build",
     ]
     applied = [argv for argv in steps.ran if "apply" in argv]
     assert applied[0][-1].endswith("01-gomod.patch")
-    assert applied[1][-2:] == ["-p1", str(pin.patches[1][0])]
+    assert [argv[-2:] for argv in applied[1:]] == [
+        ["-p1", str(patch)] for patch, _ in pin.patches[1:]
+    ]
+    assert applied[2][-1].endswith("03-bind.patch")
 
 
 def test_the_tunnel_build_says_what_to_install_without_go(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1188,7 +1192,7 @@ def test_every_library_inside_a_shipped_program_says_where_its_source_is() -> No
     assert {
         f"ffmpeg {_tools()['ffmpeg']['version']}",
         "gallery-dl 1.32.13",
-        "wireproxy 1.1.3+sift.1",
+        "wireproxy 1.1.3+sift.2",
     } <= named
     assert len(inside) >= 170
     assert [

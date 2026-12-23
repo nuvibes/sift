@@ -20,10 +20,10 @@ log = get_logger(__name__)
 PROGRAM = "wireproxy.exe"
 
 #: The shipped version as the vendor manifest pins it; a gate holds the two equal.
-VERSION = "1.1.3+sift.1"
+VERSION = "1.1.3+sift.2"
 
 #: The SHA-256 of the program as Sift builds it from pinned source; the same gate holds it.
-SHA256 = "20d51a3f8532e8e1b77f2741fbc63b118111bf7689420aec563a1297befa9546"
+SHA256 = "ac00d4b971b851bae0636b3a7b181bba895d416db854e17fa0a53c4a1c132bb6"
 
 #: What every tunnel row and download says when the program is gone, the cause first.
 CLIENT_REMOVED = (

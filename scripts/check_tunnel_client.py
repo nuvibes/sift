@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Say when the tunnel client Sift builds has something to move to.
 
-The tunnel client is built here from a pinned source with two patches (scripts/vendor_build/wireproxy),
+The tunnel client is built here from a pinned source with three patches (scripts/vendor_build/wireproxy),
 so nothing upstream publishes reaches it by itself: a release of the source, or an advisory against
 one of the modules compiled into it, changes nothing until somebody moves the pin. This asks the two
 questions that say a move is due, and exits 1 when either answers yes:

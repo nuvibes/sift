@@ -5,7 +5,7 @@
     python scripts/vendor_build/wireproxy/build.py [--go PATH_TO_GO_EXE] [--work EMPTY_FOLDER]
 
 The client is wireproxy, the userspace WireGuard program every tunnel runs as its own process.
-Sift ships its own build of it rather than the upstream release, for two reasons:
+Sift ships its own build of it rather than the upstream release, for three reasons:
 
   - The release pins a gVisor (the TCP/IP stack wireproxy carries) whose loss detection misreads
     Windows' coarse clock and treats every acknowledgement as a loss, which holds one upload through
@@ -14,9 +14,12 @@ Sift ships its own build of it rather than the upstream release, for two reasons
     golang.org/x/crypto and golang.org/x/net to releases that fix their published advisories.
   - `02-stack.patch` gives the stack CUBIC, a fine-grained clock on Windows and larger buffer
     limits, and repairs four faults in gVisor's TCP sender that cut the window under reordering.
+  - `03-bind.patch` binds the WireGuard socket to the one address this computer reaches the server
+    from, and opens it again when that address changes. The release binds every address, and
+    Windows Firewall then asks a person to allow the program.
 
 Everything the build depends on is pinned in scripts/vendor_manifest.json under `built`: the source
-repository, tag and commit, the digests of the two patches beside this file, the Go release, and
+repository, tag and commit, the digests of the three patches beside this file, the Go release, and
 the digest of the program it makes. The same Go release and the same inputs make the same file byte
 for byte, so the digest of the output is the proof that it is the reviewed build. Nothing is written
 to vendor/bin unless it matches.
@@ -24,10 +27,10 @@ to vendor/bin unless it matches.
 The steps:
 
   1. clone the tag with its line endings untouched, and check the commit;
-  2. check both patches against their pinned digests, and apply the first (go.mod and go.sum);
+  2. check the patches against their pinned digests, and apply the first (go.mod and go.sum);
   3. `go mod vendor` and `go mod verify`: every module copied into vendor/ at the version go.sum
      pins, checked by the go command against the Go checksum database;
-  4. apply the second patch to that vendor tree;
+  4. apply the other two to the source and that vendor tree;
   5. build from the vendor tree alone: no network, no version-control stamp, trimmed paths;
   6. refuse an output whose SHA-256 is not the pinned one, else install it.
 
@@ -104,9 +107,9 @@ def read_pin(manifest: Path = MANIFEST) -> Pin:
     if len(entries) != 1:
         raise BuildRefused(f"{manifest} has no single `built` entry named {NAME!r}.")
     (entry,) = entries
-    if len(entry["patches"]) != 2:
+    if len(entry["patches"]) != 3:
         raise BuildRefused(
-            f"the {NAME!r} entry names {len(entry['patches'])} patches; the recipe applies two."
+            f"the {NAME!r} entry names {len(entry['patches'])} patches; the recipe applies three."
         )
     source = entry["source"]
     return Pin(
@@ -203,7 +206,7 @@ def build(pin: Pin, go: str, work: Path, runner: Runner, machine: Mapping[str, s
     env = go_environment(machine)
     check_go(go, pin, runner, work, env)
     check_patches(pin)
-    (gomod, _), (stack, _) = pin.patches
+    (gomod, _), *after_vendoring = pin.patches
 
     source = work / NAME
     git = ["git", "-c", "core.autocrlf=false"]
@@ -236,7 +239,8 @@ def build(pin: Pin, go: str, work: Path, runner: Runner, machine: Mapping[str, s
     modules = {**env, "GOFLAGS": "-mod=mod"}
     runner([go, "mod", "vendor"], source, modules)
     runner([go, "mod", "verify"], source, modules)
-    runner([*git, "apply", "-p1", str(stack)], source, env)
+    for patch, _ in after_vendoring:
+        runner([*git, "apply", "-p1", str(patch)], source, env)
 
     program = work / Path(pin.file).name
     compile_env = {
