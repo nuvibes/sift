@@ -10048,7 +10048,7 @@
         "type": "object"
       },
       "FolderLeftOut": {
-        "description": "Which pictures a folder import left out, most common reason first. Each path is inside the\nchosen folder.",
+        "description": "What a folder import's report counts, in its order: the photos left out, most common reason\nfirst, then the files that are no photo and the folders to check. Each path is inside the chosen\nfolder.",
         "properties": {
           "left_out": {
             "items": {
@@ -14596,7 +14596,7 @@
         "type": "object"
       },
       "LeftOutFiles": {
-        "description": "The pictures a folder import left out for one reason.",
+        "description": "What a folder import counts under one reason: photos left out, files that are no photo, or\nfolders to check.",
         "properties": {
           "files": {
             "items": {
@@ -27507,6 +27507,17 @@
             "title": "Share Reads Now",
             "type": "integer"
           },
+          "stands_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stands From"
+          },
           "step": {
             "anyOf": [
               {
@@ -27567,6 +27578,7 @@
           "models",
           "held_while_measuring",
           "full_while_measuring",
+          "stands_from",
           "whole_to_come",
           "whole_due"
         ],

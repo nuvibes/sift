@@ -414,6 +414,15 @@ async def test_a_guest_asks_as_often_as_they_like_and_withdraws(rig: Rig) -> Non
     assert [one["id"] for one in every["items"]] == [ids[0]], "waiting first, a page at a time"
     own = await rig.client.post("/api/swap/requests", json={"asset_ids": [world.solo]})
     assert (own.status_code, own.json()["detail"]) == (409, requests.ADMINS_START)
+    assert requests.ADMINS_START == (
+        "You can start a swap yourself. Choose Start a swap on the Swaps page."
+    )
+
+
+def test_a_file_with_no_name_is_said_as_the_one_chosen() -> None:
+    assert requests.already_waiting([("asset", "a")], None) == (
+        "You already asked for the file you chose, and that request is still waiting for an admin."
+    )
 
 
 async def test_a_burst_of_requests_waits(rig: Rig) -> None:
@@ -423,7 +432,7 @@ async def test_a_burst_of_requests_waits(rig: Rig) -> None:
         again = await rig.ask(rig.world.solo)
         assert (again.status_code, again.json()["detail"]) == (
             409,
-            requests.already_waiting([("asset", rig.world.solo)]),
+            requests.already_waiting([("asset", rig.world.solo)], "solo.mp4"),
         )
     refused = await rig.ask(rig.world.solo)
     assert (refused.status_code, refused.json()["detail"]) == (429, TOO_FAST)

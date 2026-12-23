@@ -37,7 +37,7 @@ export interface InboxLike {
 }
 
 /** The swap request a message is about, by the piece that leads to it. */
-function requestOf(message: Message): string | null {
+export function requestOf(message: Message): string | null {
 	return message.pieces.find((one) => one.kind === 'swap_request')?.id ?? null;
 }
 

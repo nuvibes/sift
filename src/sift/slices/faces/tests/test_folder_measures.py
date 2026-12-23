@@ -19,7 +19,14 @@ from sift.slices.faces import schema as faces_schema
 from sift.slices.faces.folder_import import Tally
 from sift.slices.faces.models import Detection, Finding
 from sift.slices.faces.pipeline import Bar
-from sift.slices.faces.references import Auditor, Candidate, PersonReport, mark_odd_ones_out
+from sift.slices.faces.references import (
+    Auditor,
+    Candidate,
+    PersonReport,
+    images_in,
+    mark_odd_ones_out,
+    not_photos_in,
+)
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import (
@@ -195,6 +202,27 @@ async def test_an_import_holds_a_turned_face_for_its_person_and_never_compares_i
     assert (report.added, report.turned, report.left_out) == (1, 1, {})
     assert await store.entry_faces(str(entry["id"])) == []
     assert await store.fingerprints_held(recognizer.revision) == []
+
+
+def test_the_files_that_are_no_photo_are_named_never_the_computers_own(tmp_path: Path) -> None:
+    for name in ("one.JPG", "notes.txt", "clip.gif", ".DS_Store", "Thumbs.db", "desktop.ini"):
+        (tmp_path / name).write_bytes(b"stand-in")
+    (tmp_path / "more").mkdir()
+
+    assert [one.name for one in not_photos_in(tmp_path)] == ["clip.gif", "notes.txt"]
+    assert [one.name for one in images_in(tmp_path)] == ["one.JPG"]
+
+
+async def test_a_persons_folder_reports_the_files_that_are_no_photo(
+    service: FaceService, tmp_path: Path
+) -> None:
+    folder = tmp_path / "Bryn Calloway"
+    folder.mkdir()
+    (folder / "notes.txt").write_bytes(b"stand-in")
+
+    report = await service.import_person_folder(folder, source=None)
+
+    assert (report.candidates, [one.name for one in report.not_photos]) == ([], ["notes.txt"])
 
 
 def test_the_report_says_the_turned_faces_kept() -> None:

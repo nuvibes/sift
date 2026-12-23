@@ -115,7 +115,7 @@
 			if (gathered.length === 1) found = await copiesOf(gathered[0]);
 		} catch (failure) {
 			if (mine === opening)
-				problem = said(failure, "Sift couldn't read which folders this file is in.");
+				problem = said(failure, "Sift couldn't read which folders the file is in.");
 			return;
 		}
 		if (mine !== opening) return;
@@ -184,12 +184,15 @@
 		});
 	}
 
-	/* The sheet's words follow the count: one file has a name, several have names. */
+	const quoted = (called?: string | null) => (called ? `"${called}"` : null);
+
+	/* The sheet's words follow the count: one file is named once its plan is read. */
 	const one = $derived(files.length === 1);
-	const heading = $derived(one ? 'Rename this file' : `Rename ${filesSaid(files.length)}`);
+	const name = $derived(one ? quoted(plan?.rows[0]?.before) : null);
+	const heading = $derived(`Rename ${name ?? filesSaid(files.length)}`);
 	const lede = $derived(
 		one
-			? 'This file gets a new name built from the words below. Only the name changes, and the file stays in its folder.'
+			? `${name ?? 'The file'} gets a new name built from the words below. Only the name changes, and the file stays in its folder.`
 			: 'Each file gets a name made from the words below. Only the names change, and every file stays in its folder.'
 	);
 

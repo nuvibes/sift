@@ -19,7 +19,7 @@ import {
 export async function requestNow(id: string | null): Promise<SwapRequestRow | null> {
 	if (!id) return null;
 	try {
-		return (await everyRequest()).items.find((one) => one.id === id) ?? null;
+		return (await everyRequest(0, id)).items.find((one) => one.id === id) ?? null;
 	} catch {
 		return null;
 	}

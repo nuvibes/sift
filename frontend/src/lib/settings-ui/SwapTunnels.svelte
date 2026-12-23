@@ -67,7 +67,7 @@
 		actionLabel={COPY.join.openLabel}
 		onclick={() => void goto('/swap')}
 	/>
-	<MoreAbout>
+	<MoreAbout about={COPY.about}>
 		<p>
 			{COPY.more}
 			{COPY.hosting}

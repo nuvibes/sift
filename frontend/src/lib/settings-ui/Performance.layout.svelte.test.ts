@@ -354,7 +354,7 @@ it('says the disturbed readings and the matching settings once each, and keeps t
 	/* Drawn before: 94 blocks and 495 words in view, five busy lines, five suggestion rows (three
 	   changing nothing) and every device row Sift has. */
 	expect(words).toBeLessThanOrEqual(380);
-	expect(busy.map((one) => one.textContent?.trim())).toEqual([COPY.measure.disturbed(5)]);
+	expect(busy.map((one) => one.textContent?.trim())).toEqual([COPY.measure.disturbed(DISTURBED)]);
 	expect(rows.map((one) => one.getAttribute('data-key'))).toEqual([
 		'performance.worker_count',
 		'performance.generation_limit'

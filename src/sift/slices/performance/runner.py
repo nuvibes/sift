@@ -231,6 +231,9 @@ class SelfTestRunner:
         """The result on screen: the last run that ended, or the one kept. Replaceable."""
         self.progress: Measurement | None = None
         """How far the run going has measured; None while it waits or when none is going."""
+        self.stood: int | None = None
+        """When the result on screen was measured (epoch seconds), where the last run got too few
+        usable readings to replace it; None otherwise."""
         self.notes: list[str] = []
         """What the last run could not measure or had to pause, in sentences for the screen."""
         self.unsure: frozenset[str] = frozenset()
@@ -264,14 +267,14 @@ class SelfTestRunner:
             return
         self._recalled = True
         kept = await self._rates.load(self._hardware.profile)
-        if kept is None or kept.measurement is None:
-            return
+        if kept is not None and kept.measurement is not None:
+            await self._show_kept(kept, kept.measurement)
+
+    async def _show_kept(self, kept: MachineRates, measurement: Measurement) -> None:
         found = Found(card=kept.card, models=kept.models, together=kept.together)
         found.notes = found.said()
         current = await self._current()
-        self._show(
-            kept.measurement, self.recommend(kept.measurement, current=current, run=found), found
-        )
+        self._show(measurement, self.recommend(measurement, current=current, run=found), found)
 
     def _show(self, measurement: Measurement, advice: list[Recommendation], found: Found) -> None:
         self.card, self.models, self.together = found.card, found.models, found.together
@@ -461,17 +464,15 @@ class SelfTestRunner:
                         advice = self.recommend(measurement, current=current, run=found)
                 except Exception:
                     # The combined run broke, not the run: the separate results stand.
-                    await self._keep(measurement, found, storages)
-                    self._show(measurement, advice, found)
+                    await self._settle(measurement, advice, found, storages)
                     raise
-                await self._keep(measurement, found, storages)
             self.unsure = frozenset(
                 {key for one in budget.cut() for key in MOVES.get(one, ())}
                 | not_sure(measurement, found.card)
             )
             found.notes.extend([cut_said(budget.cut())] if budget.cut() else [])
             found.notes.extend(line for one in measurement.storages for line in one.archives_said())
-            self._show(measurement, advice, found)
+            await self._settle(measurement, advice, found, storages)
         finally:
             state.running = False
             self.progress = None
@@ -541,13 +542,39 @@ class SelfTestRunner:
         if kept is not None:
             await self._rates.save(replace(kept, lengths={**kept.lengths, kind: round(seconds, 1)}))
 
-    async def _keep(
-        self, measurement: Measurement, found: Found, storages: Sequence[StorageToMeasure]
+    async def _settle(
+        self,
+        measurement: Measurement,
+        advice: list[Recommendation],
+        found: Found,
+        storages: Sequence[StorageToMeasure],
     ) -> None:
-        # What was held part way is saved first, so the finished run replaces it.
-        await asyncio.gather(*self._holding, return_exceptions=True)
-        self._holding.clear()
-        kept = await self._rates.load(self._hardware.profile)
+        """Keep a finished run and show it; one that chose nothing leaves the kept result whole."""
+        self.stood = None
+        if measurement.failed is None:
+            # What was held part way is saved first, so the finished run replaces it.
+            await asyncio.gather(*self._holding, return_exceptions=True)
+            self._holding.clear()
+            kept = await self._rates.load(self._hardware.profile)
+            earlier = kept.measurement if kept is not None else None
+            if kept and earlier and earlier.best is not None and measurement.best is None:
+                # Nor is the next run to carry on from what this one finished.
+                await self._rates.save(replace(kept, pending=None))
+                await self._show_kept(kept, earlier)
+                self.unsure = not_sure(earlier, kept.card)
+                self.stood = kept.measured_at
+                log.info("performance.selftest.kept_result_stands", why=measurement.why)
+                return
+            await self._keep(measurement, found, storages, kept)
+        self._show(measurement, advice, found)
+
+    async def _keep(
+        self,
+        measurement: Measurement,
+        found: Found,
+        storages: Sequence[StorageToMeasure],
+        kept: MachineRates | None,
+    ) -> None:
         # Each stage's length, for the log of where a run's time went.
         stages = selftest_time.stage_lengths(self.budget, kind=WHOLE_KIND) if self.budget else {}
         rates = MachineRates.from_measurement(

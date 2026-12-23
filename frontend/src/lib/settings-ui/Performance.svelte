@@ -32,6 +32,7 @@
 	import Empty from '$lib/components/common/Empty.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { copyText } from '$lib/shell/clipboard';
+	import { dayOf } from '$lib/shell/when';
 	import { COPY, MEASURE_ANCHOR } from './Performance.search';
 	import Concurrency from './Concurrency.svelte';
 	import KeepingUp from './KeepingUp.svelte';
@@ -154,12 +155,15 @@
 	let canceled = $state<boolean | null>(null);
 	let applying = $state(false);
 
+	const going = $derived(testing || (selfTest?.running ?? false));
+	/* The encoding rounds are the run's first stage, and their bar and count end with it. */
+	const encoding = $derived((selfTest?.step ?? 'encoding') === 'encoding');
 	/* The run going's rungs (`progress`, never the result), and whether another can start. */
 	const laddered = $derived(selfTest?.progress?.levels.length ?? 0);
 	const rounds = $derived(selfTest?.rounds ?? 0);
 	const climbing = $derived.by(() => {
 		const levels = selfTest?.progress?.levels ?? [];
-		if (laddered >= rounds || (selfTest?.step ?? 'encoding') !== 'encoding') return false;
+		if (laddered >= rounds || !encoding) return false;
 		if (selfTest?.progress?.decode) return false;
 		return levels.every((one) => one.responsive);
 	});
@@ -391,52 +395,60 @@
 					label={COPY.measure.row}
 					help={COPY.measure.help}
 					disclosure={COPY.measure.about(selfTest.whole_seconds, selfTest.whole_timed)}
-					foot={selfTest.running || testing ? undefined : before}
+					foot={going ? undefined : before}
+					looseColumn
 				>
-					<span class="presses">
-						<Button
-							tone="secondary"
-							icon="play_arrow"
-							onclick={measure}
-							busy={selfTest.running || testing}
-							disabled={momentary(applying || selfTest.running || testing)}
-						>
-							{selfTest.finished || selfTest.measured ? COPY.measure.again : COPY.measure.run}
-						</Button>
-						{#if (selfTest.running || testing) && selfTest.job_id && !held()}
+					<!-- A pane held read only draws no press, as its other rows draw none. -->
+					{#if !held()}
+						<span class="presses">
 							<Button
 								tone="secondary"
-								busy={canceling}
-								disabled={canceling}
-								onclick={() => void cancel()}
+								icon="play_arrow"
+								onclick={measure}
+								busy={going}
+								disabled={momentary(applying || going)}
 							>
-								{COPY.measure.cancel}
+								{selfTest.finished || selfTest.measured ? COPY.measure.again : COPY.measure.run}
 							</Button>
-						{/if}
-					</span>
+							{#if going && selfTest.job_id}
+								<Button
+									tone="secondary"
+									busy={canceling}
+									disabled={canceling}
+									onclick={() => void cancel()}
+								>
+									{COPY.measure.cancel}
+								</Button>
+							{/if}
+						</span>
+					{/if}
 				</LabelledRow>
 
 				<Problem message={testProblem} />
-				{#if canceled !== null && !(selfTest.running || testing)}
+				{#if canceled !== null && !going}
 					<p class="verdict" data-testid="self-test-canceled">{COPY.measure.canceled(canceled)}</p>
 				{/if}
 
-				{#if selfTest.running || testing}
-					<!-- The bar is the run's fixed time; the rounds say where in it the run is. -->
+				{#if going}
+					<!-- The encoding stage's bar is its rounds; every later stage's is the time left. -->
 					<div data-testid="self-test-running">
 						<Empty scope="block" busy>{COPY.measure.busy}</Empty>
 					</div>
 					<div class="rounds">
-						{#if selfTest.rounds > 0}
+						{#if encoding && rounds > 0}
 							<ProgressBar value={laddered} max={rounds} label={COPY.measure.name} />
 							<p class="verdict" data-testid="self-test-rounds">
 								{climbing
 									? COPY.measure.round(laddered + 1, rounds)
-									: COPY.measure.roundsDone(laddered, rounds, selfTest.step ?? null)}
+									: COPY.measure.roundsDone(laddered, rounds, selfTest.step === 'encoding')}
+							</p>
+						{:else if selfTest.step && COPY.measure.stage(selfTest.step)}
+							<p class="verdict" data-testid="self-test-step">
+								{COPY.measure.stage(selfTest.step)}
 							</p>
 						{/if}
 						<PerformanceWait
-							bar={false}
+							bar={!encoding}
 							left={selfTest.seconds_left}
 							read={selfTest}
 							jobId={null}
@@ -445,13 +457,20 @@
 					</div>
 				{/if}
 
-				{#if selfTest.measurement?.failed}
+				{#if !going && selfTest.stands_from}
+					<p class="verdict" data-testid="self-test-stands">
+						{COPY.measure.stands(dayOf(selfTest.stands_from))}
+					</p>
+				{/if}
+
+				<!-- The last run's verdict, never under a run going: that run may change it. -->
+				{#if !going && selfTest.measurement?.failed}
 					<!-- A test that could not run is not a machine that is slow, and the two call for opposite
 					     things. Said plainly rather than shown as a result of zero. -->
 					<p class="verdict" data-testid="self-test-failed">
 						{COPY.measure.failed(selfTest.measurement.failed)}
 					</p>
-				{:else if selfTest.finished && selfTest.recommendations.length > 0}
+				{:else if !going && selfTest.finished && selfTest.recommendations.length > 0}
 					{@const changes = changing(selfTest.recommendations)}
 					{@const set = matching(selfTest.recommendations).filter(wasSet)}
 					{@const same = matching(selfTest.recommendations)}
@@ -488,19 +507,19 @@
 							{COPY.measure.matched(same.length, same[0].label)}
 						</p>
 					{/if}
-				{:else if selfTest.finished}
+				{:else if !going && selfTest.finished}
 					<p class="verdict">
 						{COPY.measure.notEnough}
 					</p>
 				{/if}
 
-				{#if selfTest.whole_to_come && !selfTest.running}
+				{#if selfTest.whole_to_come && !going}
 					<p class="verdict" data-testid="self-test-whole">
 						{COPY.measure.wholeToCome(selfTest.whole_due)}
 					</p>
 				{/if}
 
-				{#if selfTest.finished}
+				{#if selfTest.finished && !going}
 					<PerformanceMeasured {selfTest} same={matching(selfTest.recommendations)} />
 				{/if}
 

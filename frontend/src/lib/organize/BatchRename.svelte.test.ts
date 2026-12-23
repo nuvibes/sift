@@ -133,15 +133,24 @@ describe('the plan, before anything moves', () => {
 });
 
 describe('the words follow the count', () => {
-	/* One file is "Rename this file", never "Each file gets a name" and "New names". */
+	/* One file is named, never "Each file gets a name" and "New names". */
 	it('speaks of one file and one name when it renames one', async () => {
 		calls.preview.mockResolvedValue(answer({ rows: answer().rows.slice(0, 1), total: 1 }));
 		await render(['a1']);
 		const sheet = document.querySelector('.sheet') as HTMLElement;
-		expect(sheet.textContent).toContain('Rename this file');
-		expect(sheet.textContent).toContain('This file gets a new name built from the words below.');
+		expect(sheet.querySelector('.title')?.textContent).toBe('Rename "one.mp4"');
+		expect(sheet.textContent).toContain('"one.mp4" gets a new name built from the words below.');
 		expect(sheet.textContent).not.toContain('Each file');
 		expect(sheet.querySelector('label')?.textContent?.trim()).toBe('New name');
+	});
+
+	it('says one file until its name is read, and never "this file"', async () => {
+		calls.preview.mockReturnValue(new Promise(() => {}));
+		await render(['a1']);
+		const sheet = document.querySelector('.sheet') as HTMLElement;
+		expect(sheet.querySelector('.title')?.textContent).toBe('Rename 1 file');
+		expect(sheet.textContent).toContain('The file gets a new name built from the words below.');
+		expect(sheet.textContent).not.toMatch(/this file/i);
 	});
 
 	/* One file starting from "{name} {n}" would be offered "clip 1.mp4" for a rename. */
@@ -264,7 +273,7 @@ describe('which copy', () => {
 		calls.copies.mockRejectedValue(new Error('gone'));
 		await render(['a1']);
 		expect(words(document.querySelector('.sheet'))).toContain(
-			"Sift couldn't read which folders this file is in."
+			"Sift couldn't read which folders the file is in."
 		);
 		expect(calls.preview).not.toHaveBeenCalled();
 	});

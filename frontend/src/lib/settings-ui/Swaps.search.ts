@@ -30,6 +30,7 @@ export const COPY = {
 	tunnels: {
 		heading: 'Tunnels',
 		help: 'Choose the tunnel your side of a swap goes through when you join one.',
+		about: 'the tunnels a swap goes through',
 		more: 'A swap always goes through one of your tunnels, so the other person never sees your own IP address.',
 		hosting:
 			'To start a swap, you need a tunnel created on a P2P VPN server with port forwarding on. See which of your tunnels can start a swap in',
@@ -68,6 +69,7 @@ export const COPY = {
 	partners: {
 		heading: "Devices you've swapped with",
 		help: "Name a device you've swapped with, forget the device, or swap with it again.",
+		helpAbout: "devices you've swapped with",
 		helpMore:
 			'Name a device to recognize it next time. Swap again starts a swap that only that device can join, set up like your last swap with it. You still send a new token and compare the code.',
 		none: "You haven't swapped with another device yet.",

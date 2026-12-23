@@ -18,7 +18,7 @@ from sift.slices.performance.choosing import Choice, Figure
 from sift.slices.performance.clip import Decode
 from sift.slices.performance.selftest import Measurement, StorageCurve, StorageLevel
 from sift.slices.performance.selftest_figures import CANT_TELL, how_sure
-from sift.slices.performance.tests.test_selftest import Shaped, _zip_of, measured_by
+from sift.slices.performance.tests.test_selftest import Shaped, _zip_of, a_level, measured_by
 
 SHARE = "\\\\nas\\photos\\"
 
@@ -148,7 +148,10 @@ async def test_a_carried_on_run_keeps_its_encodes_and_decoder(
         raise AssertionError("the decoder was measured already")
 
     decode = Decode(frames_per_second=300.0, seek_seconds=0.05)
-    done = Measurement(cores=64, chosen=2, why=choosing.BUSY, sure=False, decode=decode)
+    levels = (a_level(1, 1.0), a_level(2, 1.0))
+    done = Measurement(
+        cores=64, levels=levels, chosen=2, why=choosing.BUSY, sure=False, decode=decode
+    )
     shaped = Shaped(lambda width: float(width))
     measured = await measured_by(
         shaped, tmp_path, settings, monkeypatch, done=done, measure_decoder=never

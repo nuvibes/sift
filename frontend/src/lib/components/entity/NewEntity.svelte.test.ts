@@ -111,6 +111,27 @@ it('says the name is taken when the create answers 409, and keeps the form', asy
 	expect(host.querySelector('form')).not.toBeNull();
 });
 
+it("says the server's own sentence, and its own only where the server sent none", async () => {
+	const pace = 'Too many requests. Try again in a moment.';
+	const oncreate = vi
+		.fn()
+		.mockRejectedValueOnce(new ApiError(429, pace, pace, undefined, false, true))
+		.mockRejectedValueOnce(new ApiError(409, 'Full.', 'Full.', undefined, false, true))
+		.mockRejectedValueOnce(new Error('dropped'));
+	draw({ noun: 'Collection', oncreate });
+	const box = host.querySelector('input:not([type="file"])') as HTMLInputElement;
+	box.value = 'Best of';
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	for (const said of [pace, 'Full.', "The Collection couldn't be saved."]) {
+		(host.querySelector('form') as HTMLFormElement).requestSubmit();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host.textContent).toContain(said);
+		});
+	}
+});
+
 it('goes back to the wall when Cancel is pressed', () => {
 	const oncancel = vi.fn();
 	draw({ noun: 'Collection', oncancel });

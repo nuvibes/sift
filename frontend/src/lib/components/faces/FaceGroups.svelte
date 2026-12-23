@@ -43,6 +43,7 @@
 		VerbMore
 	} from '$lib/components/common';
 	import { pileVerbs } from '$lib/components/faces/verbs';
+	import { deleteGroupsAsks, discardGroupsAsks } from '$lib/components/faces/group-questions';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { barShape, type PickChoice, type PickPage } from '$lib/components/common/verbs';
 	import { people } from '$lib/people/people.svelte';
@@ -55,6 +56,7 @@
 		ignoreGroup,
 		faceGroups,
 		nameFaces,
+		pileTrackIds,
 		PILES_PER_PAGE,
 		referenceStrengths,
 		removeFaces,
@@ -107,17 +109,14 @@
 	const paging = new CardPaging(PILES_PER_PAGE, 'faces.groups');
 	let total = $state(0);
 	let busy = $state(false);
-	let confirmingAway = $state<FaceGroup | null>(null);
-	let confirmOpen = $state(false);
 	/*
-	 * Removing a group has its own dialog: a reversible sentence must not confirm a permanent act.
+	 * The groups the open question is about, whichever menu or bar it was pressed on. Deleting has
+	 * its own dialog: a reversible sentence must not confirm a permanent act.
 	 */
-	let confirmingRemoval = $state<FaceGroup | null>(null);
+	let asking = $state<FaceGroup[]>([]);
+	let confirmOpen = $state(false);
 	let removeOpen = $state(false);
-	let removeManyOpen = $state(false);
 	let aimed = $state<string | null>(null);
-	/* The ids the chosen verb was handed: a right-click aims without picking. */
-	let acting = $state<string[]>([]);
 	/* Read once for the screen, not per keystroke. */
 	let strengths = $state<ReferenceStrengths | null>(null);
 
@@ -300,26 +299,28 @@
 	/*
 	 * Both answers always built, one dimmed, so the bar keeps its shape; naming points at the card.
 	 */
+	const menuIds = $derived(aimed ? [aimed] : picked);
+	const one = $derived(menuIds.length === 1);
 	const verbs = $derived(
 		pileVerbs({
 			nameElsewhere: 'Name a group from its card',
-			setAside: (ids) => void actOn(ids),
-			restore: (ids) => void actOn(ids),
-			remove: (ids) => ((acting = ids), (removeManyOpen = true))
+			setAside: askToDiscard,
+			restore: (ids) => void restoreAll(ids),
+			remove: askToRemove
 		}).map((verb) => {
 			if (verb.id === 'set-aside') {
 				return {
 					...verb,
 					label: 'Discard',
 					disabled: busy || status !== 'open',
-					why: 'These groups are already discarded'
+					why: one ? 'This group is already discarded' : 'These groups are already discarded'
 				};
 			}
 			if (verb.id === 'restore') {
 				return {
 					...verb,
 					disabled: busy || status !== 'ignored',
-					why: "These groups aren't discarded"
+					why: one ? "This group isn't discarded" : "These groups aren't discarded"
 				};
 			}
 			return { ...verb, disabled: verb.disabled || busy };
@@ -331,8 +332,6 @@
 	function aimAt(groupId: string) {
 		aimed = selection.has(groupId) ? null : groupId;
 	}
-
-	const menuIds = $derived(aimed ? [aimed] : picked);
 
 	/* A page turn or a new tab lets go of the selection. */
 	$effect(() => {
@@ -356,20 +355,16 @@
 		if (gesture.escaped(event)) event.stopPropagation();
 	}
 
-	async function actOn(ids: string[]) {
+	async function restoreAll(ids: string[]) {
 		if (ids.length === 0 || busy) return;
-		acting = ids;
 		busy = true;
-		const putting = status === 'open';
 		try {
-			for (const id of ids) {
-				await (putting ? ignoreGroup(id) : restoreGroup(id));
-			}
+			for (const id of ids) await restoreGroup(id);
 			selection.clear();
 			await load();
 		} catch {
 			toasts.show(
-				putting ? "Those groups couldn't be discarded" : "Those groups couldn't be restored",
+				ids.length === 1 ? "That group couldn't be restored" : "Those groups couldn't be restored",
 				{ tone: 'error' }
 			);
 		} finally {
@@ -377,15 +372,33 @@
 		}
 	}
 
-	async function setAside(group: FaceGroup) {
+	async function discard(chosen: FaceGroup[]) {
+		if (chosen.length === 0 || busy) return;
+		busy = true;
+		const decisions: string[] = [];
 		try {
-			const aside = await ignoreGroup(group.id);
-			// Undoable; permanent means no scan raises it again.
-			decided('That group is discarded', aside.decision_id, { after: load });
-			await load();
+			for (const group of chosen) decisions.push((await ignoreGroup(group.id)).decision_id);
+			selection.clear();
 		} catch {
-			toasts.show("That group couldn't be discarded", { tone: 'error' });
+			toasts.show(
+				chosen.length === 1
+					? "That group couldn't be discarded"
+					: "Those groups couldn't all be discarded",
+				{ tone: 'error' }
+			);
 		}
+		// Undoable, those that went before a refusal included; permanent means no scan raises them.
+		if (decisions.length > 0) {
+			decided(
+				decisions.length === 1
+					? 'That group is discarded'
+					: `Those ${counted(decisions.length)} groups are discarded`,
+				decisions,
+				{ after: load }
+			);
+			await load();
+		}
+		busy = false;
 	}
 
 	async function bringBack(group: FaceGroup) {
@@ -397,45 +410,58 @@
 		}
 	}
 
-	function askToDiscard(group: FaceGroup) {
-		confirmingAway = group;
+	const handedOver = (ids: string[]) => groups.filter((group) => ids.includes(group.id));
+
+	function askToDiscard(ids: string[]) {
+		asking = handedOver(ids);
 		confirmOpen = true;
 	}
 
-	function askToRemove(group: FaceGroup) {
-		confirmingRemoval = group;
+	function askToRemove(ids: string[]) {
+		asking = handedOver(ids);
 		removeOpen = true;
 	}
 
-	/** Forget every face in every picked group; the files are untouched. */
-	async function removePicked() {
+	/* Who the one group asked about looks like; nobody for several. */
+	const looksLike = $derived(asking.length === 1 ? offers.get(asking[0].id)?.name : undefined);
+	const discarding = $derived(discardGroupsAsks(asking.length, looksLike));
+	const deleting = $derived(
+		deleteGroupsAsks(
+			asking.length,
+			asking.reduce((sum, group) => sum + group.size, 0),
+			looksLike
+		)
+	);
+
+	/** The most faces one request may name (the server's `MAX_FACES_PER_DECISION`). */
+	const FACES_A_REQUEST = 500;
+
+	/** Forget every face in these groups, the ones past each card's few included; no file is touched. */
+	async function removeAll(chosen: FaceGroup[]) {
+		if (chosen.length === 0 || busy) return;
 		busy = true;
 		try {
-			// What the verb was handed (`acting`).
-			const tracks = groups
-				.filter((group) => acting.includes(group.id))
-				.flatMap((group) => group.faces.map((face) => face.track_id));
-			const done = await removeFaces(tracks);
+			const tracks: string[] = [];
+			for (const group of chosen) {
+				tracks.push(
+					...(group.size > group.faces.length
+						? await pileTrackIds(group.id)
+						: group.faces.map((face) => face.track_id))
+				);
+			}
+			for (let at = 0; at < tracks.length; at += FACES_A_REQUEST) {
+				announceSkipped(await removeFaces(tracks.slice(at, at + FACES_A_REQUEST)), 'face');
+			}
 			// No Undo: the server records no decision for a removal.
-			decided('Those faces are deleted', null, { after: load });
-			announceSkipped(done, 'face');
+			decided(tracks.length === 1 ? 'That face is deleted' : 'Those faces are deleted', null, {
+				after: load
+			});
 			selection.clear();
 			await load();
 		} catch {
 			toasts.show("Those faces couldn't be deleted", { tone: 'error' });
 		} finally {
 			busy = false;
-		}
-	}
-
-	async function removeGroup(group: FaceGroup) {
-		try {
-			const done = await removeFaces(group.faces.map((face) => face.track_id));
-			decided('Those faces are deleted', null, { after: load });
-			announceSkipped(done, 'face');
-			await load();
-		} catch {
-			toasts.show("Those faces couldn't be deleted", { tone: 'error' });
 		}
 	}
 
@@ -453,8 +479,8 @@
 	/* The declared pile verbs behind the chevron, each asking its own confirmation. */
 	function rarer(group: FaceGroup): Answer[] {
 		return pileVerbs({
-			setAside: () => askToDiscard(group),
-			remove: () => askToRemove(group)
+			setAside: askToDiscard,
+			remove: askToRemove
 		}).map((verb) => ({
 			label: verb.label,
 			icon: verb.icon,
@@ -616,37 +642,16 @@
 
 <ConfirmDialog
 	bind:open={confirmOpen}
-	title="Discard this group?"
-	consequence={'The group moves to Discarded, so Sift stops asking who it is. You can restore the ' +
-		'group there, and no file is changed.'}
+	{...discarding}
 	confirmLabel="Discard"
-	onconfirm={() => {
-		const group = confirmingAway;
-		confirmingAway = null;
-		if (group) void setAside(group);
-	}}
-/>
-
-<ConfirmDialog
-	bind:open={removeManyOpen}
-	title="Delete the faces in these groups?"
-	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
-		"file. This can't be undone, and no file is deleted."}
-	confirmLabel="Delete"
-	onconfirm={() => void removePicked()}
+	onconfirm={() => void discard(asking)}
 />
 
 <ConfirmDialog
 	bind:open={removeOpen}
-	title="Delete these faces?"
-	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
-		"file. This can't be undone, and no file is deleted."}
+	{...deleting}
 	confirmLabel="Delete"
-	onconfirm={() => {
-		const group = confirmingRemoval;
-		confirmingRemoval = null;
-		if (group) void removeGroup(group);
-	}}
+	onconfirm={() => void removeAll(asking)}
 />
 
 <style>

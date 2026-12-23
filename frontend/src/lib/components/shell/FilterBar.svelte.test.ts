@@ -437,6 +437,20 @@ describe('the panel the row drops open', () => {
 		expect(before[0]).not.toContain('folded');
 		expect(row()).toEqual(before);
 	});
+
+	it('says why it is empty while it is held open for the first pick, and only then', async () => {
+		const said = () => host?.querySelector('.filters .unfiltered')?.textContent?.trim();
+		draw();
+		expect(said(), 'the folded row says something').toBeUndefined();
+		await openPanel();
+		expect(said()).toBe('No filters yet. The filters you choose show here.');
+		unmount(drawn!);
+		host?.remove();
+
+		draw('?tags=runway');
+		await openPanel();
+		expect(said(), 'beside a chip, it is no longer true').toBeUndefined();
+	});
 });
 
 /*

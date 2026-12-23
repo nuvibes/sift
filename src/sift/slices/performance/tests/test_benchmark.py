@@ -360,6 +360,7 @@ class Measures:
         self.notes: list[str] = []
         self.lengths: dict[str, float] = {}
         self.unsure: frozenset[str] = frozenset()
+        self.stood: int | None = None
         self.to_come = False
         self.left: dict[str, int] = {}
         self.parts: list[bool] = []
@@ -566,6 +567,26 @@ async def test_a_pressed_run_writes_no_setting(temp_db: Database, job_queue: Job
     assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0
     [job] = (await job_queue.list(job_type=BENCHMARK)).jobs
     assert job.note == benchmark.SUGGESTED
+
+
+@pytest.mark.parametrize(
+    ("payload", "said"), [({PRESSED: True}, benchmark.STOOD), (None, benchmark.UNSURE)]
+)
+async def test_a_run_whose_earlier_result_stands_says_so_and_sets_nothing(
+    temp_db: Database, job_queue: JobQueue, payload: dict[str, Any] | None, said: str
+) -> None:
+    """The result on screen then is the earlier one: its advice is not this run's to apply."""
+    runner = Measures(a_measurement())
+    runner.stood = 1234
+    _first, hub, told, go = await a_run(
+        temp_db, job_queue, a_measurement(), runner, payload=payload
+    )
+
+    await go()
+
+    assert (await _note(job_queue)) == said
+    assert told == [] and await _receipts(temp_db) == []
+    assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0
 
 
 async def test_a_pressed_run_that_could_not_measure_fails_with_why(

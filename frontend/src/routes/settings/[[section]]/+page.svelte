@@ -41,6 +41,8 @@
 	});
 </script>
 
+<svelte:head><title>Settings</title></svelte:head>
+
 <!-- A section that does not exist is the one thing drawn here. -->
 {#if !known}
 	<Empty scope="page" icon="settings">That address isn't a settings page.</Empty>

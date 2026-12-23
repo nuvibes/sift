@@ -10,7 +10,8 @@
 	import { Button, Tooltip } from '$lib/components/common';
 	import { hrefOfPiece } from '$lib/components/common/history';
 	import { exactly, sayAgo } from '$lib/shell/when';
-	import type { Message } from './inbox.svelte';
+	import { requestHref } from '$lib/swap/swaps-page';
+	import { requestOf, type Message } from './inbox.svelte';
 	import { MESSAGES, iconOfKind } from './messages-words';
 
 	interface Props {
@@ -24,10 +25,14 @@
 
 	let { message, now, onpress, onremove, onanswer }: Props = $props();
 
-	/* The first thing the sentence names that has a page: where the row goes. */
+	/* The request a message is about, else the first thing the sentence names that has a page. */
+	const request = $derived(requestOf(message));
 	const href = $derived(
-		message.pieces.map((piece) => hrefOfPiece(piece)).find((one): one is string => one !== null) ??
-			null
+		request
+			? requestHref(request)
+			: (message.pieces
+					.map((piece) => hrefOfPiece(piece))
+					.find((one): one is string => one !== null) ?? null)
 	);
 	const pieces = $derived(
 		message.pieces.length > 0 ? message.pieces : [{ text: message.what, kind: null, href: null }]
@@ -64,12 +69,16 @@
 		<!-- A kind with nothing to open: read by Mark all as read, or removed. -->
 		<div class="open">{@render body()}</div>
 	{/if}
+	{#if message.actions.length > 0}
+		<span class="answers">
+			{#each message.actions as action (action.id)}
+				<Button tone="secondary" onclick={() => onanswer(message, action.id)}>
+					{action.label}
+				</Button>
+			{/each}
+		</span>
+	{/if}
 	<span class="after">
-		{#each message.actions as action (action.id)}
-			<Button tone="secondary" onclick={() => onanswer(message, action.id)}>
-				{action.label}
-			</Button>
-		{/each}
 		<Tooltip label={MESSAGES.remove}>
 			<Button
 				tone="ghost"
@@ -82,10 +91,12 @@
 </li>
 
 <style>
+	/* The sentence has the row's width; its answers stand under it. */
 	.message {
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		gap: var(--space-1);
+		column-gap: var(--space-1);
 		border-radius: var(--radius-md);
 		transition: background-color var(--dur-instant) var(--ease);
 	}
@@ -97,7 +108,7 @@
 
 	/* The row's way in: everything but its answers, a target as tall as a finger needs. */
 	.open {
-		flex: 1;
+		grid-area: 1 / 1;
 		min-inline-size: 0;
 		display: flex;
 		align-items: flex-start;
@@ -166,10 +177,17 @@
 	}
 
 	.after {
-		flex: none;
-		display: flex;
-		align-items: center;
-		gap: var(--space-1);
+		grid-area: 1 / 2;
 		padding-inline-end: var(--space-1);
+	}
+
+	/* From the sentence's own edge: past the row's padding, the glyph and the gap after it. */
+	.answers {
+		grid-area: 2 / 1 / auto / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding: 0 var(--space-2) var(--space-2)
+			calc(var(--space-2) + var(--control-height) + var(--space-3));
 	}
 </style>

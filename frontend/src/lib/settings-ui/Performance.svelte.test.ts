@@ -5,7 +5,8 @@ import type { ServerHealth } from '$lib/shell/health';
 import type { Recommendation, SelfTest } from '$lib/shell/selftest';
 import Performance from './Performance.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
-import { COPY } from './Performance.search';
+import { COPY, RUN_SECONDS } from './Performance.search';
+import { dayOf } from '$lib/shell/when';
 import { drilldown } from './drilldown.svelte';
 import { readFileSync } from 'node:fs';
 import { api } from '$lib/api/client';
@@ -31,6 +32,13 @@ vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 
 vi.mock('$lib/shell/health', () => ({
 	fetchHealth: () => fetchHealth()
+}));
+
+/* The pane held read only, as Settings holds it at a phone's width. */
+const phone = vi.hoisted(() => ({ held: false }));
+vi.mock('./read-only', async (importOriginal) => ({
+	...(await importOriginal<typeof import('./read-only')>()),
+	paneHeld: () => () => phone.held
 }));
 
 /* The machine probe, which is its own admin-only route rather than part of the settings. */
@@ -581,7 +589,8 @@ const MEASURED: SelfTest = {
 			reason: 'Measured directly.',
 			changes_anything: true
 		}
-	]
+	],
+	stands_from: null
 };
 
 describe('testing this machine', () => {
@@ -622,6 +631,7 @@ describe('testing this machine', () => {
 
 	it('offers the test on a machine that has never run one', async () => {
 		await withTest({
+			stands_from: null,
 			running: false,
 			rounds: 5,
 			step: null,
@@ -652,6 +662,7 @@ describe('testing this machine', () => {
 	 * saying it the moment there are rates on file. */
 	it('says what is waiting on the test while this machine has never been measured', async () => {
 		await withTest({
+			stands_from: null,
 			running: false,
 			rounds: 5,
 			step: null,
@@ -680,6 +691,7 @@ describe('testing this machine', () => {
 
 	it('and says nothing of the kind once this machine has rates on file', async () => {
 		await withTest({
+			stands_from: null,
 			running: false,
 			rounds: 5,
 			step: null,
@@ -707,6 +719,7 @@ describe('testing this machine', () => {
 	it('picks up a run that was already going before the screen was opened', async () => {
 		// The run belongs to the server, not to this tab.
 		await withTest({
+			stands_from: null,
 			running: true,
 			rounds: 5,
 			step: null,
@@ -735,6 +748,7 @@ describe('testing this machine', () => {
 	/* A RUN IN FLIGHT HAS TO LOOK LIKE ONE, for all of its two to four minutes. */
 	it('and says how far through it is, from what the server has already measured', async () => {
 		await withTest({
+			stands_from: null,
 			running: true,
 			rounds: 5,
 			step: null,
@@ -780,6 +794,7 @@ describe('testing this machine', () => {
 	   honest: round one, of up to five. */
 	it('and reads as the first round before anything has been measured', async () => {
 		await withTest({
+			stands_from: null,
 			running: true,
 			rounds: 5,
 			step: null,
@@ -817,6 +832,7 @@ describe('testing this machine', () => {
 
 	it('never counts a round past the last rung of the ladder', async () => {
 		await withTest({
+			stands_from: null,
 			running: true,
 			rounds: 5,
 			step: null,
@@ -858,6 +874,7 @@ describe('testing this machine', () => {
 	   rungs are left unrun and none of them is about to start either. */
 	it('does not name a round that the ladder broke out before reaching', async () => {
 		await withTest({
+			stands_from: null,
 			running: true,
 			rounds: 5,
 			step: null,
@@ -890,8 +907,8 @@ describe('testing this machine', () => {
 		expect(said).toContain('Encoding rounds done: 3 of up to 5');
 	});
 
-	/* Past the rounds the run names the step it is on; the time left is the server's seconds to the
-	   run's fixed end, on a clock, with Cancel beside the bar and the line on what helps. */
+	/* The rounds' bar and count are the encoding stage's own: past it the run names the stage it is
+	   on, over a bar of the time left. The time left is the server's seconds to the run's fixed end. */
 	it('names the step past the rounds, counts the time left to the end and offers Cancel', async () => {
 		const progress = {
 			cores: 24,
@@ -910,10 +927,14 @@ describe('testing this machine', () => {
 			job_id: 'job-7'
 		} as Said);
 
-		const said = () => panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent;
+		const at = (testid: string) =>
+			panel()?.querySelector(`[data-testid="${testid}"]`)?.textContent?.trim();
 		const left = () => panel()?.querySelector('[data-testid="benchmark-left"]')?.textContent;
-		expect(said()).toContain(
-			'Encoding rounds done: 6 of up to 6. Now timing each installed model.'
+		expect(at('self-test-step')).toBe('Timing each installed model\u2026');
+		expect(at('self-test-rounds'), 'the ended stage still counts its rounds').toBeUndefined();
+		expect(panel()?.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
+		expect(panel()?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe(
+			String(RUN_SECONDS)
 		);
 		expect(left()?.trim()).toBe('2 minutes left.');
 		expect(panel()?.textContent).not.toContain(COPY.measure.quiet);
@@ -928,12 +949,84 @@ describe('testing this machine', () => {
 			seconds_left: 0,
 			progress: { ...progress, levels: [rung(1), rung(2), rung(4), rung(8), rung(16, false)] }
 		});
-		expect(said()).toContain(
-			'Encoding rounds done: 5 of up to 6. Now one more round, between the two quickest.'
+		expect(at('self-test-rounds')).toBe(
+			'Encoding rounds done: 5 of up to 6. One more round tries a number between the two quickest.'
 		);
+		expect(at('self-test-step')).toBeUndefined();
 		expect(left()?.trim()).toBe('Under a minute left.');
 		const after = [...(panel()?.querySelectorAll('button') ?? [])];
 		expect(after.some((one) => one.textContent?.trim() === 'Cancel')).toBe(false);
+	});
+
+	it.each(['decoder', 'storage', 'previews', 'tuning', 'models', 'together'])(
+		'says what the %s stage does, in the one form every stage has',
+		async (step) => {
+			await withTest({ ...MEASURED, running: true, step } as Said);
+			const said = panel()?.querySelector('[data-testid="self-test-step"]')?.textContent?.trim();
+			expect(said).toMatch(/^[A-Z][a-z]+ing .+\u2026$/);
+			expect(said).not.toContain('Now');
+		}
+	);
+
+	it('shows no verdict of the last run while a run goes, and shows it again after', async () => {
+		const over = {
+			...MEASURED,
+			notes: ['Noted.', 'Busy.'],
+			warnings: ['Busy.'],
+			whole_to_come: true
+		};
+		const verdicts = () =>
+			['self-test-suggested', 'self-test-disturbed', 'self-test-found', 'self-test-whole'].filter(
+				(one) => panel()?.querySelector(`[data-testid="${one}"]`)
+			);
+		await withTest({ ...over, running: true });
+		expect(verdicts()).toEqual([]);
+		expect(panel()?.textContent).not.toContain(COPY.measure.apply(1));
+		await withTest({
+			...over,
+			measurement: { ...MEASURED.measurement!, failed: 'x' },
+			running: true
+		});
+		expect(panel()?.querySelector('[data-testid="self-test-failed"]')).toBeNull();
+		await withTest({ ...over, recommendations: [], running: true });
+		expect(panel()?.textContent).not.toContain(COPY.measure.notEnough);
+
+		await withTest(over);
+		expect(verdicts()).toHaveLength(4);
+	});
+
+	it('says the earlier result stands, and its date, where the last run could not replace it', async () => {
+		const stands = () => panel()?.querySelector('[data-testid="self-test-stands"]')?.textContent;
+		await withTest({ ...MEASURED, stands_from: null } as Said);
+		expect(stands()).toBeUndefined();
+
+		await withTest({ ...MEASURED, stands_from: 1_790_000_000 } as Said);
+		expect(stands()).toBe(
+			`The last benchmark didn't get enough usable readings, so Sift kept the result from ${dayOf(1_790_000_000)}. For a new result, close other programs and run the benchmark again.`
+		);
+		expect(panel()?.querySelector('[data-testid="self-test-suggested"]')).not.toBeNull();
+		await withTest({ ...MEASURED, stands_from: 1_790_000_000, running: true } as Said);
+		expect(stands()).toBeUndefined();
+	});
+
+	/* A phone's width reads this pane and changes nothing, so it starts nothing and stops nothing. */
+	it.each([true, false])('draws neither Run nor Cancel on a phone (running: %s)', async (going) => {
+		phone.held = true;
+		try {
+			await withTest({ ...MEASURED, running: going, job_id: going ? 'job-9' : null } as Said);
+			expect(
+				panel()?.querySelectorAll('[id="performance.benchmark"] .control button')
+			).toHaveLength(0);
+		} finally {
+			phone.held = false;
+		}
+	});
+
+	it('gives Run and Cancel a column as wide as the two, so they stand on one row', async () => {
+		await withTest({ ...MEASURED, running: true, job_id: 'job-9' } as Said);
+		const row = panel()?.querySelector('[id="performance.benchmark"]');
+		expect(row?.querySelectorAll('.presses button')).toHaveLength(2);
+		expect(row?.classList.contains('loose')).toBe(true);
 	});
 
 	it('says how long a whole run takes here, and folds what helps until a run is going', async () => {
@@ -990,8 +1083,8 @@ describe('testing this machine', () => {
 	});
 
 	/* Right after a press the run is queued or pausing work: no rung of it is measured yet, and
-	   the last result stays on screen under the same press, never its rungs read as this run's. */
-	it('starts a pressed run at round one and keeps the last result under it', async () => {
+	   the last result's rungs are never read as this run's. */
+	it('starts a pressed run at round one, whatever the last run reached', async () => {
 		await withTest({ ...MEASURED, running: true });
 
 		const said = panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent ?? '';
@@ -1000,7 +1093,6 @@ describe('testing this machine', () => {
 			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
 		);
 		expect(bar?.getAttribute('aria-valuenow')).toBe('0');
-		expect(panel()?.textContent).toContain('How many previews are generated at the same time');
 		expect(panel()?.textContent).toContain(COPY.measure.again);
 	});
 
@@ -1200,6 +1292,7 @@ describe('testing this machine', () => {
 	it('says a test that could not run is not a slow machine', async () => {
 		// The two call for opposite things, and a result of zero would be read as the second.
 		await withTest({
+			stands_from: null,
 			running: false,
 			rounds: 5,
 			step: null,
@@ -1466,12 +1559,18 @@ describe('testing this machine', () => {
 		const notes = [...(panel()?.querySelectorAll('[data-testid="self-test-note"]') ?? [])];
 		const folded = (one: Element) => one.closest('details') !== null;
 		expect(notes.filter((one) => !folded(one))).toEqual([]);
-		expect(notes.filter(folded).map((one) => one.textContent)).toEqual([busy, quiet]);
+		expect(notes.filter(folded).map((one) => one.textContent)).toEqual([quiet]);
 		const line = panel()?.querySelector('[data-testid="self-test-disturbed"]');
 		expect(line?.closest('details')).toBeNull();
 		expect(line?.textContent).toBe(
-			'A reading was taken while other programs were busy, so that reading may be off.'
+			'Faces at 4 at the same time was measured while other programs were busy. That reading may be off.'
 		);
+
+		await withTest({ ...MEASURED, notes: [busy, `${busy} `], warnings: [busy, `${busy} `] });
+		expect(panel()?.querySelector('[data-testid="self-test-disturbed"]')?.textContent).toBe(
+			'2 readings may be off because other programs were busy. To see which, open What the benchmark measured.'
+		);
+		expect(panel()?.querySelectorAll('details [data-testid="self-test-note"]')).toHaveLength(2);
 	});
 
 	it.each([

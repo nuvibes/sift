@@ -176,6 +176,8 @@
 	}
 </script>
 
+<svelte:head><title>Loops</title></svelte:head>
+
 <AssetGrid
 	source={LOOP_SOURCE}
 	hideVerbs={NOT_HERE}

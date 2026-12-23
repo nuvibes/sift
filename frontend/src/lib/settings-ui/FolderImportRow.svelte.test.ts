@@ -186,6 +186,31 @@ it('lists the files under each count of the report, a first five and five more a
 	expect(reasons[0].querySelectorAll('li')).toHaveLength(2);
 });
 
+it('opens a count of folders as it opens a count of files, and calls neither the other', async () => {
+	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
+	const host = draw();
+	await chooseInTheApp(host);
+	const words = 'folders with no usable photos';
+	const files = Array.from({ length: 6 }, (_, at) => `Folder ${at}`);
+	const reads = calls.get.getMockImplementation();
+	calls.get.mockImplementation(async (path: string, ...rest: unknown[]) =>
+		path.endsWith('/left-out')
+			? { left_out: [{ reason: 'none_usable', words, files }] }
+			: reads?.(path, ...rest)
+	);
+
+	rows = [row('done', { progress: 1, note: `No new faces were kept. 6 ${words}.` })];
+	await vi.advanceTimersByTimeAsync(2100);
+	await settle();
+
+	const fold = host.querySelector('[id="faces.folder-import"] .files')!;
+	expect(fold.querySelector('.summary')?.textContent).toBe(`6 ${words}`);
+	expect(fold.querySelectorAll('li')).toHaveLength(5);
+	expect(fold.querySelector('.show-more')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+		'Show 1 more 5 of 6'
+	);
+});
+
 it('draws no fold when the files cannot be read', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();

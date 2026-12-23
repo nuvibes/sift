@@ -15,12 +15,14 @@ const faceGroups = vi.fn();
 const ignoreGroup = vi.fn();
 const restoreGroup = vi.fn();
 const removeFaces = vi.fn();
+const pileTrackIds = vi.fn();
 const decided = vi.fn();
 const shown = vi.fn();
+const offers = new Map<string, { entry_id: string; name: string }>();
 
 vi.mock('$lib/people/fingerprint-offers', async (importActual) => ({
 	...(await importActual<typeof import('$lib/people/fingerprint-offers')>()),
-	fingerprintOffers: async () => new Map(),
+	fingerprintOffers: async () => offers,
 	makePersonFromFingerprints: async () => 'person-made'
 }));
 vi.mock('$app/navigation', () => ({
@@ -39,6 +41,7 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	ignoreGroup: (...a: unknown[]) => ignoreGroup(...a),
 	restoreGroup: (...a: unknown[]) => restoreGroup(...a),
 	removeFaces: (...a: unknown[]) => removeFaces(...a),
+	pileTrackIds: (...a: unknown[]) => pileTrackIds(...a),
 	confirmFace: vi.fn(),
 	referenceStrengths: async () => ({ people: {}, target: 20, floor: 5 }),
 	regroupFaces: vi.fn(),
@@ -113,6 +116,22 @@ async function fromCardMenu(row: string) {
 	await settle();
 }
 
+/** A verb of the menu a right-click on the group's card opens, picking the other groups first. */
+async function rightClicked(row: string, at = 0) {
+	const card = host.querySelectorAll('a.faces')[at];
+	card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+	await settle();
+	await vi.waitFor(() =>
+		expect([...document.querySelectorAll('[role="menuitem"]')].map(words)).toContain(row)
+	);
+	[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+		.find((one) => words(one) === row)
+		?.click();
+	await settle();
+}
+
+const asks = () => document.querySelector('[role="alertdialog"] .title')?.textContent;
+
 async function confirm(label: string) {
 	[
 		...document.querySelectorAll<HTMLButtonElement>(
@@ -126,6 +145,7 @@ async function confirm(label: string) {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	offers.clear();
 	faceGroups.mockResolvedValue({ groups: [group('pile-1')], total: 1 });
 	ignoreGroup.mockResolvedValue({ decision_id: 'd1' });
 	restoreGroup.mockResolvedValue(undefined);
@@ -154,7 +174,7 @@ describe("a group's own card", () => {
 		await confirm('Discard');
 
 		expect(ignoreGroup).toHaveBeenCalledWith('pile-1');
-		expect(decided).toHaveBeenCalledWith('That group is discarded', 'd1', expect.anything());
+		expect(decided).toHaveBeenCalledWith('That group is discarded', ['d1'], expect.anything());
 		expect(faceGroups.mock.calls.length).toBeGreaterThan(reads);
 	});
 
@@ -172,7 +192,7 @@ describe("a group's own card", () => {
 		await render();
 
 		await fromCardMenu('Delete');
-		expect(document.body.textContent).toContain('Delete these faces?');
+		expect(asks()?.trim()).toBe('Delete the 2 faces in this group?');
 		await confirm('Delete');
 
 		expect(removeFaces).toHaveBeenCalledWith(['pile-1-a', 'pile-1-b']);
@@ -187,6 +207,67 @@ describe("a group's own card", () => {
 		await confirm('Delete');
 
 		expect(shown).toHaveBeenCalledWith("Those faces couldn't be deleted");
+	});
+});
+
+describe("a group's right-click menu", () => {
+	it('asks before it discards, with the same undo the card gives', async () => {
+		await render();
+
+		await rightClicked('Discard');
+		expect(asks()?.trim()).toBe('Discard this group?');
+		expect(ignoreGroup, 'discarded before anybody answered').not.toHaveBeenCalled();
+		await confirm('Discard');
+
+		expect(ignoreGroup.mock.calls).toEqual([['pile-1']]);
+		expect(decided).toHaveBeenCalledWith('That group is discarded', ['d1'], expect.anything());
+	});
+
+	it('asks about the one group it was opened on, by name where a fingerprints file has one', async () => {
+		offers.set('pile-1', { entry_id: 'e1', name: 'Ada Lumen' });
+		await render();
+
+		await rightClicked('Delete');
+		expect(asks()?.trim()).toBe('Delete the 2 faces in the group that looks like Ada Lumen?');
+	});
+
+	it('discards every group picked behind one question, and one press undoes them all', async () => {
+		faceGroups.mockResolvedValue({ groups: [group('pile-1'), group('pile-2')], total: 2 });
+		ignoreGroup.mockImplementation(async (id: string) => ({ decision_id: `d-${id}` }));
+		await render();
+		for (const card of host.querySelectorAll('a.faces')) {
+			card.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+		}
+		await settle();
+
+		await rightClicked('Discard');
+		expect(asks()?.trim()).toBe('Discard these 2 groups?');
+		await confirm('Discard');
+
+		expect(ignoreGroup.mock.calls).toEqual([['pile-1'], ['pile-2']]);
+		expect(decided).toHaveBeenCalledWith(
+			'Those 2 groups are discarded',
+			['d-pile-1', 'd-pile-2'],
+			expect.anything()
+		);
+	});
+});
+
+describe('a group of more faces than its card holds', () => {
+	it('is deleted whole, never the faces on the card alone', async () => {
+		faceGroups.mockResolvedValue({ groups: [{ ...group('pile-1'), size: 501 }], total: 1 });
+		const all = Array.from({ length: 501 }, (_, at) => `t${at}`);
+		pileTrackIds.mockResolvedValue(all);
+		await render();
+
+		await fromCardMenu('Delete');
+		expect(asks()?.trim()).toBe('Delete the 501 faces in this group?');
+		await confirm('Delete');
+
+		expect(pileTrackIds).toHaveBeenCalledWith('pile-1');
+		// The server takes 500 faces a request.
+		expect(removeFaces.mock.calls).toEqual([[all.slice(0, 500)], [all.slice(500)]]);
+		expect(decided).toHaveBeenCalledTimes(1);
 	});
 });
 

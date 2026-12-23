@@ -4,10 +4,11 @@
 	 * Requests for a swap, a card each (`RequestCard`): a guest's own, or every guest's for an
 	 * admin, whose Approve goes through the tunnel chosen above the list.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
 	import { Button, Empty, Panel, Problem, SectionHeading, ShowMore } from '$lib/components/common';
+	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { jobChanges, messageChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { copyText } from '$lib/shell/clipboard';
@@ -28,10 +29,17 @@
 		type RequestPage,
 		type SwapRequestRow
 	} from '$lib/swap/requests';
-	import { swapHref, SWAPS_SECTION } from '$lib/swap/swaps-page';
+	import { requestAnchor, swapHref, SWAPS_SECTION } from '$lib/swap/swaps-page';
 	import RequestCard from './RequestCard.svelte';
 	import SentToGuests from './SentToGuests.svelte';
 	import SwapTunnelChooser from './SwapTunnelChooser.svelte';
+
+	interface Props {
+		/** The request a link leads to: brought into view, with what it asks for listed. */
+		request?: string | null;
+	}
+
+	let { request = null }: Props = $props();
 
 	const admin = $derived(session.isAdmin);
 
@@ -50,8 +58,10 @@
 	async function read(wanted = held?.items.length ?? 0): Promise<void> {
 		try {
 			now = Date.now() / 1000;
-			if (admin) every = await everyRequest(wanted);
-			else mine = await myRequests(wanted);
+			const holding = request ?? undefined;
+			if (admin) every = await everyRequest(wanted, holding);
+			else mine = await myRequests(wanted, holding);
+			looked = holding ?? null;
 			problem = null;
 		} catch {
 			problem = REQUEST_WORDS.failed;
@@ -62,6 +72,31 @@
 	whenChanged(messageChanges, () => void read());
 	/* The swap a request opened moves on with the jobs. */
 	whenChanged(jobChanges, () => void read());
+
+	/* The link's request, looked for by the last read, and the one already brought into view. */
+	let looked = $state<string | null>(null);
+	let landed: string | null = null;
+	$effect(() => {
+		const to = request;
+		if (to === null) landed = null;
+		if (to === null || held === null || to === landed) return;
+		const there = held.items.some((one) => one.id === to);
+		if (!there && looked !== to) {
+			void read();
+			return;
+		}
+		landed = to;
+		const at = there ? requestAnchor(to) : SWAPS_SECTION.requests;
+		void tick().then(() =>
+			document.getElementById(at)?.scrollIntoView?.({ block: there ? 'center' : 'start' })
+		);
+	});
+
+	/* One past the first few stands first, so a link always lands on a card that is drawn. */
+	function ordered<T extends { id: string }>(rows: T[]): T[] {
+		const at = rows.findIndex((one) => one.id === request);
+		return at < FIRST_FEW ? rows : [rows[at], ...rows.slice(0, at), ...rows.slice(at + 1)];
+	}
 
 	/** Whether the act was done; one refused says why. */
 	async function press(id: string, act: () => Promise<unknown>): Promise<boolean> {
@@ -134,10 +169,11 @@
 				</div>
 			{/if}
 			<ul class="list">
-				{#each listed.of(every.items) as row (row.id)}
-					<li>
+				{#each listed.of(ordered(every.items)) as row (row.id)}
+					<li id={requestAnchor(row.id)}>
 						<RequestCard
 							request={row}
+							linked={row.id === request}
 							{now}
 							busy={busy === row.id}
 							ondecline={() => void decline(row)}
@@ -156,10 +192,11 @@
 		<Empty icon="swap_horiz" scope="block">{REQUEST_WORDS.mineEmpty}</Empty>
 	{:else}
 		<ul class="list">
-			{#each listed.of(mine.items) as one (one.id)}
-				<li>
+			{#each listed.of(ordered(mine.items)) as one (one.id)}
+				<li id={requestAnchor(one.id)}>
 					<RequestCard
 						request={one}
+						linked={one.id === request}
 						{now}
 						busy={busy === one.id}
 						onwithdraw={() => void press(one.id, () => withdrawRequest(one.id))}

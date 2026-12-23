@@ -6,6 +6,8 @@
 	import { COPY } from '$lib/remote/copy';
 </script>
 
+<svelte:head><title>Remote</title></svelte:head>
+
 <PageFrame measure>
 	{#snippet header()}
 		<PageHeader title={COPY.title} icon="settings_remote" />

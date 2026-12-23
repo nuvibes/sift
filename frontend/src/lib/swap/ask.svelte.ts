@@ -8,16 +8,16 @@
 import { goto } from '$app/navigation';
 import { ApiError } from '$lib/api/client';
 import type { Verb } from '$lib/components/common/verbs';
-import { counted } from '$lib/entity/entity-counts';
 import { toasts } from '$lib/shell/toasts.svelte';
 import {
 	askForSwap,
 	askVerb,
 	REQUEST_WORDS,
-	REQUESTS_HREF,
+	sentToast,
 	type AskedThing,
 	type ThingKind
 } from './requests';
+import { requestHref } from './swaps-page';
 
 /** One thing to ask for, with the name the question says. */
 export type NamedThing = AskedThing & { name: string };
@@ -58,9 +58,12 @@ class SwapAsk {
 	}
 
 	get consequence(): string {
-		const { things } = this.asking;
-		if (things.length === 0) return REQUEST_WORDS.askWhat;
-		return REQUEST_WORDS.askThingsWhat(things[0].kind, things.length);
+		const { files, names, things } = this.asking;
+		if (things.length === 0) return REQUEST_WORDS.askWhat(files.length, names[0]);
+		return REQUEST_WORDS.askThingsWhat(
+			things[0].kind,
+			things.map((thing) => thing.name)
+		);
 	}
 
 	async send(): Promise<void> {
@@ -71,13 +74,9 @@ class SwapAsk {
 				things.map(({ kind, id }) => ({ kind, id }))
 			);
 			done?.();
-			const waiting = sent.already_waiting ?? 0;
-			toasts.show(
-				waiting > 0 ? REQUEST_WORDS.sentBut(counted(waiting), waiting) : REQUEST_WORDS.sent,
-				{
-					action: { label: REQUEST_WORDS.show, run: () => void goto(REQUESTS_HREF) }
-				}
-			);
+			toasts.show(sentToast(sent), {
+				action: { label: REQUEST_WORDS.show, run: () => void goto(requestHref(sent.id)) }
+			});
 		} catch (error) {
 			const words = error instanceof ApiError ? (error.detail ?? error.message) : null;
 			toasts.show(words ?? REQUEST_WORDS.notSent, { tone: 'error' });

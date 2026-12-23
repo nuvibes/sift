@@ -15,6 +15,7 @@
 	import { swapMode } from '$lib/swap/mode.svelte';
 	import { NOTICE_WORDS } from '$lib/tips/notice-words';
 	import { notices } from '$lib/tips/notices.svelte';
+	import { dialogs } from '$lib/tips/dialogs.svelte';
 	import { guide } from '$lib/tips/guide.svelte';
 
 	/* A Notice waits while a tour walks: one tip over the page at a time. */
@@ -90,7 +91,7 @@
 	}
 </script>
 
-{#if showing}
+{#if showing && !dialogs.cover(anchor)}
 	{@const one = showing}
 	{#key one.id}
 		<Notice

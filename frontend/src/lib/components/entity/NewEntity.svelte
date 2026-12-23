@@ -11,7 +11,7 @@
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import RecordForm from '$lib/components/record/RecordForm.svelte';
 	import { ApiError } from '$lib/api/client';
-	import { SaveRefused, type RecordSubject } from '$lib/entity/records.svelte';
+	import { saveProblem, SaveRefused, type RecordSubject } from '$lib/entity/records.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
@@ -78,15 +78,14 @@
 	});
 
 	/* A name is required and not taken: a 409 from `oncreate` is the name in use, unless the
-	   server said why in its own words (`said`), which is said as it stands. */
+	   server said why in its own words (`said`). */
 	async function make(draft: Record<string, unknown>): Promise<void> {
 		const typed = String(draft.name ?? '').trim();
 		if (!typed) throw new SaveRefused(`Give the ${noun} a name.`);
 		try {
 			await oncreate({ ...draft, name: typed }, cover);
 		} catch (failure) {
-			if (failure instanceof ApiError && failure.said) throw new SaveRefused(failure.message);
-			if (failure instanceof ApiError && failure.status === 409) {
+			if (failure instanceof ApiError && failure.status === 409 && !failure.said) {
 				throw new SaveRefused(`There's already a ${noun} called "${typed}".`);
 			}
 			throw failure;
@@ -101,7 +100,7 @@
 		try {
 			await make({ name });
 		} catch (failure) {
-			problem = failure instanceof SaveRefused ? failure.message : `The ${noun} couldn't be saved.`;
+			problem = saveProblem(failure, `The ${noun} couldn't be saved.`);
 		} finally {
 			busy = false;
 		}

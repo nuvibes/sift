@@ -81,6 +81,8 @@ class PersonReport:
     name: str
     person_id: str | None = None
     candidates: list[Candidate] = field(default_factory=list)
+    #: The folder's files that are no picture Sift reads a face from.
+    not_photos: list[Path] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     #: References this folder contributed; zero when an earlier import already holds them.
     added: int = 0
@@ -227,7 +229,9 @@ class Auditor:
 
     async def person(self, folder: Path) -> PersonReport:
         """One person's folder: every picture checked, then the checks that need the whole set."""
-        report = PersonReport(name=folder.name)
+        report = PersonReport(
+            name=folder.name, not_photos=await asyncio.to_thread(not_photos_in, folder)
+        )
         for image in await asyncio.to_thread(images_in, folder):
             report.candidates.append(await self.examine(image))
 
@@ -253,6 +257,22 @@ def images_in(folder: Path) -> list[Path]:
         image
         for image in sorted(folder.iterdir())
         if image.suffix.lower() in REFERENCE_SUFFIXES and image.is_file()
+    ]
+
+
+#: Files a computer keeps for itself in a folder, never named to the person who chose it.
+_SYSTEM_FILES = frozenset({"thumbs.db", "desktop.ini"})
+
+
+def not_photos_in(folder: Path) -> list[Path]:
+    """The files in one person's folder that `images_in` passes over; reads the disk."""
+    return [
+        other
+        for other in sorted(folder.iterdir())
+        if other.suffix.lower() not in REFERENCE_SUFFIXES
+        and not other.name.startswith(".")
+        and other.name.lower() not in _SYSTEM_FILES
+        and other.is_file()
     ]
 
 

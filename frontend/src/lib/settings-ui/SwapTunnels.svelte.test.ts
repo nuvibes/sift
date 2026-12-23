@@ -65,6 +65,9 @@ it('lists no tunnel a second time: whether one can host is said on its row in Tu
 	expect(host.querySelector('[id="swaps.tunnels"]')).not.toBeNull();
 	const text = words(host);
 	expect(text).toContain(SWAPS.tunnels.join.name);
+	expect(host.querySelector('details.more summary')?.textContent).toBe(
+		'More about the tunnels a swap goes through'
+	);
 	expect(text).not.toContain(SITES.tunnels.hosting.can);
 	expect(text).not.toContain(SITES.tunnels.hosting.cannot);
 	expect(text).not.toContain('Which tunnels can host a swap');

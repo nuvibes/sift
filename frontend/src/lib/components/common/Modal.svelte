@@ -16,6 +16,7 @@
 	import type { Snippet } from 'svelte';
 	import { AlertDialog, Dialog } from 'bits-ui';
 	import { arrive, veil } from '$lib/shell/motion.svelte';
+	import { dialogs } from '$lib/tips/dialogs.svelte';
 	import Scroller from './Scroller.svelte';
 	import { givePressSize } from './press-size';
 	import { enterPresses } from './enter-presses';
@@ -91,6 +92,8 @@
 
 	/** Whether the sentence was written as markup rather than passed as a string. */
 	const written = $derived(typeof description === 'function');
+
+	$effect(() => (sheet ? dialogs.opened(sheet) : undefined));
 
 	/* Enter in a one-line box presses the sheet's one act (`enterPresses`); a form inside answers
 	   its own Enter, and a box that acts on Enter itself takes the key first. */

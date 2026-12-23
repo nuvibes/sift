@@ -197,6 +197,8 @@
 	/* The folder browser, opened from a control beside the title. */
 </script>
 
+<svelte:head><title>Browse</title></svelte:head>
+
 {#if exploring !== null}
 	{#if openFolder === null}
 		<!-- THE TOP OF THE TREE HOLDS FOLDERS AND NOTHING ELSE. -->

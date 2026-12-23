@@ -18,6 +18,15 @@ export function sectionHref(section: Section): string {
 	return `${SWAPS_HREF}#${section}`;
 }
 
+/** The anchor of one request's card, and the way to it. */
+export const requestAnchor = (id: string): string => `request-${id}`;
+export const requestHref = (id: string): string => `${SWAPS_HREF}#${requestAnchor(id)}`;
+
+/** The request an address leads to, by its fragment without the `#`; null where it names none. */
+export function requestIn(fragment: string): string | null {
+	return /^request-([0-9A-Za-z]+)$/.exec(fragment)?.[1] ?? null;
+}
+
 /** The screen of one swap. */
 export function swapHref(sessionId: string): string {
 	return `${SWAPS_HREF}?${new URLSearchParams({ session: sessionId })}`;

@@ -519,6 +519,8 @@
 	);
 </script>
 
+<svelte:head><title>Downloads</title></svelte:head>
+
 <svelte:window onkeydown={onKeydown} onpaste={onPaste} />
 
 <PageFrame footer={queue.total > 0 ? pagerFooter : undefined}>

@@ -180,6 +180,7 @@ describe('renaming', () => {
 		flushSync();
 
 		expect((document.querySelector('input') as HTMLInputElement).value).toBe('holiday.mp4');
+		expect(document.querySelector('.sheet .title')?.textContent).toBe('Rename "holiday.mp4"');
 	});
 
 	it('sends the new name and shows it once the server has taken it', async () => {

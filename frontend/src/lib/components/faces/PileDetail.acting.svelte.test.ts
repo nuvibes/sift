@@ -225,7 +225,7 @@ describe('deleting faces', () => {
 
 		button('Delete').click();
 		await settle();
-		expect(dialogTitle()).toBe('Delete these faces?');
+		expect(dialogTitle()).toBe('Delete these 2 faces?');
 		expect(server.posted).toEqual([]);
 		dialogButton('Delete permanently').click();
 		await settle();
@@ -270,7 +270,7 @@ describe('the menu on one face', () => {
 		await open();
 
 		await inMenuOf('t2', 'Discard');
-		expect(dialogTitle()).toBe('Discard these faces?');
+		expect(dialogTitle()).toBe('Discard this face?');
 		dialogButton('Discard').click();
 		await settle();
 

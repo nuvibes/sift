@@ -16505,8 +16505,9 @@ export interface components {
         };
         /**
          * FolderLeftOut
-         * @description Which pictures a folder import left out, most common reason first. Each path is inside the
-         *     chosen folder.
+         * @description What a folder import's report counts, in its order: the photos left out, most common reason
+         *     first, then the files that are no photo and the folders to check. Each path is inside the chosen
+         *     folder.
          */
         FolderLeftOut: {
             /** Left Out */
@@ -18536,7 +18537,8 @@ export interface components {
         };
         /**
          * LeftOutFiles
-         * @description The pictures a folder import left out for one reason.
+         * @description What a folder import counts under one reason: photos left out, files that are no photo, or
+         *     folders to check.
          */
         LeftOutFiles: {
             /** Files */
@@ -24061,6 +24063,8 @@ export interface components {
              * @default 0
              */
             share_reads_now: number;
+            /** Stands From */
+            stands_from: number | null;
             /** Step */
             step: string | null;
             /**

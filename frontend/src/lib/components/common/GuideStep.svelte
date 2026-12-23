@@ -61,8 +61,12 @@
 		next?.querySelector('button')?.focus();
 	});
 
+	/* The key that closed what covered the step is not the step's to answer. */
+	const drawnAt = new Event('drawn').timeStamp;
+
 	/* Escape from anywhere; the arrows only from inside the step, so the page keeps its own. */
 	function onkeydown(event: KeyboardEvent) {
+		if (event.timeStamp < drawnAt) return;
 		const inside = !!(event.target as HTMLElement | null)?.closest?.('[data-guide-step]');
 		if (event.key === 'Escape') ondismiss();
 		else if (!inside) return;

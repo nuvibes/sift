@@ -120,7 +120,7 @@ def test_the_report_says_the_folders_passed_over() -> None:
     tally.add(PersonReport(name="Cassia Lynn", already=True))
 
     assert tally.people == 0
-    assert tally.to_check == []
+    assert tally.to_check == {}
     assert "2 folders skipped, already imported before." in tally.said()
 
 

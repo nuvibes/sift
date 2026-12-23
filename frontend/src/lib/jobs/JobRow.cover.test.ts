@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/* A row of the queue opened to its steps, and where a row's name leads. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const mocks = vi.hoisted(() => ({ openAsset: vi.fn() }));
+vi.mock('$lib/player/asset-view', async (real) => ({
+	...(await real<typeof import('$lib/player/asset-view')>()),
+	openAssetInstead: mocks.openAsset
+}));
+
+import { COLUMNS, type Declared } from '$lib/components/common/DataRows.svelte';
+import { words } from '$lib/design/testing.svelte';
+import type { Job, StepsPage } from './family';
+import JobRow from './JobRow.svelte';
+import type { Queue } from './queue.svelte';
+
+const DECLARED: Declared = {
+	columns: ['name', 'status', 'left', 'bar', 'count'].map((id) => ({ id, width: '1fr' })),
+	actions: '4rem',
+	folds: true
+};
+
+let host: HTMLElement;
+let drawn: Record<string, unknown> | undefined;
+
+function job(id: string, more: Partial<Job> = {}): Job {
+	return {
+		id,
+		state: 'done',
+		name: 'Reading file',
+		type: 'thumbnail',
+		attempts: 1,
+		max_attempts: 3,
+		created_at: 1_700_000_000,
+		updated_at: 1_700_000_000,
+		error: null,
+		note: null,
+		parent_id: null,
+		position: null,
+		progress: 1,
+		run_after: null,
+		subject: `${id} clip`,
+		subject_id: null,
+		steps: null,
+		names: null,
+		waits_for_password: false,
+		reason: null,
+		...more
+	};
+}
+
+const FAMILY = job('top', {
+	subject: null,
+	name: 'Scan the library',
+	steps: {
+		at_least: false,
+		by_state: { done: 1, failed: 1 },
+		cap: 1000,
+		count: 2,
+		failure: null,
+		state: 'failed',
+		subject: null,
+		subject_id: null
+	}
+});
+
+const toggle = vi.fn();
+const moreSteps = vi.fn();
+const onretry = vi.fn();
+const oncancel = vi.fn();
+
+function draw(row: Job, opened: StepsPage | null | 'shut' = 'shut'): void {
+	const queue = {
+		folded: true,
+		isOpen: () => opened !== 'shut',
+		stepsOf: () => (opened === 'shut' ? null : opened),
+		toggle,
+		moreSteps
+	} as unknown as Queue;
+	drawn = mount(JobRow, {
+		target: host,
+		props: {
+			job: row,
+			step: false,
+			queue,
+			compact: false,
+			now: 1_700_000_100,
+			unlocking: null,
+			onunlock: () => {},
+			onretry,
+			oncancel
+		},
+		context: new Map<unknown, unknown>([[COLUMNS, DECLARED]])
+	}) as Record<string, unknown>;
+	flushSync();
+}
+
+const steps = () => host.querySelector<HTMLElement>('[aria-label="Steps of Scan the library"]');
+const more = () =>
+	[...host.querySelectorAll('button')].find((one) => words(one) === 'Show more steps');
+
+beforeEach(() => {
+	host = document.body.appendChild(document.createElement('div'));
+});
+
+afterEach(async () => {
+	if (drawn) await unmount(drawn, { outro: false });
+	drawn = undefined;
+	document.body.innerHTML = '';
+	vi.clearAllMocks();
+});
+
+describe('a family of steps', () => {
+	const page = (jobs: Job[], total = jobs.length): StepsPage => ({ at_least: false, jobs, total });
+
+	it('stays folded, its steps counted, until its arrow is pressed', () => {
+		draw(FAMILY);
+		expect(words(host.querySelector('.doing'))).toBe('2 steps: 1 done, 1 failed');
+		expect(steps()).toBeNull();
+		host.querySelector<HTMLElement>('button[aria-expanded="false"]')!.click();
+		expect(toggle).toHaveBeenCalledExactlyOnceWith('top');
+	});
+
+	it('holds a place for its steps while they are read', () => {
+		draw(FAMILY, null);
+		expect(host.querySelector('.steps-note .bone')).not.toBeNull();
+		expect(steps()).toBeNull();
+	});
+
+	it('lists its steps by name, each tried again or canceled on its own', () => {
+		const [failed, queued] = [
+			job('first', { state: 'failed' }),
+			job('second', { state: 'queued', attempts: 0 })
+		];
+		draw(FAMILY, page([failed, queued]));
+		expect([...steps()!.querySelectorAll('.what')].map(words)).toEqual([
+			'first clip',
+			'second clip'
+		]);
+		expect(more(), 'more was offered past the last step').toBeUndefined();
+		host.querySelector<HTMLElement>('[aria-label="Try again, first clip"]')!.click();
+		expect(onretry).toHaveBeenCalledExactlyOnceWith(failed);
+		host.querySelector<HTMLElement>('[aria-label="Cancel: second clip"]')!.click();
+		expect(oncancel).toHaveBeenCalledExactlyOnceWith(queued);
+	});
+
+	it('offers the steps past the ones read, by its own id', () => {
+		draw(FAMILY, page([job('first')], 51));
+		more()!.click();
+		expect(moreSteps).toHaveBeenCalledExactlyOnceWith('top');
+	});
+});
+
+describe("a row's name", () => {
+	it('leads a download to its row on Downloads', () => {
+		draw(job('d1', { type: 'download', subject_id: 'f1' }));
+		const link = host.querySelector<HTMLAnchorElement>('a.what')!;
+		expect(link.getAttribute('href')).toBe('/downloads?job=d1');
+		expect(words(link)).toBe('d1 clip');
+	});
+
+	it('opens the file of a finished row in place', () => {
+		draw(job('t1', { subject_id: 'f1' }));
+		mocks.openAsset.mockImplementation((event: MouseEvent) => event.preventDefault());
+		const link = host.querySelector<HTMLAnchorElement>('a.what')!;
+		expect(link.getAttribute('href')).toBe('/asset/f1');
+		expect(words(link)).toBe('t1 clip');
+		link.click();
+		expect(mocks.openAsset.mock.calls.map(([, id]) => id)).toEqual(['f1']);
+	});
+
+	it('leads nowhere while the row still runs', () => {
+		draw(job('t1', { state: 'running', subject_id: 'f1' }));
+		expect(host.querySelector('a.what')).toBeNull();
+		expect(words(host.querySelector('.what'))).toBe('t1 clip');
+	});
+});
+
+it('says why a row failed with the file it names as a link', () => {
+	const said = { href: null, gone: false, rest: [], lead: '' };
+	draw(
+		job('t1', {
+			state: 'failed',
+			reason: 'marram.mp4 is damaged.',
+			names: {
+				title: [],
+				note: [],
+				which: [],
+				reason: [
+					{ ...said, text: 'marram.mp4', kind: 'asset', id: 'f7' },
+					{ ...said, text: ' is damaged.', kind: null, id: null }
+				]
+			}
+		})
+	);
+	const why = host.querySelector('.why')!;
+	expect(words(why)).toBe('marram.mp4 is damaged.');
+	expect(why.querySelector('a')?.getAttribute('href')).toBe('/asset/f7');
+});

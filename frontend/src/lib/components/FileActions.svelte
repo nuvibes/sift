@@ -88,10 +88,12 @@
 		const chosen = renamable.find((one) => one.location_id === locationId);
 		return chosen ? partsOf(chosen.path).name : null;
 	};
+	/* What the file is called now, as the copy chosen is stored. */
+	const named = $derived(copyName(copy) ?? name);
 
 	/* Choosing another copy offers its own name, unless somebody has typed one already. */
 	function chooseCopy(next: string | null) {
-		if (typed === (copyName(copy) ?? name ?? '')) typed = copyName(next) ?? typed;
+		if (typed === (named ?? '')) typed = copyName(next) ?? typed;
 		copy = next;
 	}
 
@@ -117,7 +119,7 @@
 
 	function openRename() {
 		copy = renamable[0]?.location_id ?? null;
-		typed = copyName(copy) ?? name ?? '';
+		typed = named ?? '';
 		error = undefined;
 		renaming = true;
 	}
@@ -183,7 +185,7 @@
 <!-- A sheet, since the row that opens it is in a menu at the top. -->
 <Modal
 	bind:open={renaming}
-	title="Rename this file"
+	title={named ? `Rename "${named}"` : 'Rename 1 file'}
 	description="Give the file a new name on your disk. The file stays in the same folder."
 >
 	<form

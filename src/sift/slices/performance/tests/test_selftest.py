@@ -30,7 +30,13 @@ from sift.slices.performance import (
     uncached,
 )
 from sift.slices.performance.budget import Budget
-from sift.slices.performance.selftest import Level, Measurement, recommend
+from sift.slices.performance.selftest import (
+    Level,
+    Measurement,
+    StorageCurve,
+    StorageToMeasure,
+    recommend,
+)
 
 
 def a_level(at_once: int, per_second: float, *, responsive: bool = True) -> Level:
@@ -1407,6 +1413,32 @@ async def test_a_stopped_run_carries_on_without_measuring_the_encodes_again(
     shaped = Shaped(float)
     measured = await measured_by(shaped, tmp_path, settings, monkeypatch, done=done)
     assert shaped.widths == [] and measured.chosen == 1
+
+
+async def test_a_stopped_run_with_no_usable_reading_is_measured_again_never_carried_on(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    curve = StorageCurve(storage="D:\\", label="Disk", remote=False, why="busy", sure=False)
+    done = Measurement(cores=64, chosen=2, why="busy", sure=False, storages=(curve,))
+    on = StorageToMeasure(storage="D:\\", label="Disk", remote=False, roots=())
+    read: list[str] = []
+
+    async def reads(one: StorageToMeasure, **_kwargs: object) -> StorageCurve:
+        read.append(one.storage)
+        return curve
+
+    shaped = Shaped(float)
+    measured = await measured_by(
+        shaped,
+        tmp_path,
+        settings,
+        monkeypatch,
+        done=done,
+        storages=(on,),
+        measure_one_storage=reads,
+    )
+    assert shaped.widths and measured.best is not None
+    assert read == ["D:\\"]
 
 
 async def test_what_is_known_is_published_as_each_reading_lands(

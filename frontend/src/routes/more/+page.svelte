@@ -42,6 +42,8 @@
 	}
 </script>
 
+<svelte:head><title>More</title></svelte:head>
+
 <PageFrame measure>
 	{#snippet header()}
 		<PageHeader title="More" icon="more_vert">

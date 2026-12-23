@@ -572,6 +572,36 @@ describe('the Remote screen', () => {
 		);
 	});
 
+	it("opens every Hint of the player's rows below its control, clear of the name above", async () => {
+		const box = vi
+			.spyOn(Element.prototype, 'getBoundingClientRect')
+			.mockReturnValue(new DOMRect(150, 300, 44, 44));
+		try {
+			const root = await open(
+				aScreen({ supports: ['player.playPause', 'player.back', 'player.seekTo'] })
+			);
+			const controls = [
+				...root.querySelectorAll('.transport .wrap, .skips .wrap'),
+				root.querySelector('.band')!.closest('.wrap')!
+			];
+			expect(controls.length).toBeGreaterThanOrEqual(7);
+			const sides: (string | null | undefined)[] = [];
+			for (const one of controls) {
+				one.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+				await vi.waitFor(() => {
+					flushSync();
+					expect(document.querySelector('.bubble')).not.toBeNull();
+				});
+				sides.push(document.querySelector('.bubble')?.getAttribute('data-tip-side'));
+				one.dispatchEvent(new PointerEvent('pointerleave'));
+				flushSync();
+			}
+			expect(sides).toEqual(controls.map(() => 'bottom'));
+		} finally {
+			box.mockRestore();
+		}
+	});
+
 	it('says in one line why a press was refused', async () => {
 		const { ApiError } = await import('$lib/api/client');
 		mocked.post.mockRejectedValue(

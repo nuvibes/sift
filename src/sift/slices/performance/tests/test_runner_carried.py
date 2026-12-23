@@ -12,13 +12,14 @@ from typing import Any
 
 import pytest
 
-from sift.slices.performance import choosing, measure_encoder
+from sift.slices.performance import choosing, measure_encoder, selftest
 from sift.slices.performance import runner as running
 from sift.slices.performance.budget import PREVIEWS, STORAGE, Budget
 from sift.slices.performance.measure_encoder import CardCurve
 from sift.slices.performance.measure_models import ModelCurve
 from sift.slices.performance.rates import MachineRates, Pending, now
 from sift.slices.performance.runner import Found
+from sift.slices.performance.selftest import Measurement
 from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
 
 UNSURE_CARD = CardCurve(
@@ -103,6 +104,59 @@ async def test_nothing_is_held_where_no_rates_were_kept_yet(tmp_path: Path) -> N
 
 
 # --- newly downloaded models ----------------------------------------------------------------------
+
+
+# --- a run with too few usable readings ------------------------------------------------------------
+
+
+NOTHING_USABLE = Measurement(cores=8, why=choosing.BUSY, sure=False)
+
+
+def _gives(monkeypatch: pytest.MonkeyPatch, measurement: Measurement) -> None:
+    async def measure(*, report: Any, **_kwargs: Any) -> Measurement:
+        report(measurement)
+        return measurement
+
+    monkeypatch.setattr(selftest, "measure", measure)
+
+
+async def test_a_run_with_no_usable_reading_leaves_the_kept_result_whole_and_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = await a_store(tmp_path)
+    good = replace(
+        MachineRates.from_measurement(a_machine().profile, a_measurement(), now=1234),
+        lengths={"whole": 400.0},
+    )
+    await store.save(good)
+    runner = a_runner(tmp_path, store)
+    _gives(monkeypatch, NOTHING_USABLE)
+
+    await runner.run()
+
+    assert await runner.rates() == good, "nothing of it replaced, nor held for the next run"
+    assert runner.state.measurement == a_measurement()
+    assert runner.state.recommendations, "the kept result's advice is still offered"
+    assert runner.stood == 1234
+
+    _gives(monkeypatch, a_measurement())
+    await runner.run()
+
+    kept = await runner.rates()
+    assert kept is not None and kept.measured_at != 1234, "a usable run replaces it"
+    assert runner.stood is None
+
+
+async def test_a_first_run_with_no_usable_reading_has_nothing_to_stand_for_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = a_runner(tmp_path, await a_store(tmp_path))
+    _gives(monkeypatch, NOTHING_USABLE)
+
+    await runner.run()
+
+    assert runner.stood is None
+    assert runner.state.measurement == NOTHING_USABLE
 
 
 async def test_new_models_are_tuned_alone_and_said_where_they_could_not_be(

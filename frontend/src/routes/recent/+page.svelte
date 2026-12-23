@@ -23,6 +23,8 @@
 	});
 </script>
 
+<svelte:head><title>Recently viewed</title></svelte:head>
+
 <AssetGrid
 	query={QUERY}
 	fixedSort="viewed"

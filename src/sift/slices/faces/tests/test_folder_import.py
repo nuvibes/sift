@@ -303,7 +303,7 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
     """Each picture counted once under its one reason, a near-copy among them, and only the
     folders worth going back to named: never one whose photos were already here."""
     tally = Tally()
-    thin = PersonReport(name="Ada Lumen", added=1)
+    thin = PersonReport(name="Ada Lumen", added=1, findings=[Finding.BELOW_MINIMUM])
     thin.candidates = [
         Candidate(path=Path("a.jpg"), findings=()),
         Candidate(path=Path("b.jpg"), findings=(Finding.TOO_BLURRED,)),
@@ -321,29 +321,60 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
         tally.add(empty)
 
     assert tally.said() == (
-        "Kept 1 face from 8 people. 10 photos left out: 6 not a readable picture, "
+        "Kept 1 face from 1 person. 10 photos left out: 6 not a readable picture, "
         "2 with no face, 1 too blurred, 1 almost the same as another. "
-        "Check these folders: Ada Lumen, Folder 0, Folder 1, Folder 2, Folder 3 and 2 more."
+        "6 folders with no usable photos: Folder 0, Folder 1, Folder 2, Folder 3, Folder 4 and "
+        "1 more. 1 folder with fewer than 5 usable photos: Ada Lumen. Sift recognizes a person "
+        "more reliably from 5 or more usable photos, so add clear photos of those people, each "
+        "alone and facing the camera."
     )
 
 
+def test_a_folder_is_to_check_for_too_few_photos_never_for_a_photo_left_out() -> None:
+    """Five usable photos are enough, and the one left out beside them is listed under its reason."""
+    tally = Tally()
+    enough = PersonReport(name="Ada Lumen", added=5)
+    enough.candidates = [
+        *(Candidate(path=Path(f"{index}.jpg"), findings=()) for index in range(5)),
+        Candidate(path=Path("x.jpg"), findings=(Finding.NO_FACE,)),
+    ]
+    tally.add(enough)
+
+    assert tally.said() == "Kept 5 faces from 1 person. 1 photo left out: 1 with no face."
+
+
+def test_the_report_counts_the_files_that_are_no_photo_and_a_folder_that_holds_no_photo() -> None:
+    tally = Tally()
+    tally.add(PersonReport(name="Ada Lumen", not_photos=[Path("a.txt")]))
+    one = tally.said()
+    tally.add(PersonReport(name="Wren Halloway", not_photos=[Path("b.txt"), Path("c.gif")]))
+
+    assert one == (
+        "No new faces were kept. Skipped 1 file that isn't a photo Sift can read. 1 folder with no "
+        "photos: Ada Lumen. Sift recognizes a person more reliably from 5 or more usable photos, "
+        "so add clear photos of that person, alone and facing the camera."
+    )
+    assert "Skipped 3 files that aren't photos Sift can read. " in tally.said()
+    assert "2 folders with no photos: Ada Lumen and Wren Halloway. " in tally.said()
+
+
 @pytest.mark.parametrize(
-    ("thin", "said", "named"),
+    ("thin", "said", "kept"),
     [
         (
             1,
-            "1 folder with fewer than 5 usable photos. Add a few more photos of that person so Sift can recognize them.",
-            "Ada Lumen and Folder 0",
+            "1 folder with fewer than 5 usable photos: Ada Lumen.",
+            "Kept 2 faces from 1 person.",
         ),
         (
             2,
-            "2 folders with fewer than 5 usable photos. Add a few more photos of those people so Sift can recognize them.",
-            "Ada Lumen, Wren Halloway and Folder 0",
+            "2 folders with fewer than 5 usable photos: Ada Lumen and Wren Halloway.",
+            "Kept 4 faces from 2 people.",
         ),
     ],
 )
 def test_a_folder_with_too_few_usable_photos_is_said_and_named(
-    thin: int, said: str, named: str
+    thin: int, said: str, kept: str
 ) -> None:
     """Its faces are kept, so it is no left-out photo, but it is the folder to go back to."""
     tally = Tally()
@@ -357,7 +388,8 @@ def test_a_folder_with_too_few_usable_photos_is_said_and_named(
     tally.add(nothing_kept)
 
     assert said in tally.said()
-    assert f"Check these folders: {named}." in tally.said()
+    assert "1 folder with no usable photos: Folder 0." in tally.said()
+    assert tally.said().startswith(kept), "the folder that gave no face counted as a person"
 
 
 def test_the_report_groups_the_thousands() -> None:

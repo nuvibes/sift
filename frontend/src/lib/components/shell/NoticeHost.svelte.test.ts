@@ -34,6 +34,7 @@ import { words } from '$lib/design/testing.svelte';
 import { imports } from '$lib/library/imports.svelte';
 import { session } from '$lib/shell/session.svelte';
 import { swapMode } from '$lib/swap/mode.svelte';
+import { dialogs } from '$lib/tips/dialogs.svelte';
 import { NOTICE_WORDS } from '$lib/tips/notice-words';
 import { notices } from '$lib/tips/notices.svelte';
 import NoticeHost from './NoticeHost.svelte';
@@ -98,6 +99,19 @@ describe('a Site waiting for Cookies', () => {
 		expect(mocks.goto).toHaveBeenCalledWith('/downloads?show=needs');
 		expect(mocks.markSeen).toHaveBeenCalledWith('notice.cookies_waiting', 'seen');
 		expect(notices.showing).toBeNull();
+	});
+
+	it('waits while a dialog is open, and is told once the dialog closes', async () => {
+		waiting = ['Sunhollow'];
+		await draw();
+		expect(document.querySelector('.card.notice')).not.toBeNull();
+		const close = dialogs.opened(document.createElement('div'));
+		flushSync();
+		expect(document.querySelector('.card.notice')).toBeNull();
+		close();
+		flushSync();
+		expect(document.querySelector('.card.notice')).not.toBeNull();
+		expect(mocks.markSeen).not.toHaveBeenCalled();
 	});
 
 	it('counts several Sites', async () => {

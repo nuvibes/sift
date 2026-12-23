@@ -1,7 +1,8 @@
 <script lang="ts">
 	/* What a finished run found past its suggestions, folded: the settings that already match, its
 	 * notes, the decoder, previews on the GPU and each installed model. How many readings were
-	 * disturbed is one line in view, since such a result may be wrong; which ones is folded. */
+	 * disturbed is one line in view, since such a result may be wrong; which ones is folded, and one
+	 * alone is that line. */
 	import { Fold, SectionHeading } from '$lib/components/common';
 	import type { Recommendation, SelfTest } from '$lib/shell/selftest';
 	import Readings, { type Reading } from './Readings.svelte';
@@ -13,7 +14,10 @@
 
 	/* The notes the server marks as warnings, a reading taken while other programs were busy. */
 	const warnings = $derived(selfTest.warnings);
-	const notes = $derived(selfTest.notes.filter((one) => !selfTest.warnings.includes(one)));
+	const notes = $derived([
+		...(warnings.length > 1 ? warnings : []),
+		...selfTest.notes.filter((one) => !warnings.includes(one))
+	]);
 	const matching = $derived(
 		same.map((one) => ({
 			name: one.label,
@@ -42,9 +46,9 @@
 </script>
 
 {#if warnings.length > 0}
-	<p class="said" data-testid="self-test-disturbed">{M.disturbed(warnings.length)}</p>
+	<p class="said" data-testid="self-test-disturbed">{M.disturbed(warnings)}</p>
 {/if}
-{#if warnings.length > 0 || matching.length > 0 || notes.length > 0 || decode || card || models.length > 0}
+{#if matching.length > 0 || notes.length > 0 || decode || card || models.length > 0}
 	<Fold summary={M.found} id="performance.found">
 		<div class="found" data-testid="self-test-found">
 			{#if matching.length > 0}
@@ -53,7 +57,7 @@
 					<Readings rows={matching} compact />
 				</div>
 			{/if}
-			{#each [...warnings, ...notes] as note (note)}
+			{#each notes as note (note)}
 				<p class="said" data-testid="self-test-note">{note}</p>
 			{/each}
 			{#if decode}

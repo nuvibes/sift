@@ -29,10 +29,12 @@ class _Job(Context):
 
 
 def _reports(root: Path) -> dict[str, PersonReport]:
-    """Two people's folders: every reason once or more, a near copy among them, one kept."""
+    """Two people's folders: every reason once or more, a near copy among them, one kept, and two
+    files that are no photo."""
 
     def person(name: str, *pictures: tuple[str, tuple[Finding, ...]]) -> PersonReport:
-        report = PersonReport(name=name, added=1)
+        report = PersonReport(name=name, added=1, findings=[Finding.BELOW_MINIMUM])
+        report.not_photos = [root / name / "notes.txt"]
         report.candidates = [
             Candidate(path=root / name / file, findings=found) for file, found in pictures
         ]
@@ -91,8 +93,13 @@ async def test_each_fold_lists_as_many_files_as_the_report_counts(
         "odd_one_out": ["Bryn Calloway/f.jpg"],
         "turned_away": ["Elina Sorrel/g.jpg"],
         "unreadable": ["Bryn Calloway/c.jpg"],
+        "not_a_photo": ["Bryn Calloway/notes.txt", "Elina Sorrel/notes.txt"],
+        "none_usable": ["Elina Sorrel"],
+        "below_minimum": ["Bryn Calloway"],
     }
-    assert answer.left_out[0].reason == "no_face"
+    reasons = [one.reason for one in answer.left_out]
+    assert reasons[0] == "no_face"
+    assert reasons[-3:] == ["not_a_photo", "none_usable", "below_minimum"]
     for one in answer.left_out:
         assert f"{len(one.files)} {one.words}" in said
     assert "1 almost the same as another" in said
@@ -109,7 +116,7 @@ async def test_a_run_read_again_writes_nothing_twice_and_a_new_import_clears_the
     await _import(store, tmp_path, "j2")
     after = [tuple(row) for row in await store.database.fetch_all(count, ())]
 
-    assert (first, after) == ([("j1", 7)], [("j2", 7)])
+    assert (first, after) == ([("j1", 11)], [("j2", 11)])
 
 
 async def test_the_rows_kept_stop_at_the_cap(store: Store) -> None:

@@ -86,6 +86,9 @@ it('draws a guest how to ask and their requests, and no door', async () => {
 	expect(drawn.textContent).toContain(SWAPS_WORDS.ask.how);
 	expect(drawn.textContent).toContain(SWAPS_WORDS.ask.next);
 	expect(stoodIn(drawn)).toEqual(['requests']);
+	/* In the columns an admin's lists stand in, so the two halves share the page's width. */
+	expect(drawn.querySelector('.sections > .running')?.textContent).toContain(SWAPS_WORDS.ask.how);
+	expect(drawn.querySelector('.sections > .asked [data-stands-for="requests"]')).not.toBeNull();
 	expect(presses(drawn)).not.toContain('Start a swap');
 	expect(drawn.querySelector('a[href="/settings/swaps"]')).toBeNull();
 });

@@ -43,6 +43,7 @@ READING = "Reading the folder\u2026"
 NAMED_FOLDERS = 5
 
 #: Each reason a photo was left out, worded to follow its count ("347 facing away").
+#: `BESIDE_WORDS` has the reasons that aren't a photo's.
 LEFT_OUT_WORDS: dict[Finding, str] = {
     Finding.NO_FACE: "with no face",
     Finding.UNREADABLE: "not a readable picture",
@@ -55,10 +56,38 @@ LEFT_OUT_WORDS: dict[Finding, str] = {
     Finding.NEAR_DUPLICATE: "almost the same as another",
 }
 
+#: What else a report lists, for one and for several, in the order it says them.
+BESIDE_WORDS: dict[Finding, tuple[str, str]] = {
+    Finding.NOT_A_PHOTO: (
+        "file that isn't a photo Sift can read",
+        "files that aren't photos Sift can read",
+    ),
+    Finding.NO_PHOTOS: ("folder with no photos", "folders with no photos"),
+    Finding.NONE_USABLE: ("folder with no usable photos", "folders with no usable photos"),
+    Finding.BELOW_MINIMUM: (
+        f"folder with fewer than {tuning.MIN_REFERENCES} usable photos",
+        f"folders with fewer than {tuning.MIN_REFERENCES} usable photos",
+    ),
+}
 
-def worded(reason: Finding) -> str:
-    """A reason's words in the report, its own name where it has none."""
+
+def worded(reason: Finding, count: int = 1) -> str:
+    """A reason's words in the report after its count, its own name where it has none."""
+    if reason in BESIDE_WORDS:
+        one, several = BESIDE_WORDS[reason]
+        return one if count == 1 else several
     return LEFT_OUT_WORDS.get(reason, reason.value.replace("_", " "))
+
+
+def folder_to_check(report: PersonReport) -> Finding | None:
+    """Why a person's folder is worth going back to, or None where it gave enough photos."""
+    if report.already:
+        return None
+    if not report.candidates:
+        return Finding.NO_PHOTOS
+    if not report.usable:
+        return Finding.NONE_USABLE
+    return Finding.BELOW_MINIMUM if Finding.BELOW_MINIMUM in report.findings else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,14 +151,17 @@ async def _listing_of(root: Path) -> FolderListing:
 class Tally:
     """What the import has done so far, added to a person at a time."""
 
+    #: Folders read, and the people among them whose folder gave a face.
+    read: int = 0
     people: int = 0
     added: int = 0
     left_out: Counter[Finding] = field(default_factory=Counter)
-    #: Folders whose faces were kept though fewer than a person is recognized well by.
-    thin: int = 0
+    #: Files in the people's folders that are no photo.
+    not_photos: int = 0
     #: Kept for their person though turned past the bar's angle, never compared with anybody.
     turned: int = 0
-    to_check: list[str] = field(default_factory=list)
+    #: The folders to go back to, by why.
+    to_check: dict[Finding, list[str]] = field(default_factory=dict)
     #: Folders an earlier import read whole, passed over without a picture read.
     already: int = 0
 
@@ -137,20 +169,25 @@ class Tally:
         if report.already:
             self.already += 1
             return
-        self.people += 1
+        self.read += 1
+        self.people += report.added > 0
         self.added += report.added
+        self.not_photos += len(report.not_photos)
         self.left_out.update(report.left_out)
         self.turned += report.turned
-        thin = bool(report.usable) and Finding.BELOW_MINIMUM in report.findings
-        self.thin += thin
-        if not report.usable or report.left_out or thin:
-            self.to_check.append(report.name)
+        why = folder_to_check(report)
+        if why is not None:
+            self.to_check.setdefault(why, []).append(report.name)
 
     def said(self) -> str:
         """The import's report: the faces kept, from how many people, the photos left out and
-        why, and the folders worth going back to."""
+        why, and the folders worth going back to with what to add to them."""
         faces = "1 face" if self.added == 1 else f"{self.added:,} faces"
-        parts = [f"Kept {faces} from {people_counted(self.people)}."]
+        parts = [
+            f"Kept {faces} from {people_counted(self.people)}."
+            if self.added
+            else "No new faces were kept."
+        ]
         left = sum(self.left_out.values())
         if left:
             reasons = [
@@ -158,30 +195,38 @@ class Tally:
             ]
             photos = "1 photo" if left == 1 else f"{left:,} photos"
             parts.append(f"{photos} left out: {', '.join(reasons)}.")
+        if self.not_photos:
+            others = worded(Finding.NOT_A_PHOTO, self.not_photos)
+            parts.append(f"Skipped {self.not_photos:,} {others}.")
         if self.turned:
             photos = "1 photo" if self.turned == 1 else f"{self.turned:,} photos"
             parts.append(
                 f"{photos} turned away from the camera, kept but not used to recognize anyone."
             )
-        if self.thin:
-            folders, whom = (
-                ("1 folder", "that person")
-                if self.thin == 1
-                else (f"{self.thin:,} folders", "those people")
-            )
-            parts.append(
-                f"{folders} with fewer than {tuning.MIN_REFERENCES} usable photos. Add a few more "
-                f"photos of {whom} so Sift can recognize them."
-            )
         if self.already:
             folders = "1 folder" if self.already == 1 else f"{self.already:,} folders"
             parts.append(f"{folders} skipped, already imported before.")
-        if self.to_check:
-            named = self.to_check[:NAMED_FOLDERS]
-            more = len(self.to_check) - len(named)
-            listed = and_then([*named, f"{more:,} more"] if more else named)
-            parts.append(f"Check these folders: {listed}.")
+        parts.extend(self._folders_said())
         return " ".join(parts)
+
+    def _folders_said(self) -> list[str]:
+        """The folders to go back to, each named under its reason, and what to add and why."""
+        said: list[str] = []
+        for reason in BESIDE_WORDS:
+            names = self.to_check.get(reason, [])
+            if names:
+                named = names[:NAMED_FOLDERS]
+                more = len(names) - len(named)
+                listed = and_then([*named, f"{more:,} more"] if more else named)
+                said.append(f"{len(names):,} {worded(reason, len(names))}: {listed}.")
+        if said:
+            one = sum(map(len, self.to_check.values())) == 1
+            whom = "that person, alone" if one else "those people, each alone"
+            said.append(
+                f"Sift recognizes a person more reliably from {tuning.MIN_REFERENCES} or more "
+                f"usable photos, so add clear photos of {whom} and facing the camera."
+            )
+        return said
 
 
 def left_out_files(report: PersonReport, root: Path) -> list[tuple[str, str]]:
@@ -193,6 +238,14 @@ def left_out_files(report: PersonReport, root: Path) -> list[tuple[str, str]]:
         if reason is not None:
             rows.append((_inside(item.path, root), reason.value))
     return rows
+
+
+def beside_photos(report: PersonReport, root: Path) -> list[tuple[str, str]]:
+    """The rest of what a report counts, as `left_out_files` has the photos: the files that are
+    no photo, and the person's own folder where it is one to check."""
+    rows = [(_inside(path, root), Finding.NOT_A_PHOTO.value) for path in report.not_photos]
+    why = folder_to_check(report)
+    return [*rows, (report.name, why.value)] if why else rows
 
 
 def _inside(path: Path, root: Path) -> str:
@@ -234,6 +287,7 @@ async def import_folder(
             await left_out.begin(context.job.id)
         total = len(listing.people)
         source = _source_of(context, root)
+        beside: list[tuple[str, str]] = []
         for done, folder in enumerate(listing.people, start=1):
             await context.raise_if_canceled()
             if context.stopping() == "pause":
@@ -246,11 +300,15 @@ async def import_folder(
             if left_out is not None:
                 rows = left_out_files(report, root)
                 await left_out.keep(context.job.id, rows, most=MAX_FOLDER_FILES)
+                beside.extend(beside_photos(report, root))
             await context.set_note(f"Importing {done:,} of {people_counted(total)}\u2026")
             await context.report_progress(done / total)
+        if left_out is not None:
+            # Last and past the photos' own cap, so no photo's row is crowded out.
+            await left_out.keep(context.job.id, beside, most=2 * MAX_FOLDER_FILES)
         await context.set_progress(1.0)
         await context.set_note(tally.said())
-        log.info("faces.folder.imported", folders=tally.people, added=tally.added)
+        log.info("faces.folder.imported", folders=tally.read, added=tally.added)
     finally:
         if tally.added:
             await ask(context.queue)

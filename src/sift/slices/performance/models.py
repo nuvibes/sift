@@ -231,6 +231,9 @@ class SelfTestView(Wire):
     held_while_measuring: int = 0
     full_while_measuring: int = 0
     """The loop's and the threads' stalls since Sift started that the benchmark caused."""
+    stands_from: int | None = None
+    """When `measurement` was measured (epoch seconds), where the last run got too few usable
+    readings to replace it."""
     whole_to_come: bool = False
     whole_due: bool = False
     """The kept result is short of a full run, and whether Sift still runs one by itself."""

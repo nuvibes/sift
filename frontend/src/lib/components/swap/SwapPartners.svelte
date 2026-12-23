@@ -147,7 +147,7 @@
 		{/if}
 	{/each}
 	<ShowMore of={listed} noun={COPY.noun} />
-	<MoreAbout text={COPY.helpMore} />
+	<MoreAbout about={COPY.helpAbout} text={COPY.helpMore} />
 
 	<Problem message={problem} />
 </SettingGroup>

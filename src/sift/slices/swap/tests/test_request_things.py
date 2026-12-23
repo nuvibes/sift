@@ -366,17 +366,20 @@ async def test_one_wish_never_waits_twice(rig: Rig) -> None:  # noqa: F811
     first = (await _ask(rig, ("person", world.person), files=(world.solo,))).json()
     assert first["already_waiting"] == 0
 
+    name = first["files"]["items"][0]["name"]
     same_file = await _ask(rig, files=(world.solo,))
     same_thing = await _ask(rig, ("person", world.person))
     both = await _ask(rig, ("person", world.person), files=(world.solo,))
     assert (same_file.status_code, same_file.json()["detail"]) == (
         409,
-        "You already asked for this file, and that request is still waiting for an admin.",
+        "You already asked for the file solo.mp4, and that request is still waiting for an admin.",
     )
     assert same_thing.json()["detail"] == (
-        "You already asked for this person, and that request is still waiting for an admin."
+        f"You already asked for the person {name}, and that request is still waiting for an admin."
     )
-    assert both.json()["detail"] == requests.already_waiting([("person", "a"), ("asset", "b")])
+    assert both.json()["detail"] == requests.already_waiting(
+        [("person", "a"), ("asset", "b")], None
+    )
 
     # What is new goes in a request of its own, and what already waits is counted, not repeated.
     more = (

@@ -61,7 +61,7 @@
 	import SwapPartners from '$lib/components/swap/SwapPartners.svelte';
 	import SwapRequests from '$lib/components/swap/SwapRequests.svelte';
 	import SwapsRunning from '$lib/components/swap/SwapsRunning.svelte';
-	import { SWAPS_HREF, SWAPS_WORDS } from '$lib/swap/swaps-page';
+	import { requestIn, SWAPS_HREF, SWAPS_WORDS } from '$lib/swap/swaps-page';
 	import { session as viewer } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
@@ -171,9 +171,11 @@
 
 	/* A link to one section: once the page is drawn, bring its heading into view. */
 	const hash = $derived(decodeURIComponent(page.url.hash.slice(1)));
+	/* A request's own link is brought into view by the list, once the list has read the request. */
+	const request = $derived(requestIn(hash));
 	$effect(() => {
 		const to = hash;
-		if (to === '' || here) return;
+		if (to === '' || here || request) return;
 		void tick().then(() => document.getElementById(to)?.scrollIntoView?.({ block: 'start' }));
 	});
 
@@ -256,6 +258,8 @@
 		await wrote(endSwap, "The swap couldn't be ended.");
 	}
 </script>
+
+<svelte:head><title>Swaps</title></svelte:head>
 
 {#snippet waiting(words: string, groups: SwapSession['manifest'] = null)}
 	<Panel label="The {noun}">
@@ -421,14 +425,17 @@
 		{:else if door === 'both-join'}
 			<JoinSwap exchange onjoined={(id) => open({ session: id, exchange: '1' })} />
 		{:else if !admin}
-			<div class="ask">
-				<Panel label={SWAPS_WORDS.ask.heading}>
-					<SectionHeading>{SWAPS_WORDS.ask.heading}</SectionHeading>
-					<p class="door">{SWAPS_WORDS.ask.how}</p>
-					<p class="door">{SWAPS_WORDS.ask.next}</p>
-				</Panel>
+			<!-- How to ask first; on a wide window it stands beside the requests, in an admin's columns. -->
+			<div class="sections">
+				<div class="running">
+					<Panel label={SWAPS_WORDS.ask.heading}>
+						<SectionHeading>{SWAPS_WORDS.ask.heading}</SectionHeading>
+						<p class="door">{SWAPS_WORDS.ask.how}</p>
+						<p class="door">{SWAPS_WORDS.ask.next}</p>
+					</Panel>
+				</div>
+				<div class="asked"><SwapRequests {request} /></div>
 			</div>
-			<SwapRequests />
 		{:else}
 			<div class="doors">
 				<Panel label="Start a swap">
@@ -462,7 +469,7 @@
 			</div>
 			<!-- In reading order; on a wide window the two that grow stand on the left. -->
 			<div class="sections">
-				<div class="asked"><SwapRequests /></div>
+				<div class="asked"><SwapRequests {request} /></div>
 				<div class="running"><SwapsRunning /></div>
 				<div class="devices"><SwapPartners /></div>
 				<div class="finished"><PastSwaps /></div>
@@ -492,11 +499,6 @@
 	.door,
 	.ended {
 		margin: 0;
-	}
-
-	/* A guest's one panel reads at a page's measure, not across a wide window. */
-	.ask {
-		max-inline-size: var(--page-measure);
 	}
 
 	/* One column in reading order: requests, in progress, devices, past swaps. */

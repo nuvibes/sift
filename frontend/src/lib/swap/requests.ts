@@ -42,27 +42,30 @@ export function askForSwap(assetIds: string[], things: AskedThing[] = []): Promi
 	return api.post<MySwapRequest>('/swap/requests', { body: { asset_ids: assetIds, things } });
 }
 
-/** The first `wanted` requests, at least a page of them, in as few answers as hold them. */
+/** The first `wanted` requests, at least a page of them, in as few answers as hold them; with
+ * `holding`, as many more as it takes to reach that one. */
 async function readTo<T extends { id: string }>(
 	path: Parameters<typeof api.get>[0],
-	wanted: number
+	wanted: number,
+	holding?: string
 ): Promise<RequestPage<T>> {
 	const upTo = Math.max(REQUESTS_A_PAGE, wanted);
 	const found = new Map<string, T>();
 	let offset = 0;
 	for (;;) {
-		const limit = Math.min(MOST_A_PAGE, upTo - offset);
+		const limit = upTo > offset ? Math.min(MOST_A_PAGE, upTo - offset) : MOST_A_PAGE;
 		const page = await api.get<RequestPage<T>>(path, { query: { limit, offset } });
 		for (const one of page.items) found.set(one.id, one);
 		offset += limit;
-		if (offset >= Math.min(upTo, page.total)) {
+		const reached = holding === undefined || found.has(holding);
+		if (offset >= page.total || (offset >= upTo && reached)) {
 			return { items: [...found.values()], total: page.total };
 		}
 	}
 }
 
-export function myRequests(wanted = 0): Promise<RequestPage<MySwapRequest>> {
-	return readTo<MySwapRequest>('/swap/requests/mine', wanted);
+export function myRequests(wanted = 0, holding?: string): Promise<RequestPage<MySwapRequest>> {
+	return readTo<MySwapRequest>('/swap/requests/mine', wanted, holding);
 }
 
 /** The next files of a request, from where the list has got to. */
@@ -94,8 +97,8 @@ export function withdrawRequest(id: string): Promise<void> {
 	return api.post<void>(`/swap/requests/${encodeURIComponent(id)}/withdraw`);
 }
 
-export function everyRequest(wanted = 0): Promise<RequestPage<SwapRequestRow>> {
-	return readTo<SwapRequestRow>('/swap/requests', wanted);
+export function everyRequest(wanted = 0, holding?: string): Promise<RequestPage<SwapRequestRow>> {
+	return readTo<SwapRequestRow>('/swap/requests', wanted, holding);
 }
 
 /** Approve leaves out the files the guest was already sent, unless `sendAgain`. */
@@ -119,6 +122,8 @@ export function undoDecline(id: string): Promise<void> {
 }
 
 const files = (n: number) => `${counted(n)} files`;
+/** One file by its name, or as the one picked where there is no name to show. */
+const oneFile = (name: string | null) => (name ? `the file "${name}"` : 'the file you chose');
 
 /** What a file is called by its kind, as Sift says one of them. */
 const KINDS: Record<string, string> = { video: 'video', image: 'photo', gif: 'GIF' };
@@ -141,25 +146,27 @@ const kindOf = (asked: Asked) =>
 export const REQUEST_WORDS = {
 	act: 'Ask for a swap',
 	askTitle: (n: number, name: string | null = null) =>
-		`Ask for ${n > 1 ? files(n) : name ? `the file "${name}"` : 'this file'} in a swap?`,
-	askWhat:
-		'Ask the admin to send these files to your own Sift. After your request is approved, join the swap with the token shown under Requests.',
+		`Ask for ${n > 1 ? files(n) : oneFile(name)} in a swap?`,
+	askWhat: (n: number, name: string | null = null) =>
+		`Ask the admin to send ${n > 1 ? `these ${files(n)}` : oneFile(name)} to your own Sift. After your request is approved, join the swap with the token shown under Requests.`,
 	/** One thing by its kind and name, or several of one kind counted. */
 	askThingsTitle: (kind: ThingKind, names: string[]) =>
 		names.length === 1
 			? `Ask for the ${THING_WORDS[kind][0]} "${names[0]}" in a swap?`
 			: `Ask for ${counted(names.length)} ${THING_WORDS[kind][1]} in a swap?`,
-	askThingsWhat: (kind: ThingKind, n: number) => {
+	askThingsWhat: (kind: ThingKind, names: string[]) => {
 		const [one, many] = THING_WORDS[kind];
-		const these = n === 1 ? `this ${one}` : `these ${many}`;
-		const as = n === 1 ? `the ${one} is` : `the ${many} are`;
+		const alone = names.length === 1;
+		const these = alone ? `the ${one} "${names[0]}"` : `these ${counted(names.length)} ${many}`;
+		const as = alone ? `the ${one} is` : `the ${many} are`;
 		return `Ask the admin to send every file of ${these} shared with you, as ${as} when the admin approves. After your request is approved, join the swap with the token shown under Requests.`;
 	},
 	ask: 'Send request',
-	sent: 'Request sent',
+	/** Said before what was asked for, by name. */
+	sent: 'Request sent for ',
 	/** What was left out because it already waits in another request of the asker. */
-	sentBut: (said: string, n: number) =>
-		`Request sent. ${said} of the things you chose ${n === 1 ? 'was' : 'were'} left out, because ${n === 1 ? 'that one already waits' : 'those already wait'} in another request of yours.`,
+	leftOut: (said: string, n: number) =>
+		`${said} of the things you chose ${n === 1 ? 'was' : 'were'} left out, because ${n === 1 ? 'that one already waits' : 'those already wait'} in another request of yours.`,
 	notSent: "The request couldn't be sent",
 	show: 'Show requests',
 	title: 'Requests',
@@ -278,7 +285,7 @@ export function everyWords(row: Pick<SwapRequestRow, 'state'> & Partial<SwapRequ
 
 /** What a request asks for as a toast names it: its files by name, or where it names any thing,
  * the first by its kind and name and the rest counted, as its card says them. */
-function askedNamed(row: SwapRequestRow): (string | ToastPiece)[] {
+function askedNamed(row: Pick<SwapRequestRow, 'files'>): (string | ToastPiece)[] {
 	const [first] = row.files.items;
 	if (!first) return [REQUEST_WORDS.aSwap];
 	if (row.files.items.every((one) => !isThing(one.kind))) {
@@ -299,6 +306,13 @@ function askedNamed(row: SwapRequestRow): (string | ToastPiece)[] {
 /** A guest's request as a toast names it: the guest and what was asked for, each a way there. */
 function requestNamed(row: SwapRequestRow): (string | ToastPiece)[] {
 	return [place(row.guest_name, USERS_HREF), "'s request for ", ...askedNamed(row)];
+}
+
+/** What a request just sent asks for, and what it left out because that waits already. */
+export function sentToast(sent: MySwapRequest): (string | ToastPiece)[] {
+	const waiting = sent.already_waiting ?? 0;
+	const left = waiting > 0 ? [`. ${REQUEST_WORDS.leftOut(counted(waiting), waiting)}`] : [];
+	return [REQUEST_WORDS.sent, ...askedNamed(sent), ...left];
 }
 
 /** What a Decline did, and to whom. */

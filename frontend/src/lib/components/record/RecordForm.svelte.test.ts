@@ -352,6 +352,11 @@ it("puts a page's own sentence and a route's refusal in words in front of the re
 	expect(saveProblem(new ApiError(422, 'x', 'Choose a tag from another branch.'))).toBe(
 		'Choose a tag from another branch.'
 	);
+	const pace = 'Too many requests. Try again in a moment.';
+	expect(saveProblem(new ApiError(429, pace, pace, undefined, false, true))).toBe(pace);
+	expect(saveProblem(new Error('no'), "The tag couldn't be saved.")).toBe(
+		"The tag couldn't be saved."
+	);
 });
 
 it('throws the whole draft away on Cancel', () => {

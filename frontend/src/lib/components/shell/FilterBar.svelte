@@ -460,10 +460,11 @@
 
 	/* Whether this row holds anything, which decides whether it draws its ground: what is in it, not
 	   what the screen offers, or Browse would draw an empty slab. An empty row keeps its height, so
-	   every title stays on one line. Held while the facets are open, so their first pick moves nothing. */
-	const nothing = $derived(
-		!anything && !panelOpen && trailing.length === 0 && !tools.extra && !menusHere
-	);
+	   every title stays on one line. Held while the facets are open, so their first pick moves
+	   nothing, and then it says why it is empty (`unfiltered`). */
+	const holds = $derived(anything || trailing.length > 0 || !!tools.extra || menusHere);
+	const nothing = $derived(!holds && !panelOpen);
+	const unfiltered = $derived(!holds && panelOpen && !tools.narrowingName && !tools.besideTheName);
 
 	/*
 	 * A column's picks, written into the column's named parameter rather than the typed query, so
@@ -809,6 +810,10 @@
 							<Chip icon="filter_alt">{tools.narrowingName}</Chip>
 						{/if}
 
+						{#if unfiltered}
+							<span class="unfiltered">No filters yet. The filters you choose show here.</span>
+						{/if}
+
 						<!-- Whatever the screen wants BESIDE that chip. The one caller is Theater, whose two controls
 				     about the whole wall have nowhere else to be while the screen is filled: the top bar they
 				     live on is not drawn then. See `besideTheName`. -->
@@ -994,6 +999,11 @@
 		gap: var(--space-2);
 		flex: 1;
 		min-width: 0;
+	}
+
+	.unfiltered {
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
 	}
 
 	.tools {

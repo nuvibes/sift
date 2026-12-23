@@ -23,14 +23,14 @@ export const RUN_SECONDS = 600;
 /* A sentence's first letter up: Activity's words start a sentence here. */
 const capitalized = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-/* What a run is doing past its encoding rounds, by the server's name for each step. */
-const NOW: Record<string, string> = {
-	encoding: 'one more round, between the two quickest',
-	decoder: 'timing how quickly the computer running Sift decodes video and seeks into a file',
-	storage: 'reading a few large files from each drive and share',
-	previews: 'generating previews on your GPU',
-	models: 'timing each installed model',
-	together: 'running everything together'
+/* What each stage of a run after the encoding rounds does, by the server's name for the stage. */
+const STAGES: Record<string, string> = {
+	decoder: 'Timing how fast the computer running Sift decodes video and seeks into a file\u2026',
+	storage: 'Reading a few large files from each drive and share\u2026',
+	previews: 'Generating previews on your GPU\u2026',
+	tuning: 'Finding the fastest way to run each installed model\u2026',
+	models: 'Timing each installed model\u2026',
+	together: 'Running everything at the same time\u2026'
 };
 
 export const COPY = {
@@ -99,8 +99,9 @@ export const COPY = {
 		busy: 'Benchmarking\u2026 the computer running Sift is busy until the benchmark finishes.',
 		round: (at: number, of: number) =>
 			`Round ${at} of up to ${of}. Each round encodes more clips at the same time than the last, then a final round tries a number between the two quickest. The rounds end early if the computer running Sift stops keeping up.`,
-		roundsDone: (done: number, of: number, step: string | null) =>
-			`Encoding rounds done: ${done} of up to ${of}.${step && step in NOW ? ` Now ${NOW[step]}.` : ''}`,
+		roundsDone: (done: number, of: number, more: boolean) =>
+			`Encoding rounds done: ${done} of up to ${of}.${more ? ' One more round tries a number between the two quickest.' : ''}`,
+		stage: (step: string): string | undefined => STAGES[step],
 		run: 'Run the benchmark',
 		again: 'Run the benchmark again',
 		unmeasured:
@@ -127,13 +128,16 @@ export const COPY = {
 			n === 1
 				? `${only} already matches what Sift measured.`
 				: `${counted(n)} settings already match what Sift measured.`,
-		/* One line for every reading taken while other programs were busy; each is under the fold. */
-		disturbed: (n: number) =>
-			n === 1
-				? 'A reading was taken while other programs were busy, so that reading may be off.'
-				: `${counted(n)} readings were taken while other programs were busy, so they may be off.`,
+		/* The one reading taken while other programs were busy, in the server's own sentence; several
+		   are counted, each under the fold. */
+		disturbed: (warnings: string[]) =>
+			warnings.length === 1
+				? `${warnings[0]} That reading may be off.`
+				: `${counted(warnings.length)} readings may be off because other programs were busy. To see which, open What the benchmark measured.`,
 		matches: 'Already matching',
 		notEnough: 'The benchmark finished without enough results. Run the benchmark again.',
+		stands: (day: string) =>
+			`The last benchmark didn't get enough usable readings, so Sift kept the result from ${day}. For a new result, close other programs and run the benchmark again.`,
 		decode: (fps: number, ms: number, share: boolean) =>
 			`Decodes about ${counted(fps)} frames a second at 720p, and one seek into a file costs about ${ms} ms.${share ? " On a network share, Generate and Identify weigh both figures against the share's speed to choose how to read each file." : ''}`,
 		/* A suggestion's one line; the server's whole reason is under More about this. */

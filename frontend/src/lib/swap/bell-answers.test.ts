@@ -21,6 +21,7 @@ describe('the request a bell message is about', () => {
 		const every = vi.spyOn(requests, 'everyRequest');
 		every.mockResolvedValue({ items: [ROW], total: 1 });
 		expect(await requestNow('r1')).toBe(ROW);
+		expect(every).toHaveBeenLastCalledWith(0, 'r1');
 		expect(await requestNow('other')).toBeNull();
 		expect(await requestNow(null)).toBeNull();
 		every.mockRejectedValue(new Error('dropped'));

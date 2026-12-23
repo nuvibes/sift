@@ -7,6 +7,7 @@
 	import { page } from '$app/state';
 	import GuideStep from '$lib/components/common/GuideStep.svelte';
 	import { session } from '$lib/shell/session.svelte';
+	import { dialogs } from '$lib/tips/dialogs.svelte';
 	import { anchorOf, guide } from '$lib/tips/guide.svelte';
 	import { shellOffers, standsAside } from '$lib/tips/tours';
 
@@ -18,14 +19,15 @@
 		for (const id of shellOffers(who, here)) void guide.offer(id);
 	});
 
-	/* A file's view or Settings open over the page covers what a step points at: the tour stands
-	   aside, and is at the same step when the panel closes. */
-	const step = $derived(standsAside(page.state) ? null : guide.step);
-	const anchor = $derived(step ? anchorOf(step) : null);
+	/* A file's view, Settings or a dialog open over the page covers what a step points at: the tour
+	   stands aside, and is at the same step when the page is back. */
+	const walking = $derived(standsAside(page.state) ? null : guide.step);
+	const anchor = $derived(walking ? anchorOf(walking) : null);
+	const step = $derived(dialogs.cover(anchor) ? null : walking);
 
 	/* The ring says which control the step means; nothing else on the page is dimmed or held. */
 	$effect(() => {
-		const ringed = anchor;
+		const ringed = step ? anchor : null;
 		ringed?.setAttribute('data-tip-ring', '');
 		return () => ringed?.removeAttribute('data-tip-ring');
 	});

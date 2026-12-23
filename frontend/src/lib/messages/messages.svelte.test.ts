@@ -4,8 +4,10 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import Envelope from '$lib/components/shell/Envelope.svelte';
 import type { InboxLike, ListState, Message } from './inbox.svelte';
+import messageRowSource from './MessageRow.svelte?raw';
 import MessagesPanel from './MessagesPanel.svelte';
 import { badgeOf } from './messages-words';
 import { pageOf } from '$lib/entity/related.svelte';
@@ -145,6 +147,36 @@ it('shows a first few, then the next few on Show N more', () => {
 	more?.click();
 	expect(inbox.more).toHaveBeenCalled();
 	expect(panel.textContent).not.toContain('Show fewer');
+});
+
+it('leads from a message about a request to that request', () => {
+	const about = (id: string | null) => ({
+		...message(1),
+		pieces: [
+			{ ...message(1).pieces[0], text: 'wren', kind: 'swap_request', id, href: '/swap/requests' }
+		]
+	});
+	const panel = draw(MessagesPanel, { inbox: standIn([about('r1')]), now: NOW });
+	expect(panel.querySelector('a.open')?.getAttribute('href')).toBe('/swap#request-r1');
+	unmount(instance as Record<string, unknown>);
+	const bare = draw(MessagesPanel, { inbox: standIn([about(null)]), now: NOW });
+	expect(bare.querySelector('a.open')?.getAttribute('href')).toBe('/swap/requests');
+});
+
+it('stands the answers on a line of their own under the sentence, at any width', () => {
+	const asking = { ...message(1), actions: [{ id: 'approve', label: 'Approve' }] };
+	const panel = draw(MessagesPanel, { inbox: standIn([asking, message(2)]), now: NOW });
+	const [asked, plain] = [...panel.querySelectorAll<HTMLElement>('li.message')];
+	expect(plain.querySelector('.answers')).toBeNull();
+	applyStyles(messageRowSource, asked);
+	const at = (selector: string) =>
+		getComputedStyle(asked.querySelector(selector) as HTMLElement).getPropertyValue('grid-area');
+	expect([at('.open'), at('.after'), at('.answers')]).toEqual([
+		'1 / 1',
+		'1 / 2',
+		'2 / 1 / auto / -1'
+	]);
+	removeStyles();
 });
 
 it('offers a kind its answers beside the row, never inside its way in', () => {

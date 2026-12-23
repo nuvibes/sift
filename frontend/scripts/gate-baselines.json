@@ -189,7 +189,7 @@
 			"frontend/scripts/check_named_motions.js": 43,
 			"frontend/scripts/check_near_pictures.js": 30,
 			"frontend/scripts/check_no_dead_css_under_a_spread.js": 34,
-			"frontend/scripts/check_no_hex_literals.js": 32,
+			"frontend/scripts/check_no_hex_literals.js": 33,
 			"frontend/scripts/check_no_native_chrome.js": 105,
 			"frontend/scripts/check_one_facts_definition.js": 24,
 			"frontend/scripts/check_one_field.js": 37,

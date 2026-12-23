@@ -79,8 +79,12 @@ describe('Ask for a swap', () => {
 	});
 
 	it('asks in two sentences at most, and counts the files', () => {
-		expect(REQUEST_WORDS.askWhat.split(/(?<=\.)\s/)).toHaveLength(2);
-		expect(REQUEST_WORDS.askTitle(1)).toBe('Ask for this file in a swap?');
+		for (const said of [REQUEST_WORDS.askWhat(1, 'walk'), REQUEST_WORDS.askWhat(1200)]) {
+			expect(said.split(/(?<=\.)\s/)).toHaveLength(2);
+		}
+		expect(REQUEST_WORDS.askWhat(1)).toContain('to send the file you chose to your own Sift.');
+		expect(REQUEST_WORDS.askWhat(1200)).toContain('to send these 1,200 files to your own Sift.');
+		expect(REQUEST_WORDS.askTitle(1)).toBe('Ask for the file you chose in a swap?');
 		expect(REQUEST_WORDS.askTitle(1, 'harbor-walk.mp4')).toBe(
 			'Ask for the file "harbor-walk.mp4" in a swap?'
 		);
@@ -188,6 +192,12 @@ it('reads a long list again in as many answers as the server hands it over in', 
 	expect((await myRequests(225)).items).toHaveLength(225);
 	expect((await myRequests(1000)).items).toHaveLength(230);
 	expect(get).toHaveBeenCalledTimes(5);
+
+	get.mockClear();
+	const found = await myRequests(0, 'r210');
+	expect(found.items.some((one) => one.id === 'r210')).toBe(true);
+	expect(get.mock.calls.length).toBeLessThan(5);
+	expect((await myRequests(0, 'gone')).items).toHaveLength(230);
 	get.mockRestore();
 });
 
@@ -216,9 +226,12 @@ describe('Ask for a swap on a thing', () => {
 			'Ask for 2 Photo Sets in a swap?'
 		);
 		for (const kind of Object.keys(THING_WORDS) as (keyof typeof THING_WORDS)[]) {
-			for (const count of [1, 3]) {
-				const said = REQUEST_WORDS.askThingsWhat(kind, count);
+			for (const names of [['poolside'], ['a', 'b', 'c']]) {
+				const said = REQUEST_WORDS.askThingsWhat(kind, names);
 				expect(said.split(/(?<=\.)\s/)).toHaveLength(2);
+				expect(said).toContain(
+					names.length === 1 ? `the ${THING_WORDS[kind][0]} "poolside"` : `these 3 `
+				);
 				expect(said).toContain('when the admin approves');
 				expect(said).not.toMatch(/\b(it|them|they|their)\b/i);
 			}
@@ -229,6 +242,8 @@ describe('Ask for a swap on a thing', () => {
 		expect(REQUEST_WORDS.andMore(1)).toBe('and 1 more file');
 		expect(REQUEST_WORDS.andMore(2, true)).toBe('and 2 more things');
 		expect(REQUEST_WORDS.holds(1, null)).toBe('1 file shared with you now');
-		expect(REQUEST_WORDS.sentBut('2', 2)).toContain('2 of the things you chose were left out');
+		expect(REQUEST_WORDS.leftOut('1', 1)).toBe(
+			'1 of the things you chose was left out, because that one already waits in another request of yours.'
+		);
 	});
 });

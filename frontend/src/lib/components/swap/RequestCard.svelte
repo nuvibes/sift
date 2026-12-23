@@ -38,6 +38,8 @@
 		/** The time the list was read, in seconds, so "how long ago" moves with it. */
 		now: number;
 		busy?: boolean;
+		/** A link led to this request: ringed, with everything it asks for listed. */
+		linked?: boolean;
 		onwithdraw?: () => void;
 		ondecline?: () => void;
 		/** Approve, and whether the files the guest was already sent go again. */
@@ -50,6 +52,7 @@
 		request,
 		now,
 		busy = false,
+		linked = false,
 		onwithdraw,
 		ondecline,
 		onapprove,
@@ -114,7 +117,7 @@
 </script>
 
 <!-- A long name is cut short, and said whole on hover and on focus. -->
-{#snippet linked(file: RequestedFile)}<span class="name">
+{#snippet nameLink(file: RequestedFile)}<span class="name">
 		<Tooltip label={file.name ?? ''} stretch shrinks>
 			<span class="cut">
 				{#if isThing(file)}<a class="who" href={pageOfThing(file)}>
@@ -128,7 +131,7 @@
 
 {#snippet named(file: RequestedFile)}{#if file.name}{REQUEST_WORDS.the(
 			file
-		)}{' '}{/if}{@render linked(file)}{/snippet}
+		)}{' '}{/if}{@render nameLink(file)}{/snippet}
 
 {#snippet picture(file: RequestedFile)}
 	<span class="picture">
@@ -157,7 +160,7 @@
 			{REQUEST_WORDS.holds(file.files, guest)}
 		</span>{/if}{/snippet}
 
-<div class="card">
+<div class="card" class:linked>
 	<Panel label={guest ? REQUEST_WORDS.from(guest) : REQUEST_WORDS.yours} gap="sm">
 		<div class="head">
 			{#if first}{@render picture(first)}{/if}
@@ -187,7 +190,7 @@
 						{guest ? REQUEST_WORDS.noneFrom(guest) : REQUEST_WORDS.noneOfYours}
 					</p>
 				{:else if guest && lone && total > 1}
-					<p class="note">{@render linked(lone)} {REQUEST_WORDS.isNoLongerShared(guest)}</p>
+					<p class="note">{@render nameLink(lone)} {REQUEST_WORDS.isNoLongerShared(guest)}</p>
 				{:else if guest && unshared > 0}
 					<p class="note">{REQUEST_WORDS.noLongerShared(unshared, total, guest, things)}</p>
 				{/if}
@@ -201,7 +204,7 @@
 					<p class="note">
 						{REQUEST_WORDS.sentOne(guest)}
 						{REQUEST_WORDS.sentOneFile}
-						{@render linked(sentOne)}
+						{@render nameLink(sentOne)}
 						{REQUEST_WORDS.sentOn(whenText(sentOne.sent_at, now))}
 					</p>
 				{:else if guest && sent > 1}
@@ -238,21 +241,24 @@
 		</div>
 
 		{#if total > 1}
-			<Fold summary={REQUEST_WORDS.each}>
-				<ul class="files">
-					{#each steps.of(files) as file (file.id)}
-						<li>
-							{@render picture(file)}<span class="file">
-								{@render named(file)}{#if guest && !file.shared}{' '}<span class="note">
-										{REQUEST_WORDS.unshared(guest)}
-									</span>{/if}
-								{@render holds(file)}
-							</span>
-						</li>
-					{/each}
-				</ul>
-				<ShowMore of={steps} noun="files" />
-			</Fold>
+			<!-- Drawn again when a link leads here, since a fold starts open or shut. -->
+			{#key linked}
+				<Fold summary={REQUEST_WORDS.each} open={linked}>
+					<ul class="files">
+						{#each steps.of(files) as file (file.id)}
+							<li>
+								{@render picture(file)}<span class="file">
+									{@render named(file)}{#if guest && !file.shared}{' '}<span class="note">
+											{REQUEST_WORDS.unshared(guest)}
+										</span>{/if}
+									{@render holds(file)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+					<ShowMore of={steps} noun="files" />
+				</Fold>
+			{/key}
 		{/if}
 
 		{#if guest && sent > 1}
@@ -285,6 +291,11 @@
 
 	.card {
 		container-type: inline-size;
+	}
+
+	.card.linked {
+		border-radius: var(--radius-lg);
+		outline: var(--focus-outline);
 	}
 
 	.head {

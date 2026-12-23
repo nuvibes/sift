@@ -61,6 +61,7 @@
 		VerbMore
 	} from '$lib/components/common';
 	import { faceVerbs } from '$lib/components/faces/verbs';
+	import { deleteFacesAsks, discardFacesAsks } from '$lib/components/faces/group-questions';
 	import { barShape, type Verb } from '$lib/components/common/verbs';
 	import { isMissing } from '$lib/api/client';
 	import {
@@ -696,9 +697,7 @@
 
 <ConfirmDialog
 	bind:open={confirmRemove}
-	title="Delete these faces?"
-	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
-		"file. This can't be undone, and no file is deleted."}
+	{...deleteFacesAsks(acting.length)}
 	more="Delete anything that was never a face, or a face too blurred or small to recognize."
 	confirmLabel="Delete permanently"
 	destructive
@@ -707,9 +706,7 @@
 
 <ConfirmDialog
 	bind:open={confirmAside}
-	title="Discard these faces?"
-	consequence={'These faces move to Discarded as a new group, where you can restore them. The rest of ' +
-		'this group stays, and no file is changed.'}
+	{...discardFacesAsks(acting.length)}
 	confirmLabel="Discard"
 	onconfirm={() => void setAside()}
 />

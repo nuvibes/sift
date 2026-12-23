@@ -23,6 +23,8 @@
 	});
 </script>
 
+<svelte:head><title>Favorites</title></svelte:head>
+
 <AssetGrid
 	source={FAVORITES_SOURCE}
 	query={QUERY}

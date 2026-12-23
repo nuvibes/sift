@@ -115,14 +115,15 @@ NOT_DECLINED = "This request isn't declined any more."
 NO_LONGER_WAITS = "The 14 days for an answer are over, so this request stays declined."
 NOTHING_TO_ASK = "Choose what to ask for."
 TOO_MANY_THINGS = f"A request can ask for at most {MOST_THINGS:,} things."
-ADMINS_START = "You can start a swap yourself, under Swap with another Sift."
+ADMINS_START = "You can start a swap yourself. Choose Start a swap on the Swaps page."
 
 
-def already_waiting(asked: Sequence[Key]) -> str:
-    """Why a second ask is refused: everything in it waits in a request of the same guest."""
+def already_waiting(asked: Sequence[Key], name: str | None) -> str:
+    """Why a second ask is refused: everything in it waits in a request of the same guest. `name`
+    is what the one file or thing asked for is called, where that is one and it has a name."""
     if len(asked) == 1:
-        word = KIND_WORDS[asked[0][0]][0]
-        return f"You already asked for this {word}, and that request is still waiting for an admin."
+        what = f"{KIND_WORDS[asked[0][0]][0]} {name or 'you chose'}"
+        return f"You already asked for the {what}, and that request is still waiting for an admin."
     return (
         "You already asked for everything you chose, and those requests are still waiting"
         " for an admin."
@@ -451,7 +452,7 @@ class SwapRequests:
                 waiting.update((str(row["kind"]), str(row["id"])) for row in rows)
             fresh = [one for one in asked if one not in waiting]
             if not fresh:
-                raise RequestRefused(already_waiting(asked))
+                raise RequestRefused(await self._already_waiting(asked, names))
             files = [one for kind, one in fresh if kind == FILE]
             known = [one for one in fresh if one[0] != FILE]
             await connection.execute(_INSERT, (request_id, guest.id, now, now + WAITS_SECONDS))
@@ -469,6 +470,15 @@ class SwapRequests:
             announce(Audience.of_user(guest.id), About.MESSAGES)
         log.info("swap.request_asked", request=request_id[-8:], files=len(files), things=len(known))
         return request_id, len(asked) - len(fresh)
+
+    async def _already_waiting(self, asked: Sequence[Key], names: Mapping[Key, SeenThing]) -> str:
+        """The refusal of an ask that waits already, the one thing asked for called by its name."""
+        name = None
+        if len(asked) == 1:
+            kind, one = asked[0]
+            files = await names_now(self._db, {FILE: [one]}) if kind == FILE else {}
+            name = files.get(asked[0]) if kind == FILE else names[asked[0]].name
+        return already_waiting(asked, name)
 
     async def _things_found(
         self, guest_id: str, things: Collection[Key]

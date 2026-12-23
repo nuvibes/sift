@@ -58,10 +58,10 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-async function draw(): Promise<HTMLElement> {
+async function draw(request: string | null = null): Promise<HTMLElement> {
 	host = document.createElement('div');
 	document.body.append(host);
-	shown = mount(Page, { target: host });
+	shown = mount(Page, { target: host, props: { request } });
 	await settle();
 	return host;
 }
@@ -189,7 +189,7 @@ it('shows the first few requests and reads more as they are asked for', async ()
 	drawn.querySelector<HTMLElement>('[data-step="more"]')?.click();
 	await settle();
 
-	expect(held.mine).toHaveBeenLastCalledWith(25);
+	expect(held.mine).toHaveBeenLastCalledWith(25, undefined);
 	expect(drawn.querySelectorAll('.list > li')).toHaveLength(8);
 });
 
@@ -202,6 +202,53 @@ const row = (state: string, more: object = {}) => ({
 	no_longer_shared: 0,
 	session_id: null,
 	...more
+});
+
+it('shows the request a link names, its files listed, though it stands past the first few', async () => {
+	const seen: string[] = [];
+	const was = Element.prototype.scrollIntoView;
+	Element.prototype.scrollIntoView = function () {
+		seen.push(this.id);
+	};
+	try {
+		held.admin = true;
+		const two = { files: files(file('a1'), file('a2')) };
+		const all = Array.from({ length: 9 }, (_unused, at) =>
+			row('waiting', { id: `r${at}`, ...two })
+		);
+		held.every.mockResolvedValue(page(...all));
+
+		const drawn = await draw('r7');
+
+		expect(held.every).toHaveBeenCalledWith(0, 'r7');
+		const cards = [...drawn.querySelectorAll<HTMLElement>('.list > li')];
+		expect(cards).toHaveLength(5);
+		expect(cards[0].id).toBe('request-r7');
+		expect(cards.map((one) => one.querySelector('details')?.open)).toEqual([
+			true,
+			...Array(4).fill(false)
+		]);
+		expect(seen).toEqual(['request-r7']);
+	} finally {
+		Element.prototype.scrollIntoView = was;
+	}
+});
+
+it('goes to the heading, once, when the request a link names is gone', async () => {
+	const seen: string[] = [];
+	const was = Element.prototype.scrollIntoView;
+	Element.prototype.scrollIntoView = function () {
+		seen.push(this.id);
+	};
+	try {
+		held.admin = true;
+		held.every.mockResolvedValue(page(row('waiting')));
+		await draw('gone');
+		expect(seen).toEqual(['requests']);
+		expect(held.every).toHaveBeenCalledTimes(1);
+	} finally {
+		Element.prototype.scrollIntoView = was;
+	}
 });
 
 async function pressDecline(drawn: HTMLElement): Promise<void> {

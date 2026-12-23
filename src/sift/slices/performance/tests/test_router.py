@@ -749,6 +749,17 @@ def test_each_storage_shows_what_sift_achieves_against_what_it_can_give(
     assert shown[1]["read_megabytes"] is None and shown[1]["small_files_per_second"] is None
 
 
+def test_the_screen_is_told_the_date_of_a_result_the_last_run_could_not_replace(
+    client: TestClient,
+) -> None:
+    signed_in = _as_admin(client)
+    assert signed_in.get("/api/performance/self-test").json()["stands_from"] is None
+
+    part_of_app(client.app, SELF_TEST_RUNNER).stood = 1234  # type: ignore[arg-type]
+
+    assert signed_in.get("/api/performance/self-test").json()["stands_from"] == 1234
+
+
 def test_a_note_that_a_reading_was_disturbed_is_marked_a_warning() -> None:
     view = importlib.import_module("sift.slices.performance.router")._view(
         SelfTest(),

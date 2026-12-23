@@ -41,7 +41,9 @@ const ALLOWED = new Set([
 	// The GROUNDS it is measured against are read out of `app.css` rather than written here, which
 	// is the half that would otherwise be a second declaration of the palette; what is left is a
 	// handful of arguments. Nothing on any screen is one of these colours because of them.
-	join(SRC, 'lib/theme/accent.test.ts')
+	join(SRC, 'lib/theme/accent.test.ts'),
+	// A color of your own, typed in, and the grounds it is judged against.
+	join(SRC, 'lib/settings-ui/ThemeChoices.cover.test.ts')
 ]);
 
 const LOOKS_AT = new Set(['.svelte', '.css', '.ts', '.js']);

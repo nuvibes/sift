@@ -14,21 +14,23 @@
 	/* WHY NOT BITS-UI: `<details>` is the site's disclosure and it is already right: open or
 	closed, on the keyboard, in the accessibility tree and found by find-in-page. */
 
-	/* Reference material folded away under the same words everywhere, "More about this". */
+	/* Reference material folded away under "More about this", or about the thing by name. */
 	import type { Snippet } from 'svelte';
 
 	interface Props {
+		/** What there is more to read about, where no heading beside it says so. */
+		about?: string;
 		/** A plain sentence, for the common case. */
 		text?: string;
 		/** Or markup, where the folded part has a link or a code span in it. */
 		children?: Snippet;
 	}
 
-	let { text, children }: Props = $props();
+	let { about = 'this', text, children }: Props = $props();
 </script>
 
 <details class="more">
-	<summary>More about this</summary>
+	<summary>More about {about}</summary>
 	{#if children}{@render children()}{:else}<p>{text}</p>{/if}
 </details>
 

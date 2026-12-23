@@ -29,7 +29,7 @@ from sift.kernel.jobs import JobQueue
 from sift.kernel.wire import Wire
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.faces import folder_import
-from sift.slices.faces.folder_import import FACE_FOLDER_IMPORT, worded
+from sift.slices.faces.folder_import import BESIDE_WORDS, FACE_FOLDER_IMPORT, worded
 from sift.slices.faces.models import Finding
 from sift.slices.faces.models_http import FolderByPath, FolderImportStarted
 from sift.slices.faces.router_common import (
@@ -277,7 +277,8 @@ async def import_reference_folder(
 
 
 class LeftOutFiles(Wire):
-    """The pictures a folder import left out for one reason."""
+    """What a folder import counts under one reason: photos left out, files that are no photo, or
+    folders to check."""
 
     reason: str
     #: The words its report counts them in ("facing away").
@@ -286,8 +287,9 @@ class LeftOutFiles(Wire):
 
 
 class FolderLeftOut(Wire):
-    """Which pictures a folder import left out, most common reason first. Each path is inside the
-    chosen folder."""
+    """What a folder import's report counts, in its order: the photos left out, most common reason
+    first, then the files that are no photo and the folders to check. Each path is inside the chosen
+    folder."""
 
     left_out: list[LeftOutFiles]
 
@@ -302,10 +304,14 @@ async def folder_left_out(
     by_reason: dict[str, list[str]] = {}
     for file, reason in await LeftOutStore(database).of(job_id):
         by_reason.setdefault(reason, []).append(file)
-    ordered = sorted(by_reason.items(), key=lambda item: -len(item[1]))
+    beside = [reason.value for reason in BESIDE_WORDS]
+    ordered = sorted(
+        by_reason.items(),
+        key=lambda item: (beside.index(item[0]) + 1 if item[0] in beside else 0, -len(item[1])),
+    )
     return FolderLeftOut(
         left_out=[
-            LeftOutFiles(reason=reason, words=worded(Finding(reason)), files=files)
+            LeftOutFiles(reason=reason, words=worded(Finding(reason), len(files)), files=files)
             for reason, files in ordered
         ]
     )

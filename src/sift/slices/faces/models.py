@@ -123,6 +123,10 @@ class Finding(StrEnum):
     NEAR_DUPLICATE = "near_duplicate"
     BELOW_MINIMUM = "below_minimum"
     ODD_ONE_OUT = "odd_one_out"
+    #: Of a file in a person's folder, and of a whole folder: what its import report lists.
+    NOT_A_PHOTO = "not_a_photo"
+    NO_PHOTOS = "no_photos"
+    NONE_USABLE = "none_usable"
 
 
 @dataclass(frozen=True, slots=True)

@@ -154,17 +154,18 @@ export class SaveRefused extends Error {
 	}
 }
 
-/** What to put in front of somebody when their record would not save. */
 /** The field a refusal is about, where the route named one, so a form can say it there. */
 export function refusedField(failure: unknown): string | undefined {
 	return failure instanceof ApiError && failure.status === 422 ? failure.field : undefined;
 }
 
-export function saveProblem(failure: unknown): string {
+/** What a form says when its record would not save: the refusal's own sentence, else `ours`. */
+export function saveProblem(failure: unknown, ours = "Your changes couldn't be saved."): string {
 	if (failure instanceof SaveRefused) return failure.message;
+	if (failure instanceof ApiError && failure.said) return failure.message;
 	if (failure instanceof ApiError && failure.status === 422 && failure.detail)
 		return failure.detail;
-	return "Your changes couldn't be saved.";
+	return ours;
 }
 
 /* Follow the switch, on the shared instance only, so a test's `Fields` leaves no listener. */

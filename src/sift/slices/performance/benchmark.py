@@ -143,6 +143,12 @@ WENT_WRONG: Final = "something went wrong while it ran"
 #: Why a run taken off the queue before it ended did not finish.
 STOPPED: Final = "it was stopped"
 
+#: The end of a pressed run with too few usable readings, on a device with an earlier result.
+STOOD: Final = (
+    "The benchmark didn't get enough usable readings, so Sift kept the earlier result. "
+    "See that result in Settings > Performance."
+)
+
 #: The end of a run that suggests.
 SUGGESTED: Final = "The benchmark finished. See its suggestions in Settings > Performance."
 
@@ -658,7 +664,8 @@ async def run_benchmark(
     left_out = storages.left_out() if storages and context.payload.get("root_id") else None
     if not changes:
         measured = runner.state.measurement
-        ended = UNSURE if measured is not None and not measured.sure else AGREED
+        clear = runner.stood is None and (measured is None or measured.sure)
+        ended = AGREED if clear else UNSURE
         ended = f"{ended} {left_out}" if left_out else ended
         first.now(AutomaticRun(job_id=job_id, state="agreed", said=ended, holds=not quiet))
         await context.set_note(" ".join([ended, *drained.said()]))
@@ -731,7 +738,9 @@ async def _suggest_only(context: JobContext, runner: SelfTestRunner) -> None:
         why = WENT_WRONG if measurement is None else measurement.failed
         raise JobFailedPermanently(failed_sentence(why or WENT_WRONG))
     await context.set_progress(1.0)
-    await context.set_note(" ".join([SUGGESTED, *drained.said()]))
+    await context.set_note(
+        " ".join([SUGGESTED if runner.stood is None else STOOD, *drained.said()])
+    )
 
 
 def _found(
@@ -740,12 +749,15 @@ def _found(
     runner: SelfTestRunner,
     current: dict[str, int],
 ) -> list[Recommendation]:
-    """What a finished automatic run recommends, failing the run where it found nothing."""
+    """What a finished automatic run recommends, failing the run where it found nothing. Nothing
+    where the kept result stands: what is on screen isn't this run's to set."""
     measurement = runner.state.measurement
     if measurement is None:
         _fail(first, job_id, WENT_WRONG)
     if measurement.failed is not None:
         _fail(first, job_id, measurement.failed)
+    if runner.stood is not None:
+        return []
     found = runner.recommend(measurement, current=current)
     if not found and (measurement.why is None or measurement.sure):
         _fail(first, job_id, TOO_BUSY)

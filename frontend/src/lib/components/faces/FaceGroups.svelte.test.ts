@@ -118,7 +118,7 @@ beforeEach(() => {
 	faceGroups.mockResolvedValue({ groups: [group('pile-1'), group('pile-2')], total: 2 });
 	referenceStrengths.mockResolvedValue({ people: {}, target: 20, floor: 5 });
 	nameFaces.mockResolvedValue({ changed: 2, person_id: 'person-new' });
-	ignoreGroup.mockResolvedValue(undefined);
+	ignoreGroup.mockResolvedValue({ decision_id: 'd1' });
 	restoreGroup.mockResolvedValue(undefined);
 	fingerprintOffers.mockResolvedValue(new Map());
 	makePersonFromFingerprints.mockResolvedValue('person-made');
@@ -307,13 +307,18 @@ describe('picking several piles', () => {
 		expect(root.querySelectorAll('a.faces.picked')).toHaveLength(0);
 	});
 
-	it('ignores everything picked in one press', async () => {
+	it('discards everything picked, once the one question is answered', async () => {
 		const root = await render();
 		pick(cards(root)[0]);
 		pick(cards(root)[1]);
 		expect(root.textContent).toContain('2 groups');
 
 		(await behindTheDoor(root, 'Discard'))?.click();
+		for (let turn = 0; turn < 6; turn += 1) await tick();
+		expect(ignoreGroup).not.toHaveBeenCalled();
+		[...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+			.find((one) => one.textContent?.includes('Discard'))
+			?.click();
 		for (let turn = 0; turn < 6; turn += 1) await tick();
 
 		expect(ignoreGroup.mock.calls.map(([id]) => id)).toEqual(['pile-1', 'pile-2']);

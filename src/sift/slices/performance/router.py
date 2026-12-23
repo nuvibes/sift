@@ -136,6 +136,7 @@ def _view(
     timing: tuple[str | None, float | None, tuple[float, bool]] = (None, None, (0.0, False)),
     job_id: str | None = None,
     unmeasured: tuple[selftest.StorageCurve, ...] = (),
+    stood: int | None = None,
 ) -> SelfTestView:
     """The run, built field by field so a field reaches the wire only when added here. `current`
     is read now, so an applied recommendation stops being offered; `waiting` is a queued run.
@@ -157,6 +158,7 @@ def _view(
         progress=None if progress is None else _measurement_view(progress, folders or {}),
         held_while_measuring=caused[0],
         full_while_measuring=caused[1],
+        stands_from=stood,
         whole_to_come=whole[0],
         whole_due=whole[1],
         notes=said,
@@ -241,6 +243,7 @@ async def _read(request: Request) -> SelfTestView:
         folders=on,
         whole=(await runner.whole_to_come(), await runner.whole_due()),
         unmeasured=_unmeasured(runner, on),
+        stood=runner.stood,
     )
 
 

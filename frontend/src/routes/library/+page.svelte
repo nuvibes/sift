@@ -10,6 +10,8 @@
 	const rows = $derived(LIBRARY_ROWS.filter((item) => !item.admin || session.isAdmin));
 </script>
 
+<svelte:head><title>Library</title></svelte:head>
+
 <PageFrame measure>
 	{#snippet header()}
 		<PageHeader title="Library" icon="newsstand" />

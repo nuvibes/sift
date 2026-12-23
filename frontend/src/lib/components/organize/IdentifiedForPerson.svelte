@@ -41,6 +41,7 @@
 	} from '$lib/components/common';
 	import type { TabLink } from '$lib/components/common/Tabs.svelte';
 	import { faceVerbs } from '$lib/components/faces/verbs';
+	import { deleteFacesAsks } from '$lib/components/faces/group-questions';
 	import { barShape, type Verb } from '$lib/components/common/verbs';
 	import MoveFacesDialog from '$lib/components/faces/MoveFacesDialog.svelte';
 	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
@@ -738,9 +739,7 @@
 
 <ConfirmDialog
 	bind:open={confirmRemove}
-	title={acting.length === 1 ? 'Delete this face?' : `Delete ${counted(acting.length)} faces?`}
-	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
-		"file. This can't be undone, and no file is deleted."}
+	{...deleteFacesAsks(acting.length)}
 	more="Delete anything that was never a face, or a face too blurred or small to recognize."
 	confirmLabel="Delete permanently"
 	destructive

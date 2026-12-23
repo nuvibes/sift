@@ -81,6 +81,7 @@ class Holds:
         self.release = asyncio.Event()
         self.measuring = asyncio.Event()
         self.state = selftest.SelfTest()
+        self.stood: int | None = None
         self.notes: list[str] = []
         self.lengths: dict[str, float] = {}
         self.unsure: frozenset[str] = frozenset()

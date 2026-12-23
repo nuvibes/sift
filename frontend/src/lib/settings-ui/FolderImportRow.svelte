@@ -57,7 +57,7 @@
 
 	let open = $state(false);
 	let sheet = $state<FolderSheet>();
-	/* Under each count of the report, a first few of its files and the next few a press. */
+	/* Under each count of the report, a first few of its files or folders and the next few a press. */
 	const fileSteps = new FirstFewEach();
 	/** The folder is being handed over: a path a moment, an upload as long as its photos take. */
 	let sending = $state<'path' | 'upload' | null>(null);
@@ -179,7 +179,7 @@
 						<li>{file}</li>
 					{/each}
 				</ul>
-				<ShowMore of={steps} noun="files" />
+				<ShowMore of={steps} />
 			</div>
 		{/each}
 	{/if}
@@ -231,7 +231,7 @@
 		color: var(--sift-ink);
 	}
 
-	/* The files under one count of the report, one to a line, a first few at a time. */
+	/* The files or folders under one count of the report, one to a line, a first few at a time. */
 	.summary {
 		margin: 0;
 	}

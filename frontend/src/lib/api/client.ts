@@ -33,8 +33,8 @@ export class ApiError extends Error {
 	/** A sign-in refused for want of a code (`Sift-Code: asked`): the form asks for one. */
 	readonly codeAsked: boolean;
 
-	/** Whether the message is the server's own sentence for the person (`Sift-Said: words`), so
-	 * a screen says it rather than a wording of its own. */
+	/** Whether the message is the server's own sentence for the person (`Sift-Said: words`, or a
+	 * pace refusal), so a screen says it rather than a wording of its own. */
 	readonly said: boolean;
 
 	/** The refusal as the server sent it, for a screen that reads more than its sentence. */
@@ -224,6 +224,9 @@ async function bodyOf(response: Response): Promise<unknown> {
 	}
 }
 
+/** A detail that is a sentence for the person: the sign-in's pace refusals are fragments. */
+const SENTENCE = /^[A-Z].*[.!?]$/;
+
 /** The server's own words for a refusal, if it sent any and they are words. */
 function detailOf(body: unknown): string | undefined {
 	const detail = (body as { detail?: unknown } | null | undefined)?.detail;
@@ -392,9 +395,11 @@ async function refusalOf(response: Response): Promise<ApiError> {
 	if (locksTheSession(response)) onSessionLocked();
 	const body = await bodyOf(response);
 	const detail = detailOf(body);
-	// A sentence the server wrote for the person (`Sift-Said: words`) is said as it stands.
-	// Never a 404's, which says nothing about why.
-	const said = response.headers?.get(SAID_HEADER) === 'words' && response.status !== 404;
+	// A sentence the server wrote for the person (`Sift-Said: words`, or a pace refusal, which
+	// any route may answer) is said as it stands. Never a 404's, which says nothing about why.
+	const said =
+		(response.headers?.get(SAID_HEADER) === 'words' && response.status !== 404) ||
+		(response.status === 429 && SENTENCE.test(detail ?? ''));
 	const inWords = said && detail ? detail : undefined;
 	return new ApiError(
 		response.status,

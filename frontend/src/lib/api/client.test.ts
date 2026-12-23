@@ -293,6 +293,18 @@ describe("the server's own words", () => {
 		expect(error.body).toEqual({ detail: sentence, people: ['p1'] });
 	});
 
+	it('are the message of a pace refusal, which is a whole sentence with no mark on it', async () => {
+		const sentence = 'Too many requests. Try again in a moment.';
+		respondWith(429, { detail: sentence });
+		const error = await failure(api.post('/collections', { body: { name: 'x' } }));
+		expect([error.message, error.said]).toEqual([sentence, true]);
+
+		respondWith(429, { detail: 'too many attempts, try again later' });
+		const fragment = await failure(api.post('/collections', { body: { name: 'x' } }));
+		expect(fragment.message).toBe('Too many attempts. Wait a moment and try again.');
+		expect(fragment.said).toBe(false);
+	});
+
 	it('but never a 404, whatever it is marked', async () => {
 		respondWith(404, { detail: 'kept from you' }, { 'Sift-Said': 'words' });
 

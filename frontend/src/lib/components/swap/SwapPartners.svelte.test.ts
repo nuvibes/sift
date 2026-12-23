@@ -58,6 +58,9 @@ describe("devices you've swapped with", () => {
 		expect(text).toContain('3 swaps, the last just now');
 		expect(text).toContain('EFGH-5678');
 		expect(text).toContain('1 swap, just now');
+		expect(host.querySelector('details.more summary')?.textContent).toBe(
+			"More about devices you've swapped with"
+		);
 	});
 
 	it('has Swap again on each row, opening the Swap page for that device', async () => {

@@ -610,7 +610,7 @@ async def measure(
         say,
     )
 
-    if done is not None and done.why is not None and done.failed is None:
+    if done is not None and done.why is not None and done.best is not None:
         found = replace(done, storages=())
         log.info("performance.selftest.carried_on", encodes=done.chosen)
     else:
@@ -651,7 +651,7 @@ async def _storage_stage(
     finished = {
         curve.storage: curve
         for curve in (done.storages if done is not None else ())
-        if curve.why is not None
+        if curve.why is not None and curve.best is not None
     }
     curves = await _read_storages(
         [one for one in storages if one.storage not in finished],
