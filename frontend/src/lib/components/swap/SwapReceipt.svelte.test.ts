@@ -124,7 +124,7 @@ describe('the guest card', () => {
 		expect(said(card)).toContain(
 			'Undone: 1,065 files removed from the library and deleted from disk.'
 		);
-		// What else went with them is folded under the line.
+		// What else went is folded under the line.
 		expect(card.querySelector('details')?.textContent).toContain(
 			'The undo also deleted 1 person that the swap created.'
 		);
@@ -205,7 +205,7 @@ describe('the numbers agree with each other', () => {
 		expect(said(card)).toContain('And 971 files sent the other way, 8.7 GB, average 16 MB/s.');
 		expect(said(card)).toContain('average 1.0 MB/s');
 		expect(said(card)).toContain(
-			'Not taken 976 files received and not kept, because the swap ended before they were added'
+			'Not taken 976 files received and not kept, because the swap ended first'
 		);
 	});
 
@@ -231,7 +231,7 @@ describe('the numbers agree with each other', () => {
 			'Undone: 30 files removed from the library and deleted from disk. 11 still in use, so undo again later to remove the rest.'
 		);
 		expect(card.querySelector('details')?.textContent).toContain(
-			'1 kept, because your library had them before the swap.'
+			'1 kept, already in your library before the swap.'
 		);
 		expect(button(card, 'Undo this swap')).toBeTruthy();
 	});

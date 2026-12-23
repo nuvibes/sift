@@ -200,25 +200,25 @@ def receipt_title(changes: Sequence[Recommendation]) -> str:
     """The History line: each setting, the value Sift set and the value it had."""
     parts = [
         f"{_in_a_sentence(one.label)} to {value_said(one.suggested)} "
-        f"(it was {value_said(one.current)})"
+        f"({value_said(one.current)} before)"
         for one in changes
     ]
     return f"Sift set {_listed(parts)} from the benchmark"
 
 
 RECEIPT_DETAIL: Final = (
-    "Sift ran the benchmark by itself when the first library folder was added. Undo puts back "
-    "the values each setting had before, where nobody has changed it since."
+    "Sift ran the benchmark because the first library folder was added. Undo puts back "
+    "the values each setting had before, unless the setting was changed since."
 )
 
 QUIET_RECEIPT_DETAIL: Final = (
-    "Sift ran the full benchmark by itself the first time it had nothing else to do. Undo puts "
-    "back the values each setting had before, where nobody has changed it since."
+    "Sift ran the full benchmark the first time nothing else was running. Undo puts "
+    "back the values each setting had before, unless the setting was changed since."
 )
 
 STORAGE_RECEIPT_DETAIL: Final = (
-    "Sift measured the storage a new library folder is on, with its other work paused. Undo "
-    "puts back the value the setting had before, where nobody has changed it since."
+    "Sift measured the storage a new library folder is on, with other work paused. Undo "
+    "puts back the value the setting had before, unless the setting was changed since."
 )
 
 
@@ -885,7 +885,7 @@ class BenchmarkReceipts:
             label = setting.label
             parts.append(
                 f"{label[:1].lower()}{label[1:]} to {value_said(after)} "
-                f"(it was {value_said(before)})"
+                f"({value_said(before)} before)"
             )
         if not parts:
             return None

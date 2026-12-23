@@ -11,6 +11,7 @@ from sift.kernel.access.sentences_pieces import (
     VANTAGE_PERSON,
     Line,
     Part,
+    Piece,
     _fill,
     files,
     said,
@@ -33,34 +34,33 @@ _DOWNLOAD_AWAY: Mapping[str, Mapping[str, str]] = {
 A_FILE = files(1)
 
 
-def downloads_folded(by: str, what: Part, vantage: str, page: str) -> Line:
+def downloads_folded(by: str, what: Part, vantage: str, page: Piece) -> Line:
     """A day's downloads as one line, `what` said by the one rule (`sentences_things`). A file's
     own page never folds, so a vantage with no folded wording is a KeyError."""
     away = _DOWNLOAD_AWAY["downloaded"][vantage]
     return _fill(away, {"by": said(by), "file": said(what), "page": said(page)})
 
 
-#: WHY A DOWNLOAD GAVE UP, after "because", by the code its writer records. `{it}` is the Site where
-#: the line names one; a status code is said by `failed_because`, a code with no entry by the act.
+#: WHY A DOWNLOAD GAVE UP, after "because", by the code its writer records; a status code is said by
+#: `failed_because`, a code with no entry by the act.
 FAILED_BECAUSE: Mapping[str, str] = {
-    "wall-login": "{it} wants cookies",
-    "login-failed": "{it} turned the saved cookies away",
-    "cookies-refused": "{it} turned the saved cookies away",
-    "wall-age": "{it} wants proof of age",
-    "wall-region": "{it} doesn't show this post in your region",
-    "unsupported": "Sift can't download from {it} yet",
-    "no-answer": "{it} stopped responding",
+    "wall-login": "the Site needs cookies",
+    "login-failed": "the Site turned the saved cookies away",
+    "cookies-refused": "the Site turned the saved cookies away",
+    "wall-age": "the Site needs proof of age",
+    "wall-region": "the Site doesn't show the post in your region",
+    "unsupported": "Sift can't download from the Site yet",
+    "no-answer": "the Site stopped responding",
 }
 
 
-def failed_because(payload: Mapping[str, object], *, site_named: bool) -> str:
-    """ " because it answered 410 Gone", " because it wants cookies", or nothing where no code."""
+def failed_because(payload: Mapping[str, object]) -> str:
+    """ " because the Site answered 410 Gone", or nothing where no code."""
     from http import HTTPStatus
 
     code = non_empty_str(payload.get("code"))
     if code is None:
         return ""
-    it = "it" if site_named else "the Site"
     status = re.fullmatch(r"http-(\d{3})", code)
     if status is not None:
         number = int(status.group(1))
@@ -68,9 +68,9 @@ def failed_because(payload: Mapping[str, object], *, site_named: bool) -> str:
             phrase = f" {HTTPStatus(number).phrase}"
         except ValueError:
             phrase = ""
-        return f" because {it} answered {number}{phrase}"
+        return f" because the Site answered {number}{phrase}"
     reason = FAILED_BECAUSE.get(code)
-    return "" if reason is None else f" because {reason.format(it=it)}"
+    return "" if reason is None else f" because {reason}"
 
 
 def download_line(
@@ -80,21 +80,17 @@ def download_line(
     site: Part,
     subject: Part = None,
     payload: Mapping[str, object] | None = None,
-    page: str = "",
+    page: Piece | None = None,
 ) -> Line:
-    """A download that landed or gave up, on the file, away from it, or in the feed; one that gave
-    up says why where its code was recorded."""
-    why = (
-        failed_because(payload or {}, site_named=bool(site) or vantage == VANTAGE_ENTITY)
-        if verb == "download_failed"
-        else ""
-    )
+    """A download that landed or gave up, on the file, away from the file, or in the feed; one that
+    gave up says why where its code was recorded. `page` is the page's own thing."""
+    why = failed_because(payload or {}) if verb == "download_failed" else ""
     if vantage in (VANTAGE_PERSON, VANTAGE_ENTITY):
         away = _DOWNLOAD_AWAY[verb][vantage]
         return said(
             _fill(away, {"by": said(by), "file": said(subject or A_FILE), "page": said(page)}), why
         )
-    what: Part = subject if vantage is None and subject is not None else "this file"
+    what: Part = (subject if vantage is None else page) or A_FILE
     if verb == "downloaded":
         return said(by, " downloaded ", what, " from ", site or "the web")
     if not site:
@@ -121,15 +117,15 @@ _TURNED_THE_COOKIES_AWAY = "{site} turned the saved cookies away"
 DOWNLOAD_SAID: Mapping[str, str] = {
     "no-answer": "{site} stopped responding, so Sift stopped waiting",
     # The site will not serve without cookies; the stored sentences name a screen that is gone.
-    "wall-login": "{site} wants cookies before it will show this post",
+    "wall-login": "{site} wants cookies before showing the post",
     "login-failed": _TURNED_THE_COOKIES_AWAY,
     "cookies-refused": _TURNED_THE_COOKIES_AWAY,
     # A status says WHICH status, and nothing that is not true of a row that has given up.
-    "http-401": "{site} answered 401 Unauthorized: it shows this only when signed in",
+    "http-401": "{site} answered 401 Unauthorized: only a signed-in browser sees the post",
     # Two walls that want opposite things: an age gate is lifted by a jar from a signed-in browser,
     # a region block only by going out somewhere else. Each says which.
     "wall-age": "{site} wants proof of age. Cookies from a signed-in browser help",
-    "wall-region": "{site} doesn't show this here. A tunnel gets past it",
+    "wall-region": "{site} doesn't show the post in your region. A tunnel gets past the block",
     # A verdict about SIFT, not the site: a line saying the site refused would send somebody to
     # fix a site that is not broken.
     "unsupported": "Sift can't download from {site} yet",
@@ -170,13 +166,13 @@ STALE_FAILURES: Mapping[str, str] = {
         r"(?P<site>.+) needs you to be logged in\. Add a Platform Connection for it, then try the"
         r" download again\."
     ): (
-        "{site} wants cookies before it will show this. Add cookies for it, then try the download"
+        "{site} wants cookies before showing the post. Add cookies for {site}, then try the download"
         " again."
     ),
     (
         r"Sift cannot download from (?P<site>.+) -- it is not a site any of its downloaders"
         r" support\."
-    ): "Sift can't download from {site}. None of the downloaders Sift includes support it.",
+    ): "Sift can't download from {site}. None of the downloaders Sift includes support {site}.",
 }
 
 

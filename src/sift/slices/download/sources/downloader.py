@@ -612,8 +612,8 @@ class Downloader:
 
     def _login_message(self, url: str) -> str:
         return (
-            f"{self._site(url)} wants cookies before it will show this. Add cookies for it, "
-            "then try the download again."
+            f"{self._site(url)} wants cookies before showing the post. Add cookies for "
+            f"{self._site(url)}, then try the download again."
         )
 
     def _cookies_needed_message(self, url: str, code: str) -> str:

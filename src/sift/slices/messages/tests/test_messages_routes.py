@@ -90,7 +90,7 @@ def test_a_user_reads_marks_and_removes_their_own(client: TestClient) -> None:
 
     first = page(client)
     assert [m["what"] for m in first["messages"]] == [
-        "mira used their invite link and signed in",
+        "mira used an invite link and signed in",
         OUTSIDE,
     ]
     assert (first["total"], first["unread"]) == (2, 2)

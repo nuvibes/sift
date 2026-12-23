@@ -602,7 +602,7 @@ class AskedOnlyRecords:
         count, people = held.get("files"), held.get("people")
         if not isinstance(count, int) or count < 1 or not isinstance(people, dict) or not people:
             return None
-        where = f" from {files_counted(count)} where Sift had only asked about them"
+        where = f" from {files_counted(count)}, where Sift had only asked"
         who: tuple[Piece, ...] = (
             (Named(kind="person", id=str(next(iter(people)))),)
             if len(people) == 1

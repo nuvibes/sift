@@ -212,17 +212,17 @@ def _unlink(target: Path) -> None:
 
 #: A file another program has open stays, and the selection says so.
 IN_USE: Final = (
-    "Another program has that file open, so Sift couldn't delete it. Close the file in that "
+    "Another program has the file open, so Sift couldn't delete the file. Close the file in that "
     "program, then try again."
 )
 IN_USE_MANY: Final = (
-    "Another program has those files open, so Sift couldn't delete them. Close the files in that "
-    "program, then try again."
+    "Another program has the files open, so Sift couldn't delete the files. Close the files in "
+    "that program, then try again."
 )
 
 #: Any other refusal from the disk itself.
-NOT_DELETED: Final = "Sift couldn't delete that file from the disk."
-NOT_DELETED_MANY: Final = "Sift couldn't delete those files from the disk."
+NOT_DELETED: Final = "Sift couldn't delete the file from the disk."
+NOT_DELETED_MANY: Final = "Sift couldn't delete the files from the disk."
 
 
 def _lost_before(copies: Sequence[Location]) -> frozenset[str]:

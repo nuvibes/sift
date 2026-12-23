@@ -14338,6 +14338,11 @@ export interface components {
              */
             more: string;
             /**
+             * More Pieces
+             * @default []
+             */
+            more_pieces: components["schemas"]["HistoryPiece"][];
+            /**
              * Pieces
              * @default []
              */
@@ -18308,6 +18313,11 @@ export interface components {
              * @default
              */
             more: string;
+            /**
+             * More Pieces
+             * @default []
+             */
+            more_pieces: components["schemas"]["HistoryPiece"][];
             object: components["schemas"]["LedgerThingView"] | null;
             /**
              * Pieces
@@ -19192,6 +19202,8 @@ export interface components {
             box_slug: string | null;
             /** Kind */
             kind: string;
+            /** User Name */
+            user_name: string | null;
             /** Via */
             via: string | null;
         };

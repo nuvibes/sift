@@ -26,7 +26,8 @@
 
 	/* The first thing the sentence names that has a page: where the row goes. */
 	const href = $derived(
-		message.pieces.map(hrefOfPiece).find((one): one is string => one !== null) ?? null
+		message.pieces.map((piece) => hrefOfPiece(piece)).find((one): one is string => one !== null) ??
+			null
 	);
 	const pieces = $derived(
 		message.pieces.length > 0 ? message.pieces : [{ text: message.what, kind: null, href: null }]

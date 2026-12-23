@@ -577,7 +577,7 @@ it('says what a box already matched and applied, never that nothing recognized t
 
 	await draw();
 
-	expect(said()).toContain('FansDB matched this file to A Clip. Applied');
+	expect(said()).toContain('FansDB matched A Clip. Applied');
 	expect(said()).not.toContain('No stash-box recognized this file');
 	expect(mocks.enrichFiles, 'asked a box to learn what was already known').not.toHaveBeenCalled();
 

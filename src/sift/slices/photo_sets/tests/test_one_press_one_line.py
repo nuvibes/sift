@@ -142,8 +142,8 @@ def test_a_file_and_its_set_still_say_the_file_was_added(client: TestClient, sho
     file_lines = client.get(f"/api/assets/{pictures[0]}/history").json()["items"]
     set_lines = client.get(f"/api/photo-sets/{set_id}/history").json()
 
-    assert "You added this file to kept" in [one["what"] for one in file_lines]
-    assert "You added 2 files to this Photo Set" in [one["what"] for one in set_lines]
+    assert "You added 02.jpg to kept" in [one["what"] for one in file_lines]
+    assert "You added 2 files to kept" in [one["what"] for one in set_lines]
 
 
 def test_undo_takes_the_sets_back_and_history_says_the_press_once(

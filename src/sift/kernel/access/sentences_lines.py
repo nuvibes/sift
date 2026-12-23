@@ -47,8 +47,8 @@ from sift.kernel.access.sentences_pieces import (
     counted_line,
     files,
     listed,
+    plural,
     said,
-    this_one,
 )
 from sift.kernel.access.sentences_songs import (
     _song_line,
@@ -85,6 +85,7 @@ def event_said(
     *,
     by: str,
     here: str,
+    own: Piece,
     task: str | None = None,
     object_kind: str | None = None,
     object_id: str | None = None,
@@ -97,17 +98,15 @@ def event_said(
     payload: Mapping[str, object] | None = None,
     counted: str | None = None,
 ) -> Said:
-    """ONE ledger event as a line on the page of a thing it names. The vantage is the only input
-    that is about the screen; everything else is the event's own row.
+    """ONE ledger event as a line on the page of a thing it names.
 
-    `here` is which page (see `HERE`); `from_object` is whether that page is the event's OBJECT
-    rather than one of its subjects, in which case the object slot is the page's word and the
-    subjects are named. `subjects` are the event's other things, read for a delete, for a line
-    read from the object's side, and for nothing else. `about_kind` is WHOSE page this is, exactly:
-    a delete reads differently on a person's page and on a tag's.
+    `here` is which kind of page, and `own` its thing by name; `from_object` is whether that thing
+    is the event's OBJECT rather than one of its subjects, in which case the subjects are named.
+    `subjects` are the event's other things, read for a delete, for a line read from the object's
+    side, and for nothing else. `about_kind` is WHOSE page this is, exactly: a delete reads
+    differently on a person's page and on a tag's.
     """
     payload = payload or {}
-    word = this_one(object_kind if from_object else about_kind, here)
     obj = (
         mention(Subject(kind=object_kind, id=object_id, name=object_name))  # type: ignore[arg-type]
         if object_kind is not None and object_id is not None
@@ -121,7 +120,7 @@ def event_said(
         from_object=from_object,
         title=title,
         payload=payload,
-        word=word,
+        own=own,
         obj=obj,
         others=others,
     )
@@ -137,7 +136,7 @@ def event_said(
         about_kind=about_kind,
         from_object=from_object,
         payload=payload,
-        word=word,
+        own=own,
         obj=obj,
         others=others,
     )
@@ -153,7 +152,7 @@ def event_said(
         about_kind=about_kind,
         from_object=from_object,
         payload=payload,
-        word=word,
+        own=own,
         obj=obj,
         others=others,
         counted=counted,
@@ -186,36 +185,31 @@ def _said_by_its_own(
     from_object: bool,
     title: str,
     payload: Mapping[str, object],
-    word: str,
+    own: Piece,
     obj: Piece | None,
     others: list[Piece],
 ) -> Said | None:
     """The acts whose line is said by a builder of its own."""
     if verb == "decided":
-        return Said(said(today_words(title) or "A decision was taken"))
-    if (own := _swapped_or_added(verb, by, payload, count)) is not None:
-        return own
+        return Said(said(today_words(title)) or said(by, " took a decision about ", own))
+    if (swapped := _swapped_or_added(verb, by, payload, count)) is not None:
+        return swapped
     if verb == "scanned" and payload.get(FINGERPRINTS_EMPTY) is True and not from_object:
-        return Said(nothing_to_fingerprint(by, word))
+        return Said(nothing_to_fingerprint(by, own))
     if verb == "pressed":
-        return Said(said(by, " had Sift ", pressed_act(passes_of(payload), word)))
+        return Said(said(by, " had Sift ", pressed_act(passes_of(payload), own)))
     if verb == "song_named":
-        song = non_empty_str(payload.get("song"))
-        source = payload.get("source")
-        if from_object:
-            return Said(
-                _song_line(
-                    by,
-                    song,
-                    listed([(one,) for one in others]) or A_FILE,
-                    None,
-                    True,
-                    source,
-                    word,
-                    payload.get("device"),
-                )
+        named_on: Part = (listed([(one,) for one in others]) or A_FILE) if from_object else own
+        return Said(
+            _song_line(
+                by,
+                non_empty_str(payload.get("song")),
+                named_on,
+                own if from_object else obj,
+                payload.get("source"),
+                payload.get("device"),
             )
-        return Said(_song_line(by, song, None, obj, False, source, device=payload.get("device")))
+        )
     return None
 
 
@@ -230,7 +224,7 @@ def _said_built(
     about_kind: str | None,
     from_object: bool,
     payload: Mapping[str, object],
-    word: str,
+    own: Piece,
     obj: Piece | None,
     others: list[Piece],
 ) -> Said | None:
@@ -241,7 +235,7 @@ def _said_built(
             more = payload.get("more")
             return Said(
                 _with_task(
-                    deleted_here(by, on, more if isinstance(more, int) else 0, payload),
+                    deleted_here(by, own, on, more if isinstance(more, int) else 0, payload),
                     by,
                     verb,
                     task,
@@ -249,42 +243,40 @@ def _said_built(
             )
         gone = next((one for one in subjects if one.kind == "asset"), None)
         file = None if gone is None else mention(gone, gone=True)
-        return Said(_with_task(deleted_on(by, about_kind, file, payload), by, verb, task))
+        return Said(_with_task(deleted_on(by, own, file, payload), by, verb, task))
     if verb in ("downloaded", "download_failed"):
         file = next((mention(one) for one in subjects if one.kind == "asset"), None)
-        return Said(download_line(by, verb, here, obj, file, payload=payload, page=word))
+        return Said(download_line(by, verb, here, obj, file, payload=payload, page=own))
     if verb == "merged":
         if from_object:
             return merged_line(
-                by, others=others, here=word, into=None, brought=payload or None, kind=object_kind
+                by, others=others, here=own, into=None, brought=payload or None, kind=object_kind
             )
         return merged_line(
             by,
             others=(),
-            here=word,
+            here=own,
             into=obj,
             brought=None,
             kind=None,
             files_brought=payload.get("files"),
         )
     if verb == "removed" and object_kind == "box" and not from_object:
-        taken = _took_back_line(by, payload, said(word))
+        taken = _took_back_line(by, payload, said(own))
         if taken is not None:
             return Said(taken)
     if verb == "enriched" and object_kind is None and not from_object:
         # The record writers' enrichment names no box (they are handed none), and a stash-box is
         # the only thing that fills a record in, so that much is said and no more.
-        return Said(said(by, f" filled in {word}'s details from a stash-box"))
+        return Said(said(by, " filled in ", own, "'s details from a stash-box"))
     if verb == "edited":
         return _edited_line(
             by,
-            page=None if from_object else word,
-            object_is_page=from_object,
-            subjects=listed([(one,) for one in others]) if from_object else said(word),
-            object_line=said(word) if from_object else said(obj),
+            subjects=listed([(one,) for one in others]) if from_object else said(own),
+            object_line=said(own) if from_object else said(obj),
             object_kind=object_kind,
             fields=fields_of(payload),
-            fields_kind=subjects[0].kind if subjects else about_kind,
+            fields_kind=(subjects[0].kind if subjects else None) if from_object else about_kind,
             payload=payload,
             task=task,
         )
@@ -298,6 +290,14 @@ def _object_slot(kind: str | None, one: Piece | None) -> dict[str, Line]:
     return slot("object", lambda with_kind: with_its_kind(kind, one) if with_kind else said(one))
 
 
+def _counted_with(own: Piece, count: int, counted: str) -> Line:
+    """What an act over many things was about, on the page of one of them: "beach.mp4 and 39 more
+    files" for a file among files, else the count and where: "3 faces in beach.mp4"."""
+    if own.kind != "asset" or counted != "files":
+        return counted_line(count, counted, own)
+    return said(own, f" and {plural(count - 1, 'more file', 'more files')}" if count > 1 else "")
+
+
 def _said_from_template(
     *,
     verb: str,
@@ -309,7 +309,7 @@ def _said_from_template(
     about_kind: str | None,
     from_object: bool,
     payload: Mapping[str, object],
-    word: str,
+    own: Piece,
     obj: Piece | None,
     others: list[Piece],
     counted: str | None = None,
@@ -320,7 +320,7 @@ def _said_from_template(
     counted = counted or (act.counted if act is not None else "files")
     if from_object:
         kinded = [(one.kind, piece) for one, piece in zip(subjects, others, strict=True)]
-        slots = same_slot("object", said(word)) | (
+        slots = _object_slot(object_kind, own) | (
             same_slot("subjects", counted_line(count, counted, others[0] if others else None))
             if count is not None
             else slot(
@@ -330,13 +330,18 @@ def _said_from_template(
         )
         has_object = True
     else:
-        about = said(word) if count is None else counted_line(count, counted)
-        slots = same_slot("subjects", about) | _object_slot(object_kind, obj)
+        about = (
+            slot(
+                "subjects",
+                lambda with_kind: with_its_kind(about_kind, own) if with_kind else said(own),
+            )
+            if count is None
+            else same_slot("subjects", _counted_with(own, count, counted))
+        )
+        slots = about | _object_slot(object_kind, obj)
         has_object = obj is not None
     first = subjects[0].kind if subjects else about_kind
-    template = _template(
-        verb, object_kind, first, has_object, payload, object_is_page=from_object, by=by
-    )
+    template = _template(verb, object_kind, first, has_object, payload, by=by)
     was = non_empty_str(payload.get("before"))
     # A group's rename carries the name it had as its object, and is worded with the group's lines.
     if verb == "renamed" and GUEST_GROUP not in (object_kind, first):
@@ -483,9 +488,9 @@ def _feed_own_words(
 ) -> Said | None:
     """The acts whose line is said by a builder of its own, before anything is counted."""
     if verb == "decided":
-        return Said(said(today_words(title) or "A decision was taken"), groups=grouped(subjects))
-    if (own := _swapped_or_added(verb, by, payload, count)) is not None:
-        return own
+        return Said(said(today_words(title) or f"{by} took a decision"), groups=grouped(subjects))
+    if (swapped := _swapped_or_added(verb, by, payload, count)) is not None:
+        return swapped
     if (
         verb == "linked"
         and object_kind == "person"
@@ -496,7 +501,7 @@ def _feed_own_words(
         files_here = [one for kind, one in kept if kind == "asset"]
         return Said(
             recognized_face(
-                object_piece, said("in ", listed([(one,) for one in files_here])), sures or ()
+                object_piece, listed([(one,) for one in files_here]) or A_FILE, sures or ()
             )
         )
     # One file's empty read only: a run folded into a count says the run, by the count.
@@ -515,7 +520,6 @@ def _feed_own_words(
                 song,
                 listed([(one,) for one in pieces]) or None,
                 object_piece,
-                False,
                 payload.get("source"),
                 device=payload.get("device"),
             )
@@ -552,7 +556,7 @@ def _feed_built_lines(
             return Said(taken)
     if verb == "forgot":
         feature = subject_line_of(pieces) or said("a feature")
-        took = f" and the names it added to {files(count)}" if count else ""
+        took = f" and the names added to {files(count)}" if count else ""
         return Said(said(by, " deleted everything in ", feature, took))
     if verb == "deleted":
         about = (
@@ -629,8 +633,6 @@ def _feed_template_line(
     if verb == "edited":
         return _edited_line(
             by,
-            page=None,
-            object_is_page=False,
             subjects=subject_line,
             object_line=said(object_piece),
             object_kind=object_kind,

@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from sift.kernel.access.sentences_pieces import (
     SIFT,
     Line,
+    Piece,
     and_then,
     capitalized,
     counted_line,
@@ -32,7 +33,7 @@ SWAP_ENDED: Mapping[str, str] = {
     # This side pressed End the swap, or Cancel on Activity. "This device" rather than "You": the
     # record keeps that THIS side ended it, not which of this install's users pressed it.
     "ended by you": "This device ended {swap}: {moved}",
-    "ended by them": "{them} ended the {word}: {moved}",
+    "ended by them": "{other} ended the {word}: {moved}",
     "lost": "{swap} lost the connection {after}",
     # The code is compared before anything is offered, so nothing crosses on a refusal.
     "refused": "{swap} ended with nothing sent, because the codes didn't match",
@@ -42,7 +43,7 @@ SWAP_ENDED: Mapping[str, str] = {
     "expired": "{swap} ended with nothing sent, because nobody joined in time",
     "used": "{swap} ended with nothing sent, because the swap had been joined already",
     # Each joining is a guess at the code, so a token tried too often ends the swap.
-    "tried": "{swap} ended with nothing sent, after too many tries to join it",
+    "tried": "{swap} ended with nothing sent, after too many tries to join",
     # A write on the receiving side found no room: the swap ends rather than dialling again.
     "disk full": "{swap} stopped: this device ran out of disk space",
     # A swap that sends and receives, and the other device's Sift cannot send back.
@@ -121,7 +122,7 @@ def swap_ended(payload: Mapping[str, object]) -> Line:
         said(
             template.format(
                 swap=f"the {word} with device {device}" if device else f"the {word}",
-                them=f"Device {device}" if device else "The other device",
+                other=f"Device {device}" if device else "The other device",
                 word=word,
                 moved=moved,
                 after=after,
@@ -130,10 +131,10 @@ def swap_ended(payload: Mapping[str, object]) -> Line:
     )
 
 
-def added_by(task: str, payload: Mapping[str, object]) -> Line:
-    """A file's arrival where the ledger says which task brought it in: "Sift added this file to the
+def added_by(file: Piece, task: str, payload: Mapping[str, object]) -> Line:
+    """A file's arrival where the ledger says which task brought it in: "Sift added beach.mp4 to the
     library by swap from device ABCD-EFGH-..."."""
-    return said(SIFT, " added this file to the library", from_pass(task), _from_device(payload))
+    return said(SIFT, " added ", file, " to the library", from_pass(task), _from_device(payload))
 
 
 def _arrived_by_swap(
@@ -204,7 +205,7 @@ def swap_undone(by: str | None, payload: Mapping[str, object]) -> Line:
         )
         if n
     ]
-    tail = f", with the {and_then(made)} it created" if made else ""
+    tail = f", with the {and_then(made)} the swap created" if made else ""
     return capitalized(
         said(
             by or "This device",

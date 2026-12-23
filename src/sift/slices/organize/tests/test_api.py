@@ -756,7 +756,7 @@ def test_a_rename_from_a_files_own_page_is_one_line_on_each_history(
     assert words(line) == "You renamed clip.mp4 to beach.mp4"
     assert links(line) == [("asset", ASSET_ID, "beach.mp4")]
     (own,) = file_history(client, "renamed")
-    assert words(own) == "You renamed this file from clip.mp4 to beach.mp4"
+    assert words(own) == "You renamed clip.mp4 to beach.mp4"
 
 
 def test_files_renamed_together_are_one_line_and_not_one_more_for_each(
@@ -830,7 +830,7 @@ def test_an_undo_from_either_history_reads_as_undone_on_both(
     undone = client.post(f"/api/workbench/decisions/{line['id']}/undo").json()
     assert (undone["undone"], undone["said"]) == (True, None)
     assert (library / "left" / "a.mp4").exists()
-    assert len(file_history(client, "was undone")) == 1
+    assert len(file_history(client, "undone: you ")) == 1
 
     acted()
     move_id = client.get(f"/api/assets/{ASSET_ID}/organize").json()["undo_move_id"]

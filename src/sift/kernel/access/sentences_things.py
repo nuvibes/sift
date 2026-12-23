@@ -129,7 +129,7 @@ def slot(name: str, words: Callable[[bool], Line]) -> dict[str, Line]:
 
 
 def same_slot(name: str, line: Line) -> dict[str, Line]:
-    """A slot said one way: a page's own word ("it"), or a count."""
+    """A slot said one way: a count, or nothing."""
     return {name: line, f"the {name}": line}
 
 

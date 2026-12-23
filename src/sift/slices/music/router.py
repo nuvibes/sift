@@ -215,8 +215,8 @@ async def look_up_files(
         words = (
             f"Asking AcoustID again about {_files(queued)}."
             if queued
-            else "There's nothing to ask again, because AcoustID already knew this file or was "
-            "never asked about it."
+            else "There's nothing to ask again, because AcoustID already knew every file chosen or "
+            "was never asked."
         )
     elif queued:
         words = f"Looking up {_files(queued)} on AcoustID."
@@ -227,7 +227,7 @@ async def look_up_files(
             pieces = said(words, _left_out(left, named))
             words = text_of(pieces)
     else:
-        words = "No file here needs looking up on AcoustID."
+        words = "No file chosen needs looking up on AcoustID."
     return LookupPressed(
         job_id=job_id, queued=queued, left_out=left, said=words, pieces=pieces_of(pieces)
     )

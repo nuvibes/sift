@@ -910,7 +910,7 @@ async def test_a_file_whose_work_is_already_running_is_not_queued_twice(
     with pytest.raises(HTTPException) as refused:
         await _press(registry, job_queue, "pictures", [a], policy=saying(**_ALL_ON))
     assert refused.value.status_code == 409
-    assert refused.value.detail == "Nothing was queued: this file is already queued for it."
+    assert refused.value.detail == "Nothing was queued: the file is already queued."
 
 
 async def test_a_press_pulls_the_files_own_waiting_work_forward(
@@ -1032,7 +1032,7 @@ async def test_a_pass_that_only_fills_gaps_is_offered_only_where_the_file_lacks_
     started = await _press(registry, job_queue, "faces", [a, b], policy=saying(**_ALL_ON))
 
     assert (started.queued, started.had) == (1, 1)
-    assert started.said == "Faces 1 file. Left out: 1 file already had it."
+    assert started.said == "Faces 1 file. Left out: 1 file already done."
     [task] = (await job_queue.list(job_type=IDENTIFY_FILE, limit=10)).jobs
     assert task.payload == {"asset_id": a, "products": ["faces"]}, "no AGAIN for a gap-filler"
 
@@ -1049,12 +1049,12 @@ async def test_what_a_press_left_out_is_one_list_without_semicolons(
     started = await _press(registry, job_queue, "faces", [a, b, c], policy=saying(**_ALL_ON))
 
     assert started.said == (
-        "Faces 1 file. Left out: 1 file already queued and 1 file already had it."
+        "Faces 1 file. Left out: 1 file already queued and 1 file already done."
     )
 
     with pytest.raises(HTTPException) as refused:
         await _press(registry, job_queue, "faces", [b], policy=saying(**_ALL_ON))
-    assert refused.value.detail == "Nothing was queued: this file already has it."
+    assert refused.value.detail == "Nothing was queued: the file is already done."
 
 
 async def test_reading_a_file_again_queues_its_own_read(
@@ -1174,7 +1174,7 @@ async def test_identify_all_runs_every_identify_pass_in_one_press_and_says_so(
     assert started.passes == ["faces", "marks", "meaning"]
     assert started.queued == 2 and started.had == 1
     assert started.said == (
-        "Identifying 2 files: faces, marks, meaning. Faces: 1 file already had it."
+        "Identifying 2 files: faces, marks, meaning. Faces: 1 file already done."
     )
     tasks = (await job_queue.list(job_type=IDENTIFY_FILE, limit=20)).jobs
     assert sorted((job.payload["products"][0], job.payload["asset_id"]) for job in tasks) == sorted(
@@ -1198,7 +1198,7 @@ async def test_identify_all_leaves_out_and_names_a_pass_a_switch_refuses_or_that
     assert started.passes == ["faces"] and started.refused == 1
     assert started.said == (
         "Identifying 1 file: faces."
-        ' Marks: "Generate hover previews" is turned off for this file.'
+        ' Marks: "Generate hover previews" is turned off for the file.'
         " Meaning: The models are not there."
     )
     # Under way now: a press has nothing to add to work already running (waiting work it would
@@ -1209,8 +1209,8 @@ async def test_identify_all_leaves_out_and_names_a_pass_a_switch_refuses_or_that
         await _press(registry, job_queue, "identify:all", [a], policy=off)
     assert refused.value.status_code == 409
     assert refused.value.detail == (
-        "Nothing was queued. Faces: this file is already queued for it."
-        ' Marks: "Generate hover previews" is turned off for this file.'
+        "Nothing was queued. Faces: the file is already queued."
+        ' Marks: "Generate hover previews" is turned off for the file.'
         " Meaning: The models are not there."
     )
 

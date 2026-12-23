@@ -42,6 +42,7 @@ from sift.kernel.access.history import (
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.access.search_index import INDEXED_RECORD_FIELDS
+from sift.kernel.access.sentences import Piece
 from sift.kernel.content import (
     Asset,
     ContentStore,
@@ -775,7 +776,9 @@ async def get_history(
     every = await history_of_asset(
         database, access, viewer, resolved, limit=MAX_LIMIT, final_queues=final, bench=workbench
     )
-    page = await unshown_said(database, access, viewer, every[-limit:])
+    page = await unshown_said(
+        database, access, viewer, every[-limit:], own=Piece("", kind="asset", id=resolved)
+    )
     return FileHistoryPage(items=await history_covered(access, viewer, page), total=len(every))
 
 

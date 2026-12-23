@@ -743,7 +743,7 @@ async def test_the_new_cards_say_what_the_new_figures_hold(world: World) -> None
         == "The file you viewed most in September was harbour.mp4: 14 views."
     )
     assert card(recap, "new_favourite") == (
-        "A new favorite in September: lantern.jpg, viewed 5 times on the first day you opened it."
+        "A new favorite in September: lantern.jpg, viewed 5 times on the first day."
     )
     assert card(recap, "rediscovered") == (
         "Welcome back to harbour.mp4, viewed again in September after 214 days."

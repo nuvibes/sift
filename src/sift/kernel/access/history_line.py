@@ -116,7 +116,8 @@ class Event:
     answer: KeptAnswer | None = None
     faces: tuple[FaceAnswer, ...] = ()
     stored_words: bool = False
-    more: str = ""
+    #: The line under, as pieces: what else a decision wrote, its things linked.
+    more_pieces: Line = ()
     #: A press on many files recorded as one act: its id and how many of its files this viewer may
     #: see, the first page of them in `detail` and the rest paged from the press's own route.
     press: tuple[str, int] | None = None
@@ -125,6 +126,11 @@ class Event:
     def what(self) -> str:
         """The line as words."""
         return say.text_of(self.pieces)
+
+    @property
+    def more(self) -> str:
+        """The line under as words."""
+        return say.text_of(self.more_pieces)
 
     @property
     def links(self) -> tuple[Link, ...]:

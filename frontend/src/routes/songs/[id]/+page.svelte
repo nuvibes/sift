@@ -333,13 +333,15 @@
 	   fingerprints; only its Music field is emptied, which the wording says. */
 	async function takeOff(assetId: string, forget: (id: string) => void) {
 		if (!song) return;
-		const { id } = song;
+		const { id, name: called } = song;
 		try {
 			await songs.remove(id, [assetId]);
 			forget(assetId);
 			recorded.changed();
 			if (song) subject.amend(id, { item_count: Math.max(0, song.item_count - 1) });
-			toasts.show("Removed from this song. The file hasn't moved.", { tone: 'success' });
+			toasts.show(['Removed from ', thing('song', id, called), ". The file hasn't moved."], {
+				tone: 'success'
+			});
 		} catch {
 			toasts.show("That file couldn't be removed from this song", { tone: 'error' });
 		}

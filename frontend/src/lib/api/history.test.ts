@@ -45,6 +45,7 @@ function event(over: Partial<HistoryEvent> = {}): HistoryEvent {
 		since: null,
 		away: null,
 		more: '',
+		more_pieces: [],
 		press: null,
 		files: null,
 		...over

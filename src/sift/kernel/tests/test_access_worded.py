@@ -20,7 +20,7 @@ import pytest
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
-from sift.kernel.access.worded import Line, StoredRow, lines_of, worded_or_stored
+from sift.kernel.access.worded import Line, StoredRow, lines_of, lines_under, worded_or_stored
 from sift.kernel.db import Database
 from sift.kernel.sorting import sort_key
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Worded, Workbench
@@ -201,6 +201,26 @@ async def test_the_doer_is_you_to_whoever_did_it_and_named_to_anybody_else(
         "Sift kept Jane Roe",
     ]
     assert lines[receipts[0].id].links[0].id == STILL_HERE
+
+
+async def test_a_thing_named_under_a_line_is_a_link_as_one_in_the_line_is(
+    library: Database, actors: Actors
+) -> None:
+    receipt = await decide(library, "01HX0000000000000000000456", actor_kind="sift")
+    worded = Worded(
+        said=(DOER, " kept ", Named("person", RENAMED)),
+        more=("Sift also asked about ", Named("person", STILL_HERE), "."),
+    )
+    bench = Workbench()
+    bench.register_reverser(Area("words", {receipt.id: lambda _recorded: worded}))
+
+    line = (await lines_of(library, bench, actors.admin, [(receipt, 1)]))[receipt.id]
+
+    assert line.more == "Sift also asked about Jane Roe."
+    assert [(one.kind, one.id, one.text) for one in line.more_pieces if one.kind] == [
+        ("person", STILL_HERE, "Jane Roe")
+    ]
+    assert lines_under({receipt.id: line}) == {receipt.id: line.more_pieces}
 
 
 async def test_each_thing_is_said_as_it_is_now(library: Database, actors: Actors) -> None:

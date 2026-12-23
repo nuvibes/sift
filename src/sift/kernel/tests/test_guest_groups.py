@@ -18,6 +18,7 @@ from sift.kernel.access.repository.guest_groups import GroupNameTaken, folded
 from sift.kernel.access.sentences_feed import _template
 from sift.kernel.access.sentences_file import shared_with
 from sift.kernel.access.sentences_pieces import text_of
+from sift.kernel.access.sentences_pieces import thing as named
 from sift.kernel.content import ContentStore, rehoming
 from sift.kernel.content.transfers import FolderChange, FolderStep
 from sift.kernel.db import Connection, Database
@@ -575,12 +576,13 @@ async def test_a_share_with_a_group_is_one_line_however_many_guests_it_holds(
     assert sorted(written) == [("added", "guest_group"), ("shared", "guest_group")]
     # The tag's own thread: the group once, and the guest it was shared with themselves.
     lines = [
-        text_of(one.pieces) for one in await _grant_events(temp_db, actors.admin, "tag", world.tag)
+        text_of(one.pieces)
+        for one in await _grant_events(temp_db, actors.admin, named("tag", world.tag, "poolside"))
     ]
     assert len(lines) == 2
     assert sum("the group Friends" in one for one in lines) == 1
     assert sum("with guest " in one for one in lines) == 1
-    assert "You shared this tag with the group Friends" in lines
+    assert "You shared the tag poolside with the group Friends" in lines
     # Nobody added, nothing said.
     await access.add_to_group(
         group.id, [first], said=lambda added: joined(added) if added else None
@@ -608,8 +610,8 @@ def test_the_feed_says_each_act_on_a_group_in_its_own_words() -> None:
     }
     for (verb, object_kind, first_kind, has_object), line in said.items():
         assert _template(verb, object_kind, first_kind, has_object) == line
-    assert text_of(shared_with(None, "Friends", share=False, here="this tag", group=True)) == (
-        "This tag was kept private from the group Friends"
+    assert text_of(shared_with(None, "Friends", "the tag poolside", share=False, group=True)) == (
+        "The tag poolside was kept private from the group Friends"
     )
 
 

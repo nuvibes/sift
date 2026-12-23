@@ -78,6 +78,7 @@ def test_a_shelf_says_who_made_it_and_never_names_another_account(client: TestCl
         "box_id": None,
         "box_name": None,
         "box_slug": None,
+        "user_name": None,
     }
 
     write(

@@ -71,12 +71,14 @@ export function contextWords(receipt: SwapReceipt): string {
 }
 
 /** On the side that sent: how many of its files the other side had added when it ended, where
- *  that is not all of them. Their own end adds what they had received whole, so it may be more. */
-export function addedWords(receipt: Pick<SwapReceipt, 'role' | 'files' | 'added'>): string | null {
+ *  that is not all of them. The other end adds what it had received whole, so it may be more. */
+export function addedWords(
+	receipt: Pick<SwapReceipt, 'role' | 'files' | 'added' | 'device' | 'device_name'>
+): string | null {
 	const added = receipt.added;
 	if (receipt.role !== 'host' || added === null || added === undefined) return null;
 	if (added >= receipt.files) return null;
-	return `The other person's Sift had added ${counted(added)} of these files to its library when the swap ended.`;
+	return `${counted(added)} of the files had been added to the library on ${deviceWords(receipt)} when the swap ended.`;
 }
 
 /** The wait before the first file, said apart: "Joined 3 min before the first file." */
@@ -149,9 +151,7 @@ export function notTakenWords(receipt: SwapReceipt): string[] {
 	if (receipt.refused > 0) said.push(`${receipt.refused.toLocaleString()} couldn't be imported`);
 	if (receipt.held > 0) said.push(`${receipt.held.toLocaleString()} already in library`);
 	if (receipt.not_kept > 0) {
-		said.push(
-			`${filesSaid(receipt.not_kept)} received and not kept, because the swap ended before ${receipt.not_kept === 1 ? 'it was' : 'they were'} added`
-		);
+		said.push(`${filesSaid(receipt.not_kept)} received and not kept, because the swap ended first`);
 	}
 	return said;
 }
@@ -188,11 +188,8 @@ export function undoneMore(undo: ReceiptUndo): string {
 	const made = madeWords(undo.people, undo.sites);
 	const also = made ? ` The undo also deleted ${made} that the swap created.` : '';
 	const kept =
-		undo.kept > 0
-			? ` ${counted(undo.kept)} kept, because your library had them before the swap.`
-			: '';
-	const edited =
-		undo.changed > 0 ? ` ${counted(undo.changed)} kept, because they changed after the swap.` : '';
+		undo.kept > 0 ? ` ${counted(undo.kept)} kept, already in your library before the swap.` : '';
+	const edited = undo.changed > 0 ? ` ${counted(undo.changed)} kept, changed after the swap.` : '';
 	return `${kept}${edited}${also}`.trim();
 }
 
@@ -211,22 +208,30 @@ export function undoQuestion(receipt: SwapReceipt): { title: string; consequence
 	};
 }
 
+/** "another device" at the start of a sentence; an id or a name is already a capital. */
+function capital(words: string): string {
+	return words === 'another device' ? 'Another device' : words;
+}
+
 /** The card's first word, by how the swap ended. */
-export function headlineWords(receipt: Pick<SwapReceipt, 'reason' | 'two_way'>): string {
+export function headlineWords(
+	receipt: Pick<SwapReceipt, 'reason' | 'two_way' | 'device' | 'device_name'>
+): string {
 	const noun = receipt.two_way ? 'exchange' : 'swap';
+	const other = capital(deviceWords(receipt));
 	switch (receipt.reason) {
 		case 'done':
 			return 'Done';
 		case 'ended by you':
 			return `You ended the ${noun}`;
 		case 'ended by them':
-			return `The other person ended the ${noun}`;
+			return `${other} ended the ${noun}`;
 		case 'lost':
-			return 'The connection was lost';
+			return `The connection to ${deviceWords(receipt)} was lost`;
 		case 'disk full':
 			return 'This device ran out of disk space';
 		case 'not taken':
-			return "The other person's Sift didn't accept the token";
+			return `${other} didn't accept the token`;
 		default:
 			return `The ${noun} ended`;
 	}

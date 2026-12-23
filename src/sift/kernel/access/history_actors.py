@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access.history_line import Actor
-from sift.kernel.access.sentences import SIFT
+from sift.kernel.access.sentences import SIFT, Username
 from sift.kernel.access.sentences import sift_from as _sift_from
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
@@ -25,17 +25,31 @@ class _Who:
             return Actor.SOMEBODY, None
         if user_id == self.viewer.id:
             return Actor.YOU, None
-        if self.viewer.is_admin:
-            return Actor.ANOTHER_USER, self.names.get(user_id)
-        return Actor.ANOTHER_USER, None
+        name = self.names.get(user_id) if self.viewer.is_admin else None
+        return Actor.ANOTHER_USER, None if name is None else Username(name, user_id)
 
 
 MADE_BY_BOX = "SELECT name AS name FROM stash_boxes WHERE id = ?"
 
 
+async def made_by(
+    database: Database, viewer: Viewer, row: Row, *, boxes: bool
+) -> tuple[Actor, str | None]:
+    """`maker_of` with the name the row's maker goes by read beside it: the stash-box's where
+    `boxes` are installed, or another User's Username, to an admin alone."""
+    box, user = row["created_by_box_id"] if boxes else None, row["created_by_user_id"]
+    name = None
+    if box is not None:
+        found = await database.fetch_one(MADE_BY_BOX, (str(box),))
+        name = None if found is None else str(found["name"])
+    if row["created_by_kind"] == "user" and user is not None:
+        return _Who(viewer=viewer, names=await _names_of(database, [str(user)])).of(str(user))
+    return maker_of(row, viewer, name)
+
+
 def maker_of(row: Row, viewer: Viewer, box_name: str | None) -> tuple[Actor, str | None]:
     """Who made a person, a site or a tag, from the maker columns: (Actor, name). Another user is
-    never named."""
+    not named: `made_by` reads the name."""
     kind = None if row["created_by_kind"] is None else str(row["created_by_kind"])
     if kind == "box":
         return Actor.STASH_BOX, box_name or None

@@ -6,20 +6,20 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from sift.kernel.access.sentences_downloads import A_FILE
-from sift.kernel.access.sentences_pieces import Line, Part, Piece, listed, many, said
+from sift.kernel.access.sentences_pieces import Line, Part, Piece, _fill, listed, many, said
 from sift.kernel.text import non_empty_str
 
 #: How many of the things a deleted file was on its own line names before it counts the rest.
 MOST_ON = 2
 
-#: A delete on the page of what the file was on, after its name.
+#: A delete on the page of what the file was on, after the file's name.
 DELETED_ON: Mapping[str, str] = {
-    "tag": ", which had this tag",
-    "person": ", which this person was in",
-    "site": ", which was filed under this Site",
-    "collection": ", which was in this Collection",
-    "photo_set": ", which was in this Photo Set",
-    "song": ", which carried this song",
+    "tag": ", which had the tag {on}",
+    "person": ", which {on} was in",
+    "site": ", which was filed under {on}",
+    "collection": ", which was in the Collection {on}",
+    "photo_set": ", which was in the Photo Set {on}",
+    "song": ", which carried the song {on}",
 }
 
 #: WHERE A DELETE TOOK THE FILE, by its payload's `from`; an older delete says the plain act.
@@ -29,9 +29,7 @@ DELETED_FROM: Mapping[str, str] = {
 }
 
 #: A picture inside an archive, removed from Sift (`{"archive": true}`); the archive is unchanged.
-DELETED_FROM_ARCHIVE = (
-    " from Sift only and kept it out of later scans, leaving its ZIP file unchanged"
-)
+DELETED_FROM_ARCHIVE = " permanently from Sift only, and left the ZIP file unchanged"
 
 #: WHY SIFT DELETED A PERSON OR A SITE, by the payload's `why`: the one reason there is today is a
 #: stash-box answer that was taken back after it had made the row, which left it on no file.
@@ -57,10 +55,10 @@ def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> st
     Site deleted for a reason, and a saved filter, say why instead."""
     named = NAMED_GONE.get(non_empty_str(payload.get("named")) or "")
     if named:
-        return f": {named} {'they' if several else 'it'} named was deleted"
+        return f" because {named} in {'each' if several else 'the'} filter was deleted"
     floor = payload.get("under_floor")
     if isinstance(floor, int) and not isinstance(floor, bool):
-        return f" because it had fewer than {many(floor)} photos"
+        return f" for having fewer than {many(floor)} photos"
     why = DELETED_WHY.get(non_empty_str(payload.get("why")) or "")
     if why:
         return why
@@ -73,16 +71,18 @@ def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> st
     return DELETED_FROM.get(where, "")
 
 
-def deleted_on(by: str, kind: str, file: Piece | None, payload: Mapping[str, object]) -> Line:
+def deleted_on(by: str, on: Piece, file: Piece | None, payload: Mapping[str, object]) -> Line:
     """A delete read on the page of something the file was on. Where the file went comes LAST,
     after the clause saying why the line is on this page."""
     where = deleted_where(payload)
     what: Part = file if file is not None else A_FILE
-    clause = DELETED_ON.get(kind, "")
+    clause = _fill(DELETED_ON.get(on.kind or "", ""), {"on": said(on)})
     return said(by, " deleted ", what, clause, "," if clause and where else "", where)
 
 
-def deleted_here(by: str, on: Sequence[Piece], more: int, payload: Mapping[str, object]) -> Line:
+def deleted_here(
+    by: str, file: Piece, on: Sequence[Piece], more: int, payload: Mapping[str, object]
+) -> Line:
     """A delete on the file's own page, naming and linking what the file was on."""
     left = more + max(0, len(on) - MOST_ON)
     named: list[Line] = [(one,) for one in on[:MOST_ON]]
@@ -90,4 +90,4 @@ def deleted_here(by: str, on: Sequence[Piece], more: int, payload: Mapping[str, 
         named.append(said(f"{many(left)} more"))
     tail = said(", which was on ", listed(named)) if named else ()
     where = deleted_where(payload)
-    return said(by, " deleted this file", tail, "," if tail and where else "", where)
+    return said(by, " deleted ", file, tail, "," if tail and where else "", where)

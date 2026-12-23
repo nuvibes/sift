@@ -62,6 +62,7 @@ function event(id: string, over: Partial<LedgerEvent> = {}): LedgerEvent {
 		pieces: [words(`Sift added ${id}.mp4 to the library`)],
 		detail: [],
 		more: '',
+		more_pieces: [],
 		folded: 1,
 		first: id,
 		standing: 0,

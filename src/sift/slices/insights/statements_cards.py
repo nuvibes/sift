@@ -52,12 +52,12 @@ def first_and_last(
 
 
 def new_favourite(period: Period, file: Named, views: int) -> Line:
-    """ "A new favorite this month: A, viewed 5 times on the first day you opened it." A file never
+    """ "A new favorite this month: A, viewed 5 times on the first day." A file never
     viewed before that day and viewed three times or more on it."""
     return said(
         f"A new favorite {when(period)}: ",
         named(file),
-        f", viewed {once(views)} on the first day you opened it.",
+        f", viewed {once(views)} on the first day.",
     )
 
 

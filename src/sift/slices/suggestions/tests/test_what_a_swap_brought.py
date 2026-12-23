@@ -350,7 +350,7 @@ async def test_a_folder_filed_without_asking_is_taken_back_whole_and_stays_taken
 
     found, total = await decisions.recent(limit=10, offset=0)
     assert total == 1
-    assert found[0].title == "Added 4 files in the folder Videos to Nadia Vance"
+    assert found[0].title == "Sift added 4 files in the folder Videos to Nadia Vance"
     subjects = await temp_db.fetch_all(
         "SELECT kind, subject_id FROM workbench_decision_subjects WHERE decision_id = ?",
         (found[0].id,),
@@ -411,7 +411,7 @@ async def test_a_folder_whose_files_all_carried_her_is_recorded_and_taken_back_a
     await service.rebuild()
 
     found, _ = await decisions.recent(limit=10, offset=0)
-    assert [one.title for one in found] == ["Added the folder Videos to Nadia Vance"]
+    assert [one.title for one in found] == ["Sift added the folder Videos to Nadia Vance"]
 
     async def one_card_went(folder_id: str, person_id: str) -> int:
         faces.withdrawn.append((folder_id, person_id))

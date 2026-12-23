@@ -228,7 +228,7 @@ FAILED_WORDS = {
     ),
     NOT_TAKEN: (
         "The other person's Sift didn't accept that token, so nothing was sent. The token may be "
-        "from a swap that has ended, so ask for the one on their screen now."
+        "from a swap that has ended, so ask for the one on the other person's screen now."
     ),
     OTHER_GUEST: (
         "A different device tried to join this swap, so Sift refused the device and sent "

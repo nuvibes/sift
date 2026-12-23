@@ -39,8 +39,8 @@ log = get_logger(__name__)
 
 
 def _taken_back_sentence(name: str, place: str, files: int) -> str:
-    """The line a folder taken back reads as: "Removed 240 files in the folder Beach from Neve
-    Alder", the neighbouring tab's word for the same press ("Removed 12 files from ...")."""
+    """The stored title of a folder taken back, which `worded.filed_said` says again with who
+    pressed and a way to the folder and the person."""
     if files:
         return f"Removed {plural(files, 'file', 'files')} in the folder {place} from {name}"
     return f"Removed the folder {place} from {name}"

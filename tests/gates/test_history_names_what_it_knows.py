@@ -21,10 +21,7 @@ What they answer is judged:
 2. **No line says "a file", "something" or "someone"**: every name in this library is known, so
    any of the three is a reader or a builder that dropped one (the feed's rule, applied to every
    surface).
-3. **The feed and the file tab say one sentence**, apart from the vantage word: an act on the file
-   read in the feed, with the file's name replaced by "this file", is a line on the file's own tab.
-   Comparing two copies of the words cannot catch that drift; reading ONE builder from two
-   vantages can.
+3. **The feed and the file tab say one sentence**, word for word: both name the file.
 
 ## And two ratchets over the builders, which need no library
 
@@ -160,23 +157,15 @@ def disagreements(
     feed: Iterable[Sequence[_Piece]],
     page: Iterable[Sequence[_Piece]],
     thing_id: str,
-    vantage: str,
 ) -> list[str]:
-    """Every feed line about one thing whose words, with that thing's name replaced by the page's
-    vantage word, are not a line on that thing's own page."""
+    """Every feed line about one thing whose words are not a line on that thing's own page."""
     said_there = {words_of(line) for line in page}
     found: list[str] = []
     for line in feed:
         if not any(one.id == thing_id for one in pieces_of(line)):
             continue
-        here = "".join(
-            vantage
-            if one.id == thing_id
-            else (words_of(one.rest) if one.rest else one.lead + one.text)
-            for one in line
-        )
-        if here not in said_there:
-            found.append(f"the feed says {words_of(line)!r}; the page never says {here!r}")
+        if words_of(line) not in said_there:
+            found.append(f"the feed says {words_of(line)!r}; the page never does")
     return found
 
 
@@ -357,7 +346,7 @@ async def _seed(database: Database, admin: Viewer) -> Library:
 
 
 #: WHOSE PAGE each reader's lines are on. A thing's own name on its own page is a VALUE, not a
-#: reference ("Sift added this file to the library as holiday.mp4" says what the file arrived
+#: reference ("Sift added clip.mp4 to the library as holiday.mp4" says what the file arrived
 #: called, and a link from a page to itself goes nowhere new), so it is the one name a page may
 #: say in plain words.
 OWN: Mapping[str, str | None] = {
@@ -595,13 +584,13 @@ def _disagree_about(
         & kinds
     ]
     assert len(chosen) == len(kinds), (kinds, [words_of(one) for one in said["the feed"]])
-    return disagreements(chosen, said["the file's tab"], lib.file, say.HERE[say.VANTAGE_FILE])
+    return disagreements(chosen, said["the file's tab"], lib.file)
 
 
 def _refuse_disagreements(found: list[str]) -> None:
     assert not found, (
-        "\nOne act, two sentences: the feed and the file's own tab must say the same line, with"
-        '\nonly the file\'s name and "this file" between them.\n\n  ' + "\n  ".join(found) + "\n"
+        "\nOne act, two sentences: the feed and the file's own tab must say the same line."
+        "\n\n  " + "\n  ".join(found) + "\n"
     )
 
 
@@ -661,10 +650,9 @@ def test_a_file_something_and_someone_are_refused_in_words_and_never_in_a_name()
 def test_a_feed_line_that_drifted_from_the_page_is_refused() -> None:
     file = say.thing("asset", "a1", "holiday.mp4")
     feed = [say.said("You hid ", file), say.said("You hid ", file, " and something")]
-    page = [say.said("You hid this file")]
-    assert disagreements(feed, page, "a1", "this file") == [
-        "the feed says 'You hid holiday.mp4 and something'; "
-        "the page never says 'You hid this file and something'"
+    page = [say.said("You hid ", file)]
+    assert disagreements(feed, page, "a1") == [
+        "the feed says 'You hid holiday.mp4 and something'; the page never does"
     ]
 
 
@@ -691,6 +679,7 @@ NO_LINK_BECAUSE: Mapping[str, str] = {
     "entity: a day of downloads": "the day's files open under the line (`downloads_folded`)",
     "ledger: downloaded, on the Site": "the record named no file, so there is none to open",
     "entity: files a task put in it": "the day's files open under the line (`_addition_events`)",
+    "ledger: an unknown field edited": "a newer Sift's field, which this one has no name for",
     "ledger: many fields edited": "the fields open under the line (`edited_folded`)",
     "ledger: a decision": "what the decision was about opens under Show each (its groups)",
     "feed: a decision": "what the decision was about opens under Show each (its groups)",

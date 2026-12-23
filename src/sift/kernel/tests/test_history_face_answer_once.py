@@ -128,7 +128,7 @@ async def test_a_day_the_receipts_account_for_in_part_says_what_is_left(
     person = await history_of_person(temp_db, actors.admin, PERSON)
 
     lines = [one.what for one in person if one.kind == "confirmed"]
-    assert lines == ["1 face was confirmed as this person"], lines
+    assert lines == ["1 face was confirmed as Neve Arbor"], lines
     assert any(one.receipt == "R2" for one in person)
 
 
@@ -149,5 +149,5 @@ async def test_a_receipt_taken_back_or_declaring_nothing_leaves_the_face_line_st
     person = await history_of_person(temp_db, actors.admin, PERSON)
 
     assert [one.what for one in person if one.kind == "rejected"] == [
-        "1 face was marked as not this person"
+        "1 face was marked as not Neve Arbor"
     ]

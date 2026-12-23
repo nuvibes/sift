@@ -203,7 +203,7 @@ async def test_agreeing_writes_one_receipt_that_says_what_it_learned(
     assert len(agreed) == 1
     assert agreed[0].queue == "identified"
     assert agreed[0].title == "You confirmed 2 matches as Ada Lovelace"
-    assert agreed[0].detail.startswith("Sift learned from 2 faces of theirs.")
+    assert agreed[0].detail.startswith("Sift learned from 2 faces of Ada Lovelace.")
     named = await temp_db.fetch_all(
         "SELECT kind, subject_id FROM workbench_decision_subjects WHERE decision_id = ?",
         (agreed[0].id,),
@@ -244,8 +244,8 @@ async def test_naming_one_face_sift_already_put_on_her_is_an_agreement_and_one_s
     assert total == before + 2
     acts = {json.loads(one.payload)["act"]: one for one in receipts}
     for act, back in (
-        (AGREED_WITH_MATCHES, "leaves it Recognized by Sift, as before"),
-        (AGREED_WITH_PROPOSALS, "leaves it waiting under Needs your input, as before"),
+        (AGREED_WITH_MATCHES, "leaves the face Recognized by Sift, as before"),
+        (AGREED_WITH_PROPOSALS, "leaves the face waiting under Needs your input, as before"),
     ):
         assert acts[act].title == "You confirmed 1 face as Ada Lovelace"
         assert back in acts[act].detail
@@ -840,9 +840,11 @@ def test_an_undo_says_how_many_of_its_faces_had_been_waiting_as_questions() -> N
     says Undo asks about every one of them rather than leaving the rest unnamed."""
     one = service_module._undo_asks(1, 3)
     many = service_module._undo_asks(1200, 3000)
-    assert one.startswith("Until now 1 of them waited under Needs your input.")
-    assert many.startswith("Until now 1,200 of them waited under Needs your input.")
-    assert many.endswith("Undo clears the name from every one and asks you about them again.")
+    assert one.startswith("Until now 1 of the faces waited under Needs your input.")
+    assert many.startswith("Until now 1,200 of the faces waited under Needs your input.")
+    assert many.endswith(
+        "Undo clears the name from every face and asks you about every face again."
+    )
 
 
 async def test_with_the_feature_off_a_press_is_refused_by_the_switch_not_the_models(

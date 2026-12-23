@@ -237,7 +237,7 @@ it('draws the line the server sent, and builds none of its own', async () => {
 		ledger({
 			items: [
 				link({
-					said: [piece('StashDB was linked before Sift recorded what a stash-box fills in')]
+					said: [piece('StashDB was linked before Sift recorded the answer')]
 				})
 			]
 		})
@@ -247,8 +247,6 @@ it('draws the line the server sent, and builds none of its own', async () => {
 	caret()?.click();
 	flushSync();
 
-	expect(words(host)).toContain(
-		'StashDB was linked before Sift recorded what a stash-box fills in'
-	);
+	expect(words(host)).toContain('StashDB was linked before Sift recorded the answer');
 	expect(words(host).toLowerCase()).not.toContain('no record');
 });

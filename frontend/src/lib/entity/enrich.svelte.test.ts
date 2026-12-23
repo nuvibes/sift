@@ -171,12 +171,15 @@ it('says the maker in the words the header draws, for every kind of maker', () =
 		act: null,
 		box_id: null,
 		box_name,
-		box_slug: null
+		box_slug: null,
+		user_name: null as string | null
 	});
 
 	expect(madeBySaid(made('you'))).toBe('Created by you');
 	expect(madeBySaid(made('another_user'))).toBe('Created by another user');
-	expect(madeBySaid(made('somebody'))).toBe('Created by someone');
+	// The Username reaches an admin alone.
+	expect(madeBySaid({ ...made('another_user'), user_name: 'wren' })).toBe('Created by wren');
+	expect(madeBySaid(made('somebody'))).toBe('Created before Sift recorded who');
 	expect(madeBySaid(made('sift'))).toBe('Created by Sift');
 	expect(madeBySaid(made('sift', 'folder'))).toBe('Created by Sift, from a folder name');
 	expect(madeBySaid(made('stash_box', null, 'FansDB'))).toBe('Created by FansDB');
@@ -195,7 +198,8 @@ it('says and draws the act that made a file Sift produced, and the general line 
 		act,
 		box_id: null,
 		box_name: null,
-		box_slug: null
+		box_slug: null,
+		user_name: null
 	});
 
 	expect(madeBySaid(produced('compress'))).toBe('Created by Sift, while compressing files');

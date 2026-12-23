@@ -1026,7 +1026,7 @@ def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
 ) -> None:
     """THE SURVIVOR'S HISTORY, read over HTTP after a merge.
 
-    "Jane was merged into them" says what came over as well as that it happened, folded the way
+    "You merged Jane into Jane Doe" says what came over as well as that it happened, folded the way
     an edit and a box's fill are. And every act about Jane is re-pointed at the survivor with
     Jane's name kept, so "Edited the birthdate" on Jane Doe's page says whose it was rather than
     reading as Jane Doe's own act.
@@ -1040,17 +1040,17 @@ def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
     assert _merge(client, jane, doe).status_code == 200
     events = client.get(f"/api/people/{doe}/history").json()
 
-    (merged,) = [one for one in events if one["what"] == "You merged Jane into this person"]
+    (merged,) = [one for one in events if one["what"] == "You merged Jane into Jane Doe"]
     (fold,) = merged["detail"]
     assert fold["words"] == "Brought over"
     assert [one["name"] for one in fold["entries"]] == ["1 file", "birthdate filled in"]
     theirs = [
-        one["what"] for one in events if one["what"].endswith(", when this person was called Jane")
+        one["what"] for one in events if one["what"].endswith(", when Jane Doe was called Jane")
     ]
     assert theirs, [one["what"] for one in events]
     # The survivor's own acts are never said as somebody else's.
     assert not [
-        one for one in events if one["what"].endswith(", when this person was called Jane Doe")
+        one for one in events if one["what"].endswith(", when Jane Doe was called Jane Doe")
     ]
 
 
@@ -1093,7 +1093,7 @@ def test_what_came_over_is_named_five_and_then_counted(
     assert _merge(client, jane, doe).status_code == 200
     events = client.get(f"/api/people/{doe}/history").json()
 
-    (merged,) = [one for one in events if one["what"] == "You merged Jane into this person"]
+    (merged,) = [one for one in events if one["what"] == "You merged Jane into Jane Doe"]
     (fold,) = merged["detail"]
     assert [one["name"] for one in fold["entries"]] == [
         "1 username (janedoe on Another Studio)",

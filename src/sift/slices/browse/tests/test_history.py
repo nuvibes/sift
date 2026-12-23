@@ -52,7 +52,25 @@ def test_a_file_says_it_arrived_even_when_nothing_else_has_happened_to_it(
             # nothing draws and no failure anywhere.
             "pieces": [
                 {
-                    "text": "Sift added this file to the library as shared.mp4 from ",
+                    "text": "Sift added ",
+                    "kind": None,
+                    "id": None,
+                    "href": None,
+                    "gone": False,
+                    "rest": [],
+                    "lead": "",
+                },
+                {
+                    "text": "shared.mp4",
+                    "kind": "asset",
+                    "id": library.shared,
+                    "href": None,
+                    "gone": False,
+                    "rest": [],
+                    "lead": "",
+                },
+                {
+                    "text": " to the library from ",
                     "kind": None,
                     "id": None,
                     "href": None,
@@ -70,7 +88,7 @@ def test_a_file_says_it_arrived_even_when_nothing_else_has_happened_to_it(
                     "lead": "",
                 },
             ],
-            "what": "Sift added this file to the library as shared.mp4 from clips",
+            "what": "Sift added shared.mp4 to the library from clips",
             "means": "Added to the library",
             "undo": None,
             "reversed": False,
@@ -117,7 +135,7 @@ def test_a_tag_put_on_by_hand_becomes_a_line_with_the_moment_it_was_decided(
     events = client.get(f"/api/assets/{library.shared}/history").json()["items"]
 
     assert [event["kind"] for event in events] == ["added", "tagged"]
-    assert events[1]["what"] == "The tag poolside was added here"
+    assert events[1]["what"] == "The tag poolside was added to shared.mp4"
     assert events[1]["at"] == _EPOCH + 60
     assert events[1]["actor"] == "somebody"
 
@@ -165,7 +183,7 @@ def test_a_move_that_can_still_be_taken_back_says_which_door_undoes_it(
     events = client.get(f"/api/assets/{library.shared}/history").json()["items"]
 
     assert events[-1]["kind"] == "renamed"
-    assert events[-1]["what"] == "This file was renamed from old.mp4 to new.mp4"
+    assert events[-1]["what"] == "old.mp4 was renamed to new.mp4"
     assert events[-1]["undo"] == {"kind": "move", "id": move}
 
 

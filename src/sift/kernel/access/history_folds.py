@@ -20,8 +20,9 @@ from sift.kernel.access.history_line import (
     by_of,
     piece_of,
 )
-from sift.kernel.access.history_receipts import titled
-from sift.kernel.access.sentences import SIFT, Line
+from sift.kernel.access.history_receipts import placed
+from sift.kernel.access.sentences import SIFT, Line, Piece
+from sift.kernel.access.sentences_things import counted
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import KEPT_BY_THE_PRESS, LEDGER_QUEUE, VIA_DOWNLOAD
@@ -223,9 +224,13 @@ def _merged(decision: Event, absorbed: Event) -> Event:
 
 
 def _the_carry(decision: Event, absorbed: Event) -> Line:
-    """A carry's receipt keeps its title, with the carried row's thing placed on its own words."""
-    named = absorbed.links[0] if absorbed.links else None
-    return titled(decision.what, named)
+    """A carry's receipt keeps its title, with the carried row's thing placed on the words that
+    name it."""
+    line = decision.pieces
+    for link in absorbed.links:
+        if link.kind != "asset":
+            line = placed(line, link)
+    return line
 
 
 def _one_line_per_act(events: Sequence[Event]) -> list[Event]:
@@ -280,7 +285,7 @@ def _one_press(members: Sequence[Event], line: Line, kind: str, words: str) -> E
     if len(members) == 1:
         return replace(first, pieces=line)
     times = [one.at for one in members if one.at is not None]
-    links = tuple(link for one in members for link in one.links)
+    links = tuple(link for one in members for link in one.links if link.kind != "asset")
     return replace(
         first,
         at=max(times) if times else None,
@@ -292,22 +297,25 @@ def _one_press(members: Sequence[Event], line: Line, kind: str, words: str) -> E
 #: What a box wrote, in the sentence's order; one table so the line and its groups cannot drift.
 _BOX_WROTE: tuple[tuple[str, str, Callable[[int], str]], ...] = (
     ("named", "person", say.people),
-    ("filed", "site", lambda count: "the Site" if count == 1 else f"{count} Sites"),
+    ("filed", "site", lambda count: counted("site", count)),
     ("tagged", "tag", say.tags),
 )
 
 
-def _by_the_box(box: Event, taken: Sequence[Event]) -> Event:
-    """The stash-box's own line, saying what it wrote and listing it under itself in groups."""
-    parts: list[str] = []
+def _by_the_box(box: Event, taken: Sequence[Event], file: Piece) -> Event:
+    """The stash-box's own line: what it wrote, one thing by name and several counted, listed in
+    groups under the line."""
+    parts: list[Line | str] = []
     groups: list[Detail] = []
-    for act, kind, counted in _BOX_WROTE:
+    for act, kind, several in _BOX_WROTE:
         members = [one for one in taken if one.kind == act]
         if not members:
             continue
-        words = counted(len(members))
-        parts.append(words)
-        links = tuple(link for one in members for link in one.links)
+        words = several(len(members))
+        links = tuple(link for one in members for link in one.links if link.kind != "asset")
+        named = next((one for one in links if one.kind == kind), links[0] if links else None)
+        only = named is not None and len(members) == 1
+        parts.append(say.with_its_kind(named.kind, piece_of(named)) if named and only else words)
         # A filing whose site has been deleted is counted and not listed.
         if links:
             groups.append(Detail(kind=kind, words=words, links=links))
@@ -315,7 +323,7 @@ def _by_the_box(box: Event, taken: Sequence[Event]) -> Event:
     parts.extend(box.wrote)
     return replace(
         box,
-        pieces=say.recognized(str(box.actor_name), box.by_hand, parts, grade=box.grade),
+        pieces=say.recognized(str(box.actor_name), box.by_hand, parts, file=file, grade=box.grade),
         detail=box.detail + tuple(groups),
     )
 
@@ -355,8 +363,8 @@ def episodes(moments: Sequence[int | None]) -> list[list[int]]:
     return runs
 
 
-def _one_processed_line(events: Sequence[Event]) -> list[Event]:
-    """The file's routine lines as one "Sift processed this file" line per episode."""
+def _one_processed_line(events: Sequence[Event], file: Piece) -> list[Event]:
+    """The file's routine lines as one "Sift processed beach.mp4" line per episode."""
     routine = [one for one in events if one.routine]
     kept = [one for one in events if not one.routine]
     for run in episodes([one.at for one in routine]):
@@ -371,7 +379,7 @@ def _one_processed_line(events: Sequence[Event]) -> list[Event]:
                 actor=Actor.SIFT,
                 actor_name=SIFT,
                 kind="ready",
-                pieces=say.processed(),
+                pieces=say.processed(file),
                 detail=(Detail(kind="step", words=say.processed_steps(len(links)), links=links),),
             )
         )
@@ -406,7 +414,7 @@ def _taken_by_boxes(events: Sequence[Event]) -> dict[int, list[Event]]:
     return taken
 
 
-def _said_by(events: Sequence[Event]) -> list[Event]:
+def _said_by(events: Sequence[Event], file: Piece) -> list[Event]:
     """One line per pass per act; each group keeps its first member's place for the stable sort."""
     taken = _taken_by_boxes(events)
     gone = {id(one) for absorbed in taken.values() for one in absorbed}
@@ -433,9 +441,9 @@ def _said_by(events: Sequence[Event]) -> list[Event]:
         words = say.people(len(things)) if naming else say.tags(len(things))
         who: Line | str = (things[0],) if len(things) == 1 else words
         line = (
-            say.named_sentence(by, source or None, who, len(things), folder)
+            say.named_sentence(by, source or None, who, file, len(things), folder)
             if naming
-            else say.tagged_sentence(by, source or None, who, len(things))
+            else say.tagged_sentence(by, source or None, who, file, len(things))
         )
         written[(kind, source, _box)] = _one_press(
             members, line, "person" if naming else "tag", words
@@ -446,7 +454,7 @@ def _said_by(events: Sequence[Event]) -> list[Event]:
         if id(event) in gone:
             continue
         if event.kind == "enriched" and id(event) in taken:
-            kept.append(_by_the_box(event, taken[id(event)]))
+            kept.append(_by_the_box(event, taken[id(event)], file))
             continue
         if event.kind not in _FOLDS_BY_SOURCE:
             kept.append(event)

@@ -202,9 +202,9 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "add_library",
         "Add your library",
-        "Choose the folders that hold your photos and videos, so you can browse them in Sift. "
-        "Nothing in those folders is moved or changed. Adding the first folder also benchmarks "
-        "the computer running Sift, so Sift's tasks suit its speed.",
+        "Choose the folders that hold your photos and videos, so you can browse your library in "
+        "Sift. Nothing in the folders is moved or changed. Adding the first folder also benchmarks "
+        "the computer running Sift, so Sift's tasks suit the computer's speed.",
         "/settings/library",
         None,
         admins=True,
@@ -214,7 +214,7 @@ GOALS: tuple[GoalRule, ...] = (
         "first_scan",
         "Scan your library",
         "Scan your folders so your files appear in Sift. A scan finds every file and reads "
-        "its details.",
+        "the details of each file.",
         "/settings/tasks",
         _FIRST_SCAN,
         admins=True,
@@ -233,7 +233,7 @@ GOALS: tuple[GoalRule, ...] = (
         "review_folder",
         "Review a folder",
         "Organize asks whose files a folder holds. Answer, and Sift adds the files in the "
-        "folder to that person or Site.",
+        "folder to the person or Site you chose.",
         "/organize/folders",
         _FIRST_DECISION_ON,
         admins=True,
@@ -242,7 +242,7 @@ GOALS: tuple[GoalRule, ...] = (
     GoalRule(
         "view_something",
         "View a file",
-        "Open any file to view it. Insights counts what you view, and only you see those figures.",
+        "Open any file. Insights counts what you view, and only you see those figures.",
         "/browse",
         _FIRST_VIEW,
         admins=False,
@@ -250,7 +250,7 @@ GOALS: tuple[GoalRule, ...] = (
     ),
     GoalRule(
         "star_or_rate",
-        "Rate a file or add it to favorites",
+        "Rate a file or add the file to favorites",
         "Press the heart on any file to add the file to Favorites, or the star to rate the "
         "file. You can then filter by favorites or by rating to find your best files again.",
         "/browse",
@@ -373,13 +373,13 @@ PATHS: tuple[PathRule, ...] = (
     PathRule(
         "set_up",
         "Set up your library",
-        "Tell Sift where your files are, so you can browse and search them.",
+        "Tell Sift where your files are, so you can browse and search your library.",
         ("add_library", "first_scan", "library_fingerprinted", "ask_stash_box", "first_download"),
     ),
     PathRule(
         "watch",
         "Watch and keep",
-        "Watch what you have, keep what you like, and find it again.",
+        "Watch what you have, keep what you like, and find everything again.",
         (
             "view_something",
             "star_or_rate",

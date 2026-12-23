@@ -19,6 +19,7 @@ from sift.kernel.access.history_line import (
     Link,
     Undo,
     by_of,
+    link_of_piece,
     piece_of,
 )
 from sift.kernel.access.history_reads import _text_or_none
@@ -114,7 +115,7 @@ def faces_answered_of(payload: object) -> tuple[FaceAnswer, ...]:
     return tuple(out)
 
 
-def _receipt_link(payload: object) -> Link | None:
+def receipt_link(payload: object) -> Link | None:
     """The way somewhere a receipt wrote into its own payload, or None; unreadable is nothing."""
     if not payload:
         return None
@@ -148,23 +149,28 @@ def _worded_from_ledger(row: Row, about: tuple[str, str, str | None]) -> bool:
         return False
     if about[0] in _KEEPS_ITS_TITLE:
         return False
-    return _receipt_link(row["payload"]) is None
+    return receipt_link(row["payload"]) is None
 
 
 def _decided_line(
-    row: Row, named: Mapping[str, tuple[str, str, str | None]], by: str | None = None
+    row: Row,
+    named: Mapping[str, tuple[str, str, str | None]],
+    by: str | None = None,
+    own: Piece | None = None,
 ) -> Line:
-    """What one receipt says, as pieces."""
+    """What one receipt says, as pieces; `own` is the page's own file, on a file's page."""
     about = named.get(str(row["id"]))
-    if about is None or not _worded_from_ledger(row, about):
+    if about is None or own is None or not _worded_from_ledger(row, about):
         title = today_words(str(row["title"]))
-        return titled(title, _receipt_link(row["payload"]))
+        return titled(title, receipt_link(row["payload"]))
     verb = str(row["verb"])
     kind, subject_id, name = about
     return say.event_said(
         verb,
         by=by or SIFT,
         here=VANTAGE_FILE,
+        own=own,
+        about_kind="asset",
         task=_text_or_none(row["actor_id"]) if row["actor_kind"] in (None, "sift") else None,
         object_kind=kind,
         object_id=subject_id,
@@ -174,12 +180,17 @@ def _decided_line(
 
 def titled(title: str, link: Link | None) -> Line:
     """A stored title as a line, with the one link its writer declared placed on its words."""
-    if link is None or not link.name:
-        return say.said(title)
-    at = title.find(link.name)
-    if at < 0:
-        return say.said(title)
-    return say.said(title[:at], piece_of(link), title[at + len(link.name) :])
+    return say.said(title) if link is None else placed(say.said(title), link)
+
+
+def placed(line: Line, link: Link) -> Line:
+    """The line with this thing's link on the first plain words that are its name."""
+    for index, one in enumerate(line):
+        at = one.text.find(link.name) if link.name and one.kind is None and not one.rest else -1
+        if at >= 0:
+            after = one.text[at + len(link.name) :]
+            return say.said(*line[:index], one.text[:at], piece_of(link), after, *line[index + 1 :])
+    return line
 
 
 #: What a file is called in a line, in the file page's order (`Repository.names_on_disk`), so both
@@ -229,7 +240,8 @@ def files_counted(row: Mapping[str, Any], called: Mapping[str, str], wall: Piece
     return wall
 
 
-_HERE_IN_A_TITLE = re.compile(r"\bhere\b")
+#: How a receipt's stored title said the file it was about, before lines named the file.
+_HERE_IN_A_TITLE = re.compile(r"\bhere\b|\bthis file\b")
 
 
 async def files_of_decisions(database: Database, rows: Sequence[Row]) -> dict[str, Link | str]:
@@ -260,7 +272,7 @@ async def files_of_decisions(database: Database, rows: Sequence[Row]) -> dict[st
 
 
 def the_file_named(line: Line, file: Link | str) -> Line:
-    """A saved title's "here" said as the file it meant, linked."""
+    """A saved title's "here" or "this file" said as the file it meant."""
     named: Piece | str = piece_of(file) if isinstance(file, Link) else file
     for at, one in enumerate(line):
         if one.kind is not None:
@@ -271,7 +283,7 @@ def the_file_named(line: Line, file: Link | str) -> Line:
         return say.said(
             *line[:at],
             one.text[: found.start()],
-            "in ",
+            "in " if found[0] == "here" else None,
             named,
             one.text[found.end() :],
             *line[at + 1 :],
@@ -287,9 +299,14 @@ def _decision_events(
     named: Mapping[str, tuple[str, str, str | None]] | None = None,
     files: Mapping[str, Link | str] | None = None,
     lines: Mapping[str, Line] | None = None,
-    under: Mapping[str, str] | None = None,
+    under: Mapping[str, Line] | None = None,
+    own: Piece | None = None,
 ) -> list[Event]:
-    """A bulk judgement that named this file, plus the moment it was taken back."""
+    """A bulk judgement that named this page's thing, plus the moment it was taken back; `own` is
+    the file, on a file's page."""
+    if own is not None:
+        file = link_of_piece(own)
+        files = {str(row["id"]): file for row in rows}
     events: list[Event] = []
     for row in rows:
         actor, name = _actor_of_act(
@@ -300,7 +317,7 @@ def _decision_events(
         )
         reversed_at = row["reversed_at"]
         offered = who.viewer.is_admin and reversed_at is None and str(row["queue"]) not in final
-        line = _decided_line(row, named or {}, by_of(actor, name))
+        line = _decided_line(row, named or {}, by_of(actor, name), own)
         if lines is not None and str(row["id"]) in lines:
             line = lines[str(row["id"])]
         elif files is not None and str(row["id"]) in files:
@@ -320,7 +337,7 @@ def _decision_events(
                 kept=kept_answers_of(row["payload"]),
                 faces=faces_answered_of(row["payload"]),
                 stored_words=lines is None or str(row["id"]) not in lines,
-                more=(under or {}).get(str(row["id"]), ""),
+                more_pieces=(under or {}).get(str(row["id"]), ()),
             )
         )
         if reversed_at is None:
@@ -331,7 +348,7 @@ def _decision_events(
                 actor=Actor.SOMEBODY,
                 actor_name=None,
                 kind="undone",
-                pieces=say.undone("song_name" if str(row["verb"]) == "song_named" else "decision"),
+                pieces=say.undone(line),
             )
         )
     return events

@@ -19,7 +19,7 @@ from sift.kernel.access.history_folds import _receipt_for
 from sift.kernel.access.history_line import Actor, Event, Link, piece_of
 from sift.kernel.access.history_presses import Pressers, by_pressed
 from sift.kernel.access.history_reads import _TABLES, _count_or_none, _seconds
-from sift.kernel.access.sentences import SIFT, Line
+from sift.kernel.access.sentences import SIFT, Line, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
 from sift.kernel.sql_splice import splice
@@ -100,9 +100,10 @@ _FACE_RUNS_OF_ASSET = splice(
 )
 
 
-def looked(facts: Mapping[str, object], seen: Line, by: str | None) -> Line:
+def looked(file: Piece, facts: Mapping[str, object], seen: Line, by: str | None) -> Line:
     """One look's line from its facts (`SCAN_FACTS`); `seen` names who it found."""
     return say.looked_for_faces(
+        file,
         int(str(facts.get("track_count") or 0)),
         seen,
         small=_count_or_none(facts.get("refused_small")),
@@ -128,7 +129,7 @@ def _facts_of(run: LedgerEvent) -> Mapping[str, object]:
 async def face_run_events(
     database: Database,
     viewer: Viewer,
-    asset_id: str,
+    file: Piece,
     *,
     seen: Line,
     pressers: Pressers,
@@ -136,7 +137,7 @@ async def face_run_events(
 ) -> list[Event]:
     """A line for each look for faces at this file; only the newest names who."""
     rows = await database.fetch_all(
-        _FACE_RUNS_OF_ASSET, {**verdict_of(viewer), "subject": asset_id, "limit": _kept(limit)}
+        _FACE_RUNS_OF_ASSET, {**verdict_of(viewer), "subject": file.id, "limit": _kept(limit)}
     )
     events: list[Event] = []
     for index, run in enumerate(_event(row) for row in rows):
@@ -147,7 +148,7 @@ async def face_run_events(
                 actor=actor,
                 actor_name=actor_name,
                 kind="face_run",
-                pieces=looked(_facts_of(run), seen if index == 0 else (), by),
+                pieces=looked(file, _facts_of(run), seen if index == 0 else (), by),
             )
         )
     return events
@@ -181,18 +182,18 @@ SELECT t.asset_id AS asset_id, t.person_id AS person_id, t.confidence AS confide
 
 async def face_matches_of_asset(
     database: Database,
-    asset_id: str,
+    file: Piece,
     *,
     tables: Sequence[str],
     by_receipt: Mapping[tuple[str, str], str] | None = None,
 ) -> list[Event]:
-    """What Sift recognized here on its own: one `matched` line per person, at the latest moment,
+    """What Sift recognized in `file` on its own: one line per person, at the latest moment,
     with the range of how sure."""
     if "face_tracks" not in tables:
         return []
     #: Keyed on the person, oldest first.
     found: dict[str, tuple[str, list[int | None], list[float | None]]] = {}
-    for row in await database.fetch_all(_FACE_MATCHES, (asset_id,)):
+    for row in await database.fetch_all(_FACE_MATCHES, (file.id,)):
         person_id = str(row["person_id"])
         name, moments, sures = found.setdefault(person_id, (str(row["name"]), [], []))
         moments.append(_seconds(row["attributed_at"]))
@@ -208,7 +209,7 @@ async def face_matches_of_asset(
                 actor_name=SIFT,
                 kind="matched",
                 # The one face-match builder every screen uses.
-                pieces=say.recognized_face(say.thing("person", person_id, name), "here", sures),
+                pieces=say.recognized_face(say.thing("person", person_id, name), file, sures),
                 via="faces",
                 receipt=_receipt_for(by_receipt or {}, "matched", person_id),
             )
@@ -253,16 +254,15 @@ async def recognized_lines(
     rows: Sequence[Row],
     files: Mapping[str, Link | str],
     *,
-    page: tuple[str, str] | None = None,
-    here: str = say.THIS["person"],
+    own: Piece,
 ) -> dict[str, Line]:
-    """The face-match receipts on a page that is not the file, as the one face-match sentence."""
+    """The face-match receipts on a person's page, as the one face-match sentence."""
     chosen = [
         row
         for row in rows
         if is_face_match(row["verb"], row["object_kind"], row["actor_kind"], row["actor_id"])
         and isinstance(files.get(str(row["id"])), Link)
-        and page == ("person", str(row["object_id"]))
+        and (own.kind, own.id) == ("person", str(row["object_id"]))
     ]
     if not chosen:
         return {}
@@ -278,8 +278,8 @@ async def recognized_lines(
         assert isinstance(file, Link)  # noqa: S101 (narrowed by the filter above)
         person_id = str(row["object_id"])
         lines[str(row["id"])] = say.recognized_face(
-            here,
-            say.said("in ", piece_of(file)),
+            own,
+            piece_of(file),
             sures.get((file.id, person_id), ()),
         )
     return lines

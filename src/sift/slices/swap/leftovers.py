@@ -37,7 +37,7 @@ JOINED_TOKENS_KEPT = 64
 #: A token this device already joined a swap with, and that swap has ended.
 JOINED_BEFORE = (
     "You joined a swap with this token, and that swap has ended. Ask the other person for the "
-    "token on their screen now."
+    "token on the other person's screen now."
 )
 
 

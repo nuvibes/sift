@@ -216,7 +216,7 @@ async def _record_act(
             verb="renamed",
             subject=[Subject(kind="asset", id=after.asset_id, name=after.filename)],
             payload=payload,
-            receipt=Reversal(RENAME_QUEUE, title, "Undo gives the file its old name back."),
+            receipt=Reversal(RENAME_QUEUE, title, "Undo puts the old name back."),
         )
         return
     # One receipt a file: History folds a selection's into one line, and each keeps its own Undo.
@@ -228,7 +228,7 @@ async def _record_act(
         object=None if after.folder_id is None else Object(kind="folder", id=after.folder_id),
         payload=json.dumps({"moves": [move_id]}),
         receipt=Reversal(
-            MOVE_QUEUE, f"Moved {after.filename}", "Undo moves the file back to its old folder."
+            MOVE_QUEUE, f"Moved {after.filename}", "Undo moves the file back to the old folder."
         ),
     )
 

@@ -110,7 +110,7 @@ class MetadataRuleMixin(SuggestionBase):
         if self._recorder is None:
             return
         said = (
-            f"Learned this username's {where.site} ID {where.number} from the "
+            f"Sift matched {where.site} ID {where.number} to {name} from the "
             f"{FIELDS[0]} and {FIELDS[1]} fields of {agreed} pictures"
         )
         async with self._store.write() as connection:

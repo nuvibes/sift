@@ -178,7 +178,7 @@ async def test_the_person_tab_counts_only_the_files_no_card_accounts_for(
         if one.kind == "named"
     ]
 
-    assert named == [f"This person was named on {OTHER_FILE}.mp4"]
+    assert named == [f"Neve Alder was named on {OTHER_FILE}.mp4"]
 
 
 async def test_a_tagging_its_receipt_accounts_for_is_one_line_on_the_tag_and_the_file(

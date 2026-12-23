@@ -3,13 +3,13 @@
 
 ## One sentence per act, on every screen
 
-One act must not be said four ways ("Sift named X here" on the file, "Linked image.png to X" in
-the Settings feed, something else again on a decision's card), and a browser building its own
+One act must not be said four ways (one on the file, another in App History, a third on a
+decision's card), and a browser building its own
 wording from a word table of its own drifts from the server's. So there is one builder per act,
-here, and every screen is handed what it builds: a file's thread,
-a person's, a tag's, a Site's, a Collection's and a Photo Set's, the Settings feed and Recent
-decisions. The ONLY thing a screen changes is the VANTAGE: what the thing whose page this is gets
-called in its own line: "this file", "this person", "this Site", or, in the feed, which has no page, its name.
+here, and every screen is handed what it builds: a file's thread, a person's, a tag's, a Site's, a
+Collection's and a Photo Set's, App History and Recent decisions. Every screen says the same names.
+A page's own thing is a piece with its kind and id too, and the browser draws that one name with
+no link.
 
 ## Pieces, not a string and a list of names to search it for
 
@@ -80,7 +80,6 @@ from sift.kernel.access.sentences_file import (
     MATCH_GRADES,
     RENAMED_BECAUSE,
     RENAMED_FOR_TOOL_ID,
-    UNDONE,
     Refusals,
     added,
     agreed_to_be,
@@ -183,10 +182,8 @@ from sift.kernel.access.sentences_pieces import (
     FACES_WAITING,
     FEED_MOST,
     GUEST_GROUP,
-    HERE,
     SIFT,
     THE_TOP,
-    THIS,
     USERS_PANE,
     VANTAGE_ENTITY,
     VANTAGE_FILE,
@@ -195,6 +192,7 @@ from sift.kernel.access.sentences_pieces import (
     Line,
     Part,
     Piece,
+    Username,
     and_then,
     capitalized,
     counted_faces,
@@ -214,9 +212,9 @@ from sift.kernel.access.sentences_pieces import (
     said,
     tags,
     text_of,
+    the_faces,
     thing,
     things_in,
-    this_one,
     times,
     username_opens,
     usernames,
@@ -234,7 +232,6 @@ from sift.kernel.access.sentences_songs import (
 )
 from sift.kernel.access.sentences_sources import (
     ACOUSTID_SAID,
-    ACOUSTID_SAID_PRESSED,
     COULD_NOT,
     MADE_READY,
     acoustid_answered,
@@ -291,7 +288,6 @@ from sift.kernel.access.sentences_who import (
 
 __all__ = [
     "ACOUSTID_SAID",
-    "ACOUSTID_SAID_PRESSED",
     "ANOTHER_USER",
     "ANSWER_OF",
     "A_FILE",
@@ -323,7 +319,6 @@ __all__ = [
     "FROM_PASS",
     "FROM_PASS_MANY",
     "GUEST_GROUP",
-    "HERE",
     "KIND_BEFORE",
     "KIND_WORDS",
     "LINKED_KINDS",
@@ -351,9 +346,7 @@ __all__ = [
     "TASK_TAIL",
     "TASK_TAIL_MANY",
     "THE_TOP",
-    "THIS",
     "TOOK_BACK",
-    "UNDONE",
     "USERS_PANE",
     "VANTAGE_ENTITY",
     "VANTAGE_FILE",
@@ -370,6 +363,7 @@ __all__ = [
     "Refusals",
     "RunFiles",
     "Said",
+    "Username",
     "_edited_line",
     "_filled_in",
     "_filled_words",
@@ -501,9 +495,9 @@ __all__ = [
     "tags",
     "taught_by",
     "text_of",
+    "the_faces",
     "thing",
     "things_in",
-    "this_one",
     "times",
     "times_said",
     "today_words",

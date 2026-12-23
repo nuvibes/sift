@@ -141,7 +141,7 @@ async def test_the_file_a_song_was_shared_from_says_each_song_s_spread_once(
     await _shared(temp_db, world, "Blue", world.twin, world.loose)
 
     def given(thread: Sequence[Event]) -> list[Event]:
-        return [one for one in thread if _words(one.pieces).endswith("the same music as this file")]
+        return [one for one in thread if _words(one.pieces).endswith("the same music as solo.mp4")]
 
     [spread] = given(await history_of_asset(temp_db, access, actors.admin, world.solo))
     assert _words(spread.pieces).startswith("Sift named the song Blue on ")

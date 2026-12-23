@@ -199,7 +199,7 @@
 		{
 			value: 'send',
 			name: 'Send',
-			note: 'You offer what you choose, and the other person takes what they want.'
+			note: 'You offer what you choose, and the other person chooses what to take.'
 		},
 		{
 			value: 'receive',

@@ -719,5 +719,5 @@ class FingerprintRecords:
             return Worded(said=said, more=(f"{faces} added.",))
         return Worded(
             said=said,
-            more=("Sift went by the faces that match them, never by the name.",),
+            more=(f"Sift went by the faces that match {entry}, never by the name.",),
         )

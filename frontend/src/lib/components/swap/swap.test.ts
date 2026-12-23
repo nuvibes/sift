@@ -223,7 +223,7 @@ describe('a swap cut off by a tunnel', () => {
 		expect(gaveUp(stopped)).toBe(true);
 		expect(gaveUp({ ...stopped, role: 'host' })).toBe(false);
 		expect(cutOffWords(stopped)).toBe(
-			"The connection was lost, and Sift couldn't get through again. Ask the other person for the token on their screen now, then paste that token here."
+			"The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here."
 		);
 	});
 });
@@ -362,7 +362,7 @@ describe('what the receiver and the picks say', () => {
 	it('says a token their Sift did not take in plain words', () => {
 		const ended = { state: 'failed', end_reason: 'not taken' } as Partial<SwapSession>;
 		expect(endedWords(session({ ...ended, role: 'guest' }))).toBe(
-			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on their screen now."
+			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on the other person's screen now."
 		);
 		expect(endedWords(session({ ...ended, role: 'host' }))).toBe(
 			"The other person's Sift didn't accept that token, so nothing was sent."
@@ -486,16 +486,17 @@ describe('Swap again', () => {
 });
 
 describe('the receipt of a swap that sent files', () => {
-	it('says how many they had added only where that is not all of them', async () => {
+	it('says how many the other side had added only where that is not all of them', async () => {
 		const { addedWords, headlineWords } = await import('./receipt');
-		expect(addedWords({ role: 'host', files: 40, added: 31 })).toBe(
-			"The other person's Sift had added 31 of these files to its library when the swap ended."
+		const there = { device: 'NBQ7', device_name: 'LAPTOP' };
+		expect(addedWords({ ...there, role: 'host', files: 40, added: 31 })).toBe(
+			'31 of the files had been added to the library on LAPTOP (NBQ7) when the swap ended.'
 		);
-		expect(addedWords({ role: 'host', files: 40, added: 40 })).toBeNull();
-		expect(addedWords({ role: 'host', files: 40, added: null })).toBeNull();
-		expect(addedWords({ role: 'guest', files: 40, added: 3 })).toBeNull();
-		expect(headlineWords({ reason: 'not taken', two_way: false })).toBe(
-			"The other person's Sift didn't accept the token"
+		expect(addedWords({ ...there, role: 'host', files: 40, added: 40 })).toBeNull();
+		expect(addedWords({ ...there, role: 'host', files: 40, added: null })).toBeNull();
+		expect(addedWords({ ...there, role: 'guest', files: 40, added: 3 })).toBeNull();
+		expect(headlineWords({ ...there, reason: 'not taken', two_way: false })).toBe(
+			"LAPTOP (NBQ7) didn't accept the token"
 		);
 	});
 });

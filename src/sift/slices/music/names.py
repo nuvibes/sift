@@ -99,8 +99,9 @@ class SongNames:
         if not cleaned:
             return False
         # Read before the write: these are the line's words.
-        called = await files_called(self._names.database, [source_id])
+        called = await files_called(self._names.database, [source_id, asset_id])
         source_name = called.get(source_id) or "another file"
+        file_name = called.get(asset_id) or "the file"
         async with self._names.database.write() as connection:
             if await NameStore.refused_on(connection, asset_id, cleaned):
                 return False
@@ -121,10 +122,11 @@ class SongNames:
                 },
                 receipt=Reversal(
                     queue=QUEUE,
-                    title=f"Sift named the song {cleaned}, from the same music as {source_name}",
+                    title=f"Sift named the song {cleaned} on {file_name}, from the same music as "
+                    f"{source_name}",
                     detail=(
-                        f"{source_name} has the same song. Undo removes the song's name from this "
-                        "file, and Sift won't add it again."
+                        f"{source_name} has the same song. Undo removes the song's name from "
+                        f"{file_name}, and Sift won't add the name again."
                     ),
                 ),
             )

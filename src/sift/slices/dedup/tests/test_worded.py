@@ -65,7 +65,8 @@ def test_a_file_the_disk_kept_is_named_on_the_line_with_the_way_to_it() -> None:
     said = _group({"group": ["01A", "01B", "01C"], "kept": "01A", "removed": ["01B"]}, names)
     assert said is not None
     assert said.said == (
-        "Kept ",
+        DOER,
+        " kept ",
         _file("01A", "dunes.mp4"),
         ", deleted ",
         "dunes-copy.mp4",
@@ -92,7 +93,8 @@ def test_a_group_nothing_stayed_behind_in_reads_as_it_did() -> None:
     said = _group({"group": ids, "kept": "01A", "removed": ids[1:]}, names)
     assert said is not None
     assert said.said == (
-        "Kept ",
+        DOER,
+        " kept ",
         _file("01A", "01A.mp4"),
         ", deleted ",
         "01B.mp4",
@@ -111,7 +113,8 @@ def test_a_group_kept_whole_links_its_files_and_keeps_its_promise_under_the_line
     said = _group(payload, names, "Both were kept.")
     assert said is not None
     assert said.said == (
-        "Kept ",
+        DOER,
+        " kept ",
         _file("01A", "a.mp4"),
         " and ",
         _file("01B", "b.mp4"),

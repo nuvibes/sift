@@ -224,11 +224,15 @@ export function entityKindOf(kind: string): EntityKind | null {
 export type HistoryPiece = components['schemas']['HistoryPiece'];
 
 /** Where one piece of a line goes, or null; a thing that has gone goes nowhere. */
-export function hrefOfPiece(piece: HistoryPiece): string | null {
+export function hrefOfPiece(piece: HistoryPiece, own?: Own): string | null {
 	if (piece.gone) return null;
+	if (own && piece.kind === own.kind && piece.id === own.id) return null;
 	if (piece.kind === null) return piece.href ?? null;
 	return piece.href ?? DRAWN[piece.kind]?.page(piece.id ?? '') ?? null;
 }
+
+/** The thing whose page a line is drawn on: said by name there, and never a way back to itself. */
+export type Own = { readonly kind: string; readonly id: string };
 
 /** When it happened, as a person reads it; null predates the recording, said in words. */
 export function whenText(at: number | null, now?: number): string {

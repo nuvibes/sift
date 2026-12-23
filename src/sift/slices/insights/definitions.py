@@ -11,7 +11,7 @@ from sift.kernel.access.sentences import Line, said
 #: (`models.Figure.defines`). `test_statements` walks every label the page and the recaps draw.
 DEFINITIONS: Mapping[str, str] = {
     "Viewed": (
-        "Time you spent viewing files. A video counts after you view a quarter of it or 30 "
+        "Time you spent viewing files. A video counts after you view a quarter of the video or 30 "
         "seconds, whichever comes first. Each hour in Theater counts once, however many cells "
         "played."
     ),
@@ -44,20 +44,20 @@ DEFINITIONS: Mapping[str, str] = {
     "Answered": "Answers you gave on Organize. An answer you undid isn't counted.",
     "Faces named": "Faces you named on Organize, and matches you confirmed.",
     "Files organized": "Files you added to a username or a Site on Organize, each counted once.",
-    "Imported": "Files added to your library, counted on the day they were imported.",
-    "Files imported": "Files added to your library, counted on the day they were imported.",
+    "Imported": "Files added to your library, counted on the day of the import.",
+    "Files imported": "Files added to your library, counted on the day of the import.",
     "Deleted": "Files deleted from your library that you could see.",
     "Tasks": (
         "Time Sift's tasks worked. Tasks can run side by side, so one day can hold more than 24 hours."
     ),
     "Faces found": "Faces Sift found in the files.",
-    "Files fingerprinted": "Files Sift created a fingerprint for, so Sift can find copies of them.",
+    "Files fingerprinted": "Files Sift created a fingerprint for, so Sift can find copies of the files.",
     "Views of the file": (
-        "Times you viewed the file outside Theater. A video counts after you view a quarter of it "
-        "or 30 seconds, whichever comes first."
+        "Times you viewed the file outside Theater. A video counts after you view a quarter of "
+        "the video or 30 seconds, whichever comes first."
     ),
-    "Views that day": "Times you viewed the file on the first day you opened it.",
-    "Days away": "Days between your last view of the file and this one.",
+    "Views that day": "Times you viewed the file on the first day you opened the file.",
+    "Days away": "Days between your last two views of the file.",
     "Longest session": (
         "The longest you stayed in Sift in one session on one device, counting the pages and files "
         "on screen."

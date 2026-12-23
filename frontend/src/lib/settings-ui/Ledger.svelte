@@ -474,7 +474,9 @@
 										}
 									: null}
 							/>
-							{#if !undone(one) && moreOf(one)}
+							{#if !undone(one) && (one.more_pieces ?? []).length > 0}
+								<span class="since"><HistorySentence pieces={one.more_pieces ?? []} /></span>
+							{:else if !undone(one) && moreOf(one)}
 								<span class="since">{moreOf(one)}</span>
 							{/if}
 							{#if undone(one) && one.receipt?.taken_back}

@@ -92,6 +92,8 @@ def sentence_gaps(verbs: Collection[str], feed: Mapping[str, object]) -> list[st
                     verb,
                     by=say.YOU,
                     here=say.VANTAGE_FILE,
+                    own=FILE,
+                    about_kind="asset",
                     object_kind="tag",
                     object_id="t1",
                     object_name="poolside",
@@ -218,7 +220,7 @@ def test_a_planted_verb_is_refused_on_all_three_halves(marks: set[str]) -> None:
     assert sorted(gap for gap in gaps if gap.startswith(f"{planted}:")) == sorted(
         [
             f"{planted}: the feed says 'You changed holiday.mp4'",
-            f"{planted}: a page says 'You changed this file'",
+            f"{planted}: a page says 'You changed holiday.mp4'",
             f"{planted}: drawn as {planted!r}, which has no glyph in MARKS (history.ts)",
             f"{planted}: no words in sentences.MEANS, so its tooltip says {_NO_WORDS!r}",
             f"{planted}: declared in history.KINDS with no glyph in MARKS (history.ts)",

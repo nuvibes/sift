@@ -44,7 +44,7 @@ NAMED_FOLDERS = 5
 
 #: Each reason a photo was left out, worded to follow its count ("347 facing away").
 LEFT_OUT_WORDS: dict[Finding, str] = {
-    Finding.NO_FACE: "with no face in it",
+    Finding.NO_FACE: "with no face",
     Finding.UNREADABLE: "not a readable picture",
     Finding.SEVERAL_FACES: "with more than one face",
     Finding.TOO_SMALL: "too small",

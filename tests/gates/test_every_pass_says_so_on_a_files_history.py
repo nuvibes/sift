@@ -137,24 +137,26 @@ def test_a_made_up_pass_with_nothing_said_is_refused() -> None:
     assert unreasoned({"invented_pass": "  "}) == ["invented_pass"]
 
 
+FILE = say.thing("asset", "a1", "holiday.mp4")
+
 #: THE PRESSED FORM OF EVERY SOURCE'S LINE, by the sentence function History says it with, handed a
 #: presser's word. A source a declaration names that is in neither table below fails the gate.
 PRESSED_LINES: Mapping[str, Callable[[str], say.Line]] = {
-    "history.derivatives": lambda by: say.made_ready(["thumb"], by=by),
-    "history.left_out": lambda by: say.could_not("faces", again=False, by=by),
-    "ledger:scanned": lambda by: say.fingerprinted_by(by, empty=False),
-    "history.music_fingerprint": lambda by: say.music_fingerprinted(empty=False, by=by),
-    "history.music_lookup": lambda by: say.acoustid_answered("nothing", by=by),
-    "history.face_scan": lambda by: say.looked_for_faces(0, (), by=by),
-    "ledger:face_run": lambda by: say.looked_for_faces(0, (), by=by),
-    "history.indexed": lambda by: say.read_its_meaning(by=by),
-    "history.watermark_scan": lambda by: say.watermark_none(by=by),
+    "history.derivatives": lambda by: say.made_ready(FILE, ["thumb"], by=by),
+    "history.left_out": lambda by: say.could_not(FILE, "faces", again=False, by=by),
+    "ledger:scanned": lambda by: say.fingerprinted_by(by, FILE, empty=False),
+    "history.music_fingerprint": lambda by: say.music_fingerprinted(FILE, empty=False, by=by),
+    "history.music_lookup": lambda by: say.acoustid_answered(FILE, "nothing", by=by),
+    "history.face_scan": lambda by: say.looked_for_faces(FILE, 0, (), by=by),
+    "ledger:face_run": lambda by: say.looked_for_faces(FILE, 0, (), by=by),
+    "history.indexed": lambda by: say.read_its_meaning(FILE, by=by),
+    "history.watermark_scan": lambda by: say.watermark_none(FILE, by=by),
     "history.watermark_read": lambda by: say.watermark_found(
-        "site", "quillmark", "Quillhouse", None, filed=True, by=by
+        FILE, "site", "quillmark", "Quillhouse", None, filed=True, by=by
     ),
-    "history.details_read": lambda by: say.details_read_again(by=by),
-    "history.asked": lambda by: say.asked_and_found_nothing("Quillbox", by=by),
-    "history.asked_waiting": lambda by: say.asked_and_waiting("Quillbox", by=by),
+    "history.details_read": lambda by: say.details_read_again(FILE, by=by),
+    "history.asked": lambda by: say.asked_and_found_nothing("Quillbox", FILE, by=by),
+    "history.asked_waiting": lambda by: say.asked_and_waiting("Quillbox", FILE, by=by),
 }
 
 #: The sources whose line is not a pass's own, and why a press does not reword it.

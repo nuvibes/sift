@@ -246,7 +246,7 @@ async def test_judging_a_pair_writes_a_receipt_that_says_what_happened(
         "Kept one.jpg and two.png as separate files",
         "Kept two.png and one.jpg as separate files",
     }
-    assert "won't suggest them as duplicates again" in written[0].detail
+    assert "won't suggest the files as duplicates again" in written[0].detail
 
 
 async def test_undoing_a_dismissal_puts_the_whole_group_back_in_the_queue(

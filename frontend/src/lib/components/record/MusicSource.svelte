@@ -26,7 +26,7 @@
 	<p class="source">
 		<span class="said">
 			{#if source === 'site'}
-				Named from {site ? `${site}'s page` : 'its download page'}
+				Named from {site ? `${site}'s page` : 'the download page'}
 			{:else if source === 'acoustid'}
 				Named from AcoustID
 			{:else if from}

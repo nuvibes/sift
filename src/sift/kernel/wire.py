@@ -91,7 +91,7 @@ class FacetCounts(Wire):
 class MadeBy(Wire):
     """Who invented a row, as against who has since described it."""
 
-    #: The history's five `actor` words; never a name for another user.
+    #: The history's five `actor` words.
     kind: str
     via: str | None = None
     act: str | None = None
@@ -99,6 +99,8 @@ class MadeBy(Wire):
     box_id: str | None = None
     box_name: str | None = None
     box_slug: str | None = None
+    #: The Username of another User who made the row, sent to an admin alone.
+    user_name: str | None = None
 
 
 def made_by_wire(made: EntityMaker) -> MadeBy:
@@ -110,6 +112,7 @@ def made_by_wire(made: EntityMaker) -> MadeBy:
         box_id=made.box_id,
         box_name=made.box_name,
         box_slug=made.box_slug,
+        user_name=made.user_name,
     )
 
 
@@ -186,6 +189,8 @@ class HistoryEvent(Wire):
     since: int | None = None
     away: HistoryAway | None = None
     more: str = ""
+    #: `more` as pieces, so a thing named under a line links as one in the line does.
+    more_pieces: list[HistoryPiece] = []
     #: A press on many files recorded as one act: its id, which pages its files
     #: (`/history/presses/{id}/files`), and how many of them this viewer may see. Null otherwise.
     press: str | None = None
@@ -258,6 +263,7 @@ def history_event(event: Event) -> HistoryEvent:
         since=event.since,
         away=None if event.away is None else HistoryAway(label=event.away[0], href=event.away[1]),
         more=event.more,
+        more_pieces=pieces_of(event.more_pieces),
         press=None if event.press is None else event.press[0],
         files=None if event.press is None else event.press[1],
     )

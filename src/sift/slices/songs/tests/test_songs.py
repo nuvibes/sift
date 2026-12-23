@@ -74,7 +74,10 @@ def test_a_song_acoustid_named_is_on_the_wall_with_its_files_counted(
     assert client.get(f"/api/songs/{song}/made-by").json()["via"] == "music_lookup"
     # The file's record opens its song.
     assert client.get(f"/api/assets/{clips.first}").json()["song_id"] == song
-    assert _history(client, song)[-1] == "Sift named this song on first.mp4 from AcoustID"
+    assert (
+        _history(client, song)[-1]
+        == "Sift named the song Blue - Marla Quist on first.mp4 from AcoustID"
+    )
 
 
 def test_a_guest_sees_a_song_only_through_a_file_they_may_see(
@@ -131,8 +134,8 @@ def test_renaming_a_song_renames_every_files_music_field_and_says_so(
     assert answer.status_code == 200, answer.text
     assert answer.json()["name"] == "Blue - Marla Quist"
     assert {field_of(client, one) for one in (clips.first, clips.second)} == {"Blue - Marla Quist"}
-    # Its own page says "this song", as every entity's own page names its kind.
-    assert "You renamed this song from Blue" in _history(client, song)
+    # Its own page says the song by name, as every page does.
+    assert "You renamed the song Blue - Marla Quist from Blue" in _history(client, song)
 
 
 def test_a_file_put_on_a_song_by_hand_moves_from_its_other_song_and_comes_off_again(
@@ -156,8 +159,8 @@ def test_a_file_put_on_a_song_by_hand_moves_from_its_other_song_and_comes_off_ag
     assert (off.json()["changed"], off.json()["only"]) == (1, None)
     assert field_of(client, clips.second) is None
     lines = _history(client, blue)
-    assert "You named this song on second.mp4" in lines
-    assert "You removed this song from second.mp4" in lines
+    assert "You named the song Blue on second.mp4" in lines
+    assert "You removed the song Blue from second.mp4" in lines
 
 
 def test_merging_songs_moves_their_files_and_keeps_the_recording(

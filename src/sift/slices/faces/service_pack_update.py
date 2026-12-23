@@ -201,9 +201,12 @@ class UpdatedPackRecords:
         if not isinstance(source, str) or not isinstance(people, int) or not isinstance(fresh, int):
             return None
         said = (DOER, f" imported the facial fingerprints file from {source}")
-        more = [f"The file has {_people(people)}, {fresh:,} of them new."]
+        more = [
+            f"The file has {_people(people)}, and {fresh:,} {'is' if fresh == 1 else 'are'} new."
+        ]
         if isinstance(dropped, int) and dropped:
             more.append(
-                f"The file no longer has {_people(dropped)}, so Sift removed the faces it gave them."
+                f"The file no longer has {_people(dropped)}, so Sift removed the faces that came "
+                "with the file."
             )
         return Worded(said=said, more=tuple(more))

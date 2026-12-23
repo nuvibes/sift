@@ -74,7 +74,7 @@ def test_a_file_sift_put_in_a_set_from_a_folder_says_no_folder_name(
     page = client.get(f"/api/assets/{shoot.first}/history").json()
     lines = [one["what"] for one in page["items"]]
 
-    assert "Sift added this file to shoot" in lines, lines
+    assert "Sift added one.jpg to shoot" in lines, lines
 
 
 def test_an_old_shoot_receipt_still_reads(client: TestClient, shoot: Shoot) -> None:

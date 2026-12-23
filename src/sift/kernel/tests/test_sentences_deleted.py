@@ -14,7 +14,7 @@ def test_a_delete_says_where_the_file_went_only_where_it_was_recorded() -> None:
     assert say.deleted_where({"from": "disk"}) == " from the disk"
     assert say.deleted_where({"from": "sift"}) == " from Sift only"
     assert say.deleted_where({}) == ""
-    assert say.deleted_where({"under_floor": 10}) == " because it had fewer than 10 photos"
+    assert say.deleted_where({"under_floor": 10}) == " for having fewer than 10 photos"
     assert (
         say.deleted_where({"why": "taken_back"})
         == ", created by a stash-box answer that was later undone"
@@ -26,6 +26,6 @@ def test_a_picture_removed_out_of_an_archive_says_the_archive_was_left_alone() -
     """Saying only where the file went reads as a file still loose on the disk; this one is in a ZIP that
     Sift did not change, and the scan leaves it out from then on."""
     assert say.deleted_where({"from": "sift", "archive": True}) == (
-        " from Sift only and kept it out of later scans, leaving its ZIP file unchanged"
+        " permanently from Sift only, and left the ZIP file unchanged"
     )
     assert say.deleted_where({"from": "disk", "archive": True}) == " from the disk"

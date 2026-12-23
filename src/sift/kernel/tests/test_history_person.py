@@ -25,13 +25,19 @@ import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer, history_person
-from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT, Actor, Event
+from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT, Actor, Event, Link
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.viewer import Effect, ObjectType
 from sift.kernel.db import Database
 from sift.testing.fixtures import Actors, hide
 
 pytestmark = pytest.mark.anyio
+
+
+def _others(line: Event) -> tuple[Link, ...]:
+    """What a line on the person's own page names beside the person's own name."""
+    return tuple(one for one in line.links if (one.kind, one.id) != ("person", PERSON))
+
 
 #: A fixed clock, so every assertion is about order rather than about when the test ran.
 CREATED_AT = 1_700_000_000
@@ -174,7 +180,7 @@ async def test_a_box_that_filled_two_fields_in_names_them(
     await record_the_ask(temp_db, applied='["height", "birth_date"]')
 
     assert await _linked_line(temp_db, access, actors) == (
-        "StashDB filled in this person's birthdate and height automatically"
+        "StashDB filled in Neve Alder's birthdate and height automatically"
     )
 
 
@@ -191,7 +197,7 @@ async def test_a_box_that_filled_nothing_in_says_so(
     await record_the_ask(temp_db, applied="[]")
 
     assert await _linked_line(temp_db, access, actors) == (
-        "Sift linked this person to StashDB, which had nothing new to fill in"
+        "Sift linked Neve Alder to StashDB, which had nothing new to fill in"
     )
 
 
@@ -208,7 +214,7 @@ async def test_an_ask_written_before_the_column_existed_says_only_that_it_happen
     await link_box(temp_db)
     await record_the_ask(temp_db, applied=None)
 
-    assert await _linked_line(temp_db, access, actors) == "Sift linked this person to StashDB"
+    assert await _linked_line(temp_db, access, actors) == "Sift linked Neve Alder to StashDB"
 
 
 async def test_only_the_last_ask_is_read(
@@ -225,7 +231,7 @@ async def test_only_the_last_ask_is_read(
     await record_the_ask(temp_db, applied='["height"]', at=LINKED_AT, run="run-new")
 
     assert await _linked_line(temp_db, access, actors) == (
-        "StashDB filled in this person's height automatically"
+        "StashDB filled in Neve Alder's height automatically"
     )
 
 
@@ -241,7 +247,7 @@ async def test_a_box_that_filled_in_three_links_says_how_many(
     await record_the_ask(temp_db, applied='{"birth_date": 1, "links": 3}')
 
     assert await _linked_line(temp_db, access, actors) == (
-        "StashDB filled in this person's 3 links and birthdate automatically"
+        "StashDB filled in Neve Alder's 3 links and birthdate automatically"
     )
 
 
@@ -255,7 +261,7 @@ async def test_a_person_s_link_says_whether_somebody_pressed_it(
     await record_the_ask(temp_db, applied='["height"]', automatic=0)
 
     assert await _linked_line(temp_db, access, actors) == (
-        "StashDB filled in this person's height by hand"
+        "StashDB filled in Neve Alder's height by hand"
     )
 
 
@@ -286,7 +292,7 @@ async def test_somebody_with_one_of_everything_comes_back_oldest_first(
     ]
     assert events[0].what == "Neve Alder was added to the library"
     # No run recorded what the link filled in, and the line says exactly that rather than a guess.
-    assert events[-1].what == ("StashDB was linked before Sift recorded what a stash-box fills in")
+    assert events[-1].what == ("StashDB was linked to Neve Alder before Sift recorded the answer")
 
 
 async def test_files_named_on_one_day_are_one_event_that_counts_them(
@@ -306,7 +312,7 @@ async def test_files_named_on_one_day_are_one_event_that_counts_them(
     ]
 
     assert len(named) == 1
-    assert named[0].what == "This person was named on 3 files"
+    assert named[0].what == "Neve Alder was named on 3 files"
     # The newest moment in the group, so the event sits where the last of those decisions was made.
     assert named[0].at == NAMED_AT + 2
 
@@ -325,21 +331,21 @@ async def test_a_different_day_is_a_different_event(
     ]
 
     assert [event.what for event in named] == [
-        "This person was named on 01HX0000000000000000000630.mp4",
-        "This person was named on 01HX0000000000000000000631.mp4",
+        "Neve Alder was named on 01HX0000000000000000000630.mp4",
+        "Neve Alder was named on 01HX0000000000000000000631.mp4",
     ]
 
 
 @pytest.mark.parametrize(
     ("source", "actor", "sentence"),
     [
-        (None, Actor.SOMEBODY, "This person was named on {file}"),
+        (None, Actor.SOMEBODY, "Neve Alder was named on {file}"),
         # No folder has been answered as them, so the line says only what it can support. See
         # `sentences.named_on`, which has an arm for each of none, one and several.
-        ("folder", Actor.SIFT, "Sift named this person on {file} from a folder name"),
-        ("username", Actor.SIFT, "Sift named this person on {file} from their username"),
-        ("stash_box", Actor.STASH_BOX, "A stash-box named this person on {file}"),
-        ("something_later", Actor.SIFT, "Sift named this person on {file}"),
+        ("folder", Actor.SIFT, "Sift named Neve Alder on {file} from a folder name"),
+        ("username", Actor.SIFT, "Sift named Neve Alder on {file} from a username"),
+        ("stash_box", Actor.STASH_BOX, "A stash-box named Neve Alder on {file}"),
+        ("something_later", Actor.SIFT, "Sift named Neve Alder on {file}"),
     ],
 )
 async def test_each_source_says_who_did_it_in_the_apps_own_words(
@@ -399,8 +405,8 @@ async def test_a_stash_box_naming_says_which_box_where_the_files_one_match_says_
 
     assert sorted(named, key=str) == sorted(
         [
-            (f"StashDB named this person on {one}.mp4", "StashDB"),
-            (f"A stash-box named this person on {both}.mp4", None),
+            (f"StashDB named Neve Alder on {one}.mp4", "StashDB"),
+            (f"A stash-box named Neve Alder on {both}.mp4", None),
         ],
         key=str,
     )
@@ -422,8 +428,8 @@ async def test_two_sources_on_one_day_stay_two_events(
     )
 
     assert named == [
-        "Sift named this person on 01HX0000000000000000000651.mp4 from a folder name",
-        "This person was named on 01HX0000000000000000000650.mp4",
+        "Neve Alder was named on 01HX0000000000000000000650.mp4",
+        "Sift named Neve Alder on 01HX0000000000000000000651.mp4 from a folder name",
     ]
 
 
@@ -453,9 +459,9 @@ async def test_faces_are_counted_in_seconds_and_not_in_milliseconds(
     refused = next(event for event in events if event.kind == "rejected")
 
     assert agreed.at == CONFIRMED_AT + 1
-    assert agreed.what == "2 faces were confirmed as this person"
+    assert agreed.what == "2 faces were confirmed as Neve Alder"
     assert refused.at == REJECTED_AT
-    assert refused.what == "1 face was marked as not this person"
+    assert refused.what == "1 face was marked as not Neve Alder"
 
 
 async def test_nothing_belonging_to_somebody_else_is_counted(
@@ -572,15 +578,15 @@ async def test_a_count_says_only_the_files_the_reader_may_be_shown(
         return [one.what for one in events if one.kind == kind]
 
     guest = await history_of_person(temp_db, actors.guest, PERSON)
-    assert said(guest, "named") == [f"This person was named on {shown}.mp4"]
+    assert said(guest, "named") == [f"Neve Alder was named on {shown}.mp4"]
     # The face is on a file the guest was never shown, so its line is not theirs at all.
     assert said(guest, "confirmed") == []
 
     await hide(temp_db, "asset", kept, actors.admin.id)
     shut = await history_of_person(temp_db, actors.admin, PERSON)
-    assert said(shut, "named") == [f"This person was named on {shown}.mp4"]
+    assert said(shut, "named") == [f"Neve Alder was named on {shown}.mp4"]
     unlocked = await history_of_person(temp_db, replace(actors.admin, show_hidden=True), PERSON)
-    assert said(unlocked, "named") == ["This person was named on 2 files"]
+    assert said(unlocked, "named") == ["Neve Alder was named on 2 files"]
 
 
 async def test_a_receipt_naming_a_file_kept_from_the_reader_is_not_drawn(
@@ -641,8 +647,8 @@ async def test_a_counted_naming_links_its_number_to_the_files_it_counted(
         one for one in await history_of_person(temp_db, actors.admin, PERSON) if one.kind == "named"
     )
 
-    assert named.what == "This person was named on 2 files"
-    assert [(one.kind, one.name, one.href) for one in named.links] == [
+    assert named.what == "Neve Alder was named on 2 files"
+    assert [(one.kind, one.name, one.href) for one in _others(named)] == [
         ("files", "2 files", "/browse?named=01HX0000000000000000000601~~2023-11-14")
     ]
 
@@ -681,7 +687,7 @@ async def test_a_stash_box_link_wears_the_stash_box_mark(
         if one.kind == "enriched"
     )
 
-    assert (linked.via, linked.links) == ("stash", ())
+    assert (linked.via, _others(linked)) == ("stash", ())
 
 
 # --- a bulk judgement that named this person -----------------------------------------------------
@@ -986,8 +992,8 @@ async def test_a_folder_read_says_which_folder_and_links_the_number_to_those_fil
         if one.kind == "named"
     )
 
-    assert named.what == "Sift named this person on 2 files from the folder Neve Alder/Videos"
-    assert [(one.kind, one.name, one.href) for one in named.links] == [
+    assert named.what == "Sift named Neve Alder on 2 files from the folder Neve Alder/Videos"
+    assert [(one.kind, one.name, one.href) for one in _others(named)] == [
         ("files", "2 files", "/browse?named=01HX0000000000000000000601~folder~2023-11-14"),
         # By the folder's id: `in:` reads a path as every folder under it.
         ("folder", "Neve Alder/Videos", "/browse?in=01HX0000000000000000000691"),
@@ -1014,10 +1020,10 @@ async def test_a_folder_the_reader_may_not_see_is_not_named_on_the_line(
 
     admin = await only_admin(access, actors)
     assert await line(admin) == (
-        "Sift named this person on 01HX0000000000000000000695.mp4 from the folder Sealed/Neve Alder"
+        "Sift named Neve Alder on 01HX0000000000000000000695.mp4 from the folder Sealed/Neve Alder"
     )
     assert await line(admin, asking=False) == (
-        "Sift named this person on 01HX0000000000000000000695.mp4 from a folder name"
+        "Sift named Neve Alder on 01HX0000000000000000000695.mp4 from a folder name"
     )
 
     await hide(temp_db, "folder", "01HX0000000000000000000694", actors.admin.id)
@@ -1053,24 +1059,21 @@ async def test_a_library_s_top_folder_answered_as_them_is_said_by_its_name(
         return next(one.what for one in events if one.kind == "named")
 
     assert await line(actors.admin) == (
-        "Sift named this person on 01HX0000000000000000000699.mp4 from the folder Neve Alder"
+        "Sift named Neve Alder on 01HX0000000000000000000699.mp4 from the folder Neve Alder"
     )
     assert await line(actors.guest) == (
-        "Sift named this person on 01HX0000000000000000000699.mp4 from a folder name"
+        "Sift named Neve Alder on 01HX0000000000000000000699.mp4 from a folder name"
     )
 
 
-async def test_two_folders_are_named_as_folders_because_one_link_cannot_go_to_both(
+async def test_two_folders_answered_as_one_person_are_each_named_and_linked(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The phrase in the sentence is ONE run of characters, so a link on it would take somebody to
-    one folder and silently not to the other, which is the rule a file's history follows for a
-    face waiting in two groups. The one file is still named and linked."""
+    """Several folders answered as one person: the line names and links each."""
     await make_person(temp_db)
     await a_folder_answered_as_them(temp_db, "Neve Alder/Videos", "01HX0000000000000000000693")
     await a_folder_answered_as_them(temp_db, "Neve Alder/Photos", "01HX0000000000000000000694")
-    # The folder above both, so each is one the reader may see all the way down: the line names
-    # neither because there are two, not because one is out of sight.
+    # The folder above both, so each is one the reader may see all the way down.
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, rel_path, name) VALUES (?, ?, ?, ?)",
         ("01HX0000000000000000000696", "01HX0000000000000000000690", "Neve Alder", "Neve Alder"),
@@ -1083,10 +1086,15 @@ async def test_two_folders_are_named_as_folders_because_one_link_cannot_go_to_bo
         if one.kind == "named"
     )
 
-    assert (
-        named.what == "Sift named this person on 01HX0000000000000000000695.mp4 from their folders"
+    assert named.what == (
+        "Sift named Neve Alder on 01HX0000000000000000000695.mp4"
+        " from the folders Neve Alder/Photos and Neve Alder/Videos"
     )
-    assert [(one.kind, one.id) for one in named.links] == [("asset", "01HX0000000000000000000695")]
+    assert [(one.kind, one.id) for one in _others(named)] == [
+        ("asset", "01HX0000000000000000000695"),
+        ("folder", "01HX0000000000000000000694"),
+        ("folder", "01HX0000000000000000000693"),
+    ]
 
 
 async def test_the_faces_agreed_to_be_them_go_to_the_wall_that_holds_them(
@@ -1104,8 +1112,8 @@ async def test_the_faces_agreed_to_be_them_go_to_the_wall_that_holds_them(
         if one.kind == "confirmed"
     )
 
-    assert agreed.what == "1 face was confirmed as this person"
-    assert [(one.name, one.href) for one in agreed.links] == [
+    assert agreed.what == "1 face was confirmed as Neve Alder"
+    assert [(one.name, one.href) for one in _others(agreed)] == [
         ("1 face", f"/organize/known-people/{PERSON}?show=confirmed")
     ]
 
@@ -1125,7 +1133,7 @@ async def test_a_refusal_has_no_wall_to_go_to_and_is_drawn_without_one(
         if one.kind == "rejected"
     )
 
-    assert refused.links == ()
+    assert _others(refused) == ()
 
 
 async def test_what_sift_learnt_them_from_and_where_they_were_ruled_out(
@@ -1150,10 +1158,10 @@ async def test_what_sift_learnt_them_from_and_where_they_were_ruled_out(
     events = await history_of_person(temp_db, actors.admin, PERSON)
     said = {one.kind: one.what for one in events}
 
-    assert said["taught"] == "Sift learned to recognize this person from 1 face"
+    assert said["taught"] == "Sift learned to recognize Neve Alder from 1 face"
     # The moment itself, in seconds: the order of two lines cannot see a unit fault.
     assert [one.at for one in events if one.kind == "taught"] == [NAMED_AT]
-    assert said["ruled_out"] == "This person was marked as not in 01HX0000000000000000000697.mp4"
+    assert said["ruled_out"] == "Neve Alder was marked as not in 01HX0000000000000000000697.mp4"
 
 
 async def test_a_box_that_was_overruled_says_which_field_was_kept(
@@ -1175,7 +1183,7 @@ async def test_a_box_that_was_overruled_says_which_field_was_kept(
         if one.kind == "kept_mine"
     )
 
-    assert kept.what == "Your birthday, mine, was kept over StashDB's theirs"
+    assert kept.what == "Neve Alder's birthday, mine, was kept over StashDB's theirs"
 
 
 async def test_an_area_is_told_whose_page_its_line_is_on(
@@ -1210,4 +1218,4 @@ async def test_an_area_is_told_whose_page_its_line_is_on(
     events = await history_of_person(temp_db, actors.admin, PERSON, bench=bench)
 
     assert seen == [("person", PERSON)]
-    assert "Sift did one thing for this person" in [one.what for one in events]
+    assert "Sift did one thing for Neve Alder" in [one.what for one in events]

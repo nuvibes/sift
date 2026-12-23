@@ -472,7 +472,7 @@ async def test_the_automatic_run_sets_what_it_found_as_one_receipt_sift_took(
     line = receipts[0]
     assert (line["actor_kind"], line["actor_id"], line["verb"]) == ("sift", VIA_BENCHMARK, "edited")
     assert line["title"].startswith("Sift set how many tasks run at the same time to ")
-    assert "(it was automatic)" in line["title"]
+    assert "(automatic before)" in line["title"]
     assert line["title"].endswith("from the benchmark")
     assert first.run is not None and first.run.state == "set"
     assert first.run.said == benchmark.set_sentence(expected)
@@ -491,7 +491,7 @@ def test_a_run_names_each_setting_it_set_and_the_values_of_one() -> None:
     )
     assert (
         benchmark.set_sentence([one])
-        == "Sift set how many tasks run to 6 (it was 4) from the benchmark."
+        == "Sift set how many tasks run to 6 (4 before) from the benchmark."
     )
     assert benchmark.set_sentence([one, two]) == (
         "Sift set how many tasks run and how many scans run from the benchmark."
@@ -525,7 +525,7 @@ async def test_the_receipt_is_worded_from_what_it_recorded(
     assert isinstance(said, str)
     # By the name the setting has on Settings today, which is what a reader can go and find.
     assert said.startswith(" set tasks at the same time to ")
-    assert "(it was automatic)" in said
+    assert "(automatic before)" in said
     assert said.endswith(" from the benchmark")
     unread = Recorded(id="x", queue=RECEIPTS, payload="{}", title="", detail="", decided_at=0)
     assert receipts.worded(unread) is None
@@ -617,7 +617,7 @@ async def test_a_storage_run_sets_the_number_it_found_as_a_receipt_and_its_folde
     await go()
 
     assert first.run is not None and (first.run.state, first.run.holds) == ("set", True)
-    assert first.run.said.startswith("Sift set ") and "(it was 8)" in first.run.said
+    assert first.run.said.startswith("Sift set ") and "(8 before)" in first.run.said
     assert told == [{selftest.SHARE_READS_KEY}]
     assert await hub.get_app(selftest.SHARE_READS_KEY) != 8
     receipts = await temp_db.fetch_all(

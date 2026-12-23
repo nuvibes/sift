@@ -656,8 +656,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             ""
             if not offered
             else (
-                f" The other {counted_faces(len(offered))} in "
-                f"{'it' if groups == 1 else 'them'} are waiting under Needs your input."
+                f" The other {counted_faces(len(offered))} in the "
+                f"{'group' if groups == 1 else 'groups'} are waiting under Needs your input."
             )
         )
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
@@ -673,9 +673,9 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                 detail=(
                     f"{counted_faces(len(confirmed))} "
                     f"{'is' if len(confirmed) == 1 else 'are'} now Confirmed, and Sift "
-                    f"learned from {counted_faces(pictures)} of them.{waiting} Undo clears "
-                    "the name from all of them and removes the pictures. No file is touched and nothing "
-                    "is deleted."
+                    f"learned from {counted_faces(pictures)}.{waiting} Undo clears "
+                    "the name from every face and removes the pictures. No file is touched and "
+                    "nothing is deleted."
                 ),
                 payload=json.dumps(
                     {
@@ -713,8 +713,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             person_id,
             title=f"You said {grouped} {'is' if groups == 1 else 'are'} not {name}",
             detail=(
-                f"Sift won't offer the {counted_faces(len(refusing))} in "
-                f"{'it' if groups == 1 else 'them'} as {name} again. Undo lets "
+                f"Sift won't offer the {counted_faces(len(refusing))} in the "
+                f"{'group' if groups == 1 else 'groups'} as {name} again. Undo lets "
                 "Sift ask again. No file is touched and nothing is deleted."
             ),
             assets=[track.asset_id for track in refusing],

@@ -38,7 +38,8 @@
 		sinceOf,
 		spanText,
 		type HistoryEvent,
-		type HistoryLink
+		type HistoryLink,
+		type Own
 	} from './history';
 
 	interface Props {
@@ -47,11 +48,13 @@
 		onundo?: (event: HistoryEvent) => void;
 		/** Waiting on the undo this row asked for. Stops a second press while the first is in flight. */
 		undoing?: boolean;
+		/** The thing whose page this is, said by name and never a link. */
+		own?: Own;
 		/** How a press's next page of files is read; absent, its list is the first page alone. */
 		pressFiles?: (eventId: string, offset: number) => Promise<readonly HistoryLink[]>;
 	}
 
-	let { event, onundo, undoing = false, pressFiles }: Props = $props();
+	let { event, onundo, undoing = false, own, pressFiles }: Props = $props();
 
 	/* A press on many files pages the rest of its list from the page it is drawn on. */
 	const files = $derived.by(() => {
@@ -68,6 +71,8 @@
 
 	/* What else a decision wrote, while it stands. */
 	const more = $derived(event.reversed ? '' : (event.more ?? ''));
+	/* The same line as pieces, so a thing named there is a link. */
+	const morePieces = $derived(event.reversed ? [] : (event.more_pieces ?? []));
 </script>
 
 <div class="history-row">
@@ -87,11 +92,14 @@
 				what={event.what}
 				detail={event.detail}
 				quiet={event.reversed}
+				{own}
 				away={event.away ?? null}
 				{files}
 			/>
 		</div>
-		{#if more}
+		{#if morePieces.length > 0}
+			<p class="more"><HistorySentence pieces={morePieces} {own} /></p>
+		{:else if more}
 			<p class="more">{more}</p>
 		{/if}
 		<p class="when">

@@ -105,7 +105,7 @@ describe('how reliably one person can be recognized', () => {
 		const every = { imported: 1, confirmed: 1, learned: 2, turned: 4 };
 		await draw(strength({ verdict: 'good', rate: 0.8, basis: every } as never));
 		expect(host.querySelector('.basis')?.textContent?.trim()).toBe(
-			'From 1 imported fingerprint, 1 face you confirmed and 2 faces Sift recognized. 4 faces turned away from the camera, kept but not used to recognize this person.'
+			'From 1 imported fingerprint, 1 face you confirmed and 2 faces Sift recognized. 4 faces turned away from the camera, kept but not used to recognize Ada.'
 		);
 
 		host.remove();

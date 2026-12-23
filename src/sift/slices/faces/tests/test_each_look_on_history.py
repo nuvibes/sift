@@ -72,8 +72,11 @@ async def test_two_looks_at_one_file_leave_two_lines_each_with_its_own_answer(
     drawn = await history_of_asset(temp_db, access, actors.admin, clip.asset.id)
 
     lines = sorted(_words(one) for one in drawn if one.kind == "face_run")
-    too_small = say.text_of(say.looked_for_faces(0, (), small=2, closer=0, why=say.Refusals(40)))
-    none = say.text_of(say.looked_for_faces(0, (), small=0, closer=0))
+    file = say.thing("asset", clip.asset.id, "clip.mp4")
+    too_small = say.text_of(
+        say.looked_for_faces(file, 0, (), small=2, closer=0, why=say.Refusals(40))
+    )
+    none = say.text_of(say.looked_for_faces(file, 0, (), small=0, closer=0))
     assert lines == sorted([too_small, none]), "a look made again took the earlier look's line"
 
 

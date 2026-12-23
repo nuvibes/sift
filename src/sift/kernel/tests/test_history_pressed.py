@@ -114,10 +114,10 @@ async def test_a_look_for_faces_somebody_pressed_says_who_to_each_reader(
     name = await _name(temp_db, actors.guest.id)
 
     [admin_reads] = await _lines(temp_db, access, actors.admin, world.solo)
-    assert _words(admin_reads) == f"{name} had Sift look for faces here, and it found none"
+    assert _words(admin_reads) == f"{name} had Sift look for faces in solo.mp4, and Sift found none"
     assert (admin_reads.actor, admin_reads.actor_name) == (Actor.ANOTHER_USER, name)
     [guest_reads] = await _lines(temp_db, access, actors.guest, world.solo)
-    assert _words(guest_reads) == "You had Sift look for faces here, and it found none"
+    assert _words(guest_reads) == "You had Sift look for faces in solo.mp4, and Sift found none"
     assert guest_reads.actor is Actor.YOU
 
 
@@ -130,7 +130,7 @@ async def test_a_guest_is_never_told_who_else_pressed(
     await _press(temp_db, world.solo, "face_scan", actors.admin.id)
 
     [line] = await _lines(temp_db, access, actors.guest, world.solo)
-    assert _words(line) == "Another user had Sift look for faces here, and it found none"
+    assert _words(line) == "Another user had Sift look for faces in solo.mp4, and Sift found none"
     assert (line.actor, line.actor_name) == (Actor.ANOTHER_USER, None)
 
 
@@ -143,7 +143,7 @@ async def test_a_user_removed_since_reads_as_another_user(
     await temp_db.execute("DELETE FROM users WHERE id = ?", (gone.id,))
 
     [line] = await _lines(temp_db, access, actors.admin, world.solo)
-    assert _words(line) == "Another user had Sift look for faces here, and it found none"
+    assert _words(line) == "Another user had Sift look for faces in solo.mp4, and Sift found none"
 
 
 async def test_a_look_sift_ran_by_itself_after_the_press_is_sift_s(
@@ -157,11 +157,11 @@ async def test_a_look_sift_ran_by_itself_after_the_press_is_sift_s(
     await _press(temp_db, world.twin, "faces", actors.guest.id)
 
     name = await _name(temp_db, actors.guest.id)
-    pressed = f"{name} had Sift look for faces in this file"
-    sift_s = "Sift looked for faces here and found none"
-    for asset_id, said in ((world.solo, [pressed, sift_s]), (world.twin, [sift_s, pressed])):
+    pressed = f"{name} had Sift look for faces in"
+    for asset_id, file in ((world.solo, "solo.mp4"), (world.twin, "twin.mp4")):
+        said = [f"{pressed} {file}", f"Sift looked for faces in {file} and found none"]
         lines = await _lines(temp_db, access, actors.admin, asset_id)
-        assert [_words(one) for one in lines] == said
+        assert [_words(one) for one in lines] == (said if file == "solo.mp4" else said[::-1])
         assert next(one for one in lines if one.kind == "face_run").actor is Actor.SIFT
 
 
@@ -174,8 +174,8 @@ async def test_a_press_of_another_pass_says_nothing_about_this_one(
     name = await _name(temp_db, actors.guest.id)
     lines = await _lines(temp_db, access, actors.admin, world.solo)
     assert [_words(one) for one in lines] == [
-        "Sift looked for faces here and found none",
-        f"{name} had Sift index this file for Smart Search",
+        "Sift looked for faces in solo.mp4 and found none",
+        f"{name} had Sift index solo.mp4 for Smart Search",
     ]
 
 
@@ -234,13 +234,13 @@ async def test_every_other_pressed_pass_says_who_in_its_own_words(
 
     lines = await _lines(temp_db, access, actors.admin, world.solo)
     assert [_words(one) for one in lines] == [
-        f"{name} had Sift generate a thumbnail for this file",
-        f"{name} had Sift look for a watermark, and it found none",
-        f"{name} had Sift index this file for Smart Search",
-        f"{name} had Sift generate a music fingerprint for this file",
-        f"{name} had Sift ask AcoustID, and it didn't know the song",
-        f"{name} had Sift generate a hover preview for this file, and it couldn't yet",
-        f"{name} had Sift read this file's details again",
+        f"{name} had Sift generate a thumbnail for solo.mp4",
+        f"{name} had Sift look for a watermark on solo.mp4, and Sift found none",
+        f"{name} had Sift index solo.mp4 for Smart Search",
+        f"{name} had Sift generate a music fingerprint for solo.mp4",
+        f"{name} had Sift ask AcoustID about solo.mp4, and AcoustID didn't know the song",
+        f"{name} had Sift generate a hover preview for solo.mp4, and Sift couldn't yet",
+        f"{name} had Sift read the details of solo.mp4 again",
     ]
     # A press is never folded into a sitting of Sift's housekeeping, which would lose who.
     assert not any(one.routine for one in lines)
@@ -262,7 +262,7 @@ async def test_a_stash_box_ask_somebody_pressed_says_who(
     await _press(temp_db, world.solo, "stash_box_scan", actors.guest.id)
 
     [line] = await _lines(temp_db, access, actors.guest, world.solo)
-    assert _words(line) == "You had Sift ask Quillbox, and nothing matched"
+    assert _words(line) == "You had Sift ask Quillbox about solo.mp4, and nothing matched"
 
 
 async def test_fingerprints_somebody_pressed_are_theirs_on_the_ledger_s_line(
@@ -285,7 +285,7 @@ async def test_fingerprints_somebody_pressed_are_theirs_on_the_ledger_s_line(
     name = await _name(temp_db, actors.guest.id)
 
     [line] = await _lines(temp_db, access, actors.admin, world.solo)
-    assert _words(line) == f"{name} had Sift generate fingerprints for this file"
+    assert _words(line) == f"{name} had Sift generate fingerprints for solo.mp4"
     assert (line.actor, line.actor_name) == (Actor.ANOTHER_USER, name)
 
 
@@ -370,16 +370,16 @@ async def test_every_press_of_a_pass_is_kept_and_folded_where_it_ran_again_and_a
 
     lines = await _lines(temp_db, access, actors.admin, world.solo)
     assert [_words(one) for one in lines] == [
-        f"{name} had Sift look for faces in this file",
-        f"{name} had Sift look for faces in this file",
-        f"{name} had Sift look for faces in this file 3 times",
-        f"{name} had Sift look for faces here, and it found none",
+        f"{name} had Sift look for faces in solo.mp4",
+        f"{name} had Sift look for faces in solo.mp4",
+        f"{name} had Sift look for faces in solo.mp4 3 times",
+        f"{name} had Sift look for faces in solo.mp4, and Sift found none",
     ]
     assert [one.kind for one in lines] == ["pressed", "pressed", "pressed", "face_run"]
     assert not any(one.routine for one in lines)
     # The reader's own presses are said as theirs.
     [*_, last] = await _lines(temp_db, access, actors.guest, world.solo)
-    assert _words(last) == "You had Sift look for faces here, and it found none"
+    assert _words(last) == "You had Sift look for faces in solo.mp4, and Sift found none"
 
 
 async def test_a_press_that_found_the_work_done_is_said_and_the_older_line_stays_its_own(
@@ -392,8 +392,8 @@ async def test_a_press_that_found_the_work_done_is_said_and_the_older_line_stays
 
     lines = await _lines(temp_db, access, actors.guest, world.solo)
     assert [_words(one) for one in lines] == [
-        "Another user had Sift look for faces here, and it found none",
-        "You had Sift look for faces in this file",
+        "Another user had Sift look for faces in solo.mp4, and Sift found none",
+        "You had Sift look for faces in solo.mp4",
     ]
 
 
@@ -470,7 +470,7 @@ async def test_the_presses_a_library_kept_before_are_carried_into_the_ledger_onc
     assert present == []
     name = await _name(temp_db, actors.guest.id)
     [line] = await _lines(temp_db, access, actors.admin, world.solo)
-    assert _words(line) == f"{name} had Sift generate a thumbnail for this file"
+    assert _words(line) == f"{name} had Sift generate a thumbnail for solo.mp4"
 
 
 async def test_a_catalog_with_no_ledger_beside_it_still_lets_the_old_record_go(
@@ -506,13 +506,15 @@ def test_a_press_is_said_in_the_feed_and_on_a_page_by_its_passes() -> None:
         "You had Sift generate a thumbnail and a hover preview for holiday.mp4"
         " and look for faces in holiday.mp4"
     )
-    page = say.event_said("pressed", by=say.YOU, here=say.VANTAGE_FILE, payload=payload)
+    page = say.event_said("pressed", by=say.YOU, here=say.VANTAGE_FILE, own=file, payload=payload)
     assert say.text_of(page.pieces).startswith("You had Sift generate a thumbnail and a hover")
     # A press naming no pass this build knows is the task it was.
-    alone = say.event_said("pressed", by=say.YOU, here=say.VANTAGE_FILE, payload={"passes": ["x"]})
-    assert say.text_of(alone.pieces) == "You had Sift run a task on this file"
-    twice = say.text_of(say.pressed_here("You", ["faces"], 2))
-    assert twice == "You had Sift look for faces in this file twice"
+    alone = say.event_said(
+        "pressed", by=say.YOU, here=say.VANTAGE_FILE, own=file, payload={"passes": ["x"]}
+    )
+    assert say.text_of(alone.pieces) == "You had Sift run a task on holiday.mp4"
+    twice = say.text_of(say.pressed_here("You", ["faces"], file, 2))
+    assert twice == "You had Sift look for faces in holiday.mp4 twice"
 
 
 def test_presses_folded_in_the_feed_say_their_passes() -> None:
@@ -582,7 +584,10 @@ async def test_a_look_for_faces_whose_record_will_not_read_still_says_it_looked(
 
     [line] = [one for one in await _lines(temp_db, access, actors.admin, world.solo)]
 
-    assert (line.kind, _words(line)) == ("face_run", "Sift looked for faces here and found none")
+    assert (line.kind, _words(line)) == (
+        "face_run",
+        "Sift looked for faces in solo.mp4 and found none",
+    )
 
 
 def _act(payload: object, *, actor_id: str | None = "u-1") -> LedgerEvent:

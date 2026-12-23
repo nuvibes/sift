@@ -82,7 +82,7 @@
 		untrack(() => onstarters?.(boxes));
 	});
 
-	/* The server's verdict in words; "them" throughout, since Sift is told nobody's pronouns. */
+	/* The server's verdict in words, about the person by name. */
 	function wordsFor(first: string): Record<string, string> {
 		return {
 			none: `Sift can't identify ${first} yet`,
@@ -94,7 +94,7 @@
 			strong: `Sift identifies ${first} reliably`
 		};
 	}
-	const first = $derived(name?.trim().split(/\s+/)[0] || 'them');
+	const first = $derived(name?.trim().split(/\s+/)[0] || 'the person');
 	const WORDS = $derived(wordsFor(first));
 
 	function many(count: number, one: string, more: string): string {
@@ -115,19 +115,19 @@
 			parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
 		const turned =
 			basis.turned > 0
-				? ` ${many(basis.turned, 'face', 'faces')} turned away from the camera, kept but not used to recognize this person.`
+				? ` ${many(basis.turned, 'face', 'faces')} turned away from the camera, kept but not used to recognize ${first}.`
 				: '';
 		return `From ${said ?? many(now.references, 'picture', 'pictures')}.${turned}`;
 	}
 
 	/** The meter's name, and the heading of its Hint. */
-	const MEANS = 'How reliably Sift can recognize this person';
+	const MEANS = $derived(`How reliably Sift can recognize ${first}`);
 
 	/** The Hint's one sentence: the share where there is one, then when the meter is drawn. */
 	function rateSaid(now: Reading): string {
-		const floor = `Sift measures this once it has ${many(now.floor, 'picture', 'pictures')} of the person.`;
+		const floor = `Sift measures this once it has ${many(now.floor, 'picture', 'pictures')} of ${first}.`;
 		if (now.rate === null || now.rate === undefined) return floor;
-		return `${Math.round(now.rate * 100)}% of the faces Sift named as this person were right, by your answers. ${floor}`;
+		return `${Math.round(now.rate * 100)}% of the faces Sift named as ${first} were right, by your answers. ${floor}`;
 	}
 </script>
 

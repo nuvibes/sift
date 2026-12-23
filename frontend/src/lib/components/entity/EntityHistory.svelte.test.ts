@@ -63,6 +63,7 @@ function event(overrides: Partial<HistoryEvent> = {}): HistoryEvent {
 		since: null,
 		away: null,
 		more: '',
+		more_pieces: [],
 		press: null,
 		files: null,
 		...overrides
@@ -204,15 +205,46 @@ describe('what it draws', () => {
 		]);
 	});
 
-	it('says nothing is recorded about THEM, rather than about "this"', async () => {
-		// The list's own default is right and impersonal. The words belong to the screen, which is
-		// the only thing that knows what the history is of.
-		draw({ subject: 'person', id: 'p1' });
+	it('says nothing is recorded about the person by name', async () => {
+		draw({ subject: 'person', id: 'p1', name: 'Wren Halloway' });
 		await settle();
 
 		expect(words(host.querySelector('.empty'))).toBe(
-			'Nothing has been recorded about this person yet.'
+			'Nothing has been recorded about Wren Halloway yet.'
 		);
+	});
+
+	it("draws the page's own thing as its name with no link, and every other thing as one", async () => {
+		const piece = (text: string, kind: string | null = null, id: string | null = null) => ({
+			text,
+			kind,
+			id,
+			href: null,
+			gone: false,
+			rest: [],
+			lead: ''
+		});
+		asked.history.mockResolvedValue([
+			event({
+				pieces: [
+					piece('Sift recognized '),
+					piece('Wren Halloway', 'person', 'p1'),
+					piece(' in '),
+					piece('clip.mp4', 'asset', 'a1'),
+					piece(' beside '),
+					piece('Ada Lumen', 'person', 'p2')
+				]
+			})
+		]);
+
+		draw({ subject: 'person', id: 'p1', name: 'Wren Halloway' });
+		await settle();
+
+		expect(words(host.querySelector('.what'))).toBe(
+			'Sift recognized Wren Halloway in clip.mp4 beside Ada Lumen'
+		);
+		const linked = [...host.querySelectorAll('.what a')].map((one) => words(one));
+		expect(linked).toEqual(['clip.mp4', 'Ada Lumen']);
 	});
 });
 
@@ -402,13 +434,13 @@ describe('the subject', () => {
 		expect(asked.history).not.toHaveBeenCalled();
 	});
 
-	it('says what is empty in that subject own words', async () => {
+	it('says what is empty by the name of the page it is on', async () => {
 		asked.site.mockResolvedValue([]);
 
-		const where = draw({ subject: 'site', id: 'pf1' });
+		const where = draw({ subject: 'site', id: 'pf1', name: 'Studio' });
 		await settle();
 
-		expect(words(where)).toBe('Nothing has been recorded about this Site yet.');
+		expect(words(where)).toBe('Nothing has been recorded about Studio yet.');
 	});
 });
 

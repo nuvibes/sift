@@ -125,11 +125,11 @@ def _read(context: JobContext) -> _Request:
     target = payload.get("target_bytes")
     return _Request(
         asset_id=context.require_str("asset_id", "this job needs an asset_id"),
-        actor_id=context.require_str("actor_id", "this job needs the user that asked for it"),
+        actor_id=context.require_str("actor_id", "this job needs the user who asked"),
         target_bytes=int(target) if isinstance(target, int) else None,
         compatibility=bool(payload.get("compatibility")),
         preset=payload.get("preset") if isinstance(payload.get("preset"), str) else None,
-        filename=context.require_str("filename", "this job needs a name for the file it makes"),
+        filename=context.require_str("filename", "this job needs a name for the new file"),
         location_id=str(payload["location_id"]) if payload.get("location_id") else None,
     )
 
@@ -491,7 +491,7 @@ def _read_edit(context: JobContext) -> _Edit:
 
     return _Edit(
         asset_id=context.require_str("asset_id", "this job needs an asset_id"),
-        actor_id=context.require_str("actor_id", "this job needs the user that asked for it"),
+        actor_id=context.require_str("actor_id", "this job needs the user who asked"),
         steps=steps,
         orientation=Orientation(
             quarter_turns=int(payload.get("quarter_turns") or 0),
@@ -500,7 +500,7 @@ def _read_edit(context: JobContext) -> _Edit:
         # Older jobs lack the field; `gif` is what they meant.
         gif_format=str(payload.get("gif_format") or "gif"),
         as_loop=bool(payload.get("as_loop")),
-        filename=context.require_str("filename", "this job needs a name for the file it makes"),
+        filename=context.require_str("filename", "this job needs a name for the new file"),
         location_id=str(payload["location_id"]) if payload.get("location_id") else None,
     )
 
@@ -578,7 +578,7 @@ async def compress_sample(
     """A few seconds encoded the way the whole file would be, from a quarter of the way in, into the
     cache."""
     asset_id = context.require_str("asset_id", "this job needs an asset_id")
-    actor_id = context.require_str("actor_id", "this job needs the user that asked for it")
+    actor_id = context.require_str("actor_id", "this job needs the user who asked")
     await _actor(access, actor_id)
 
     payload = context.payload

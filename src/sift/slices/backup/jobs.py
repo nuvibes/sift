@@ -28,7 +28,7 @@ BACKUP_RUN = "backup_run"
 
 #: What a run says while it runs: which kind of backup it is.
 BY_HAND = "Saved by hand."
-ON_SCHEDULE = "On its schedule."
+ON_SCHEDULE = "On schedule."
 
 #: How long a backup that comes due during a restore, duplicate or switch waits.
 BUSY_RETRY_SECONDS = 10 * 60
@@ -140,7 +140,7 @@ async def run_backup(
         await service.record_saved(saved, context.pressed_by)
     # The run's own sentence: the file it saved, by name (never its path), which the Tasks row and
     # the Backup pane say as the last run.
-    await context.set_note(f"Saved {saved.name} {'by hand' if pressed else 'on its schedule'}.")
+    await context.set_note(f"Saved {saved.name} {'by hand' if pressed else 'on schedule'}.")
     await context.set_progress(1.0)
 
 

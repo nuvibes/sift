@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_line import Event, Link, without_paths
-from sift.kernel.access.sentences import A_THING, KIND_BEFORE, Line
+from sift.kernel.access.sentences import A_THING, KIND_BEFORE, Line, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, in_clause
 from sift.kernel.where import folder_said
@@ -120,10 +120,16 @@ def _nameless(line: Line, unshown: set[tuple[str, str]]) -> Line:
 
 
 async def unshown_said(
-    database: Database, access: Repository | None, viewer: Viewer, events: list[Event]
+    database: Database,
+    access: Repository | None,
+    viewer: Viewer,
+    events: list[Event],
+    *,
+    own: Piece,
 ) -> list[Event]:
     """A thread's lines as they leave, each thing the viewer may not be shown said nameless, and
-    each folder by its name alone for anyone but an admin."""
+    each folder by its name alone for anyone but an admin. The page's `own` thing is one the
+    viewer opened, so its name is theirs to read."""
     if viewer.is_admin:
         return events
     wanted: dict[str, set[str]] = {}
@@ -134,6 +140,7 @@ async def unshown_said(
         for kind, one in named:
             if kind in (*_COUNTED_KINDS, "folder", *_AN_ADMINS_PAGE) and one:
                 wanted.setdefault(kind, set()).add(one)
+    wanted.get(own.kind or "", set()).discard(own.id or "")
     unshown = await _unshown_of(database, access, viewer, wanted) if wanted else set()
     if not unshown:
         return events

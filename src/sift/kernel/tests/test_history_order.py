@@ -92,21 +92,21 @@ def test_acts_in_one_second_read_cause_before_effect_and_the_timeless_first() ->
 
 
 def test_the_download_that_brought_a_file_in_is_its_arrival_and_a_second_one_stands() -> None:
-    added = _line("added", 10, "Sift added this file to the library as image.png")
+    added = _line("added", 10, "Sift added clip.mp4 to the library as image.png")
     first = Event(
         at=10,
         actor=Actor.SIFT,
         actor_name="Sift",
         kind="downloaded",
-        pieces=say.downloaded("Discord", None, "image.png"),
+        pieces=say.downloaded(say.thing("asset", "a1", "clip.mp4"), "Discord", None, "image.png"),
         landed=True,
     )
-    again = _line("downloaded", 900, "Sift downloaded this file from Discord")
+    again = _line("downloaded", 900, "Sift downloaded clip.mp4 from Discord")
 
     kept = _one_line_per_download([added, first, again])
 
     assert kept == [first, again]
-    assert first.what == "Sift downloaded this file from Discord as image.png"
+    assert first.what == "Sift downloaded clip.mp4 from Discord as image.png"
     # A download that found the file already here says nothing about its arrival.
     assert _one_line_per_download([added, again]) == [added, again]
 
@@ -139,8 +139,16 @@ async def test_a_file_s_thread_opens_with_its_download_and_a_re_download_keeps_i
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [(one.kind, one.at, one.what) for one in events] == [
-        ("downloaded", ADDED_AT, "Sift downloaded this file from Discord as image.png"),
-        ("downloaded", ADDED_AT + 5001, "Sift downloaded this file from Discord"),
+        (
+            "downloaded",
+            ADDED_AT,
+            "Sift downloaded 01HX0000000000000000000501.mp4 from Discord as image.png",
+        ),
+        (
+            "downloaded",
+            ADDED_AT + 5001,
+            "Sift downloaded 01HX0000000000000000000501.mp4 from Discord",
+        ),
     ]
 
 
@@ -171,7 +179,7 @@ def test_housekeeping_is_one_line_per_sitting_dated_at_its_first_step() -> None:
         _line("ready", late, "preview", routine=True),
     ]
 
-    folded = ordered(_one_processed_line(events))
+    folded = ordered(_one_processed_line(events, say.thing("asset", "a1", "clip.mp4")))
 
     assert [(one.kind, one.at) for one in folded] == [
         ("added", ADDED_AT),
@@ -182,13 +190,13 @@ def test_housekeeping_is_one_line_per_sitting_dated_at_its_first_step() -> None:
     first, second = folded[1], folded[3]
     assert [link.name for link in first.detail[0].links] == ["thumbnail", "indexed"]
     assert [link.name for link in second.detail[0].links] == ["preview", "asked"]
-    assert first.what == "Sift processed this file"
+    assert first.what == "Sift processed clip.mp4"
 
 
 def test_a_sitting_of_one_step_is_that_step() -> None:
     step = _line("ready", ADDED_AT, "thumbnail", routine=True)
     alone = _line("ready", ADDED_AT + EPISODE_GAP + 1, "indexed", routine=True)
-    assert _one_processed_line([step, alone]) == [step, alone]
+    assert _one_processed_line([step, alone], say.thing("asset", "a1", "clip.mp4")) == [step, alone]
 
 
 # --- a rename says why ----------------------------------------------------------------------------
@@ -196,26 +204,30 @@ def test_a_sitting_of_one_step_is_that_step() -> None:
 
 def test_a_rename_says_its_reason_and_a_word_nobody_knows_says_nothing() -> None:
     assert (
-        say.text_of(say.renamed("Sift", "a/clip.mp4", RENAMED_FOR_TOOL_ID))
-        == "Sift renamed this file to clip.mp4 to remove the download tool's id from its name"
+        say.text_of(
+            say.renamed(
+                "Sift", say.thing("asset", "a1", "clip.mp4"), "a/clip.mp4", RENAMED_FOR_TOOL_ID
+            )
+        )
+        == "Sift renamed clip.mp4 to remove the download tool's id from the name"
     )
-    assert say.text_of(say.renamed("You", "a/clip.mp4", "unheard")) == (
-        "You renamed this file to clip.mp4"
-    )
+    assert say.text_of(
+        say.renamed("You", say.thing("asset", "a1", "clip.mp4"), "a/clip.mp4", "unheard")
+    ) == ("You renamed clip.mp4")
 
 
 def test_a_rename_says_the_name_it_had_before() -> None:
     """The move's record keeps the old name, so the file's line says what the rename changed, as
     the feed's does. The same name on both sides (a move that kept it) says the new one alone."""
-    assert say.text_of(say.renamed("You", "a/beach.mp4", None, "a/clip.mp4")) == (
-        "You renamed this file from clip.mp4 to beach.mp4"
-    )
-    assert say.text_of(say.renamed(None, "a/beach.mp4", None, "b/clip.mp4")) == (
-        "This file was renamed from clip.mp4 to beach.mp4"
-    )
-    assert say.text_of(say.renamed("You", "a/clip.mp4", None, "b/clip.mp4")) == (
-        "You renamed this file to clip.mp4"
-    )
+    assert say.text_of(
+        say.renamed("You", say.thing("asset", "a1", "clip.mp4"), "a/beach.mp4", None, "a/clip.mp4")
+    ) == ("You renamed clip.mp4 to beach.mp4")
+    assert say.text_of(
+        say.renamed(None, say.thing("asset", "a1", "clip.mp4"), "a/beach.mp4", None, "b/clip.mp4")
+    ) == ("clip.mp4 was renamed to beach.mp4")
+    assert say.text_of(
+        say.renamed("You", say.thing("asset", "a1", "clip.mp4"), "a/clip.mp4", None, "b/clip.mp4")
+    ) == ("You renamed clip.mp4")
 
 
 def test_a_move_names_its_folder_only_as_far_as_the_reader_may_see_it() -> None:
@@ -236,11 +248,18 @@ def test_a_move_names_its_folder_only_as_far_as_the_reader_may_see_it() -> None:
 
     # The function reads a row by column name and nothing else, which a dict answers the same way.
     rows = [cast(Row, row)]
-    (hidden,) = _move_events(rows, who, {LIBRARY: frozenset({"", "clips"})})
+    (hidden,) = _move_events(
+        rows, who, say.thing("asset", "a1", "clip.mp4"), {LIBRARY: frozenset({"", "clips"})}
+    )
     assert say.text_of(hidden.pieces).endswith("moved to clips/...")
     assert not any(isinstance(one, say.Piece) and one.kind == "folder" for one in hidden.pieces)
 
-    (shown,) = _move_events(rows, who, {LIBRARY: frozenset({"", "clips", "clips/sealed"})})
+    (shown,) = _move_events(
+        rows,
+        who,
+        say.thing("asset", "a1", "clip.mp4"),
+        {LIBRARY: frozenset({"", "clips", "clips/sealed"})},
+    )
     assert say.text_of(shown.pieces).endswith("moved to clips/sealed")
 
 
@@ -262,8 +281,8 @@ def test_an_arrival_says_the_folder_it_was_found_in_as_far_as_the_reader_may_see
 
     found = arrived_in([moved], place, seen, reader)
     assert found is not None
-    assert say.text_of(say.added("beach.mp4", *found)) == (
-        "Sift added this file to the library as beach.mp4 from inbox/new"
+    assert say.text_of(say.added(say.thing("asset", "a1", "clip.mp4"), "beach.mp4", *found)) == (
+        "Sift added clip.mp4 to the library as beach.mp4 from inbox/new"
     )
     assert arrived_in([], place, seen, reader) == ("sorted/beach.mp4", "sorted")
     top = cast(Row, {"root_id": LIBRARY, "rel_path": "beach.mp4", "archive_rel_path": None})
@@ -271,15 +290,15 @@ def test_an_arrival_says_the_folder_it_was_found_in_as_far_as_the_reader_may_see
     assert arrived_in([], None, seen, reader) is None
     hidden = arrived_in([moved], place, {LIBRARY: frozenset({"", "inbox"})}, reader)
     assert hidden is not None
-    line = say.added(None, *hidden)
-    assert say.text_of(line) == "Sift added this file to the library from inbox/..."
+    line = say.added(say.thing("asset", "a1", "clip.mp4"), None, *hidden)
+    assert say.text_of(line) == "Sift added clip.mp4 to the library from inbox/..."
     assert not any(isinstance(one, say.Piece) and one.kind == "folder" for one in line)
     # Anybody but an admin is never told part of a path, as the part says where the rest sits.
     guest = Viewer(id="01HX0000000000000000000GST", role=Role.GUEST)
     unseen = arrived_in([moved], place, {LIBRARY: frozenset({"", "inbox"})}, guest)
     assert unseen is not None
-    assert say.text_of(say.added(None, *unseen)) == (
-        "Sift added this file to the library from a folder"
+    assert say.text_of(say.added(say.thing("asset", "a1", "clip.mp4"), None, *unseen)) == (
+        "Sift added clip.mp4 to the library from a folder"
     )
 
 
@@ -297,6 +316,5 @@ async def test_sifts_own_rename_on_a_file_s_history_says_why(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert events[-1].what == (
-        "Sift renamed this file from clip _x1_.mp4 to clip.mp4 to remove the download tool's id"
-        " from its name"
+        "Sift renamed clip _x1_.mp4 to clip.mp4 to remove the download tool's id from the name"
     )

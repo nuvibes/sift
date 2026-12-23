@@ -128,7 +128,7 @@ async def test_a_run_writes_a_backup_and_leaves_its_next_run_to_the_scheduler(
     (saved,) = list(elsewhere.iterdir())
     assert (await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED)).total == 0
     # The run's own sentence names the file it saved, never its path.
-    assert ran.notes == [ON_SCHEDULE, f"Saved {saved.name} on its schedule."]
+    assert ran.notes == [ON_SCHEDULE, f"Saved {saved.name} on schedule."]
 
 
 async def test_a_run_nobody_pressed_while_only_a_press_runs_it_backs_nothing_up(

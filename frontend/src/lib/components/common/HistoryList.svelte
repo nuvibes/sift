@@ -18,7 +18,7 @@
 	   in order. It does not fetch, so every history address can use it. */
 	import Empty from './Empty.svelte';
 	import HistoryRow from './HistoryRow.svelte';
-	import type { HistoryEvent, HistoryLink } from './history';
+	import type { HistoryEvent, HistoryLink, Own } from './history';
 
 	interface Props {
 		/** Oldest first. Drawn in the order given; see the header. */
@@ -27,6 +27,8 @@
 		onundo?: (event: HistoryEvent) => void;
 		/** The event whose undo is in flight, so only its row spins. */
 		undoing?: string | null;
+		/** The thing whose page this is, said by name and never a link. */
+		own?: Own;
 		/** What to say when there is nothing at all. The caller's words: it knows what this is of. */
 		emptyText?: string;
 		/** How a press's next page of files is read on this page; absent, its list is the first page. */
@@ -37,6 +39,7 @@
 		events,
 		onundo,
 		undoing = null,
+		own,
 		emptyText = 'Nothing has been recorded yet.',
 		pressFiles
 	}: Props = $props();
@@ -51,6 +54,7 @@
 				<HistoryRow
 					{event}
 					{onundo}
+					{own}
 					{pressFiles}
 					undoing={undoing !== null && event.undo?.id === undoing}
 				/>

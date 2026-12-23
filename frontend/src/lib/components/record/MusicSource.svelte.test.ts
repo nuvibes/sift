@@ -1,7 +1,7 @@
 /* The line under a file's Music field that says where the song's name came from.
  *
  * One case per source, because each is its own sentence and each is somebody's reading of where a
- * fact came from: a Site's page (named, or "its download page" where no one Site can be named),
+ * fact came from: a Site's page (named, or "the download page" where no one Site can be named),
  * AcoustID, another file (a link, or "another file" where this account may not see it). A typed
  * name draws nothing, and only a shared name offers Undo.
  */
@@ -31,9 +31,9 @@ it('names the Site whose page named the song, where there is exactly one', () =>
 	expect(said()).toBe("Named from Bramblecast's page");
 });
 
-it('says its download page where no one Site can be named', () => {
+it('says the download page where no one Site can be named', () => {
 	drawn({ source: 'site', site: null });
-	expect(said()).toBe('Named from its download page');
+	expect(said()).toBe('Named from the download page');
 });
 
 it('says AcoustID named it', () => {

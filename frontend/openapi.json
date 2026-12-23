@@ -4661,6 +4661,14 @@
             "title": "More",
             "type": "string"
           },
+          "more_pieces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "More Pieces",
+            "type": "array"
+          },
           "pieces": {
             "default": [],
             "items": {
@@ -4750,6 +4758,7 @@
           "since",
           "away",
           "more",
+          "more_pieces",
           "press",
           "files"
         ],
@@ -14106,6 +14115,14 @@
             "title": "More",
             "type": "string"
           },
+          "more_pieces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "More Pieces",
+            "type": "array"
+          },
           "object": {
             "anyOf": [
               {
@@ -14194,6 +14211,7 @@
           "pieces",
           "detail",
           "more",
+          "more_pieces",
           "folded",
           "first",
           "standing",
@@ -16086,6 +16104,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
           "via": {
             "anyOf": [
               {
@@ -16104,7 +16133,8 @@
           "act",
           "box_id",
           "box_name",
-          "box_slug"
+          "box_slug",
+          "user_name"
         ],
         "title": "MadeBy",
         "type": "object"

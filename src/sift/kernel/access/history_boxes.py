@@ -16,7 +16,7 @@ from sift.kernel.access import sentences as say
 from sift.kernel.access.filing_address import BOX_SOURCE, Filing
 from sift.kernel.access.history_line import Actor, Detail, Event, Link
 from sift.kernel.access.history_unshown import shown_of
-from sift.kernel.access.sentences import A_THING, SIFT, FilledField, Line
+from sift.kernel.access.sentences import A_THING, SIFT, FilledField, Line, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause, point_read
 from sift.kernel.records import Subject, fields_filled, fields_of, said_plainly, value_said
@@ -26,13 +26,14 @@ if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_events import LedgerEvent
 
 
-def kept_line(row: Row, subject: str) -> Line:
+def kept_line(row: Row, own: Piece) -> Line:
     """A stash-box's answer refused for what was here, from one `stash_box_kept` row read with its
     `box`, `field`, `mine` and `theirs`: the field's own word and both values as the record draws
     them. The one reading every page's kept line goes through."""
-    field_key = str(row["field"])
+    field_key, subject = str(row["field"]), own.kind or ""
     return say.kept_mine(
         None,
+        own,
         str(row["box"]),
         field_word(subject, field_key),
         value_said(subject, field_key, row["mine"]),
@@ -56,12 +57,13 @@ SELECT b.name AS box, k.key AS field, k.mine AS mine, k.theirs AS theirs, k.deci
 )
 
 
-async def kept_events(database: Database, subject: str, local_id: str) -> list[Event]:
-    """Which of a box's answers about this thing were refused, in favour of what was already here.
+async def kept_events(database: Database, own: Piece) -> list[Event]:
+    """Which of a box's answers about one thing were refused, in favour of what was there already.
 
     The one read every page's thread draws these from: a file's, a person's, a Site's and a tag's.
     Asked only where `stash_box_kept` and `stash_boxes` are both installed.
     """
+    subject, local_id = own.kind or "", own.id or ""
     return [
         Event(
             at=int(row["at"]),
@@ -70,7 +72,7 @@ async def kept_events(database: Database, subject: str, local_id: str) -> list[E
             actor=Actor.SOMEBODY,
             actor_name=None,
             kind="kept_mine",
-            pieces=kept_line(row, subject),
+            pieces=kept_line(row, own),
             answer=(subject, local_id, str(row["box_id"]), str(row["field"])),
         )
         for row in await database.fetch_all(_KEPT, (subject, local_id))
@@ -465,7 +467,7 @@ def box_filled_in(
     box_id: str | None,
     pressed: bool | None,
     filled: Sequence[str] | None,
-    whom: str,
+    whom: Piece,
     again: bool = False,
     named: Sequence[FilledField] | None = None,
     presser: tuple[Actor, str | None] | None = None,
@@ -536,7 +538,7 @@ def box_filled_in(
 
 def enriched_by_box(
     event: LedgerEvent,
-    kind: str,
+    own: Piece,
     *,
     again: bool = False,
     named: Sequence[FilledField] | None = None,
@@ -550,18 +552,17 @@ def enriched_by_box(
     nothing, else each field against how many rows it gained. By hand where a USER is the
     actor, which is how the writer records a press; the box is the actor of a run nobody pressed.
 
-    `kind` is whose thread this is, for the field words and for what the
-    line calls it ("this person", "this Site").
+    `own` is the thing whose thread this is: its kind for the field words, its name for the line.
     """
     box = event.object
-    subject = next((one for one in Subject if one.value == kind), None)
+    subject = next((one for one in Subject if one.value == own.kind), None)
     return box_filled_in(
         at=event.at,
         box=(box.name if box is not None and box.name else None) or "A stash-box",
         box_id=None if box is None else box.id,
         pressed=event.actor_kind == "user",
         filled=None if subject is None else fields_filled(subject, event.payload or None),
-        whom=say.THIS[kind],
+        whom=own,
         again=again,
         named=named,
         presser=presser if event.actor_kind == "user" else None,
@@ -605,10 +606,8 @@ async def named_of_events(
 
 async def linked_line(
     database: Database,
-    subject: Subject,
-    local_id: str,
+    own: Piece,
     row: Row,
-    whom: str,
     viewer: Viewer | None = None,
 ) -> Event:
     """A link table's line for one box: its latest run, every field named with its values.
@@ -618,6 +617,7 @@ async def linked_line(
     what a box fills in, and says exactly that, with what the record agrees with it on today
     (`sentences.linked_before_recorded`); never that Sift has no record of it.
     """
+    subject, local_id = Subject(own.kind or ""), own.id or ""
     box_id = str(row["box_id"])
     box = str(row["box"])
     run_at = row["run_at"]
@@ -627,7 +627,7 @@ async def linked_line(
         box_id=box_id,
         pressed=_by_hand(row),
         filled=fields_filled(subject, row["applied"]),
-        whom=whom,
+        whom=own,
         named=None
         if run_at is None
         else await filled_named(
@@ -643,7 +643,7 @@ async def linked_line(
     if run_at is not None:
         return event
     matching = await agreeing_with_box(database, subject.value, local_id, box_id, viewer)
-    return replace(event, pieces=say.linked_before_recorded(box, matching))
+    return replace(event, pieces=say.linked_before_recorded(box, matching, own))
 
 
 #: `enrichment_runs` carries the two halves the link row cannot: who set it going, and which fields
@@ -690,24 +690,11 @@ SELECT b.name AS box, l.box_id AS box_id, l.fetched_at AS at,
 _LINKED: Mapping[Subject, str] = {Subject.TAG: _TAG_LINKED, Subject.SITE: _SITE_LINKED}
 
 
-async def thing_linked(
-    database: Database, subject: Subject, local_id: str, viewer: Viewer | None = None
-) -> list[Event]:
-    """A stash-box that knows this tag or Site, and what it filled in. Named in words: a box has
-    no page.
-
-    The subject is handed in because the FIELD NAMES are the record registry's, and the same key
-    means a different label on a tag and on a site. Reading them off the wrong subject would put a
-    person's word for something on a site's thread.
-
-    "its" and not "their": both kinds this draws are things rather than people. The person reader
-    says "their" for the same sentence, which is the one word the two threads differ by.
-    """
-    rows = await database.fetch_all(_LINKED[subject], (local_id,))
-    return [
-        await linked_line(database, subject, local_id, row, say.THIS[subject.value], viewer)
-        for row in rows
-    ]
+async def thing_linked(database: Database, own: Piece, viewer: Viewer | None = None) -> list[Event]:
+    """Each stash-box that knows a tag or a Site, and what it filled in. Named in words: a box has
+    no page."""
+    rows = await database.fetch_all(_LINKED[Subject(own.kind or "")], (own.id,))
+    return [await linked_line(database, own, row, viewer) for row in rows]
 
 
 def runs_not_drawn(linked: Sequence[Event], drawn: Sequence[Event]) -> list[Event]:

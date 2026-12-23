@@ -35,6 +35,7 @@ function event(overrides: Partial<HistoryEvent> = {}): HistoryEvent {
 		since: null,
 		away: null,
 		more: '',
+		more_pieces: [],
 		press: null,
 		files: null,
 		...overrides

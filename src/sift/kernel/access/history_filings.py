@@ -39,6 +39,8 @@ class _Pane:
     access: Repository
     viewer: Viewer
     asset_id: str
+    #: What the file is called on its own page (`history_receipts.files_called`).
+    called: str
     present: set[str]
     here: set[str]
     moves: list[Row]
@@ -58,6 +60,11 @@ class _Pane:
     arrival_folder_id: str | None = None
     #: Each library folder the reader may see, by library, for a move to its top (`folders_on`).
     tops: Mapping[str, Piece] = field(default_factory=dict)
+
+    @property
+    def file(self) -> Piece:
+        """The pane's own file, by its name: what every line here says and the page does not link."""
+        return say.thing("asset", self.asset_id, self.called)
 
 
 #: Every stash-box by its id, for naming the box a filing names (`box_id`).
@@ -121,6 +128,7 @@ async def _named_events(pane: _Pane) -> list[Event]:
                     by_of(actor, actor_name),
                     source,
                     (person,),
+                    pane.file,
                     folder=from_folders.get(str(row["person_id"])),
                 ),
                 via=_via_of_source(source),
@@ -149,7 +157,7 @@ async def _tagged_events(pane: _Pane) -> list[Event]:
                 actor=actor,
                 actor_name=actor_name,
                 kind="tagged",
-                pieces=say.tagged_sentence(by_of(actor, actor_name), source, (tag,)),
+                pieces=say.tagged_sentence(by_of(actor, actor_name), source, (tag,), pane.file),
                 via=_via_of_source(source),
                 receipt=_receipt_for(by_receipt, "tagged", str(row["tag_id"])),
                 source=source,
@@ -200,7 +208,9 @@ async def _filed_events(pane: _Pane) -> list[Event]:
                 actor=actor,
                 actor_name=actor_name,
                 kind="filed",
-                pieces=say.filed_sentence(by_of(actor, actor_name), username, site, source),
+                pieces=say.filed_sentence(
+                    by_of(actor, actor_name), username, site, source, file=pane.file
+                ),
                 via=_via_of_source(source),
                 receipt=_receipt_for(by_receipt, "filed", str(row["username_id"])),
                 source=source,

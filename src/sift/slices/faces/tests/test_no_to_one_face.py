@@ -162,7 +162,7 @@ async def test_the_line_says_one_face(
     assert worded is not None
     assert " said 1 face is not " in worded.said
     assert worded.more == (
-        f"Sift won't offer it as {SOMEBODY} again. Undo lets Sift ask again. "
+        f"Sift won't offer the face as {SOMEBODY} again. Undo lets Sift ask again. "
         "No file is touched and nothing is deleted.",
     )
 
@@ -186,7 +186,7 @@ async def test_undo_makes_a_confirmed_face_confirmed_again(
 
     assert await _rows(temp_db, person) == []
     [shown], _total = await ledger.recent(limit=1, offset=0)
-    assert shown.detail.startswith("It was Confirmed. ")
+    assert shown.detail.startswith("The face was Confirmed. ")
 
     assert await _undo(service, ledger, admin, done.decision_id) is True
 

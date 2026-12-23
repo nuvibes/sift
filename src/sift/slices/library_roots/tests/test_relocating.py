@@ -275,7 +275,7 @@ async def test_an_empty_new_place_is_refused_and_a_partial_one_asks_first(
     check_id = await _checked(relocations, root, old, new)
     (folder,) = relocations.get(check_id).folders  # type: ignore[union-attr]
     assert folder.verdict == "refused"
-    assert "none of this folder's files" in folder.said
+    assert "none of the folder's files" in folder.said
     with pytest.raises(RelocationRefused):
         await relocations.apply(check_id, [root.id], go_on=True, moved_by=None)
     assert (await library_store.get_root(root.id)) == root, "a refusal changes nothing"
@@ -313,7 +313,7 @@ async def test_a_check_names_the_file_it_misses_and_lists_several_but_never_one_
         return await _which(access, viewer, folder)
 
     line, groups = await read(admin)
-    assert "p0.png isn't there. Sift marks it missing" in text_of(line)
+    assert "p0.png isn't there. Sift marks the file missing" in text_of(line)
     assert "p1.png has a different size at the new location" in text_of(line)
     assert [one.text for one in line if one.kind == "asset"] == ["p0.png", "p1.png"]
     assert groups == ()
@@ -511,25 +511,25 @@ def _folder(**facts: object) -> FolderCheck:
         ({"unreadable": True}, "refused", "can't read the new location"),
         ({"known": 4, "same": 4, "sample_differs": 1}, "refused", "1 file Sift opened"),
         ({"known": 4, "same": 4, "sample_differs": 2}, "refused", "hold something"),
-        ({"known": 4, "same": 1, "missing": 3}, "refused", "only 1 of this folder's 4 files"),
+        ({"known": 4, "same": 1, "missing": 3}, "refused", "only 1 of the folder's 4 files"),
         ({"known": 4, "same": 4}, "go", "All 4 files are at the new location."),
         ({"known": 1, "same": 1, "unknown": 1}, "go", "1 file at the new location is new to Sift."),
         ({"known": 4, "same": 4, "unknown": 2}, "go", "2 files at the new location are new"),
         (
             {"known": 4, "same": 3, "missing": 1},
             "some_missing",
-            "1 file isn't there. Sift marks it",
+            "1 file isn't there. Sift marks the file",
         ),
         (
             {"known": 5, "same": 3, "missing": 2},
             "some_missing",
-            "2 files aren't there. Sift marks them",
+            "2 files aren't there. Sift marks the files",
         ),
         ({"known": 4, "same": 3, "other_size": 1}, "some_missing", "1 file has a different size"),
         ({"known": 5, "same": 3, "other_size": 2}, "some_missing", "2 files have a different"),
-        ({"known": 1, "same": 1}, "go", "This folder's one file is at the new location."),
+        ({"known": 1, "same": 1}, "go", "The folder's one file is at the new location."),
         ({"known": 4, "same": 3, "missing": 1}, "some_missing", "the missing file turns up."),
-        ({}, "go", "Sift has no files on record for this folder."),
+        ({}, "go", "Sift has no files on record for the folder."),
     ],
 )
 def test_each_result_is_said_in_plain_words(

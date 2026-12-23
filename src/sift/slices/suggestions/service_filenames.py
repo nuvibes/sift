@@ -77,16 +77,16 @@ def _filed_sentence(filing: Filing) -> str:
     if number is None or number.via is None:
         # THE KERNEL'S OWN PHRASE for this pass, so the naming, the filing and the arrival line say
         # one pass one way.
-        return f"Sift filed it under {said} from the file's name"
+        return f"Sift added the file to {said} from the file's name"
     # "ID", the one word the screen uses for the Site's number, never "username number", "no."
     # or "the Site's own number".
     carries = (
-        f"Sift filed it under {said}, because the file's name carries ID {filing.where.number}"
+        f"Sift added the file to {said}, because the file's name carries ID {filing.where.number}"
     )
     if number.agreed is None:
         return f"{carries}, which you typed onto the username"
     return (
-        f"{carries}, which the {FIELDS[0]} and {FIELDS[1]} fields of {number.agreed} of its "
+        f"{carries}, which the {FIELDS[0]} and {FIELDS[1]} fields of {number.agreed} "
         f"pictures name as {filing.where.name}"
     )
 
@@ -341,7 +341,11 @@ class FilenameRuleMixin(MetadataRuleMixin):
         if self._recorder is None:
             return
         title = _filed_sentence(filing)
-        record: dict[str, object] = {"kind": "filed", "username_id": username_id}
+        record: dict[str, object] = {
+            "kind": "filed",
+            "username_id": username_id,
+            "site": filing.where.site,
+        }
         # WHY, written into the receipt rather than left to be worked out again by whatever draws
         # the line.
         if filing.number is not None and filing.number.via is not None:
@@ -406,11 +410,9 @@ class FilenameRuleMixin(MetadataRuleMixin):
                 via=VIA_FILENAME,
                 # No full stop, like every sentence in this pane. "Photo Set" is capitalised as the
                 # thing it is.
-                title=f"Created a Photo Set of {len(asset_ids)} {pictures} posted together",
-                detail=(
-                    f"{len(asset_ids)} {pictures} posted together by {said}, read from the files' "
-                    "own names."
-                ),
+                title=f"Sift created the Photo Set {made.name} from {len(asset_ids)} {pictures} "
+                "posted together",
+                detail=f"{said} posted the {pictures} together, by the names of the files.",
                 payload=json.dumps(
                     {
                         "kind": "post_set",

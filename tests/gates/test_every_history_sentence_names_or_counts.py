@@ -49,8 +49,6 @@ _KIND_THEN_COUNT = re.compile(
 _ONE_OF = {
     kind: re.compile(rf"\b1 {re.escape(one)}\b") for kind, (one, _many) in KIND_WORDS.items()
 }
-#: The page's own thing left without its kind, as nothing before it in the line names one.
-_NAMELESS = re.compile(r"(?i)\b(?:to|from|under|into|on|for|of|named|linked) (?:it|them|theirs)\b")
 _COUNT = re.compile(r"\b2 ([\w -]+)")
 
 
@@ -67,8 +65,6 @@ def faults(said: Said, given: list[tuple[str, Piece]], *, page: bool = False) ->
         yield "a slot was left in"
     if _KIND_THEN_COUNT.search(words):
         yield "a kind is said before a count"
-    if page and _NAMELESS.search(words):
-        yield "the page's own thing is said as a pronoun"
     of_kind = {kind: [one for each, one in given if each == kind] for kind, _one in given}
     for kind, things in of_kind.items():
         if len(things) == 1 and kind in _ONE_OF and _ONE_OF[kind].search(words):
@@ -156,11 +152,16 @@ def test_the_feed_names_one_and_counts_several() -> None:
     assert not found, f"{len(found)} lines\n{_report(found)}"
 
 
-@pytest.mark.parametrize("page", sorted(say.THIS))
+#: The things with a page and a History on it.
+PAGES = ("asset", "collection", "person", "photo_set", "site", "song", "tag")
+
+
+@pytest.mark.parametrize("page", PAGES)
 def test_a_page_names_the_other_thing_and_never_counts_it(page: str) -> None:
     """Both ways round: the page's own thing as what the act was about, and as what it was done
     with."""
     here = {"asset": say.VANTAGE_FILE, "person": say.VANTAGE_PERSON}.get(page, say.VANTAGE_ENTITY)
+    own = named(page, "p")
     found: dict[str, str] = {}
     for verb, kind, from_object in itertools.product(sorted(VERBS), KINDS, (False, True)):
         other = named(kind, "o")
@@ -169,10 +170,11 @@ def test_a_page_names_the_other_thing_and_never_counts_it(page: str) -> None:
             verb,
             by="You",
             here=here,
-            about_kind=None if page == "asset" else page,
+            own=own,
+            about_kind=page,
             object_kind=page if from_object else kind,
-            object_id="p-1" if from_object else other.id,
-            object_name="the page" if from_object else other.text,
+            object_id=own.id if from_object else other.id,
+            object_name=own.text if from_object else other.text,
             subjects=[about] if from_object else [Subject("asset", "a-1", "the file.mp4")],
             from_object=from_object,
         )

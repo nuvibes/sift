@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from collections.abc import Collection, Mapping, Sequence
 
+from sift.kernel.access.sentences import the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.log import get_logger
@@ -241,7 +242,7 @@ class TakingBackMixin(LearningMixin):
         """
         if self._recorder is None:
             return
-        name = await self._store.person_name(person_id) or "this person"
+        name = await self._store.person_name(person_id) or "a deleted person"
         many = "1 question" if len(went) == 1 else f"{len(went):,} questions"
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
         subjects += [
@@ -257,12 +258,13 @@ class TakingBackMixin(LearningMixin):
                 user_id=None,
                 via=VIA_FACES,
                 title=(
-                    f"Sift stopped asking {many} about {name}, because Undo removed their last picture"
+                    f"Sift stopped asking {many} about {name}, because Undo removed the last "
+                    f"reference picture of {name}"
                 ),
                 detail=(
-                    f"{'It is' if len(went) == 1 else 'They are'} asked about again once {name} "
-                    f"has a picture. Undo moves {'it' if len(went) == 1 else 'them'} back to "
-                    "Needs your input now. No file is touched and nothing is deleted."
+                    f"The questions come back once {name} has a reference picture. Undo moves "
+                    f"{the_faces(len(went))} back to Needs your input now. No file is touched and "
+                    "nothing is deleted."
                 ),
                 payload=json.dumps(
                     {

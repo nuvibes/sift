@@ -130,7 +130,7 @@ def test_the_task_fills_the_set_in_order_and_undo_after_it_is_not_refused(
 
     assert _items(db_path(client), set_id) == shoot.pictures
     events = client.get(f"/api/photo-sets/{set_id}/history").json()
-    assert [one["what"] for one in events[1:]] == ["You added 2 files to this Photo Set"]
+    assert [one["what"] for one in events[1:]] == ["You added 2 files to shoot"]
     # The task's act is the press's own, though the receipt was written before it.
     undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
     assert (undone["put_back"], undone["of"]) == (1, 1)

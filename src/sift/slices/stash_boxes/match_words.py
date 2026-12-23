@@ -121,7 +121,7 @@ def _confirmed(count: int, boxes: Sequence[str], written: Mapping[str, int]) -> 
     whose = _and([f"{name}'s" for name in boxes]) or "the stash-boxes'"
     head = f"Applied {whose} {'answer' if count == 1 else 'answers'} to {count} {files}"
     if not written:
-        return f"{head}, and nothing on {'it' if count == 1 else 'them'} changed"
+        return f"{head}, and nothing on the {files} changed"
     lists = {one.key for one in fields_of(Subject.ASSET) if one.kind in _LISTS}
     counted = {key: many for key, many in written.items() if key in lists}
     return f"{head}: {_and(list(said_plainly(Subject.ASSET, written, counted)))}"

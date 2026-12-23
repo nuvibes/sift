@@ -23,6 +23,7 @@ pytestmark = pytest.mark.unit
 PERSON = thing("person", "01HX0000000000000000000301", "Jane Roe")
 SITE = thing("site", "01HX0000000000000000000302", "Another Studio")
 FILE = thing("asset", "01HX0000000000000000000303", "clip.mp4")
+TAG = thing("tag", "01HX0000000000000000000306", "poolside")
 FOLDER = thing("folder", "01HX0000000000000000000304", "Shoots")
 
 
@@ -33,62 +34,62 @@ def test_an_address_puts_its_value_in_one_query_parameter() -> None:
 
 
 def test_a_naming_from_a_folder_names_the_folder() -> None:
-    line = say.named_sentence("You", "folder", (PERSON,), folder=FOLDER)
-    assert text_of(line) == "You named Jane Roe in this file from the folder Shoots"
+    line = say.named_sentence("You", "folder", (PERSON,), FILE, folder=FOLDER)
+    assert text_of(line) == "You named Jane Roe in clip.mp4 from the folder Shoots"
 
 
 def test_a_look_for_faces_that_found_nobody_says_which_gate_refused_them() -> None:
-    assert text_of(say.looked_for_faces(0, (), small=2)) == (
-        "Sift found faces here too small to recognize"
+    assert text_of(say.looked_for_faces(FILE, 0, (), small=2)) == (
+        "Sift found faces in clip.mp4 too small to recognize"
     )
     # One face refused is "a face": the count is per moment (see `looked_for_faces`).
-    assert text_of(say.looked_for_faces(0, (), closer=1)) == (
-        "Sift found a face here too unclear to recognize"
+    assert text_of(say.looked_for_faces(FILE, 0, (), closer=1)) == (
+        "Sift found a face in clip.mp4 too unclear to recognize"
     )
 
 
 def test_a_carried_attribution_names_the_copy_it_came_from() -> None:
-    assert say.carried_sentence(from_name="a.mp4", person="Jane Roe") == (
-        "Sift named Jane Roe here, carried from a.mp4"
+    assert say.carried_sentence(file="clip.mp4", from_name="a.mp4", person="Jane Roe") == (
+        "Sift named Jane Roe in clip.mp4, carried from a.mp4"
     )
-    assert say.carried_sentence(from_name="a.mp4", username="jroe", site="Another Studio") == (
-        "Sift filed this file under jroe on Another Studio, carried from a.mp4"
-    )
+    assert say.carried_sentence(
+        file="clip.mp4", from_name="a.mp4", username="jroe", site="Another Studio"
+    ) == ("Sift filed clip.mp4 under jroe on Another Studio, carried from a.mp4")
 
 
 def test_a_distributors_watermark_says_what_it_filed() -> None:
-    assert text_of(say.watermark_found("notice", "ACME", None, None, filed=False)) == (
-        "Sift found a distributor's watermark, ACME, and filed nothing"
+    assert text_of(say.watermark_found(FILE, "notice", "ACME", None, None, filed=False)) == (
+        "Sift found a distributor's watermark, ACME, on clip.mp4 and filed nothing"
     )
-    assert text_of(say.watermark_found("notice", "ACME", None, None, filed=True)) == (
-        "Sift found a distributor's watermark, ACME"
+    assert text_of(say.watermark_found(FILE, "notice", "ACME", None, None, filed=True)) == (
+        "Sift found a distributor's watermark, ACME, on clip.mp4"
     )
 
 
 def test_a_sites_watermark_with_no_username_names_the_site() -> None:
-    line = say.watermark_found("site", "studio.example", SITE, None, filed=True)
-    assert text_of(line) == "Sift found a watermark of Another Studio"
+    line = say.watermark_found(FILE, "site", "studio.example", SITE, None, filed=True)
+    assert text_of(line) == "Sift found a watermark of Another Studio on clip.mp4"
 
 
 def test_a_file_made_ready_with_nothing_named_is_prepared_to_play() -> None:
-    assert text_of(say.made_ready([])) == "Sift prepared this file to play"
+    assert text_of(say.made_ready(FILE, [])) == "Sift prepared clip.mp4 to play"
 
 
 def test_a_person_named_from_file_names_says_so() -> None:
-    line = say.named_on("You", "filename", "3 files")
-    assert text_of(line) == "You named this person on 3 files from their name in the file names"
+    line = say.named_on("You", "filename", "3 files", whom=PERSON)
+    assert text_of(line) == "You named Jane Roe on 3 files from file names"
 
 
 def test_a_box_asked_again_by_nobody_says_it_had_nothing_new() -> None:
-    actor, line = say.box_line("StashDB", pressed=None, filled=[], again=True, whom="this tag")
+    actor, line = say.box_line("StashDB", pressed=None, filled=[], again=True, whom=TAG)
     assert actor == ""
-    assert text_of(line) == "StashDB was checked again and had nothing new"
+    assert text_of(line) == "StashDB was asked about the tag poolside again and had nothing new"
 
 
 def test_a_username_that_arrived_before_it_was_recorded_says_so() -> None:
     handle = thing("username", "01HX0000000000000000000305", "jroe")
-    line = say.usernames_added(None, [handle], untold=True)
-    assert text_of(line) == "The username jroe was added to this Site before Sift recorded how"
+    line = say.usernames_added(None, SITE, [handle], untold=True)
+    assert text_of(line) == "The username jroe was added to Another Studio before Sift recorded how"
 
 
 def test_a_thing_that_is_gone_is_named_as_since_deleted() -> None:
@@ -96,24 +97,32 @@ def test_a_thing_that_is_gone_is_named_as_since_deleted() -> None:
 
 
 def test_a_finished_line_lists_the_things_it_names() -> None:
-    assert Said(said("You named ", PERSON, " here")).names == (PERSON,)
+    assert Said(said("You named ", PERSON, " in a file")).names == (PERSON,)
 
 
 def test_an_edit_names_counts_or_folds_its_fields() -> None:
     assert say.edited_fields([]) == ""
-    assert say.edited_fields(["not_a_field"]) == "1 of its details"
+    assert say.edited_fields(["not_a_field"]) == "1 detail"
     assert say.edited_fields(["title", "details", "release_date", "notes"]) == "4 details"
     assert say.edited_fields(["title"]) == "the title"
 
 
 def test_a_merge_lists_everything_it_brought_over_in_the_survivors_words() -> None:
     assert say.brought_over(
-        {"usernames": 2, "aliases": 1, "links": 3, "faces": 1, "children": 2}, "site"
-    ) == ("2 usernames", "1 other name", "3 addresses", "1 face", "2 Sites published under it")
-    assert say.brought_over({"aliases": 2, "links": 1, "children": 1}, "person") == (
+        {"usernames": 2, "aliases": 1, "links": 3, "faces": 1, "children": 2},
+        "site",
+        "Another Studio",
+    ) == (
+        "2 usernames",
+        "1 other name",
+        "3 addresses",
+        "1 face",
+        "2 Sites published under Another Studio",
+    )
+    assert say.brought_over({"aliases": 2, "links": 1, "children": 1}, "person", "Jane Roe") == (
         "2 other names",
         "1 link",
-        "1 Site published under it",
+        "1 Site published under Jane Roe",
     )
 
 
@@ -148,17 +157,15 @@ def test_a_single_field_payload_names_that_field() -> None:
 def test_a_face_chosen_as_a_cover_on_the_files_own_page_says_it_was_a_face() -> None:
     edited = say._edited_line(
         say.SIFT,
-        page=None,
-        object_is_page=True,
         subjects=said(PERSON),
-        object_line=said("this file"),
+        object_line=said(FILE),
         object_kind="asset",
         fields=[],
         fields_kind=None,
         payload={},
         task="faces",
     )
-    assert edited.what == "Sift chose Jane Roe's face in this file as the cover"
+    assert edited.what == "Sift chose Jane Roe's face in clip.mp4 as the cover"
 
 
 @pytest.mark.parametrize(
@@ -167,10 +174,10 @@ def test_a_face_chosen_as_a_cover_on_the_files_own_page_says_it_was_a_face() -> 
         (
             "Beach day",
             "Beach day two",
-            "You changed the title of this file from Beach day to Beach day two",
+            "You changed the title of clip.mp4 from Beach day to Beach day two",
         ),
-        (None, "Beach day", "You set the title of this file to Beach day"),
-        ("Beach day", "", "You cleared the title of this file"),
+        (None, "Beach day", "You set the title of clip.mp4 to Beach day"),
+        ("Beach day", "", "You cleared the title of clip.mp4"),
     ],
 )
 def test_one_field_a_save_moved_says_what_it_was_and_what_it_became(
@@ -178,9 +185,7 @@ def test_one_field_a_save_moved_says_what_it_was_and_what_it_became(
 ) -> None:
     edited = say._edited_line(
         "You",
-        page="this file",
-        object_is_page=False,
-        subjects=said("this file"),
+        subjects=said(FILE),
         object_line=(),
         object_kind=None,
         fields=["title"],
@@ -194,9 +199,7 @@ def test_a_list_or_two_fields_moved_names_the_fields_alone() -> None:
     def edit(changed: list[dict[str, object]]) -> str:
         return say._edited_line(
             "You",
-            page="this file",
-            object_is_page=False,
-            subjects=said("this file"),
+            subjects=said(FILE),
             object_line=(),
             object_kind=None,
             fields=[str(one["field"]) for one in changed],
@@ -204,17 +207,18 @@ def test_a_list_or_two_fields_moved_names_the_fields_alone() -> None:
             payload={"fields": changed},
         ).what
 
-    assert edit([{"field": "links", "before": [], "after": ["a"]}]) == "You edited the links"
+    assert (
+        edit([{"field": "links", "before": [], "after": ["a"]}])
+        == "You edited the links of clip.mp4"
+    )
     assert edit(
         [{"field": "title", "before": "a", "after": "b"}, {"field": "music", "before": None}]
-    ) == ("You edited the title and the music")
+    ) == ("You edited the title and the music of clip.mp4")
 
 
 def test_a_cover_changed_with_no_picture_names_whose_cover_in_the_feed() -> None:
     edited = say._edited_line(
         "You",
-        page=None,
-        object_is_page=False,
         subjects=said(PERSON),
         object_line=(),
         object_kind=None,
@@ -231,8 +235,6 @@ def test_an_edit_in_the_feed_counts_fields_it_has_no_words_for() -> None:
     def edit(fields: list[str]) -> str:
         return say._edited_line(
             "You",
-            page=None,
-            object_is_page=False,
             subjects=said(FILE),
             object_line=(),
             object_kind=None,
@@ -288,37 +290,38 @@ def test_how_long_a_task_ran_is_said_in_the_short_units() -> None:
 
 
 def test_a_song_named_from_a_download_page_says_so() -> None:
-    assert text_of(say._song_line("Sift", "Blue", None, None, False)) == (
-        "Sift named the song Blue from its download page"
+    assert text_of(say._song_line("Sift", "Blue", None, None)) == (
+        "Sift named the song Blue on 1 file from the download page"
     )
-    assert text_of(say._song_line("Sift", "Blue", FILE, None, False)) == (
-        "Sift named the song Blue on clip.mp4 from its download page"
+    assert text_of(say._song_line("Sift", "Blue", FILE, None)) == (
+        "Sift named the song Blue on clip.mp4 from the download page"
     )
 
 
 def test_a_song_that_came_with_a_swapped_file_says_it_came_from_a_swap() -> None:
-    """Never "from its download page": the file was sent by another library, with its song."""
-    assert text_of(say._song_line("Sift", "Blue", None, None, False, "swap")) == (
-        "Sift named the song Blue on this file from a swap"
+    """Never "from the download page": the file was sent by another library, with its song."""
+    assert text_of(say._song_line("Sift", "Blue", None, None, "swap")) == (
+        "Sift named the song Blue on 1 file from a swap"
     )
-    assert text_of(say._song_line("Sift", "Blue", FILE, None, False, "swap")) == (
+    assert text_of(say._song_line("Sift", "Blue", FILE, None, "swap")) == (
         "Sift named the song Blue on clip.mp4 from a swap"
     )
     said_line = say.event_said(
         "song_named",
         by="Sift",
         here=say.VANTAGE_FILE,
+        own=FILE,
         task="swap",
         payload={"song": "Blue", "source": "swap"},
     )
-    assert said_line.what == "Sift named the song Blue on this file from a swap"
+    assert said_line.what == "Sift named the song Blue on clip.mp4 from a swap"
 
 
 def test_a_song_named_line_with_no_song_says_a_song_once() -> None:
     """A payload that lost its song reads "named a song", never "named the song a song"."""
     for source in (None, "swap", "acoustid", "shared"):
         said_line = say.event_said(
-            "song_named", by="Sift", here=say.VANTAGE_FILE, payload={"source": source}
+            "song_named", by="Sift", here=say.VANTAGE_FILE, own=FILE, payload={"source": source}
         )
         assert said_line is not None and "named a song" in said_line.what
         assert "the song a song" not in said_line.what
@@ -330,11 +333,12 @@ def test_a_song_a_swap_brought_names_the_device_it_came_from() -> None:
         "song_named",
         by="Sift",
         here=say.VANTAGE_FILE,
+        own=FILE,
         task="swap",
         payload={"song": "Blue", "source": "swap", "device": "ABCD-EFGH"},
     )
     assert (
-        said_line.what == "Sift named the song Blue on this file from a swap with device ABCD-EFGH"
+        said_line.what == "Sift named the song Blue on clip.mp4 from a swap with device ABCD-EFGH"
     )
 
 
@@ -347,6 +351,7 @@ def test_a_removal_on_a_stash_box_answer_names_the_box_where_the_payload_carries
             "unlinked",
             by="Sift",
             here=say.VANTAGE_FILE,
+            own=FILE,
             task="stash",
             subjects=[Subject(kind="asset", id="a", name="clip.mp4")],
             object_kind="tag",
@@ -363,18 +368,18 @@ def test_a_removal_on_a_stash_box_answer_names_the_box_where_the_payload_carries
 
 
 def test_an_act_under_an_older_name_says_what_the_thing_was_called() -> None:
-    assert text_of(say.as_then(said("You tagged it"), "Old name", "this tag")) == (
-        "You tagged it, when this tag was called Old name"
+    assert text_of(say.as_then(said("You tagged it"), "Old name", TAG)) == (
+        "You tagged it, when poolside was called Old name"
     )
 
 
 def test_a_delete_that_recorded_no_file_counts_it() -> None:
     assert (
-        text_of(say.deleted_on("You", "person", None, {}))
-        == "You deleted 1 file, which this person was in"
+        text_of(say.deleted_on("You", PERSON, None, {}))
+        == "You deleted 1 file, which Jane Roe was in"
     )
-    assert text_of(say.deleted_on("You", "tag", None, {})) == (
-        "You deleted 1 file, which had this tag"
+    assert text_of(say.deleted_on("You", TAG, None, {})) == (
+        "You deleted 1 file, which had the tag poolside"
     )
 
 
@@ -385,19 +390,18 @@ def test_an_act_that_recorded_nothing_it_was_about_says_the_thing_has_no_name() 
         "linked",
         by="You",
         here=say.VANTAGE_ENTITY,
+        own=thing("collection", "c", "tidewater reel"),
         object_kind="collection",
         object_id="c",
         object_name="tidewater reel",
         from_object=True,
     )
-    assert onto.what == "You added an unnamed thing to this Collection"
+    assert onto.what == "You added an unnamed thing to tidewater reel"
 
 
 def test_a_merge_that_named_nobody_says_what_kind_was_merged() -> None:
-    kept = say.merged_line(
-        "You", others=(), here="this person", into=None, brought=None, kind="person"
-    )
-    assert text_of(kept.pieces) == "You merged a person into this person"
+    kept = say.merged_line("You", others=(), here=PERSON, into=None, brought=None, kind="person")
+    assert text_of(kept.pieces) == "You merged a person into Jane Roe"
     gone = say.merged_line("You", others=(), here=None, into=None, brought=None, kind=None)
     assert text_of(gone.pieces) == "You merged an unnamed thing into an unnamed thing"
 
@@ -407,13 +411,14 @@ def test_a_song_named_on_a_file_the_record_kept_no_name_for() -> None:
         "song_named",
         by="Sift",
         here=say.VANTAGE_ENTITY,
+        own=SITE,
         object_kind="site",
         object_id="s",
         object_name="Another Studio",
         from_object=True,
         payload={"song": "Blue"},
     )
-    assert line.what == "Sift named the song Blue on 1 file from this Site's page"
+    assert line.what == "Sift named the song Blue on 1 file from Another Studio's page"
 
 
 def test_a_download_away_from_its_file_names_and_links_it() -> None:
@@ -423,6 +428,7 @@ def test_a_download_away_from_its_file_names_and_links_it() -> None:
             "downloaded",
             by="Sift",
             here=here,
+            own=PERSON if here == say.VANTAGE_PERSON else SITE,
             about_kind="person" if here == say.VANTAGE_PERSON else "site",
             object_kind="site",
             object_id="s",
@@ -432,8 +438,8 @@ def test_a_download_away_from_its_file_names_and_links_it() -> None:
         for here in (say.VANTAGE_PERSON, say.VANTAGE_ENTITY)
     }
     assert [one.what for one in lines.values()] == [
-        "Sift downloaded clip.mp4 for this person",
-        "Sift downloaded clip.mp4 from this Site",
+        "Sift downloaded clip.mp4 for Jane Roe",
+        "Sift downloaded clip.mp4 from Another Studio",
     ]
     assert all(FILE in one.pieces for one in lines.values())
 
@@ -444,12 +450,13 @@ def test_a_failed_download_away_from_its_file_never_says_what_was_asked_for() ->
         "download_failed",
         by="Sift",
         here=say.VANTAGE_ENTITY,
+        own=SITE,
         about_kind="site",
         subjects=[asked],
         payload={"code": "http-410"},
     )
     assert line.what == (
-        "Sift couldn't finish a download from this Site because it answered 410 Gone"
+        "Sift couldn't finish a download from Another Studio because the Site answered 410 Gone"
     )
 
 
@@ -458,33 +465,35 @@ def test_the_mark_of_an_act_from_a_newer_version_says_it_has_no_words() -> None:
 
 
 def test_a_days_downloads_on_a_persons_page_are_counted_as_that_persons() -> None:
-    line = say.downloads_folded("You", "3 files", say.VANTAGE_PERSON, "this person")
-    assert text_of(line) == "You downloaded 3 files for this person"
+    line = say.downloads_folded("You", "3 files", say.VANTAGE_PERSON, PERSON)
+    assert text_of(line) == "You downloaded 3 files for Jane Roe"
 
 
 def test_a_status_with_no_standard_phrase_is_said_as_its_number() -> None:
-    assert say.failed_because({"code": "http-599"}, site_named=True) == " because it answered 599"
+    assert say.failed_because({"code": "http-599"}) == " because the Site answered 599"
 
 
 def test_a_download_that_failed_from_nowhere_named_says_why() -> None:
     line = say.download_line("You", "download_failed", None, None, payload={"code": "unsupported"})
     assert text_of(line) == (
-        "You couldn't download this file because Sift can't download from the Site yet"
+        "You couldn't download 1 file because Sift can't download from the Site yet"
     )
 
 
 def test_a_swap_is_said_as_its_own_line_in_a_thread_and_in_the_feed() -> None:
-    assert say.event_said("swap_started", by="You", here=say.VANTAGE_FILE).what == (
+    assert say.event_said("swap_started", by="You", here=say.VANTAGE_FILE, own=FILE).what == (
         "You started a swap"
     )
-    assert say.event_said("swap_ended", by="Sift", here=say.VANTAGE_FILE).what == ("The swap ended")
+    assert say.event_said("swap_ended", by="Sift", here=say.VANTAGE_FILE, own=FILE).what == (
+        "The swap ended"
+    )
     assert say.feed_folded("swap_started", by="You", acts=1).what == "You started a swap"
     assert say.feed_folded("swap_ended", by="Sift", acts=1).what == "The swap ended"
 
 
 def test_a_counted_act_with_no_object_counts_what_it_did() -> None:
-    said_line = say.event_said("added", by="You", here=say.VANTAGE_FILE, count=3)
-    assert said_line.what == "You added 3 files to the library"
+    said_line = say.event_said("added", by="You", here=say.VANTAGE_FILE, own=FILE, count=3)
+    assert said_line.what == "You added clip.mp4 and 2 more files to the library"
 
 
 def test_a_delete_in_the_feed_without_a_floor_says_where_the_files_went() -> None:
@@ -521,8 +530,8 @@ def test_a_stored_failure_in_retired_words_is_said_in_todays() -> None:
         " download again."
     )
     assert say.failure_today(stored) == (
-        "Another Studio wants cookies before it will show this. Add cookies for it, then try the"
-        " download again."
+        "Another Studio wants cookies before showing the post. Add cookies for Another Studio,"
+        " then try the download again."
     )
     assert say.failure_today("Something today's writer says.") is None
     assert say.failure_today(None) is None
@@ -534,18 +543,21 @@ def test_an_alias_taken_off_a_person_names_the_alias() -> None:
         "removed",
         by="You",
         here=say.VANTAGE_PERSON,
+        own=PERSON,
         about_kind="person",
         payload={"alias": "jroe"},
     )
-    assert on_page.what == "You removed the alias jroe from this person"
+    assert on_page.what == "You removed the alias jroe from Jane Roe"
     in_feed = say.feed_line(
         "removed", by="You", subjects=(("person", PERSON),), payload={"alias": "jroe"}
     )
     assert in_feed.what == "You removed the alias jroe from Jane Roe"
     # A removal that names no alias keeps the line it always had.
     assert (
-        say.event_said("removed", by="You", here=say.VANTAGE_PERSON, about_kind="person").what
-        == "You removed this person"
+        say.event_said(
+            "removed", by="You", here=say.VANTAGE_PERSON, own=PERSON, about_kind="person"
+        ).what
+        == "You removed Jane Roe"
     )
 
 
@@ -607,21 +619,20 @@ def test_a_bare_link_and_a_run_that_filled_nothing_are_two_answers() -> None:
 
 def test_a_link_older_than_the_record_says_when_and_never_no_record() -> None:
     before = say.linked_before_recorded("StashDB", ())
-    assert text_of(before) == "StashDB was linked before Sift recorded what a stash-box fills in"
+    assert text_of(before) == "StashDB was linked before Sift recorded the answer"
     agreeing = say.linked_before_recorded(
         "StashDB", (say.FilledField("height", values=_values("170 cm")),)
     )
     assert text_of(agreeing) == (
-        "StashDB was linked before Sift recorded what a stash-box fills in, and agrees on"
-        " height (170 cm)"
+        "StashDB was linked before Sift recorded the answer, and agrees on height (170 cm)"
     )
     assert "no record" not in text_of(agreeing).casefold()
 
 
 def test_the_history_line_and_the_feed_name_the_same_values() -> None:
     fields = (say.FilledField("gender", values=_values("Female")),)
-    _who, history = say.box_line("FansDB", None, ["gender"], whom="this person", named=fields)
-    assert text_of(history) == "FansDB filled in this person's gender (Female)"
+    _who, history = say.box_line("FansDB", None, ["gender"], whom=PERSON, named=fields)
+    assert text_of(history) == "FansDB filled in Jane Roe's gender (Female)"
     feed = say._filled_in("FansDB", PERSON, "person", Piece("FansDB"), {"gender": 1}, fields)
     assert text_of(feed) == "FansDB filled in Jane Roe's gender (Female)"
 
@@ -699,6 +710,7 @@ def test_a_take_back_on_a_files_page_says_what_was_taken_back_not_a_box_removed(
             "removed",
             by="You",
             here=say.VANTAGE_FILE,
+            own=FILE,
             object_kind="box",
             object_id="b1",
             object_name="StashDB",
@@ -707,8 +719,8 @@ def test_a_take_back_on_a_files_page_says_what_was_taken_back_not_a_box_removed(
         return text_of(line.pieces)
 
     taken = on_page({"took_back": "hand", "boxes": ["StashDB"]})
-    assert taken == "You undid the answer StashDB gave about this file"
-    assert on_page({}) == "You removed StashDB from this file"
+    assert taken == "You undid the answer StashDB gave about clip.mp4"
+    assert on_page({}) == "You removed StashDB from clip.mp4"
 
 
 def test_a_take_back_in_the_feed_names_the_file_or_counts_many() -> None:
@@ -724,7 +736,8 @@ def test_a_take_back_in_the_feed_names_the_file_or_counts_many() -> None:
         return text_of(line.pieces)
 
     assert in_feed({"took_back": "picture", "boxes": ["StashDB"]}) == (
-        "You undid the answer StashDB gave about clip.mp4, because the answer matched on the picture alone"
+        "You undid the answer StashDB gave about clip.mp4, because the answer matched on the"
+        " picture alone"
     )
     assert in_feed({"took_back": "hand", "boxes": [], "files": 3}) == (
         "You undid the answer a stash-box gave about 3 files"
@@ -752,7 +765,9 @@ def test_a_one_time_step_over_the_library_says_its_counts_on_a_page_and_in_the_f
 ) -> None:
     """These `added` acts are about the library, not a file: said as the template, they would read
     "Sift added 40 files" and hide what the step did."""
-    page = say.event_said("added", by="Sift", here=say.VANTAGE_FILE, payload=payload, count=40)
+    page = say.event_said(
+        "added", by="Sift", here=say.VANTAGE_FILE, own=FILE, payload=payload, count=40
+    )
     feed = say.feed_line("added", by="Sift", payload=payload, count=40)
     assert text_of(page.pieces) == said_line
     assert text_of(feed.pieces) == said_line
@@ -782,7 +797,7 @@ def test_history_says_the_folder_for_each_refusal_on_it(verb: str, line: str) ->
             {"to": "phone", "from": "DESK-ONE"},
             "You sent clip.mp4 to Theater on your phone, from DESK-ONE",
         ),
-        ("wren", {"to": "desk"}, "wren sent clip.mp4 to Theater on their computer"),
+        ("wren", {"to": "desk"}, "wren sent clip.mp4 to Theater on a computer"),
         # A device name that could read as a slot is not quoted, and an unknown kind is not said.
         ("You", {"to": "fridge", "from": "{by}"}, "You sent clip.mp4 to Theater on another device"),
     ],
@@ -808,12 +823,13 @@ def test_a_backup_saved_says_the_folder_it_went_to(payload: dict[str, object], w
     assert text_of(line.pieces) == f"You saved the backup from 14 November 2023 {where}"
 
 
-def test_a_file_put_on_a_song_reads_on_the_songs_own_page_as_this_song() -> None:
+def test_a_file_put_on_a_song_reads_on_the_songs_own_page_by_its_name() -> None:
     def on_song(verb: str) -> str:
         line = say.event_said(
             verb,
             by="You",
             here=say.VANTAGE_ENTITY,
+            own=thing("song", "g1", "Blue"),
             from_object=True,
             object_kind="song",
             object_id="g1",
@@ -822,57 +838,64 @@ def test_a_file_put_on_a_song_reads_on_the_songs_own_page_as_this_song() -> None
         )
         return text_of(line.pieces)
 
-    assert on_song("linked") == "You named this song on clip.mp4"
-    assert on_song("unlinked") == "You removed this song from clip.mp4"
+    assert on_song("linked") == "You named the song Blue on clip.mp4"
+    assert on_song("unlinked") == "You removed the song Blue from clip.mp4"
 
 
 def test_a_pressed_pass_says_who_pressed_it_and_what_came_of_it() -> None:
-    assert text_of(say.asked_and_found_nothing("StashDB", 3, by="wren")) == (
-        "wren had Sift ask StashDB again, and nothing matched in 3 asks"
+    assert text_of(say.asked_and_found_nothing("StashDB", FILE, 3, by="wren")) == (
+        "wren had Sift ask StashDB about clip.mp4 again, and nothing matched in 3 asks"
     )
-    assert text_of(say.asked_and_waiting("StashDB", by="wren")) == (
-        "wren had Sift ask StashDB, and its match is waiting to be checked"
+    assert text_of(say.asked_and_waiting("StashDB", FILE, by="wren")) == (
+        "wren had Sift ask StashDB about clip.mp4, and the match is waiting to be checked"
     )
-    assert text_of(say.looked_for_faces(0, (), small=2, by="wren")) == (
-        "wren had Sift look for faces here, and it found faces too small to recognize"
+    assert text_of(say.looked_for_faces(FILE, 0, (), small=2, by="wren")) == (
+        "wren had Sift look for faces in clip.mp4, and Sift found faces too small to recognize"
     )
-    assert text_of(say.looked_for_faces(2, said("Neve Alder"), by="wren")) == (
-        "wren had Sift look for faces here, and it found Neve Alder"
+    assert text_of(say.looked_for_faces(FILE, 2, said("Neve Alder"), by="wren")) == (
+        "wren had Sift look for faces in clip.mp4, and Sift found Neve Alder"
     )
-    assert text_of(say.made_ready([], by="wren")) == "wren had Sift prepare this file to play"
-    assert text_of(say.music_fingerprinted(empty=True, by="wren")) == (
-        "wren had Sift generate a music fingerprint for this file, and it couldn't read any sound"
+    assert text_of(say.made_ready(FILE, [], by="wren")) == "wren had Sift prepare clip.mp4 to play"
+    assert text_of(say.music_fingerprinted(FILE, empty=True, by="wren")) == (
+        "wren had Sift generate a music fingerprint for clip.mp4, and Sift couldn't read any sound"
     )
-    assert text_of(say.fingerprinted_by("wren", empty=True)) == (
-        "wren had Sift generate fingerprints for this file, and it found nothing to fingerprint"
+    assert text_of(say.fingerprinted_by("wren", FILE, empty=True)) == (
+        "wren had Sift generate fingerprints for clip.mp4, and Sift found nothing to fingerprint"
     )
 
 
 @pytest.mark.parametrize(
     ("status", "title", "said_line"),
     [
-        ("named", " Blue ", "wren had Sift ask AcoustID, and it named the song Blue"),
-        ("named", None, "wren had Sift ask AcoustID, and it named a song"),
+        (
+            "named",
+            " Blue ",
+            "wren had Sift ask AcoustID about clip.mp4, and AcoustID named the song Blue",
+        ),
+        ("named", None, "wren had Sift ask AcoustID about clip.mp4, and AcoustID named a song"),
         # A status this build has no words for says the press and claims no answer.
-        ("unheard", None, "wren had Sift ask AcoustID about this file"),
+        ("unheard", None, "wren had Sift ask AcoustID about clip.mp4"),
     ],
 )
 def test_a_pressed_acoustid_ask_says_what_it_answered(
     status: str, title: str | None, said_line: str
 ) -> None:
-    assert text_of(say.acoustid_answered(status, title, by="wren")) == said_line
+    assert text_of(say.acoustid_answered(FILE, status, title, by="wren")) == said_line
 
 
 def test_a_pressed_watermark_look_says_what_it_found_after_it() -> None:
-    """Sift's own line with its first word moved: "it found", never "it Sift found"."""
-    username = say.watermark_found("username", "harlowquin", None, None, filed=True, by="wren")
-    assert text_of(username) == (
-        "wren had Sift look for a watermark, and it found the username harlowquin in a watermark"
+    """Sift's own line with its first word moved: "Sift found" again, never "it found"."""
+    username = say.watermark_found(
+        FILE, "username", "harlowquin", None, None, filed=True, by="wren"
     )
-    notice = say.watermark_found("notice", "x", SITE, None, filed=True, by="wren")
+    assert text_of(username) == (
+        "wren had Sift look for a watermark on clip.mp4, and Sift found the username"
+        " harlowquin in a watermark"
+    )
+    notice = say.watermark_found(FILE, "notice", "x", SITE, None, filed=True, by="wren")
     assert text_of(notice) == (
-        "wren had Sift look for a watermark, and it found a distributor's watermark, which marks"
-        " Another Studio material"
+        "wren had Sift look for a watermark on clip.mp4, and Sift found a distributor's"
+        " watermark, marking Another Studio material"
     )
     shapes = [
         ("channel", None, None, True),
@@ -885,8 +908,10 @@ def test_a_pressed_watermark_look_says_what_it_found_after_it() -> None:
         ("site", SITE, None, True),
     ]
     for kind, site, handle, filed in shapes:
-        line = text_of(say.watermark_found(kind, "QH", site, handle, filed=filed, by="wren"))
-        assert line.startswith("wren had Sift look for a watermark, and it found "), line
+        line = text_of(say.watermark_found(FILE, kind, "QH", site, handle, filed=filed, by="wren"))
+        assert line.startswith("wren had Sift look for a watermark on clip.mp4, and Sift found "), (
+            line
+        )
 
 
 def test_a_run_whose_note_is_not_a_dry_report_is_said_as_a_run() -> None:
@@ -910,6 +935,6 @@ def test_a_merge_names_what_it_moved_and_skips_a_name_it_cannot_read() -> None:
     from sift.kernel.access.sentences_ledger import brought_over
 
     named = {"usernames": [{"name": "riverbend", "where": "X"}, "junk", {"where": "Y"}]}
-    assert brought_over({"usernames": 2, "named": named}, "person") == (
+    assert brought_over({"usernames": 2, "named": named}, "person", "Jane Roe") == (
         "2 usernames (riverbend on X and 1 more)",
     )

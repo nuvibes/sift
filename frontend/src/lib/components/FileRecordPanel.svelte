@@ -92,6 +92,8 @@
 	}
 
 	const mediaCount = $derived(filledCount('media'));
+	/* What the file is called in words, as its History says it. */
+	const name = $derived(file.filename ?? file.original_filename ?? 'a file with no name');
 
 	/* Media and History are closed off while the record is a form, which lives in About. */
 	const tabs = $derived<TabChoice[]>([
@@ -232,7 +234,7 @@
 								{#if thread.failed}
 									<Problem message="Sift couldn't read this file's history." />
 								{:else if thread.events === null}
-									<Empty scope="block" busy>Reading this file's history</Empty>
+									<Empty scope="block" busy>Reading the history of {name}</Empty>
 								{:else}
 									{#if thread.mayGoFurther}
 										<!-- A word at the thread's cut end. -->
@@ -252,7 +254,8 @@
 										onundo={(event) => {
 											if (event.undo) void thread.undo(event.undo, onreload);
 										}}
-										emptyText="Nothing has been recorded about this file yet."
+										own={{ kind: 'asset', id: shownId }}
+										emptyText="Nothing has been recorded about {name} yet."
 									/>
 								{/if}
 							</Scroller>

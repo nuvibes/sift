@@ -4,7 +4,7 @@
 - THE FEED FOLDS A PRESS: a task's four thousand filings are one line that opens to them, a setting
   moved over a sitting is one change from where it was to where it was left, and the usernames the
   workbench backfilled are one line whoever is credited (`history_feed.presses_recent`).
-- A FILE'S ROUTINE is one "Sift processed this file" line that opens to each step.
+- A FILE'S ROUTINE is one "Sift processed clip.mp4" line that opens to each step.
 - A STASH-BOX'S MATCH says how sure it was, and offers the box's own page for the scene.
 - A SHELF'S OWN HISTORY says every file put in it, from its membership rows where the record did not.
 - A DOWNLOAD'S FILING and a DECISION'S NAMINGS are the download's and the decision's one line.
@@ -271,7 +271,7 @@ def test_a_folded_press_says_the_press() -> None:
         untold=3500,
     )
     assert backfill.what == (
-        "Sift recorded how 3,600 usernames were added, and couldn't tell for 3,500 of them"
+        "Sift recorded how 3,600 usernames were added, and couldn't tell for 3,500"
     )
 
 
@@ -284,7 +284,7 @@ def test_a_folded_press_of_your_own_saves_says_your_device() -> None:
     theirs = say.feed_folded(
         "saved", by="guest1", acts=2, subjects=files, subject_counts={"asset": 2}
     )
-    assert theirs.what == "guest1 saved 2 files to their device"
+    assert theirs.what == "guest1 saved 2 files to a device"
 
 
 def test_a_folded_press_of_face_matches_says_recognized_once() -> None:
@@ -322,18 +322,21 @@ def test_a_file_s_routine_lines_are_one_line_that_opens_to_each() -> None:
     """Thumbnails, Smart Search, no watermark, no stash-box match: one line for the sitting, dated
     at its first step."""
     events = [
-        _line("added", "Sift added this file", 1),
-        _line("ready", "Sift generated thumbnails for this file", 2, routine=True),
-        _line("ready", "Sift indexed this file for Smart Search", 3, routine=True),
-        _line("watermark", "Sift looked for a watermark and found none", 9, routine=True),
+        _line("added", "Sift added clip.mp4", 1),
+        _line("ready", "Sift generated thumbnails for clip.mp4", 2, routine=True),
+        _line("ready", "Sift indexed clip.mp4 for Smart Search", 3, routine=True),
+        _line(
+            "watermark", "Sift looked for a watermark on clip.mp4 and found none", 9, routine=True
+        ),
     ]
-    folded = _one_processed_line(events)
-    assert [one.what for one in folded] == ["Sift added this file", "Sift processed this file"]
+    file = say.thing("asset", "a1", "clip.mp4")
+    folded = _one_processed_line(events, file)
+    assert [one.what for one in folded] == ["Sift added clip.mp4", "Sift processed clip.mp4"]
     line = folded[-1]
     assert (line.at, line.since) == (2, None)
     assert [link.name for link in line.detail[0].links] == [one.what for one in events[1:]]
     # ONE routine line says what it is better than a line that opens to it.
-    assert _one_processed_line(events[:2]) == events[:2]
+    assert _one_processed_line(events[:2], file) == events[:2]
 
 
 def test_a_download_s_filing_is_the_download_s_line() -> None:
@@ -347,7 +350,7 @@ def test_a_download_s_filing_is_the_download_s_line() -> None:
         actor=Doer.SIFT,
         actor_name="Sift",
         kind="downloaded",
-        pieces=say.said("Sift downloaded this file from ", site),
+        pieces=say.said("Sift downloaded clip.mp4 from ", site),
     )
 
     def filing(where: say.Piece, when: int | None, source: str | None) -> Event:
@@ -356,7 +359,7 @@ def test_a_download_s_filing_is_the_download_s_line() -> None:
             actor=Doer.SOMEBODY,
             actor_name=None,
             kind="filed",
-            pieces=say.said("This file was filed under ", where),
+            pieces=say.said("clip.mp4 was filed under ", where),
             source=source,
         )
 
@@ -373,9 +376,15 @@ def test_a_download_s_filing_is_the_download_s_line() -> None:
 def test_a_stash_box_match_says_how_sure_and_where_its_page_is() -> None:
     """The grade stored beside the match, and the box's own page for the scene, only on a box
     whose pages Sift knows."""
-    line = say.recognized("PMVStash", None, ["13 people", "9 tags"], grade="certain")
+    line = say.recognized(
+        "PMVStash",
+        None,
+        ["13 people", "9 tags"],
+        file=say.thing("asset", "a1", "clip.mp4"),
+        grade="certain",
+    )
     assert say.text_of(line) == (
-        "PMVStash recognized this file, a certain match, and wrote 13 people and 9 tags"
+        "PMVStash recognized clip.mp4, a certain match, and wrote 13 people and 9 tags"
     )
     assert scene_page("https://pmvstash.org/graphql", "abc") == "https://pmvstash.org/scenes/abc"
     assert scene_page("https://stash.example.test/graphql", "abc") is None
@@ -393,7 +402,7 @@ async def test_a_shelf_says_every_file_put_in_it_once(
     before = [
         one.what for one in await history_of_collection(temp_db, actors.admin, world.collection)
     ]
-    assert sum(" added to this Collection" in one for one in before) == 1
+    assert sum("solo.mp4 was added to the Collection collection" in one for one in before) == 1
 
     await event(
         temp_db,
@@ -405,7 +414,7 @@ async def test_a_shelf_says_every_file_put_in_it_once(
     after = [
         one.what for one in await history_of_collection(temp_db, actors.admin, world.collection)
     ]
-    assert sum(" to this Collection" in one and "added" in one for one in after) == 1
+    assert sum(" to collection" in one and "added" in one for one in after) == 1
     assert any(one.startswith("You added") for one in after)
 
 
@@ -416,13 +425,13 @@ async def test_a_download_s_filing_is_not_counted_again_on_its_site(
     it; a filing whose row says `download` is the download's and is not counted again, whatever
     the clock says: the row is read, not a time window."""
     filed = [one.what for one in await history_of_site(temp_db, actors.admin, world.site)]
-    assert any("filed under this Site" in one for one in filed)
+    assert any("filed under site" in one for one in filed)
 
     await temp_db.execute(
         "UPDATE asset_usernames SET source = ? WHERE asset_id = ?", (VIA_DOWNLOAD, world.solo)
     )
     once = [one.what for one in await history_of_site(temp_db, actors.admin, world.site)]
-    assert not any("filed under this Site" in one for one in once)
+    assert not any("filed under site" in one for one in once)
     # And the line is gone, not reworded: a filing counted under its download's own words
     # would still be one act said twice.
     assert len(once) == len(filed) - 1
@@ -457,14 +466,16 @@ async def test_a_decision_s_namings_are_its_card_on_the_person_s_page(
 
 
 def test_a_refused_answer_says_both_values_as_the_record_draws_them() -> None:
-    """ "Your breast type, Natural, was kept over StashDB's Fake": the two values the kept row stores
+    """ "Neve Alder's breast type, Natural, was kept over StashDB's Fake": the two values the kept row stores
     as a stash-box's constants, said as the record draws them (`records.value_said`)."""
     from sift.kernel.records import value_said
 
     mine = value_said("person", "breast_type", '"NATURAL"')
     theirs = value_said("person", "breast_type", '"FAKE"')
-    line = say.kept_mine(None, "StashDB", "breast type", mine, theirs)
-    assert say.text_of(line) == "Your breast type, Natural, was kept over StashDB's Fake"
+    line = say.kept_mine(
+        None, say.thing("person", "p1", "Neve Alder"), "StashDB", "breast type", mine, theirs
+    )
+    assert say.text_of(line) == "Neve Alder's breast type, Natural, was kept over StashDB's Fake"
     assert value_said("person", "breast_type", '["a"]') is None
 
 

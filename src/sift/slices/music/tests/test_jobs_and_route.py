@@ -279,14 +279,14 @@ def _press_app(starter: _Pressed) -> TestClient:
             " were asked before, or have no music to send.",
         ),
         (False, 3, 0, "Looking up 3 files on AcoustID."),
-        (False, 0, 3, "No file here needs looking up on AcoustID."),
+        (False, 0, 3, "No file chosen needs looking up on AcoustID."),
         (True, 2, 1, "Asking AcoustID again about 2 files."),
         (
             True,
             0,
             3,
-            "There's nothing to ask again, because AcoustID already knew this file or was never "
-            "asked about it.",
+            "There's nothing to ask again, because AcoustID already knew every file chosen or was "
+            "never asked.",
         ),
     ],
     ids=["some-left-out", "all-queued", "none-wanted", "again", "again-none"],

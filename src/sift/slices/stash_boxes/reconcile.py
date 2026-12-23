@@ -419,7 +419,7 @@ class Reconciler:
     async def _file_name(self, viewer: Viewer, asset_id: str) -> str:
         """A file's own name for a row about it: its first location's filename, as History has."""
         where = await self._access.locations(viewer, asset_id)
-        return where[0].filename if where else "this file"
+        return where[0].filename if where else "a file"
 
 
 class ReconcileReceipts:

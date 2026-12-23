@@ -26,7 +26,7 @@
 		/** What kind of thing this is the history of; decides the address and the words. */
 		subject: 'person' | 'site' | 'tag' | 'collection' | 'photo_set' | 'song';
 		id: string;
-		/** What to call them while the answer is on its way. */
+		/** What the thing is called, for the words around its thread. */
 		name?: string;
 		/** What is waiting on this thing, in a column beside the thread (under it when narrow). */
 		waiting?: Snippet;
@@ -34,59 +34,15 @@
 
 	let { subject, id, name, waiting }: Props = $props();
 
-	/** Every address and every word that differs between the kinds, in one place. */
-	const SUBJECTS: Record<
-		Props['subject'],
-		{
-			read: (id: string) => Promise<HistoryEvent[]>;
-			/** In flight. The name when the screen knows it; a true sentence when it does not. */
-			busy: (who: string | undefined) => string;
-			/** Asked, and the server holds nothing. */
-			nothing: string;
-			/** Not asked successfully. Says what failed, not what to do: the way to retry is the tab. */
-			failed: string;
-		}
-	> = {
-		person: {
-			read: historyOfPerson,
-			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about this person yet.',
-			failed: "That history couldn't be read."
-		},
-		/* A site records no moment itself, so its empty thread is a real one. */
-		site: {
-			read: historyOfSite,
-			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about this Site yet.',
-			failed: "That history couldn't be read."
-		},
-		tag: {
-			read: historyOfTag,
-			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about this tag yet.',
-			failed: "That history couldn't be read."
-		},
-		collection: {
-			read: historyOfCollection,
-			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about this Collection yet.',
-			failed: "That history couldn't be read."
-		},
-		photo_set: {
-			read: historyOfPhotoSet,
-			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about this Photo Set yet.',
-			failed: "That history couldn't be read."
-		},
-		song: {
-			read: historyOfSong,
-			busy: (who) => (who ? `Reading what happened to ${who}` : 'Reading what happened'),
-			nothing: 'Nothing has been recorded about this song yet.',
-			failed: "That history couldn't be read."
-		}
+	/** How each kind's thread is read. */
+	const READS: Record<Props['subject'], (id: string) => Promise<HistoryEvent[]>> = {
+		person: historyOfPerson,
+		site: historyOfSite,
+		tag: historyOfTag,
+		collection: historyOfCollection,
+		photo_set: historyOfPhotoSet,
+		song: historyOfSong
 	};
-
-	const words = $derived(SUBJECTS[subject]);
 
 	/* The pages whose presses page their files: what was added to or taken from them. */
 	const pressFiles = $derived.by(() => {
@@ -116,7 +72,7 @@
 			failed = false;
 		}
 		try {
-			const what = await words.read(id);
+			const what = await READS[subject](id);
 			if (whose(subject, id) === wanted) {
 				events = what;
 				failed = false;
@@ -162,15 +118,16 @@
 <div class="entity-history">
 	<div class="thread">
 		{#if failed}
-			<Problem message={words.failed} />
+			<Problem message="That history couldn't be read." />
 		{:else if events === null}
-			<Empty scope="block" busy>{words.busy(name)}</Empty>
+			<Empty scope="block" busy>Reading what happened{name ? ` to ${name}` : ''}</Empty>
 		{:else}
 			<HistoryList
 				{events}
 				{undoing}
 				onundo={(event) => void undoEvent(event)}
-				emptyText={words.nothing}
+				own={{ kind: subject, id }}
+				emptyText={name ? `Nothing has been recorded about ${name} yet.` : undefined}
 				{pressFiles}
 			/>
 		{/if}

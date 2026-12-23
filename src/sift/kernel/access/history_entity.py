@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import (
     DEFAULT_LIMIT,
-    MADE_BY_BOX,
     MAX_LIMIT,
     Actor,
     Event,
@@ -24,13 +23,13 @@ from sift.kernel.access.history import (
     files_of_filing,
     kept_events,
     ledger_events,
-    maker_of,
     one_line_per_kept,
     ordered,
     runs_not_drawn,
     share_makers,
     stash_box_tables_in,
 )
+from sift.kernel.access.history_actors import made_by
 from sift.kernel.access.history_boxes import BOX_OF_A_ROW, thing_linked
 from sift.kernel.access.history_events import NOTHING_HIDDEN, press_files_on, verdict_of
 from sift.kernel.access.history_folds import (
@@ -45,6 +44,7 @@ from sift.kernel.access.history_folds import (
     drawn_bound,
     drawn_receipts,
 )
+from sift.kernel.access.history_hands import linked_by_hand
 from sift.kernel.access.history_ledger import granted_to
 from sift.kernel.access.history_receipts import files_counted, the_one_files
 from sift.kernel.access.history_unshown import unshown_said
@@ -61,8 +61,7 @@ from sift.kernel.access.sentences import (
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.access.worded import decided_said, lines_under
-from sift.kernel.db import Database, Row
-from sift.kernel.records import Subject
+from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.wire import HistoryFilesPage, HistoryLink
@@ -111,8 +110,8 @@ SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-#: Who did it, the name beside it, and the sentence: what `Event` takes.
-_Said = Callable[[str | None, Piece, int, str | None], "tuple[Actor, str | None, Line]"]
+#: The sentence of one counted group: who, the page's thing, the source, the files and how many.
+_Said = Callable[[str | None, Piece, str | None, Piece, int], Line]
 
 #: `created_by_act` is the act whose copy a Sift-made tag came from (`sentences.FROM_ACT`).
 _TAG = (
@@ -269,35 +268,23 @@ SELECT gr.name, gg.effect, gg.created_at, gg.group_id, 1, gg.made
 """
 
 
-def _tagged_sentence(
-    source: str | None, counted: Piece, count: int, box: str | None = None
-) -> tuple[Actor, str | None, Line]:
-    """Who put this tag on a run of files; an unknown source word is still Sift."""
-    actor, name = actor_of_source(source, box)
-    return actor, name, say.put_on(by_of(actor, name), source, counted, count)
-
-
-def _filed_sentence(
-    source: str | None, counted: Piece, count: int, box: str | None = None
-) -> tuple[Actor, str | None, Line]:
-    """Who filed a run of files under this site."""
-    actor, name = actor_of_source(source, box)
-    return actor, name, say.filed_under(by_of(actor, name), source, counted, count)
-
-
 async def _counted_events(
     database: Database,
+    viewer: Viewer,
     rows: Sequence[Counted],
     kind: str,
     said_as: _Said,
     *,
-    subject: str,
+    own: Piece,
     parameter: str,
+    here: set[str],
 ) -> list[Event]:
     """One event per group of a count by source and day: its one file by name, or a number linking
     to exactly the files it counted (`files_of_filing`)."""
     events: list[Event] = []
+    subject = own.id or ""
     called = await the_one_files(database, rows)
+    by_hand = await linked_by_hand(database, viewer, own, rows, recorded=_receipts_in(here))
     for row in rows:
         source = None if row["source"] is None else str(row["source"])
         count = int(row["files"])
@@ -309,7 +296,8 @@ async def _counted_events(
                 "files", subject, files(count), href=files_of_filing(parameter, subject, row)
             ),
         )
-        actor, actor_name, line = said_as(source, counted, count, box)
+        actor, actor_name = by_hand.of(row) or actor_of_source(source, box)
+        line = said_as(by_of(actor, actor_name), own, source, counted, count)
         events.append(
             Event(
                 at=None if row["at"] is None else int(row["at"]),
@@ -323,10 +311,9 @@ async def _counted_events(
     return events
 
 
-async def _grant_events(
-    database: Database, viewer: Viewer, object_type: str, object_id: str
-) -> list[Event]:
-    """Who this was shared with or kept from. Admin only: the caller decides."""
+async def _grant_events(database: Database, viewer: Viewer, own: Piece) -> list[Event]:
+    """Who a thing was shared with or kept from. Admin only: the caller decides."""
+    object_type, object_id = own.kind or "", own.id or ""
     granted = list(await database.fetch_all(_GRANTS, {"type": object_type, "thing": object_id}))
     makers = await share_makers(database, viewer, object_type, object_id, granted)
     return [
@@ -338,8 +325,8 @@ async def _grant_events(
             pieces=say.shared_with(
                 by_of(maker, maker_name),
                 granted_to(row),
+                say.with_its_kind(object_type, own),
                 share=str(row["effect"]) == "share",
-                here=say.THIS[object_type],
                 group=bool(row["to_group"]),
             ),
         )
@@ -347,22 +334,8 @@ async def _grant_events(
     ]
 
 
-async def _who_made(
-    database: Database, viewer: Viewer, row: Row, *, here: set[str]
-) -> tuple[Actor, str | None]:
-    """The maker of one row, with the box's name looked up only when the row names a box."""
-    box = row["created_by_box_id"]
-    name = None
-    if box is not None and "stash_boxes" in here:
-        found = await database.fetch_one(MADE_BY_BOX, (str(box),))
-        name = None if found is None else str(found["name"])
-    return maker_of(row, viewer, name)
-
-
 def _made_event(
-    kind: str,
-    subject_id: str,
-    name: str,
+    own: Piece,
     at: int | None,
     actor: Actor,
     how: say.Part = "",
@@ -372,7 +345,7 @@ def _made_event(
     via: str | None = None,
     act: str | None = None,
 ) -> Event:
-    """The arrival, with the thing itself linked."""
+    """The arrival of the page's own thing."""
     made = say.entity_created if created else say.entity_added
     return Event(
         at=at,
@@ -381,7 +354,7 @@ def _made_event(
         kind="added",
         pieces=made(
             by_of(actor, actor_name),
-            say.with_its_kind(kind, say.thing(kind, subject_id, name)),
+            say.with_its_kind(own.kind, own),
             how,
         ),
         via=via,
@@ -392,8 +365,7 @@ def _made_event(
 async def _ledger_events(
     database: Database,
     viewer: Viewer,
-    kind: str,
-    entity_id: str,
+    own: Piece,
     kept: int,
     linked: Sequence[Event] = (),
     *,
@@ -401,16 +373,18 @@ async def _ledger_events(
 ) -> list[Event]:
     """What the ledger recorded about one of these things (`history.ledger_events`), with the link
     table's box lines beside it."""
+    kind = own.kind or ""
     ledger = await ledger_events(
         database,
         viewer,
         here=VANTAGE_ENTITY,
         kind=kind,
-        subject_id=entity_id,
+        subject_id=own.id or "",
         grants_as=kind,
         limit=kept,
         box_said=bool(linked),
         name_now=name_now,
+        own=own,
     )
     return [*runs_not_drawn(linked, ledger), *ledger]
 
@@ -418,8 +392,7 @@ async def _ledger_events(
 async def _decided_events(
     database: Database,
     viewer: Viewer,
-    kind: str,
-    entity_id: str,
+    own: Piece,
     here: set[str],
     final_queues: Sequence[str],
     bench: Workbench | None = None,
@@ -431,7 +404,7 @@ async def _decided_events(
     decided = list(
         await database.fetch_all(
             _DECIDED,
-            {**verdict_of(viewer), "kind": kind, "subject": entity_id, "ledger": LEDGER_QUEUE},
+            {**verdict_of(viewer), "kind": own.kind, "subject": own.id, "ledger": LEDGER_QUEUE},
         )
     )
     # Read before the actors resolve, so one lookup names everybody.
@@ -441,9 +414,7 @@ async def _decided_events(
             database, [str(row["user_id"]) for row in decided if row["user_id"] is not None]
         ),
     )
-    said = await decided_said(
-        database, bench, viewer, decided, here=(kind, entity_id, say.THIS[kind])
-    )
+    said = await decided_said(database, bench, viewer, decided, own=own)
     return _decision_events(
         decided,
         who,
@@ -455,11 +426,16 @@ async def _decided_events(
 
 
 async def _ordered(
-    database: Database, viewer: Viewer, events: list[Event], kept: int, access: Repository | None
+    database: Database,
+    viewer: Viewer,
+    events: list[Event],
+    kept: int,
+    access: Repository | None,
+    own: Piece,
 ) -> list[Event]:
     """The newest `kept` in the one order (`history.ordered`)."""
     events = ordered(one_line_per_kept(events))[-kept:]
-    return await unshown_said(database, access, viewer, events)
+    return await unshown_said(database, access, viewer, events, own=own)
 
 
 def _bounded(limit: int) -> int:
@@ -488,13 +464,12 @@ async def history_of_tag(
     if tag is None:
         return []
 
-    actor, actor_name = await _who_made(database, viewer, tag, here=here)
+    own = say.thing("tag", tag_id, str(tag["name"]))
+    actor, actor_name = await made_by(database, viewer, tag, boxes="stash_boxes" in here)
     made_a_copy = actor is Actor.SIFT and tag["created_by_via"] == "produced"
     events = [
         _made_event(
-            "tag",
-            tag_id,
-            str(tag["name"]),
+            own,
             int(tag["created_at"]),
             actor,
             say.from_maker(tag["created_by_via"], tag["created_by_act"])
@@ -506,10 +481,11 @@ async def history_of_tag(
         )
     ]
     # The receipts first, so a tagging a card says leaves the count.
-    decided = await _decided_events(database, viewer, "tag", tag_id, here, final_queues, bench)
+    decided = await _decided_events(database, viewer, own, here, final_queues, bench)
     events.extend(
         await _counted_events(
             database,
+            viewer,
             counted_apart_from_receipts(
                 await database.fetch_all(
                     _tag_files(here),
@@ -523,23 +499,24 @@ async def history_of_tag(
                 drawn_receipts(decided),
             ),
             "tagged",
-            _tagged_sentence,
-            subject=tag_id,
+            say.put_on,
+            own=own,
             parameter="tagged",
+            here=here,
         )
     )
     linked = (
-        await thing_linked(database, Subject.TAG, tag_id, viewer)
+        await thing_linked(database, own, viewer)
         if {"tag_stash_box_links", "stash_boxes"} <= here
         else []
     )
     if {"stash_box_kept", "stash_boxes"} <= here:
-        events.extend(await kept_events(database, "tag", tag_id))
+        events.extend(await kept_events(database, own))
     if viewer.is_admin:
-        events.extend(await _grant_events(database, viewer, "tag", tag_id))
+        events.extend(await _grant_events(database, viewer, own))
     events.extend(decided)
-    events.extend(await _ledger_events(database, viewer, "tag", tag_id, kept, linked))
-    return await _ordered(database, viewer, events, kept, None)
+    events.extend(await _ledger_events(database, viewer, own, kept, linked))
+    return await _ordered(database, viewer, events, kept, None, own)
 
 
 def _receipts_in(here: set[str]) -> bool:
@@ -577,25 +554,25 @@ async def history_of_site(
     if site is None:
         return []
 
+    own = say.thing("site", site_id, str(site["name"]))
     events: list[Event] = []
     if site["created_at"] is not None or site["created_by_kind"] is not None:
-        actor, actor_name = await _who_made(database, viewer, site, here=here)
+        actor, actor_name = await made_by(database, viewer, site, boxes="stash_boxes" in here)
         events.append(
             _made_event(
-                "site",
-                site_id,
-                str(site["name"]),
+                own,
                 None if site["created_at"] is None else int(site["created_at"]),
                 actor,
                 say.from_pass(site["created_by_via"]) if actor is Actor.SIFT else "",
                 actor_name,
             )
         )
-    events.extend(await site_username_lines(database, viewer, site_id, here))
-    decided = await _decided_events(database, viewer, "site", site_id, here, final_queues, bench)
+    events.extend(await site_username_lines(database, viewer, own, here))
+    decided = await _decided_events(database, viewer, own, here, final_queues, bench)
     events.extend(
         await _counted_events(
             database,
+            viewer,
             counted_apart_from_receipts(
                 await database.fetch_all(
                     _site_files(here),
@@ -609,27 +586,26 @@ async def history_of_site(
                 drawn_receipts(decided),
             ),
             "filed",
-            _filed_sentence,
-            subject=site_id,
+            say.filed_under,
+            own=own,
             parameter="filed",
+            here=here,
         )
     )
     linked = (
-        await thing_linked(database, Subject.SITE, site_id, viewer)
+        await thing_linked(database, own, viewer)
         if {"site_stash_box_links", "stash_boxes"} <= here
         else []
     )
     if {"stash_box_kept", "stash_boxes"} <= here:
-        events.extend(await kept_events(database, "site", site_id))
+        events.extend(await kept_events(database, own))
     if viewer.is_admin:
-        events.extend(await _grant_events(database, viewer, "site", site_id))
+        events.extend(await _grant_events(database, viewer, own))
     events.extend(decided)
     events.extend(
-        await _ledger_events(
-            database, viewer, "site", site_id, kept, linked, name_now=str(site["name"])
-        )
+        await _ledger_events(database, viewer, own, kept, linked, name_now=str(site["name"]))
     )
-    return await _ordered(database, viewer, events, kept, None)
+    return await _ordered(database, viewer, events, kept, None, own)
 
 
 async def press_files_page(

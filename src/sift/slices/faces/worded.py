@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from sift.kernel.access.sentences import counted_faces
 from sift.kernel.workbench import DOER, Named, Piece, Recorded, Worded
 
 #: "Sift named <name> here, 75% sure": one match on one file.
@@ -19,18 +20,61 @@ _MATCHED_RANGE = re.compile(
 )
 #: "Sift matched 344 more faces to <name>": a re-match's run, before it said how sure.
 _MATCHED_MORE = re.compile(r"Sift matched [\d,]+ more faces? to .+")
-#: "You confirmed 207 matches as <name>", or "You agreed with 207 matches for <name>" in an older
-#: version's words: a person confirming a run of Sift's matches.
-_AGREED = re.compile(
-    r"You (?:confirmed [\d,]+ match(?:es)? as|agreed with [\d,]+ match(?:es)? for) .+"
-)
-#: A No about one face in an older version's words ("1 face are not ..."); only that shape.
+#: A No about one face in an older version's words, whose line under it said "They were".
 _REFUSED_ONE = re.compile(r"You said 1 face are not .+")
-#: Every No about faces, worded from the payload so the person is the reader's to say.
-_REFUSED = re.compile(r"You said [\d,]+ faces? (?:is|are) not .+")
-#: An agreement about one face whose older detail said "those appearance "; only that phrase.
-_AGREED_ONE = re.compile(r"You agreed with 1 (?:face|match) for .+")
-_THOSE_APPEARANCE = "leaves those appearance "
+#: Every other face decision, by the title its writer gave it: `{n}` is what the title counted and
+#: `PERSON` the person, said by name with a way to the page. An older version's shape stands beside
+#: today's; `{held}` is the faces the payload holds. "You agreed with 207 matches for" and "1 face are not" are older words.
+_PERSON = object()
+_BY_TITLE: tuple[tuple[re.Pattern[str], tuple[object, ...]], ...] = tuple(
+    (re.compile(shape), said)
+    for shape, said in (
+        (
+            r"You (?:confirmed|agreed with) (?P<n>[\d,]+) match(?:es)? (?:as|for) .+",
+            (" confirmed {held} as ", _PERSON),
+        ),
+        (
+            r"You (?:confirmed|agreed with) (?P<n>[\d,]+) faces? (?:as|for) .+",
+            (" confirmed {faces} as ", _PERSON),
+        ),
+        (r"You named (?P<n>[\d,]+) faces? as .+", (" named {faces} as ", _PERSON)),
+        (
+            r"You said (?P<n>[\d,]+) faces? (?:is|are) not .+",
+            (" said {held} {held_are} not ", _PERSON),
+        ),
+        (
+            r"You said (?P<n>[\d,]+) groups? (?:is|are) not .+",
+            (" said {groups} {are} not ", _PERSON),
+        ),
+        (r"You said (?P<n>[\d,]+) groups? (?:is|are) .+", (" said {groups} {are} ", _PERSON)),
+        (
+            r"Sift stopped asking whether (?P<n>[\d,]+) faces? (?:is|are) .+",
+            (" stopped asking whether {faces} {are} ", _PERSON),
+        ),
+        (
+            r"Sift stopped asking (?P<n>[\d,]+) questions? about .+, because Undo removed .+",
+            (
+                " stopped asking {questions} about ",
+                _PERSON,
+                ", because Undo removed the last reference picture of ",
+                _PERSON,
+            ),
+        ),
+        (
+            r"Sift named (?P<n>[\d,]+) faces? as .+ from (?:the )?groups that looked like .+",
+            (" named {faces} as ", _PERSON, " from groups that looked like ", _PERSON),
+        ),
+        (
+            r"Sift added (?P<n>[\d,]+) faces? (?:it recognized as .+ to their reference pictures"
+            r"|to the reference pictures of .+)",
+            (" added {faces} to the reference pictures of ", _PERSON),
+        ),
+        (
+            r"Sift recognized (?P<n>[\d,]+) more faces? as .+?(?P<sure>, [^,]*% sure)?",
+            (" recognized {more} as ", _PERSON, "{sure}"),
+        ),
+    )
+)
 #: "A group of 90 faces set aside", "discarded", "put back" or "restored", and "A group set aside".
 _GROUP = re.compile(
     r"A group(?: of (?P<faces>[\d,]+) faces?)? (?P<act>set aside|discarded|put back|restored)"
@@ -63,7 +107,6 @@ def identified_said(recorded: Recorded) -> Worded | None:
         return None
     person = Named(kind="person", id=person_id, recorded=recorded.object_name)
     title = recorded.title.strip()
-    faces = "1 face" if len(tracks) == 1 else f"{len(tracks):,} faces"
     more = "1 more face" if len(tracks) == 1 else f"{len(tracks):,} more faces"
     one = _MATCHED_ONE.fullmatch(title)
     if one is not None:
@@ -86,35 +129,30 @@ def identified_said(recorded: Recorded) -> Worded | None:
         )
     if _MATCHED_MORE.fullmatch(title) is not None:
         return Worded(said=(DOER, " recognized ", person, f" in {more}"))
-    if (
-        _AGREED_ONE.fullmatch(title) is not None
-        and len(tracks) == 1
-        and _THOSE_APPEARANCE in recorded.detail
-    ):
-        # Read back rather than migrated: only the two words disagreed.
-        return Worded(
-            said=(DOER, " confirmed 1 face as ", person),
-            more=(recorded.detail.replace(_THOSE_APPEARANCE, "leaves that appearance "),),
-        )
-    if _AGREED.fullmatch(title) is not None:
-        return Worded(said=(DOER, f" confirmed {faces} as ", person))
-    if _REFUSED_ONE.fullmatch(title) is not None and len(tracks) == 1:
-        # The line under it too, each face's state from the payload.
-        states = held.get("attribution")
-        state = states.get(tracks[0]) if isinstance(states, dict) else None
-        was = "waiting under Needs your input" if state == "suggested" else "Recognized by Sift"
-        return Worded(
-            said=(DOER, " said 1 face is not ", person),
-            more=(
-                f"It was {was}. Undo puts the name on it again, as it was, and lets Sift "
-                "suggest it for that face again. No file is touched and nothing is deleted.",
-            ),
-        )
-    if _REFUSED.fullmatch(title) is not None:
-        # The count is the payload's faces; the writer's line under it is right.
-        said = "1 face is" if len(tracks) == 1 else f"{len(tracks):,} faces are"
-        return Worded(
-            said=(DOER, f" said {said} not ", person),
-            more=(recorded.detail,) if recorded.detail else (),
-        )
+    for shape, pieces in _BY_TITLE:
+        found = shape.fullmatch(title)
+        if found is None:
+            continue
+        count = int(found["n"].replace(",", ""))
+        words = {
+            "faces": counted_faces(count),
+            "groups": "1 group" if count == 1 else f"{count:,} groups",
+            "questions": "1 question" if count == 1 else f"{count:,} questions",
+            "more": f"{count:,} more {'face' if count == 1 else 'faces'}",
+            "are": "is" if count == 1 else "are",
+            "held": counted_faces(len(tracks)),
+            "held_are": "is" if len(tracks) == 1 else "are",
+            "sure": found.groupdict().get("sure") or "",
+        }
+        said = (person if one is _PERSON else str(one).format(**words) for one in pieces)
+        under = recorded.detail
+        if _REFUSED_ONE.fullmatch(title) is not None and len(tracks) == 1:
+            states = held.get("attribution")
+            asked = isinstance(states, dict) and states.get(tracks[0]) == "suggested"
+            was = "waiting under Needs your input" if asked else "Recognized by Sift"
+            under = (
+                f"The face was {was}. Undo puts the name back and lets Sift suggest the name"
+                " again. No file is touched and nothing is deleted."
+            )
+        return Worded(said=(DOER, *said), more=(under,) if under else ())
     return None

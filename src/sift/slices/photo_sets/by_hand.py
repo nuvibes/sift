@@ -495,7 +495,7 @@ def _kept_said(kept: Sequence[str], names: Mapping[str, str]) -> Line:
     a long list folded, and by their count where this viewer may be told no name."""
     if not kept:
         return ()
-    ending = "it" if len(kept) == 1 else "them"
+    ending = "the Photo Set" if len(kept) == 1 else "the Photo Sets"
     named: list[Kinded] = [
         ("photo_set", thing("photo_set", one, names[one])) for one in kept if one in names
     ]

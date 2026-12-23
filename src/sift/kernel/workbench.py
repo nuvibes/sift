@@ -218,6 +218,8 @@ class Named:
     name_then: bool = False
     #: Said with its kind before a name, where a name alone can mislead.
     kind_said: bool = False
+    #: A username said with its Site: the Site it is on now, linked, or this recorded name.
+    on_site: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

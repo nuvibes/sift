@@ -135,14 +135,14 @@ def test_a_sites_setting_given_and_removed_over_a_sitting_says_it_was_left_where
         "TikTok's name template",
         {"key": naming, "before": None, "after": "{name}", "before_said": "Sift's name"},
         {"key": naming, "before": "{name}", "after": None, "after_said": "Sift's name"},
-    ) == ("You changed TikTok's name template 2 times and left it at Sift's name")
+    ) == ("You changed TikTok's name template 2 times, ending at Sift's name")
     folder = "site_options.tiktok.dest_folder_id"
     unset = "the default downloads folder"
     assert folded(
         "TikTok's download folder",
         {"key": folder, "before": None, "after": None, "before_said": unset},
         {"key": folder, "before": None, "after": None, "after_said": unset},
-    ) == (f"You changed TikTok's download folder 2 times and left it at {unset}")
+    ) == (f"You changed TikTok's download folder 2 times, ending at {unset}")
     # One that did move still says where it started and where it was left.
     assert folded(
         "TikTok's download folder",

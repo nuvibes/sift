@@ -47,8 +47,8 @@ def test_a_set_made_by_hand_says_so_and_names_itself(client: TestClient) -> None
     assert answer.status_code == 200
     events = answer.json()
     assert [event["kind"] for event in events] == ["added"]
-    assert events[0]["what"] == "The Photo Set Pool shoot was created"
-    assert events[0]["actor"] == "somebody"
+    assert events[0]["what"] == "You created the Photo Set Pool shoot"
+    assert events[0]["actor"] == "you"
     assert [
         (one["kind"], one["id"], one["text"]) for one in events[0]["pieces"] if one["kind"]
     ] == [("photo_set", shoot, "Pool shoot")]
@@ -76,10 +76,10 @@ def test_a_limit_outside_the_bound_is_refused_rather_than_clamped(
 
 
 def test_a_set_says_who_made_it_and_which_pass_did(client: TestClient) -> None:
-    """The line the header draws: the word, the pass, and never a name for another user.
+    """The line the header draws: the word and the pass, and "another user" where the maker's row is gone.
 
     A set made through the route is `origin = 'manual'`, which the insert reads as somebody typing
-    a name, so the user who made it is told "you" and no other user is ever named. The
+    a name, so the user who made it is told "you". The
     folder case is written onto the row rather than derived here, because what is being proved is
     that the read carries the pass across, not that the derivation picks one.
     """
@@ -96,6 +96,7 @@ def test_a_set_says_who_made_it_and_which_pass_did(client: TestClient) -> None:
         "box_id": None,
         "box_name": None,
         "box_slug": None,
+        "user_name": None,
     }
 
     write(
@@ -111,8 +112,7 @@ def test_a_set_says_who_made_it_and_which_pass_did(client: TestClient) -> None:
     made = client.get(f"/api/photo-sets/{shoot}/made-by").json()
     assert (made["kind"], made["via"]) == ("sift", "folder")
 
-    # Somebody else's, and the other user is not named: the withholding the sharing screens
-    # already make, and the one answer on this route that is about the viewer at all.
+    # Another user's, since removed, so there is no Username to say.
     write(
         db_path(client),
         [
@@ -131,6 +131,7 @@ def test_a_set_says_who_made_it_and_which_pass_did(client: TestClient) -> None:
         "box_id": None,
         "box_name": None,
         "box_slug": None,
+        "user_name": None,
     }
     assert mine not in answer.text
 

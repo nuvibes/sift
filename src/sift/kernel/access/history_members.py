@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import DEFAULT_LIMIT, Actor, Detail, Event, Link, by_of
+from sift.kernel.access.history_actors import _names_of, _Who
 from sift.kernel.access.history_entity import (
     _bounded,
     _decided_events,
@@ -20,7 +21,7 @@ from sift.kernel.access.history_entity import (
 )
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.repository import Repository
-from sift.kernel.access.sentences import SIFT, Line, files
+from sift.kernel.access.sentences import SIFT, Line, Piece, files
 from sift.kernel.access.sentences_things import heading
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
@@ -52,7 +53,11 @@ _SONG = (
 # check would walk every receipt of the thing once per file in it.
 _SHELF_ADDITIONS = splice(
     """
-SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) AS name,
+SELECT link.asset_id AS id,
+       COALESCE(NULLIF(a.title, ''), NULLIF(a.original_filename, ''),
+                (SELECT l.filename FROM asset_locations l
+                  WHERE l.asset_id = a.id AND l.status = 'present' ORDER BY l.first_seen_at, l.id LIMIT 1)
+               ) AS name,
        link.added_at AS at
   FROM collection_items link
   JOIN assets a ON a.id = link.asset_id
@@ -68,7 +73,11 @@ SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) A
 )
 _SET_ADDITIONS = splice(
     """
-SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) AS name,
+SELECT link.asset_id AS id,
+       COALESCE(NULLIF(a.title, ''), NULLIF(a.original_filename, ''),
+                (SELECT l.filename FROM asset_locations l
+                  WHERE l.asset_id = a.id AND l.status = 'present' ORDER BY l.first_seen_at, l.id LIMIT 1)
+               ) AS name,
        link.added_at AS at
   FROM photo_set_items link
   JOIN assets a ON a.id = link.asset_id
@@ -87,7 +96,11 @@ SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) A
 # Only files the viewer may see.
 _SONG_ADDITIONS = splice(
     """
-SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) AS name,
+SELECT link.asset_id AS id,
+       COALESCE(NULLIF(a.title, ''), NULLIF(a.original_filename, ''),
+                (SELECT l.filename FROM asset_locations l
+                  WHERE l.asset_id = a.id AND l.status = 'present' ORDER BY l.first_seen_at, l.id LIMIT 1)
+               ) AS name,
        link.added_at AS at, link.source AS source,
        CASE WHEN EXISTS (SELECT 1 FROM viewer_assets so
                           WHERE so.asset_id = link.from_asset_id AND so.user_id = :viewer
@@ -146,7 +159,7 @@ _FILLED_BY_THE_TASK = 60
 
 
 def _addition_events(
-    kind: str,
+    own: Piece,
     rows: Sequence[Row],
     *,
     actor: Actor = Actor.SOMEBODY,
@@ -183,9 +196,7 @@ def _addition_events(
                 actor=who,
                 actor_name=SIFT if who is Actor.SIFT else None,
                 kind="added",
-                pieces=say.members_added(
-                    by_of(who, None), kind, what, count, how if theirs else ""
-                ),
+                pieces=say.members_added(by_of(who, None), own, what, count, how if theirs else ""),
                 detail=(
                     (
                         Detail(
@@ -217,36 +228,34 @@ async def history_of_collection(
         return []
 
     # The shelf's maker is named only to an admin.
+    own = say.thing("collection", collection_id, str(shelf["name"]))
     owner = None if shelf["owner_id"] is None else str(shelf["owner_id"])
-    mine = owner is not None and owner == viewer.id
+    actor, actor_name = await _user_of(database, viewer, owner)
     events = [
-        _made_event(
-            "collection",
-            collection_id,
-            str(shelf["name"]),
-            int(shelf["created_at"]),
-            Actor.YOU if mine else Actor.SOMEBODY,
-            created=True,
-        )
+        _made_event(own, int(shelf["created_at"]), actor, actor_name=actor_name, created=True)
     ]
     if "workbench_decisions" in here:
         events.extend(
             _addition_events(
-                "collection",
+                own,
                 await database.fetch_all(
                     _SHELF_ADDITIONS, {**seen_by(viewer), "subject": collection_id}
                 ),
             )
         )
     if viewer.is_admin:
-        events.extend(await _grant_events(database, viewer, "collection", collection_id))
-    events.extend(
-        await _decided_events(
-            database, viewer, "collection", collection_id, here, final_queues, bench
-        )
-    )
-    events.extend(await _ledger_events(database, viewer, "collection", collection_id, kept))
-    return await _ordered(database, viewer, events, kept, None)
+        events.extend(await _grant_events(database, viewer, own))
+    events.extend(await _decided_events(database, viewer, own, here, final_queues, bench))
+    events.extend(await _ledger_events(database, viewer, own, kept))
+    return await _ordered(database, viewer, events, kept, None, own)
+
+
+async def _user_of(
+    database: Database, viewer: Viewer, user_id: str | None
+) -> tuple[Actor, str | None]:
+    """The User who made one of these, with the Username read for an admin alone."""
+    names = await _names_of(database, [user_id] if user_id and user_id != viewer.id else [])
+    return _Who(viewer=viewer, names=names).of(user_id)
 
 
 async def history_of_photo_set(
@@ -266,28 +275,21 @@ async def history_of_photo_set(
     if found is None:
         return []
 
+    own = say.thing("photo_set", photo_set_id, str(found["name"]))
     actor, worded = _ORIGINS.get(str(found["origin"]), (Actor.SOMEBODY, ""))
-    if found["origin"] != "manual" and found["created_by_kind"] == "user":
-        # Created from a folder by a person's press: theirs, not a task's.
-        actor = Actor.YOU if found["created_by_user_id"] == viewer.id else Actor.SOMEBODY
+    actor_name: str | None = None
+    if found["created_by_kind"] == "user":
+        # Created by a person's press, from a folder or by hand: a User's, not a task's.
+        maker = found["created_by_user_id"]
+        actor, actor_name = await _user_of(database, viewer, None if maker is None else str(maker))
     how: say.Part = worded
     if found["origin"] == "folder" and access is not None:
         how = await _from_the_folder(access, viewer, found) or worded
-    events = [
-        _made_event(
-            "photo_set",
-            photo_set_id,
-            str(found["name"]),
-            int(found["created_at"]),
-            actor,
-            how,
-            created=True,
-        )
-    ]
+    events = [_made_event(own, int(found["created_at"]), actor, how, actor_name, created=True)]
     if "workbench_decisions" in here:
         events.extend(
             _addition_events(
-                "photo_set",
+                own,
                 await database.fetch_all(
                     _SET_ADDITIONS, {**seen_by(viewer), "subject": photo_set_id}
                 ),
@@ -301,17 +303,13 @@ async def history_of_photo_set(
             )
         )
     if viewer.is_admin:
-        events.extend(await _grant_events(database, viewer, "photo_set", photo_set_id))
-    events.extend(
-        await _decided_events(
-            database, viewer, "photo_set", photo_set_id, here, final_queues, bench
-        )
-    )
-    events.extend(await _ledger_events(database, viewer, "photo_set", photo_set_id, kept))
-    return await _ordered(database, viewer, events, kept, access)
+        events.extend(await _grant_events(database, viewer, own))
+    events.extend(await _decided_events(database, viewer, own, here, final_queues, bench))
+    events.extend(await _ledger_events(database, viewer, own, kept))
+    return await _ordered(database, viewer, events, kept, access, own)
 
 
-def _song_events(rows: Sequence[Row]) -> list[Event]:
+def _song_events(own: Piece, rows: Sequence[Row]) -> list[Event]:
     """One line per day, source and source file of the files a song was named on."""
     groups: dict[tuple[str | None, str | None, int | None], list[Row]] = {}
     for row in rows:
@@ -346,7 +344,9 @@ def _song_events(rows: Sequence[Row]) -> list[Event]:
                 actor=Actor.SIFT if sift else Actor.SOMEBODY,
                 actor_name=SIFT if sift else None,
                 kind="added",
-                pieces=say.song_named_here(SIFT if sift else None, what, count, source, came_from),
+                pieces=say.song_named_here(
+                    SIFT if sift else None, own, what, count, source, came_from
+                ),
                 detail=(
                     (
                         Detail(
@@ -361,14 +361,16 @@ def _song_events(rows: Sequence[Row]) -> list[Event]:
     return events
 
 
-#: Who made a song, as its own row says.
-def _song_maker(viewer: Viewer, row: Row) -> tuple[Actor, str]:
-    kind = row["created_by_kind"]
+async def _song_maker(
+    database: Database, viewer: Viewer, row: Row
+) -> tuple[Actor, str | None, str]:
+    """Who made a song, as its own row says: the actor, the name and the task's phrase."""
+    kind, maker = row["created_by_kind"], row["created_by_user_id"]
     if kind == "sift":
-        return Actor.SIFT, say.from_pass(row["created_by_via"])
-    if kind == "user" and row["created_by_user_id"] == viewer.id:
-        return Actor.YOU, ""
-    return Actor.SOMEBODY, ""
+        return Actor.SIFT, None, say.from_pass(row["created_by_via"])
+    if kind == "user" and maker is not None:
+        return *await _user_of(database, viewer, str(maker)), ""
+    return Actor.SOMEBODY, None, ""
 
 
 async def history_of_song(
@@ -387,15 +389,15 @@ async def history_of_song(
     found = await database.fetch_one(_SONG, (song_id,))
     if found is None:
         return []
-    actor, how = _song_maker(viewer, found)
+    own = say.thing("song", song_id, str(found["name"]))
+    actor, actor_name, how = await _song_maker(database, viewer, found)
     events = [
         _made_event(
-            "song",
-            song_id,
-            str(found["name"]),
+            own,
             int(found["created_at"]),
             actor,
             how,
+            actor_name,
             created=True,
             via=None if found["created_by_via"] is None else str(found["created_by_via"]),
         )
@@ -403,11 +405,10 @@ async def history_of_song(
     if "workbench_decisions" in here:
         events.extend(
             _song_events(
-                await database.fetch_all(_SONG_ADDITIONS, {**seen_by(viewer), "subject": song_id})
+                own,
+                await database.fetch_all(_SONG_ADDITIONS, {**seen_by(viewer), "subject": song_id}),
             )
         )
-    events.extend(
-        await _decided_events(database, viewer, "song", song_id, here, final_queues, bench)
-    )
-    events.extend(await _ledger_events(database, viewer, "song", song_id, kept))
-    return await _ordered(database, viewer, events, kept, None)
+    events.extend(await _decided_events(database, viewer, own, here, final_queues, bench))
+    events.extend(await _ledger_events(database, viewer, own, kept))
+    return await _ordered(database, viewer, events, kept, None, own)

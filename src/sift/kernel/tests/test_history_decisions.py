@@ -30,6 +30,7 @@ from sift.kernel.access.history import (
     history_of_asset,
 )
 from sift.kernel.access.history_folds import _receipt_of_object
+from sift.kernel.access.history_line import Event
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor as LedgerActor
 from sift.kernel.ledger import Reversal, record_event
@@ -66,6 +67,11 @@ from sift.testing.fixtures import Actors
 pytestmark = pytest.mark.anyio
 
 
+def _others(line: Event) -> tuple[Link, ...]:
+    """What a line on the file's own page names beside the file's own name."""
+    return tuple(one for one in line.links if (one.kind, one.id) != ("asset", ASSET))
+
+
 async def test_a_decision_that_named_this_file_is_in_its_history(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
@@ -81,7 +87,7 @@ async def test_a_decision_that_named_this_file_is_in_its_history(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [(event.kind, event.at, event.what) for event in events] == [
-        ("added", ADDED_AT, "Sift added this file to the library"),
+        ("added", ADDED_AT, "Sift added 01HX0000000000000000000501.mp4 to the library"),
         ("decided", DECIDED_AT, "Ilva Brennan - 47 files"),
     ]
     assert events[-1].actor is Actor.YOU
@@ -208,7 +214,7 @@ async def test_a_decision_taken_back_keeps_its_place_and_gains_a_line(
     ]
     assert events[1].reversed is True
     assert events[1].undo is None
-    assert events[2].what == "The decision was undone"
+    assert events[2].what == "Undone: Ilva Brennan - 47 files"
     assert events[2].actor is Actor.SOMEBODY
     assert events[2].actor_name is None
 
@@ -233,7 +239,7 @@ async def test_a_song_name_taken_back_is_said_as_one(
 
     # The receipt wears the song's own mark, never the Organize tray: nobody decided it there.
     assert [event.kind for event in events][-2:] == ["song_named", "undone"]
-    assert events[-1].what == "The song name was undone"
+    assert events[-1].what == "Undone: Sift named the song Blue - Marla Quist, shared with a.mp4"
 
 
 async def test_a_filing_and_the_receipt_that_restates_it_are_one_line(
@@ -261,7 +267,7 @@ async def test_a_filing_and_the_receipt_that_restates_it_are_one_line(
     # ONE LINE, the one built from the rows as they stand: the stored title said "own", and the
     # line the fold keeps is the filing's own, carrying the receipt's Undo.
     assert [(event.kind, event.what) for event in events] == [
-        ("added", "Sift added this file to the library"),
+        ("added", "Sift added 01HX0000000000000000000501.mp4 to the library"),
         ("decided", FILED_LINE),
     ]
 
@@ -289,7 +295,7 @@ async def test_the_folded_line_keeps_the_mark_and_the_way_the_dropped_line_carri
 
     assert folded.via == "filename"
     # The username is a linked piece, ahead of the Site it belongs to.
-    assert folded.links == (
+    assert _others(folded) == (
         Link(kind="username", id=USERNAME, name="harlowquin", href=f"/browse?username={USERNAME}"),
         Link(kind="site", id=SITE, name="Studio"),
     )
@@ -312,7 +318,7 @@ async def test_a_filing_with_no_receipt_behind_it_is_still_a_line_of_its_own(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [(event.kind, event.what, event.via) for event in events] == [
-        ("added", "Sift added this file to the library", None),
+        ("added", "Sift added 01HX0000000000000000000501.mp4 to the library", None),
         # Its source, at the BACK of the sentence and in the receipt's own words, which is what
         # keeps the fold above exact rather than breaking it. See `_FILED_FROM`.
         ("filed", FILED_LINE, "filename"),
@@ -517,7 +523,7 @@ async def test_every_sentence_that_names_an_entity_carries_the_way_to_it(
     await file_under_site(temp_db)
 
     named = {
-        event.kind: [(one.kind, one.id, one.name) for one in event.links]
+        event.kind: [(one.kind, one.id, one.name) for one in _others(event)]
         for event in await history_of_asset(temp_db, access, actors.admin, ASSET)
     }
 
@@ -565,8 +571,8 @@ async def test_a_move_names_the_folder_it_landed_in(
         if event.kind == "moved"
     )
 
-    assert moved.what == "This file was moved to holiday/2024"
-    assert [(one.kind, one.id, one.name, one.href) for one in moved.links] == [
+    assert moved.what == "01HX0000000000000000000501.mp4 was moved to holiday/2024"
+    assert [(one.kind, one.id, one.name, one.href) for one in _others(moved)] == [
         ("folder", str(folder["id"]), "holiday/2024", f"/browse?in={folder['id']}")
     ]
 
@@ -576,7 +582,7 @@ async def test_a_move_names_the_folder_it_landed_in(
         for event in await history_of_asset(temp_db, access, actors.admin, ASSET)
         if event.kind == "moved"
     )
-    assert gone.links == ()
+    assert _others(gone) == ()
 
 
 async def test_a_move_to_the_top_of_the_library_names_a_phrase_and_not_a_folder(
@@ -593,7 +599,7 @@ async def test_a_move_to_the_top_of_the_library_names_a_phrase_and_not_a_folder(
         if event.kind == "moved"
     )
 
-    assert moved.links == ()
+    assert _others(moved) == ()
 
 
 @pytest.mark.parametrize(("moves", "lines"), [([MOVE], 1), ([MOVE, "another"], 2)])
@@ -630,7 +636,7 @@ async def test_a_rename_names_nothing_because_the_only_thing_it_names_is_this_fi
         if event.kind == "renamed"
     )
 
-    assert renamed.links == ()
+    assert _others(renamed) == ()
 
 
 @pytest.mark.parametrize(

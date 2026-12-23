@@ -648,7 +648,10 @@ async def test_a_token_its_host_turns_down_says_so_and_cannot_be_joined_again(
         rig.task = asyncio.create_task(rig.sessions.run(rig.context))  # type: ignore[arg-type]
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("failed", handshake.NOT_TAKEN)
-        assert "ask for the one on their screen now" in handshake.FAILED_WORDS[handshake.NOT_TAKEN]
+        assert (
+            "ask for the one on the other person's screen now"
+            in handshake.FAILED_WORDS[handshake.NOT_TAKEN]
+        )
         made = token_module.mint(
             _ADDRESS, _PORT, rig.host.id, rig.sessions.now(), secret=rig.secret
         )

@@ -634,13 +634,13 @@ class DedupService(CarryingMixin):
         called = names or {}
         if not removed:
             title = f"Kept {_named(ids, called)} as separate files"
-            detail = f"All {files} were kept, and Sift won't suggest them as duplicates again."
+            detail = f"All {files} were kept, and Sift won't suggest the files as duplicates again."
         else:
             left = ""
             if refused:
                 left = (
                     f" Sift couldn't delete {_named(refused, called)}, which"
-                    f" {'is' if len(refused) == 1 else 'are'} still here."
+                    f" {'is' if len(refused) == 1 else 'are'} still in your library."
                 )
             title = (
                 f"Kept {_named((kept,) if kept else (), called) or 'one file'},"
@@ -722,7 +722,7 @@ class DedupService(CarryingMixin):
                 detail=(
                     f"{copy.rel_path} was deleted from your disk.{freed} "
                     f"The file is still kept in {remaining} other "
-                    f"{'location' if remaining == 1 else 'locations'}, and everything recorded about it "
+                    f"{'location' if remaining == 1 else 'locations'}, and everything recorded about the file "
                     "was kept. Deleting can't be undone."
                 ),
                 payload=json.dumps({"asset_id": entry.asset_id, "location_id": copy.location_id}),

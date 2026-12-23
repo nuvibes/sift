@@ -113,8 +113,8 @@ def join_receipt(recorder: Recorder, user_id: str) -> JoinReceipt:
         user_id=user_id,
         title=lambda username, person: f"You said {username} is {person}",
         detail=(
-            "The files under this username now belong to this person. Undo removes the username, "
-            "its files and the extra name from the person, who stays in your library."
+            "The files under the username now belong to the person. Undo removes the username, "
+            "the username's files and the extra name from the person, who stays in your library."
         ),
     )
 

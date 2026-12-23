@@ -48,9 +48,10 @@ def test_a_site_with_a_username_on_it_says_so(client: TestClient) -> None:
     events = answer.json()
     assert [event["kind"] for event in events] == ["filed"]
     # Named, and the name is the way to it: "1 username added to this Site" would not say which one.
-    assert events[0]["what"] == "The username harlowquin was added to this Site"
+    assert events[0]["what"] == "The username harlowquin was added to Studio"
     assert [(one["kind"], one["text"]) for one in events[0]["pieces"] if one["kind"]] == [
-        ("username", "harlowquin")
+        ("username", "harlowquin"),
+        ("site", "Studio"),
     ]
     assert events[0]["via"] is None
 

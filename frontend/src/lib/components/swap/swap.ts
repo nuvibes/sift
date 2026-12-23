@@ -429,7 +429,7 @@ export function cutOffWords(
 		return `The connection was lost, and the other person's Sift keeps trying to rejoin${until}. If the other person needs a new token, send the one below.`;
 	}
 	if (gaveUp(session)) {
-		return "The connection was lost, and Sift couldn't get through again. Ask the other person for the token on their screen now, then paste that token here.";
+		return "The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here.";
 	}
 	return `The connection was lost. Sift keeps trying to reach the other person${until}.`;
 }
@@ -457,7 +457,7 @@ const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
 	'not taken': {
 		host: "The other person's Sift didn't accept that token, so nothing was sent.",
 		guest:
-			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on their screen now."
+			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on the other person's screen now."
 	},
 	/* Swap again: another device than the one it was for tried its token. */
 	'other guest': {

@@ -56,6 +56,7 @@ def test_a_merge_says_how_many_files_it_brought_in_the_feed_and_on_the_page_of_t
         "merged",
         by="You",
         here="person",
+        own=ada,
         object_kind="person",
         object_id="p1",
         object_name="Wren Halloway",
@@ -94,6 +95,6 @@ def test_a_guest_is_told_of_a_merge_without_its_count(client: TestClient, librar
     sign_in(client, "guest")
     said = [one["what"] for one in client.get(f"/api/people/{wren}/history").json()]
 
-    assert "Another user merged a person into this person" in said
+    assert "Another user merged a person into Wren Halloway" in said
     assert not [line for line in said if "bringing" in line or "Ada" in line]
     assert client.get("/api/ledger").status_code == 403

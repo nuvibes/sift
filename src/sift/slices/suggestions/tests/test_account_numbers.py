@@ -430,12 +430,12 @@ class TestTheHistoryLine:
         )
         titles = {str(row["title"]) for row in rows}
         assert (
-            f"Sift filed it under {HANDLE} on Instagram, because the file's name carries ID {NUMBER},"
-            f" which the Artist and ImageDescription fields of 2 of its pictures name as {HANDLE}"
+            f"Sift added the file to {HANDLE} on Instagram, because the file's name carries ID {NUMBER},"
+            f" which the Artist and ImageDescription fields of 2 pictures name as {HANDLE}"
         ) in titles
         # And the username's own line, against the username rather than against a file.
         assert (
-            f"Learned this username's Instagram ID {NUMBER} from the Artist and"
+            f"Sift matched Instagram ID {NUMBER} to {HANDLE} from the Artist and"
             " ImageDescription fields of 2 pictures"
         ) in titles
 
@@ -492,7 +492,7 @@ class TestTheDoorForATypedNumber:
             for row in await temp_db.fetch_all("SELECT title FROM workbench_decisions", ())
         }
         assert (
-            f"Sift filed it under {HANDLE} on Instagram, because the file's name carries ID {NUMBER},"
+            f"Sift added the file to {HANDLE} on Instagram, because the file's name carries ID {NUMBER},"
             " which you typed onto the username"
         ) in titles
         # The filing is the FILENAME's, not the metadata's: nothing read a picture here.

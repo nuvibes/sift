@@ -181,7 +181,7 @@ class BoxQuestionRecords:
         return False
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """ "Sift asked whether the face in <file> is <person>, because <box> says they are in it",
+        """ "Sift asked whether the face in <file> is <person>, because <box> names <person>",
         or the faces in N files. See `kernel.workbench.Recorded`."""
         held = recorded.held()
         person_id, faces, boxes = held.get("person_id"), held.get("faces"), held.get("boxes")
@@ -205,13 +205,17 @@ class BoxQuestionRecords:
                 Named(kind="asset", id=files[0]),
                 " is ",
                 who,
-                f", because {by} says they are in it",
+                f", because {by} names ",
+                who,
+                " on the file",
             )
         else:
             said = (
                 DOER,
                 f" asked whether the faces in {len(files):,} files are ",
                 who,
-                f", because {by} says they are in those files",
+                f", because {by} names ",
+                who,
+                " on the files",
             )
         return Worded(said=said, more=(recorded.detail,) if recorded.detail else ())

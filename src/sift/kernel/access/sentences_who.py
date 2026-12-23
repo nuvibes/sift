@@ -8,18 +8,18 @@ from collections.abc import Mapping, Sequence
 from sift.kernel.access.sentences_pieces import (
     A_STASH_BOX,
     ANOTHER_USER,
-    HERE,
     SIFT,
-    VANTAGE_FILE,
     YOU,
     Line,
     Part,
+    Piece,
     _fill,
     and_then,
     capitalized,
     many,
     said,
 )
+from sift.kernel.access.sentences_retired import retired_words
 
 # --- who did it ----------------------------------------------------------------------------------
 
@@ -66,7 +66,7 @@ FROM_PASS: Mapping[str, str] = {
     # One Stash attached to nothing (`vocabulary.VIA_STASH_UNATTACHED`).
     "stash_unattached": "from a Stash library, on no file there",
     # A row carried onto a file from a copy of it (`catalog.COPIED`).
-    "copy": "from a copy of this file",
+    "copy": "from another copy",
     # A song AcoustID named, made where no song carried its recording
     # (`vocabulary.VIA_MUSIC_LOOKUP`).
     "music_lookup": "from AcoustID",
@@ -159,10 +159,10 @@ STALE_IN_A_TITLE: Mapping[str, str] = {
 
 
 def today_words(title: str) -> str:
-    """A saved title with its retired phrases said the way they are said now. See above."""
+    """A saved title, or the line under one, with its retired phrases said the way they are said now. See above."""
     for stale, now in STALE_IN_A_TITLE.items():
         title = title.replace(stale, now)
-    return title
+    return retired_words(title)
 
 
 def _active(by: str | None, active: Part, passive: Part) -> Line:
@@ -172,12 +172,12 @@ def _active(by: str | None, active: Part, passive: Part) -> Line:
     return said(by, " ", active)
 
 
-def had_sift(by: str, asked: str, then: Part = None) -> Line:
-    """A pass somebody pressed, said as theirs: "wren had Sift look for faces here, and it found none".
-    `by` is who pressed, `asked` what they had Sift do, `then` what came of it."""
+def had_sift(by: str, asked: Part, then: Part = None) -> Line:
+    """A pass somebody pressed: "wren had Sift look for faces in beach.mp4, and Sift found none".
+    `by` is who pressed, `asked` what Sift was asked to do, `then` what came of it."""
     if then is None or then == "":
-        return said(f"{by} had Sift {asked}")
-    return said(f"{by} had Sift {asked}, and ", then)
+        return said(by, " had Sift ", asked)
+    return said(by, " had Sift ", asked, ", and ", then)
 
 
 #: WHAT A PRESS OF EACH PASS HAD SIFT DO TO A FILE, by pass key: `{file}` the file, `{what}` what
@@ -198,7 +198,7 @@ PRESSED_ACTS: Mapping[str, tuple[str, str]] = {
     "music_lookup": ("ask AcoustID about {file}", ""),
     **dict.fromkeys(("faces", "face_scan"), ("look for faces in {file}", "")),
     **dict.fromkeys(("meaning", "semantic_describe"), ("index {file} for Smart Search", "")),
-    "semantic_describe_beside": ("index {file} again for Smart Search with its new models", ""),
+    "semantic_describe_beside": ("index {file} again for Smart Search with the new models", ""),
     **dict.fromkeys(("watermarks", "watermark_read"), ("look for a watermark on {file}", "")),
     **dict.fromkeys(("details", "probe"), ("read the details of {file} again", "")),
     "stash_box_scan": ("ask a stash-box about {file}", ""),
@@ -230,6 +230,6 @@ def times_said(times: int) -> str:
     return " twice" if times == 2 else f" {many(times)} times"
 
 
-def pressed_here(by: str, passes: Sequence[str], times: int = 1) -> Line:
-    """A press no pass line says, "You had Sift look for faces in this file", folded "... 3 times"."""
-    return said(by, " had Sift ", pressed_act(passes, HERE[VANTAGE_FILE]), times_said(times))
+def pressed_here(by: str, passes: Sequence[str], file: Piece, times: int = 1) -> Line:
+    """A press no pass line says: "You had Sift look for faces in beach.mp4", folded "3 times"."""
+    return said(by, " had Sift ", pressed_act(passes, file), times_said(times))

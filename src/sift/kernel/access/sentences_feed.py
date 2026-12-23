@@ -17,9 +17,9 @@ from sift.kernel.vocabulary import VIA_STASH
 
 @dataclass(frozen=True, slots=True)
 class Act:
-    """One verb, said: the line with an object, the line without, and what a count counts. A page
-    fills the slot that is ITSELF with its vantage word. `{the subjects}` says a name with its kind
-    ("the tag poolside"), a count and a vantage word without: no template writes the kind itself."""
+    """One verb, said: the line with an object, the line without, and what a count counts.
+    `{the subjects}` says a name with its kind ("the tag poolside") and a count without: no
+    template writes the kind itself."""
 
     line: str
     alone: str | None = None
@@ -112,7 +112,7 @@ FEED: Mapping[str, Act] = {
     # the payload's, and the page (or the file it was shared from) is the object's.
     "song_named": Act(
         "{by} named the song {song} on {subjects} from {object}'s page",
-        "{by} named the song {song} on {subjects} from its download page",
+        "{by} named the song {song} on {subjects} from the download page",
         about_kind="asset",
     ),
     # A judgement taken on a queue says the words its receipt was written with. See `feed_line`.
@@ -141,10 +141,10 @@ FEED: Mapping[str, Act] = {
         kinded=True,
     ),
     # A BACKUP RESTORED as this library: the subject is the backup file, named by its day.
-    "restored": Act("{by} restored this library from {subjects}"),
+    "restored": Act("{by} restored the library from {subjects}"),
     # A LIBRARY MADE FROM A SIFT DATABASE FILE: the subject is the file, named by its name.
     # "Created", the History word for something Sift makes.
-    "adopted": Act("{by} created this library from {subjects}"),
+    "adopted": Act("{by} created the library from {subjects}"),
     # AN ACT ON THE COMPUTER RUNNING SIFT, asked from a window: the subject is the computer, named
     # by the name it gives itself. Said by `machine_line`, which adds the version or the library
     # the act names and the device it was asked from; these are the lines where nothing else is.
@@ -197,10 +197,6 @@ _LINKED: Mapping[str, tuple[str, str]] = {
     ),
 }
 
-#: `linked` and `unlinked` read on the SONG'S OWN PAGE, in the words its own additions are said in
-#: (`song_named_here`): "You named this song on x.mp4", never "the song it".
-_LINKED_SONG_PAGE = ("{by} named this song on {subjects}", "{by} removed this song from {subjects}")
-
 #: A username joined to a person, which "named in" would misread as a file of that name.
 _LINKED_USERNAME = (
     "{by} added {the subjects} to {object}",
@@ -215,7 +211,7 @@ _SOMETHING = "{by} changed {subjects}"
 TASK_TAIL: Mapping[str, str] = {word: f" {phrase}" for word, phrase in FROM_PASS.items()}
 
 #: The acts whose line already says which task did them: saying the task again at the back would
-#: be the same fact twice ("Sift downloaded this file from Sunsetter from a download").
+#: be the same fact twice ("Sift downloaded clip.mp4 from Sunsetter from a download").
 _TASK_SAID_BY_THE_ACT = frozenset(
     {
         "downloaded",
@@ -276,7 +272,7 @@ _WALL_GOES_TO: Mapping[str, str] = {"desk": "computer", "phone": "phone"}
 def _wall_sent(payload: Mapping[str, object], by: str | None) -> str:
     """A wall sent to Theater on which kind of device, and from which, where recorded. The sending
     device's own words are quoted as they came."""
-    whose = "your" if by == YOU else "their"
+    whose = "your" if by == YOU else "a"
     device = _WALL_GOES_TO.get(non_empty_str(payload.get("to")) or "")
     line = (
         f"{{by}} sent {{subjects}} to Theater on {whose} {device}"
@@ -311,7 +307,7 @@ def _asked_from(payload: Mapping[str, object]) -> str:
     """Which device an act on the computer running Sift was asked from, as the end of its line: the
     window's name for its computer, or "another computer" for a browser. Quoted as it came."""
     if payload.get("here") is True:
-        return ", from its own screen"
+        return ", from the computer's own screen"
     device = non_empty_str(payload.get("from"))
     if device and "{" not in device:
         return f", from {device}"
@@ -331,15 +327,14 @@ def _template(
     has_object: bool,
     payload: Mapping[str, object] | None = None,
     *,
-    object_is_page: bool = False,
     by: str | None = None,
 ) -> str:
     """The one template this act is said with, given what it was done with: a copy says the verb
-    that made it, a username arriving says so, a tag's page is "it", a save says whose device."""
+    that created the copy, a username arriving says so, a save says whose device."""
     if verb == "saved" and first_kind == "backup":
         return _backup_saved((payload or {}).get("folder"))
     if verb == "saved":
-        return f"{{by}} saved {{subjects}} to {'your' if by == YOU else 'their'} device"
+        return f"{{by}} saved {{subjects}} to {'your' if by == YOU else 'a'} device"
     if verb == "wall_sent":
         return _wall_sent((payload or {}), by)
     if verb == "produced":
@@ -351,14 +346,14 @@ def _template(
         )
     if about_guests := _of_guests(verb, object_kind, first_kind, has_object):
         return about_guests
-    # An alias taken off a person names the alias; without it the line reads "You removed them",
-    # which says nothing about what went. Quoted as it came, and only where it cannot read as a slot.
+    # An alias taken off a person names the alias. Quoted as it came, and only where it cannot
+    # read as a slot.
     alias = non_empty_str((payload or {}).get("alias"))
     alias = alias if alias and "{" not in alias else None
     if verb == "removed" and first_kind == "person" and not has_object and alias:
         return f"{{by}} removed the alias {alias} from {{subjects}}"
     if verb in ("linked", "unlinked") and (
-        linked := _linked_template(verb, object_kind, first_kind, has_object, object_is_page)
+        linked := _linked_template(verb, object_kind, first_kind, has_object)
     ):
         return linked
     act = FEED.get(verb)
@@ -387,15 +382,12 @@ def _linked_template(
     object_kind: str | None,
     first_kind: str | None,
     has_object: bool,
-    object_is_page: bool,
 ) -> str | None:
     pair = (
         _LINKED_USERNAME
         if object_kind == "person" and first_kind == "username"
         else _LINKED.get(object_kind or "")
     )
-    if pair is not None and object_is_page and object_kind == "song":
-        pair = _LINKED_SONG_PAGE
     if pair is not None and has_object:
         return pair[0] if verb == "linked" else pair[1]
     return None

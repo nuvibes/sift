@@ -87,10 +87,10 @@ async def test_a_music_fingerprint_made_is_a_line_and_an_empty_one_is_said_plain
     await _music_print(temp_db, world.twin, b"", LATER)
 
     [made] = await _lines(temp_db, access, actors, world.solo)
-    assert _words(made) == "Sift generated a music fingerprint for this file"
+    assert _words(made) == "Sift generated a music fingerprint for solo.mp4"
     assert (made.kind, made.actor, made.at) == ("scanned", Actor.SIFT, LATER)
     [empty] = await _lines(temp_db, access, actors, world.twin)
-    assert _words(empty) == "Sift couldn't read any sound in this file to fingerprint"
+    assert _words(empty) == "Sift couldn't read any sound in twin.mp4 to fingerprint"
 
 
 async def test_a_music_fingerprint_beside_the_pictures_is_one_sitting_of_housekeeping(
@@ -105,20 +105,23 @@ async def test_a_music_fingerprint_beside_the_pictures_is_one_sitting_of_houseke
     await _music_print(temp_db, world.solo, b"\x01", LATER + 5)
 
     [sitting] = await _lines(temp_db, access, actors, world.solo)
-    assert _words(sitting) == "Sift processed this file"
+    assert _words(sitting) == "Sift processed solo.mp4"
     [steps] = sitting.detail
     assert [one.name for one in steps.links] == [
-        "Sift generated a thumbnail for this file",
-        "Sift generated a music fingerprint for this file",
+        "Sift generated a thumbnail for solo.mp4",
+        "Sift generated a music fingerprint for solo.mp4",
     ]
 
 
 @pytest.mark.parametrize(
     ("status", "said"),
     [
-        ("nothing", "Sift asked AcoustID and it didn't know the song"),
-        ("failed", "Sift asked AcoustID and got no answer, so this file will be asked about again"),
-        ("refused", "Sift asked AcoustID and it refused, so this file will be asked about again"),
+        ("nothing", "Sift asked AcoustID about solo.mp4 and AcoustID didn't know the song"),
+        ("failed", "Sift asked AcoustID about solo.mp4 and no answer came, so Sift will ask again"),
+        (
+            "refused",
+            "Sift asked AcoustID about solo.mp4 and AcoustID refused, so Sift will ask again",
+        ),
     ],
 )
 async def test_what_acoustid_answered_is_a_line_of_its_own(
@@ -131,7 +134,7 @@ async def test_what_acoustid_answered_is_a_line_of_its_own(
 
     lines = await _lines(temp_db, access, actors, world.solo)
     assert [_words(one) for one in lines] == [
-        "Sift generated a music fingerprint for this file",
+        "Sift generated a music fingerprint for solo.mp4",
         said,
     ]
     asked = lines[1]
@@ -170,7 +173,7 @@ async def test_a_song_acoustid_named_that_the_file_was_not_given_is_still_said(
     """The file kept the song it had, or somebody took this one off it: the ask still happened."""
     await _asked(temp_db, world.solo, "named", "Blue")
     [asked] = await _lines(temp_db, access, actors, world.solo)
-    assert _words(asked) == "Sift asked AcoustID and it named the song Blue"
+    assert _words(asked) == "Sift asked AcoustID about solo.mp4 and AcoustID named the song Blue"
 
 
 async def test_a_pass_that_gave_up_says_what_it_could_not_do(
@@ -181,8 +184,8 @@ async def test_a_pass_that_gave_up_says_what_it_could_not_do(
 
     lines = await _lines(temp_db, access, actors, world.solo)
     assert sorted(_words(one) for one in lines) == [
-        "Sift couldn't generate a thumbnail for this file",
-        "Sift couldn't look for faces in this file yet",
+        "Sift couldn't generate a thumbnail for solo.mp4",
+        "Sift couldn't look for faces in solo.mp4 yet",
     ]
     assert {one.kind for one in lines} == {"left_out"}
     # The tool's own text never reaches the line.
@@ -200,7 +203,7 @@ async def test_the_details_read_again_are_said_and_the_read_that_took_the_file_i
         )
 
     [again] = await _lines(temp_db, access, actors, world.solo)
-    assert _words(again) == "Sift read this file's details again"
+    assert _words(again) == "Sift read the details of solo.mp4 again"
     assert await _lines(temp_db, access, actors, world.twin) == []
 
 
@@ -219,7 +222,10 @@ async def test_a_stash_box_match_nobody_has_checked_says_the_box_was_asked(
     )
 
     [waiting] = await _lines(temp_db, access, actors, world.solo)
-    assert _words(waiting) == "Sift asked StashDB and its match is waiting to be checked"
+    assert (
+        _words(waiting)
+        == "Sift asked StashDB about solo.mp4 and the match is waiting to be checked"
+    )
     assert (waiting.kind, waiting.actor) == ("asked", Actor.SIFT)
 
 
@@ -265,4 +271,6 @@ async def test_acoustid_s_answer_is_said_where_the_music_fingerprints_table_is_n
     await temp_db.execute("DROP TABLE audio_fingerprints")
 
     lines = await _lines(temp_db, access, actors, world.solo)
-    assert [_words(one) for one in lines] == ["Sift asked AcoustID and it didn't know the song"]
+    assert [_words(one) for one in lines] == [
+        "Sift asked AcoustID about solo.mp4 and AcoustID didn't know the song"
+    ]

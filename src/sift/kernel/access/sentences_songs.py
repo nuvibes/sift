@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from sift.kernel.access.sentences_downloads import A_FILE
 from sift.kernel.access.sentences_ledger import (
     A_THING,
     BROUGHT_OVER,
@@ -90,56 +91,34 @@ def _song_line(
     by: str,
     song: str | None,
     file: Part,
-    site: Part,
-    site_is_page: bool,
+    origin: Part,
     source: object = None,
-    here: str = "this file",
     device: object = None,
 ) -> Line:
-    """A song Sift named: on the file, on the page of what it was named from, or in the feed.
+    """A song Sift named on `file`, said the same on every page and in the feed.
 
-    `source` is the payload's: None or `site` for a Site's page (`site` is that Site), `acoustid`
-    for AcoustID's answer (nothing in the library to link), `shared` for a name that came from
-    another file sharing the song (`site` is then THAT file, and `site_is_page` means this page is
-    it, called `here`), `swap` for the song a file came with from another library ("Sift named the
-    song Tidewater on this file from a swap with device ABCD-EFGH-..." where the act names the
-    device). One sentence per source, actor first, no dash joining a second fact on.
+    `source` is the payload's: None or `site` for a Site's page (`origin` is that Site), `acoustid`
+    for AcoustID's answer, `shared` for a name that came from another file with the same music
+    (`origin` is that file), `swap` for the song a file came with from another library.
     """
+    act = said(by, _named(song), " on ", file if file else A_FILE)
     if source == "swap":
         named = non_empty_str(device)
-        whence = SONG_FROM_SWAP + (f" with device {named}" if named else "")
-        if file is None:
-            return said(by, f"{_named(song)} on {here}{whence}")
-        return said(by, _named(song) + " on ", file, whence)
+        return said(act, SONG_FROM_SWAP, f" with device {named}" if named else "")
     if source == "acoustid":
-        if file is None:
-            return said(by, f"{_named(song)}{SONG_FROM_ACOUSTID}")
-        return said(by, _named(song) + " on ", file, SONG_FROM_ACOUSTID)
+        return said(act, SONG_FROM_ACOUSTID)
     if source == "shared":
-        origin: Part = here if site_is_page else (site if site is not None else "another file")
-        if file is None:
-            return said(by, f"{_named(song)}{SONG_FROM_SAME_MUSIC}", origin)
-        return said(by, _named(song) + " on ", file, SONG_FROM_SAME_MUSIC, origin)
-    return _from_a_page(by, song, file, site, site_is_page)
-
-
-def _from_a_page(by: str, song: str | None, file: Part, site: Part, site_is_page: bool) -> Line:
-    if site_is_page:
-        return said(by, _named(song) + " on ", file, " from this Site's page")
-    if file is None:
-        if site is None:
-            return said(by, f"{_named(song)} from its download page")
-        return said(by, f"{_named(song)} from ", site, "'s page")
-    if site is None:
-        return said(by, _named(song) + " on ", file, " from its download page")
-    return said(by, _named(song) + " on ", file, " from ", site, "'s page")
+        return said(act, SONG_FROM_SAME_MUSIC, origin if origin is not None else "another file")
+    if origin is None:
+        return said(act, " from the download page")
+    return said(act, " from ", origin, "'s page")
 
 
 def merged_line(
     by: str,
     *,
     others: Sequence[Piece],
-    here: str | None,
+    here: Piece | None,
     into: Piece | None,
     brought: Mapping[str, object] | None,
     kind: str | None,
@@ -156,7 +135,7 @@ def merged_line(
         line = said(by, " merged ", who, " into ", here)
         if not brought:
             return Said(line)
-        members = brought_over(brought, kind)
+        members = brought_over(brought, kind, here.text)
         if not members:
             return Said(said(line, ", and nothing came over"))
         return Said(line, folded=(BROUGHT_OVER, members))
@@ -181,6 +160,6 @@ def _bringing(count: object) -> str | None:
     return f", bringing {files(count)}"
 
 
-def as_then(line: Line, name: str, page: str) -> Line:
+def as_then(line: Line, name: str, page: Piece) -> Line:
     """A line about an act taken under ANOTHER name (somebody merged into this page), said so."""
-    return said(line, f", when {page} was called {name}")
+    return said(line, ", when ", page, f" was called {name}")

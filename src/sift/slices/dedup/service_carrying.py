@@ -16,6 +16,7 @@ from sift.kernel.access.catalog import (
     carry_attribution_on,
     uncarry_attribution_on,
 )
+from sift.kernel.access.history_receipts import files_called
 from sift.kernel.access.sentences import carried_sentence
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
@@ -85,11 +86,13 @@ def _file_name(place: Place | None) -> str:
     return "" if place is None else place.rel_path.rsplit("/", 1)[-1]
 
 
-def carried_name(carried: Carried, from_name: str) -> str:
+def carried_name(carried: Carried, file: str, from_name: str) -> str:
     """One carried row as the sentence a receipt is titled with. See `history.carried_sentence`."""
     if carried.kind == "person":
-        return carried_sentence(from_name=from_name, person=carried.name)
-    return carried_sentence(from_name=from_name, username=carried.name, site=carried.site)
+        return carried_sentence(file=file, from_name=from_name, person=carried.name)
+    return carried_sentence(
+        file=file, from_name=from_name, username=carried.name, site=carried.site
+    )
 
 
 class CarryingMixin:
@@ -158,12 +161,14 @@ class CarryingMixin:
         """
         if not offer.targets or not offer.carried:
             return 0
+        called = await files_called(self._db, offer.targets)
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             landed = await carry_attribution_on(
                 connection, carried=offer.carried, to_asset_ids=offer.targets
             )
             for asset_id, wrote in landed.items():
-                await self._record_carry(connection, asset_id, wrote, offer, actor=actor)
+                file = called.get(asset_id) or "a file"
+                await self._record_carry(connection, asset_id, file, wrote, offer, actor=actor)
         log.info(
             "dedup.carried",
             files=len(landed),
@@ -177,6 +182,7 @@ class CarryingMixin:
         self,
         connection: Connection,
         asset_id: str,
+        file: str,
         wrote: Sequence[Carried],
         offer: CarryOffer,
         *,
@@ -190,11 +196,11 @@ class CarryingMixin:
         if self._recorder is None:
             return
         first = wrote[0]
-        named = carried_name(first, offer.source_name or "a copy of it")
+        named = carried_name(first, file, offer.source_name or "another copy")
         more = len(wrote) - 1
         detail = (
-            f"Copied from {offer.source_name or 'a copy of this file'}, which has the same "
-            "fingerprint as this file. Undo removes the copied details from this file and leaves "
+            f"Copied from {offer.source_name or 'another copy'}, which has the same "
+            f"fingerprint as {file}. Undo removes the copied details from {file} and leaves "
             "the other copies alone."
         )
         if more:

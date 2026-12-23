@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import (
     DEFAULT_LIMIT,
-    MADE_BY_BOX,
     MAX_LIMIT,
     Actor,
     Event,
@@ -25,7 +25,6 @@ from sift.kernel.access.history import (
     files_of_filing,
     kept_events,
     ledger_events,
-    maker_of,
     one_line_per_face_answer,
     one_line_per_kept,
     ordered,
@@ -33,6 +32,7 @@ from sift.kernel.access.history import (
     runs_not_drawn,
     stash_box_tables_in,
 )
+from sift.kernel.access.history_actors import made_by
 
 # Reached past the underscore so a person's thread and a file's say one act the same way.
 from sift.kernel.access.history_boxes import linked_line
@@ -47,6 +47,7 @@ from sift.kernel.access.history_folds import (
     drawn_bound,
     drawn_receipts,
 )
+from sift.kernel.access.history_hands import linked_by_hand
 from sift.kernel.access.history_receipts import files_counted, the_one_files
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.history_unshown import unshown_said
@@ -56,6 +57,7 @@ from sift.kernel.access.sentences import (
     SIFT,
     VANTAGE_PERSON,
     Line,
+    Piece,
     counted_faces,
     faces_of_person,
     files,
@@ -64,7 +66,6 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.access.worded import decided_said, lines_under
 from sift.kernel.db import Database, Row
-from sift.kernel.records import Subject
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES
 from sift.kernel.where import folder_said
@@ -296,64 +297,48 @@ async def history_of_person(
             database, [str(row["user_id"]) for row in decided if row["user_id"] is not None]
         ),
     )
-    events = [await _person_added(database, viewer, person_id, person, here)]
+    own = say.thing("person", person_id, str(person["name"]))
+    events = [await _person_added(database, viewer, own, person, here)]
     cards = await _person_decisions(
-        database, viewer, person_id, decided, who, final_queues=final_queues, bench=bench
+        database, viewer, own, decided, who, final_queues=final_queues, bench=bench
     )
     events.extend(cards)
     seen = {**seen_by(viewer), "person": person_id}
-    events.extend(
-        await _person_named_events(database, viewer, access, person_id, present, seen, cards)
-    )
-    events.extend(await _person_face_answers(database, person_id, here, seen))
+    events.extend(await _person_named_events(database, viewer, access, own, present, seen, cards))
+    events.extend(await _person_face_answers(database, own, here, seen))
     # Held until the ledger is read: a box it draws press by press loses its latest-run line.
     linked: list[Event] = []
     if {"person_stash_box_links", "stash_boxes"} <= here:
         for row in await database.fetch_all(_LINKED, (person_id,)):
-            linked.append(
-                await linked_line(
-                    database, Subject.PERSON, person_id, row, say.THIS["person"], viewer
-                )
-            )
-    events.extend(await _person_runs(database, person_id, here, seen))
-    ledger = await _person_ledger(
-        database, viewer, person_id, person, kept=kept, box_said=bool(linked)
-    )
+            linked.append(await linked_line(database, own, row, viewer))
+    events.extend(await _person_runs(database, own, here, seen))
+    ledger = await _person_ledger(database, viewer, own, kept=kept, box_said=bool(linked))
     events.extend(runs_not_drawn(linked, ledger))
     events.extend(ledger)
     events = one_line_per_kept(events)
-    events = one_line_per_face_answer(events, reword=_faces_left)
+    events = one_line_per_face_answer(events, reword=partial(_faces_left, own))
 
-    return await unshown_said(database, access, viewer, ordered(events)[-kept:])
+    return await unshown_said(database, access, viewer, ordered(events)[-kept:], own=own)
 
 
 async def _person_added(
-    database: Database, viewer: Viewer, person_id: str, person: Row, here: set[str]
+    database: Database, viewer: Viewer, own: Piece, person: Row, here: set[str]
 ) -> Event:
-    """The line the person arrived with: who made them, where the row records it."""
-    box = person["created_by_box_id"]
-    box_name = None
-    if box is not None and "stash_boxes" in here:
-        found = await database.fetch_one(MADE_BY_BOX, (str(box),))
-        box_name = None if found is None else str(found["name"])
-    made_by, made_by_name = maker_of(person, viewer, box_name)
+    """The line the person arrived with: who made the person, where the row records it."""
+    actor, name = await made_by(database, viewer, person, boxes="stash_boxes" in here)
     return Event(
         at=int(person["created_at"]),
-        actor=made_by,
-        actor_name=made_by_name,
+        actor=actor,
+        actor_name=name,
         kind="added",
-        pieces=say.person_added(
-            by_of(made_by, made_by_name),
-            say.thing("person", person_id, str(person["name"])),
-            person["created_by_via"],
-        ),
+        pieces=say.person_added(by_of(actor, name), own, person["created_by_via"]),
     )
 
 
 async def _person_decisions(
     database: Database,
     viewer: Viewer,
-    person_id: str,
+    own: Piece,
     decided: list[Row],
     who: _Who,
     *,
@@ -362,13 +347,9 @@ async def _person_decisions(
 ) -> list[Event]:
     """Every decision naming the person, worded the one way the feed words it."""
     decided_files = await files_of_decisions(database, decided)
-    said = await decided_said(
-        database, bench, viewer, decided, here=("person", person_id, say.THIS["person"])
-    )
+    said = await decided_said(database, bench, viewer, decided, own=own)
     worded = {key: line.pieces for key, line in said.items()}
-    recognized = await recognized_lines(
-        database, decided, decided_files, page=("person", person_id)
-    )
+    recognized = await recognized_lines(database, decided, decided_files, own=own)
     cards = _decision_events(
         decided,
         who,
@@ -384,7 +365,7 @@ async def _person_named_events(
     database: Database,
     viewer: Viewer,
     access: Repository | None,
-    person_id: str,
+    own: Piece,
     present: set[str],
     seen: dict[str, object],
     cards: list[Event],
@@ -393,14 +374,13 @@ async def _person_named_events(
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
     events: list[Event] = []
-    # One phrase can link to one place, so with several folders the line says "from their folders".
+    person_id = own.id or ""
     answered = (
         await database.fetch_all(_FOLDERS_NAMED, (person_id,))
         if {"folder_people", "folders"} <= present
         else []
     )
-    folders = [str(row["path"]) or str(row["name"]) for row in answered]
-    only_folder = await _the_one_folder(access, viewer, answered)
+    folders = await _folders_told(access, viewer, answered)
     receipts_here = {"workbench_decisions", "workbench_decision_subjects"} <= present
     if stash_box_tables_in(present):
         naming = _NAMED if receipts_here else _NAMED_NO_LEDGER
@@ -413,12 +393,12 @@ async def _person_named_events(
         drawn_receipts(cards),
     )
     called = await the_one_files(database, groups)
+    by_hand = await linked_by_hand(database, viewer, own, groups, recorded=receipts_here)
     for group in groups:
         source = None if group["source"] is None else str(group["source"])
-        folder = only_folder if source == "folder" else None
         count = int(group["files"])
         box = None if group["box"] is None else str(group["box"])
-        actor, actor_name = actor_of_source(source, box)
+        actor, actor_name = by_hand.of(group) or actor_of_source(source, box)
         counted = files_counted(
             group,
             called,
@@ -430,8 +410,8 @@ async def _person_named_events(
             say.by_word(actor.value, actor_name),
             source,
             counted,
-            None if folder is None else say.folder_named(*folder),
-            len(folders),
+            folders,
+            whom=own,
         )
         events.append(
             Event(
@@ -447,10 +427,11 @@ async def _person_named_events(
 
 
 async def _person_face_answers(
-    database: Database, person_id: str, here: set[str], seen: dict[str, object]
+    database: Database, own: Piece, here: set[str], seen: dict[str, object]
 ) -> list[Event]:
     """Each day's Yes and No on the person's faces."""
     events: list[Event] = []
+    person_id = own.id or ""
     if "face_confirmations" in here:
         for row in await database.fetch_all(_CONFIRMED, seen):
             events.append(
@@ -459,7 +440,7 @@ async def _person_face_answers(
                     actor=Actor.SOMEBODY,
                     actor_name=None,
                     kind="confirmed",
-                    pieces=_faces_agreed(person_id, int(row["faces"])),
+                    pieces=_faces_agreed(own, int(row["faces"])),
                     faces=_faces_of(person_id, row["assets"], FACE_SAID_YES),
                 )
             )
@@ -472,7 +453,7 @@ async def _person_face_answers(
                     actor_name=None,
                     kind="rejected",
                     # No link: a refusal takes the name off the face, so there is nowhere to go.
-                    pieces=say.faces_refused(int(row["faces"])),
+                    pieces=say.faces_refused(int(row["faces"]), own),
                     faces=_faces_of(person_id, row["assets"], FACE_SAID_NO),
                 )
             )
@@ -480,12 +461,12 @@ async def _person_face_answers(
 
 
 async def _person_runs(
-    database: Database, person_id: str, here: set[str], seen: dict[str, object]
+    database: Database, own: Piece, here: set[str], seen: dict[str, object]
 ) -> list[Event]:
     """What a stash-box kept, the faces Sift was taught from, and the files ruled out."""
     events: list[Event] = []
     if {"stash_box_kept", "stash_boxes"} <= here:
-        events.extend(await kept_events(database, "person", person_id))
+        events.extend(await kept_events(database, own))
     if "face_references" in here:
         for row in await database.fetch_all(_TAUGHT, seen):
             events.append(
@@ -494,7 +475,7 @@ async def _person_runs(
                     actor=Actor.SIFT,
                     actor_name=SIFT,
                     kind="taught",
-                    pieces=say.taught_by(int(row["faces"])),
+                    pieces=say.taught_by(int(row["faces"]), own),
                     via="faces",
                 )
             )
@@ -508,7 +489,7 @@ async def _person_runs(
                 actor_name=None,
                 kind="ruled_out",
                 pieces=say.ruled_out_of(
-                    files_counted(one, called, say.Piece(files(int(one["files"]))))
+                    files_counted(one, called, say.Piece(files(int(one["files"])))), own
                 ),
             )
         )
@@ -516,7 +497,7 @@ async def _person_runs(
 
 
 async def _person_ledger(
-    database: Database, viewer: Viewer, person_id: str, person: Row, *, kept: int, box_said: bool
+    database: Database, viewer: Viewer, own: Piece, *, kept: int, box_said: bool
 ) -> list[Event]:
     """The ledger's acts on the person: a rename, an edit, a share taken back."""
     return await ledger_events(
@@ -524,32 +505,33 @@ async def _person_ledger(
         viewer,
         here=VANTAGE_PERSON,
         kind="person",
-        subject_id=person_id,
+        subject_id=own.id or "",
         grants_as=None,
         limit=kept,
         box_said=box_said,
-        name_now=str(person["name"]),
+        name_now=own.text,
+        own=own,
     )
 
 
-async def _the_one_folder(
+async def _folders_told(
     access: Repository | None, viewer: Viewer, answered: Sequence[Row]
-) -> tuple[str, str] | None:
-    """The one folder answered as this person, where there is one and this reader may be told it."""
-    if len(answered) != 1:
-        return None
-    folder_id = str(answered[0]["id"])
-    path, name = str(answered[0]["path"]), str(answered[0]["name"])
-    if access is None:
-        return None
-    seen = await _folders_seen(access, viewer, [(str(answered[0]["root_id"]), path)])
-    if folder_said(path, seen=seen.get(str(answered[0]["root_id"]), frozenset())) != path:
-        return None
-    return folder_id, path or name
+) -> list[Piece]:
+    """The folders answered as a person that this reader may be told, in one read."""
+    if access is None or not answered:
+        return []
+    places = [(str(row["root_id"]), str(row["path"])) for row in answered]
+    seen = await _folders_seen(access, viewer, places)
+    return [
+        say.folder_named(str(row["id"]), path or str(row["name"]))
+        for row, (root, path) in zip(answered, places, strict=True)
+        if folder_said(path, seen=seen.get(root, frozenset())) == path
+    ]
 
 
-def _faces_agreed(person_id: str, faces: int) -> Line:
+def _faces_agreed(own: Piece, faces: int) -> Line:
     """The confirmed line's words for a count: the way to exactly the faces it counts."""
+    person_id = own.id or ""
     return say.faces_agreed(
         say.thing(
             "faces",
@@ -558,6 +540,7 @@ def _faces_agreed(person_id: str, faces: int) -> Line:
             href=faces_of_person(person_id, FACES_CONFIRMED),
         ),
         faces,
+        own,
     )
 
 
@@ -567,10 +550,7 @@ def _faces_of(person_id: str, assets: object, how: str) -> tuple[FaceAnswer, ...
     return tuple((person_id, asset_id, how) for asset_id in listed if asset_id)
 
 
-def _faces_left(event: Event, left: int) -> Event:
+def _faces_left(own: Piece, event: Event, left: int) -> Event:
     """A day's face line said again for the faces no receipt on the page accounts for."""
-    person_id = event.faces[0][0]
-    pieces = (
-        _faces_agreed(person_id, left) if event.kind == "confirmed" else say.faces_refused(left)
-    )
+    pieces = _faces_agreed(own, left) if event.kind == "confirmed" else say.faces_refused(left, own)
     return replace(event, pieces=pieces)

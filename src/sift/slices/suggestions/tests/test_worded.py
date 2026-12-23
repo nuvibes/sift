@@ -9,7 +9,8 @@ from typing import Any
 
 from sift.kernel.vocabulary import VIA_FILENAME, Subject
 from sift.kernel.workbench import DOER, Named, Recorded
-from sift.slices.suggestions.worded import filenames_said, folders_said
+from sift.slices.suggestions.service_base import SILENT, TAKEN_BACK
+from sift.slices.suggestions.worded import filed_said, filenames_said, folders_said
 
 
 def _receipt(
@@ -38,12 +39,11 @@ def test_a_filing_names_the_file_the_username_the_site_and_how() -> None:
     assert said is not None
     assert said.said == (
         DOER,
-        " filed ",
+        " added ",
         Named(kind="asset", id="01A", recorded="a.jpg"),
-        " under ",
-        Named(kind="username", id="01U", recorded="quillmoss"),
-        " on Instagram",
-        " from its file name",
+        " to ",
+        Named(kind="username", id="01U", recorded="quillmoss", on_site="Instagram"),
+        " from the file name",
     )
 
 
@@ -64,8 +64,7 @@ def test_a_no_on_a_whole_username_says_who_took_how_many_off_which_username() ->
     assert said.said == (
         DOER,
         " removed 2 files from ",
-        Named(kind="username", id="01U", recorded="quillmoss"),
-        " on Instagram",
+        Named(kind="username", id="01U", recorded="quillmoss", on_site="Instagram"),
     )
 
 
@@ -78,8 +77,8 @@ def test_a_no_on_a_username_naming_no_file_is_left_to_its_stored_words() -> None
 def test_a_folded_run_is_worded_as_the_run() -> None:
     said = filenames_said(_receipt(FILED, OLD_TITLE, run=4200, actor_id=VIA_FILENAME))
     assert said is not None
-    assert said.said[1] == " filed 4,200 files under "
-    assert said.said[-1] == " from their file names"
+    assert said.said[1] == " added 4,200 files to "
+    assert said.said[-1] == " from the file names"
 
 
 def test_a_post_set_is_created_and_an_id_is_an_id() -> None:
@@ -118,7 +117,7 @@ def test_a_filing_that_carried_an_id_says_which() -> None:
         _receipt({**FILED, "number": "10000000001"}, OLD_TITLE, actor_id=VIA_FILENAME)
     )
     assert said is not None
-    assert said.said[-2:] == (" from its file name", ", which carries ID 10000000001")
+    assert said.said[-2:] == (" from the file name", " with ID 10000000001")
 
 
 def test_a_receipt_that_recorded_too_little_is_not_worded_at_all() -> None:
@@ -194,10 +193,10 @@ def test_a_yes_on_a_folder_is_a_sentence_naming_the_person_and_the_folder() -> N
     assert said is not None
     assert said.said == (
         DOER,
-        " filed 2 files under ",
+        " added 2 files in ",
+        Named(kind="folder", id="01F", kind_said=True),
+        " to ",
         Named(kind="person", id="01P", recorded="quillmoss"),
-        " from the folder ",
-        Named(kind="folder", id="01F"),
     )
     assert said.more == ("A new person added, 1 other folder with the same name answered too.",)
 
@@ -237,7 +236,7 @@ def test_what_else_a_yes_wrote_is_said_under_it_and_nothing_when_it_wrote_nothin
     }
     said = folders_said(_yes(one_face))
     assert said is not None
-    assert said.said[1] == " filed 1 file under "
+    assert said.said[1] == " added 1 file in "
     assert said.more == (
         "1 face named, the folder's spelling saved as an alias, the username linked.",
     )
@@ -256,5 +255,63 @@ def test_a_yes_that_kept_no_standing_answer_names_the_folder_its_receipt_names()
     odd: dict[str, object] = {"attributed": [], "remembered": [[""], "01F", []]}
     said = folders_said(_yes(odd, subjects=(Subject(kind="folder", id="01F", name="Shoots"),)))
     assert said is not None
-    assert said.said[-1] == Named(kind="folder", id="01F")
+    assert said.said[2] == Named(kind="folder", id="01F", kind_said=True)
     assert folders_said(_yes(odd)) is None
+
+
+def test_an_answer_that_named_a_site_or_a_username_names_and_links_it() -> None:
+    """A Yes that named a Site records the Site; an older one kept only the name in its title."""
+    site = folders_said(
+        _receipt(
+            {"kind": "confirmed", "written": {"filed": [["01A", "01U"], ["01B", "01V"]]}},
+            object_kind="site",
+            object_id="01S",
+            object_name="Studio",
+            subjects=(Subject(kind="folder", id="01F", name="Shoots"),),
+        )
+    )
+    assert site is not None
+    assert site.said[-1] == Named(kind="site", id="01S", recorded="Studio")
+    username = folders_said(
+        _receipt(
+            {"kind": "confirmed", "written": {"filed": [["01A", "01U"]]}},
+            "quillmoss: 1 file",
+            subjects=(Subject(kind="folder", id="01F", name="Shoots"),),
+        )
+    )
+    assert username is not None
+    assert username.said[-1] == Named(kind="username", id="01U", recorded="quillmoss")
+
+
+def test_a_no_on_a_folder_says_who_discarded_which_name_for_which_folder() -> None:
+    said = folders_said(
+        _receipt(
+            {"kind": "ignored"},
+            "quillmoss discarded",
+            subjects=(Subject(kind="folder", id="01F", name="Shoots"),),
+        )
+    )
+    assert said is not None
+    assert said.said == (
+        DOER,
+        " discarded the name quillmoss for ",
+        Named(kind="folder", id="01F", kind_said=True),
+    )
+
+
+def test_a_folder_sift_added_on_its_own_names_the_folder_and_the_person() -> None:
+    """ "Added 904 files in the folder X to Y" named nobody doing it and linked neither."""
+    held = {"folder_id": "01F", "person_id": "01P", "assets": ["01A", "01B"]}
+    folder, person = (
+        Named(kind="folder", id="01F", kind_said=True),
+        Named(kind="person", id="01P", recorded="Ada"),
+    )
+    added = filed_said(_receipt({"kind": SILENT, **held}, object_name="Ada"))
+    assert added is not None
+    assert added.said == (DOER, " added 2 files in ", folder, " to ", person)
+    back = filed_said(_receipt({"kind": TAKEN_BACK, **held}, object_name="Ada"))
+    assert back is not None
+    assert back.said == (DOER, " removed 2 files in ", folder, " from ", person)
+    none = filed_said(_receipt({"kind": SILENT, **held, "assets": []}, object_name="Ada"))
+    assert none is not None and none.said[1] == " added "
+    assert filed_said(_receipt({"kind": SILENT, "person_id": "01P"})) is None

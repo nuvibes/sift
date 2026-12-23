@@ -13,7 +13,7 @@ from sift.kernel.access.history_reads import _seconds
 from sift.kernel.access.history_unshown import shown_of
 from sift.kernel.access.sentences import A_THING, SIFT, Part, Piece
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.db import Database, Row, point_read
+from sift.kernel.db import Database, Row, in_clause, point_read
 
 # --- NINE MORE SOURCES --------------------------------------------------------------------------
 #
@@ -197,7 +197,7 @@ def _named_site(row: Row) -> Piece | None:
 async def _unread_sources(
     database: Database,
     viewer: Viewer,
-    asset_id: str,
+    file: Piece,
     *,
     here: set[str],
     hides_recorded: bool,
@@ -215,22 +215,20 @@ async def _unread_sources(
     is who pressed the passes here (`Pressers`).
     """
     events: list[Event] = []
-    events.extend(await _watermark_events(database, asset_id, here, filed_by_watermark, pressers))
-    events.extend(await _download_events(database, viewer, asset_id, here, arrived))
-    events.extend(await _built_events(database, asset_id, here, pressers))
-    events.extend(await _faces_off_events(database, asset_id, here))
-    events.extend(await _hidden_events(database, viewer, asset_id, hides_recorded))
+    events.extend(await _watermark_events(database, file, here, filed_by_watermark, pressers))
+    events.extend(await _download_events(database, viewer, file, here, arrived))
+    events.extend(await _built_events(database, file, here, pressers))
+    events.extend(await _faces_off_events(database, file, here))
+    events.extend(await _hidden_events(database, viewer, file, hides_recorded))
     if {"stash_box_kept", "stash_boxes"} <= here:
-        events.extend(await kept_events(database, "asset", asset_id))
-    events.extend(
-        await _passes_said(database, asset_id, here=here, arrived=arrived, pressers=pressers)
-    )
+        events.extend(await kept_events(database, file))
+    events.extend(await _passes_said(database, file, here=here, arrived=arrived, pressers=pressers))
     return events
 
 
 async def _watermark_events(
     database: Database,
-    asset_id: str,
+    file: Piece,
     here: set[str],
     filed_by_watermark: bool,
     pressers: Pressers,
@@ -238,7 +236,7 @@ async def _watermark_events(
     """What the watermark pass looked for, read, and had refused."""
     events: list[Event] = []
     if "watermark_scans" in here:
-        for row in await database.fetch_all(_WATERMARK_SCAN, (asset_id,)):
+        for row in await database.fetch_all(_WATERMARK_SCAN, (file.id,)):
             # A scan that FOUND something is told by the reading below, in the words of what it
             # read. Drawing both would be the looking and its answer as two lines, which is the
             # duplicate attribution the folds in `history_folds` exist to end.
@@ -251,13 +249,13 @@ async def _watermark_events(
                         actor=actor,
                         actor_name=actor_name,
                         kind="watermark",
-                        pieces=say.watermark_none(by=by),
+                        pieces=say.watermark_none(file, by=by),
                         via="watermark",
                         routine=by is None,
                     )
                 )
     if "watermark_reads" in here:
-        for row in await database.fetch_all(_WATERMARK_READ, (asset_id,)):
+        for row in await database.fetch_all(_WATERMARK_READ, (file.id,)):
             at = int(row["read_at"])
             actor, actor_name, by = by_pressed(pressers.of(_WATERMARK_READ.name, at))
             events.append(
@@ -270,6 +268,7 @@ async def _watermark_events(
                     # filed: one that filed nothing says its letters instead, because the site it
                     # would name is the matcher's guess (see `watermark_found`).
                     pieces=say.watermark_found(
+                        file,
                         row["kind"],
                         row["text"],
                         _named_site(row) if filed_by_watermark else None,
@@ -281,7 +280,7 @@ async def _watermark_events(
                 )
             )
     if "watermark_refusals" in here:
-        for row in await database.fetch_all(_WATERMARK_REFUSED, (asset_id,)):
+        for row in await database.fetch_all(_WATERMARK_REFUSED, (file.id,)):
             events.append(
                 Event(
                     at=int(row["created_at"]),
@@ -290,13 +289,18 @@ async def _watermark_events(
                     actor=Actor.SOMEBODY,
                     actor_name=None,
                     kind="watermark",
-                    pieces=say.watermark_refused(),
+                    pieces=say.watermark_refused(file),
                 )
             )
     return events
 
 
 _USERNAME_ON = "SELECT id FROM usernames WHERE name = ? COLLATE NOCASE AND site_id = ?"
+#: The usernames the download lines of one page name, read once for the page.
+_USERNAMES_ON = (
+    "SELECT id, site_id, name FROM usernames WHERE name COLLATE NOCASE IN (?*)"
+    " AND site_id IS NOT NULL"
+)
 _SITE_CALLED = "SELECT id FROM sites WHERE name = ? COLLATE NOCASE"
 
 
@@ -326,10 +330,24 @@ async def _told_where(
     return told
 
 
+async def _usernames_linked(database: Database, rows: list[Row]) -> dict[tuple[str, str], Piece]:
+    """The username each download came from as the way to it, by its Site and its name folded."""
+    names = sorted({str(row["username"]) for row in rows if row["username"] and row["site_id"]})
+    if not names:
+        return {}
+    statement, bound = in_clause(_USERNAMES_ON, names)
+    return {
+        (str(one["site_id"]), str(one["name"]).casefold()): say.thing(
+            "username", str(one["id"]), str(one["name"])
+        )
+        for one in await database.fetch_all(statement, bound)
+    }
+
+
 async def _download_events(
     database: Database,
     viewer: Viewer,
-    asset_id: str,
+    file: Piece,
     here: set[str],
     arrived: tuple[int, object] | None,
 ) -> list[Event]:
@@ -337,10 +355,10 @@ async def _download_events(
     events: list[Event] = []
     if "downloads" in here:
         landing = True
-        downloads = list(await database.fetch_all(_DOWNLOADED, (asset_id,)))
+        downloads = list(await database.fetch_all(_DOWNLOADED, (file.id,)))
         told = {} if viewer.is_admin else await _told_where(database, viewer, downloads)
-        # WHO ASKED FOR IT (download v33): the one line here that names a user, so the one place
-        # this function reads a name. "You downloaded this file from ..." for the viewer's own paste.
+        linked = await _usernames_linked(database, downloads)
+        # Who asked for it (download v33): "You downloaded clip.mp4 from ..." for the viewer's own.
         asked = _Who(
             viewer=viewer,
             names=await _names_of(
@@ -367,6 +385,9 @@ async def _download_events(
             site, username = told.get(
                 str(row["id"]), (_named_site(row) or row["site"], row["username"])
             )
+            if username:
+                way = linked.get((str(row["site_id"]), str(username).casefold()))
+                username = way or username
             events.append(
                 Event(
                     at=min(moment, arrived[0]) if landed and arrived is not None else moment,
@@ -374,6 +395,7 @@ async def _download_events(
                     actor_name=actor_name,
                     kind="downloaded",
                     pieces=say.downloaded(
+                        file,
                         site,
                         username,
                         arrived[1] if landed and arrived is not None else None,
@@ -386,13 +408,13 @@ async def _download_events(
 
 
 async def _built_events(
-    database: Database, asset_id: str, here: set[str], pressers: Pressers
+    database: Database, file: Piece, here: set[str], pressers: Pressers
 ) -> list[Event]:
     """What Sift built from the file, a line a sitting, and its reading for Smart Search."""
     events: list[Event] = []
     # ONE LINE for the pictures and copies Sift built in one sitting, at the moment the first of
     # them was made (`episodes`). See `made_ready`.
-    built = list(await database.fetch_all(_DERIVATIVES, (asset_id,)))
+    built = list(await database.fetch_all(_DERIVATIVES, (file.id,)))
     for run in episodes([int(row["created_at"]) for row in built]):
         at = int(built[run[0]]["created_at"])
         actor, actor_name, by = by_pressed(pressers.of(_DERIVATIVES.name, at))
@@ -402,12 +424,14 @@ async def _built_events(
                 actor=actor,
                 actor_name=actor_name,
                 kind="ready",
-                pieces=say.made_ready([str(built[position]["kind"]) for position in run], by=by),
+                pieces=say.made_ready(
+                    file, [str(built[position]["kind"]) for position in run], by=by
+                ),
                 routine=by is None,
             )
         )
     if "semantic_indexed" in here:
-        rows = await database.fetch_all(_INDEXED, (asset_id,))
+        rows = await database.fetch_all(_INDEXED, (file.id,))
         for position, row in enumerate(rows):
             at = _seconds(row["indexed_at"]) or 0
             # A second set of models beside the first: a library moving to newer ones.
@@ -419,18 +443,18 @@ async def _built_events(
                     actor=actor,
                     actor_name=actor_name,
                     kind="ready",
-                    pieces=say.read_its_meaning(by=by, again=again),
+                    pieces=say.read_its_meaning(file, by=by, again=again),
                     routine=by is None,
                 )
             )
     return events
 
 
-async def _faces_off_events(database: Database, asset_id: str, here: set[str]) -> list[Event]:
+async def _faces_off_events(database: Database, file: Piece, here: set[str]) -> list[Event]:
     """The faces taken off or set aside, and each person ruled out of the file."""
     events: list[Event] = []
     if "face_removals" in here:
-        taken = list(await database.fetch_all(_FACES_OFF, (asset_id,)))
+        taken = list(await database.fetch_all(_FACES_OFF, (file.id,)))
         if taken:
             moments = [_seconds(row["created_at"]) for row in taken]
             told = [one for one in moments if one is not None]
@@ -440,11 +464,11 @@ async def _faces_off_events(database: Database, asset_id: str, here: set[str]) -
                     actor=Actor.SOMEBODY,
                     actor_name=None,
                     kind="face_off",
-                    pieces=say.faces_taken_off(len(taken)),
+                    pieces=say.faces_taken_off(file, len(taken)),
                 )
             )
     if "face_ignored" in here:
-        aside = list(await database.fetch_all(_FACES_ASIDE, (asset_id,)))
+        aside = list(await database.fetch_all(_FACES_ASIDE, (file.id,)))
         if aside:
             moments = [_seconds(row["created_at"]) for row in aside]
             told = [one for one in moments if one is not None]
@@ -454,10 +478,10 @@ async def _faces_off_events(database: Database, asset_id: str, here: set[str]) -
                     actor=Actor.SOMEBODY,
                     actor_name=None,
                     kind="face_off",
-                    pieces=say.faces_set_aside(len(aside)),
+                    pieces=say.faces_set_aside(file, len(aside)),
                 )
             )
-    for row in await database.fetch_all(_RULED_OUT, (asset_id,)):
+    for row in await database.fetch_all(_RULED_OUT, (file.id,)):
         events.append(
             Event(
                 at=int(row["refused_at"]),
@@ -465,7 +489,7 @@ async def _faces_off_events(database: Database, asset_id: str, here: set[str]) -
                 actor_name=None,
                 kind="ruled_out",
                 pieces=say.person_refused(
-                    say.thing("person", str(row["person_id"]), str(row["name"]))
+                    say.thing("person", str(row["person_id"]), str(row["name"])), file
                 ),
             )
         )
@@ -473,7 +497,7 @@ async def _faces_off_events(database: Database, asset_id: str, here: set[str]) -
 
 
 async def _hidden_events(
-    database: Database, viewer: Viewer, asset_id: str, hides_recorded: bool
+    database: Database, viewer: Viewer, file: Piece, hides_recorded: bool
 ) -> list[Event]:
     """The file hidden, from the column, where the ledger never saw it."""
     events: list[Event] = []
@@ -482,7 +506,7 @@ async def _hidden_events(
     # hiding AND the showing again, each with its own moment, so this line is drawn only for a
     # concealment the ledger never saw.
     if not hides_recorded:
-        for row in await database.fetch_all(_HIDDEN, (asset_id, viewer.id)):
+        for row in await database.fetch_all(_HIDDEN, (file.id, viewer.id)):
             if int(row["hidden"]) and row["hidden_at"] is not None:
                 events.append(
                     Event(
@@ -490,7 +514,7 @@ async def _hidden_events(
                         actor=Actor.YOU,
                         actor_name=None,
                         kind="hidden",
-                        pieces=say.hidden_here(),
+                        pieces=say.hidden_here(file),
                     )
                 )
     return events
@@ -498,7 +522,7 @@ async def _hidden_events(
 
 async def _passes_said(
     database: Database,
-    asset_id: str,
+    file: Piece,
     *,
     here: set[str],
     arrived: tuple[int, object] | None,
@@ -515,20 +539,20 @@ async def _passes_said(
     """
     events: list[Event] = []
     if "audio_fingerprints" in here:
-        events += await _music_printed(database, asset_id, pressers)
+        events += await _music_printed(database, file, pressers)
     if {"music_lookups", "workbench_decisions", "workbench_decision_subjects"} <= here:
-        events += await _music_asked(database, asset_id, pressers)
-    events += await _left_out(database, asset_id, pressers)
-    events += await _details_read_again(database, asset_id, pressers, arrived)
+        events += await _music_asked(database, file, pressers)
+    events += await _left_out(database, file, pressers)
+    events += await _details_read_again(database, file, pressers, arrived)
     if {"asset_stash_box_matches", "stash_boxes"} <= here:
-        events += await _matches_waiting(database, asset_id, pressers)
+        events += await _matches_waiting(database, file, pressers)
     return events
 
 
-async def _music_printed(database: Database, asset_id: str, pressers: Pressers) -> list[Event]:
+async def _music_printed(database: Database, file: Piece, pressers: Pressers) -> list[Event]:
     """The music fingerprint, generated."""
     events: list[Event] = []
-    for row in await database.fetch_all(_MUSIC_PRINT, (asset_id,)):
+    for row in await database.fetch_all(_MUSIC_PRINT, (file.id,)):
         at = int(row["computed_at"])
         actor, actor_name, by = by_pressed(pressers.of(_MUSIC_PRINT.name, at))
         events.append(
@@ -539,7 +563,7 @@ async def _music_printed(database: Database, asset_id: str, pressers: Pressers) 
                 # The fingerprints mark: what the line says is a fingerprint generated, which is
                 # the duplicate pass's own line's mark too.
                 kind="scanned",
-                pieces=say.music_fingerprinted(empty=not int(row["size"] or 0), by=by),
+                pieces=say.music_fingerprinted(file, empty=not int(row["size"] or 0), by=by),
                 # Housekeeping, as the pictures Sift generates for a file are: one sitting of
                 # them is one line (`_one_processed_line`). Not where somebody pressed it.
                 routine=by is None,
@@ -548,10 +572,10 @@ async def _music_printed(database: Database, asset_id: str, pressers: Pressers) 
     return events
 
 
-async def _music_asked(database: Database, asset_id: str, pressers: Pressers) -> list[Event]:
+async def _music_asked(database: Database, file: Piece, pressers: Pressers) -> list[Event]:
     """AcoustID's answer, where the song is not already said."""
     events: list[Event] = []
-    for row in await database.fetch_all(_MUSIC_ASKED, (asset_id,)):
+    for row in await database.fetch_all(_MUSIC_ASKED, (file.id,)):
         status = str(row["status"])
         if status == "named" and int(row["song_said"]):
             continue
@@ -563,7 +587,7 @@ async def _music_asked(database: Database, asset_id: str, pressers: Pressers) ->
                 actor=actor,
                 actor_name=actor_name,
                 kind="asked",
-                pieces=say.acoustid_answered(status, row["title"], by=by),
+                pieces=say.acoustid_answered(file, status, row["title"], by=by),
                 # NOT routine, unlike a stash-box that matched nothing: asking AcoustID sends
                 # the file's fingerprint to somebody else's service, a task of its own that
                 # runs when it is pressed out of the box, so it is never folded out of sight
@@ -573,10 +597,10 @@ async def _music_asked(database: Database, asset_id: str, pressers: Pressers) ->
     return events
 
 
-async def _left_out(database: Database, asset_id: str, pressers: Pressers) -> list[Event]:
+async def _left_out(database: Database, file: Piece, pressers: Pressers) -> list[Event]:
     """A pass that gave up on the file."""
     events: list[Event] = []
-    for row in await database.fetch_all(_LEFT_OUT, (asset_id,)):
+    for row in await database.fetch_all(_LEFT_OUT, (file.id,)):
         at = int(row["at"])
         product = str(row["product"])
         actor, actor_name, by = by_pressed(pressers.of_verdict(product, at))
@@ -586,14 +610,14 @@ async def _left_out(database: Database, asset_id: str, pressers: Pressers) -> li
                 actor=actor,
                 actor_name=actor_name,
                 kind="left_out",
-                pieces=say.could_not(product, again=bool(int(row["transient"])), by=by),
+                pieces=say.could_not(file, product, again=bool(int(row["transient"])), by=by),
             )
         )
     return events
 
 
 async def _details_read_again(
-    database: Database, asset_id: str, pressers: Pressers, arrived: tuple[int, object] | None
+    database: Database, file: Piece, pressers: Pressers, arrived: tuple[int, object] | None
 ) -> list[Event]:
     """The details read again after the file arrived."""
     events: list[Event] = []
@@ -601,7 +625,7 @@ async def _details_read_again(
     # else here, as an arriving file's fingerprints are (`identity.record_fingerprints`). A read
     # after that sitting (a Run task press of File details, a pass that reads files again) is said.
     taken_in = None if arrived is None else arrived[0] + EPISODE_GAP
-    for row in await database.fetch_all(_DETAILS_READ, (asset_id,)):
+    for row in await database.fetch_all(_DETAILS_READ, (file.id,)):
         if taken_in is not None and int(row["probed_at"]) <= taken_in:
             continue
         at = int(row["probed_at"])
@@ -612,17 +636,17 @@ async def _details_read_again(
                 actor=actor,
                 actor_name=actor_name,
                 kind="ready",
-                pieces=say.details_read_again(by=by),
+                pieces=say.details_read_again(file, by=by),
                 routine=by is None,
             )
         )
     return events
 
 
-async def _matches_waiting(database: Database, asset_id: str, pressers: Pressers) -> list[Event]:
+async def _matches_waiting(database: Database, file: Piece, pressers: Pressers) -> list[Event]:
     """A stash-box match waiting for somebody."""
     events: list[Event] = []
-    for row in await database.fetch_all(_WAITING_MATCH, (asset_id,)):
+    for row in await database.fetch_all(_WAITING_MATCH, (file.id,)):
         at = int(row["found_at"])
         actor, actor_name, by = by_pressed(pressers.of(_WAITING_MATCH.name, at))
         events.append(
@@ -631,7 +655,7 @@ async def _matches_waiting(database: Database, asset_id: str, pressers: Pressers
                 actor=actor,
                 actor_name=actor_name,
                 kind="asked",
-                pieces=say.asked_and_waiting(str(row["box"]), by=by),
+                pieces=say.asked_and_waiting(str(row["box"]), file, by=by),
             )
         )
     return events

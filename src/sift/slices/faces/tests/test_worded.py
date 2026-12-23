@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 
+from sift.kernel.access.sentences import today_words
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import DOER, Named, Recorded
 from sift.slices.faces.worded import identified_said, ignored_said
@@ -76,12 +77,14 @@ def test_a_run_counts_the_faces_it_recorded_rather_than_the_title() -> None:
 
 
 def test_a_confirmed_run_of_matches_is_worded_from_its_count() -> None:
-    """The title as it is stored now, one match and many; faces keep their stored title."""
+    """The title as it is stored now, one match and many, and a run of faces."""
     for title in ("You confirmed 1 match as X", "You confirmed 1,204 matches as X"):
         said = identified_said(_receipt({"person_id": "01P", "track_ids": ["a", "b"]}, title))
         assert said is not None and said.said[1] == " confirmed 2 faces as "
     faces = _receipt({"person_id": "01P", "track_ids": ["a"]}, "You confirmed 1 face as X")
-    assert identified_said(faces) is None
+    said = identified_said(faces)
+    assert said is not None
+    assert said.said == (DOER, " confirmed 1 face as ", Named(kind="person", id="01P"))
 
 
 def test_a_no_about_one_face_written_with_the_plural_verb_reads_singular() -> None:
@@ -97,7 +100,7 @@ def test_a_no_about_one_face_written_with_the_plural_verb_reads_singular() -> No
     assert said.said == (DOER, " said 1 face is not ", Named(kind="person", id="01P"))
     first = said.more[0]
     assert isinstance(first, str)
-    assert first.startswith("It was Recognized by Sift. Undo puts the name on it")
+    assert first.startswith("The face was Recognized by Sift. Undo puts the name back")
     # A No about several faces is worded from its payload too, its stored line kept under it.
     several = replace(
         _receipt(
@@ -125,9 +128,8 @@ def test_a_no_written_since_the_verb_agreed_names_the_person_by_the_readers_word
     assert said.said == (DOER, " said 1 face is not ", Named(kind="person", id="01P"))
 
 
-def test_an_agreement_about_one_face_stored_with_those_appearance_reads_that_appearance() -> None:
-    """ "leaves those appearance waiting" as the stored detail of an agreement about one face is
-    read right without a migration; a detail about several faces keeps its words."""
+def test_an_agreement_s_stored_line_is_read_in_today_s_words() -> None:
+    """ "leaves those appearance waiting" is read right without a migration, for one and several."""
     stored = (
         "Sift learned from 1 face of theirs. Taking this back leaves those appearance waiting "
         "under Needs your input, as they were, and removes the pictures. No file is touched and "
@@ -140,14 +142,20 @@ def test_an_agreement_about_one_face_stored_with_those_appearance_reads_that_app
     said = identified_said(one)
     assert said is not None
     assert said.said == (DOER, " confirmed 1 face as ", Named(kind="person", id="01P"))
-    assert said.more == (stored.replace("those appearance ", "that appearance "),)
+    assert today_words(str(said.more[0])) == (
+        "Sift learned from 1 face. Undo leaves the face waiting under Needs your input, as before,"
+        " and removes the pictures. No file is touched and nothing is deleted."
+    )
     several = replace(
         _receipt(
             {"person_id": "01P", "track_ids": ["01T", "01U"]}, "You agreed with 2 faces for X"
         ),
         detail=stored.replace("appearance ", "appearances "),
     )
-    assert identified_said(several) is None
+    said = identified_said(several)
+    assert said is not None
+    assert said.said == (DOER, " confirmed 2 faces as ", Named(kind="person", id="01P"))
+    assert "leaves the faces waiting" in today_words(str(said.more[0]))
 
 
 def test_a_rematch_run_says_how_sure_from_the_least_to_the_most() -> None:

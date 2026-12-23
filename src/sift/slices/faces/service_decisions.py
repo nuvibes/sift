@@ -15,7 +15,7 @@ from typing import Any
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.catalog import forget_kept_on, keep_for_undo_on, kept_for_undo_on
-from sift.kernel.access.sentences import counted_faces
+from sift.kernel.access.sentences import counted_faces, the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PRESS_HOLD_TARGET_MS, PagePacer
@@ -383,21 +383,16 @@ class DecisionsMixin(PicturesMixin):
             track_ids = [one.id for one in run]
             answered = await self._faces_answered(track_ids, person_id, FACE_SAID_YES)
             learned = await self._taught_payload(person_id, taught, track_ids)
-            one = len(run) == 1
             counted = counted_faces(len(run))
             if act == NAMED_GROUPS:
                 title = f"You named {counted} as {found.name}"
-                back = "clears the name from " + ("it" if one else "them")
+                back = f"clears the name from {the_faces(len(run))}"
             else:
                 title = f"You confirmed {counted} as {found.name}"
-                back = (
-                    "leaves "
-                    + ("it" if one else "them")
-                    + (
-                        " waiting under Needs your input, as before"
-                        if act == AGREED_WITH_PROPOSALS
-                        else " Recognized by Sift, as before"
-                    )
+                back = f"leaves {the_faces(len(run))}" + (
+                    " waiting under Needs your input, as before"
+                    if act == AGREED_WITH_PROPOSALS
+                    else " Recognized by Sift, as before"
                 )
             subjects: list[Subject] = [Subject(kind="person", id=person_id)]
             subjects += [
@@ -413,7 +408,7 @@ class DecisionsMixin(PicturesMixin):
                     user_id=viewer.id,
                     title=title,
                     detail=(
-                        f"Sift learns from {'it' if one else 'them'}. Undo {back}, "
+                        f"Sift learns from {the_faces(len(run))}. Undo {back}, "
                         "and removes the pictures. No file is touched and nothing is deleted."
                     ),
                     payload=json.dumps(
@@ -688,8 +683,7 @@ class DecisionsMixin(PicturesMixin):
         # "Discarded", the word on the button and the tab.
         title = f"A group of {many} discarded" if ignored else f"A group of {many} restored"
         detail = (
-            f"{many} from that group won't be offered again. Nothing was deleted and no file "
-            "was touched."
+            f"Sift won't offer the {many} again. Nothing was deleted and no file was touched."
             if ignored
             else f"{many} are back among the groups waiting for a name."
         )

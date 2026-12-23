@@ -39,6 +39,7 @@ from sift.kernel.access.sentences import (
     STALE_IN_A_TITLE,
     said,
     text_of,
+    thing,
     today_words,
     watermark_refused,
 )
@@ -201,10 +202,10 @@ async def test_a_share_nothing_recorded_is_somebody_s_and_names_no_one(
 
 
 def test_a_refused_watermark_does_not_say_you() -> None:
-    line = text_of(watermark_refused())
+    line = text_of(watermark_refused(thing("asset", "a1", "clip.mp4")))
 
     assert not line.startswith("You")
-    assert line == "The filing from the watermark on this file was permanently undone"
+    assert line == "The filing from the watermark on clip.mp4 was permanently undone"
 
 
 # --- 6. "here" on a page that is not the file ------------------------------------------------------

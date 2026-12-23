@@ -111,10 +111,11 @@ async def test_a_sites_usernames_say_who_added_them_and_a_box_made_site_names_it
     made = [one for one in events if one.actor is Actor.STASH_BOX]
     assert [one.actor_name for one in made] == ["StashDB"]
     said = {one.what for one in events if one.kind == "filed"}
-    assert "You added the username wrenna to this Site" in said
-    assert "Another user added the username rowanp to this Site" in said
-    assert "The username nadiav was added to this Site before Sift recorded how" in said
-    assert any(line.startswith("Sift added the username quillmoss to this Site") for line in said)
+    assert "You added the username wrenna to Quillhouse" in said
+    # The User who added it by hand, by Username, as the reader is an admin.
+    assert any(one.startswith("guest") and " added the username rowanp to " in one for one in said)
+    assert "The username nadiav was added to Quillhouse before Sift recorded how" in said
+    assert any(line.startswith("Sift added the username quillmoss to Quillhouse") for line in said)
 
 
 async def test_every_thread_draws_without_the_tables_a_feature_never_made(

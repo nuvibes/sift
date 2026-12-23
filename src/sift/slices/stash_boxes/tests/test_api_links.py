@@ -59,6 +59,7 @@ def test_what_has_been_agreed_is_readable_by_anybody_looking_at_the_page(
             "box_id": None,
             "box_name": None,
             "box_slug": None,
+            "user_name": None,
         },
     }
 
@@ -364,8 +365,7 @@ def test_the_ledger_line_names_what_a_box_filled_in_and_what_changed_since(
     _write(db_path(client), [("DELETE FROM enrichment_runs WHERE local_id = ?", (person,))])
     line = _ledger_line(client)
     assert line == (
-        f"{name} was linked before Sift recorded what a stash-box fills in, and agrees on"
-        " birthdate (1991-02-02)"
+        f"{name} was linked before Sift recorded the answer, and agrees on birthdate (1991-02-02)"
     )
     assert "no record" not in line.casefold()
 

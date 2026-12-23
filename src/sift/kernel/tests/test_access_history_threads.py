@@ -126,9 +126,9 @@ async def test_a_files_receipts_draw_whatever_their_payload_holds(
 
     lines = said(events)
     for number in range(5):
-        assert f"Sift named person here, receipt {number}" in lines
+        assert f"Sift named person in solo.mp4, receipt {number}" in lines
     linked = next(one for one in events if one.what.endswith("receipt 4"))
-    assert [one.id for one in linked.links] == [world.person]
+    assert {one.id for one in linked.links} == {world.solo, world.person}
     # The receipt with a verb is worded from the record, and the Photo Set it names is linked.
     assert any(link.id == world.photo_set for one in events for link in one.links)
 
@@ -176,7 +176,7 @@ async def test_a_carried_attribution_is_said_as_its_receipt_says_it(
         " VALUES (?, ?, 'copy', ?)",
         (world.solo, CARRIED, AT),
     )
-    title = say.carried_sentence(from_name="twin.mp4", person="Neve Alder")
+    title = say.carried_sentence(file="clip.mp4", from_name="twin.mp4", person="Neve Alder")
     await receipt(
         temp_db,
         "01HX0000000000000000001140",
@@ -297,7 +297,7 @@ async def test_a_tags_thread_says_what_it_was_called_when_another_was_merged_int
     events = await history_of_tag(temp_db, actors.admin, world.tag)
 
     lines = said(events)
-    assert any(line.endswith(", when this tag was called seaside") for line in lines)
+    assert any(line.endswith(", when tag was called seaside") for line in lines)
     assert [one for one in events if one.actor is Actor.STASH_BOX]
     addresses = [href for one in events for href in hrefs(one.pieces)]
     assert any(href.startswith("/browse?in=") for href in addresses)

@@ -438,7 +438,7 @@ def _said(name: str, home: Home, files: int, gone: bool) -> tuple[str, str]:
     detail = (
         f"{counted} moved to {home.handle} on {home.site}."
         + (f" The Site {name} was deleted." if gone else f" The Site {name} keeps the rest.")
-        + " Undo restores the Site with its files."
+        + " Undo restores the Site with the files."
     )
     return title, detail
 

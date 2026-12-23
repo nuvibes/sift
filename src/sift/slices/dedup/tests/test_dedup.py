@@ -495,12 +495,14 @@ async def test_the_receipt_names_the_file_the_disk_kept(
     await service.settle_group(group, keep=keep, actor=admin)
 
     ((written, *_), _total) = await receipts.recent(limit=1, offset=0)
-    assert written.detail.endswith(f"Sift couldn't delete {stored[stays]}, which is still here.")
+    assert written.detail.endswith(
+        f"Sift couldn't delete {stored[stays]}, which is still in your library."
+    )
     bench = Workbench()
     bench.register(DedupQueue.__new__(DedupQueue))
     line = (await worded_or_stored(temp_db, bench, admin, [(written, 1)]))[written.id]
     assert line.said == (
-        f"Kept {stored[keep]}, deleted {stored[goes]}, and couldn't delete {stored[stays]}"
+        f"You kept {stored[keep]}, deleted {stored[goes]}, and couldn't delete {stored[stays]}"
     )
     assert [one.id for one in line.pieces if one.kind == "asset"] == [keep, stays]
 

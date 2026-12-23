@@ -454,7 +454,9 @@ async def test_a_standing_answer_that_is_right_stays(
     assert await store.folder_person_stands(str(pair["id"]), world.pair)
 
 
+@pytest.mark.parametrize("by", ["Added", "Sift added"])
 async def test_a_file_in_two_such_folders_is_taken_back_under_the_one_that_filed_it(
+    by: str,
     misfiled_names: MisfiledNames,
     temp_db: Database,
     library: Library,
@@ -472,8 +474,8 @@ async def test_a_file_in_two_such_folders_is_taken_back_under_the_one_that_filed
     assert planned.place == "Juno Pell"
     await temp_db.execute(
         "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at)"
-        " VALUES (?, 'filed', 'Added 1 file in the folder Orla Fennimore to Nadia Vance', '', ?, 1)",
-        (new_id(), json.dumps({"kind": "silent", "person_id": nadia, "assets": [one]})),
+        " VALUES (?, 'filed', ? || ' 1 file in the folder Orla Fennimore to Nadia Vance', '', ?, 1)",
+        (new_id(), by, json.dumps({"kind": "silent", "person_id": nadia, "assets": [one]})),
     )
     await temp_db.execute(
         "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at)"

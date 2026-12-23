@@ -97,10 +97,8 @@ def test_pieces_place_each_thing_where_it_sits_and_never_search() -> None:
 
 
 def test_a_face_match_is_one_sentence_on_every_screen() -> None:
-    """The file, the person's page and the feed (its Decisions too) say ONE sentence, and only the
-    vantage word changes."""
-    on_the_file = say.text_of(say.recognized_face(PERSON, "here", [0.75]))
-    on_her_page = say.text_of(say.recognized_face("this person", say.said("in ", FILE), [0.75]))
+    """The file, the person's page and the feed (its Decisions too) say ONE sentence."""
+    on_a_page = say.text_of(say.recognized_face(PERSON, FILE, [0.75]))
     in_the_feed = say.text_of(
         _feed(
             "linked",
@@ -112,10 +110,8 @@ def test_a_face_match_is_one_sentence_on_every_screen() -> None:
             sures=[0.75],
         )
     )
-    assert on_the_file == f"Sift recognized {SOMEBODY} here, 75% sure"
-    assert on_her_page == "Sift recognized this person in holiday.mp4, 75% sure"
-    assert in_the_feed == f"Sift recognized {SOMEBODY} in holiday.mp4, 75% sure"
-    assert say.matched_sentence(SOMEBODY, [0.75]) == on_the_file
+    assert on_a_page == in_the_feed == f"Sift recognized {SOMEBODY} in holiday.mp4, 75% sure"
+    assert say.matched_sentence(SOMEBODY, "holiday.mp4", [0.75]) == on_a_page
 
 
 def test_a_folded_list_carries_its_rest_in_one_piece() -> None:
@@ -155,17 +151,17 @@ def test_a_folded_song_links_where_it_came_from_and_opens_to_the_files_it_named(
 
 def test_a_line_counting_many_files_says_whose_names_in_the_plural() -> None:
     """A Site's or a tag's counted line says the task's plural phrase past one file: "Sift filed
-    4,000 files under it from file names", never "from the file's name" (one file's words)."""
+    4,000 files under Studio from file names", never "from the file's name" (one file's words)."""
     many = say.thing("files", "p1", "4,000 files")
     one = say.thing("files", "p1", "1 file")
-    assert say.text_of(say.filed_under("Sift", "filename", many, 4181)) == (
-        "Sift filed 4,000 files under this Site from file names"
+    assert say.text_of(say.filed_under("Sift", SITE, "filename", many, 4181)) == (
+        "Sift filed 4,000 files under Studio from file names"
     )
-    assert say.text_of(say.filed_under("Sift", "filename", one, 1)) == (
-        "Sift filed 1 file under this Site from the file's name"
+    assert say.text_of(say.filed_under("Sift", SITE, "filename", one, 1)) == (
+        "Sift filed 1 file under Studio from the file's name"
     )
-    assert say.text_of(say.put_on("Sift", "filename", many, 4181)) == (
-        "Sift added this tag to 4,000 files from file names"
+    assert say.text_of(say.put_on("Sift", TAG, "filename", many, 4181)) == (
+        "Sift added the tag poolside to 4,000 files from file names"
     )
     # A task with no plural phrase reads its one phrase, which is true of each file.
     assert say.from_pass("watermark", 9) == " from a watermark"
@@ -206,7 +202,7 @@ def test_an_entity_edit_names_each_field_by_its_own_word_whatever_order() -> Non
     assert (
         say.text_of(other_order)
         == say.text_of(in_order)
-        == "You edited the other names and the parent Site"
+        == "You edited the other names and the parent Site of Studio"
     )
 
 
@@ -240,7 +236,7 @@ def test_every_kind_has_words_for_its_mark_and_none_says_settled() -> None:
     assert set(KINDS) <= set(say.MEANS)
     assert not [one for one in say.MEANS.values() if "workbench" in one.lower()]
     assert say.means("renamed", actor="you") == "Done by you"
-    assert say.means("copied_into", "trim") == "A copy with its ends trimmed"
+    assert say.means("copied_into", "trim") == "A copy with the ends trimmed"
 
 
 #: Builders that are PHRASES, addresses or plumbing rather than a line, each covered where the lines
@@ -278,6 +274,7 @@ _NOT_A_LINE = frozenset(
         "folder_named",
         "download_row",
         "faces_of_person",
+        "the_faces",
         "by_word",
         "from_pass",
         # The pass with its act, and the parts a box's line and a merge's fold are built from:
@@ -292,7 +289,6 @@ _NOT_A_LINE = frozenset(
         # The old names a batch rename kept, read for its line there too.
         "names_before",
         # Words the lines above are filled with.
-        "this_one",
         "undid_answers",
         "filled_field",
         "filled_fields",
@@ -387,7 +383,7 @@ def test_every_builder_is_in_the_table() -> None:
                 object_name="PMVHaven",
                 payload={"song": "Blue"},
             ),
-            "Sift named the song Blue from PMVHaven's page",
+            "Sift named the song Blue on holiday.mp4 from PMVHaven's page",
         ),
         (
             _page(
@@ -401,13 +397,13 @@ def test_every_builder_is_in_the_table() -> None:
                 subjects=[Subject(kind="asset", id="a", name="x.mp4")],
                 payload={"song": "Blue"},
             ),
-            "Sift named the song Blue on x.mp4 from this Site's page",
+            "Sift named the song Blue on x.mp4 from PMVHaven's page",
         ),
         (
             _page(
                 "song_named", FILE_PAGE, by="Sift", payload={"song": "Blue", "source": "acoustid"}
             ),
-            "Sift named the song Blue from AcoustID",
+            "Sift named the song Blue on holiday.mp4 from AcoustID",
         ),
         (
             _page(
@@ -419,7 +415,7 @@ def test_every_builder_is_in_the_table() -> None:
                 object_name="y.mp4",
                 payload={"song": "Blue", "source": "shared", "from": "b"},
             ),
-            "Sift named the song Blue, from the same music as y.mp4",
+            "Sift named the song Blue on holiday.mp4, from the same music as y.mp4",
         ),
         (
             _page(
@@ -433,7 +429,7 @@ def test_every_builder_is_in_the_table() -> None:
                 subjects=[Subject(kind="asset", id="a", name="x.mp4")],
                 payload={"song": "Blue", "source": "shared", "from": "b"},
             ),
-            "Sift named the song Blue on x.mp4, from the same music as this file",
+            "Sift named the song Blue on x.mp4, from the same music as y.mp4",
         ),
         (
             _feed(
@@ -495,18 +491,21 @@ def test_every_builder_is_in_the_table() -> None:
             ).pieces,
             "Sift named the song Blue on 3 files from Studio's page",
         ),
-        (say.undone("song_name"), "The song name was undone"),
+        (
+            say.undone(say.said("Sift named the song Blue on ", FILE)),
+            "Undone: Sift named the song Blue on holiday.mp4",
+        ),
         (
             _feed("decided", title="Chose to fingerprint the music later"),
             "Chose to fingerprint the music later",
         ),
         (
             _page("deleted", FILE_PAGE, payload={"from": "disk"}),
-            "You deleted this file from the disk",
+            "You deleted holiday.mp4 from the disk",
         ),
         (
             _page("deleted", FILE_PAGE, payload={"from": "sift"}),
-            "You deleted this file from Sift only",
+            "You deleted holiday.mp4 from Sift only",
         ),
         (
             _feed(
@@ -519,22 +518,25 @@ def test_every_builder_is_in_the_table() -> None:
             ),
             "Sift added the username harlowquin to Studio from a watermark",
         ),
-        (say.shared_with("You", "fff"), "You shared this file with guest fff"),
+        (say.shared_with("You", "fff", FILE), "You shared holiday.mp4 with guest fff"),
         (
-            say.shared_with(None, "fff", share=False, here="this tag"),
-            "This tag was kept private from guest fff",
+            say.shared_with(None, "fff", say.with_its_kind("tag", TAG), share=False),
+            "The tag poolside was kept private from guest fff",
         ),
-        (say.asked_and_found_nothing(A_BOX), "Sift asked StashDB and nothing matched"),
+        (
+            say.asked_and_found_nothing(A_BOX, FILE),
+            "Sift asked StashDB about holiday.mp4 and nothing matched",
+        ),
         (
             say.person_added("Sift", PERSON, "folder"),
             f"Sift added {SOMEBODY} to the library from a folder name",
         ),
         (
-            say.kept_mine(None, A_BOX, "breast type"),
-            "Your breast type was kept over StashDB's answer",
+            say.kept_mine(None, PERSON, A_BOX, "breast type"),
+            "Neve Alder's breast type was kept over StashDB's answer",
         ),
-        (_page("kept_local", PERSON_PAGE), "You turned off stash-box lookups for this person"),
-        (_page("revealed", FILE_PAGE), "You unhid this file"),
+        (_page("kept_local", PERSON_PAGE), "You turned off stash-box lookups for Neve Alder"),
+        (_page("revealed", FILE_PAGE), "You unhid holiday.mp4"),
     ],
 )
 def test_the_verify_rows_read_exactly(line: say.Line, said: str) -> None:
@@ -560,10 +562,8 @@ def _on_its_page(verb: str, kind: str, name: str, file: str = "holiday.mp4") -> 
 REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
     (
         "a face match on their page",
-        say.recognized_face(
-            "this person", say.said("in ", say.thing("asset", "a", "image.png")), [0.76]
-        ),
-        "Sift recognized this person in image.png, 76% sure",
+        say.recognized_face(PERSON, say.thing("asset", "a", "image.png"), [0.76]),
+        "Sift recognized Neve Alder in image.png, 76% sure",
     ),
     (
         "a face chosen as their cover",
@@ -576,14 +576,14 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             object_id="a",
             object_name="image.png",
         ),
-        "Sift chose this person's face in image.png as the cover",
+        "Sift chose Neve Alder's face in image.png as the cover",
     ),
     (
         "a file chosen as their cover",
         _page(
             "edited", PERSON_PAGE, object_kind="asset", object_id="a", object_name="a1b2c3d4.jpg"
         ),
-        "You chose a1b2c3d4.jpg as the cover",
+        "You chose a1b2c3d4.jpg as Neve Alder's cover",
     ),
     (
         "this file chosen as somebody's cover",
@@ -596,7 +596,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             from_object=True,
             subjects=[Subject(kind="person", id="p", name=SOMEBODY)],
         ),
-        f"You chose this file as {SOMEBODY}'s cover",
+        f"You chose x as {SOMEBODY}'s cover",
     ),
     # A Photo Set named after the person in it must not read as HER cover on the feed.
     (
@@ -621,22 +621,22 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             from_object=True,
             subjects=[Subject(kind="photo_set", id="s", name="Cassia Lynn")],
         ),
-        "You chose this file as the cover of the Photo Set Cassia Lynn",
+        "You chose x as the cover of the Photo Set Cassia Lynn",
     ),
     (
         "a file added to a Collection",
         _on_its_page("linked", "collection", "d", "1600000000000.jpg"),
-        "You added 1600000000000.jpg to this Collection",
+        "You added 1600000000000.jpg to d",
     ),
     (
         "a file removed from a Collection",
         _on_its_page("unlinked", "collection", "d", "clip_12-34.jpg"),
-        "You removed clip_12-34.jpg from this Collection",
+        "You removed clip_12-34.jpg from d",
     ),
     (
         "a tag removed, on the tag's page",
         _on_its_page("unlinked", "tag", "poolside", "0f1e2d3c.mp4"),
-        "You removed this tag from 0f1e2d3c.mp4",
+        "You removed the tag poolside from 0f1e2d3c.mp4",
     ),
     (
         "downloaded",
@@ -648,7 +648,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             object_id="s",
             object_name="Studio",
         ),
-        "Sift downloaded this file from Studio",
+        "Sift downloaded holiday.mp4 from Studio",
     ),
     (
         "a watermark filing in the feed",
@@ -671,7 +671,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[("photo_set", say.thing("photo_set", "ps", "poolside"))],
             payload={"under_floor": 10},
         ),
-        "Sift deleted the Photo Set poolside because it had fewer than 10 photos",
+        "Sift deleted the Photo Set poolside for having fewer than 10 photos",
     ),
     (
         "a download refused, and why",
@@ -684,7 +684,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             object_name="Studio",
             payload={"code": "http-410"},
         ),
-        "Sift couldn't download this file from Studio because it answered 410 Gone",
+        "Sift couldn't download holiday.mp4 from Studio because the Site answered 410 Gone",
     ),
     (
         "a download Sift cannot make yet",
@@ -698,7 +698,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             from_object=True,
             payload={"code": "unsupported"},
         ),
-        "Sift couldn't finish a download from this Site because Sift can't download from it yet",
+        "Sift couldn't finish a download from Studio because Sift can't download from the Site yet",
     ),
     (
         "lookups turned off",
@@ -714,7 +714,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[Subject(kind="asset", id="a", name="9a8b7c6d.jpg")],
             payload={"from": "disk"},
         ),
-        "You deleted 9a8b7c6d.jpg, which this person was in, from the disk",
+        "You deleted 9a8b7c6d.jpg, which Neve Alder was in, from the disk",
     ),
     (
         "a file with this tag deleted",
@@ -725,7 +725,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[Subject(kind="asset", id="a", name="9a8b7c6d.jpg")],
             payload={"from": "sift"},
         ),
-        "You deleted 9a8b7c6d.jpg, which had this tag, from Sift only",
+        "You deleted 9a8b7c6d.jpg, which had the tag poolside, from Sift only",
     ),
     (
         "this file deleted",
@@ -735,7 +735,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[Subject(kind="person", id="p", name=SOMEBODY)],
             payload={"from": "disk"},
         ),
-        f"You deleted this file, which was on {SOMEBODY}, from the disk",
+        f"You deleted holiday.mp4, which was on {SOMEBODY}, from the disk",
     ),
     (
         "shared with a guest",
@@ -749,36 +749,36 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
     ),
     (
         "kept private from a guest",
-        say.shared_with(None, "fff", share=False, here="this tag"),
-        "This tag was kept private from guest fff",
+        say.shared_with(None, "fff", say.with_its_kind("tag", TAG), share=False),
+        "The tag poolside was kept private from guest fff",
     ),
     (
         "a watermark filing undone",
-        say.watermark_refused(),
-        "The filing from the watermark on this file was permanently undone",
+        say.watermark_refused(FILE),
+        "The filing from the watermark on holiday.mp4 was permanently undone",
     ),
     (
         "face data deleted",
         _feed("forgot", subjects=[("setting", say.Piece("Faces"))], count=1203),
-        "You deleted everything in Faces and the names it added to 1,203 files",
+        "You deleted everything in Faces and the names added to 1,203 files",
     ),
-    ("a save to your device", _page("saved", FILE_PAGE), "You saved this file to your device"),
+    ("a save to your device", _page("saved", FILE_PAGE), "You saved holiday.mp4 to your device"),
     (
         "fingerprints",
         _page("scanned", FILE_PAGE, by="Sift"),
-        "Sift generated fingerprints for this file",
+        "Sift generated fingerprints for holiday.mp4",
     ),
     (
         "fingerprints that came back empty",
         _page("scanned", FILE_PAGE, by="Sift", payload={"empty": True}),
-        "Sift found nothing to fingerprint in this file",
+        "Sift found nothing to fingerprint in holiday.mp4",
     ),
     (
         "fingerprints that came back empty, in the feed",
         _feed("scanned", by="Sift", subjects=[("asset", FILE)], payload={"empty": True}),
         "Sift found nothing to fingerprint in holiday.mp4",
     ),
-    ("faces removed", say.faces_taken_off(3), "3 faces were removed from this file"),
+    ("faces removed", say.faces_taken_off(FILE, 3), "3 faces were removed from holiday.mp4"),
     (
         "a task ran, with its counts",
         _feed(
@@ -816,7 +816,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[("run", say.Piece("Identify"))],
             payload={"seconds": 3900, "files": 300, "jobs_failed": 0, "stopped": True},
         ),
-        "You ran Identify for 1 h 5 min and it ended early: 300 files",
+        "You ran Identify for 1 h 5 min, which ended early: 300 files",
     ),
     (
         "a dry run, with what it said",
@@ -873,7 +873,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[("run", say.Piece("Automatic backup"))],
             payload={"task": "backup", "outcome": "failed", "seconds": 5, "said": "disk I/O error"},
         ),
-        "Sift ran Automatic backup for 5 s and it failed",
+        "Sift ran Automatic backup for 5 s, which failed",
     ),
     (
         "a task's run somebody canceled ended early",
@@ -882,7 +882,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             subjects=[("run", say.Piece("Automatic backup"))],
             payload={"task": "backup", "outcome": "canceled", "seconds": 5, "said": None},
         ),
-        "You ran Automatic backup for 5 s and it ended early",
+        "You ran Automatic backup for 5 s, which ended early",
     ),
     (
         "a run whose note is only a sentence",
@@ -955,12 +955,12 @@ def test_a_recolour_an_older_build_recorded_still_reads() -> None:
         (
             "restored",
             ("backup", BACKUP),
-            "Sift restored this library from the backup from 14 November 2023",
+            "Sift restored the library from the backup from 14 November 2023",
         ),
         (
             "adopted",
             ("database_file", DATABASE_FILE),
-            "Sift created this library from the database file old-library.sqlite3",
+            "Sift created the library from the database file old-library.sqlite3",
         ),
     ],
     ids=["a backup", "a database file"],
@@ -1026,7 +1026,11 @@ def test_a_library_says_where_it_came_from(
             {**FROM_LAPTOP, "library": "{by}"},
             "You opened another library on DESK-ONE, from LAPTOP-TWO",
         ),
-        ("restarted", {"here": True}, "You restarted Sift on DESK-ONE, from its own screen"),
+        (
+            "restarted",
+            {"here": True},
+            "You restarted Sift on DESK-ONE, from the computer's own screen",
+        ),
         (
             "restarted",
             {"from": "{subjects}"},

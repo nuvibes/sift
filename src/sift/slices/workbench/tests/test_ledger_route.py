@@ -343,7 +343,7 @@ def test_a_removed_setting_is_named_as_it_was_last_called_and_its_values_are_not
 ) -> None:
     """A key taken out with nothing in its place (`settings_registry.Removed`) is named by the
     label it last had and said to be gone, never by a snapshot holding an older word ("You changed
-    Offer to measure this machine 2 times and left it at done"). Its values meant something to a
+    Offer to measure this machine 2 times, ending at done"). Its values meant something to a
     control that is gone, so none is read back."""
     admin = sign_in(client, "admin")
     seed_event(
@@ -549,6 +549,24 @@ def test_who_did_it_is_named_now_rather_than_snapshotted(client: TestClient) -> 
     assert one["actor"] == {"kind": "user", "id": admin, "name": "ledger-admin"}
 
 
+def test_another_users_name_opening_a_line_is_a_way_to_the_users(client: TestClient) -> None:
+    guest = sign_in(client, "guest")
+    seed_event(
+        client,
+        verb="added",
+        actor_kind="user",
+        actor_id=guest,
+        user_id=guest,
+        subjects=(("asset", "01HX0000000000000000FILE01", "beach-day.mp4"),),
+    )
+    sign_in(client, "admin")
+
+    first = ledger(client)["items"][0]["pieces"][0]
+
+    assert (first["text"], first["kind"], first["id"]) == ("ledger-guest", "login", guest)
+    assert first["href"] == "/settings/users#users.guests"
+
+
 def test_sift_needs_no_lookup_and_says_which_pass_on_the_row(client: TestClient) -> None:
     seed_event(client, actor_kind="sift", actor_id="folder", subjects=(("asset", "a1", "one.mp4"),))
     sign_in(client, "admin")
@@ -673,7 +691,7 @@ def test_a_decision_recorded_under_another_verb_says_its_cards_words_and_its_fol
         for one in ledger(client)["items"]
     }
     assert feed[alone][0] == 1
-    assert feed[alone][1].endswith(" on Instagram from its file name")
+    assert feed[alone][1].endswith(" on Instagram from the file name")
     ((folded, line),) = [said for key, said in feed.items() if key != alone]
     assert folded == 2
     assert "2 times" not in line
@@ -715,7 +733,7 @@ def test_a_yes_on_a_folder_says_what_else_it_wrote_under_its_line(
     (one,) = ledger(client)["items"]
 
     assert "".join(piece["text"] for piece in one["pieces"]) == (
-        "You filed 2 files under Reya Solberg from the folder Reya Solberg"
+        "You added 2 files in the folder Reya Solberg to Reya Solberg"
     )
     assert one["more"] == "A new person added, 1 other folder with the same name answered too."
 
@@ -1188,7 +1206,7 @@ def test_a_run_with_no_reason_on_record_says_so(client: TestClient) -> None:
     line, _what = ran_line(client)
 
     assert [group["words"] for group in line["detail"]] == [
-        "Sift recorded this run before it kept why its files failed."
+        "The run is from before Sift kept why files failed."
     ]
 
 

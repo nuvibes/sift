@@ -150,16 +150,16 @@ async def test_a_yes_reads_on_history_as_a_sentence_with_the_person_and_the_fold
         found[0].id
     ]
 
-    assert line.said == "You filed 4 files under Nadia Vance from the folder Nadia Vance"
+    assert line.said == "You added 4 files in the folder Nadia Vance to Nadia Vance"
     assert [(one.kind, one.id) for one in line.links] == [
-        ("person", applied.person_id),
         ("folder", asked[0].folder_id),
+        ("person", applied.person_id),
     ]
     assert line.more.endswith(", 1 other folder with the same name answered too.")
     # The person's own History says the same line, and what else the Yes wrote under it.
     thread = await history_of_person(decisions.database, admin, applied.person_id, bench=workbench)
-    (said,) = [one for one in thread if one.what.startswith("You filed")]
-    assert said.what == "You filed 4 files under this person from the folder Nadia Vance"
+    (said,) = [one for one in thread if one.what.startswith("You added 4 files")]
+    assert said.what == "You added 4 files in the folder Nadia Vance to Nadia Vance"
     assert history_event(said).more == line.more
 
 

@@ -27,8 +27,7 @@ page beside "You chose FansDB's breast type for Ada Byron, Natural, over your Fa
 Everything it reads is the kernel's (the registry is `kernel.workbench`, the names are
 `history_events`), so it lives here and every reader asks it: `WorkbenchService.worded` (Recent
 decisions and the feed) and `decided_said` (every History page, through
-`history._decision_events`). A page says a thing whose page it is by its kind ("this person", "this Site",
-"this file"): see `decided_said`.
+`history._decision_events`). A page says its own thing by name, as every other line does.
 
 ## Cost
 
@@ -52,6 +51,7 @@ from sift.kernel.access.history_events import (
     subjects_present,
 )
 from sift.kernel.access.history_names import names_now
+from sift.kernel.access.history_receipts import placed, receipt_link
 from sift.kernel.access.sentences import A_GONE, A_THING, LINKED_KINDS, SIFT
 from sift.kernel.access.sentences_ledger import NOT_NAMED
 from sift.kernel.db import Database, Row, in_clause
@@ -136,6 +136,8 @@ class Line:
     pieces: tuple[say.Piece, ...] = ()
     #: What the line counts, for things with no page (`Worded.listed`).
     listed: tuple[str, tuple[str, ...]] | None = None
+    #: The line under as pieces, so a thing named there links as one in the line does.
+    more_pieces: tuple[say.Piece, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,10 +148,11 @@ class _Now:
     names: Mapping[tuple[str, str], str]
     merged: Mapping[tuple[str, str], tuple[str, str, str | None]]
     actors: Mapping[tuple[str, str], str]
-    #: THE PAGE'S OWN THING and its vantage word, `(kind, id, word)`, where a History page asks: a
-    #: line on a person's page says "this person" where it would name her. None on the decision record
-    #: and the feed, which are nobody's page.
-    here: tuple[str, str, str] | None = None
+    #: The Site each username said with one is on, as a way to it.
+    sites: Mapping[str, say.Piece]
+    #: The page's own thing, by its name as the page has it, where a History page asks. None on the
+    #: decision record and the feed, which are nobody's page.
+    own: say.Piece | None = None
 
 
 async def lines_of(
@@ -158,12 +161,12 @@ async def lines_of(
     viewer: Viewer,
     receipts: Sequence[tuple[Stored, int]],
     *,
-    here: tuple[str, str, str] | None = None,
+    own: say.Piece | None = None,
 ) -> dict[str, Line]:
     """The worded line of every receipt on a page whose area can word it, keyed by receipt id.
 
-    Each receipt comes with how many the row stands for (`Recorded.run`). `here` is the page's own
-    thing and its vantage word (see `_Now.here`).
+    Each receipt comes with how many the row stands for (`Recorded.run`). `own` is the page's own
+    thing (see `_Now.own`).
 
     A receipt absent from the answer keeps its stored title and detail (see the module's head).
     An area that raises is treated as one that could not word the row: a record somebody opened to
@@ -205,7 +208,9 @@ async def lines_of(
         if not isinstance(area, Words):
             continue
         try:
-            said = area.worded(one if here is None else replace(one, page=(here[0], here[1])))
+            said = area.worded(
+                one if own is None else replace(one, page=(own.kind or "", own.id or ""))
+            )
         except Exception:
             said = None
         if said is not None and said.said:
@@ -216,7 +221,7 @@ async def lines_of(
         await _learn(
             database, [said for said, _ in worded.values()], [r for _, r in worded.values()]
         ),
-        here=here,
+        own=own,
     )
     sures = await face_sures(database, list(faces.values()))
     return {
@@ -234,7 +239,7 @@ def _face_line(said: Worded, sures: Sequence[float | None], now: _Now) -> Line:
     person, file = (piece for piece in said.said if isinstance(piece, Named))
     _who, person_link, person_line = _named(person, now)
     _where, file_link, file_line = _named(file, now)
-    pieces = say.recognized_face(person_line, say.said("in ", file_line), sures)
+    pieces = say.recognized_face(person_line, file_line, sures)
     return Line(
         said=say.text_of(pieces),
         links=tuple(one for one in (person_link, file_link) if one is not None),
@@ -266,7 +271,7 @@ async def _recorded(database: Database, receipts: Sequence[tuple[Stored, int]]) 
                 queue=one.queue,
                 payload=one.payload,
                 title=one.title,
-                detail=one.detail,
+                detail=say.today_words(one.detail),
                 decided_at=one.decided_at,
                 user_id=one.user_id,
                 verb=_text(fact.get("verb")),
@@ -320,7 +325,29 @@ async def _learn(
         str(one.actor_id) for one in recorded if _doer_kind(one) == ACTOR_BOX and one.actor_id
     }
     actors = await actor_names(database, {"user": users, "box": sorted(boxes)})
-    return _Now(present=present, names=names, merged=merged, actors=actors)
+    on_a_site = {
+        piece.id
+        for said in worded
+        for piece in (*said.said, *said.more)
+        if isinstance(piece, Named) and piece.on_site
+    }
+    sites = await _sites_of(database, sorted(on_a_site)) if on_a_site else {}
+    return _Now(present=present, names=names, merged=merged, actors=actors, sites=sites)
+
+
+_SITES_OF = (
+    "SELECT un.id AS id, s.id AS site_id, s.name AS site"
+    " FROM usernames un JOIN sites s ON s.id = un.site_id WHERE un.id IN (?*)"
+)
+
+
+async def _sites_of(database: Database, usernames: Sequence[str]) -> dict[str, say.Piece]:
+    """The Site each of these usernames is on, one read for the page."""
+    statement, bound = in_clause(_SITES_OF, usernames)
+    return {
+        str(row["id"]): say.thing("site", str(row["site_id"]), str(row["site"]))
+        for row in await database.fetch_all(statement, bound)
+    }
 
 
 async def _merged_into(
@@ -370,7 +397,7 @@ def _doer(recorded: Recorded, viewer: Viewer, now: _Now) -> str:
         if who is not None and who == viewer.id:
             return "You"
         named = now.actors.get(("user", str(who)))
-        return named if named else _capital(A_GONE["login"])
+        return say.Username(named, str(who)) if named else _capital(A_GONE["login"])
     if kind == ACTOR_BOX:
         return now.actors.get(("box", str(recorded.actor_id)), _capital(A_THING["box"]))
     return SIFT
@@ -382,9 +409,22 @@ def _capital(words: str) -> str:
 
 def _line(said: Worded, recorded: Recorded, viewer: Viewer, now: _Now) -> Line:
     text, links, pieces = _draw(said.said, recorded, viewer, now)
-    # The line under is drawn plain: only the title line links.
-    more = _draw(said.more, recorded, viewer, now)[0] if said.more else ""
-    return Line(said=text, links=links, more=more, pieces=pieces, listed=said.listed)
+    more: str = ""
+    more_pieces: tuple[say.Piece, ...] = ()
+    if said.more:
+        more, _links, more_pieces = _draw(said.more, recorded, viewer, now)
+    # The count a receipt wrote a way to, on the words the line says it in.
+    opens = receipt_link(recorded.payload)
+    if opens is not None:
+        pieces = placed(pieces, opens)
+    return Line(
+        said=text,
+        links=links,
+        more=more,
+        pieces=pieces,
+        listed=said.listed,
+        more_pieces=more_pieces,
+    )
 
 
 def _draw(
@@ -410,14 +450,12 @@ def _draw(
             words, link, said = _named(piece, now)
             if link is not None:
                 links.append(link)
-            if (
-                piece.kind_said
-                and not _is_here(piece, now)
-                and words not in (A_THING.get(piece.kind), A_GONE.get(piece.kind))
-            ):
+            if piece.kind_said and words not in (A_THING.get(piece.kind), A_GONE.get(piece.kind)):
                 # Its kind before its NAME only: the two fallbacks already say the kind.
                 runs.append(say.KIND_BEFORE.get(piece.kind, ""))
             runs.append(said)
+            if piece.on_site:
+                runs.append(say.said(" on ", now.sites.get(piece.id, piece.on_site)))
             named_first = named_first or (at == 0 and (link is not None or piece.kind == "box"))
         else:
             runs.append(piece)
@@ -427,14 +465,13 @@ def _draw(
     return say.text_of(line), tuple(links), line
 
 
-def _is_here(piece: Named, now: _Now) -> bool:
-    """Whether a thing is the page's own, said by its vantage word, never where its recorded name
-    IS the fact the line is about (`Named.as_recorded`): "You kept the name Esme Wrenfield" on her
-    page does not become "You kept the name them"."""
+def _is_own(piece: Named, now: _Now) -> bool:
+    """Whether a thing is the page's own, said by the name the page has, except where its recorded
+    name IS the fact the line is about (`Named.as_recorded`)."""
     return (
-        now.here is not None
+        now.own is not None
         and not (piece.as_recorded or piece.name_then)
-        and (piece.kind, piece.id) == (now.here[0], now.here[1])
+        and (piece.kind, piece.id) == (now.own.kind, now.own.id)
     )
 
 
@@ -442,9 +479,8 @@ def _named(piece: Named, now: _Now) -> tuple[str, HistoryLink | None, say.Line]:
     """One thing, as it is now: its words, its link, and the pieces that place it in a line. See
     `kernel.workbench.Named` for the three answers."""
     kind, key = piece.kind, (piece.kind, piece.id)
-    if _is_here(piece, now) and now.here is not None:
-        # The page's own thing, by its vantage word: "this person", "this Site", "this file".
-        return now.here[2], None, say.said(now.here[2])
+    if now.own is not None and _is_own(piece, now):
+        return now.own.text, None, (now.own,)
     if kind == "box":
         words = now.actors.get(("box", piece.id), piece.recorded or A_THING["box"])
         return words, None, say.said(words)
@@ -512,7 +548,7 @@ async def worded_or_stored(
     viewer: Viewer,
     receipts: Sequence[tuple[Stored, int]],
     *,
-    here: tuple[str, str, str] | None = None,
+    own: say.Piece | None = None,
 ) -> dict[str, Line]:
     """`lines_of`, where a failure is a page of stored titles rather than a page that does not draw.
 
@@ -521,15 +557,15 @@ async def worded_or_stored(
     through: the decision record (`WorkbenchService.worded`), the feed, and every History page.
     """
     try:
-        return await lines_of(database, bench, viewer, receipts, here=here)
+        return await lines_of(database, bench, viewer, receipts, own=own)
     except Exception as exc:
         log.warning("workbench.words_unavailable", detail=type(exc).__name__)
         return {}
 
 
-def lines_under(said: Mapping[str, Line]) -> dict[str, str]:
-    """The line under each worded line that has one, keyed by receipt id."""
-    return {key: line.more for key, line in said.items() if line.more}
+def lines_under(said: Mapping[str, Line]) -> dict[str, say.Line]:
+    """The line under each worded line that has one, as pieces, keyed by receipt id."""
+    return {key: line.more_pieces for key, line in said.items() if line.more}
 
 
 async def decided_said(
@@ -538,15 +574,14 @@ async def decided_said(
     viewer: Viewer,
     rows: Sequence[Row],
     *,
-    here: tuple[str, str, str],
+    own: say.Piece,
 ) -> dict[str, Line]:
     """The worded line of each receipt a History page read with its own statement, keyed by id.
 
-    The same reader as the decision record and the feed (`lines_of`), with the page's own thing said by
-    its vantage word. A FACE MATCH is left out: a page says it as the one face-match sentence with
-    its word ("Sift recognized them in image.png") through `history.recognized_lines`, and a file's
-    own tab through its own line ("... here"). None where the page was drawn without the registry
-    (a caller that has none keeps every stored title).
+    The same reader as the decision record and the feed (`lines_of`), with the page's own thing
+    said by the name the page has. A FACE MATCH is left out: a person's page says it through
+    `history.recognized_lines`, and a file's own tab through its own line. None where the page was
+    drawn without the registry (a caller that has none keeps every stored title).
 
     Each row is one receipt (`run` 1): a page lists a decision once per act.
 
@@ -577,5 +612,5 @@ async def decided_said(
             row.get("verb"), row.get("object_kind"), row.get("actor_kind"), row.get("actor_id")
         )
     ]
-    lines = await worded_or_stored(database, bench, viewer, receipts, here=here)
+    lines = await worded_or_stored(database, bench, viewer, receipts, own=own)
     return {key: line for key, line in lines.items() if line.pieces}

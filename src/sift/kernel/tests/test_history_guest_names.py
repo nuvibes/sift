@@ -189,8 +189,8 @@ async def test_a_file_s_history_names_no_person_or_tag_the_guest_may_not_be_show
         )
         texts = {"".join(one.text for one in line) for line in lines}
         assert texts == {
-            "Another user removed a person from this file",
-            "Another user removed a tag from this file",
+            "Another user removed a person from 01HX0000000000000000000881.mp4",
+            "Another user removed a tag from 01HX0000000000000000000881.mp4",
         }
         assert not [one for line in lines for one in _pieces(line) if one.id in (UNSEEN, TAG)]
 

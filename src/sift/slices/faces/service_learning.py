@@ -9,7 +9,7 @@ from asyncio import sleep
 from collections.abc import Collection, Mapping, Sequence
 
 from sift.kernel.access import Viewer
-from sift.kernel.access.sentences import FACES_MATCHED, faces_of_person
+from sift.kernel.access.sentences import FACES_MATCHED, faces_of_person, the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
@@ -41,21 +41,21 @@ def _learned_words(
     One per person per run."""
     one = len(pairs) == 1
     many = "1 face" if one else f"{len(pairs):,} faces"
-    title = f"Sift added {many} it recognized as {name} to their reference pictures"
+    title = f"Sift added {many} to the reference pictures of {name}"
     link = {
         "kind": "faces",
         "id": person_id,
         "words": many,
         "href": faces_of_person(person_id, FACES_MATCHED),
     }
-    them = "it" if one else "them"
+    faces = the_faces(len(pairs))
     detail = (
-        f"{'It was' if one else 'Each was'} recognized at "
+        f"{'The' if one else 'Each'} face was recognized at "
         f"{round(tuning.LEARNING_CONFIDENCE * 100)}% or more, and "
         f"{f'{confirmed:,} faces' if confirmed != 1 else '1 face'} of {name} "
         f"{'was' if confirmed == 1 else 'were'} confirmed by people. Undo clears the name "
-        f"from {'it' if one else 'every one'}, removes {them} from the reference pictures and asks "
-        f"you about {them} under Needs your input. No file is touched and nothing is deleted."
+        f"from {faces}, removes {faces} from the reference pictures and asks "
+        f"you about {faces} under Needs your input. No file is touched and nothing is deleted."
     )
     return title, link, detail
 
@@ -208,7 +208,7 @@ class LearningMixin(GroupingMixin):
         each person's with her History line in the same write. How many went."""
         gone = 0
         for person_id, over in await self._store.picks_over_cap():
-            name = await self._store.person_name(person_id) or "them"
+            name = await self._store.person_name(person_id) or "a deleted person"
             async with self._store.database.write() as connection:
                 taken = await self._store.retire_picks_on(connection, person_id, over)
                 if taken and self._recorder is not None:
@@ -218,10 +218,9 @@ class LearningMixin(GroupingMixin):
                         queue=PICKS_RETIRED_QUEUE,
                         user_id=None,
                         via=VIA_FACES,
-                        title=f"Sift removed {many} it recognized as {name} from their reference "
-                        "pictures",
-                        detail="Sift never learns from more of the faces it recognized than of the "
-                        "faces you confirmed. The faces keep the name, and no file is touched.",
+                        title=f"Sift removed {many} from the reference pictures of {name}",
+                        detail="Sift never learns from more recognized faces than faces you "
+                        "confirmed. The faces keep the name, and no file is touched.",
                         payload=json.dumps({"person_id": person_id, "references": list(taken)}),
                         subjects=[Subject(kind="person", id=person_id)],
                     )
@@ -257,9 +256,8 @@ class RetiredPickRecords:
         return Worded(
             said=(
                 DOER,
-                f" removed {many} it recognized as ",
+                f" removed {many} from the reference pictures of ",
                 Named(kind="person", id=person),
-                " from their reference pictures",
             ),
             more=more,
         )

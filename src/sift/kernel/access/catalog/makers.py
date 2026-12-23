@@ -6,7 +6,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from sift.kernel.access.history import Actor, maker_of
+from sift.kernel.access.history import Actor
+from sift.kernel.access.history_actors import made_by as _made_by
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_VIEW
 from sift.kernel.changes import About, telling, whoever_sees
@@ -182,6 +183,8 @@ class EntityMaker:
     box_id: str | None = None
     box_name: str | None = None
     box_slug: str | None = None
+    #: Another User's Username, to an admin alone.
+    user_name: str | None = None
 
 
 async def made_by(
@@ -190,7 +193,8 @@ async def made_by(
     """Who invented one person, site, tag, collection, Photo Set or song. None where it is unsaid.
 
     Unscoped: the caller resolved the subject against the viewer already, and the viewer only turns
-    a user's making into "you" or "another user". An unknown kind is None too, not a failure.
+    a User's making into "you", the Username (to an admin) or "another user". An unknown kind is
+    None too, not a failure.
     """
     statement = _MADE_BY.get(kind)
     if statement is None or not entity_id:
@@ -208,7 +212,7 @@ async def made_by(
             if found is not None:
                 name = str(found["name"])
                 slug = None if found["slug"] is None else str(found["slug"])
-    actor, _named = maker_of(row, viewer, name)
+    actor, called = await _made_by(database, viewer, row, boxes=name is not None)
     return EntityMaker(
         actor=actor,
         via=None if row["created_by_via"] is None else str(row["created_by_via"]),
@@ -216,4 +220,5 @@ async def made_by(
         box_id=None if name is None else str(box_id),
         box_name=name,
         box_slug=slug,
+        user_name=str(called) if actor is Actor.ANOTHER_USER and called is not None else None,
     )

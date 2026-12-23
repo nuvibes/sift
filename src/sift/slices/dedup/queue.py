@@ -162,11 +162,11 @@ class DedupQueue:
         names = {one.id: one.name for one in recorded.subjects if one.kind == ASSET}
         if not removed:
             return Worded(
-                said=("Kept ", *_files_said(group, names), " as separate files"),
+                said=(DOER, " kept ", *_files_said(group, names), " as separate files"),
                 more=(recorded.detail,) if recorded.detail else (),
             )
         kept = _field(held, "kept")
-        said: list[Piece] = ["Kept ", *_files_said((kept,) if kept else (), names)]
+        said: list[Piece] = [DOER, " kept ", *_files_said((kept,) if kept else (), names)]
         # A deleted file is only its name: the line says where it went.
         gone = _files_said(removed, names, gone=True)
         said += [", deleted ", *gone]

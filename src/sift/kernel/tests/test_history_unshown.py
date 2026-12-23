@@ -34,6 +34,8 @@ SITE = "01HX0000000000000000000951"
 TOP = "01HX0000000000000000000952"
 FOLDER = "01HX0000000000000000000953"
 USERNAME = "01HX0000000000000000000954"
+#: The file whose page the lines are read on.
+OWN = thing("asset", ASSET, "clip.mp4")
 HIDDEN = ("Pier Nine Media", "harlowquin", "Northlight Raw", "Sandbar Runways")
 
 
@@ -109,10 +111,10 @@ async def test_a_guest_is_told_no_site_or_folder_they_may_not_be_shown(
         events = await _said(temp_db, access, await _as(access, actors.guest, vault_open=open_))
         assert _leaks(events, {SITE, TOP, FOLDER, USERNAME}) == []
         said_ = {event.kind: event.what for event in events}
-        assert said_["downloaded"] == "Sift downloaded this file from a Site"
+        assert said_["downloaded"] == "Sift downloaded 01HX0000000000000000000501.mp4 from a Site"
         assert [one.what for one in events if one.kind == "named"] == [
-            "Sift named Neve Alder in this file from a folder name",
-            f"Sift named this person on {ASSET}.mp4 from a folder name",
+            "Sift named Neve Alder in 01HX0000000000000000000501.mp4 from a folder name",
+            f"Sift named Neve Alder on {ASSET}.mp4 from a folder name",
         ]
 
 
@@ -122,7 +124,7 @@ async def test_a_guest_is_not_told_the_name_of_a_site_that_is_gone(
     await temp_db.execute("UPDATE downloads SET site_id = NULL, site = 'Northlight Raw'")
     guest = await history_of_asset(temp_db, access, await _as(access, actors.guest), ASSET)
     assert {one.kind: one.what for one in guest}["downloaded"] == (
-        "Sift downloaded this file from a Site"
+        "Sift downloaded 01HX0000000000000000000501.mp4 from a Site"
     )
     admin = await history_of_asset(temp_db, access, await _as(access, actors.admin), ASSET)
     assert "Northlight Raw" in {one.kind: one.what for one in admin}["downloaded"]
@@ -136,11 +138,14 @@ async def test_an_admin_is_told_the_site_and_the_folder_vault_shut_or_open(
     for open_ in (False, True):
         events = await _said(temp_db, access, await _as(access, actors.admin, vault_open=open_))
         said_ = {event.kind: event.what for event in events}
-        assert said_["downloaded"] == "Sift downloaded this file from harlowquin on Pier Nine Media"
+        assert (
+            said_["downloaded"]
+            == "Sift downloaded 01HX0000000000000000000501.mp4 from harlowquin on Pier Nine Media"
+        )
         name = "Northlight Raw" if folder == TOP else "Sandbar Runways"
         assert [one.what for one in events if one.kind == "named"] == [
-            f"Sift named Neve Alder in this file from the folder {name}",
-            f"Sift named this person on {ASSET}.mp4 from the folder {name}",
+            f"Sift named Neve Alder in 01HX0000000000000000000501.mp4 from the folder {name}",
+            f"Sift named Neve Alder on {ASSET}.mp4 from the folder {name}",
         ]
 
 
@@ -157,7 +162,7 @@ async def test_a_library_s_hidden_top_folder_is_named_to_an_admin_only_with_hidd
     for open_, said_ in ((False, "a folder name"), (True, "the folder Northlight Raw")):
         admin = await _as(access, actors.admin, vault_open=open_)
         named = [one.what for one in await _said(temp_db, access, admin) if one.kind == "named"]
-        assert named[-1] == f"Sift named this person on {ASSET}.mp4 from {said_}"
+        assert named[-1] == f"Sift named Neve Alder on {ASSET}.mp4 from {said_}"
         made = (await history_of_photo_set(temp_db, admin, "set-1", access=access))[0]
         assert made.what.endswith(said_.removesuffix(" name"))
 
@@ -176,8 +181,11 @@ async def test_a_guest_is_told_the_site_username_and_folder_they_are_given(
     await access.grant(ObjectType.FOLDER, TOP, actors.guest.id, Effect.SHARE)
     events = await _said(temp_db, access, await _as(access, actors.guest))
     said_ = {event.kind: event.what for event in events}
-    assert said_["downloaded"] == "Sift downloaded this file from harlowquin on Pier Nine Media"
-    assert f"Sift named this person on {ASSET}.mp4 from the folder Northlight Raw" in [
+    assert (
+        said_["downloaded"]
+        == "Sift downloaded 01HX0000000000000000000501.mp4 from harlowquin on Pier Nine Media"
+    )
+    assert f"Sift named Neve Alder on {ASSET}.mp4 from the folder Northlight Raw" in [
         one.what for one in events
     ]
 
@@ -195,8 +203,11 @@ async def test_a_guest_shown_the_site_is_not_told_a_username_they_are_not(
     await access.grant(ObjectType.ITEM, ASSET, actors.guest.id, Effect.SHARE)
     events = await history_of_asset(temp_db, access, await _as(access, actors.guest), ASSET)
     downloaded = next(one for one in events if one.kind == "downloaded")
-    assert downloaded.what == "Sift downloaded this file from Pier Nine Media"
-    assert [(one.kind, one.id) for one in downloaded.pieces if one.kind] == [("site", SITE)]
+    assert downloaded.what == "Sift downloaded 01HX0000000000000000000501.mp4 from Pier Nine Media"
+    assert [(one.kind, one.id) for one in downloaded.pieces if one.kind] == [
+        ("asset", ASSET),
+        ("site", SITE),
+    ]
 
 
 async def test_every_thing_a_line_names_is_scoped_on_the_way_out(
@@ -217,14 +228,14 @@ async def test_every_thing_a_line_names_is_scoped_on_the_way_out(
     )
 
     guest = await _as(access, actors.guest)
-    out = (await unshown_said(temp_db, access, guest, [event]))[0]
+    out = (await unshown_said(temp_db, access, guest, [event], own=OWN))[0]
     assert out.what == "Sift filed this from a Site for a download1 more"
     assert _leaks([out], {SITE, FOLDER}) == []
     assert [(one.kind, one.id, one.name) for one in out.detail[0].links] == [("", "", "a Site")]
 
     for open_ in (False, True):
         admin = await _as(access, actors.admin, vault_open=open_)
-        assert await unshown_said(temp_db, access, admin, [event]) == [event]
+        assert await unshown_said(temp_db, access, admin, [event], own=OWN) == [event]
 
 
 @pytest.mark.parametrize("thread", ["person", "tag"])
@@ -270,13 +281,15 @@ async def test_a_count_whose_page_is_an_admin_s_keeps_its_words_and_loses_its_wa
     )
     event = Event(at=0, actor=Actor.SIFT, actor_name=None, kind="face_run", pieces=line)
 
-    out = (await unshown_said(temp_db, access, await _as(access, actors.guest), [event]))[0]
+    out = (await unshown_said(temp_db, access, await _as(access, actors.guest), [event], own=OWN))[
+        0
+    ]
     assert out.what == "Sift found 8 faces and matched 3 more faces"
     assert [(one.kind, one.id, one.href) for one in out.pieces] == [(None, None, None)]
 
     for open_ in (False, True):
         admin = await _as(access, actors.admin, vault_open=open_)
-        assert await unshown_said(temp_db, access, admin, [event]) == [event]
+        assert await unshown_said(temp_db, access, admin, [event], own=OWN) == [event]
 
 
 async def test_a_guest_is_told_a_shared_folder_by_its_own_name_and_never_its_path(
@@ -300,7 +313,7 @@ async def test_a_guest_is_told_a_shared_folder_by_its_own_name_and_never_its_pat
     async def added(viewer: Viewer) -> str:
         loaded = await _as(access, viewer)
         events = await history_of_asset(temp_db, access, loaded, ASSET)
-        events = await unshown_said(temp_db, access, loaded, events)
+        events = await unshown_said(temp_db, access, loaded, events, own=OWN)
         return " ".join(one.what for one in events)
 
     assert "Sandbar Runways" in await added(actors.admin)
@@ -318,10 +331,10 @@ async def test_a_guest_is_told_a_shared_folder_by_its_own_name_and_never_its_pat
         pieces=said("in ", thing("folder", deep, "Sandbar Runways/Bryn Calloway")),
         detail=(link,),
     )
-    (told,) = await unshown_said(temp_db, access, await _as(access, actors.guest), [line])
+    (told,) = await unshown_said(temp_db, access, await _as(access, actors.guest), [line], own=OWN)
     assert told.what == "in a folder", "a folder inside one that was not shared"
     await access.grant(ObjectType.FOLDER, FOLDER, actors.guest.id, Effect.SHARE)
-    (told,) = await unshown_said(temp_db, access, await _as(access, actors.guest), [line])
+    (told,) = await unshown_said(temp_db, access, await _as(access, actors.guest), [line], own=OWN)
     assert told.what == "in Bryn Calloway"
     assert [one.name for group in told.detail for one in group.links] == ["Bryn Calloway"]
 
@@ -344,7 +357,7 @@ async def test_a_guest_is_told_the_stash_box_that_filled_in_a_shared_file_and_no
     async def said_to(viewer: Viewer) -> list[str]:
         loaded = await _as(access, viewer)
         events = await history_of_asset(temp_db, access, loaded, ASSET)
-        told = await unshown_said(temp_db, access, loaded, events)
+        told = await unshown_said(temp_db, access, loaded, events, own=OWN)
         return [one.what for one in told if one.kind == "enriched"]
 
     admin = await temp_db.fetch_one("SELECT username FROM users WHERE id = ?", (actors.admin.id,))

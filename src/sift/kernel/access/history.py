@@ -189,6 +189,7 @@ from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import (
     SIFT,
     VANTAGE_FILE,
+    Piece,
 )
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row
@@ -382,6 +383,7 @@ async def history_of_asset(
         grants_as="item",
         limit=kept,
         lent=pane.lent,
+        own=pane.file,
     )
     events.extend(await _named_events(pane))
     events.extend(await _tagged_events(pane))
@@ -490,6 +492,7 @@ async def _pane_of(
         access=access,
         viewer=viewer,
         asset_id=asset_id,
+        called=(await files_called(database, [asset_id])).get(asset_id, say.A_THING["asset"]),
         present=present,
         here=here,
         moves=moves,
@@ -539,9 +542,10 @@ async def _arrival_events(
             actor_name=SIFT,
             kind="added",
             pieces=(
-                say.added_by(arrival.actor_id, say.payload_of(arrival.payload))
+                say.added_by(pane.file, arrival.actor_id, say.payload_of(arrival.payload))
                 if arrival is not None and arrival.actor_id and say.from_pass(arrival.actor_id)
                 else say.added(
+                    pane.file,
                     added["original_filename"],
                     None if arrival_folder is None else arrival_folder[0],
                     None if arrival_folder is None else arrival_folder[1],
@@ -551,16 +555,16 @@ async def _arrival_events(
         )
     ]
     events.extend(
-        _move_events(moves, who, pane.folders_seen, pane.folder_ids, pane.tops) if moves else ()
+        _move_events(moves, who, pane.file, pane.folders_seen, pane.folder_ids, pane.tops)
+        if moves
+        else ()
     )
     # EVERY DECISION WORDED THE ONE WAY the feed and the decision record word it
     # (`worded.decided_said`). Imported here: the reader imports this module for the face-match
     # rule, the cycle `ledger_events` avoids the same way.
     from sift.kernel.access.worded import decided_said, lines_under
 
-    said = await decided_said(
-        database, bench, viewer, decided, here=("asset", asset_id, say.HERE[say.VANTAGE_FILE])
-    )
+    said = await decided_said(database, bench, viewer, decided, own=pane.file)
     events.extend(
         _decision_events(
             decided,
@@ -569,6 +573,7 @@ async def _arrival_events(
             named=pane.receipt_objects,
             lines={key: line.pieces for key, line in said.items()},
             under=lines_under(said),
+            own=pane.file,
         )
     )
     return events
@@ -592,7 +597,9 @@ async def _stash_box_events(pane: _Pane) -> list[Event]:
                     kind="enriched",
                     # What the box wrote that this file's own rows cannot say. The people, tags and
                     # filing are rows the fold counts; `_ROW_FIELDS` is the line between the two.
-                    pieces=say.recognized(box, by_hand, _filled_said(row["applied"]), grade=grade),
+                    pieces=say.recognized(
+                        box, by_hand, _filled_said(row["applied"]), file=pane.file, grade=grade
+                    ),
                     by_hand=by_hand,
                     grade=grade,
                     away=None if page is None else (say.open_on(box), page),
@@ -613,7 +620,9 @@ async def _stash_box_events(pane: _Pane) -> list[Event]:
                     actor=actor,
                     actor_name=actor_name,
                     kind="asked",
-                    pieces=say.asked_and_found_nothing(str(row["box"]), int(row["asks"]), by=by),
+                    pieces=say.asked_and_found_nothing(
+                        str(row["box"]), pane.file, int(row["asks"]), by=by
+                    ),
                     routine=by is None,
                     # NO `via`: the client picks a mark by `via` first, and `stash` would put the
                     # box's own mark ("this box wrote to the file") on the line where it did not.
@@ -637,7 +646,7 @@ async def _face_scan_events(pane: _Pane, kept: int) -> list[Event]:
     seen = _faces_found(tracks, asks=viewer.is_admin)
     if {"workbench_decisions", "workbench_decision_subjects"} <= here and (
         runs := await face_run_events(
-            database, viewer, asset_id, seen=seen, pressers=pane.pressers, limit=kept
+            database, viewer, pane.file, seen=seen, pressers=pane.pressers, limit=kept
         )
     ):
         return runs
@@ -652,7 +661,7 @@ async def _face_scan_events(pane: _Pane, kept: int) -> list[Event]:
                 actor=actor,
                 actor_name=actor_name,
                 kind="face_run",
-                pieces=looked(facts, seen, by),
+                pieces=looked(pane.file, facts, seen, by),
             )
         )
     return events
@@ -665,7 +674,7 @@ async def _face_answer_events(pane: _Pane) -> list[Event]:
     # `here` rather than `present`: a process that never imported the faces slice has no
     # `face_tracks`, and the statement inside is a hard error rather than an empty answer.
     events.extend(
-        await face_matches_of_asset(database, asset_id, tables=sorted(here), by_receipt=by_receipt)
+        await face_matches_of_asset(database, pane.file, tables=sorted(here), by_receipt=by_receipt)
     )
     if "face_confirmations" in here:
         for row in await database.fetch_all(_CONFIRMED, (asset_id,)):
@@ -676,7 +685,7 @@ async def _face_answer_events(pane: _Pane) -> list[Event]:
                     actor_name=None,
                     kind="confirmed",
                     pieces=say.agreed_to_be(
-                        say.thing("person", str(row["person_id"]), str(row["name"]))
+                        say.thing("person", str(row["person_id"]), str(row["name"])), pane.file
                     ),
                     faces=((str(row["person_id"]), asset_id, FACE_SAID_YES),),
                 )
@@ -690,7 +699,7 @@ async def _face_answer_events(pane: _Pane) -> list[Event]:
                     actor_name=None,
                     kind="rejected",
                     pieces=say.refused_as(
-                        say.thing("person", str(row["person_id"]), str(row["name"]))
+                        say.thing("person", str(row["person_id"]), str(row["name"])), pane.file
                     ),
                     faces=((str(row["person_id"]), asset_id, FACE_SAID_NO),),
                 )
@@ -716,7 +725,7 @@ async def _copy_events(pane: _Pane) -> list[Event]:
                 # to the sentence that names nothing, so the wording is true of both. The verb is a
                 # word on the row (`_COPY_VERBS`).
                 pieces=say.copied_from(
-                    by_of(actor, name), how, None if named is None else piece_of(named)
+                    by_of(actor, name), how, pane.file, None if named is None else piece_of(named)
                 ),
                 how=how,
             )
@@ -735,7 +744,7 @@ async def _copy_events(pane: _Pane) -> list[Event]:
                 actor=actor,
                 actor_name=name,
                 kind="copied_into",
-                pieces=say.copied_into(by_of(actor, name), how, piece_of(made)),
+                pieces=say.copied_into(by_of(actor, name), how, pane.file, piece_of(made)),
                 how=how,
             )
         )
@@ -761,6 +770,7 @@ async def _share_events(pane: _Pane) -> list[Event]:
                     pieces=say.shared_with(
                         by_of(maker, maker_name),
                         granted_to(row),
+                        pane.file,
                         share=shared,
                         group=bool(row["to_group"]),
                     ),
@@ -773,7 +783,7 @@ async def _folded(
     pane: _Pane, events: list[Event], told: list[Event], added: Row, kept: int
 ) -> list[Event]:
     """The sources the ledger does not hold, then every fold, then the ledger's lines, in order."""
-    database, viewer, asset_id = pane.database, pane.viewer, pane.asset_id
+    database, viewer = pane.database, pane.viewer
     here, pressers = pane.here, pane.pressers
     # Before the unread sources, because one asks it: `hidden_at` says only that a file is hidden
     # NOW, so where the ledger holds this user's own hides the column's line is not drawn.
@@ -781,7 +791,7 @@ async def _folded(
         await _unread_sources(
             database,
             viewer,
-            asset_id,
+            pane.file,
             here=here,
             hides_recorded=any(one.kind in ("hidden", "revealed") for one in told),
             filed_by_watermark=any(
@@ -799,14 +809,16 @@ async def _folded(
     # THE ORDER IS LOAD-BEARING: the face fold reads the plain lines' `via` and person link;
     # `_one_line_per_act` matches the plain sentences a receipt was written against; `_said_by`
     # rewrites what is left, after which neither could match.
-    events = _said_by(_one_line_per_download(_one_line_per_act(_one_line_per_face_act(events))))
+    events = _said_by(
+        _one_line_per_download(_one_line_per_act(_one_line_per_face_act(events))), pane.file
+    )
     # THE HOUSEKEEPING IS ONE LINE A SITTING (`_one_processed_line`).
-    events = _one_processed_line(events)
+    events = _one_processed_line(events, pane.file)
     # THE LEDGER'S LINES GO IN AFTER THE FOLDS: a fold says once the rows one press wrote, every
     # one a link still there, while a ledger line is drawn because its link is GONE.
-    events.extend(_pressed_fingerprints(one, pressers) for one in told)
+    events.extend(_pressed_fingerprints(one, pressers, pane.file) for one in told)
     # EVERY PRESS NO LINE SAID, last, once every pass line above has claimed its own (`press_lines`).
-    events.extend(press_lines(pressers))
+    events.extend(press_lines(pressers, pane.file))
     events = ordered(events)
     return events[-kept:]
 
@@ -815,7 +827,7 @@ async def _folded(
 _FINGERPRINTED = f"{LEDGER_SAID}scanned"
 
 
-def _pressed_fingerprints(event: Event, pressers: Pressers) -> Event:
+def _pressed_fingerprints(event: Event, pressers: Pressers, file: Piece) -> Event:
     """The ledger's fingerprints line as the presser's, where somebody pressed the pass that wrote it.
 
     The one pass whose line is an act the ledger keeps rather than a row of its own: the writer
@@ -828,12 +840,10 @@ def _pressed_fingerprints(event: Event, pressers: Pressers) -> Event:
     actor, actor_name, by = by_pressed(pressers.of(_FINGERPRINTED, event.at))
     if by is None:
         return event
-    empty = say.text_of(event.pieces) == say.text_of(
-        say.nothing_to_fingerprint(SIFT, say.HERE[VANTAGE_FILE])
-    )
+    empty = say.text_of(event.pieces) == say.text_of(say.nothing_to_fingerprint(SIFT, file))
     return replace(
         event,
         actor=actor,
         actor_name=actor_name,
-        pieces=say.fingerprinted_by(by, empty=empty),
+        pieces=say.fingerprinted_by(by, file, empty=empty),
     )

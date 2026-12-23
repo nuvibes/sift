@@ -322,7 +322,7 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
 
     assert tally.said() == (
         "Kept 1 face from 8 people. 10 photos left out: 6 not a readable picture, "
-        "2 with no face in it, 1 too blurred, 1 almost the same as another. "
+        "2 with no face, 1 too blurred, 1 almost the same as another. "
         "Check these folders: Ada Lumen, Folder 0, Folder 1, Folder 2, Folder 3 and 2 more."
     )
 

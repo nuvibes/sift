@@ -304,7 +304,9 @@ def test_the_line_names_the_file_the_person_and_the_box() -> None:
         Named(kind="asset", id="a1"),
         " is ",
         Named(kind="person", id="p1"),
-        ", because StashDB says they are in it",
+        ", because StashDB names ",
+        Named(kind="person", id="p1"),
+        " on the file",
     )
     assert words.more == (BOX_QUESTIONS_DETAIL,)
 
@@ -313,7 +315,11 @@ def test_the_line_names_the_file_the_person_and_the_box() -> None:
     )
     assert many is not None
     assert many.said[1] == " asked whether the faces in 2 files are "
-    assert many.said[-1] == ", because a stash-box says they are in those files"
+    assert many.said[-3:] == (
+        ", because a stash-box names ",
+        Named(kind="person", id="p1"),
+        " on the files",
+    )
 
     for broken in (
         {"faces": [["t1", "a1"]]},

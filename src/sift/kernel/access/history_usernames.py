@@ -7,7 +7,8 @@ from collections.abc import Sequence
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import VIAS, Actor, Event, by_of
-from sift.kernel.access.sentences import SIFT, username_opens
+from sift.kernel.access.history_actors import _names_of, _Who
+from sift.kernel.access.sentences import SIFT, Piece, username_opens
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row
 from sift.kernel.when import day_number
@@ -40,39 +41,38 @@ SELECT s.subject_id AS id, d.actor_kind AS actor_kind, d.actor_id AS actor_id,
 """
 
 
-def _arrival_of(row: Row | None, viewer: Viewer) -> tuple[Actor, str, bool]:
-    """Who a username's arrival names, the task's phrase, and whether it is a backfill."""
-    if row is None:
-        return Actor.SOMEBODY, "", False
-    kind, who = row["actor_kind"], row["actor_id"]
-    if kind == "sift" and who:
-        return Actor.SIFT, str(who), False
-    if kind == "user" and who:
-        return (Actor.YOU if str(who) == viewer.id else Actor.ANOTHER_USER), "", False
+def _arrival_of(row: Row | None, who: _Who | None) -> tuple[Actor, str | None, str, bool]:
+    """Who a username's arrival names and by what name, the task's phrase, and whether it is a
+    backfill."""
+    if row is None or who is None:
+        return Actor.SOMEBODY, None, "", False
+    kind, by = row["actor_kind"], row["actor_id"]
+    if kind == "sift" and by:
+        return Actor.SIFT, None, str(by), False
+    if kind == "user" and by:
+        return *who.of(str(by)), "", False
     backfilled = '"backfilled"' in str(row["payload"] or "")
-    return Actor.SOMEBODY, "", backfilled
+    return Actor.SOMEBODY, None, "", backfilled
 
 
 def _username_events(
+    own: Piece,
     rows: Sequence[Row],
     arrivals: Sequence[Row] = (),
-    viewer: Viewer | None = None,
+    who: _Who | None = None,
 ) -> list[Event]:
     """One line per day of usernames put on a site, each named and linked (`username_opens`), past
     `sentences.FEED_MOST` folded in place."""
     told: dict[str, Row] = {}
     for one in arrivals:
         told.setdefault(str(one["id"]), one)
-    days: dict[tuple[int, Actor, str, bool], list[Row]] = {}
+    days: dict[tuple[int, Actor, str | None, str, bool], list[Row]] = {}
     for row in rows:
-        actor, via, untold = (
-            _arrival_of(told.get(str(row["id"])), viewer)
-            if viewer is not None
-            else (Actor.SOMEBODY, "", False)
-        )
-        days.setdefault((day_number(int(row["created_at"])), actor, via, untold), []).append(row)
+        actor, name, via, untold = _arrival_of(told.get(str(row["id"])), who)
+        key = (day_number(int(row["created_at"])), actor, name, via, untold)
+        days.setdefault(key, []).append(row)
     events: list[Event] = []
-    for (_day, actor, via, untold), day_rows in days.items():
+    for (_day, actor, name, via, untold), day_rows in days.items():
         named = [
             say.thing(
                 "username",
@@ -89,10 +89,14 @@ def _username_events(
             Event(
                 at=max(int(row["created_at"]) for row in day_rows),
                 actor=actor,
-                actor_name=SIFT if actor is Actor.SIFT else None,
+                actor_name=SIFT if actor is Actor.SIFT else name,
                 kind="filed",
                 pieces=say.usernames_added(
-                    by_of(actor, None), named, how if actor is Actor.SIFT else "", untold=untold
+                    by_of(actor, name),
+                    own,
+                    named,
+                    how if actor is Actor.SIFT else "",
+                    untold=untold,
                 ),
                 via=via if via in VIAS else None,
             )
@@ -101,23 +105,26 @@ def _username_events(
 
 
 async def site_username_lines(
-    database: Database, viewer: Viewer, site_id: str, here: set[str]
+    database: Database, viewer: Viewer, own: Piece, here: set[str]
 ) -> list[Event]:
     """The username lines of one Site's thread."""
+    arrivals = (
+        list(await database.fetch_all(_ARRIVALS, (own.id,)))
+        if {"workbench_decisions", "workbench_decision_subjects"} <= here
+        else []
+    )
+    users = [str(one["actor_id"]) for one in arrivals if one["actor_kind"] == "user"]
     return _username_events(
+        own,
         await database.fetch_all(
             _SITE_USERNAMES,
             {
                 "viewer": viewer.id,
                 "reveal_named": 1 if viewer.show_hidden else 0,
-                "subject": site_id,
+                "subject": own.id,
                 "admin": 1 if viewer.is_admin else 0,
             },
         ),
-        (
-            await database.fetch_all(_ARRIVALS, (site_id,))
-            if {"workbench_decisions", "workbench_decision_subjects"} <= here
-            else []
-        ),
-        viewer,
+        arrivals,
+        _Who(viewer=viewer, names=await _names_of(database, users)),
     )

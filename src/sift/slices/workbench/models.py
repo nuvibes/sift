@@ -209,6 +209,8 @@ class LedgerEventView(Wire):
             "folded line, whose acts each wrote their own."
         ),
     )
+    #: `more` as pieces, so a thing named under a line links as one in the line does.
+    more_pieces: list[HistoryPiece] = Field(default=[])
     #: How many acts this line stands for; its id, moment and receipt are the newest act's.
     folded: int = 1
     #: The press's oldest act, which a client recognises the line by as it grows.

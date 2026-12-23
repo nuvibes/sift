@@ -201,7 +201,7 @@ PINNED = [
     (SAID[12][1], "You spent 5 hours in Theater, mostly on your Saved Layout 'Nine up'."),
     (SAID[14][1], "14 files you came back to three times or more."),
     (SAID[16][1], "You looked through 36 Photo Sets."),
-    (SAID[59][1], "You viewed files with 12 songs in them."),
+    (SAID[59][1], "You viewed files that hold 12 songs."),
     (SAID[17][1], "You opened Sift 38 times this week."),
     (
         SAID[21][1],
@@ -256,7 +256,7 @@ PINNED = [
     (SAID[49][1], "Each opened three times or more."),
     (SAID[50][1], "On Tuesday."),
     (SAID[51][1], "On Saturday."),
-    (SAID[52][1], "Most of these files came from Quillhouse: 40 files."),
+    (SAID[52][1], "Most of the imported files came from Quillhouse: 40 files."),
     (SAID[53][1], "Your most-viewed Site in August was Quillhouse: 5 hours."),
     (SAID[54][1], "Your most-viewed tag in August was runway: 2 hours."),
     (SAID[55][1], "The people you viewed most in August."),
@@ -288,7 +288,7 @@ PINNED += [
     ),
     (
         said_as("a new favourite"),
-        "A new favorite in August: harbour.mp4, viewed 5 times on the first day you opened it.",
+        "A new favorite in August: harbour.mp4, viewed 5 times on the first day.",
     ),
     (
         said_as("rediscovered"),

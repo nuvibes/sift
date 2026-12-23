@@ -206,12 +206,14 @@ async def test_a_tag_with_one_of_everything_comes_back_oldest_first(
         ("shared", SHARED_AT),
     ]
     assert events[0].what == "The tag poolside was added to the library"
-    assert events[1].what == "This tag was added to 01HX0000000000000000000710.mp4"
+    assert events[1].what == "The tag poolside was added to 01HX0000000000000000000710.mp4"
     # No run recorded who linked it, and nothing recorded who shared it: both passive, and the
     # guest is never the one who did it. A link with no run behind it says that honestly: the link
     # is older than the record of what a box fills in.
-    assert events[2].what == "StashDB was linked before Sift recorded what a stash-box fills in"
-    assert events[3].what.startswith("This tag was shared with guest ")
+    assert (
+        events[2].what == "StashDB was linked to the tag poolside before Sift recorded the answer"
+    )
+    assert events[3].what.startswith("The tag poolside was shared with guest ")
 
 
 async def record_the_ask(database: Database, *, subject: str, local_id: str, applied: str) -> None:
@@ -239,7 +241,9 @@ async def test_a_box_that_filled_a_tag_s_fields_in_names_them(
 
     events = await history_of_tag(temp_db, await only_admin(access, actors), TAG)
 
-    assert said_of(events) == "StashDB filled in this tag's category and description by hand"
+    assert (
+        said_of(events) == "StashDB filled in the tag poolside's category and description by hand"
+    )
 
 
 async def test_a_box_that_filled_a_site_s_fields_in_says_so_the_same_way(
@@ -252,7 +256,7 @@ async def test_a_box_that_filled_a_site_s_fields_in_says_so_the_same_way(
 
     events = await history_of_site(temp_db, await only_admin(access, actors), SITE)
 
-    assert said_of(events) == "StashDB filled in this Site's details by hand"
+    assert said_of(events) == "StashDB filled in the Site Studio's details by hand"
 
 
 async def test_a_box_that_filled_nothing_in_says_so_rather_than_saying_nothing(
@@ -265,7 +269,10 @@ async def test_a_box_that_filled_nothing_in_says_so_rather_than_saying_nothing(
 
     events = await history_of_tag(temp_db, await only_admin(access, actors), TAG)
 
-    assert said_of(events) == "This tag was linked to StashDB, which had nothing new to fill in"
+    assert (
+        said_of(events)
+        == "The tag poolside was linked to StashDB, which had nothing new to fill in"
+    )
 
 
 async def test_a_tag_enriched_through_its_writer_draws_one_line_for_the_press(
@@ -290,7 +297,7 @@ async def test_a_tag_enriched_through_its_writer_draws_one_line_for_the_press(
     events = await history_of_tag(temp_db, await only_admin(access, actors), TAG)
 
     assert [one.kind for one in events if one.kind in {"edited", "enriched"}] == ["enriched"]
-    assert said_of(events).startswith("StashDB filled in this tag's aliases")
+    assert said_of(events).startswith("StashDB filled in the tag poolside's aliases")
 
 
 async def test_two_boxes_of_one_name_do_not_hide_each_other_s_line(
@@ -350,8 +357,8 @@ async def test_a_second_ask_that_filled_nothing_says_it_checked(
     events = await history_of_tag(temp_db, await only_admin(access, actors), TAG)
 
     assert [one.what for one in events if one.kind == "enriched"] == [
-        "You linked this tag to StashDB",
-        "You checked StashDB again and found nothing new",
+        "You linked the tag poolside to StashDB",
+        "You asked StashDB about the tag poolside again and nothing was new",
     ]
 
 
@@ -402,13 +409,17 @@ async def test_each_source_says_who_put_the_tag_on_and_which_of_the_three_ways(
     }
 
     assert said == {
-        "This tag was added to 01HX0000000000000000000720.mp4": (Actor.SOMEBODY, None, None),
-        "A stash-box added this tag to 01HX0000000000000000000721.mp4": (
+        "The tag poolside was added to 01HX0000000000000000000720.mp4": (
+            Actor.SOMEBODY,
+            None,
+            None,
+        ),
+        "A stash-box added the tag poolside to 01HX0000000000000000000721.mp4": (
             Actor.STASH_BOX,
             None,
             "stash",
         ),
-        "Sift added this tag to 01HX0000000000000000000722.mp4": (Actor.SIFT, "Sift", None),
+        "Sift added the tag poolside to 01HX0000000000000000000722.mp4": (Actor.SIFT, "Sift", None),
     }
 
 
@@ -424,7 +435,7 @@ async def test_files_put_on_one_day_are_one_line_and_not_one_line_each(
         one for one in await history_of_tag(temp_db, actors.admin, TAG) if one.kind == "tagged"
     ]
 
-    assert [one.what for one in tagged] == ["This tag was added to 3 files"]
+    assert [one.what for one in tagged] == ["The tag poolside was added to 3 files"]
 
 
 async def test_a_tag_put_on_before_the_moment_was_recorded_has_no_time(
@@ -468,7 +479,7 @@ async def test_who_a_tag_was_kept_from_is_an_admins_to_read(
     guest = await history_of_tag(temp_db, actors.guest, TAG)
 
     assert [one.kind for one in admin] == ["added", "shared"]
-    assert admin[-1].what.startswith("This tag was kept private from guest ")
+    assert admin[-1].what.startswith("The tag poolside was kept private from guest ")
     assert [one.kind for one in guest] == ["added"]
 
 
@@ -492,7 +503,7 @@ async def test_a_site_with_no_moment_on_its_row_still_has_no_arrival_line(
 
     assert [one.kind for one in events] == ["filed"]
     # Named, not counted (`sentences.usernames_added`).
-    assert events[0].what == "The username harlowquin was added to this Site"
+    assert events[0].what == "The username harlowquin was added to Studio"
 
 
 async def test_a_site_that_knows_when_it_appeared_says_so_and_says_who_made_it(
@@ -533,7 +544,7 @@ async def test_usernames_added_on_one_day_are_counted_together(
 
     events = await history_of_site(temp_db, actors.admin, SITE)
 
-    assert [one.what for one in events] == ["The usernames one and two were added to this Site"]
+    assert [one.what for one in events] == ["The usernames one and two were added to Studio"]
 
 
 async def test_the_usernames_a_site_gained_are_named_and_each_is_the_way_to_who_it_is(
@@ -561,7 +572,7 @@ async def test_the_usernames_a_site_gained_are_named_and_each_is_the_way_to_who_
     (line,) = await history_of_site(temp_db, actors.admin, SITE)
 
     assert line.what == (
-        "The usernames name0, name1, name2, name3, name4 and 3 more were added to this Site"
+        "The usernames name0, name1, name2, name3, name4 and 3 more were added to Studio"
     )
     # The first five are named where they sit; the "3 more" is ONE piece carrying the rest, which
     # the row opens in place: nothing is found by matching its words in the sentence.
@@ -610,18 +621,18 @@ async def test_each_source_says_who_filed_files_under_the_site(
     }
 
     assert said == {
-        "01HX0000000000000000000760.mp4 was filed under this Site": (Actor.SOMEBODY, None, None),
-        "A stash-box filed 01HX0000000000000000000761.mp4 under this Site": (
+        "01HX0000000000000000000760.mp4 was filed under Studio": (Actor.SOMEBODY, None, None),
+        "A stash-box filed 01HX0000000000000000000761.mp4 under Studio": (
             Actor.STASH_BOX,
             None,
             "stash",
         ),
-        "Sift filed 01HX0000000000000000000762.mp4 under this Site from folder names": (
+        "Sift filed 01HX0000000000000000000762.mp4 under Studio from folder names": (
             Actor.SIFT,
             "Sift",
             "folder",
         ),
-        "Sift filed 01HX0000000000000000000763.mp4 under this Site": (Actor.SIFT, "Sift", None),
+        "Sift filed 01HX0000000000000000000763.mp4 under Studio": (Actor.SIFT, "Sift", None),
     }
 
 
@@ -674,13 +685,12 @@ async def test_a_shelf_says_it_was_made_and_by_you_when_it_was_yours(
 async def test_a_shelf_somebody_else_made_names_nobody(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A guest is told a shelf was made without being told by whom, which is the same rule the
-    file's history follows for a user that is not the viewer's."""
+    """A guest is told another user made a shelf and never which, as a file's history does."""
     await make_collection(temp_db, owner=actors.admin.id)
 
     made = (await history_of_collection(temp_db, actors.guest, COLLECTION))[0]
 
-    assert (made.actor, made.actor_name) == (Actor.SOMEBODY, None)
+    assert (made.actor, made.actor_name) == (Actor.ANOTHER_USER, None)
 
 
 async def test_a_shelf_with_no_owner_at_all_names_nobody(
@@ -855,10 +865,11 @@ async def test_a_tags_count_is_the_way_to_the_files_it_counted(
         one for one in await history_of_tag(temp_db, actors.admin, TAG) if one.kind == "tagged"
     )
 
-    assert put.what == "This tag was added to 2 files"
+    assert put.what == "The tag poolside was added to 2 files"
     # THIS LINE'S files, not every file the tag is on: by hand (no source), on its UTC day.
     assert [(one.kind, one.name, one.href) for one in put.links] == [
-        ("files", "2 files", f"/browse?tagged={TAG}~~2023-11-14")
+        ("tag", "poolside", None),
+        ("files", "2 files", f"/browse?tagged={TAG}~~2023-11-14"),
     ]
 
 
@@ -877,9 +888,10 @@ async def test_a_sites_count_is_the_way_to_what_is_filed_under_it(
         if one.kind == "filed" and any(link.kind == "files" for link in one.links)
     )
 
-    assert filed.what == "2 files were filed under this Site"
+    assert filed.what == "2 files were filed under Studio"
     assert [(one.kind, one.href) for one in filed.links] == [
-        ("files", f"/browse?filed={SITE}~~2023-11-14")
+        ("files", f"/browse?filed={SITE}~~2023-11-14"),
+        ("site", None),
     ]
 
 
@@ -918,19 +930,19 @@ async def test_a_tag_s_and_a_site_s_counts_say_only_the_files_the_reader_may_be_
         ]
 
     assert said(await history_of_tag(temp_db, actors.guest, TAG), "tagged") == [
-        f"This tag was added to {shown}.mp4"
+        f"The tag poolside was added to {shown}.mp4"
     ]
     guest_site = await history_of_site(temp_db, actors.guest, SITE)
-    assert said(guest_site, "filed") == [f"{shown}.mp4 was filed under this Site"]
+    assert said(guest_site, "filed") == [f"{shown}.mp4 was filed under Studio"]
     assert not [one for one in guest_site if "quillmoss" in one.what]
     admin_site = await history_of_site(temp_db, actors.admin, SITE)
     assert [one for one in admin_site if "quillmoss" in one.what]
 
     await hide(temp_db, "asset", kept, actors.admin.id)
     shut = await history_of_tag(temp_db, actors.admin, TAG)
-    assert said(shut, "tagged") == [f"This tag was added to {shown}.mp4"]
+    assert said(shut, "tagged") == [f"The tag poolside was added to {shown}.mp4"]
     assert said(await history_of_site(temp_db, actors.admin, SITE), "filed") == [
-        f"{shown}.mp4 was filed under this Site"
+        f"{shown}.mp4 was filed under Studio"
     ]
 
 
@@ -1006,7 +1018,7 @@ async def test_a_stash_box_line_names_its_box_in_the_address(
     # And the line names the box, because the match table is on this thread's list of feature
     # tables (`_FEATURE_TABLES`); without it every tag's line would say "A stash-box".
     said = sorted(one.what for one in await history_of_tag(temp_db, actors.admin, TAG))
-    assert "fansdb mirror added this tag to 2 files" in said
+    assert "fansdb mirror added the tag poolside to 2 files" in said
 
 
 def test_the_filing_box_is_the_history_box() -> None:
@@ -1043,7 +1055,7 @@ async def test_a_box_that_was_overruled_about_a_tag_says_which_field_was_kept(
         one for one in await history_of_tag(temp_db, actors.admin, TAG) if one.kind == "kept_mine"
     )
 
-    assert kept.what == "Your description, mine, was kept over StashDB's theirs"
+    assert kept.what == "The tag poolside's description, mine, was kept over StashDB's theirs"
 
 
 async def test_a_receipt_about_a_tag_is_on_the_tag_s_thread_with_its_undo(
@@ -1121,7 +1133,7 @@ async def test_a_merge_read_on_the_survivor_names_what_was_merged_in(
     events = await history_of_tag(temp_db, await only_admin(access, actors), TAG)
 
     merged = [one for one in events if "merged" in one.what]
-    assert [one.what for one in merged] == ["You merged seaside into this tag"]
+    assert [one.what for one in merged] == ["You merged seaside into poolside"]
 
 
 async def test_a_deleted_file_is_on_the_thread_of_a_person_it_was_on(
@@ -1157,7 +1169,10 @@ async def test_a_deleted_file_is_on_the_thread_of_a_person_it_was_on(
     ]
     assert len(lines) == 1
     assert "beach-day.mp4" in lines[0].what
-    assert [(link.id, link.gone) for link in lines[0].links] == [(clip, True)]
+    assert [(link.id, link.gone) for link in lines[0].links] == [
+        (clip, True),
+        (person, False),
+    ]
 
 
 # --- the stash-box tables gone, the record kept ----------------------------------------------
@@ -1179,8 +1194,8 @@ async def test_a_tag_and_a_site_count_their_files_where_the_stash_box_tables_are
     tagged = [one.what for one in await history_of_tag(temp_db, actors.admin, TAG)]
     filed = [one.what for one in await history_of_site(temp_db, actors.admin, SITE)]
 
-    assert "This tag was added to 3 files" in tagged
-    assert "01HX0000000000000000000760.mp4 was filed under this Site" in filed
+    assert "The tag poolside was added to 3 files" in tagged
+    assert "01HX0000000000000000000760.mp4 was filed under Studio" in filed
 
 
 # --- a song --------------------------------------------------------------------------------
@@ -1235,14 +1250,18 @@ async def test_a_song_says_every_file_it_was_named_on_by_day_and_by_where_the_na
     assert (made.kind, made.actor) == ("added", Actor.SIFT)
     assert made.what == "Sift created the song Tidewater from AcoustID"
     assert [(one.actor, one.what, one.at) for one in named] == [
-        (Actor.SIFT, "Sift named this song on 781.mp4 and 782.mp4 from AcoustID", PUT_AT + 9),
         (
             Actor.SIFT,
-            "Sift named this song on 783.mp4, from the same music as 781.mp4",
+            "Sift named the song Tidewater on 781.mp4 and 782.mp4 from AcoustID",
+            PUT_AT + 9,
+        ),
+        (
+            Actor.SIFT,
+            "Sift named the song Tidewater on 783.mp4, from the same music as 781.mp4",
             PUT_AT + 20,
         ),
-        (Actor.SOMEBODY, "This song was named on 784.mp4", PUT_AT + 30),
-        (Actor.SIFT, "Sift named this song on 785.mp4 from AcoustID", PUT_AT + A_DAY),
+        (Actor.SOMEBODY, "The song Tidewater was named on 784.mp4", PUT_AT + 30),
+        (Actor.SIFT, "Sift named the song Tidewater on 785.mp4 from AcoustID", PUT_AT + A_DAY),
     ]
     assert all(one.detail == () for one in named)
 
@@ -1263,12 +1282,12 @@ async def test_a_day_of_many_files_on_a_song_counts_them_and_opens_to_the_newest
 
     _made, many, fewer = await history_of_song(temp_db, actors.admin, SONG)
 
-    assert many.what == "Sift named this song on 101 files from AcoustID"
+    assert many.what == "Sift named the song Tidewater on 101 files from AcoustID"
     [listed] = many.detail
     assert listed.words == "The newest 100 of 101 files"
     assert len(listed.links) == 100
     assert listed.links[0].id == "01HX0000000000000000000100"
-    assert fewer.what == "Sift named this song on 51 files from their download pages"
+    assert fewer.what == "Sift named the song Tidewater on 51 files from the download pages"
     [all_of_them] = fewer.detail
     assert (all_of_them.words, len(all_of_them.links)) == ("51 files", 51)
     assert fewer.at == PUT_AT + A_DAY + 50
@@ -1276,7 +1295,7 @@ async def test_a_day_of_many_files_on_a_song_counts_them_and_opens_to_the_newest
 
 @pytest.mark.parametrize(
     ("kind", "is_you", "actor"),
-    [("user", True, Actor.YOU), ("user", False, Actor.SOMEBODY), (None, False, Actor.SOMEBODY)],
+    [("user", True, Actor.YOU), ("user", False, Actor.ANOTHER_USER), (None, False, Actor.SOMEBODY)],
 )
 async def test_a_song_somebody_made_says_you_only_to_the_user_who_made_it(
     temp_db: Database,

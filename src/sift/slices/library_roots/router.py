@@ -511,7 +511,7 @@ async def delete_quarantined(
             title=f"Deleted {name}, which Sift had quarantined",
             detail=(
                 f"{name} was deleted from quarantine and from your disk, which can't be undone. "
-                "The file was never imported, so nothing else was recorded about it."
+                f"The file was never imported, so nothing else was recorded about {name}."
             ),
             payload=json.dumps({"name": name}),
         )
@@ -564,7 +564,7 @@ def _said_of_one(rel_path: str, root_name: str, reason: str | None) -> tuple[str
     return (
         f"Asked Sift to look at {name} again",
         f"Sift skipped {rel_path} in {root_name} because the file couldn't be imported. The "
-        "next scan reads the file again, and skips it again if nothing has changed. Nothing "
+        "next scan reads the file again, and skips the file again if nothing has changed. Nothing "
         "was moved or deleted.",
     )
 
@@ -630,7 +630,8 @@ async def _brought_back(
     title = "Brought skipped files back into Sift"
     detail = (
         f"{brought:,} skipped {'file was' if brought == 1 else 'files were'} brought back. The "
-        f"next scan looks at {'it' if brought == 1 else 'them'} again. Nothing was moved or deleted."
+        f"next scan looks at {'the file' if brought == 1 else 'the files'} again. Nothing was moved or "
+        "deleted."
     )
     paths = [rel_path for _root, rel_path in named[:MOST_BROUGHT_BACK_NAMED]]
     unlisted = len(files) - len(named)

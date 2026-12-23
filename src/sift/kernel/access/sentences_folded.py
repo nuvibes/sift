@@ -172,7 +172,7 @@ def _folded_setting(
     if left is not None and started == left:
         # Moved and moved back over the sitting: "from on to on" would read as a change that
         # changed nothing, and the true sentence is that it was tried and left where it was.
-        return Said(said(by, " changed ", setting, f" {many(acts)} times and left it at {left}"))
+        return Said(said(by, " changed ", setting, f" {many(acts)} times, ending at {left}"))
     moved = {
         "key": key,
         "before": first.get("before"),
@@ -213,12 +213,12 @@ def _folded_own_words(
                 " recorded how ",
                 added,
                 " was added" if one else " were added",
-                f", and couldn't tell for {many(untold)} of them" if untold else None,
+                f", and couldn't tell for {many(untold)}" if untold else None,
             ),
             groups=groups_of(["username"]),
         )
     if verb == "decided":
-        words = today_words(title) or "A decision was taken"
+        words = today_words(title) or f"{by} took a decision"
         return Said(
             said(words, times(acts)),
             groups=groups_of(list(by_kind)),
@@ -246,7 +246,6 @@ def _folded_own_words(
                 song,
                 named,
                 objects[0] if objects else None,
-                False,
                 payload.get("source"),
                 device=payload.get("device"),
             ),

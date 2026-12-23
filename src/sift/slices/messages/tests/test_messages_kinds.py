@@ -40,10 +40,10 @@ def test_each_kinds_sentence() -> None:
         "You were given access to a library folder"
     )
     assert _said(Kind.INVITE_USED, Thing("login", "u"), "oren") == (
-        "oren used their invite link and signed in"
+        "oren used an invite link and signed in"
     )
     assert _said(Kind.INVITE_USED, Thing("login", "u"), None) == (
-        "A guest used their invite link and signed in"
+        "A guest used an invite link and signed in"
     )
     assert _said(Kind.OUTSIDE_SIGN_IN, None, None) == OUTSIDE
     assert _said(Kind.OUTSIDE_SIGN_IN, Thing(SIGN_IN, "e"), "Chrome on Android") == (

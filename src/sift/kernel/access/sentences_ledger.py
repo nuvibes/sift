@@ -272,12 +272,12 @@ def edited_folded(
 
 
 def edited_fields(fields: Sequence[str], kind: str | None = None) -> str:
-    """What one save moved: named, counted into a fold, or "N of its details" where unknown."""
+    """What one save moved: named, counted into a fold, or "N details" where unknown."""
     if not fields:
         return ""
     named = _edited_words(fields, kind)
     if named is None:
-        return f"{many(len(fields))} of its details"
+        return "1 detail" if len(fields) == 1 else f"{many(len(fields))} details"
     folded = edited_folded(fields, kind)
     if folded is not None:
         return folded[0]
@@ -287,9 +287,9 @@ def edited_fields(fields: Sequence[str], kind: str | None = None) -> str:
 #: WHAT CHOOSING A COVER WITH NO PICTURE IN THE LIBRARY SAYS, by the word its writer records under
 #: the payload's `cover`. Lower case, after the actor.
 COVER_WITHOUT_OBJECT: Mapping[str, str] = {
-    "picture": "chose a new picture as {whose} cover",
-    "none": "removed {whose} cover",
-    "reframed": "reframed {whose} cover",
+    "picture": "chose a new picture as the cover",
+    "none": "removed the cover",
+    "reframed": "reframed the cover",
 }
 
 #: WHAT AN `edited` EVENT'S OBJECT IS WHEN THE EDIT WAS A COVER BEING CHOSEN: a whole file or one
@@ -298,11 +298,12 @@ COVER_WITHOUT_OBJECT: Mapping[str, str] = {
 COVER_OBJECTS = frozenset({"asset", "pile"})
 
 
-def cover_changed(word: str, box: str | None = None, *, whose: str = "its") -> str:
-    """A cover change with no picture in the library behind it, lower case after the actor."""
+def cover_changed(word: str, box: str | None = None) -> str:
+    """A cover change with no picture in the library behind it, lower case after the actor; the
+    caller says whose cover."""
     if word == "picture" and box:
-        return f"chose {box}'s picture as {whose} cover"
-    return COVER_WITHOUT_OBJECT.get(word, "changed {whose} cover").format(whose=whose)
+        return f"chose {box}'s picture as the cover"
+    return COVER_WITHOUT_OBJECT.get(word, "changed the cover")
 
 
 #: The heading over what a merge brought, in the survivor's line's "Show each" fold.
@@ -326,8 +327,8 @@ def brought_named(names: Sequence[str], count: int) -> str:
     return f"{', '.join(shown)} and {many(count - len(shown))} more"
 
 
-def brought_over(brought: Mapping[str, object], kind: str | None) -> tuple[str, ...]:
-    """What a merge brought to the survivor, one phrase per kind of thing, as the fold lists it.
+def brought_over(brought: Mapping[str, object], kind: str | None, survivor: str) -> tuple[str, ...]:
+    """What a merge brought to `survivor`, one phrase per kind of thing, as the fold lists it.
 
     Where the merge wrote down the names of what moved (`named`, by kind), each phrase names them:
     "3 other names (Ada, Bea and Cy)", "2 usernames (riverbend on OnlyFans and riverbend on X)".
@@ -356,7 +357,7 @@ def brought_over(brought: Mapping[str, object], kind: str | None) -> tuple[str, 
         listed_now.append(counted_faces(count))
     if count := _counted(brought, "children"):
         listed_now.append(
-            "1 Site published under it" if count == 1 else f"{many(count)} Sites published under it"
+            f"{'1 Site' if count == 1 else f'{many(count)} Sites'} published under {survivor}"
         )
     filled = brought.get("filled")
     keys = [one for one in filled if isinstance(one, str)] if isinstance(filled, list) else []

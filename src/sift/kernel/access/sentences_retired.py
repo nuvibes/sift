@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The words a receipt saved that Sift no longer says, read as they are said now.
+
+A receipt's title and the line under it are stored, so an old one still says "Undo moves them back"
+or "this file". Each phrase here names one act exactly and says one thing now, so the reading can't
+change what a receipt says happened.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+
+def _said(one: str, many: str) -> Callable[[re.Match[str]], str]:
+    """The phrase with its pronoun said as the thing: one, or several."""
+
+    def swap(found: re.Match[str]) -> str:
+        word = found["w"]
+        before, after = found.start("w") - found.start(), found.end("w") - found.start()
+        return found[0][:before] + (one if word == "it" else many) + found[0][after:]
+
+    return swap
+
+
+_FACE = _said("the face", "the faces")
+_FILE = _said("the file", "the files")
+_GROUP = _said("the group", "the groups")
+
+_RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
+    # --- faces: the two that name a file come before the ones that name a face
+    (re.compile(r"\bThe face in (?P<w>it|them) is named as another person\b"), _FILE),
+    (
+        re.compile(r"(?<=named as another person\. )Undo puts (?P<who>.+?) on (?:it|them) again\b"),
+        r"Undo puts \g<who> back",
+    ),
+    (
+        re.compile(
+            r"\bputs the name on (?:it|them) again, as it was, and lets Sift suggest it for"
+            r" (?:that face|those faces) again\b"
+        ),
+        "puts the name back and lets Sift suggest the name again",
+    ),
+    (
+        re.compile(r"\bfrom every one and asks you about them again\b"),
+        "from every face and asks you about every face again",
+    ),
+    (
+        re.compile(r"\bclears the name from (?:every one|all of them)\b"),
+        "clears the name from every face",
+    ),
+    (
+        re.compile(
+            r"\b(?:Sift learns from|clears the name from|clears the names from|leaves|moves|"
+            r"asks you about|removes|by comparing) (?P<w>it|them)\b"
+        ),
+        _FACE,
+    ),
+    (re.compile(r"\bUntil now (?P<w>it|they) waited\b"), _FACE),
+    (re.compile(r"(?<=\d )of them waited\b"), "of the faces waited"),
+    (re.compile(r"\bIt no longer looks\b"), "The face no longer looks"),
+    (re.compile(r"\bThey no longer look\b"), "The faces no longer look"),
+    (re.compile(r"\bIt was (?=Confirmed|Recognized|waiting|recognized)"), "The face was "),
+    (re.compile(r"\bThey were (?=Confirmed|Recognized|waiting)"), "The faces were "),
+    (re.compile(r"\bEach was recognized\b"), "Each face was recognized"),
+    (re.compile(r"\b(?:It is|They are) asked about again once\b"), "The questions come back once"),
+    (re.compile(r"\bwon't offer it as\b"), "won't offer the face as"),
+    (re.compile(r"\bnamed its group as\b"), "named the group as"),
+    (re.compile(r"\bnamed their groups as\b"), "named the groups as"),
+    (re.compile(r"\band it looked enough\b"), "and the face looked enough"),
+    (re.compile(r"\band each looked enough\b"), "and each face looked enough"),
+    (re.compile(r"(?<=\d face) of theirs\b|(?<=\d faces) of theirs\b"), ""),
+    (re.compile(r"(?<=\d face) of them\b|(?<=\d faces) of them\b"), ""),
+    (re.compile(r"\b(?:that face|(?:that|those) appearance)\b"), "the face"),
+    (re.compile(r"\b(?:those faces|those appearances)\b"), "the faces"),
+    (re.compile(r"\bas (?:it was|they were)\b"), "as before"),
+    (re.compile(r"(?<=\bin )(?P<w>it|them)(?= are waiting\b| as )"), _GROUP),
+    (re.compile(r"\bone of that person's faces\b"), "a face of the person"),
+    (
+        re.compile(r"\bmore of the faces it recognized than of the faces you confirmed\b"),
+        "more recognized faces than faces you confirmed",
+    ),
+    (
+        re.compile(r"^(?P<many>[\d,]+ faces?) from that group won't be offered again\b"),
+        r"Sift won't offer the \g<many> again",
+    ),
+    # --- files
+    (re.compile(r"\bsuggest them as duplicates\b"), "suggest the files as duplicates"),
+    (re.compile(r"\b(?P<be>is|are) still here\b"), r"\g<be> still in your library"),
+    (re.compile(r"\brecorded about it\b"), "recorded about the file"),
+    (re.compile(r"\ba copy of (?:this file|it)\b"), "another copy of the file"),
+    (re.compile(r"\bthe same fingerprint as this file\b"), "the same fingerprint as the file"),
+    (re.compile(r"\bfrom this file\b"), "from the file"),
+    (re.compile(r"\bwon't add it again\b"), "won't add the name again"),
+    (re.compile(r"\blooks at (?P<w>it|them) again\b"), _FILE),
+    (re.compile(r"\bskips it again\b"), "skips the file again"),
+    (re.compile(r"\bgives every file its old name back\b"), "puts every old name back"),
+    (re.compile(r"\bgives the file its old name back\b"), "puts the old name back"),
+    (re.compile(r"\bback to its old folder\b"), "back to the old folder"),
+    # --- a task's run and the benchmark's settings
+    (re.compile(r"\b(?P<on>[Oo])n its schedule\b"), r"\g<on>n schedule"),
+    (re.compile(r"\(it was (?P<value>[^()]+)\)"), r"(\g<value> before)"),
+    (
+        re.compile(r"\bran the benchmark by itself when the first\b"),
+        "ran the benchmark because the first",
+    ),
+    (
+        re.compile(r"\bthe full benchmark by itself the first time it had nothing else to do\b"),
+        "the full benchmark the first time nothing else was running",
+    ),
+    (re.compile(r"\bwith its other work paused\b"), "with other work paused"),
+    (
+        re.compile(r"\bwhere nobody has changed it since\b"),
+        "unless the setting was changed since",
+    ),
+    (re.compile(r"\brestores the Site with its files\b"), "restores the Site with the files"),
+    (re.compile(r"\bfiled it under\b"), "added the file to"),
+    (re.compile(r"\bTaking this back (?=[a-z])"), "Undo "),
+    (
+        re.compile(r"\b(?:Learned|learned) this (?:username|account)'s\b"),
+        "Sift learned the username's",
+    ),
+    (
+        re.compile(
+            r"The files under this username are now theirs\. Taking this back takes the username"
+            r" and its files off this person, and the other name it gave them\."
+        ),
+        "The files under the username are now the person's. Undo takes the username, the files"
+        " and the added name off the person.",
+    ),
+    (
+        re.compile(
+            r"The files under this username now belong to this person\. Undo removes the"
+            r" username, its files and the extra name from the person\b"
+        ),
+        "The files under the username now belong to the person. Undo removes the username, the"
+        " username's files and the extra name from the person",
+    ),
+)
+
+
+def retired_words(text: str) -> str:
+    """A saved title or the line under it, with every retired phrase said the way it is now."""
+    for shape, now in _RETIRED:
+        text = shape.sub(now, text)
+    return text

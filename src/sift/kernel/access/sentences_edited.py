@@ -25,6 +25,7 @@ from sift.kernel.access.sentences_pieces import (
     many,
     said,
 )
+from sift.kernel.access.sentences_retired import retired_words
 from sift.kernel.access.sentences_things import KIND_BEFORE
 from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import UPDATE_TO
@@ -104,8 +105,6 @@ def number_changed(payload: Mapping[str, object]) -> tuple[str, str] | None:
 def _edited_line(
     by: str,
     *,
-    page: str | None,
-    object_is_page: bool,
     subjects: Line,
     object_line: Line,
     object_kind: str | None,
@@ -114,81 +113,43 @@ def _edited_line(
     payload: Mapping[str, object],
     task: str | None = None,
 ) -> Said:
-    """An edit: a cover chosen from a picture, a cover changed with no picture, or fields moved.
+    """An edit: a cover chosen from a picture, a cover changed with no picture, or fields moved,
+    said the same on every page and in the feed.
 
-    `page` is the vantage word where the page is the thing that was edited, and None in the feed;
-    `object_is_page` is a file's page reading "chosen as a cover" from the picture's side. A cover
-    the faces task chose is a FACE in that file, and says so: "Sift chose this person's face in image.png
-    as the cover". The file alone would read as if the whole picture were the cover.
+    A cover the faces task chose is a FACE in that file, and says so: "Sift chose Ada Lumen's face
+    in image.png as the cover". The file alone would read as if the whole picture were the cover.
     """
-    whose = f"{page}'s"
     if object_kind in COVER_OBJECTS and object_line:
-        face = by == SIFT and task == "faces" and object_kind == "asset"
-        return _cover_chosen(
-            by, face, page, object_is_page, subjects, object_line, fields_kind, whose
-        )
+        if by == SIFT and task == "faces" and object_kind == "asset":
+            return Said(said(by, " chose ", subjects, "'s face in ", object_line, " as the cover"))
+        return Said(_cover_of(by, object_line, subjects, fields_kind))
     cover = non_empty_str(payload.get("cover"))
     if cover is not None:
         box = non_empty_str(payload.get("box"))
-        if page is not None:
-            return Said(said(by, " ", cover_changed(cover, box, whose=whose)))
-        return Said(said(by, " ", cover_changed(cover, box, whose="the"), " of ", subjects))
+        return Said(said(by, " ", cover_changed(cover, box), " of ", subjects))
     number = number_changed(payload) or field_changed(payload, FIELD_WORDS)
     if number is not None:
         return Said(said(by, f" {number[0]} of ", subjects, number[1]))
     folded = edited_folded(fields, fields_kind)
-    what = _what_was_edited(fields, fields_kind, page, folded, whose)
-    if page is not None:
-        return Said(said(by, f" edited {what}"), folded=folded)
+    what = _what_was_edited(fields, fields_kind, folded)
     if not what:
         return Said(said(by, " edited ", subjects), folded=folded)
     return Said(said(by, f" edited {what} of ", subjects), folded=folded)
 
 
-def _cover_chosen(
-    by: str,
-    face: bool,
-    page: str | None,
-    object_is_page: bool,
-    subjects: Line,
-    object_line: Line,
-    fields_kind: str | None,
-    whose: str,
-) -> Said:
-    if object_is_page:
-        if face:
-            return Said(said(by, " chose ", subjects, "'s face in ", object_line, " as the cover"))
-        return Said(_cover_of(by, object_line, subjects, fields_kind))
-    if page is not None:
-        if face:
-            return Said(said(by, f" chose {whose} face in ", object_line, " as the cover"))
-        return Said(said(by, " chose ", object_line, " as the cover"))
-    if face:
-        return Said(said(by, " chose ", subjects, "'s face in ", object_line, " as the cover"))
-    return Said(_cover_of(by, object_line, subjects, fields_kind))
-
-
 def _what_was_edited(
     fields: Sequence[str],
     fields_kind: str | None,
-    page: str | None,
     folded: tuple[str, tuple[str, ...]] | None,
-    whose: str,
 ) -> str:
     named = _edited_words(fields, fields_kind)
     if not fields:
-        what: str = page or ""
-    elif folded is not None:
-        what = folded[0]
-    elif named is not None:
-        what = and_then(named)
-    else:
-        one = len(fields) == 1
-        if page is not None:
-            what = f"{'one' if one else many(len(fields))} of {whose} details"
-        else:
-            what = "1 detail" if one else f"{many(len(fields))} details"
-    return what
+        return ""
+    if folded is not None:
+        return folded[0]
+    if named is not None:
+        return and_then(named)
+    return "1 detail" if len(fields) == 1 else f"{many(len(fields))} details"
 
 
 def _value_said(stored: object, key: object = None) -> str | None:
@@ -321,11 +282,11 @@ def _ran_line(
     outcome = payload.get("outcome")
     if payload.get("stopped") is True or outcome == "canceled":
         took = f" for {_took(seconds)}" if seconds is not None else ""
-        return said(by, " ran ", run, took, " and it ended early", listed_now)
+        return said(by, " ran ", run, took, ", which ended early", listed_now)
     if outcome == "failed":
         # Why is the task's own row's to say: an error's text is not a line of history.
         took = f" for {_took(seconds)}" if seconds is not None else ""
-        return said(by, " ran ", run, took, " and it failed")
+        return said(by, " ran ", run, took, ", which failed")
     took = f" in {_took(seconds)}" if seconds is not None else ""
     did = _run_said(payload)
     if did is not None and not extent:
@@ -339,7 +300,7 @@ def _run_said(payload: Mapping[str, object]) -> str | None:
     note = payload.get("said")
     done = payload.get("outcome") == "done"
     if done and isinstance(note, str) and note.strip() and not note.startswith("{"):
-        return note.strip()
+        return retired_words(note.strip())
     return None
 
 

@@ -472,10 +472,10 @@ def photo_sets(looked_through: int) -> Line | None:
 
 
 def songs(heard: int) -> Line | None:
-    """ "You viewed files carrying 12 songs." """
+    """ "You viewed files that hold 12 songs." """
     if heard <= 0:
         return None
-    return said(f"You viewed files with {counted(heard, 'song', 'songs')} in them.")
+    return said(f"You viewed files that hold {counted(heard, 'song', 'songs')}.")
 
 
 def opened(period: Period, pickups: int) -> Line | None:
@@ -594,11 +594,13 @@ def arrived(period: Period, added: int) -> Line:
 
 
 def most_from(site: Named, files: int) -> Line | None:
-    """ "Most of these files came from Quillhouse: 40 files." The Site that brought the most files."""
+    """ "Most of the imported files came from Quillhouse: 40 files." The Site with the most."""
     if files <= 0:
         return None
     return said(
-        "Most of these files came from ", named(site), f": {counted(files, 'file', 'files')}."
+        "Most of the imported files came from ",
+        named(site),
+        f": {counted(files, 'file', 'files')}.",
     )
 
 

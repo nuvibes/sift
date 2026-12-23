@@ -55,7 +55,7 @@ async def test_a_guest_reads_a_press_by_the_files_they_may_see_and_no_other(
 
     lines = [e for e in await history_of_collection(temp_db, as_guest, shelf.id) if e.press]
     (line,) = lines
-    assert line.what.endswith("added 3 files to this Collection")
+    assert line.what.endswith("added 3 files to Shelf")
     assert line.press is not None and line.press[1] == 3
     (group,) = line.detail
     assert {one.id for one in group.links} == set(files[:3])
@@ -96,7 +96,7 @@ async def test_a_press_past_one_page_is_counted_whole_on_its_page(
     await _sees(temp_db, admin.id, files)
 
     (line,) = [e for e in await history_of_collection(temp_db, as_admin, shelf.id) if e.press]
-    assert line.what.endswith("added 250 files to this Collection")
+    assert line.what.endswith("added 250 files to Shelf")
     (group,) = line.detail
     assert group.words == "100 of 250 files" and len(group.links) == PRESS_FILES_PAGE
     assert line.press is not None

@@ -28,7 +28,7 @@ from sift.slices.suggestions.service import (
     Written,
 )
 from sift.slices.suggestions.store import NameFiling
-from sift.slices.suggestions.worded import filenames_said, folders_said
+from sift.slices.suggestions.worded import filed_said, filenames_said, folders_said
 
 #: The service writes it into every receipt.
 NAME = QUEUE
@@ -159,6 +159,9 @@ class FiledQueue:
             # The rows, not their file counts (see `filed_total`).
             count=await self._service.filed_total(viewer),
         )
+
+    def worded(self, recorded: Recorded) -> Worded | None:
+        return filed_said(recorded)
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
         """Stills from the files one silent write filed, scoped as `FolderQueue.pictures_of`."""

@@ -1501,7 +1501,7 @@ describe('the line under Music', () => {
 		});
 	});
 
-	it('says its download page where the file is under two Sites', async () => {
+	it('says the download page where the file is under two Sites', async () => {
 		served.detail = detail({ music: 'A song - A band', music_source: 'site', music_from: null });
 		served.filings = [filing('Northlight Raw', 's-1'), filing('Bramblecast', 's-2')];
 
@@ -1509,7 +1509,7 @@ describe('the line under Music', () => {
 
 		await vi.waitFor(() => {
 			flushSync();
-			expect(musicLine()).toBe('Named from its download page');
+			expect(musicLine()).toBe('Named from the download page');
 		});
 	});
 

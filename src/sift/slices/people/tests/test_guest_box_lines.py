@@ -246,7 +246,7 @@ def test_a_nameless_thing_is_said_by_its_kind_once(client: TestClient, library: 
     one, admin = _as_guest(client, library)
     asyncio.run(_unlinked_from_the_file(db_path(client), admin, library.shared, one.hidden_tag))
     answers = _answers(client, one, library)
-    assert "removed a tag from this file" in answers["file"]
+    assert "removed a tag from shared.mp4" in answers["file"]
     for text in answers.values():
         assert "the username a username" not in text and "the tag a tag" not in text
 

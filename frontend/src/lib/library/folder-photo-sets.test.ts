@@ -156,7 +156,7 @@ describe('undoing the press', () => {
 		const pieces = [
 			{ text: 'The Photo Set ' },
 			{ text: 'garden', kind: 'photo_set', id: 's1' },
-			{ text: ' was changed since, so Sift kept it.' }
+			{ text: ' was changed since, so Sift kept the Photo Set.' }
 		];
 		mocks.undo.mockResolvedValue({ undone: 0, said: text(pieces), pieces });
 

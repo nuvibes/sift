@@ -27,6 +27,7 @@ from sift.kernel.access.history import (
     Link,
     history_of_asset,
 )
+from sift.kernel.access.history_line import Event
 from sift.kernel.access.sentences import matched_sentence
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -65,6 +66,11 @@ from sift.kernel.tests.history_helpers import (
 from sift.testing.fixtures import Actors
 
 pytestmark = pytest.mark.anyio
+
+
+def _others(line: Event) -> tuple[Link, ...]:
+    """What a line on the file's own page names beside the file's own name."""
+    return tuple(one for one in line.links if (one.kind, one.id) != ("asset", ASSET))
 
 
 async def test_a_file_with_one_of_everything_comes_back_oldest_first(
@@ -128,23 +134,31 @@ async def test_each_source_says_who_did_it_in_the_apps_own_words(
         for event in await history_of_asset(temp_db, access, actors.admin, ASSET)
     }
 
-    assert said["added"] == (Actor.SIFT, "Sift", "Sift added this file to the library")
+    assert said["added"] == (
+        Actor.SIFT,
+        "Sift",
+        "Sift added 01HX0000000000000000000501.mp4 to the library",
+    )
     # The pass is IN the sentence: the actor says "Sift" and the mark says "folder", and neither of
     # them is the line somebody reads.
     assert said["named"] == (
         Actor.SIFT,
         "Sift, from a folder name",
         # The actor first and the task at the BACK: who did it, what, and how.
-        "Sift named Neve Alder in this file from a folder name",
+        "Sift named Neve Alder in 01HX0000000000000000000501.mp4 from a folder name",
     )
     # The filing records nobody, so it is PASSIVE rather than a guess at who did it.
-    assert said["filed"] == (Actor.SOMEBODY, None, "This file was filed under harlowquin on Studio")
+    assert said["filed"] == (
+        Actor.SOMEBODY,
+        None,
+        "01HX0000000000000000000501.mp4 was filed under harlowquin on Studio",
+    )
     # The tagging is the BOX'S act and is said on the box's own line, once.
     assert "tagged" not in said
     assert said["enriched"] == (
         Actor.STASH_BOX,
         "StashDB",
-        "StashDB recognized this file, a certain match, and wrote 1 tag",
+        "StashDB recognized 01HX0000000000000000000501.mp4, a certain match, and wrote the tag poolside",
     )
 
 
@@ -163,7 +177,7 @@ async def test_the_first_line_says_what_the_file_arrived_as(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [(event.kind, event.what) for event in events] == [
-        ("added", "Sift added this file to the library as beach-day-0042.mp4")
+        ("added", "Sift added 01HX0000000000000000000501.mp4 to the library as beach-day-0042.mp4")
     ]
 
 
@@ -179,7 +193,9 @@ async def test_a_file_that_arrived_under_no_name_says_only_what_is_known(
 
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
-    assert [event.what for event in events] == ["Sift added this file to the library"]
+    assert [event.what for event in events] == [
+        "Sift added 01HX0000000000000000000501.mp4 to the library"
+    ]
 
 
 async def test_a_row_written_before_the_column_existed_reads_as_unrecorded_and_sorts_first(
@@ -288,8 +304,8 @@ async def test_a_move_that_was_taken_back_keeps_its_place_and_says_when(
         ("undone", UNDONE_AT, False),
     ]
     assert [event.undo for event in events] == [None, None, None]
-    assert events[1].what == "You renamed this file to clip.mp4"
-    assert events[2].what == "The rename was undone"
+    assert events[1].what == "You renamed 01HX0000000000000000000501.mp4 to clip.mp4"
+    assert events[2].what == "Undone: You renamed 01HX0000000000000000000501.mp4 to clip.mp4"
     # The mover is named on the move and NOT on the undo: the table records who moved a file and
     # the moment it was put back, and nothing about who put it back. Saying the mover did both
     # would attribute an act to a named user who may not have done it.
@@ -347,7 +363,7 @@ async def test_a_move_by_nobody_says_somebody(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert (events[1].actor, events[1].actor_name) == (Actor.SOMEBODY, None)
-    assert events[1].what == "This file was moved to new"
+    assert events[1].what == "01HX0000000000000000000501.mp4 was moved to new"
 
 
 async def test_a_move_nobody_asked_for_says_sift(
@@ -394,7 +410,7 @@ async def test_a_move_to_the_top_of_a_library_has_a_folder_to_name(
 
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
-    assert events[1].what == "This file was moved to the top of the library"
+    assert events[1].what == "01HX0000000000000000000501.mp4 was moved to the top of the library"
 
 
 async def test_a_move_to_the_top_of_a_library_folder_names_that_folder(
@@ -420,7 +436,7 @@ async def test_a_move_to_the_top_of_a_library_folder_names_that_folder(
 
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
-    assert events[1].what == "This file was moved to Shoots"
+    assert events[1].what == "01HX0000000000000000000501.mp4 was moved to Shoots"
     linked = [piece for piece in events[1].pieces if piece.kind == "folder"]
     assert [(piece.id, piece.text) for piece in linked] == [("top-folder", "Shoots")]
 
@@ -441,7 +457,7 @@ async def test_a_filing_says_what_it_can_when_the_site_or_the_username_is_missin
         for event in await history_of_asset(temp_db, access, actors.admin, ASSET)
         if event.kind == "filed"
     ]
-    assert filed[0].what == "This file was filed under Studio"
+    assert filed[0].what == "01HX0000000000000000000501.mp4 was filed under Studio"
 
     await temp_db.execute("DELETE FROM asset_usernames")
     await temp_db.execute("DELETE FROM usernames")
@@ -452,7 +468,7 @@ async def test_a_filing_says_what_it_can_when_the_site_or_the_username_is_missin
         for event in await history_of_asset(temp_db, access, actors.admin, ASSET)
         if event.kind == "filed"
     ]
-    assert filed[0].what == "This file was filed under harlowquin"
+    assert filed[0].what == "01HX0000000000000000000501.mp4 was filed under harlowquin"
 
     await temp_db.execute("DELETE FROM asset_usernames")
     await temp_db.execute("DELETE FROM usernames")
@@ -462,7 +478,7 @@ async def test_a_filing_says_what_it_can_when_the_site_or_the_username_is_missin
         for event in await history_of_asset(temp_db, access, actors.admin, ASSET)
         if event.kind == "filed"
     ]
-    assert filed[0].what == "This file was filed under a Site"
+    assert filed[0].what == "01HX0000000000000000000501.mp4 was filed under a Site"
 
 
 async def test_a_face_pass_that_found_nothing_says_so(
@@ -474,7 +490,9 @@ async def test_a_face_pass_that_found_nothing_says_so(
 
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
-    assert events[-1].what == "Sift looked for faces here and found none"
+    assert (
+        events[-1].what == "Sift looked for faces in 01HX0000000000000000000501.mp4 and found none"
+    )
 
 
 async def test_a_face_pass_that_found_nobody_says_why_when_it_knows(
@@ -487,7 +505,10 @@ async def test_a_face_pass_that_found_nobody_says_why_when_it_knows(
 
     scan = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "face_run")
 
-    assert scan.what == "Sift found faces here too small or too unclear to recognize"
+    assert (
+        scan.what
+        == "Sift found faces in 01HX0000000000000000000501.mp4 too small or too unclear to recognize"
+    )
 
 
 async def test_one_face_too_small_says_a_face_and_how_big(
@@ -501,15 +522,27 @@ async def test_one_face_too_small_says_a_face_and_how_big(
 
     scan = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "face_run")
 
-    assert scan.what == "Sift found a face here too small to recognize, 98 pixels across"
+    assert (
+        scan.what
+        == "Sift found a face in 01HX0000000000000000000501.mp4 too small to recognize, 98 pixels across"
+    )
 
 
 @pytest.mark.parametrize(
     ("why", "words"),
     [
-        ((0, 1, 0, 0), "Sift found a face here too blurred to recognize"),
-        ((0, 0, 1, 0), "Sift found a face here turned too far away to recognize"),
-        ((0, 0, 0, 1), "Sift found a face here too far off the edge of the picture to recognize"),
+        (
+            (0, 1, 0, 0),
+            "Sift found a face in 01HX0000000000000000000501.mp4 too blurred to recognize",
+        ),
+        (
+            (0, 0, 1, 0),
+            "Sift found a face in 01HX0000000000000000000501.mp4 turned too far away to recognize",
+        ),
+        (
+            (0, 0, 0, 1),
+            "Sift found a face in 01HX0000000000000000000501.mp4 too far off the edge of the picture to recognize",
+        ),
     ],
 )
 async def test_each_reason_the_closer_look_gives_draws_its_own_words(
@@ -538,8 +571,8 @@ async def test_several_reasons_are_said_together_with_the_largest_size(
     scan = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "face_run")
 
     assert scan.what == (
-        "Sift found faces here too small, too blurred or too far off the edge of the picture"
-        " to recognize, the largest 104 pixels across"
+        "Sift found faces in 01HX0000000000000000000501.mp4 too small, too blurred or too far off"
+        " the edge of the picture to recognize, the largest 104 pixels across"
     )
 
 
@@ -553,7 +586,7 @@ async def test_a_face_pass_that_refused_nothing_still_found_none(
 
     scan = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "face_run")
 
-    assert scan.what == "Sift looked for faces here and found none"
+    assert scan.what == "Sift looked for faces in 01HX0000000000000000000501.mp4 and found none"
 
 
 async def test_a_face_agreed_to_and_a_face_refused(
@@ -584,8 +617,18 @@ async def test_a_face_agreed_to_and_a_face_refused(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [(event.kind, event.at, event.actor, event.what) for event in events[-2:]] == [
-        ("confirmed", NAMED_AT + 1, Actor.SOMEBODY, "A face here was confirmed as Neve Alder"),
-        ("rejected", NAMED_AT + 2, Actor.SOMEBODY, "A face here was marked as not Neve Alder"),
+        (
+            "confirmed",
+            NAMED_AT + 1,
+            Actor.SOMEBODY,
+            "A face in 01HX0000000000000000000501.mp4 was confirmed as Neve Alder",
+        ),
+        (
+            "rejected",
+            NAMED_AT + 2,
+            Actor.SOMEBODY,
+            "A face in 01HX0000000000000000000501.mp4 was marked as not Neve Alder",
+        ),
     ]
 
 
@@ -604,7 +647,7 @@ async def test_agreeing_to_a_face_draws_one_line_and_not_two(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [event.kind for event in events] == ["added", "confirmed"]
-    assert events[-1].what == "A face here was confirmed as Neve Alder"
+    assert events[-1].what == "A face in 01HX0000000000000000000501.mp4 was confirmed as Neve Alder"
 
 
 async def test_the_surviving_line_still_names_her(
@@ -618,7 +661,7 @@ async def test_the_surviving_line_still_names_her(
 
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
-    assert [(one.kind, one.id, one.name) for one in events[-1].links] == [
+    assert [(one.kind, one.id, one.name) for one in _others(events[-1])] == [
         ("person", PERSON, "Neve Alder")
     ]
 
@@ -662,7 +705,9 @@ async def test_a_naming_of_somebody_else_is_not_folded_away(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
     named = [event for event in events if event.kind == "named"]
 
-    assert [event.what for event in named] == ["Ada Lumen was named here"]
+    assert [event.what for event in named] == [
+        "Ada Lumen was named in 01HX0000000000000000000501.mp4"
+    ]
 
 
 async def test_a_file_with_no_confirmation_keeps_every_naming(
@@ -692,7 +737,7 @@ async def test_a_face_sift_matched_on_its_own_says_so_and_says_how_sure(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
     matched = said_of(list(events), "matched")
 
-    assert matched.what == "Sift recognized Neve Alder here, 92% sure"
+    assert matched.what == "Sift recognized Neve Alder in 01HX0000000000000000000501.mp4, 92% sure"
     # Its own kind, declared in the vocabulary a client draws marks from. The MARK still comes from
     # `via`, which is why nothing on the client had to learn the word.
     assert matched.kind in KINDS
@@ -703,7 +748,7 @@ async def test_a_face_sift_matched_on_its_own_says_so_and_says_how_sure(
         "Sift",
         "faces",
     )
-    assert matched.links == (Link(kind="person", id=PERSON, name="Neve Alder"),)
+    assert _others(matched) == (Link(kind="person", id=PERSON, name="Neve Alder"),)
 
 
 async def test_a_match_folds_away_the_naming_it_produced(
@@ -721,7 +766,7 @@ async def test_a_match_folds_away_the_naming_it_produced(
 
     assert [event.kind for event in events] == ["added", "matched"]
     # Folding takes a sentence away and never a link: the surviving line still goes to her.
-    assert events[-1].links == (Link(kind="person", id=PERSON, name="Neve Alder"),)
+    assert _others(events[-1]) == (Link(kind="person", id=PERSON, name="Neve Alder"),)
 
 
 async def test_a_naming_from_a_folder_survives_a_match(
@@ -752,11 +797,13 @@ async def test_many_faces_of_one_person_matched_here_are_one_line(
 
     matched = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "matched")
 
-    assert matched.what == ("Sift recognized 3 faces here as Neve Alder, between 84% and 92% sure")
+    assert matched.what == (
+        "Sift recognized 3 faces in 01HX0000000000000000000501.mp4 as Neve Alder, between 84% and 92% sure"
+    )
     assert matched.at == NAMED_AT + 9
     # The sentence still names her, so the way to her belongs in `links`, and `detail` would be
     # the same name listed three times under a line that already says how many.
-    assert matched.links == (Link(kind="person", id=PERSON, name="Neve Alder"),)
+    assert _others(matched) == (Link(kind="person", id=PERSON, name="Neve Alder"),)
     assert matched.detail == ()
 
 
@@ -774,8 +821,8 @@ async def test_two_people_matched_here_are_two_lines(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [event.what for event in events if event.kind == "matched"] == [
-        "Sift recognized Neve Alder here, 92% sure",
-        "Sift recognized Ada Lumen here, 81% sure",
+        "Sift recognized Neve Alder in 01HX0000000000000000000501.mp4, 92% sure",
+        "Sift recognized Ada Lumen in 01HX0000000000000000000501.mp4, 81% sure",
     ]
 
 
@@ -819,7 +866,7 @@ async def test_a_match_with_no_figure_stored_says_the_sentence_without_one(
 
     matched = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "matched")
 
-    assert matched.what == "Sift recognized Neve Alder here"
+    assert matched.what == "Sift recognized Neve Alder in 01HX0000000000000000000501.mp4"
 
 
 async def test_a_scans_receipt_and_the_match_it_recorded_are_one_line(
@@ -834,7 +881,7 @@ async def test_a_scans_receipt_and_the_match_it_recorded_are_one_line(
     await decide(
         temp_db,
         queue="identified",
-        title=matched_sentence("Neve Alder", [0.9163]),
+        title=matched_sentence("Neve Alder", "holiday.mp4", [0.9163]),
         by=None,
         verb="linked",
         object_kind="person",
@@ -844,12 +891,12 @@ async def test_a_scans_receipt_and_the_match_it_recorded_are_one_line(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert [(event.kind, event.what) for event in events] == [
-        ("added", "Sift added this file to the library"),
-        ("decided", "Sift recognized Neve Alder here, 92% sure"),
+        ("added", "Sift added 01HX0000000000000000000501.mp4 to the library"),
+        ("decided", "Sift recognized Neve Alder in 01HX0000000000000000000501.mp4, 92% sure"),
     ]
     folded = events[-1]
     assert folded.via == "faces"
-    assert folded.links == (Link(kind="person", id=PERSON, name="Neve Alder"),)
+    assert _others(folded) == (Link(kind="person", id=PERSON, name="Neve Alder"),)
     assert folded.undo is not None
     assert (folded.undo.kind, folded.undo.id) == ("decision", DECISION)
 
@@ -893,10 +940,10 @@ async def test_a_copy_names_the_file_it_was_made_from(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert events[-1].kind == "copied_from"
-    assert events[-1].what == "You compressed this file from beach.mp4"
+    assert events[-1].what == "You compressed 01HX0000000000000000000501.mp4 from beach.mp4"
     assert events[-1].how == "compress"
     assert events[-1].actor is Actor.YOU
-    assert events[-1].links == (Link(kind="asset", id=SOURCE, name="beach.mp4"),)
+    assert _others(events[-1]) == (Link(kind="asset", id=SOURCE, name="beach.mp4"),)
 
 
 async def test_a_copy_whose_original_this_user_may_not_see_names_nothing(
@@ -913,8 +960,11 @@ async def test_a_copy_whose_original_this_user_may_not_see_names_nothing(
     events = await history_of_asset(temp_db, access, actors.guest, ASSET)
 
     assert events[-1].kind == "copied_from"
-    assert events[-1].what == "Another user compressed this file from another file"
-    assert events[-1].links == ()
+    assert (
+        events[-1].what
+        == "Another user compressed 01HX0000000000000000000501.mp4 from another file"
+    )
+    assert _others(events[-1]) == ()
     assert SOURCE not in events[-1].what
 
 
@@ -937,8 +987,8 @@ async def test_a_copy_whose_original_is_gone_reads_the_same_way(
     events = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
     assert events[-1].kind == "copied_from"
-    assert events[-1].what == "You compressed this file from another file"
-    assert events[-1].links == ()
+    assert events[-1].what == "You compressed 01HX0000000000000000000501.mp4 from another file"
+    assert _others(events[-1]) == ()
 
 
 async def test_what_was_made_from_this_file_is_a_line_of_its_own(
@@ -957,10 +1007,13 @@ async def test_what_was_made_from_this_file_is_a_line_of_its_own(
     events = await history_of_asset(temp_db, access, actors.admin, SOURCE)
 
     assert events[-1].kind == "copied_into"
-    assert events[-1].what == "You trimmed this file into beach (trimmed).mp4"
+    assert events[-1].what == "You trimmed 01HX0000000000000000000511.mp4 into beach (trimmed).mp4"
     assert events[-1].how == "trim"
     assert events[-1].actor is Actor.YOU
-    assert events[-1].links == (Link(kind="asset", id=ASSET, name="beach (trimmed).mp4"),)
+    assert events[-1].links == (
+        Link(kind="asset", id=SOURCE, name=f"{SOURCE}.mp4"),
+        Link(kind="asset", id=ASSET, name="beach (trimmed).mp4"),
+    )
 
 
 async def test_a_copy_this_user_may_not_see_is_left_out_entirely(
@@ -1001,9 +1054,9 @@ async def test_a_trimmed_copy_is_said_with_the_verb_that_made_it_from_both_ends(
     original = await history_of_asset(temp_db, access, actors.admin, SOURCE)
     copy = await history_of_asset(temp_db, access, actors.admin, ASSET)
 
-    assert original[-1].what == "You trimmed this file into beach (trimmed).mp4"
+    assert original[-1].what == "You trimmed beach.mp4 into beach (trimmed).mp4"
     assert original[-1].how == "trim"
-    assert copy[-1].what == "You trimmed this file from beach.mp4"
+    assert copy[-1].what == "You trimmed beach (trimmed).mp4 from beach.mp4"
     assert copy[-1].how == "trim"
 
 
@@ -1022,7 +1075,7 @@ async def test_each_verb_the_editor_records_has_its_own_word(
 
     events = await history_of_asset(temp_db, access, actors.admin, SOURCE)
 
-    assert events[-1].what == f"You {verb.lower()} this file into a piece.mp4"
+    assert events[-1].what == f"You {verb.lower()} {SOURCE}.mp4 into a piece.mp4"
     assert events[-1].how == operation
 
 
@@ -1042,7 +1095,7 @@ async def test_an_operation_with_no_verb_still_reads_the_way_it_always_did(
 
     events = await history_of_asset(temp_db, access, actors.admin, SOURCE)
 
-    assert events[-1].what == "You created beach (edited).mp4 from this file"
+    assert events[-1].what == "You created beach (edited).mp4 from 01HX0000000000000000000511.mp4"
     assert events[-1].how == "edit"
 
 
@@ -1061,7 +1114,7 @@ async def test_sharing_is_an_admins_half_of_the_history(
     shared = [event for event in as_admin if event.kind == "shared"]
     assert len(shared) == 1
     # Nothing recorded who made this grant, so the line is passive and the guest is never the doer.
-    assert shared[0].what.startswith("This file was shared with guest ")
+    assert shared[0].what.startswith("01HX0000000000000000000501.mp4 was shared with guest ")
     assert shared[0].actor is Actor.SOMEBODY
 
     as_guest = await history_of_asset(temp_db, access, actors.guest, ASSET)
@@ -1081,7 +1134,7 @@ async def test_a_restrict_reads_as_being_kept_from_somebody(
         if event.kind == "shared"
     ]
 
-    assert shared[0].what.startswith("This file was kept private from guest ")
+    assert shared[0].what.startswith("01HX0000000000000000000501.mp4 was kept private from guest ")
 
 
 async def test_a_library_without_a_features_tables_still_has_a_history(

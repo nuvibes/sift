@@ -204,7 +204,7 @@ async def test_a_carry_writes_the_rows_and_says_where_they_came_from(
         "SELECT queue, title FROM workbench_decisions WHERE queue = ?", (CARRY_QUEUE,)
     )
     assert len(receipts) == 1, "one receipt per FILE, and one file gained something"
-    assert str(receipts[0]["title"]).startswith("Sift named Ada Lumen here, carried from")
+    assert str(receipts[0]["title"]).startswith("Sift named Ada Lumen in two.png, carried from")
     assert "carried from one.jpg" in str(receipts[0]["title"])
 
 
@@ -234,7 +234,7 @@ async def test_the_file_s_history_says_it_in_ONE_line_with_the_undo_on_it(
 
     said = [one for one in events if "Ada Lumen" in one.what]
     assert len(said) == 1, "one act, one line"
-    assert said[0].what == "Sift named Ada Lumen here, carried from one.jpg"
+    assert said[0].what == "Sift named Ada Lumen in two.png, carried from one.jpg"
     assert said[0].undo is not None, "and the Undo is this file's own"
     assert [link.kind for link in said[0].links] == ["person"], "the name is still a way to her"
 

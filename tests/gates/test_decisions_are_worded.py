@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 SLICES = REPO / "src" / "sift" / "slices"
 
 #: How many reverser classes still show their decisions' stored titles. May only fall.
-STILL_STORED = 13
+STILL_STORED = 12
 
 
 def _methods(node: ast.ClassDef) -> set[str]:

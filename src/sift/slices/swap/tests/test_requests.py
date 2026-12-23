@@ -641,7 +641,7 @@ async def test_a_file_says_who_declined_it_to_an_admin_alone(rig: Rig) -> None:
         return [say.text_of(one.pieces) for one in history if one.kind == "swap_declined"]
 
     assert await said_to(admin) == [
-        f"You declined a swap of this file that guest {guest_name(guest)} asked for"
+        f"You declined a swap of solo.mp4 that guest {guest_name(guest)} asked for"
     ]
     assert await said_to(guest) == []
 
@@ -811,12 +811,12 @@ async def test_asking_and_withdrawing_are_on_history_for_the_guest_and_an_admin(
         ]
 
     assert await said_to(guest) == [
-        "You asked for a swap of this file",
-        "You withdrew a request for a swap of this file",
+        "You asked for a swap of solo.mp4",
+        "You withdrew a request for a swap of solo.mp4",
     ]
     assert await said_to(admin) == [
-        f"{name} asked for a swap of this file",
-        f"{name} withdrew a request for a swap of this file",
+        f"{name} asked for a swap of solo.mp4",
+        f"{name} withdrew a request for a swap of solo.mp4",
     ]
     # Another guest who may see the file is told of neither.
     other = await create_user(rig.database, Role.GUEST)

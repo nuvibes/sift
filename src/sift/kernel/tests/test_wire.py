@@ -95,6 +95,7 @@ def test_a_maker_crosses_the_wire_whole() -> None:
         "box_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
         "box_name": "A Box",
         "box_slug": "a-box",
+        "user_name": None,
     }
     # The act a produced file was made by crosses too: the screen draws that verb's glyph from it.
     produced = made_by_wire(EntityMaker(actor=Actor.SIFT, via="produced", act="compress"))
@@ -105,6 +106,7 @@ def test_a_maker_crosses_the_wire_whole() -> None:
         "box_id": None,
         "box_name": None,
         "box_slug": None,
+        "user_name": None,
     }
 
 

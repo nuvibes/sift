@@ -214,7 +214,7 @@
 	function settledLine(one: Match): string {
 		const done = one.state === 'refused' ? 'Discarded' : 'Applied';
 		const at = one.decided_at ?? one.found_at;
-		return `${one.box_name} matched this file to ${one.record.name}. ${done} ${exactly(at)}.`;
+		return `${one.box_name} matched ${one.record.name}. ${done} ${exactly(at)}.`;
 	}
 
 	/*

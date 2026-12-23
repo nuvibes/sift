@@ -97,7 +97,7 @@ def test_files_named_under_them_arrive_counted_and_dated(
     assert [event["kind"] for event in events] == ["added", "named"]
     # No folder has been answered as them, so the line says only what it can support
     # (see `sentences.named_on`, which has an arm for each of none, one and several).
-    assert events[1]["what"] == "Sift named this person on shared.mp4 from a folder name"
+    assert events[1]["what"] == "Sift named Harlow Quin on shared.mp4 from a folder name"
     assert events[1]["at"] == named_at
     assert events[1]["actor"] == "sift"
     assert events[1]["actor_name"] == "Sift"

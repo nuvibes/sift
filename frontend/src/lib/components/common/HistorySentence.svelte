@@ -5,7 +5,7 @@
 	export const design = {
 		name: 'HistorySentence',
 		category: 'composition',
-		role: 'one History line as the server built it, its named things as ways to them, and what it opens to',
+		role: 'one History line in the pieces the server sent, with a way to each thing named, and what the line opens to',
 		basis: 'composes:AssetLink,Button,Chip',
 		states: [
 			'plain words',
@@ -58,7 +58,8 @@
 		markOfLinkKind,
 		type HistoryDetail,
 		type HistoryLink,
-		type HistoryPiece
+		type HistoryPiece,
+		type Own
 	} from './history';
 	import { linkPicture } from '$lib/entity/entity-picture';
 	/* A line naming a setting ("You changed Log detail") links to its row, and the link opens the
@@ -78,6 +79,8 @@
 		detail?: readonly HistoryDetail[];
 		/** A line that no longer stands takes its links down with it. */
 		quiet?: boolean;
+		/** The thing whose page this is drawn on: its name is said and is not a link. */
+		own?: Own;
 		/**
 		 * Where what the line is about lives OUTSIDE Sift: "Open on PMVStash" and the stash-box's
 		 * own page for the scene it matched. Opened in a new tab, beside "Show each".
@@ -101,6 +104,7 @@
 		what = '',
 		detail = [],
 		quiet = false,
+		own,
 		away = null,
 		files = null
 	}: Props = $props();
@@ -173,7 +177,7 @@
 <!-- The runs of a line, and the rest of a folded list by the same rule. On one line on purpose: a
      line break between the runs would be a space in the words. -->
 {#snippet runs(list: readonly HistoryPiece[])}{#each list as piece, index (index)}{@const href =
-			quiet ? null : hrefOfPiece(piece)}{#if piece.rest.length > 0}{#if opened}{@render runs(
+			quiet ? null : hrefOfPiece(piece, own)}{#if piece.rest.length > 0}{#if opened}{@render runs(
 					piece.rest
 				)}{:else}{piece.lead}<Button
 					tone="link"

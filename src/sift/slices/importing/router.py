@@ -482,15 +482,13 @@ def _left_out(*, total: int, waiting: int, had: int, refused: int, switch: str) 
     one = total == 1
     parts: list[str] = []
     if waiting:
-        parts.append(
-            "this file is already queued for it" if one else f"{_files(waiting)} already queued"
-        )
+        parts.append("the file is already queued" if one else f"{_files(waiting)} already queued")
     if had:
-        parts.append("this file already has it" if one else f"{_files(had)} already had it")
+        parts.append("the file is already done" if one else f"{_files(had)} already done")
     if refused:
         named = f'"{_switch_label(switch)}"'
         parts.append(
-            f"{named} is turned off for this file"
+            f"{named} is turned off for the file"
             if one
             else f"{_files(refused)} with {named} turned off"
         )

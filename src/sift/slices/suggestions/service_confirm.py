@@ -52,7 +52,7 @@ log = get_logger(__name__)
 def _confirmation_receipt(applied: Applied) -> tuple[str, str, str]:
     """A confirmation as `(title, detail, payload)` for the record."""
     files = plural(applied.files, "file", "files")
-    title = f"{applied.proposed}: {files}"
+    title = f"You added {files} to {applied.proposed}"
     parts = [f"{files} added to {applied.proposed}"]
     if applied.faces:
         parts.append(plural(applied.faces, "face", "faces") + " named")
@@ -70,6 +70,7 @@ def _confirmation_receipt(applied: Applied) -> tuple[str, str, str]:
     payload = {
         "kind": "confirmed",
         "claim_id": applied.claim_id,
+        "proposed": applied.proposed,
         "written": asdict(applied.written),
     }
     return title, ", ".join(parts) + ".", json.dumps(payload)
@@ -81,9 +82,10 @@ def _ignore_receipt(ignored: Ignored) -> tuple[str, str, str]:
         "kind": "ignored",
         "claim_id": ignored.claim_id,
         "name_key": ignored.name_key,
+        "proposed": ignored.proposed,
     }
     return (
-        f"{ignored.proposed} discarded",
+        f"You discarded the folder name {ignored.proposed}",
         f"Sift won't suggest a folder called {ignored.proposed} again.",
         json.dumps(payload),
     )
@@ -397,6 +399,7 @@ class ConfirmMixin(FolderRuleMixin):
                 viewer,
                 _confirmation_receipt(applied),
                 self._subjects_of(applied, claim.folder_id),
+                object=await self._site_filed_under(connection, filed),
             )
             applied = replace(applied, decision_id=recorded)
             announce(
@@ -410,6 +413,23 @@ class ConfirmMixin(FolderRuleMixin):
 
         log.info("suggestions.confirmed.site", files=len(attributed), people=len(named))
         return applied
+
+    @staticmethod
+    async def _site_filed_under(
+        connection: Connection, filed: Sequence[tuple[str, str]]
+    ) -> LedgerObject | None:
+        """The Site a Yes put the files under, for the receipt's line to name and open."""
+        if not filed:
+            return None
+        rows = await connection.execute_fetchall(
+            "SELECT s.id AS id, s.name AS name FROM usernames un"
+            " JOIN sites s ON s.id = un.site_id WHERE un.id = ?",
+            (filed[0][1],),
+        )
+        site = next(iter(rows), None)
+        if site is None:
+            return None
+        return LedgerObject(kind="site", id=str(site["id"]), name=str(site["name"]))
 
     async def _confirm_username(self, viewer: Viewer, claim: Claim) -> Applied:
         """Yes to a folder named for one username on one site.
@@ -464,6 +484,7 @@ class ConfirmMixin(FolderRuleMixin):
                 _confirmation_receipt(applied),
                 [Subject(kind="folder", id=claim.folder_id)]
                 + [Subject(kind="asset", id=one) for one in filed],
+                object=LedgerObject(kind="username", id=username_id, name=claim.proposed or None),
             )
             applied = replace(applied, decision_id=recorded)
             announce(await self._told(connection, usernames=[username_id]), About.LIBRARY)

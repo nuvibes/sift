@@ -152,7 +152,9 @@ def test_undo_leaves_a_set_changed_since_and_says_so(client: TestClient, shoot: 
 
     assert (undone["put_back"], undone["of"]) == (1, 2)
     # By the name it has now, and a link to it.
-    assert undone["said"] == "The Photo Set the garden was changed since, so Sift kept it."
+    assert (
+        undone["said"] == "The Photo Set the garden was changed since, so Sift kept the Photo Set."
+    )
     assert [one["id"] for one in undone["pieces"] if one["kind"] == "photo_set"] == [renamed]
     assert [one["id"] for one in _sets(client)] == [renamed]
 
@@ -181,7 +183,7 @@ def test_undo_names_each_set_it_kept_and_counts_one_in_a_shut_hidden(
 
     assert undone["put_back"] == 0
     assert undone["said"] == (
-        "The Photo Sets garden two, orchard two and 1 more were changed since, so Sift kept them."
+        "The Photo Sets garden two, orchard two and 1 more were changed since, so Sift kept the Photo Sets."
     )
     linked = [one["id"] for one in undone["pieces"] if one["kind"] == "photo_set"]
     assert linked == [ids["garden"], ids["orchard"]]
@@ -212,7 +214,7 @@ def test_the_sets_history_says_who_created_it_and_from_which_folder(
     assert events[0]["what"] == "You created the Photo Set shoot from the folder shoot"
     assert events[0]["actor"] == "you"
     # The cover is the default one: nobody chose it, so no line says somebody did.
-    assert [one["what"] for one in events[1:]] == ["You added 2 files to this Photo Set"]
+    assert [one["what"] for one in events[1:]] == ["You added 2 files to shoot"]
 
 
 def test_the_press_reads_in_history_with_its_undo(client: TestClient, shoot: Shoot) -> None:

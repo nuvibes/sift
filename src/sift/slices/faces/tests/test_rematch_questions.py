@@ -212,7 +212,7 @@ async def test_undoing_a_name_sift_added_to_a_face_nobody_was_on_asks_instead_an
     named = await store.track(track_id)
     assert named is not None and named.attribution is Attribution.MATCHED
     (receipt,), _total = await written.recent(limit=5, offset=0)
-    assert "asks you about it under Needs your input" in receipt.detail
+    assert "asks you about the face under Needs your input" in receipt.detail
 
     admin = await create_user(temp_db, Role.ADMIN)
     assert await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload) is True
@@ -798,8 +798,11 @@ async def test_an_undo_that_leaves_her_no_picture_returns_her_questions_to_nobod
     )
     receipts, _total = await written.recent(limit=10, offset=0)
     (line,) = [one for one in receipts if "Sift stopped asking" in one.title]
-    assert line.title.startswith("Sift stopped asking 1 question about ")
-    assert line.title.endswith(", because Undo removed their last picture")
+    name = await store.person_name(person)
+    assert line.title == (
+        f"Sift stopped asking 1 question about {name}, because Undo removed the last reference"
+        f" picture of {name}"
+    )
     assert line.reversed_at is None
     payload = json.loads(line.payload)
     assert (payload["act"], payload["track_ids"]) == (STOPPED_ASKING, [asked])
@@ -909,7 +912,7 @@ async def test_a_groups_questions_about_somebody_well_known_are_named_in_one_lin
         )
     (receipt,), _total = await written.recent(limit=5, offset=0)
     name = await store.person_name(person)
-    assert receipt.title == f"Sift named 2 faces as {name} from the groups that looked like them"
+    assert receipt.title == f"Sift named 2 faces as {name} from groups that looked like {name}"
     assert json.loads(receipt.payload)["attribution"] == dict.fromkeys(faces, "suggested")
 
     admin = await create_user(temp_db, Role.ADMIN)
@@ -982,9 +985,9 @@ async def test_sift_learns_from_its_surest_name_and_the_undo_of_it_unlearns_for_
     receipts, _total = await written.recent(limit=5, offset=0)
     name = await store.person_name(person)
     (learned,) = [
-        one for one in receipts if one.title.startswith("Sift added 1 face it recognized")
+        one for one in receipts if one.title.startswith("Sift added 1 face to the reference")
     ]
-    assert learned.title == f"Sift added 1 face it recognized as {name} to their reference pictures"
+    assert learned.title == f"Sift added 1 face to the reference pictures of {name}"
 
     admin = await create_user(temp_db, Role.ADMIN)
     assert await IdentifiedRecords(service).reverse(admin, learned.id, learned.payload) is True

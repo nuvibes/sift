@@ -34,7 +34,6 @@ from sift.slices.suggestions.misfiled_places import Places
 from sift.slices.suggestions.misfiled_rule import FolderClaim, Weighed, misfiled, weigh
 from sift.slices.suggestions.naming import KnownName, fold_known
 from sift.slices.suggestions.service_base import AUTOMATIC, FILED_QUEUE, SILENT, TAKEN_BACK
-from sift.slices.suggestions.service_folders import _silent_sentence
 from sift.slices.suggestions.service_undo import _taken_back_sentence
 from sift.slices.suggestions.store import Store
 
@@ -342,7 +341,7 @@ def _grouped(
         place = min(
             wrong,
             key=lambda one: (
-                _silent_sentence("", one[1], 0).removeprefix("Added ") not in title,
+                f"the folder {one[1]} to " not in title,
                 -counted[one],
                 -sizes[(one, person_id)],
                 one,

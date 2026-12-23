@@ -153,8 +153,8 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
             f"The exchange with device {DEVICE} ended with nothing sent, because the other person's Sift can't send files back",
         ),
         (
-            say.text_of(say.added_by(VIA_SWAP, {"device": DEVICE, "session": "7Q4K2M9X"})),
-            f"Sift added this file to the library by swap from device {DEVICE}",
+            say.text_of(say.added_by(FILE, VIA_SWAP, {"device": DEVICE, "session": "7Q4K2M9X"})),
+            f"Sift added holiday.mp4 to the library by swap from device {DEVICE}",
         ),
         (
             _feed(
@@ -225,14 +225,14 @@ def _every_swap_line(payload: Mapping[str, object]) -> list[str]:
         for by in ("You", "Sift")
     ]
     lines += [
-        say.event_said(verb, by="You", here=say.VANTAGE_FILE, payload=payload).pieces
+        say.event_said(verb, by="You", here=say.VANTAGE_FILE, own=FILE, payload=payload).pieces
         for verb in ("swap_started", "swap_ended")
     ]
     lines += [
         say.feed_folded(verb, by="Sift", task=VIA_SWAP, acts=2, payload=payload).pieces
         for verb in ("swap_started", "swap_ended", "added")
     ]
-    lines.append(say.added_by(VIA_SWAP, payload))
+    lines.append(say.added_by(FILE, VIA_SWAP, payload))
     lines.append(
         say.feed_line(
             "added", by="Sift", task=VIA_SWAP, subjects=[("asset", FILE)], payload=payload
@@ -325,7 +325,7 @@ async def test_a_file_that_arrived_by_swap_says_the_device_on_its_own_page(
 
     # The `added` event is the arrival line's, and is not drawn a second time.
     arrivals = [say.text_of(one.pieces) for one in thread if one.kind == "added"]
-    assert arrivals == [f"Sift added this file to the library by swap from device {DEVICE}"]
+    assert arrivals == [f"Sift added solo.mp4 to the library by swap from device {DEVICE}"]
 
 
 @pytest.mark.anyio
@@ -337,7 +337,7 @@ async def test_a_file_no_task_recorded_arriving_keeps_its_name_line(
 
     arrivals = [say.text_of(one.pieces) for one in thread if one.kind == "added"]
     # An arrival says its folder, as every arrival line does.
-    assert arrivals == ["Sift added this file to the library from top/mid/leaf"]
+    assert arrivals == ["Sift added solo.mp4 to the library from top/mid/leaf"]
 
 
 @pytest.mark.anyio

@@ -28,6 +28,7 @@ def test_the_file_says_which_boxes_were_taken_back_and_why() -> None:
         "removed",
         by="Sift",
         here="file",
+        own=Piece("holiday.mp4", kind="asset", id="a1"),
         object_kind="box",
         object_id="b1",
         object_name="StashDB",
@@ -35,8 +36,8 @@ def test_the_file_says_which_boxes_were_taken_back_and_why() -> None:
     )
 
     assert text_of(line.pieces) == (
-        "Sift undid the answers StashDB and FansDB gave about this file, because each answer matched on"
-        " the picture alone"
+        "Sift undid the answers StashDB and FansDB gave about holiday.mp4, because each answer matched"
+        " on the picture alone"
     )
 
 
@@ -45,13 +46,14 @@ def test_a_person_taking_an_answer_back_is_said_without_a_reason() -> None:
         "removed",
         by="You",
         here="file",
+        own=Piece("holiday.mp4", kind="asset", id="a1"),
         object_kind="box",
         object_id="b1",
         object_name="StashDB",
         payload={TOOK_BACK: BY_HAND, "boxes": ["StashDB"]},
     )
 
-    assert text_of(line.pieces) == "You undid the answer StashDB gave about this file"
+    assert text_of(line.pieces) == "You undid the answer StashDB gave about holiday.mp4"
 
 
 def test_the_feed_says_how_many_files_a_take_back_was_about() -> None:

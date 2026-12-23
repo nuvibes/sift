@@ -419,7 +419,7 @@ async def test_a_history_page_says_a_decision_in_the_card_s_words_with_its_own_v
 
     assert card is not None and card.said == "You chose the box's height for Esme Wrenfield"
     said = [say.text_of(one.pieces) for one in page if one.kind == "decided"]
-    assert said == ["You chose the box's height for this person"]
+    assert said == ["You chose the box's height for Esme Wrenfield"]
     # Drawn with no registry to ask, a page keeps the stored title: nothing is worded on a guess.
     kept = [say.text_of(one.pieces) for one in without if one.kind == "decided"]
     assert kept == ["Took the box's answer for Esme Wrenfield"]

@@ -68,7 +68,7 @@ def _shared(message: Stored, name: str | None, _held: Line) -> Line:
 
 
 def _invite_used(message: Stored, name: str | None, _held: Line) -> Line:
-    return said(Piece(name or "A guest", href=USERS), " used their invite link and signed in")
+    return said(Piece(name or "A guest", href=USERS), " used an invite link and signed in")
 
 
 def _outside_sign_in(message: Stored, name: str | None, _held: Line) -> Line:

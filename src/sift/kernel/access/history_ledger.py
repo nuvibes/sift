@@ -337,6 +337,7 @@ def _said_about(
     event: LedgerEvent,
     here: str,
     who: _Who,
+    own: Piece,
     about_kind: str | None = None,
     *,
     from_object: bool = False,
@@ -349,6 +350,7 @@ def _said_about(
         event.verb or "",
         by=by_of(actor, name) or SIFT,
         here=here,
+        own=own,
         task=_ledger_task(event),
         subjects=[
             LedgerSubject(kind=cast("SubjectKind", one.kind), id=one.id, name=one.name)
@@ -395,16 +397,20 @@ def _resolved(
     present: Mapping[tuple[str, str], str],
     unshown: frozenset[tuple[str, str]] = frozenset(),
     *,
+    own: Piece,
     ended: bool = False,
 ) -> Line:
     """A line's things as ways to them, or plain words where there is nowhere to go: a deleted
-    thing says so, unless this act is what `ended` it."""
+    thing says so, unless this act is what `ended` it. The page's `own` thing and the User who
+    acted are there by the page and by the read that named them."""
     out: list[Piece] = []
-    for one in line:
+    for at, one in enumerate(line):
         if one.rest:
-            out.append(replace(one, rest=_resolved(one.rest, present, unshown, ended=ended)))
+            rest = _resolved(one.rest, present, unshown, own=own, ended=ended)
+            out.append(replace(one, rest=rest))
             continue
-        if one.kind is None or one.gone:
+        actor = at == 0 and one.kind == "login"
+        if one.kind is None or one.gone or actor or (one.kind, one.id) == (own.kind, own.id):
             out.append(one)
             continue
         ledger_kind = _LEDGER_KIND_OF_LINK.get(one.kind, one.kind)
@@ -437,8 +443,10 @@ async def ledger_events(
     box_said: bool = False,
     name_now: str | None = None,
     lent: dict[tuple[str, str], Lent] | None = None,
+    own: Piece,
 ) -> list[Event]:
-    """Everything the ledger recorded about one thing, said in this history's own voice."""
+    """Everything the ledger recorded about one thing, said in this history's own voice. `own` is
+    that thing by name, as every line on its page says it."""
     from sift.kernel.access.history_events import events_of_asset, events_of_entity
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
@@ -490,6 +498,7 @@ async def ledger_events(
         on_object=on_object,
         viewer=viewer,
         unshown=unshown,
+        own=own,
     )
 
 
@@ -557,11 +566,14 @@ def _press_line(
     here: str,
     who: _Who,
     present: Mapping[tuple[str, str], str],
+    own: Piece,
 ) -> Event:
     """A press on many files, on the page of what it was done with: one counted act ("You added
-    149 files to it"), the first page of the files this viewer may see under "Show each"."""
+    149 files to Beach"), the first page of the files this viewer may see under "Show each"."""
     files = one.count or 0
-    said = _said_about(replace(one, subjects=()), here, who, None, from_object=True, counted=True)
+    said = _said_about(
+        replace(one, subjects=()), here, who, own, None, from_object=True, counted=True
+    )
     links = tuple(
         Link(
             kind="asset",
@@ -576,7 +588,7 @@ def _press_line(
         actor=actor,
         actor_name=actor_name,
         kind=_event_kind(one),
-        pieces=_resolved(said.pieces, present),
+        pieces=_resolved(said.pieces, present, own=own),
         detail=(Detail(kind="asset", words=files_listed(len(links), files), links=links),),
         via=_ledger_via(one),
         press=(one.id, files),
@@ -672,6 +684,7 @@ async def _said_oldest_first(
     present: Mapping[tuple[str, str], str],
     name_now: str | None,
     on_object: Callable[[LedgerEvent], bool],
+    own: Piece,
     viewer: Viewer | None = None,
     unshown: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[Event]:
@@ -696,7 +709,7 @@ async def _said_oldest_first(
             events.append(
                 enriched_by_box(
                     one,
-                    kind,
+                    own,
                     again=pressed_first is not None and pressed_first != one.id,
                     named=await named_of_event(database, one, kind, subject_id, viewer),
                     presser=_ledger_actor(one, who),
@@ -708,34 +721,31 @@ async def _said_oldest_first(
         if on_object(one) and is_press(one) and not (one.count == 1 and len(one.subjects) == 1):
             events.append(
                 replace(
-                    _press_line(one, actor, actor_name, here, who, present),
+                    _press_line(one, actor, actor_name, here, who, present, own),
                     undo=undone.get(one.id),
                     reversed=one.reversed_at is not None and _sort_of(one, kind) is not None,
                 )
             )
             continue
         said = _said_about(
-            one, here, who, None if kind == "asset" else kind, from_object=on_object(one)
+            one, here, who, own, None if kind == "asset" else kind, from_object=on_object(one)
         )
-        line = _resolved(
-            said.pieces, present, unshown, ended=(one.verb or "") in say.ENDS_ITS_THING
-        )
+        ended = (one.verb or "") in say.ENDS_ITS_THING
+        line = _resolved(said.pieces, present, unshown, own=own, ended=ended)
         events.append(
             Event(
                 at=one.at,
                 actor=actor,
                 actor_name=actor_name,
                 kind=_event_kind(one),
-                pieces=line
-                if one.id not in taken
-                else say.as_then(line, taken[one.id], say.this_one(kind, here)),
+                pieces=line if one.id not in taken else say.as_then(line, taken[one.id], own),
                 detail=_folded_detail(said.folded) + details_of(said.groups),
                 via=_ledger_via(one),
                 undo=undone.get(one.id),
                 reversed=one.reversed_at is not None and _sort_of(one, kind) is not None,
             )
         )
-    events.extend(_downloads_by_day(fetched, here, kind, present, who))
+    events.extend(_downloads_by_day(fetched, here, present, own))
     return events
 
 
@@ -843,9 +853,8 @@ _NOT_TAKEN_AS = frozenset({"merged", "renamed"})
 def _downloads_by_day(
     days: Mapping[tuple[int, str, str | None], Sequence[tuple[LedgerEvent, Actor, str | None]]],
     here: str,
-    kind: str,
     present: Mapping[tuple[str, str], str],
-    who: _Who,
+    own: Piece,
 ) -> list[Event]:
     """One line per day of downloads, counting them and opening to the files; oldest first."""
     events: list[Event] = []
@@ -866,9 +875,7 @@ def _downloads_by_day(
             Piece(say.since_deleted(one.name)) if one.gone else piece_of(one) for one in files
         ]
         what = things_said("asset", pieces, len(runs))
-        line = say.downloads_folded(
-            by_of(actor, actor_name) or SIFT, what, here, say.this_one(kind, here)
-        )
+        line = say.downloads_folded(by_of(actor, actor_name) or SIFT, what, here, own)
         opens = len(runs) > 1 and bool(files)
         last = runs[-1][0]
         events.append(

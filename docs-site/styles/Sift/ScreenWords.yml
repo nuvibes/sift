@@ -114,6 +114,7 @@ swap:
   '\bno\.\b': 'ID, as in "ID 31415926" on the line under a card'
   '\boff the air\b': 'unavailable'
   '\bon its own\b': 'automatically, or say who does it: Sift does this for you'
+  '\bon their screen\b|\b[Tt]heir Sift\b|\bconnection to them\b': 'the other person''s screen, the other person''s Sift, the connection to the other person'
   '\bonce more\b': 'again'
   '\bours?\b': 'Sift''s, or yours'
   '\bout\ of\ eco\ mode\b': 'turbo mode'

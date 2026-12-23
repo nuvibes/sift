@@ -178,4 +178,4 @@ async def test_a_kept_answer_whose_receipt_was_taken_back_or_says_nothing_still_
     thread = await history_of_person(temp_db, actors.admin, PERSON)
 
     (kept,) = [one for one in thread if one.kind == "kept_mine"]
-    assert kept.what == "Your breast type, Natural, was kept over StashDB's Fake"
+    assert kept.what == "Neve Arbor's breast type, Natural, was kept over StashDB's Fake"

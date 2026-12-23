@@ -51,12 +51,14 @@ def test_a_row_with_no_code_whose_sentence_was_retired_says_it_as_it_is_stored_t
         "Example needs you to be logged in. Add a Platform Connection for it, then try the"
         " download again."
     ) == (
-        "Example wants cookies before it will show this. Add cookies for it, then try the"
+        "Example wants cookies before showing the post. Add cookies for Example, then try the"
         " download again."
     )
     assert said(
         "Sift cannot download from Example -- it is not a site any of its downloaders support."
-    ) == ("Sift can't download from Example. None of the downloaders Sift includes support it.")
+    ) == (
+        "Sift can't download from Example. None of the downloaders Sift includes support Example."
+    )
     assert said("Nothing could be downloaded from Example.") is None
 
 

@@ -41,6 +41,7 @@ from sift.kernel.access.history_folds import (
     _one_line_per_act,
 )
 from sift.kernel.access.history_receipts import _decided_line
+from sift.kernel.access.sentences_pieces import Piece
 from sift.kernel.db import Database, Row
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import (
@@ -179,17 +180,21 @@ async def test_a_face_match_says_how_sure_it_was_on_the_persons_page(
     )
     file = Link(kind="asset", id=FILE, name="clip.png")
 
-    lines = await recognized_lines(temp_db, rows, {"d1": file, "d2": file}, page=("person", PERSON))
+    lines = await recognized_lines(
+        temp_db, rows, {"d1": file, "d2": file}, own=say.thing("person", PERSON, "Jane Roe")
+    )
 
     # A match of somebody else, read on this page, keeps its title.
     assert set(lines) == {"d1"}
-    assert say.text_of(lines["d1"]).startswith("Sift recognized this person in clip.png")
+    assert say.text_of(lines["d1"]).startswith("Sift recognized Jane Roe in clip.png")
     assert await face_sures(temp_db, [(FILE, PERSON), (FILE, OTHER)]) == {
         (FILE, PERSON): [0.75],
         (FILE, OTHER): [None],
     }
     assert await face_sures(temp_db, []) == {}
-    assert await recognized_lines(temp_db, rows, {}, page=("person", PERSON)) == {}
+    assert (
+        await recognized_lines(temp_db, rows, {}, own=say.thing("person", PERSON, "Jane Roe")) == {}
+    )
 
 
 @pytest.mark.anyio
@@ -234,7 +239,7 @@ async def test_a_kept_answer_is_read_the_one_way_on_every_kind_of_page(
             (subject, local_id, BOX, key, at),
         )
 
-    events = await kept_events(temp_db, subject, PERSON)
+    events = await kept_events(temp_db, say.thing(subject, PERSON, "Jane Roe"))
 
     # Oldest first, and a key breaks a tie within one second.
     assert [(one.at, one.answer) for one in events] == [
@@ -269,9 +274,10 @@ def test_a_box_counts_a_filing_whose_site_is_gone_and_lists_only_what_has_a_page
     named = line("named", AT, pieces=say.said(say.thing("person", PERSON, "Jane Roe")))
     filed = line("filed", AT, pieces=say.said("Filed under janeroe"))
 
-    said = _by_the_box(box, [named, filed])
+    file = say.thing("asset", FILE, "clip.png")
+    said = _by_the_box(box, [named, filed], file)
 
-    assert said.pieces == say.recognized("StashDB", None, [say.people(1), "the Site"])
+    assert say.text_of(said.pieces) == "StashDB recognized clip.png and wrote Jane Roe and 1 Site"
     assert [(group.kind, [one.id for one in group.links]) for group in said.detail] == [
         ("person", [PERSON])
     ]
@@ -295,8 +301,10 @@ def test_a_receipt_that_says_only_decided_keeps_its_title_though_its_thing_is_he
         "actor_id": "filename",
     }
 
-    assert _decided_line(cast(Row, stored), about) == titled("Grouped 3 pictures", None)
+    file = Piece("clip.mp4", kind="asset", id="01HX0000000000000000001006")
+    kept = _decided_line(cast(Row, stored), about, own=file)
+    assert kept == titled("Grouped 3 pictures", None)
     # The same receipt carrying a real verb is worded from the record instead.
-    worded = _decided_line(cast(Row, {**stored, "verb": "added"}), about)
+    worded = _decided_line(cast(Row, {**stored, "verb": "added"}), about, own=file)
     assert worded != titled("Grouped 3 pictures", None)
     assert "Harbour" in say.text_of(worded)

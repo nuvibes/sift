@@ -446,6 +446,7 @@ async def folder_ids(
 def _move_events(
     rows: Sequence[Row],
     who: _Who,
+    file: Piece,
     seen: Mapping[str, frozenset[str]],
     folders: Mapping[tuple[str, str], str] | None = None,
     tops: Mapping[str, Piece] | None = None,
@@ -464,23 +465,25 @@ def _move_events(
         if row["moved_by"] is None and int(row["moved_by_sift"] or 0):
             actor, name = Actor.SIFT, SIFT
         where = str(row["to_rel_path"])
+        line = (
+            say.renamed(by_of(actor, name), file, where, row["reason"], row["from_rel_path"])
+            if renamed
+            else say.moved(
+                by_of(actor, name),
+                file,
+                where,
+                _landed(row, seen, who.viewer),
+                (folders or {}).get((str(row["root_id"]), say.moved_into(where))),
+                (tops or {}).get(str(row["root_id"])),
+            )
+        )
         events.append(
             Event(
                 at=int(row["moved_at"]),
                 actor=actor,
                 actor_name=name,
                 kind="renamed" if renamed else "moved",
-                pieces=(
-                    say.renamed(by_of(actor, name), where, row["reason"], row["from_rel_path"])
-                    if renamed
-                    else say.moved(
-                        by_of(actor, name),
-                        where,
-                        _landed(row, seen, who.viewer),
-                        (folders or {}).get((str(row["root_id"]), say.moved_into(where))),
-                        (tops or {}).get(str(row["root_id"])),
-                    )
-                ),
+                pieces=line,
                 undo=Undo(kind="move", id=str(row["id"])) if str(row["id"]) == undoable else None,
                 reversed=row["undone_at"] is not None,
             )
@@ -494,7 +497,7 @@ def _move_events(
                 actor=Actor.SOMEBODY,
                 actor_name=None,
                 kind="undone",
-                pieces=say.undone("rename" if renamed else "move"),
+                pieces=say.undone(line),
             )
         )
     return events
@@ -508,10 +511,10 @@ def _filed_site(row: Row) -> Piece | None:
 
 
 NOT_SAID_ON_A_FILE: Mapping[str, str] = {
-    "generate": "walks the files a Generate run chose and hands each its products, and each says itself",
-    "identify": "walks the files an Identify run chose and hands each its products, and each says itself",
-    "generate_file": "carries the products a Generate press chose, and each says itself",
-    "identify_file": "carries the products an Identify press chose, and each says itself",
+    "generate": "walks the files a Generate run chose, and every product has a line on the file",
+    "identify": "walks the files an Identify run chose, and every product has a line on the file",
+    "generate_file": "carries the products a Generate press chose, and every product has a line on the file",
+    "identify_file": "carries the products an Identify press chose, and every product has a line on the file",
 }
 
 LEDGER_SAID = "ledger:"

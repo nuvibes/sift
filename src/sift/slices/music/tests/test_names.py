@@ -105,7 +105,7 @@ async def test_a_named_file_gives_its_song_to_every_empty_file_in_its_group(tmp_
         assert payload["from"] == "a"
         assert payload["link"]["href"] == "/asset/a"
         assert one["title"] == (
-            "Sift named the song Blue - Marla Quist, from the same music as a.mp4"
+            "Sift named the song Blue - Marla Quist on b.mp4, from the same music as a.mp4"
         )
         # Where each name came from is the membership's own record now (`song_files`): both
         # files are on a's song, carried from a.
@@ -340,7 +340,7 @@ async def test_the_file_a_song_was_shared_from_says_where_it_went(
         return [
             one
             for one in thread
-            if say.text_of(one.pieces).endswith(", from the same music as this file")
+            if say.text_of(one.pieces).endswith(", from the same music as solo.mp4")
         ]
 
     lines = shared(await history_of_asset(temp_db, access, actors.admin, world.solo))

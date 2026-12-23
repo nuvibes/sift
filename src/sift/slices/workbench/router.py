@@ -334,7 +334,9 @@ def _by(actor: LedgerActorView, viewer: Viewer) -> str:
     if actor.kind == "user":
         if actor.id is not None and actor.id == viewer.id:
             return say.YOU
-        return actor.name or "A deleted user"
+        if actor.name and actor.id is not None:
+            return say.Username(actor.name, actor.id)
+        return "A deleted user"
     if actor.kind == "box":
         return actor.name or say.A_STASH_BOX
     return say.SIFT
@@ -617,7 +619,7 @@ def _receipt(event: LedgerEvent, bench: Workbench) -> LedgerReceiptView | None:
         # Today's words for a retired phrase a saved title still carries. See
         # `sentences.STALE_IN_A_TITLE`.
         title=today_words(event.title),
-        detail=event.detail,
+        detail=today_words(event.detail),
         reversed_at=event.reversed_at,
         final=queue is not None and not queue.reversible,
         taken_back=None if event.reversed_at is None else _taken_back(queue),
@@ -858,6 +860,7 @@ async def _decisions_worded(
             update={
                 "pieces": pieces_of(say.said(line.pieces, times)),
                 "more": line.more if press.folded == 1 else "",
+                "more_pieces": pieces_of(line.more_pieces) if press.folded == 1 else [],
                 "detail": [
                     *view.detail,
                     *(_detail(say.Said((), folded=line.listed)) if press.folded == 1 else ()),

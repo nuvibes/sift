@@ -65,13 +65,11 @@ ATTRIBUTE_MOST_PAGE = 2000
 
 
 def _silent_sentence(name: str, place: str, files: int) -> str:
-    """The line a folder filed without asking reads as: "Added 240 files in the folder Beach to
-    Neve Alder". The words of the "Added without asking" tab it is listed under ("Sift added their
-    files to that person"), and the folder said by its path, as every line names a folder. No full
-    stop, like every line in a History pane."""
+    """The line a folder filed without asking reads as: "Sift added 240 files in the folder Beach
+    to Neve Alder", which `worded.filed_said` says again with a way to both."""
     if files:
-        return f"Added {plural(files, 'file', 'files')} in the folder {place} to {name}"
-    return f"Added the folder {place} to {name}"
+        return f"Sift added {plural(files, 'file', 'files')} in the folder {place} to {name}"
+    return f"Sift added the folder {place} to {name}"
 
 
 def _claiming_folder(

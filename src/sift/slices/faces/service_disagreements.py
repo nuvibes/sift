@@ -126,7 +126,7 @@ class _TakenOff:
         self._user_id = viewer.id
         self._person_id = person_id
         self._name = name
-        self._them = "it" if asked == 1 else "them"
+        self._files = "the file" if asked == 1 else "the files"
         self.id = ""
 
     async def on_page(
@@ -150,8 +150,8 @@ class _TakenOff:
             user_id=self._user_id,
             title=title,
             detail=(
-                f"The face in {self._them} is named as another person. Undo puts "
-                f"{self._name} on {self._them} again. No file is touched and nothing is deleted."
+                f"The face in {self._files} is named as another person. Undo puts "
+                f"{self._name} on {self._files} again. No file is touched and nothing is deleted."
             ),
             payload=payload,
             subjects=[Subject(kind="person", id=self._person_id), *subjects],

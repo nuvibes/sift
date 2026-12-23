@@ -55,6 +55,7 @@ function event(overrides: Partial<HistoryEvent> = {}): HistoryEvent {
 		since: null,
 		away: null,
 		more: '',
+		more_pieces: [],
 		press: null,
 		files: null,
 		...overrides
@@ -245,6 +246,15 @@ describe('the line under', () => {
 		render({ event: event({ more } as Partial<HistoryEvent>) });
 
 		expect(host.querySelector('.more')?.textContent).toBe(more);
+	});
+
+	it('links a thing named under the line, as one in the line is linked', () => {
+		const more_pieces = [words_('Sift also asked about '), thing('person', 'p9', 'Jane Roe')];
+		render({ event: event({ more: 'Sift also asked about Jane Roe', more_pieces }) });
+
+		const under = host.querySelector('.more');
+		expect(under?.textContent).toBe('Sift also asked about Jane Roe');
+		expect(under?.querySelector('a')?.textContent).toBe('Jane Roe');
 	});
 
 	it('is not said once the decision has been taken back, nor on a line without one', () => {

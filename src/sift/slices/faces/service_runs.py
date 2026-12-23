@@ -9,7 +9,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 
 from sift.kernel.access import Viewer
-from sift.kernel.access.sentences import counted_faces
+from sift.kernel.access.sentences import counted_faces, the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.log import get_logger
@@ -190,7 +190,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             person_id,
             title=_said_no(1, name),
             detail=(
-                f"Sift won't offer it as {name} again. Undo lets Sift ask again. "
+                f"Sift won't offer the face as {name} again. Undo lets Sift ask again. "
                 "No file is touched and nothing is deleted."
             ),
             assets=[face.asset_id],
@@ -260,9 +260,9 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             person_id,
             title=_said_no(len(refusing), name),
             detail=(
-                f"{'It was' if one else 'They were'} {_STOOD[attribution]}. Undo puts "
-                f"the name on {'it' if one else 'them'} again, as it was, and lets Sift suggest it "
-                f"for {'that face' if one else 'those faces'} again. No file is touched and nothing is deleted."
+                f"The {'face was' if one else 'faces were'} {_STOOD[attribution]}. Undo puts "
+                f"{name} back on {the_faces(len(refusing))} and lets Sift suggest {name} again. "
+                "No file is touched and nothing is deleted."
             ),
             assets=[face.asset_id for face in refusing],
             payload={
@@ -345,10 +345,10 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         proposals = act == AGREED_WITH_PROPOSALS
         if proposals:
             many = counted_faces(len(sure))
-            back = "waiting under Needs your input, as they were"
+            back = "waiting under Needs your input, as before"
         else:
             many = "1 match" if one else f"{len(sure)} matches"
-            back = "Recognized by Sift, as they were"
+            back = "Recognized by Sift, as before"
         pictured = counted_faces(pictures)
         answered = await self._faces_answered(list(sure), person_id, FACE_SAID_YES)
         learned = await self._taught_payload(person_id, taught, set(sure))
@@ -363,8 +363,8 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 user_id=viewer.id,
                 title=f"You confirmed {many} as {name}",
                 detail=(
-                    f"Sift learned from {pictured} of theirs. Undo leaves "
-                    f"{'that face' if one else 'those faces'} {back}, and "
+                    f"Sift learned from {pictured} of {name}. Undo leaves "
+                    f"{the_faces(len(sure))} {back}, and "
                     "removes the pictures. No file is touched and nothing is deleted."
                 ),
                 payload=json.dumps(

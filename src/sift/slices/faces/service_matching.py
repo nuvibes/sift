@@ -13,11 +13,13 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
+from sift.kernel.access.history_receipts import files_called
 from sift.kernel.access.sentences import (
     FACES_MATCHED,
     counted_faces,
     faces_of_person,
     matched_sentence,
+    the_faces,
 )
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
@@ -66,18 +68,17 @@ def _undo_asks(asked: int, total: int) -> str:
     and, for the faces that had been questions until the run, that they are going back there, not
     "unnamed", which would be true only until the next re-match named them again.
     """
-    them = "it" if total == 1 else "them"
+    faces = the_faces(total)
     if asked >= total:
-        waited = "it waited" if total == 1 else "they waited"
         return (
-            f"Until now {waited} for your answer, and Undo moves {them} back to Needs your input."
+            f"Until now {faces} waited for your answer, and Undo moves {faces} back to "
+            "Needs your input."
         )
     if asked == 0:
-        return f"Undo clears the name and asks you about {them} under Needs your input."
-    were = "1 of them waited" if asked == 1 else f"{asked:,} of them waited"
+        return f"Undo clears the name and asks you about {faces} under Needs your input."
     return (
-        f"Until now {were} under Needs your input. Undo clears the name from every one and "
-        "asks you about them again."
+        f"Until now {asked:,} of the faces waited under Needs your input. Undo clears the name "
+        "from every face and asks you about every face again."
     )
 
 
@@ -248,7 +249,11 @@ def _judge_questions(
 
 
 def _matched_words(
-    person_id: str, name: str, pairs: Sequence[tuple[str, str, float]], *, during_a_scan: bool
+    person_id: str,
+    name: str,
+    pairs: Sequence[tuple[str, str, float]],
+    *,
+    file: str | None,
 ) -> tuple[str, str, dict[str, str] | None]:
     """A match receipt's count, title and link: `(many, title, link)`.
 
@@ -258,9 +263,9 @@ def _matched_words(
     moment. "recognized ... as" is the state's own word (Recognized by Sift).
     """
     one = len(pairs) == 1
-    if during_a_scan:
+    if file is not None:
         many = counted_faces(len(pairs))
-        return many, matched_sentence(name, [sure for _track, _asset, sure in pairs]), None
+        return many, matched_sentence(name, file, [sure for _track, _asset, sure in pairs]), None
     many = "1 more face" if one else f"{len(pairs)} more faces"
     title = f"Sift recognized {many} as {name}{_how_sure(pairs)}"
     link = {
@@ -278,7 +283,7 @@ def _from_groups_words(
     """The count, title and link of the receipt for a group's questions a re-match named: one
     line per person per run, linked to the faces as a re-match's own receipt is."""
     many = counted_faces(len(pairs))
-    title = f"Sift named {many} as {name} from the groups that looked like them"
+    title = f"Sift named {many} as {name} from groups that looked like {name}"
     link = {
         "kind": "faces",
         "id": person_id,
@@ -293,8 +298,8 @@ def _from_groups_detail(many: str, name: str, faces: int, known_by: int) -> str:
     one = faces == 1
     return (
         f"{many} {'was' if one else 'were'} asked about when somebody named "
-        f"{'its group' if one else 'their groups'} as {name}, and "
-        f"{'it' if one else 'each'} looked enough like {name} to name without asking, compared "
+        f"{'the group' if one else 'the groups'} as {name}, and "
+        f"{'the' if one else 'each'} face looked enough like {name} to name without asking, compared "
         f"with {_pictures(known_by)}. {_undo_asks(faces, faces)} No file is touched and nothing "
         "is deleted."
     )
@@ -305,11 +310,28 @@ def _matched_detail(many: str, name: str, faces: int, known_by: int, asked: int)
     one = faces == 1
     return (
         f"{many} {'was' if one else 'were'} named by comparing "
-        f"{'it' if one else 'them'} with {_pictures(known_by)} of {name}, "
+        f"{the_faces(faces)} with {_pictures(known_by)} of {name}, "
         "without asking you. "
         f"{_undo_asks(asked, faces)} No file is touched and "
         "nothing is deleted."
     )
+
+
+def _receipt_words(
+    person: tuple[str, str],
+    pairs: Sequence[tuple[str, str, float]],
+    known_by: int,
+    asked: int,
+    from_groups: bool,
+    file: str | None,
+) -> tuple[str, str, dict[str, str] | None]:
+    """A match's receipt: its title, the line under it, and the link its count opens."""
+    person_id, name = person
+    if from_groups:
+        many, title, link = _from_groups_words(person_id, name, pairs)
+        return title, _from_groups_detail(many, name, len(pairs), known_by), link
+    many, title, link = _matched_words(person_id, name, pairs, file=file)
+    return title, _matched_detail(many, name, len(pairs), known_by, asked), link
 
 
 class MatchingMixin(TakingBackMixin):
@@ -568,6 +590,8 @@ class MatchingMixin(TakingBackMixin):
         """
         if self._recorder is None:
             return
+        scanned = {asset for pairs in attached.values() for _track, asset, _sure in pairs}
+        called = await files_called(self._store.database, sorted(scanned)) if during_a_scan else {}
         for person_id, pairs in sorted(attached.items()):
             name = await self._store.person_name(person_id)
             if name is None:  # pragma: no cover (the person was read a moment ago to match on)
@@ -580,14 +604,10 @@ class MatchingMixin(TakingBackMixin):
                 for track, _asset, _sure in pairs
                 if track in (was_asked or {})
             }
-            if from_groups:
-                many, title, link = _from_groups_words(person_id, name, pairs)
-                detail = _from_groups_detail(many, name, len(pairs), known_by)
-            else:
-                many, title, link = _matched_words(
-                    person_id, name, pairs, during_a_scan=during_a_scan
-                )
-                detail = _matched_detail(many, name, len(pairs), known_by, len(asked_here))
+            file = called.get(pairs[0][1], "a file") if during_a_scan else None
+            title, detail, link = _receipt_words(
+                (person_id, name), pairs, known_by, len(asked_here), from_groups, file
+            )
             subjects: list[Subject] = [Subject(kind="person", id=person_id)]
             subjects += [
                 Subject(kind="asset", id=asset_id)
@@ -651,9 +671,9 @@ class MatchingMixin(TakingBackMixin):
                     via=VIA_FACES,
                     title=f"Sift stopped asking whether {many} {'is' if one else 'are'} {name}",
                     detail=(
-                        f"{'It' if one else 'They'} no longer look{'s' if one else ''} enough like "
-                        f"{name} to ask about: under {round(line * 100)}%. Undo moves "
-                        f"{'it' if one else 'them'} back to Needs your input. No file is "
+                        f"The {'face no longer looks' if one else 'faces no longer look'} enough "
+                        f"like {name} to ask about: under {round(line * 100)}%. Undo moves "
+                        f"{the_faces(len(faces))} back to Needs your input. No file is "
                         "touched and nothing is deleted."
                     ),
                     payload=json.dumps(

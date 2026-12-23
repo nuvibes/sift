@@ -49,8 +49,8 @@ def test_the_passes_are_drawn_for_whoever_may_see_the_file(
         event["what"]
         for event in client.get(f"/api/assets/{library.shared}/history").json()["items"]
     ]
-    assert "Sift asked AcoustID and it didn't know the song" in said
-    assert "Sift couldn't generate a hover preview for this file" in said
+    assert "Sift asked AcoustID about shared.mp4 and AcoustID didn't know the song" in said
+    assert "Sift couldn't generate a hover preview for shared.mp4" in said
 
 
 def test_a_file_in_the_vault_or_not_shared_draws_none_of_them(

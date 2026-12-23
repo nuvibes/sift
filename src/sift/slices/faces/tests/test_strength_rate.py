@@ -149,7 +149,7 @@ async def test_picks_past_the_cap_go_oldest_first_with_a_history_line(
         "SELECT title FROM workbench_decisions WHERE queue = ?", (PICKS_RETIRED_QUEUE,)
     )
     assert len(said) == 1
-    assert str(said[0]["title"]).startswith("Sift removed 2 faces it recognized as ")
+    assert str(said[0]["title"]).startswith("Sift removed 2 faces from the reference pictures of ")
 
 
 async def test_a_retired_pick_is_final_in_history() -> None:
@@ -204,12 +204,11 @@ def test_a_retired_pick_line_names_the_person_and_counts_the_faces() -> None:
     assert one is not None and one.more == ()
     assert one.said == (
         DOER,
-        " removed 1 face it recognized as ",
+        " removed 1 face from the reference pictures of ",
         Named(kind="person", id="01P"),
-        " from their reference pictures",
     )
     assert many is not None and many.more == ("Kept.",)
-    assert many.said[1] == " removed 1,200 faces it recognized as "
+    assert many.said[1] == " removed 1,200 faces from the reference pictures of "
     assert records.worded(_retired({"person_id": "01P", "references": []})) is None
     assert records.worded(_retired({"references": ["r1"]})) is None
 

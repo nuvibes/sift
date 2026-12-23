@@ -30,7 +30,7 @@ from sift.kernel.access.history_press_totals import (
     TOTALS_TABLES,
     TOTALS_TRIGGERS,
 )
-from sift.kernel.access.sentences import SIFT
+from sift.kernel.access.sentences import SIFT, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Connection, Database, point_read
 from sift.kernel.sql_splice import splice
@@ -129,10 +129,10 @@ async def pressers_of(
     return Pressers(presses=pressed, who=_Who(viewer=viewer, names=names))
 
 
-def press_lines(pressers: Pressers) -> list[Event]:
-    """Every press no pass line said, as a line of its own: "You had Sift look for faces in this
-    file". Presses of the same passes by one user within `FEED_FOLD_GAP` fold into one line. A pass's
-    row keeps only its latest result, so the line says the press and no more.
+def press_lines(pressers: Pressers, file: Piece) -> list[Event]:
+    """Every press no pass line said, as a line of its own: "You had Sift look for faces in
+    beach.mp4". Presses of the same passes by one user within `FEED_FOLD_GAP` fold into one line. A
+    pass's row keeps only its latest result, so the line says the press and no more.
     """
     if pressers.who is None:
         return []
@@ -161,7 +161,7 @@ def press_lines(pressers: Pressers) -> list[Event]:
                 actor=actor,
                 actor_name=name,
                 kind="pressed",
-                pieces=say.pressed_here(by_of(actor, name) or SIFT, newest.passes, len(run)),
+                pieces=say.pressed_here(by_of(actor, name) or SIFT, newest.passes, file, len(run)),
             )
         )
     return lines

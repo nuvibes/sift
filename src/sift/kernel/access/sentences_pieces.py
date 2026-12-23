@@ -44,6 +44,18 @@ class Piece:
     lead: str = ""
 
 
+class Username(str):
+    """A User's Username as a line's actor, which knows whose it is, so `said` draws it as a way to
+    the pane that lists Users. Only ever given to an admin (`history_actors._Who`)."""
+
+    user_id: str
+
+    def __new__(cls, name: str, user_id: str) -> Username:
+        made = super().__new__(cls, name)
+        made.user_id = user_id
+        return made
+
+
 #: One finished line: its pieces in order. Their texts joined are the sentence.
 Line = tuple[Piece, ...]
 
@@ -58,7 +70,9 @@ def said(*parts: Part) -> Line:
         if part is None or part == "":
             continue
         pieces: Sequence[Piece] = (
-            (Piece(part),)
+            (Piece(str(part), kind="login", id=part.user_id, href=USERS_PANE["login"]),)
+            if isinstance(part, Username)
+            else (Piece(part),)
             if isinstance(part, str)
             else (part,)
             if isinstance(part, Piece)
@@ -179,6 +193,11 @@ def counted_faces(count: int) -> str:
     return "1 face" if count == 1 else f"{many(count)} faces"
 
 
+def the_faces(count: int) -> str:
+    """The faces a line has counted, said again in the line under it."""
+    return "the face" if count == 1 else "the faces"
+
+
 def and_then(parts: Sequence[str]) -> str:
     """A list of words as somebody says it: "A", "A and B", "A, B and C"."""
     if len(parts) <= 1:
@@ -253,27 +272,6 @@ VANTAGE_FILE = "file"
 VANTAGE_PERSON = "person"
 
 VANTAGE_ENTITY = "entity"
-
-#: What the thing whose page this is is CALLED in its own line: its kind, never "it" or "them",
-#: which name nothing to somebody reading the line on its own.
-THIS: Mapping[str, str] = {
-    "asset": "this file",
-    "person": "this person",
-    "site": "this Site",
-    "tag": "this tag",
-    "collection": "this Collection",
-    "photo_set": "this Photo Set",
-    "song": "this song",
-    "username": "this username",
-    "folder": "this folder",
-}
-
-HERE: Mapping[str, str] = {VANTAGE_FILE: THIS["asset"], VANTAGE_PERSON: THIS["person"]}
-
-
-def this_one(kind: str | None, here: str) -> str:
-    """The page's own thing, by its kind where the reader knows it, else by which page it is."""
-    return THIS.get(kind or "") or HERE.get(here, "this")
 
 
 def _fill(template: str, slots: Mapping[str, Line]) -> Line:

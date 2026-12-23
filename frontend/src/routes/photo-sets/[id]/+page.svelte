@@ -50,6 +50,7 @@
 	import { EntitySubject } from '$lib/entity/subject.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import type { components } from '$lib/api/schema';
 	import EntityDropZone from '$lib/components/entity/EntityDropZone.svelte';
 	import { setCountSaid } from '$lib/entity/photo-set-count';
@@ -306,7 +307,7 @@
 	   disk, which is what the wording has to say. */
 	async function takeOut(assetId: string, forget: (id: string) => void) {
 		if (!set) return;
-		const { id } = set;
+		const { id, name: called } = set;
 		try {
 			await api.post(`/photo-sets/${id}/items`, {
 				query: { remove: true },
@@ -317,7 +318,9 @@
 			// write in this tab that a history shows does.
 			recorded.changed();
 			if (set) subject.amend(id, { item_count: Math.max(0, set.item_count - 1) });
-			toasts.show("Removed from this Photo Set. The file hasn't moved.", { tone: 'success' });
+			toasts.show(['Removed from ', thing('photo_set', id, called), ". The file hasn't moved."], {
+				tone: 'success'
+			});
 		} catch {
 			toasts.show("That picture couldn't be removed from this Photo Set", { tone: 'error' });
 		}
