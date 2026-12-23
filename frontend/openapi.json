@@ -2304,7 +2304,7 @@
       "BrowserHalf": {
         "properties": {
           "device": {
-            "$ref": "#/components/schemas/RecordedDevice-Input",
+            "$ref": "#/components/schemas/DeviceSaid",
             "default": {}
           },
           "frames": {
@@ -3680,6 +3680,11 @@
             "title": "Thumb",
             "type": "boolean"
           },
+          "unreachable": {
+            "default": false,
+            "title": "Unreachable",
+            "type": "boolean"
+          },
           "width": {
             "anyOf": [
               {
@@ -3704,7 +3709,8 @@
           "original_filename",
           "pinned",
           "favorite",
-          "rating"
+          "rating",
+          "unreachable"
         ],
         "title": "CollectionItem",
         "type": "object"
@@ -5282,6 +5288,39 @@
           "sharing"
         ],
         "title": "DesktopView",
+        "type": "object"
+      },
+      "DeviceSaid": {
+        "description": "What the browser says of its device, where it says anything.",
+        "properties": {
+          "cores": {
+            "anyOf": [
+              {
+                "maximum": 1024.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores"
+          },
+          "memory_gb": {
+            "anyOf": [
+              {
+                "maximum": 4096.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Gb"
+          }
+        },
+        "title": "DeviceSaid",
         "type": "object"
       },
       "DisagreeingPeople": {
@@ -10102,8 +10141,15 @@
         "description": "What a folder IS, for the properties panel. Admin-only; `created_at` absent where unreadable.",
         "properties": {
           "copies_on_disk": {
-            "title": "Copies On Disk",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copies On Disk"
           },
           "created_at": {
             "anyOf": [
@@ -22567,6 +22613,53 @@
         "title": "ReceiptGroup",
         "type": "object"
       },
+      "ReceiptListed": {
+        "description": "A count the receipt kept the things of: the one, where it is one, and whether there is a\nlist to open. A receipt written before they were kept has none of these.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "one": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptThing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opens": {
+            "default": false,
+            "title": "Opens",
+            "type": "boolean"
+          },
+          "which": {
+            "enum": [
+              "refused",
+              "people",
+              "sites",
+              "in_use",
+              "kept",
+              "moved",
+              "stuck",
+              "changed",
+              "gone"
+            ],
+            "title": "Which",
+            "type": "string"
+          }
+        },
+        "required": [
+          "which",
+          "count",
+          "opens",
+          "one"
+        ],
+        "title": "ReceiptListed",
+        "type": "object"
+      },
       "ReceiptSkipped": {
         "description": "A group that was offered and not taken.",
         "properties": {
@@ -22617,6 +22710,109 @@
           "files"
         ],
         "title": "ReceiptSkipped",
+        "type": "object"
+      },
+      "ReceiptThing": {
+        "description": "One thing a count stands for. No id where it is not in the library, and no name where the\nreader may not be told it. A refused file has why.",
+        "properties": {
+          "gone": {
+            "default": false,
+            "title": "Gone",
+            "type": "boolean"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "enum": [
+              "received",
+              "asset",
+              "person",
+              "site"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bytes",
+                  "strip",
+                  "landing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "gone",
+          "reason"
+        ],
+        "title": "ReceiptThing",
+        "type": "object"
+      },
+      "ReceiptThings": {
+        "description": "A page of what one count stands for: `total` may be named to this reader, `withheld` may\nnot, and `unlisted` were past what the receipt keeps.",
+        "properties": {
+          "things": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReceiptThing"
+            },
+            "title": "Things",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "unlisted": {
+            "default": 0,
+            "title": "Unlisted",
+            "type": "integer"
+          },
+          "withheld": {
+            "default": 0,
+            "title": "Withheld",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "things",
+          "total",
+          "withheld",
+          "unlisted"
+        ],
+        "title": "ReceiptThings",
         "type": "object"
       },
       "ReceiptUndo": {
@@ -23079,31 +23275,12 @@
         "title": "RecordWrite",
         "type": "object"
       },
-      "RecordedDevice-Input": {
-        "description": "What the browser says of its device, where it says anything.",
+      "RecordedDevice": {
+        "description": "The device a recording was made on: Sift's own hardware report where it runs Sift, else what\nits browser said.",
         "properties": {
-          "connection": {
-            "anyOf": [
-              {
-                "enum": [
-                  "slow-2g",
-                  "2g",
-                  "3g",
-                  "4g"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Connection"
-          },
           "cores": {
             "anyOf": [
               {
-                "maximum": 1024.0,
-                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -23115,8 +23292,6 @@
           "memory_gb": {
             "anyOf": [
               {
-                "maximum": 4096.0,
-                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -23124,62 +23299,17 @@
               }
             ],
             "title": "Memory Gb"
-          }
-        },
-        "title": "RecordedDevice",
-        "type": "object"
-      },
-      "RecordedDevice-Output": {
-        "description": "What the browser says of its device, where it says anything.",
-        "properties": {
-          "connection": {
-            "anyOf": [
-              {
-                "enum": [
-                  "slow-2g",
-                  "2g",
-                  "3g",
-                  "4g"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Connection"
           },
-          "cores": {
-            "anyOf": [
-              {
-                "maximum": 1024.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cores"
-          },
-          "memory_gb": {
-            "anyOf": [
-              {
-                "maximum": 4096.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Memory Gb"
+          "runs_sift": {
+            "default": false,
+            "title": "Runs Sift",
+            "type": "boolean"
           }
         },
         "required": [
           "cores",
           "memory_gb",
-          "connection"
+          "runs_sift"
         ],
         "title": "RecordedDevice",
         "type": "object"
@@ -23554,7 +23684,7 @@
           "device": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RecordedDevice-Output"
+                "$ref": "#/components/schemas/RecordedDevice"
               },
               {
                 "type": "null"
@@ -25987,6 +26117,11 @@
             ],
             "title": "Name"
           },
+          "unreachable": {
+            "default": false,
+            "title": "Unreachable",
+            "type": "boolean"
+          },
           "width": {
             "anyOf": [
               {
@@ -26006,7 +26141,8 @@
           "height",
           "duration_ms",
           "art",
-          "name"
+          "name",
+          "unreachable"
         ],
         "title": "SameMusicFile",
         "type": "object"
@@ -27392,15 +27528,26 @@
         "type": "object"
       },
       "SemanticAvailable": {
-        "description": "Whether searching by meaning can answer anything right now.",
+        "description": "If Smart Search can answer anything right now, and what is in the way when not.",
         "properties": {
           "available": {
             "title": "Available",
             "type": "boolean"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmartSearchWhy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "available"
+          "available",
+          "why"
         ],
         "title": "SemanticAvailable",
         "type": "object"
@@ -27512,6 +27659,16 @@
             "default": 0,
             "title": "Waiting Files",
             "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SmartSearchWhy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -27527,6 +27684,7 @@
           "unread_files",
           "running_jobs",
           "problem",
+          "why",
           "described_by_another_model",
           "installed",
           "switch"
@@ -28639,6 +28797,11 @@
             "title": "Media Type",
             "type": "string"
           },
+          "unreachable": {
+            "default": false,
+            "title": "Unreachable",
+            "type": "boolean"
+          },
           "width": {
             "anyOf": [
               {
@@ -28657,7 +28820,8 @@
           "width",
           "height",
           "duration_ms",
-          "art"
+          "art",
+          "unreachable"
         ],
         "title": "SimilarItem",
         "type": "object"
@@ -29302,6 +29466,20 @@
         ],
         "title": "SlotBody",
         "type": "object"
+      },
+      "SmartSearchWhy": {
+        "description": "Every reason Smart Search cannot be used, the first in the way winning.",
+        "enum": [
+          "unsupported",
+          "off",
+          "held_off",
+          "no_models",
+          "gpu_stopped",
+          "runtime",
+          "device"
+        ],
+        "title": "SmartSearchWhy",
+        "type": "string"
       },
       "SongList": {
         "description": "One page of the Music wall, and how many there are for whoever asked.",
@@ -31468,6 +31646,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "listed": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReceiptListed"
+            },
+            "title": "Listed",
+            "type": "array"
+          },
           "moving": {
             "anyOf": [
               {
@@ -31620,7 +31806,8 @@
           "undo",
           "can_undo",
           "undoing",
-          "added"
+          "added",
+          "listed"
         ],
         "title": "SwapReceipt",
         "type": "object"
@@ -49797,7 +49984,7 @@
     },
     "/api/library/folders/{folder_id}/properties": {
       "get": {
-        "description": "What a folder is: where it sits, how big it is, what is in it, when it was made. Admin-only.",
+        "description": "What a folder is: where it sits, how big it is, what is in it, when it was made. Admin-only.\n\n`copies` counts the copies on disk too, which reads every one of them.",
         "operationId": "folder_properties_api_library_folders__folder_id__properties_get",
         "parameters": [
           {
@@ -49807,6 +49994,16 @@
             "schema": {
               "title": "Folder Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "copies",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Copies",
+              "type": "boolean"
             }
           }
         ],
@@ -57699,7 +57896,7 @@
     },
     "/api/semantic/available": {
       "get": {
-        "description": "Whether the search box should offer to search by meaning; yes or no, never why.",
+        "description": "If Smart Search can be used, and why not as one word of a closed set.\n\nThe word alone, never `problem`: that sentence names this machine's hardware, an admin's.",
         "operationId": "read_available_api_semantic_available_get",
         "responses": {
           "200": {
@@ -65810,6 +66007,92 @@
           }
         },
         "summary": "Swap Receipt",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/receipts/{session_id}/listed/{which}": {
+      "get": {
+        "description": "A page of the files, People or Sites one of a receipt's counts stands for, by name.",
+        "operationId": "swap_receipt_listed_api_swap_receipts__session_id__listed__which__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "which",
+            "required": true,
+            "schema": {
+              "enum": [
+                "refused",
+                "people",
+                "sites",
+                "in_use",
+                "kept",
+                "moved",
+                "stuck",
+                "changed",
+                "gone"
+              ],
+              "title": "Which",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptThings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Swap Receipt Listed",
         "tags": [
           "swap"
         ]

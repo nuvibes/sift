@@ -5674,6 +5674,8 @@ export interface paths {
         /**
          * Folder Properties
          * @description What a folder is: where it sits, how big it is, what is in it, when it was made. Admin-only.
+         *
+         *     `copies` counts the copies on disk too, which reads every one of them.
          */
         get: operations["folder_properties_api_library_folders__folder_id__properties_get"];
         put?: never;
@@ -8077,7 +8079,9 @@ export interface paths {
         };
         /**
          * Read Available
-         * @description Whether the search box should offer to search by meaning; yes or no, never why.
+         * @description If Smart Search can be used, and why not as one word of a closed set.
+         *
+         *     The word alone, never `problem`: that sentence names this machine's hardware, an admin's.
          */
         get: operations["read_available_api_semantic_available_get"];
         put?: never;
@@ -10800,6 +10804,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/receipts/{session_id}/listed/{which}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Swap Receipt Listed
+         * @description A page of the files, People or Sites one of a receipt's counts stands for, by name.
+         */
+        get: operations["swap_receipt_listed_api_swap_receipts__session_id__listed__which__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/receipts/{session_id}/undo": {
         parameters: {
             query?: never;
@@ -13300,7 +13324,7 @@ export interface components {
         /** BrowserHalf */
         BrowserHalf: {
             /** @default {} */
-            device: components["schemas"]["RecordedDevice-Input"];
+            device: components["schemas"]["DeviceSaid"];
             /**
              * @default {
              *       "frames": 0,
@@ -13918,6 +13942,11 @@ export interface components {
              * @default false
              */
             thumb: boolean;
+            /**
+             * Unreachable
+             * @default false
+             */
+            unreachable: boolean;
             /** Width */
             width: number | null;
         };
@@ -14560,6 +14589,16 @@ export interface components {
             sharing: components["schemas"]["ShellSharing"] | null;
             /** Starts With Windows */
             starts_with_windows: boolean | null;
+        };
+        /**
+         * DeviceSaid
+         * @description What the browser says of its device, where it says anything.
+         */
+        DeviceSaid: {
+            /** Cores */
+            cores?: number | null;
+            /** Memory Gb */
+            memory_gb?: number | null;
         };
         /**
          * DisagreeingPeople
@@ -16497,7 +16536,7 @@ export interface components {
          */
         FolderProperties: {
             /** Copies On Disk */
-            copies_on_disk: number;
+            copies_on_disk: number | null;
             /** Created At */
             created_at: number | null;
             /** File Count */
@@ -22033,6 +22072,26 @@ export interface components {
             way: "landed" | "sent";
         };
         /**
+         * ReceiptListed
+         * @description A count the receipt kept the things of: the one, where it is one, and whether there is a
+         *     list to open. A receipt written before they were kept has none of these.
+         */
+        ReceiptListed: {
+            /** Count */
+            count: number;
+            one: components["schemas"]["ReceiptThing"] | null;
+            /**
+             * Opens
+             * @default false
+             */
+            opens: boolean;
+            /**
+             * Which
+             * @enum {string}
+             */
+            which: "refused" | "people" | "sites" | "in_use" | "kept" | "moved" | "stuck" | "changed" | "gone";
+        };
+        /**
          * ReceiptSkipped
          * @description A group that was offered and not taken.
          */
@@ -22051,6 +22110,56 @@ export interface components {
             kind: "person" | "site" | "collection" | "photo_set" | "songs" | "loose";
             /** Name */
             name: string | null;
+        };
+        /**
+         * ReceiptThing
+         * @description One thing a count stands for. No id where it is not in the library, and no name where the
+         *     reader may not be told it. A refused file has why.
+         */
+        ReceiptThing: {
+            /**
+             * Gone
+             * @default false
+             */
+            gone: boolean;
+            /** Id */
+            id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "received" | "asset" | "person" | "site";
+            /** Name */
+            name: string | null;
+            /** Reason */
+            reason: ("bytes" | "strip" | "landing") | null;
+        };
+        /**
+         * ReceiptThings
+         * @description A page of what one count stands for: `total` may be named to this reader, `withheld` may
+         *     not, and `unlisted` were past what the receipt keeps.
+         */
+        ReceiptThings: {
+            /**
+             * Things
+             * @default []
+             */
+            things: components["schemas"]["ReceiptThing"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Unlisted
+             * @default 0
+             */
+            unlisted: number;
+            /**
+             * Withheld
+             * @default 0
+             */
+            withheld: number;
         };
         /**
          * ReceiptUndo
@@ -22280,27 +22389,19 @@ export interface components {
         };
         /**
          * RecordedDevice
-         * @description What the browser says of its device, where it says anything.
+         * @description The device a recording was made on: Sift's own hardware report where it runs Sift, else what
+         *     its browser said.
          */
-        "RecordedDevice-Input": {
-            /** Connection */
-            connection?: ("slow-2g" | "2g" | "3g" | "4g") | null;
-            /** Cores */
-            cores?: number | null;
-            /** Memory Gb */
-            memory_gb?: number | null;
-        };
-        /**
-         * RecordedDevice
-         * @description What the browser says of its device, where it says anything.
-         */
-        "RecordedDevice-Output": {
-            /** Connection */
-            connection: ("slow-2g" | "2g" | "3g" | "4g") | null;
+        RecordedDevice: {
             /** Cores */
             cores: number | null;
             /** Memory Gb */
             memory_gb: number | null;
+            /**
+             * Runs Sift
+             * @default false
+             */
+            runs_sift: boolean;
         };
         /** RecordedLongTask */
         RecordedLongTask: {
@@ -22415,7 +22516,7 @@ export interface components {
         };
         /** Recording */
         Recording: {
-            device: components["schemas"]["RecordedDevice-Output"] | null;
+            device: components["schemas"]["RecordedDevice"] | null;
             /** Ended By Itself */
             ended_by_itself: boolean;
             /** Explained Share */
@@ -23431,6 +23532,11 @@ export interface components {
             media_type: string;
             /** Name */
             name: string | null;
+            /**
+             * Unreachable
+             * @default false
+             */
+            unreachable: boolean;
             /** Width */
             width: number | null;
         };
@@ -23943,11 +24049,12 @@ export interface components {
         };
         /**
          * SemanticAvailable
-         * @description Whether searching by meaning can answer anything right now.
+         * @description If Smart Search can answer anything right now, and what is in the way when not.
          */
         SemanticAvailable: {
             /** Available */
             available: boolean;
+            why: components["schemas"]["SmartSearchWhy"] | null;
         };
         /**
          * SemanticCoverage
@@ -24023,6 +24130,7 @@ export interface components {
              * @default 0
              */
             waiting_files: number;
+            why: components["schemas"]["SmartSearchWhy"] | null;
         };
         /**
          * SemanticSwitch
@@ -24514,6 +24622,11 @@ export interface components {
              * @default
              */
             media_type: string;
+            /**
+             * Unreachable
+             * @default false
+             */
+            unreachable: boolean;
             /** Width */
             width: number | null;
         };
@@ -24763,6 +24876,12 @@ export interface components {
             /** Row Span */
             row_span: number;
         };
+        /**
+         * SmartSearchWhy
+         * @description Every reason Smart Search cannot be used, the first in the way winning.
+         * @enum {string}
+         */
+        SmartSearchWhy: "unsupported" | "off" | "held_off" | "no_models" | "gpu_stopped" | "runtime" | "device";
         /**
          * SongList
          * @description One page of the Music wall, and how many there are for whoever asked.
@@ -25688,6 +25807,11 @@ export interface components {
              * @default 0
              */
             held: number;
+            /**
+             * Listed
+             * @default []
+             */
+            listed: components["schemas"]["ReceiptListed"][];
             /** Moving */
             moving: number | null;
             /**
@@ -36261,7 +36385,9 @@ export interface operations {
     };
     folder_properties_api_library_folders__folder_id__properties_get: {
         parameters: {
-            query?: never;
+            query?: {
+                copies?: boolean;
+            };
             header?: never;
             path: {
                 folder_id: string;
@@ -45209,6 +45335,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SwapReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_receipt_listed_api_swap_receipts__session_id__listed__which__get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+                which: "refused" | "people" | "sites" | "in_use" | "kept" | "moved" | "stuck" | "changed" | "gone";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptThings"];
                 };
             };
             /** @description Validation Error */

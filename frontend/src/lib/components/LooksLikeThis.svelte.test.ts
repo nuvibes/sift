@@ -59,7 +59,15 @@ afterEach(() => {
 
 /* `art` is the token that lets the thumbnail assertion fail. */
 function like(id: string, art: string | null = `${id}-token`): SimilarItem {
-	return { id, media_type: 'video', width: 1920, height: 1080, duration_ms: 1000, art };
+	return {
+		id,
+		media_type: 'video',
+		width: 1920,
+		height: 1080,
+		duration_ms: 1000,
+		art,
+		unreachable: false
+	};
 }
 
 async function shown(page: SimilarPage, id = 'asset-1', cannotCompare: string | null = null) {

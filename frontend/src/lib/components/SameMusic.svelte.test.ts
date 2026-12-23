@@ -48,6 +48,7 @@ function file(id: string, art: string | null = `${id}-token`): SameMusicFile {
 		media_type: 'video',
 		width: 1920,
 		height: 1080,
+		unreachable: false,
 		duration_ms: 1000,
 		art,
 		name: `${id}.mp4`
