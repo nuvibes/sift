@@ -66,6 +66,21 @@ it.each([
 	expect(band.detach).not.toHaveBeenCalled();
 });
 
+it.each([
+	[0, false],
+	[2, true]
+])("asks with %i faces even after Don't ask again: %s", (faces, asks) => {
+	remembered.skipped = true;
+	const { band, host } = rows(faces);
+
+	cross(host);
+
+	expect(question() !== '').toBe(asks);
+	expect(question().includes("Don't ask again")).toBe(false);
+	expect(vi.mocked(band.detach).mock.calls.length).toBe(asks ? 0 : 1);
+	remembered.skipped = false;
+});
+
 it('removes the person once the question is answered', () => {
 	const { band, host } = rows(1);
 	cross(host);

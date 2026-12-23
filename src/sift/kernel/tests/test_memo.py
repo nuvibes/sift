@@ -70,6 +70,80 @@ async def test_the_oldest_answer_goes_when_more_are_kept_than_the_bound() -> Non
     assert await memo.get("b", "m1", compute) == 4, "the one nobody asked for again was not"
 
 
+class _Slow:
+    """A computation that waits to be let go, counting how often it started."""
+
+    def __init__(self, *, fails: bool = False) -> None:
+        self.started = 0
+        self.go = asyncio.Event()
+        self._fails = fails
+
+    async def __call__(self) -> int:
+        self.started += 1
+        await self.go.wait()
+        if self._fails:
+            raise RuntimeError("the read failed")
+        return self.started
+
+
+async def test_askers_of_one_key_at_one_mark_share_the_one_computation() -> None:
+    memo: MarkedMemo[int] = MarkedMemo()
+    compute = _Slow()
+
+    askers = [asyncio.ensure_future(memo.get("words", "m1", compute)) for _ in range(3)]
+    await asyncio.sleep(0)
+    compute.go.set()
+
+    assert await asyncio.gather(*askers) == [1, 1, 1]
+    assert compute.started == 1
+    assert await memo.get("words", "m1", compute) == 1
+
+
+async def test_an_asker_who_leaves_does_not_take_the_answer_from_the_rest() -> None:
+    memo: MarkedMemo[int] = MarkedMemo()
+    compute = _Slow()
+
+    first = asyncio.ensure_future(memo.get("words", "m1", compute))
+    second = asyncio.ensure_future(memo.get("words", "m1", compute))
+    await asyncio.sleep(0)
+    first.cancel()
+    compute.go.set()
+
+    assert await second == 1
+    assert compute.started == 1
+
+
+async def test_an_answer_read_across_a_forget_is_not_kept() -> None:
+    memo: MarkedMemo[int] = MarkedMemo()
+    compute = _Slow()
+
+    asker = asyncio.ensure_future(memo.get("words", "m1", compute))
+    await asyncio.sleep(0)
+    memo.forget()
+    compute.go.set()
+
+    assert await asker == 1
+    again = _Counting()
+    await memo.get("words", "m1", again)
+    assert again.asked == 1
+
+
+async def test_a_computation_that_fails_is_told_to_every_asker_and_not_kept() -> None:
+    memo: MarkedMemo[int] = MarkedMemo()
+    failing = _Slow(fails=True)
+
+    askers = [asyncio.ensure_future(memo.get("words", "m1", failing)) for _ in range(2)]
+    await asyncio.sleep(0)
+    failing.go.set()
+    for asker in askers:
+        with pytest.raises(RuntimeError):
+            await asker
+
+    again = _Counting()
+    await memo.get("words", "m1", again)
+    assert again.asked == 1
+
+
 async def test_forgetting_throws_every_answer_away() -> None:
     memo: MarkedMemo[int] = MarkedMemo()
     compute = _Counting()

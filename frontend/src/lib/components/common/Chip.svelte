@@ -167,7 +167,8 @@
 
 	/** Ask as the cross does, for a second way in to the same removal. */
 	export function askToRemove(): void {
-		if (confirm && !chipRemoveSkipped()) {
+		// What else goes is always said first: "Don't ask again" was an answer about the chip alone.
+		if (confirm && (confirm.also || !chipRemoveSkipped())) {
 			stopAsking = false;
 			asking = true;
 			return;
@@ -278,19 +279,22 @@
 			{/if}
 		{/snippet}
 		{#snippet below()}
-			<!-- Under the buttons, where every guard puts the offer to stop asking; the whole row presses. -->
-			<div class="again">
-				<Pressable
-					class="tick"
-					feedback="wash"
-					radius="md"
-					aria-pressed={stopAsking}
-					onclick={() => (stopAsking = !stopAsking)}
-				>
-					<Checkbox state={stopAsking ? 'on' : 'off'} mark />
-					<span>Don't ask again before removing</span>
-				</Pressable>
-			</div>
+			<!-- Under the buttons, where every guard puts the offer to stop asking; the whole row presses.
+			     Not offered where something else goes too: that question is asked every time. -->
+			{#if !confirm?.also}
+				<div class="again">
+					<Pressable
+						class="tick"
+						feedback="wash"
+						radius="md"
+						aria-pressed={stopAsking}
+						onclick={() => (stopAsking = !stopAsking)}
+					>
+						<Checkbox state={stopAsking ? 'on' : 'off'} mark />
+						<span>Don't ask again before removing</span>
+					</Pressable>
+				</div>
+			{/if}
 		{/snippet}
 	</ConfirmDialog>
 {/if}

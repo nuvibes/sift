@@ -25,27 +25,52 @@ class MarkedMemo[T]:
     def __init__(self, *, kept: int = DEFAULT_KEPT) -> None:
         self._kept = kept
         self._answers: OrderedDict[tuple[Hashable, str], T] = OrderedDict()
+        self._asking: dict[tuple[Hashable, str], asyncio.Task[T]] = {}
+        self._forgotten = 0
 
     async def get(self, key: Hashable, mark: str | None, compute: Callable[[], Awaitable[T]]) -> T:
         """The answer for `key` as of `mark`, computing it if it is not held.
 
         No mark means nothing is announcing, so nothing could ever say the answer went stale: the
         answer is computed and not kept.
+        Askers of one key at one mark share the one computation under way.
         """
         if mark is None:
             return await compute()
-        held = self._answers.get((key, mark))
+        at = (key, mark)
+        held = self._answers.get(at)
         if held is not None:
-            self._answers.move_to_end((key, mark))
+            self._answers.move_to_end(at)
             return held
-        answer = await compute()
-        self._answers[(key, mark)] = answer
+        asking = self._asking.get(at)
+        if asking is None:
+            asking = asyncio.ensure_future(self._answer(at, compute, self._forgotten))
+            self._asking[at] = asking
+            # Read here, so a failure every asker has left is not reported as never collected.
+            asking.add_done_callback(lambda done: done.cancelled() or done.exception())
+        # Shielded: an asker who leaves does not take the answer from those still waiting.
+        return await asyncio.shield(asking)
+
+    async def _answer(
+        self, at: tuple[Hashable, str], compute: Callable[[], Awaitable[T]], forgotten: int
+    ) -> T:
+        try:
+            answer = await compute()
+        finally:
+            if self._asking.get(at) is asyncio.current_task():
+                del self._asking[at]
+        if forgotten != self._forgotten:
+            # Forgotten while it was read: told to its askers, not kept.
+            return answer
+        self._answers[at] = answer
         while len(self._answers) > self._kept:
             self._answers.popitem(last=False)
         return answer
 
     def forget(self) -> None:
         self._answers.clear()
+        self._asking.clear()
+        self._forgotten += 1
 
 
 class PacedAnswer[T]:
