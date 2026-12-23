@@ -155,6 +155,7 @@ export const GUEST_RECEIPT: SwapReceipt = {
 	skipped: [{ kind: 'collection', id: null, name: 'Summer edits', files: 51 }],
 	refused: 1,
 	held: 203,
+	listed: [],
 	undo: null,
 	undoing: false,
 	can_undo: true

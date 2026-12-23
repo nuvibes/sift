@@ -146,6 +146,7 @@ async def test_the_guest_manifest_fills_in_and_its_receipt_is_kept(tmp_path: Any
         assert groups["person"]["filed"] == "created" and groups["person"]["faces"] == 2
         assert groups["site"]["id"] == "s-nl" and groups["site"]["usernames"] == 1
         assert kept.body["refused"] == 1
+        assert kept.body["refused_files"] == [["c", "strip"]]
 
 
 def rig_live(rig: Any) -> Any:

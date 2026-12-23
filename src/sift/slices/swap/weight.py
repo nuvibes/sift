@@ -143,6 +143,20 @@ async def _left_out(
     return tuple(named), others
 
 
+async def names_shown(
+    access: Repository, viewer: Viewer, asset_ids: Sequence[str]
+) -> dict[str, str | None]:
+    """What each of these files is called now, for those this viewer may be told of: never one in
+    their Hidden while Hidden is locked."""
+    views = await access.assets_of(viewer, asset_ids)
+    on_disk = await access.names_on_disk(viewer, asset_ids)
+    return {
+        asset_id: view.asset.title or on_disk.get(asset_id) or view.asset.original_filename
+        for asset_id, view in views.items()
+        if viewer.show_hidden or not view.concealed
+    }
+
+
 async def _told(
     access: Repository, database: Database, viewer: Viewer, asset_ids: Sequence[str]
 ) -> list[KeptOutFile]:
@@ -156,24 +170,16 @@ async def _told(
     names = await refusal.names_seen(
         access, viewer, list(dict.fromkeys(one for found in above.values() for one in found))
     )
-    views = await access.assets_of(viewer, asset_ids)
-    on_disk = await access.names_on_disk(viewer, asset_ids)
-    said: list[KeptOutFile] = []
-    for asset_id in asset_ids:
-        view = views.get(asset_id)
-        locked = view is None or (view.concealed and not viewer.show_hidden)
-        shown = None if view is None or locked else view.asset
-        said.append(
-            KeptOutFile(
-                id=None if shown is None else asset_id,
-                name=None
-                if shown is None
-                else shown.title or on_disk.get(asset_id) or shown.original_filename,
-                mark=_own(refusers.get(asset_id, [])),
-                by=refusal.told(above.get(asset_id, []), names),
-            )
+    shown = await names_shown(access, viewer, asset_ids)
+    return [
+        KeptOutFile(
+            id=asset_id if asset_id in shown else None,
+            name=shown.get(asset_id),
+            mark=_own(refusers.get(asset_id, [])),
+            by=refusal.told(above.get(asset_id, []), names),
         )
-    return said
+        for asset_id in asset_ids
+    ]
 
 
 def _own(found: Sequence[Refuser]) -> Mark | None:

@@ -228,3 +228,22 @@ async def held_from(
         return set()
     rows = await database.fetch_all(_HELD, {"wanted": json.dumps(wanted), "viewer": viewer.id})
     return {(str(row["kind"]), str(row["id"])) for row in rows}
+
+
+_EVERY_USER = "SELECT id FROM users"
+
+
+async def holders_of(
+    database: Database, things: Iterable[tuple[str, str]]
+) -> dict[tuple[str, str], list[str]]:
+    """Whose Hidden holds each of these, by `(kind, id)`: for a record that must outlive the thing
+    and still be withheld from the same readers."""
+    wanted = json.dumps(sorted(set(things)))
+    found: dict[tuple[str, str], list[str]] = {}
+    if wanted == "[]":
+        return found
+    for user in await database.fetch_all(_EVERY_USER, ()):
+        held = await database.fetch_all(_HELD, {"wanted": wanted, "viewer": str(user["id"])})
+        for row in held:
+            found.setdefault((str(row["kind"]), str(row["id"])), []).append(str(user["id"]))
+    return found

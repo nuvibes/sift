@@ -4,7 +4,6 @@ direction's files are added."""
 
 from __future__ import annotations
 
-from itertools import islice
 from typing import cast
 
 from sift.slices.swap.diff import shared_files
@@ -19,6 +18,7 @@ from sift.slices.swap.models import (
     RefusedFiles,
     SharedFiles,
 )
+from sift.slices.swap.receipt import refused_files
 from sift.slices.swap.receiving import _Receiving
 from sift.slices.swap.sending import _Sending
 from sift.slices.swap.session_extras import LiveExtras, receiving_extras, sending_extras
@@ -75,10 +75,8 @@ def refused_page(live: _Live | None, *, offset: int, limit: int) -> RefusedFiles
     receiving = None if live is None else live.receiving_half()
     if receiving is None or receiving.offer is None:
         return RefusedFiles()
-    files = receiving.offer.files
-    page = islice(receiving.refusals.items(), offset, offset + limit)
     return RefusedFiles(
-        files=[RefusedFile(title=files[index].title, reason=why) for index, why in page],
+        files=refused_files(receiving, offset=offset, limit=limit),
         total=len(receiving.refusals),
     )
 

@@ -45,6 +45,13 @@ async def _hidden_for(connection: Connection, ids: list[str]) -> dict[str, list[
     return found
 
 
+async def files_as_kept(connection: Connection, ids: list[str]) -> list[list[object]]:
+    """These files as a line keeps each: its id, its name now and whose Hidden it is in."""
+    names = await _named(connection, ids)
+    hidden = await _hidden_for(connection, ids)
+    return [[one, names.get(one), hidden.get(one, [])] for one in ids]
+
+
 @dataclass
 class OnlyFile:
     """The one file all of a run's finished work was about, and nothing once any was not."""

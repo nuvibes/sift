@@ -6,9 +6,11 @@
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { size } from '$lib/library/facts';
 import { sayDuration } from '$lib/shell/duration';
+import { refusedWords } from './manifest';
 
 /* `added`: on the side that sent, how many of its files the other side said it had added by the
    end; null where it said no count. */
@@ -17,12 +19,35 @@ export type ReceiptGroup = components['schemas']['ReceiptGroup'];
 /* `changed`: files the Undo left because they changed on the disk since they landed. */
 export type ReceiptUndo = components['schemas']['ReceiptUndo'];
 export type ReceiptSkipped = components['schemas']['ReceiptSkipped'];
+/* A count the receipt kept the things of, and one of those things. */
+export type ReceiptListed = components['schemas']['ReceiptListed'];
+export type ReceiptThing = components['schemas']['ReceiptThing'];
+type ReceiptWhich = ReceiptListed['which'];
 
 /** What a group is filed under: People, Sites, Collections, Photo Sets, Songs, or other files. */
 export type ReceiptKind = ReceiptGroup['kind'];
 
 export function readReceipt(sessionId: string): Promise<SwapReceipt> {
 	return api.get<SwapReceipt>(`/swap/receipts/${encodeURIComponent(sessionId)}`);
+}
+
+/** How many of a count's things a page asks for. */
+const LISTED_PAGE = 100;
+
+/** A page of what one of the receipt's counts stands for, and what of it can't be named. */
+export async function readListed(
+	sessionId: string,
+	which: ReceiptWhich,
+	offset: number
+): Promise<{ files: ReceiptThing[]; listed: number; rest: string[] }> {
+	const page = await api.get<components['schemas']['ReceiptThings']>(
+		`/swap/receipts/${encodeURIComponent(sessionId)}/listed/${which}`,
+		{ query: { offset, limit: LISTED_PAGE } }
+	);
+	const rest: string[] = [];
+	if (page.withheld > 0) rest.push(`${counted(page.withheld)} more you can't be shown`);
+	if (page.unlisted > 0) rest.push(`${counted(page.unlisted)} more the receipt kept no name for`);
+	return { files: page.things, listed: page.total, rest };
 }
 
 export function undoSwap(sessionId: string): Promise<SwapReceipt> {
@@ -143,12 +168,57 @@ export function filedWords(group: ReceiptGroup): string {
 	return said.join(', ');
 }
 
+/* One thing whose name can't be shown, by its kind. */
+const NAMELESS: Record<ReceiptThing['kind'], string> = {
+	received: 'a file',
+	asset: 'a file',
+	person: 'a person',
+	site: 'a Site'
+};
+
+/** A thing the receipt kept: a link while it is in the library, its name alone once it is gone. */
+export function thingPiece(one: ReceiptThing): ToastPiece {
+	if (!one.name) return { text: NAMELESS[one.kind] };
+	return one.id ? thing(one.kind, one.id, one.name) : { text: one.name };
+}
+
+/** The same at the start of a sentence, where a thing with no name takes a capital. */
+function opening(one: ReceiptThing): ToastPiece {
+	const said = thingPiece(one);
+	return one.name ? said : { text: said.text[0].toUpperCase() + said.text.slice(1) };
+}
+
+/** The count the receipt kept the things of, or null on one written before Sift kept them. */
+export function listedOf(receipt: SwapReceipt, which: ReceiptWhich): ReceiptListed | null {
+	return receipt.listed?.find((one) => one.which === which) ?? null;
+}
+
+/** One line of the receipt, and the list its count opens. */
+export interface ReceiptLine {
+	pieces: ToastPiece[];
+	opens: ReceiptListed[];
+}
+
+/** The lists some counts open: one thing is named in its line and opens nothing. */
+function openedBy(...found: (ReceiptListed | null)[]): ReceiptListed[] {
+	return found.filter((one): one is ReceiptListed => !!one && one.count > 1 && one.opens);
+}
+
+/** The one refused file with why: "clip.mp4: This file couldn't be added to your library." */
+export function refusedPieces(one: ReceiptThing): ToastPiece[] {
+	const why = one.reason ? `: ${refusedWords(one.reason)}` : '';
+	return [thingPiece(one), { text: why }];
+}
+
 /** What was not taken, and why, as one line of parts. Empty where everything offered came. */
 export function notTakenWords(receipt: SwapReceipt): string[] {
 	const said = receipt.skipped.map(
 		(one) => `${groupName(one)} (${one.files.toLocaleString()}) skipped`
 	);
-	if (receipt.refused > 0) said.push(`${receipt.refused.toLocaleString()} couldn't be imported`);
+	if (receipt.refused > 0) {
+		const one = listedOf(receipt, 'refused')?.one?.name;
+		said.push(`${one ?? receipt.refused.toLocaleString()} couldn't be imported`);
+	}
 	if (receipt.held > 0) said.push(`${receipt.held.toLocaleString()} already in library`);
 	if (receipt.not_kept > 0) {
 		said.push(`${filesSaid(receipt.not_kept)} received and not kept, because the swap ended first`);
@@ -161,36 +231,102 @@ function landedHere(receipt: SwapReceipt): number {
 	return receipt.role === 'guest' ? receipt.files : receipt.back_files;
 }
 
-function madeWords(people: number, sites: number): string | null {
-	const made: string[] = [];
-	if (people > 0) made.push(people === 1 ? '1 person' : `${people.toLocaleString()} people`);
-	if (sites > 0) made.push(sites === 1 ? '1 Site' : `${sites.toLocaleString()} Sites`);
-	return made.length ? made.join(' and ') : null;
-}
-
 /** Said once the Undo is pressed, and on the card while it runs: it is a task on Activity. */
 export function undoingWords(receipt: SwapReceipt): string {
 	return `Undoing this ${receipt.two_way ? 'exchange' : 'swap'}. Open Activity to follow the undo.`;
 }
 
-/** What the Undo took away, said on the card after it, with what it left and why. */
+/** What the Undo took away, said on the card after it. */
 export function undoneWords(undo: ReceiptUndo): string {
 	const disk = undo.from_disk ? ' and deleted from disk' : ', and the files stay on disk';
-	const inUse =
-		undo.in_use > 0
-			? ` ${counted(undo.in_use)} still in use, so undo again later to remove the rest.`
-			: '';
-	return `Undone: ${filesSaid(undo.files)} removed from the library${disk}.${inUse}`;
+	return `Undone: ${filesSaid(undo.files)} removed from the library${disk}.`;
+}
+
+/** The files another program held open, which a later Undo takes. */
+export function inUseLine(receipt: SwapReceipt, undo: ReceiptUndo): ReceiptLine | null {
+	if (undo.in_use === 0) return null;
+	const held = listedOf(receipt, 'in_use');
+	const pieces = held?.one
+		? [opening(held.one), { text: ' is still in use, so undo again later to remove the file.' }]
+		: [{ text: `${counted(undo.in_use)} still in use, so undo again later to remove the rest.` }];
+	return { pieces, opens: openedBy(held) };
+}
+
+/* Why each kept file was, after "a.mp4 was kept" or "3 kept". */
+const KEPT: readonly [which: ReceiptWhich, one: string, several?: string][] = [
+	['kept', ', already in your library before the swap.'],
+	['moved', ', moved after the swap.'],
+	[
+		'stuck',
+		", because Sift couldn't delete the file.",
+		", because Sift couldn't delete the files."
+	],
+	['changed', ', changed after the swap.']
+];
+
+function keptLine(listed: ReceiptListed, one: string, several: string): ReceiptLine {
+	return {
+		pieces: listed.one
+			? [opening(listed.one), { text: ` was kept${one}` }]
+			: [{ text: `${counted(listed.count)} kept${several}` }],
+		opens: openedBy(listed)
+	};
+}
+
+/* "Bryn", "3 people", or the count alone on a receipt that kept no names. */
+function madePiece(
+	listed: ReceiptListed | null,
+	count: number,
+	one: string,
+	several: string
+): ToastPiece[] {
+	if (listed?.one) return [thingPiece(listed.one)];
+	return count > 0 ? [{ text: `${counted(count)} ${count === 1 ? one : several}` }] : [];
+}
+
+/** The People and Sites the Undo deleted: on one line, or on two where each opens a list. */
+function madeLines(receipt: SwapReceipt, undo: ReceiptUndo): ReceiptLine[] {
+	const [people, sites] = [listedOf(receipt, 'people'), listedOf(receipt, 'sites')];
+	const made = [
+		{ said: madePiece(people, undo.people, 'person', 'people'), opens: openedBy(people) },
+		{ said: madePiece(sites, undo.sites, 'Site', 'Sites'), opens: openedBy(sites) }
+	].filter((one) => one.said.length > 0);
+	const apart = made.length > 1 && made.every((one) => one.opens.length > 0);
+	return (apart ? made.map((one) => [one]) : made.length > 0 ? [made] : []).map((line) => ({
+		pieces: [
+			{ text: 'The undo also deleted ' },
+			...line.flatMap((one, at) => (at ? [{ text: ' and ' }, ...one.said] : one.said)),
+			{ text: people?.one || sites?.one ? ', created by the swap.' : ' that the swap created.' }
+		],
+		opens: line.flatMap((one) => one.opens)
+	}));
 }
 
 /** What else an undo left or took, for the fold under its line: what was kept, what went too. */
-export function undoneMore(undo: ReceiptUndo): string {
-	const made = madeWords(undo.people, undo.sites);
-	const also = made ? ` The undo also deleted ${made} that the swap created.` : '';
-	const kept =
-		undo.kept > 0 ? ` ${counted(undo.kept)} kept, already in your library before the swap.` : '';
-	const edited = undo.changed > 0 ? ` ${counted(undo.changed)} kept, changed after the swap.` : '';
-	return `${kept}${edited}${also}`.trim();
+export function undoneMore(receipt: SwapReceipt, undo: ReceiptUndo): ReceiptLine[] {
+	const lines: ReceiptLine[] = [];
+	const known = (['kept', 'moved', 'stuck', 'gone'] as const).some((one) => listedOf(receipt, one));
+	for (const [which, one, several = one] of KEPT) {
+		// A receipt from before Sift kept the files has the one count of all it kept, and no more.
+		const bare =
+			which === 'kept' ? (known ? 0 : undo.kept) : which === 'changed' ? undo.changed : 0;
+		const listed =
+			listedOf(receipt, which) ??
+			(bare > 0 ? { which, count: bare, opens: false, one: null } : null);
+		if (listed) lines.push(keptLine(listed, one, several));
+	}
+	const gone = listedOf(receipt, 'gone')?.count ?? 0;
+	if (gone > 0) {
+		lines.push({
+			pieces: [
+				{
+					text: `${filesSaid(gone)} ${gone === 1 ? 'was' : 'were'} already gone from your library.`
+				}
+			],
+			opens: []
+		});
+	}
+	return [...lines, ...madeLines(receipt, undo)];
 }
 
 /** The question the Undo asks first, naming the count and where the files go. */

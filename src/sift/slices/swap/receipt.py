@@ -30,8 +30,9 @@ import dataclasses
 import json
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
+from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -47,7 +48,7 @@ from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_SWAP, Subject
 from sift.kernel.wiring import Part
-from sift.slices.swap import undo_plan
+from sift.slices.swap import receipt_lists, undo_plan
 from sift.slices.swap.manifest import (
     Grouping,
     Progress,
@@ -57,13 +58,16 @@ from sift.slices.swap.manifest import (
     person_key,
 )
 from sift.slices.swap.models import (
+    MAX_REFUSED_NAMED,
     Offer,
     ReceiptFolder,
     ReceiptGroup,
     ReceiptSkipped,
     ReceiptUndo,
+    RefusedFile,
     SwapReceipt,
 )
+from sift.slices.swap.receipt_lists import Lists, read_json
 from sift.slices.swap.store import SessionRow
 
 if TYPE_CHECKING:
@@ -99,16 +103,16 @@ class Kept:
 
     body: Mapping[str, Any]
     undo: ReceiptUndo | None = None
+    lists: Lists = field(default_factory=Lists)
 
 
 async def read(database: Database, session_id: str) -> Kept | None:
     row = await database.fetch_one(_READ, (session_id,))
     if row is None:
         return None
-    body = _json(row["body"])
+    body, said = read_json(row["body"]), read_json(row["undo"])
     undo = None
     if row["undone_at"] is not None:
-        said = _json(row["undo"])
         undo = ReceiptUndo(
             at=int(row["undone_at"]),
             files=int(said.get("files", 0)),
@@ -117,16 +121,9 @@ async def read(database: Database, session_id: str) -> Kept | None:
             sites=int(said.get("sites", 0)),
             in_use=int(said.get("in_use", 0)),
             kept=int(said.get("kept", 0)),
+            changed=int(said.get("changed", 0)),
         )
-    return Kept(body=body, undo=undo)
-
-
-def _json(text: object) -> dict[str, Any]:
-    try:
-        value = json.loads(str(text or "{}"))
-    except ValueError:
-        return {}
-    return value if isinstance(value, dict) else {}
+    return Kept(body=body, undo=undo, lists=receipt_lists.lists_of(body, said))
 
 
 async def keep(database: Database, session_id: str, body: Mapping[str, Any], now: int) -> None:
@@ -138,23 +135,23 @@ async def keep(database: Database, session_id: str, body: Mapping[str, Any], now
 async def mark_undone(database: Database, session_id: str, undo: ReceiptUndo) -> bool:
     """Say the swap was undone, once, or again over an Undo that left files in use. False when
     it already was."""
-    said = _undo_said(undo)
     async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
-        cursor = await connection.execute(_UNDONE, (session_id, undo.at, undo.at, said))
-        return bool(cursor.rowcount)
+        return await _undone_on(connection, session_id, undo)
 
 
-def _undo_said(undo: ReceiptUndo) -> str:
-    return json.dumps(
-        {
-            "files": undo.files,
-            "from_disk": undo.from_disk,
-            "people": undo.people,
-            "sites": undo.sites,
-            "in_use": undo.in_use,
-            "kept": undo.kept,
-        }
-    )
+async def _undone_on(connection: Connection, session_id: str, undo: ReceiptUndo) -> bool:
+    said = undo.model_dump(exclude={"at"}) | await receipt_lists.finished_on(connection, session_id)
+    cursor = await connection.execute(_UNDONE, (session_id, undo.at, undo.at, json.dumps(said)))
+    return bool(cursor.rowcount)
+
+
+def refused_files(receiving: _Receiving, *, offset: int, limit: int) -> list[RefusedFile]:
+    """The files that came and were not let in, with why, in the order they were refused."""
+    if receiving.offer is None:
+        return []
+    files = receiving.offer.files
+    page = islice(receiving.refusals.items(), offset, offset + limit)
+    return [RefusedFile(title=files[index].title, reason=why) for index, why in page]
 
 
 def body_of(live: _Live) -> dict[str, Any]:
@@ -183,6 +180,9 @@ def body_of(live: _Live) -> dict[str, Any]:
         if receiving is None:
             skipped.extend(one.model_dump(mode="json") for one in passed)
     said: dict[str, Any] = {}
+    if receiving is not None and refused:
+        named = refused_files(receiving, offset=0, limit=MAX_REFUSED_NAMED)
+        said["refused_files"] = [[one.title, one.reason] for one in named]
     if sending is not None and sending.peer_added is not None:
         said["added"] = sending.peer_added
     return {
@@ -559,10 +559,10 @@ async def _made_by(database: Database, row: SessionRow, asset_ids: Sequence[str]
 
 
 async def _let_go_page_on(
-    connection: Connection, page: Sequence[tuple[str, str]]
+    connection: Connection, page: Sequence[tuple[str, str]], session_id: str | None = None
 ) -> dict[str, int]:
     """Weigh a page and remove what nothing holds, a kind at a time in the order they go: a few
-    statements a kind, whatever the page's size."""
+    statements a kind, whatever the page's size. With `session_id`, named on its receipt first."""
     here = await tables_here(connection)
     went = dict.fromkeys(undo_plan.KINDS, 0)
     for kind in undo_plan.KINDS:
@@ -570,9 +570,10 @@ async def _let_go_page_on(
         held = await held_among(
             connection, kind, ids, goes_with=_GOES_WITH_IT, not_acts=_NOT_AN_ACT, here=here
         )
-        went[kind] = await remove_shells_on(
-            connection, kind, [one for one in ids if one not in held]
-        )
+        going = [one for one in ids if one not in held]
+        if session_id is not None:
+            await receipt_lists.deleting_on(connection, session_id, kind, going)
+        went[kind] = await remove_shells_on(connection, kind, going)
     return went
 
 
@@ -594,7 +595,7 @@ async def _let_go(
         done += len(page)
         began = time.monotonic()
         async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
-            went = await _let_go_page_on(connection, page)
+            went = await _let_go_page_on(connection, page, session_id)
             if session_id is not None:
                 await undo_plan.struck_on(connection, session_id, page, went)
         pacer.held((time.monotonic() - began) * 1000)
@@ -614,12 +615,14 @@ async def begin(
     Undo of it is under way already."""
     ours = sorted(await _landed_assets(database, row))
     made = await _made_by(database, row, ours)
+    hidden = await receipt_lists.hidden_from(database, made.by_kind())
     files = len(ours) if content is None else len(await content.existing_ids(ours))
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         if not await undo_plan.begin_on(
             connection, row.id, actor_id=actor_id, now=int(time.time()), made=made.by_kind()
         ):
             return False
+        await receipt_lists.open_on(connection, row.id, hidden)
         await record_event(
             connection,
             actor=Actor.sift(VIA_SWAP),
@@ -634,7 +637,7 @@ async def begin(
 async def finish(database: Database, session_id: str, undo: ReceiptUndo) -> None:
     """The Undo is over: the receipt says so, and its mark and plan go, in one write."""
     async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
-        await connection.execute(_UNDONE, (session_id, undo.at, undo.at, _undo_said(undo)))
+        await _undone_on(connection, session_id, undo)
         await undo_plan.finish_on(connection, session_id)
 
 
@@ -714,6 +717,8 @@ class _Taking:
         self._unnamed = 0
         self._held: list[str] = []
         self._held_copies: list[tuple[str, str]] = []
+        #: The files the remover kept for a reason of its own, by id where it names them.
+        self.stuck: set[str] = set()
 
     @property
     def actor(self) -> Viewer:
@@ -731,6 +736,10 @@ class _Taking:
     def in_use(self) -> int:
         return self._unnamed + len(self._held) + len(self._held_copies)
 
+    @property
+    def held_files(self) -> set[str]:
+        return {*self._held, *(one for one, _ in self._held_copies)}
+
     def retry(self) -> tuple[list[str], list[tuple[str, str]]]:
         """The files and copies held open, taken out to be tried again."""
         held, copies = self._held, self._held_copies
@@ -746,6 +755,8 @@ class _Taking:
             named = [str(one) for one in getattr(result, "held", ())]
             self._held.extend(named)
             self._unnamed += max(0, int(getattr(result, "in_use", 0)) - len(named))
+            why = getattr(result, "why", {})
+            self.stuck.update(one for one, reason in why.items() if reason != "in_use")
             await self._said(took)
 
     async def copies(self, copies: Sequence[tuple[str, str]]) -> None:
@@ -759,6 +770,7 @@ class _Taking:
             except PermissionError:
                 self._held_copies.append((asset_id, location_id))
             except Exception as error:
+                self.stuck.add(asset_id)
                 log.warning("swap.undo_kept", swap=self._short_id, error=type(error).__name__)
 
 
@@ -929,6 +941,10 @@ async def _take_files(
                 changed.add(location.asset_id)
                 continue
             in_folder.setdefault(location.asset_id, []).append(location.id)
+    elsewhere = ours - in_folder.keys() - changed
+    await receipt_lists.note_elsewhere(
+        database, access, taking.actor, row.id, elsewhere, since=row.started_at
+    )
     whole, partly = await _by_place(access, taking.actor, in_folder, here, changed)
     # Sift's own tasks are asked off these files first: a thumbnail or a read under way holds a
     # file open, and the delete would find it in use.
@@ -944,13 +960,19 @@ async def _take_files(
         await taking.files(held)
         await taking.copies(held_copies)
     await _put_back(restore, access, taking.actor, list(in_folder), row.short_id)
-    left = await _clear_emptied(
-        library, taking.remover, inside, actor=taking.actor, short_id=row.short_id
-    )
+    # Before the folders go: a stop after them finds no folder to read these from.
     async with database.write() as connection:
         await undo_plan.count_files_on(
             connection, row.id, 0, in_use=taking.in_use, changed=len(changed)
         )
+        await receipt_lists.left_on(
+            connection,
+            row.id,
+            {"in_use": taking.held_files, "stuck": taking.stuck, "changed": changed},
+        )
+    left = await _clear_emptied(
+        library, taking.remover, inside, actor=taking.actor, short_id=row.short_id
+    )
     return Undone(
         files=taking.removed,
         people=0,

@@ -40,6 +40,7 @@ from sift.slices.auth import csrf_protect, master_key, require_admin
 from sift.slices.swap import (
     device,
     receipt,
+    receipt_lists,
     router_held_faces,
     router_keep_out,
     router_probe,
@@ -61,6 +62,8 @@ from sift.slices.swap.models import (
     PastSwaps,
     ReadToken,
     ReceiptFolder,
+    ReceiptThings,
+    ReceiptWhich,
     RefusedFiles,
     RunningSwap,
     RunningSwaps,
@@ -765,14 +768,18 @@ async def retry_swap(
 
 
 async def _receipt_view(
-    request: Request, sessions: SwapSessions, library: LibraryStore, session_id: str
+    request: Request,
+    sessions: SwapSessions,
+    library: LibraryStore,
+    viewer: Viewer,
+    session_id: str,
 ) -> SwapReceipt:
     row = await sessions.row(session_id)
     if row is None or row.live:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This swap has no receipt yet.")
     kept = await receipt.read(sessions.store.database, session_id)
     folder = None if row.folder_id is None else await library.get_folder(row.folder_id)
-    return receipt.view(
+    shown = receipt.view(
         row,
         kept,
         folder=None
@@ -782,6 +789,16 @@ async def _receipt_view(
         device_name=await _name_of(sessions, row.peer_device),
         undoing=await undo_plan.mark_of(sessions.store.database, session_id) is not None,
     )
+    if kept is not None and kept.lists.rows:
+        shown.listed = await receipt_lists.heads(
+            sessions.store.database,
+            wiring.access(request),
+            viewer,
+            kept.lists,
+            refused=shown.refused,
+            undo=kept.undo,
+        )
+    return shown
 
 
 @router.get("/swap/receipts/{session_id}")
@@ -794,7 +811,37 @@ async def swap_receipt(
 ) -> SwapReceipt:
     """A swap that has ended, signed: what landed or was sent per group and how it was filed, where,
     how long, how fast, and whether it was undone. What History opens for a swap."""
-    return await _receipt_view(request, sessions, library, session_id)
+    return await _receipt_view(request, sessions, library, viewer, session_id)
+
+
+@router.get("/swap/receipts/{session_id}/listed/{which}")
+async def swap_receipt_listed(
+    session_id: str,
+    which: ReceiptWhich,
+    request: Request,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+) -> ReceiptThings:
+    """A page of the files, People or Sites one of a receipt's counts stands for, by name."""
+    row = await sessions.row(session_id)
+    if row is None or row.live:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This swap has no receipt yet.")
+    kept = await receipt.read(sessions.store.database, session_id)
+    if kept is None:
+        return ReceiptThings()
+    return await receipt_lists.page(
+        sessions.store.database,
+        wiring.access(request),
+        viewer,
+        kept.lists,
+        which,
+        refused=int(kept.body.get("refused", 0) or 0),
+        undo=kept.undo,
+        offset=offset,
+        limit=limit,
+    )
 
 
 @router.get("/swap/running")
@@ -888,7 +935,7 @@ async def undo_swap(
     else holds, and what it left staged. Answers at once: what it made is written down and the
     Undo said on History, and a task carries it out, shown on Activity. Once, unless files were
     in use: then again for those."""
-    shown = await _receipt_view(request, sessions, library, session_id)
+    shown = await _receipt_view(request, sessions, library, viewer, session_id)
     if shown.undo is not None and shown.undo.in_use == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This swap was undone already.")
     if shown.undoing:
@@ -905,7 +952,7 @@ async def undo_swap(
     if not await receipt.begin(sessions.store.database, row, actor_id=viewer.id, content=content):
         raise HTTPException(status.HTTP_409_CONFLICT, BEING_UNDONE)
     await undo_task.start(queue, session_id, actor_id=viewer.id)
-    return await _receipt_view(request, sessions, library, session_id)
+    return await _receipt_view(request, sessions, library, viewer, session_id)
 
 
 #: Said to a second Undo of a swap whose Undo is under way.

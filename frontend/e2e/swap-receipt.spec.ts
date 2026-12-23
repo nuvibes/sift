@@ -75,6 +75,7 @@ const RECEIPT = {
 	skipped: [],
 	refused: 0,
 	held: 2,
+	listed: [],
 	undo: null,
 	can_undo: true
 };
@@ -82,12 +83,28 @@ const RECEIPT = {
 const IN_USE = {
 	...RECEIPT,
 	can_undo: true,
+	listed: [
+		{ which: 'in_use', count: 2, opens: true, one: null },
+		{
+			which: 'kept',
+			count: 1,
+			opens: true,
+			one: { kind: 'asset', id: 'e2e-kept', name: 'kept.jpg', gone: false, reason: null }
+		},
+		{
+			which: 'people',
+			count: 1,
+			opens: true,
+			one: { kind: 'person', id: null, name: 'Bryn Calloway', gone: true, reason: null }
+		}
+	],
 	undo: { at: NOW, files: 9, from_disk: true, people: 1, sites: 0, in_use: 2, kept: 1 }
 };
 
 const UNDONE = {
 	...RECEIPT,
 	can_undo: false,
+	listed: IN_USE.listed.slice(1),
 	undo: { at: NOW, files: 11, from_disk: true, people: 1, sites: 0, in_use: 0, kept: 1 }
 };
 
@@ -102,7 +119,23 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 				? route.fulfill({ json: { items: [LINE], total: 1, offset: 0 } })
 				: route.fallback()
 	);
-	await page.route('**/api/swap/receipts/**', (route) => {
+	await page.route('**/api/swap/receipts/*/listed/in_use?**', (route) =>
+		route.fulfill({
+			json: {
+				things: ['one.jpg', 'two.jpg'].map((name) => ({
+					kind: 'asset',
+					id: `e2e-${name}`,
+					name,
+					gone: false,
+					reason: null
+				})),
+				total: 2,
+				withheld: 0,
+				unlisted: 0
+			}
+		})
+	);
+	await page.route(/\/api\/swap\/receipts\/[^/]+(\/undo)?$/, (route) => {
 		if (route.request().method() === 'POST') {
 			undos += 1;
 			return route.fulfill({ json: undos > 1 ? UNDONE : IN_USE });
@@ -118,7 +151,7 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await expect(card).toContainText('Joined 3 min before the first file.');
 	await expect(card).toContainText('Bryn Calloway');
 	await expect(card).toContainText('created, 3 faces added');
-	await expect(card).toContainText('2 already here');
+	await expect(card).toContainText('2 already in library');
 
 	await card.getByRole('button', { name: 'Undo this swap' }).click();
 	const dialog = page.getByRole('alertdialog');
@@ -127,7 +160,13 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await dialog.getByRole('button', { name: 'Undo this swap' }).click();
 
 	await expect(card).toContainText(
-		'Undone: 9 files removed from the library and deleted from disk. 1 kept, already in your library before the swap. 2 still in use, so undo again later to remove the rest.'
+		'Undone: 9 files removed from the library and deleted from disk. 2 still in use, so undo again later to remove the rest.'
+	);
+	await expect(card).toContainText('kept.jpg was kept, already in your library before the swap.');
+	await card.getByRole('button', { name: 'Show which' }).click();
+	await expect(card.getByRole('link', { name: 'one.jpg' })).toHaveAttribute(
+		'href',
+		'/asset/e2e-one.jpg'
 	);
 	expect(undos).toBe(1);
 
@@ -136,8 +175,9 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await expect(dialog).toContainText('2 files are removed from the library');
 	await dialog.getByRole('button', { name: 'Undo this swap' }).click();
 	await expect(card).toContainText(
-		'Undone: 11 files removed from the library and deleted from disk. 1 kept, already in your library before the swap. The undo also deleted 1 person that the swap created.'
+		'Undone: 11 files removed from the library and deleted from disk.'
 	);
+	await expect(card).toContainText('The undo also deleted Bryn Calloway, created by the swap.');
 	expect(undos).toBe(2);
 	await expect(card.getByRole('button', { name: 'Undo this swap' })).toHaveCount(0);
 });

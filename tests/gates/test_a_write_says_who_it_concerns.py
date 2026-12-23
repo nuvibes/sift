@@ -505,6 +505,7 @@ SILENT: dict[str, str] = {
     "swap.receipt._counted": "an Undo's running count of files removed, read by its task alone; the receipt is told when it says undone",
     "swap.receipt.removed": "an Undo's running count of files removed, read by its task alone; the receipt is told when it says undone",
     "swap.receipt._take_files": "what an Undo's file pass left in use or changed, read by its task alone; the receipt is told when it says undone",
+    "swap.receipt_lists.note_elsewhere": "the files an Undo leaves, kept by name for the receipt; the receipt is told when it says undone",
     "swap.leftovers.intend": "a landing's intent, written before its copy and removed with its lines; no screen lists it",
     # Scheduled tasks.
     # Watermarks. A file gaining a tag announces through the store's `tag_on`.

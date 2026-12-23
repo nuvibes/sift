@@ -15,21 +15,29 @@
 	interface Props {
 		/** How many the count says. */
 		total: number;
-		/** The page of them from `offset` on. */
-		read: (offset: number) => Promise<{ files: Row[] }>;
+		/** The page of them from `offset` on. `listed` is how many can be named, where that may be
+		 *  fewer than the count, and `rest` says the others under the list. */
+		read: (offset: number) => Promise<{ files: Row[]; listed?: number; rest?: string[] }>;
 		row: Snippet<[Row]>;
+		/** What the rows are, plural. */
+		noun?: string;
 	}
 
-	let { total, read, row }: Props = $props();
+	let { total, read, row, noun = 'files' }: Props = $props();
 
 	let open = $state(false);
 	let files = $state<Row[]>([]);
-	const steps = new FirstFew(() => total, { held: () => files.length, fetch: more });
+	let listed = $state<number | null>(null);
+	let rest = $state<string[]>([]);
+	const steps = new FirstFew(() => listed ?? total, { held: () => files.length, fetch: more });
 	const uid = $props.id();
 
 	async function more(): Promise<void> {
 		try {
-			files = [...files, ...(await read(files.length)).files];
+			const page = await read(files.length);
+			files = [...files, ...page.files];
+			listed = page.listed ?? null;
+			rest = page.rest ?? [];
 		} catch {
 			toasts.show(LIST_UNREAD, { tone: 'error' });
 		}
@@ -52,7 +60,8 @@
 					<li>{@render row(one)}</li>
 				{/each}
 			</ul>
-			<ShowMore of={steps} noun="files" />
+			<ShowMore of={steps} {noun} />
+			{#each rest as line (line)}<p>{line}</p>{/each}
 		{/if}
 	</div>
 </div>
@@ -72,5 +81,9 @@
 
 	li {
 		overflow-wrap: anywhere;
+	}
+
+	p {
+		margin: var(--space-1) 0 0;
 	}
 </style>

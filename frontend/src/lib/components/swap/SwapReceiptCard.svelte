@@ -17,12 +17,14 @@
 		Button,
 		DataRow,
 		DataRows,
+		HistorySentence,
 		MoreAbout,
 		Note,
 		Panel,
 		Problem
 	} from '$lib/components/common';
 	import type { Column } from '$lib/components/common/DataRows.svelte';
+	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { iconOf, pageOf, type EntityKind } from '$lib/entity/related.svelte';
@@ -36,15 +38,24 @@
 		groupName,
 		headlineWords,
 		howWords,
+		inUseLine,
+		listedOf,
 		notTakenWords,
+		readListed,
+		refusedPieces,
+		thingPiece,
 		undoingWords,
 		undoneMore,
 		undoneWords,
 		waitWords,
 		type ReceiptGroup,
 		type ReceiptKind,
+		type ReceiptLine,
+		type ReceiptListed,
+		type ReceiptThing,
 		type SwapReceipt
 	} from './receipt';
+	import ShowWhich from './ShowWhich.svelte';
 
 	interface Props {
 		receipt: SwapReceipt;
@@ -94,6 +105,9 @@
 	);
 	const noun = $derived(receipt.two_way ? 'exchange' : 'swap');
 	const notTaken = $derived(notTakenWords(receipt));
+	const refused = $derived(listedOf(receipt, 'refused'));
+	const inUse = $derived(receipt.undo ? inUseLine(receipt, receipt.undo) : null);
+	const more = $derived(receipt.undo ? undoneMore(receipt, receipt.undo) : []);
 	const back = $derived(backWords(receipt));
 	const wait = $derived(waitWords(receipt));
 	const added = $derived(addedWords(receipt));
@@ -110,6 +124,27 @@
 		{ id: 'state', width: '5rem', align: 'end' }
 	];
 </script>
+
+<!-- What a count opens. Read anew when another Undo has changed what it stands for. -->
+{#snippet lists(opens: readonly ReceiptListed[])}
+	{#each opens as one (`${one.which}-${one.count}-${receipt.undo?.at}`)}
+		<ShowWhich
+			total={one.count}
+			noun={one.which === 'people' ? 'people' : one.which === 'sites' ? 'Sites' : 'files'}
+			read={(offset) => readListed(receipt.session_id, one.which, offset)}
+		>
+			{#snippet row(file: ReceiptThing)}
+				<HistorySentence
+					pieces={(one.which === 'refused' ? refusedPieces(file) : [thingPiece(file)]).map(pieceOf)}
+				/>
+			{/snippet}
+		</ShowWhich>
+	{/each}
+{/snippet}
+
+{#snippet line(one: ReceiptLine)}
+	<HistorySentence pieces={one.pieces.map(pieceOf)} />
+{/snippet}
 
 <div class="receipt-card">
 	<Panel label="The {noun}'s receipt">
@@ -170,6 +205,11 @@
 
 		{#if notTaken.length > 0}
 			<p class="fact"><span class="label">Not taken</span> {notTaken.join(' \u00b7 ')}</p>
+			{#if refused?.one}
+				<p class="fact"><HistorySentence pieces={refusedPieces(refused.one).map(pieceOf)} /></p>
+			{:else if refused?.opens}
+				{@render lists([refused])}
+			{/if}
 		{/if}
 		{#if receipt.folder}
 			<p class="fact">
@@ -182,7 +222,18 @@
 			<Note icon="undo">{undoingWords(receipt)}</Note>
 		{:else if receipt.undo}
 			<Note icon="undo">{undoneWords(receipt.undo)}</Note>
-			{#if undoneMore(receipt.undo)}<MoreAbout text={undoneMore(receipt.undo)} />{/if}
+			{#if inUse}
+				<p class="fact">{@render line(inUse)}</p>
+				{@render lists(inUse.opens)}
+			{/if}
+			{#if more.length > 0}
+				<MoreAbout>
+					{#each more as one, at (at)}
+						<p>{@render line(one)}</p>
+						{@render lists(one.opens)}
+					{/each}
+				</MoreAbout>
+			{/if}
 		{/if}
 
 		{#if (receipt.folder && onopen && !receipt.undo) || canUndo}

@@ -22567,6 +22567,53 @@
         "title": "ReceiptGroup",
         "type": "object"
       },
+      "ReceiptListed": {
+        "description": "A count the receipt kept the things of: the one, where it is one, and whether there is a\nlist to open. A receipt written before they were kept has none of these.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "one": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptThing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opens": {
+            "default": false,
+            "title": "Opens",
+            "type": "boolean"
+          },
+          "which": {
+            "enum": [
+              "refused",
+              "people",
+              "sites",
+              "in_use",
+              "kept",
+              "moved",
+              "stuck",
+              "changed",
+              "gone"
+            ],
+            "title": "Which",
+            "type": "string"
+          }
+        },
+        "required": [
+          "which",
+          "count",
+          "opens",
+          "one"
+        ],
+        "title": "ReceiptListed",
+        "type": "object"
+      },
       "ReceiptSkipped": {
         "description": "A group that was offered and not taken.",
         "properties": {
@@ -22617,6 +22664,109 @@
           "files"
         ],
         "title": "ReceiptSkipped",
+        "type": "object"
+      },
+      "ReceiptThing": {
+        "description": "One thing a count stands for. No id where it is not in the library, and no name where the\nreader may not be told it. A refused file has why.",
+        "properties": {
+          "gone": {
+            "default": false,
+            "title": "Gone",
+            "type": "boolean"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "enum": [
+              "received",
+              "asset",
+              "person",
+              "site"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bytes",
+                  "strip",
+                  "landing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "gone",
+          "reason"
+        ],
+        "title": "ReceiptThing",
+        "type": "object"
+      },
+      "ReceiptThings": {
+        "description": "A page of what one count stands for: `total` may be named to this reader, `withheld` may\nnot, and `unlisted` were past what the receipt keeps.",
+        "properties": {
+          "things": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReceiptThing"
+            },
+            "title": "Things",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "unlisted": {
+            "default": 0,
+            "title": "Unlisted",
+            "type": "integer"
+          },
+          "withheld": {
+            "default": 0,
+            "title": "Withheld",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "things",
+          "total",
+          "withheld",
+          "unlisted"
+        ],
+        "title": "ReceiptThings",
         "type": "object"
       },
       "ReceiptUndo": {
@@ -31468,6 +31618,14 @@
             "title": "Held",
             "type": "integer"
           },
+          "listed": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReceiptListed"
+            },
+            "title": "Listed",
+            "type": "array"
+          },
           "moving": {
             "anyOf": [
               {
@@ -31620,7 +31778,8 @@
           "undo",
           "can_undo",
           "undoing",
-          "added"
+          "added",
+          "listed"
         ],
         "title": "SwapReceipt",
         "type": "object"
@@ -65810,6 +65969,92 @@
           }
         },
         "summary": "Swap Receipt",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/receipts/{session_id}/listed/{which}": {
+      "get": {
+        "description": "A page of the files, People or Sites one of a receipt's counts stands for, by name.",
+        "operationId": "swap_receipt_listed_api_swap_receipts__session_id__listed__which__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "which",
+            "required": true,
+            "schema": {
+              "enum": [
+                "refused",
+                "people",
+                "sites",
+                "in_use",
+                "kept",
+                "moved",
+                "stuck",
+                "changed",
+                "gone"
+              ],
+              "title": "Which",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptThings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Swap Receipt Listed",
         "tags": [
           "swap"
         ]

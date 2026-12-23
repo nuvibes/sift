@@ -907,6 +907,45 @@ class ReceiptUndo(Wire):
     changed: int = 0
 
 
+#: What a receipt's counts stand for: the files refused; the People and Sites the Undo deleted; and
+#: the files it left, which were in use, in the library before the swap, moved out of the swap's
+#: folder, not Sift's to delete, or changed since. `gone` were no longer in the library.
+ReceiptWhich = Literal[
+    "refused", "people", "sites", "in_use", "kept", "moved", "stuck", "changed", "gone"
+]
+
+
+class ReceiptThing(Wire):
+    """One thing a count stands for. No id where it is not in the library, and no name where the
+    reader may not be told it. A refused file has why."""
+
+    kind: Literal["received", "asset", "person", "site"]
+    id: str | None = None
+    name: str | None = None
+    gone: bool = False
+    reason: RefusedWhy | None = None
+
+
+class ReceiptListed(Wire):
+    """A count the receipt kept the things of: the one, where it is one, and whether there is a
+    list to open. A receipt written before they were kept has none of these."""
+
+    which: ReceiptWhich
+    count: int
+    opens: bool = False
+    one: ReceiptThing | None = None
+
+
+class ReceiptThings(Wire):
+    """A page of what one count stands for: `total` may be named to this reader, `withheld` may
+    not, and `unlisted` were past what the receipt keeps."""
+
+    things: list[ReceiptThing] = Field(default=[])
+    total: int = 0
+    withheld: int = 0
+    unlisted: int = 0
+
+
 class SwapReceipt(Wire):
     """A swap, signed: what landed or was sent per group, where, how long, how fast, and its Undo."""
 
@@ -949,6 +988,7 @@ class SwapReceipt(Wire):
     #: Of the files this side sent, how many the other side said it had added by the end; None
     #: where it said no count. More may be added there after: its own end adds what it received.
     added: int | None = None
+    listed: list[ReceiptListed] = Field(default=[])
 
 
 class RunningSwap(Wire):
