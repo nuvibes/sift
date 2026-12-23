@@ -14,8 +14,8 @@ from sift.kernel.db import Database
 from sift.kernel.log import get_logger
 from sift.kernel.when import day_of
 from sift.slices.insights import store
-from sift.slices.insights.metrics import PICKUP_GAP_SECONDS
-from sift.slices.insights.store import DayRow, count_day, day_bounds, local_today
+from sift.slices.insights.metrics import IMPORTED, PICKUP_GAP_SECONDS
+from sift.slices.insights.store import HIDDEN_MARK, DayRow, Marks, day_bounds, local_today
 
 log = get_logger(__name__)
 
@@ -57,11 +57,27 @@ SELECT MIN(
          :made) AS first
 """
 
-#: One day whose split is behind its User's stamp. `ix_insight_days_split` answers it per User.
+#: The rows one write may restamp when it settles many days, or one day with more.
+SETTLED_ROWS: Final = 5_000
+
+#: A User with a day whose split is behind their stamp, by `ix_insight_days_split`.
 _STALE = """
-SELECT d.user_id AS user_id, d.day AS day, u.cache_stamp AS stamp
+SELECT d.user_id AS user_id, u.cache_stamp AS stamp
   FROM users u
   JOIN insight_days d ON d.user_id = u.id AND d.split_at < u.cache_stamp
+ LIMIT 1
+"""
+
+_STALE_DAYS = """
+SELECT DISTINCT day FROM insight_days WHERE user_id = ? AND split_at < ? ORDER BY day
+"""
+
+#: A day filed before days kept their marks.
+_UNMARKED = """
+SELECT d.user_id AS user_id, d.day AS day, u.cache_stamp AS stamp
+  FROM insight_days d JOIN users u ON u.id = d.user_id
+ GROUP BY d.user_id, d.day
+HAVING MAX(d.metric = 'hidden_mark') = 0
  LIMIT 1
 """
 
@@ -123,7 +139,7 @@ async def add_up_one_day(
     # Read before the count: a hide landing in between leaves a stale stamp, split again later.
     stamp_row = await database.fetch_one(_STAMP, (user_id,))
     stamp = int(stamp_row["cache_stamp"]) if stamp_row is not None else 0
-    counted = await count_day(database.fetch_all, user_id, day)
+    counted = await store.add_up(database.fetch_all, user_id, day)
     async with database.write() as connection:
         await store.write_day(connection, user_id, day, counted, stamp)
     log.info(
@@ -164,7 +180,7 @@ async def add_up_again(database: Database) -> bool:
     started = time.perf_counter()
     stamp_row = await database.fetch_one(_STAMP, (user_id,))
     stamp = int(stamp_row["cache_stamp"]) if stamp_row is not None else 0
-    counted = await count_day(database.fetch_all, user_id, day)
+    counted = await store.add_up(database.fetch_all, user_id, day)
     async with database.write() as connection:
         await store.write_day_again(connection, user_id, day, counted, stamp, mark)
     log.info(
@@ -177,22 +193,77 @@ async def add_up_again(database: Database) -> bool:
     return True
 
 
-async def split_one_stale_day(database: Database) -> bool:
-    """Work one stale day's vault split out again and write it down. False when none is stale."""
+async def _rows_and_marks(database: Database, user_id: str, day: str) -> tuple[list[DayRow], Marks]:
+    """A day's figures as filed, and the marks beside them."""
+    figures: list[DayRow] = []
+    marks: Marks = {}
+    for r in await database.fetch_all(_DAY_ROWS, (user_id, day)):
+        row = DayRow(day, str(r["metric"]), str(r["key"]), int(r["whole"]), int(r["hidden"]))
+        if row.metric == HIDDEN_MARK:
+            marks[(day, row.key)] = row.whole
+        else:
+            figures.append(row)
+    return figures, marks
+
+
+async def split_stale_days(database: Database) -> bool:
+    """Settle a User's stale days: in one write those nothing hidden moved in, or else the first
+    day something did, worked out again. False when none is stale."""
     stale = await database.fetch_one(_STALE)
     if stale is None:
         return False
-    user_id = str(stale["user_id"])
-    day = date.fromisoformat(str(stale["day"]))
-    stamp = int(stale["stamp"])
-    stored = [
-        DayRow(str(r["day"]), str(r["metric"]), str(r["key"]), int(r["whole"]), int(r["hidden"]))
-        for r in await database.fetch_all(_DAY_ROWS, (user_id, day.isoformat()))
-    ]
-    split = await store.resplit(database.fetch_all, user_id, day, stored)
+    user_id, stamp = str(stale["user_id"]), int(stale["stamp"])
+    days = [str(r["day"]) for r in await database.fetch_all(_STALE_DAYS, (user_id, stamp))]
+    now = await store.hidden_marks(
+        database.fetch_all, user_id, date.fromisoformat(days[0]), date.fromisoformat(days[-1])
+    )
+    settled: dict[str, list[DayRow]] = {}
+    held = 0
+    first_moved: tuple[str, list[DayRow], frozenset[str]] | None = None
+    for day in days:
+        stored, kept = await _rows_and_marks(database, user_id, day)
+        again = store.moved(day, (row.metric for row in stored), kept, now)
+        if again - IMPORTED:
+            first_moved = first_moved or (day, stored, again)
+            continue
+        settled[day] = await _changed(database, user_id, day, stored, again)
+        held += len(stored)
+        if held >= SETTLED_ROWS:
+            break
+    if not settled and first_moved is not None:
+        day, stored, again = first_moved
+        changed = await _changed(database, user_id, day, stored, again)
+        settled[day] = changed + store.mark_rows(day, now)
     async with database.write() as connection:
-        await store.write_split(connection, user_id, day, split, stamp)
-    log.debug("insights.day_split_again", user_id=user_id, day=day.isoformat())
+        for day, split in settled.items():
+            await store.write_split(connection, user_id, date.fromisoformat(day), split, stamp)
+    log.debug("insights.days_split_again", user_id=user_id, days=len(settled))
+    return True
+
+
+async def _changed(
+    database: Database, user_id: str, day: str, stored: list[DayRow], again: frozenset[str]
+) -> list[DayRow]:
+    """The day's rows whose hidden part is another now, of the metrics that may have moved."""
+    when = date.fromisoformat(day)
+    split = await store.resplit(database.fetch_all, user_id, when, stored, again)
+    return [new for old, new in zip(stored, split, strict=True) if new != old]
+
+
+async def mark_one_day(database: Database) -> bool:
+    """Work out the split of one day filed without its marks, and file them. False when every day
+    has them."""
+    found = await database.fetch_one(_UNMARKED)
+    if found is None:
+        return False
+    user_id, day, stamp = str(found["user_id"]), str(found["day"]), int(found["stamp"])
+    when = date.fromisoformat(day)
+    marks = await store.hidden_marks(database.fetch_all, user_id, when, when)
+    stored, _ = await _rows_and_marks(database, user_id, day)
+    again = frozenset(row.metric for row in stored)
+    split = await _changed(database, user_id, day, stored, again) + store.mark_rows(day, marks)
+    async with database.write() as connection:
+        await store.write_split(connection, user_id, when, split, stamp)
     return True
 
 
@@ -202,7 +273,7 @@ async def one_piece(
     """Take one piece of work, if there is one. True when there may be more."""
     if await add_up_one_day(database, now=now, after_day=after_day):
         return True
-    return await split_one_stale_day(database)
+    return await split_stale_days(database)
 
 
 async def keep_the_days_added_up(
@@ -216,6 +287,7 @@ async def keep_the_days_added_up(
 ) -> None:
     """Add up finished days, a piece at a time, until told to stop. See the module docstring."""
     pause = interval
+    all_marked = False
     while not stop.is_set():
         with suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=pause)
@@ -225,11 +297,15 @@ async def keep_the_days_added_up(
         try:
             if await somebody_waiting():
                 # Only the split: see "The split does not give way" in the module docstring.
-                if await split_one_stale_day(database):
+                if await split_stale_days(database):
                     pause = catch_up
                 continue
             if await one_piece(database, after_day=after_day):
                 pause = catch_up
+            elif not all_marked:
+                # Every day is filed with its marks since, so once none lacks them none will.
+                all_marked = not await mark_one_day(database)
+                pause = interval if all_marked else catch_up
         except Exception:
             # Housekeeping does not get to take the application down with it.
             log.exception("insights.rollup_failed")
@@ -243,6 +319,7 @@ __all__ = [
     "day_bounds",
     "keep_the_days_added_up",
     "last_finished_day",
+    "mark_one_day",
     "one_piece",
-    "split_one_stale_day",
+    "split_stale_days",
 ]

@@ -26,7 +26,8 @@ it that came from hidden things is kept beside it. A reader shows `whole` while 
 and `whole - hidden` while it is locked, so WHAT IS HIDDEN IS DECIDED WHEN THE PAGE IS DRAWN, not
 when the day was added up. `split_at` is the User's `cache_stamp` when `hidden` was last worked out;
 the stamp rises on every change to what that User may see, so a row whose `split_at` is behind it
-has a stale split and is worked out again before it is read (`store.rows`). Only `hidden` is ever
+has a stale split and is worked out again before it is read (`store.rows`), where the mark its day
+keeps of the files not shown then (`store.HIDDEN_MARK`) no longer stands. Only `hidden` is ever
 re-worked-out: `whole` is what happened, and hiding something later does not change what happened.
 
 ## Keys

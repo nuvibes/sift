@@ -99,13 +99,13 @@ async def test_a_stale_split_is_written_down_in_an_idle_piece(world: World) -> N
     await world.set_hidden(clip, True)
     await world.bump_stamp()
 
-    assert await rollup.split_one_stale_day(world.db) is True
+    assert await rollup.split_stale_days(world.db) is True
     rows = await world.db.fetch_all(
         "SELECT hidden, split_at FROM insight_days WHERE user_id = ? AND metric = 'viewed_ms'",
         (world.user,),
     )
     assert [(row["hidden"], row["split_at"]) for row in rows] == [(60_000, stamp + 1)]
-    assert await rollup.split_one_stale_day(world.db) is False
+    assert await rollup.split_stale_days(world.db) is False
 
 
 async def test_a_stale_split_is_written_down_even_while_somebody_waits(world: World) -> None:

@@ -262,6 +262,10 @@ NEVER_HIDDEN: Final = frozenset(
     if isinstance(one, str) and one.count("AS hidden") == one.count(" 0 AS hidden")
 )
 
+#: The metrics about files imported that day, which no sitting names: `store.hidden_marks` leaves
+#: them out, so a stale day always counts them again.
+IMPORTED: Final = frozenset({"files_added", "files_added:site"})
+
 
 async def walls_of(fetch: Fetch, params: Mapping[str, Any]) -> str:
     """The day's Theater walls as `:walls`, for every metric in `FROM_WALLS` to share."""

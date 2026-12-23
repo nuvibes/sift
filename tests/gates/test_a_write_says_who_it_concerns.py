@@ -367,9 +367,12 @@ SILENT: dict[str, str] = {
         "one finished day's figures added up again by the quiet helper after a later write reached"
         " it; Insights reads them when it opens"
     ),
-    "insights.rollup.split_one_stale_day": (
-        "one finished day's vault split worked out again by the quiet helper; Insights reads"
-        " it when it opens"
+    "insights.rollup.split_stale_days": (
+        "finished days' vault splits worked out again by the quiet helper; Insights reads"
+        " them when it opens"
+    ),
+    "insights.rollup.mark_one_day": (
+        "what one finished day's vault split stood on, kept by the quiet helper; no screen draws it"
     ),
     "insights.capture.record_visits": (
         "the pages one User opened and the sitting they were part of, captured for Insights to"
