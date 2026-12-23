@@ -501,6 +501,19 @@ def test_the_two_lines_of_a_person_taken_off_a_file_are_read() -> None:
         assert line in read, line
 
 
+def test_a_line_that_says_the_folder_of_a_file_is_read() -> None:
+    """An extra copy deleted and a skipped file asked for again, each with its folder a piece."""
+    read = {(one.path, one.text) for one in _read().said}
+    for line in (
+        ("slices/dedup/queue.py", "The copy "),
+        ("slices/dedup/queue.py", " in "),
+        ("slices/dedup/service.py", " was deleted from your disk."),
+        ("slices/library_roots/queue.py", " from "),
+        ("slices/library_roots/queue.py", " in the next scan"),
+    ):
+        assert line in read, line
+
+
 def _opens_on(
     module: Module, func: Func | None, value: ast.expr, seen: frozenset[str]
 ) -> list[str]:

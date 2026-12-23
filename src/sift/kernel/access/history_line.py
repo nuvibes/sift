@@ -328,10 +328,11 @@ def _unplaced(line: Line) -> Line:
 
 
 def without_paths(event: Event) -> Event:
-    """One event with no folder's path in its line or in what it lists."""
+    """One event with no folder's path in its line, in the line under or in what it lists."""
     return replace(
         event,
         pieces=_unplaced(event.pieces),
+        more_pieces=_unplaced(event.more_pieces),
         detail=tuple(
             replace(
                 group,

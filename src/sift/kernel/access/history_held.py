@@ -11,16 +11,20 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+from sift.kernel.access.held_places import ANY_HELD, PATH_QUEUES, UNPLACED_HELD
 from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
 # What an admin's Hidden holds: files in it or with no row of theirs (a file gone from the library
-# passes), and people, tags, collections, Sites, Photo Sets and songs in it. `held_back` is every act
-# that names one of these as a subject or as its object: a superset of the acts the vault fails, so
-# whoever reads it asks the vault again of what it holds and of nothing else. The objects are sought
-# by name: where most acts were done with nothing, the statistics say a scan is as good.
-HELD_BACK = """
+# passes), and people, tags, collections, Sites, Photo Sets, songs and folders in it. `held_back` is
+# every act that names one of these as a subject or as its object, and, while a folder is in it,
+# every act that says one by its path alone (`held_places.UNPLACED_HELD`): a superset of the acts
+# the vault fails, so whoever reads it asks the vault again of what it holds and of nothing else. The
+# objects are sought by name: where most acts were done with nothing, the statistics say a scan is as
+# good. `actors` steps the index by its first column, so a queue's acts are sought and never scanned.
+HELD_BACK = splice(
+    """
 hidden_assets AS MATERIALIZED (
   SELECT v.asset_id AS id FROM viewer_assets v
    WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
@@ -46,6 +50,31 @@ hidden_named AS MATERIALIZED (
    WHERE :reveal = 0 AND user_id = :viewer
      AND kind IN ('person', 'tag', 'collection', 'site', 'photo_set', 'song')
      AND permitted <= concealed
+  UNION SELECT 'folder', an.folder_id FROM folder_user_state s
+   JOIN folder_ancestry an ON an.ancestor_id = s.folder_id
+   WHERE :reveal = 0 AND s.user_id = :viewer AND s.hidden = 1
+  UNION SELECT 'folder', f.id FROM root_user_state s JOIN folders f ON f.root_id = s.root_id
+   WHERE :reveal = 0 AND s.user_id = :viewer AND s.hidden = 1
+),
+folders_held AS MATERIALIZED (SELECT 1 AS held WHERE :reveal = 0 AND {{ANY_HELD}}),
+actors AS (
+  SELECT (SELECT MIN(actor_id) FROM workbench_decisions) AS id FROM folders_held
+  UNION ALL
+  SELECT (SELECT MIN(d.actor_id) FROM workbench_decisions d WHERE d.actor_id > actors.id)
+    FROM actors WHERE actors.id IS NOT NULL
+),
+unplaced AS (
+  SELECT d.id AS id FROM actors a
+   CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_actor_queue
+      ON d.actor_id IS a.id AND d.queue IN {{PATH_QUEUES}}
+  UNION
+  SELECT s.decision_id FROM folders_held
+   CROSS JOIN workbench_decision_subjects s ON s.kind = 'folder'
+   WHERE NOT EXISTS (SELECT 1 FROM folders gone WHERE gone.id = s.subject_id)
+  UNION
+  SELECT d.id FROM folders_held
+   CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object ON d.object_kind = 'folder'
+   WHERE NOT EXISTS (SELECT 1 FROM folders gone WHERE gone.id = d.object_id)
 ),
 held_back AS MATERIALIZED (
   SELECT s.decision_id AS id FROM hidden_assets h
@@ -61,7 +90,14 @@ held_back AS MATERIALIZED (
   SELECT d.id FROM hidden_named h
    CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
       ON d.object_kind = h.kind AND d.object_id = h.id
-)"""
+  UNION
+  SELECT d.id FROM unplaced u CROSS JOIN workbench_decisions d ON d.id = u.id
+   WHERE {{UNPLACED_HELD}}
+)""",
+    ANY_HELD=ANY_HELD,
+    PATH_QUEUES=PATH_QUEUES,
+    UNPLACED_HELD=UNPLACED_HELD,
+)
 
 _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"
 

@@ -58,6 +58,7 @@ from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.ledger import ACTOR_BOX, ACTOR_SIFT, ACTOR_USER
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import Subject
+from sift.kernel.where import folder_name
 from sift.kernel.wire import HistoryLink
 from sift.kernel.workbench import Doer, Named, Piece, Recorded, Worded, Words, Workbench
 
@@ -407,12 +408,30 @@ def _capital(words: str) -> str:
     return words[:1].upper() + words[1:]
 
 
+def _placed_for(viewer: Viewer, pieces: Sequence[Piece], now: _Now) -> tuple[Piece, ...]:
+    """The pieces with no folder's recorded path in them for anyone but an admin: one still there
+    by its own name, which its reader asks the viewer's access of, and any other nameless."""
+    if viewer.is_admin:
+        return tuple(pieces)
+    return tuple(
+        replace(
+            one,
+            recorded=folder_name(one.recorded) if (one.kind, one.id) in now.present else None,
+        )
+        if isinstance(one, Named) and one.kind == "folder" and one.recorded
+        else one
+        for one in pieces
+    )
+
+
 def _line(said: Worded, recorded: Recorded, viewer: Viewer, now: _Now) -> Line:
-    text, links, pieces = _draw(said.said, recorded, viewer, now)
+    text, links, pieces = _draw(_placed_for(viewer, said.said, now), recorded, viewer, now)
     more: str = ""
     more_pieces: tuple[say.Piece, ...] = ()
     if said.more:
-        more, _links, more_pieces = _draw(said.more, recorded, viewer, now)
+        more, _links, more_pieces = _draw(
+            _placed_for(viewer, said.more, now), recorded, viewer, now
+        )
     # The count a receipt wrote a way to, on the words the line says it in.
     opens = receipt_link(recorded.payload)
     if opens is not None:

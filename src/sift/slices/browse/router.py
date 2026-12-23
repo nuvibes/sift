@@ -27,6 +27,7 @@ from sift.kernel.access import (
     AllOf,
     AssetFilter,
     AssetPage,
+    AssetView,
     GrantMark,
     ObjectType,
     Repository,
@@ -62,7 +63,6 @@ from sift.kernel.log import get_logger
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.paging import resume_at
 from sift.kernel.partial_write import UNCHANGED
-from sift.kernel.reach import require_reachable
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
 from sift.kernel.serving import keeps, serve_file
@@ -115,6 +115,11 @@ async def _repairing(request: Request) -> bool:
 
 def _missing() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
+
+
+def _covered(viewer: Viewer, view: AssetView) -> bool:
+    """Whether this viewer is told of the file only as the placeholder it leaves in Hidden."""
+    return view.concealed and not viewer.show_hidden
 
 
 async def _narrowed(
@@ -567,7 +572,7 @@ async def get_asset(
     if record is None:
         raise _missing()
     view = record.view
-    if view.concealed and not viewer.show_hidden:
+    if _covered(viewer, view):
         return AssetDetail(id=view.asset.id, media_type="", concealed=True, added_at=0)
 
     states = await service.state_for(viewer, [view.asset.id])
@@ -769,8 +774,14 @@ async def get_history(
     viewer: Annotated[Viewer, Depends(current_viewer)],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> FileHistoryPage:
-    """What happened to this file, oldest first: the newest `limit` lines and the total."""
-    resolved = await require_reachable(access, viewer, asset_id, _missing)
+    """What happened to this file, oldest first: the newest `limit` lines and the total. The same
+    404 as the file itself where it is not told of, and nothing of one that is a placeholder."""
+    view = await access.get_asset(viewer, asset_id)
+    if view is None:
+        raise _missing()
+    if _covered(viewer, view):
+        return FileHistoryPage(items=[], total=0)
+    resolved = view.asset.id
     final = [one.name for one in workbench.reversers if not one.reversible]
     # Assembled once and the newest `limit` kept, so the total and the lines cannot disagree.
     every = await history_of_asset(

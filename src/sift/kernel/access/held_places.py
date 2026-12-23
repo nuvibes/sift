@@ -7,6 +7,8 @@ binds `:viewer` and names the id through `{{FOLDER}}` or `{{ROOT}}`.
 
 from __future__ import annotations
 
+from sift.kernel.sql_splice import splice
+
 ROOT_HELD = """EXISTS (SELECT 1 FROM root_user_state s
          WHERE s.user_id = :viewer AND s.root_id = {{ROOT}} AND s.hidden = 1)"""
 
@@ -15,3 +17,88 @@ FOLDER_HELD = """EXISTS (SELECT 1 FROM folder_user_state s
          WHERE s.user_id = :viewer AND s.hidden = 1 AND an.folder_id = {{FOLDER}})
      OR EXISTS (SELECT 1 FROM folders f JOIN root_user_state s ON s.root_id = f.root_id
          WHERE f.id = {{FOLDER}} AND s.user_id = :viewer AND s.hidden = 1)"""
+
+#: Whether the viewer has any folder or library folder in Hidden.
+ANY_HELD = """(EXISTS (SELECT 1 FROM folder_user_state af WHERE af.user_id = :viewer AND af.hidden = 1)
+     OR EXISTS (SELECT 1 FROM root_user_state ar WHERE ar.user_id = :viewer AND ar.hidden = 1))"""
+
+#: Whether the viewer has any whole library folder in Hidden, by itself or by its top folder.
+_ANY_ROOT_HELD = """(EXISTS (SELECT 1 FROM root_user_state wr WHERE wr.user_id = :viewer AND wr.hidden = 1)
+     OR EXISTS (SELECT 1 FROM folder_user_state wf JOIN folders wt ON wt.id = wf.folder_id
+         WHERE wf.user_id = :viewer AND wf.hidden = 1 AND wt.rel_path = ''))"""
+
+# A file's folder known by its path alone, `said.root_id` NULL where its library folder is not
+# known. What cannot be told is held: a folder no longer there, while the viewer hides a folder it
+# may have been in, and a library folder not known, while the viewer hides one.
+# CROSS JOIN pins the few library folders first, so a folder is sought and never walked to.
+_PATH_HELD = splice(
+    """(EXISTS (SELECT 1 FROM library_roots lr
+              CROSS JOIN folders at ON at.root_id = lr.id AND at.rel_path = said.folder
+             WHERE (said.root_id IS NULL OR lr.id = said.root_id) AND ({{AT_HELD}}))
+     OR (said.root_id IS NULL AND {{ANY_ROOT_HELD}})
+     OR (NOT EXISTS (SELECT 1 FROM library_roots lr
+                       CROSS JOIN folders at ON at.root_id = lr.id AND at.rel_path = said.folder
+                      WHERE said.root_id IS NULL OR lr.id = said.root_id)
+         AND (EXISTS (SELECT 1 FROM root_user_state s
+                       WHERE s.user_id = :viewer AND s.root_id = said.root_id AND s.hidden = 1)
+              OR EXISTS (SELECT 1 FROM folder_user_state s JOIN folders h ON h.id = s.folder_id
+                          WHERE s.user_id = :viewer AND s.hidden = 1
+                            AND (said.root_id IS NULL OR h.root_id = said.root_id)))))""",
+    AT_HELD=splice(FOLDER_HELD, FOLDER="at.id"),
+    ANY_ROOT_HELD=_ANY_ROOT_HELD,
+)
+
+#: The queues whose receipts may say a file by its path in words: extra copies, skipped files.
+PATH_QUEUES = "('copies', 'skipped')"
+
+# The paths such a receipt keeps: its file's, or each it lists, and for an extra copy deleted
+# before the payload kept one, the path its words open with.
+_RECEIPT_HELD = splice(
+    """CASE WHEN NOT json_valid(d.payload) THEN 1 ELSE EXISTS (
+        SELECT 1 FROM (
+          SELECT kept.root_id AS root_id,
+                 rtrim(rtrim(kept.path, replace(kept.path, '/', '')), '/') AS folder
+            FROM (SELECT json_extract(d.payload, '$.root_id') AS root_id,
+                         COALESCE(json_extract(d.payload, '$.rel_path'),
+                                  CASE WHEN json_extract(d.payload, '$.location_id') IS NOT NULL
+                                       THEN substr(d.detail, 1, instr(
+                                              d.detail || ' was deleted from your disk',
+                                              ' was deleted from your disk') - 1) END) AS path
+                  UNION ALL
+                  SELECT json_extract(d.payload, '$.roots[' || listed.key || ']'), listed.value
+                    FROM json_each(d.payload, '$.files') listed) kept
+           WHERE kept.path IS NOT NULL) said
+         WHERE {{PATH_HELD}})
+      AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects sf
+                        JOIN folders st ON st.id = sf.subject_id
+                       WHERE sf.decision_id = d.id AND sf.kind = 'folder') END""",
+    PATH_HELD=_PATH_HELD,
+)
+
+# Any other act naming a folder no longer there: held by the folder in Hidden its name or its words
+# say it was under, and while a whole library folder is in Hidden, since it may have been in that.
+_GONE_HELD = splice(
+    """EXISTS (
+        SELECT 1 FROM (SELECT gs.subject_id AS id, gs.name AS name
+                         FROM workbench_decision_subjects gs
+                        WHERE gs.decision_id = d.id AND gs.kind = 'folder'
+                       UNION ALL
+                       SELECT d.object_id, d.object_name WHERE d.object_kind = 'folder') lost
+         WHERE NOT EXISTS (SELECT 1 FROM folders gf WHERE gf.id = lost.id)
+           AND ({{ANY_ROOT_HELD}}
+                OR EXISTS (SELECT 1 FROM folder_user_state s JOIN folders h ON h.id = s.folder_id
+                            WHERE s.user_id = :viewer AND s.hidden = 1 AND h.rel_path <> ''
+                              AND instr(' ' || COALESCE(lost.name, '') || ' ' || d.title || ' '
+                                        || d.detail, ' ' || h.rel_path || '/') > 0)))""",
+    ANY_ROOT_HELD=_ANY_ROOT_HELD,
+)
+
+#: Whether the act `d` says a folder in the viewer's Hidden that no row it names still holds.
+UNPLACED_HELD = splice(
+    """({{ANY_HELD}} AND CASE WHEN d.queue IN {{PATH_QUEUES}} THEN {{RECEIPT_HELD}}
+     ELSE {{GONE_HELD}} END)""",
+    ANY_HELD=ANY_HELD,
+    PATH_QUEUES=PATH_QUEUES,
+    RECEIPT_HELD=_RECEIPT_HELD,
+    GONE_HELD=_GONE_HELD,
+)

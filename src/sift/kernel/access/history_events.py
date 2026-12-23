@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from sift.kernel.access.filter_parts import foreign_shelf
-from sift.kernel.access.held_places import FOLDER_HELD
+from sift.kernel.access.held_places import FOLDER_HELD, UNPLACED_HELD
 from sift.kernel.access.history_names import names_now as names_now
 from sift.kernel.access.history_names import objects_named
 from sift.kernel.access.viewer import Viewer
@@ -57,12 +57,14 @@ class LedgerEvent:
 
 
 #: The vault's answer, spliced into every read: no file the event names is one the viewer may not
-#: see, and nothing it names is in the viewer's Hidden, a folder by `held_places`. A deleted subject is cleared for an admin only. A press on many files (`touched` counted,
-#: `ledger.record_press`) is shown where any file it names may be seen, and lists only those
-#: (`press_files`); every other act carrying a count names at most one subject, so the two rules
-#: answer alike for it.
+#: see, and nothing it names is in the viewer's Hidden, a folder by `held_places`, one known only
+#: by its path too, which is asked first as the cheapest. A deleted subject is cleared for an admin
+#: only. A press on many files (`touched` counted, `ledger.record_press`) is shown where any file it
+#: names may be seen, and lists only those (`press_files`); every other act carrying a count names
+#: at most one subject, so the two rules answer alike for it.
 NOTHING_HIDDEN = splice(
     """
+   AND (:reveal = 1 OR NOT {{UNPLACED_HELD}})
    AND (CASE WHEN d.touched IS NULL THEN NOT EXISTS (
          SELECT 1
            FROM workbench_decision_subjects hidden
@@ -181,6 +183,7 @@ NOTHING_HIDDEN = splice(
     FOREIGN_SUBJECT=foreign_shelf("gsn.subject_id"),
     FOLDER_NAMED=splice(FOLDER_HELD, FOLDER="named.subject_id"),
     FOLDER_OBJECT=splice(FOLDER_HELD, FOLDER="d.object_id"),
+    UNPLACED_HELD=UNPLACED_HELD,
 )
 
 _EVENT_COLUMNS = """
@@ -722,25 +725,29 @@ END""",
     PRESSED_PASSES=_PRESSED_PASSES,
 )
 
-#: Where each kind of subject with a screen lives, and what it is addressed by.
+#: Where each kind of subject with a screen lives, and what it is addressed by. The ids go in as one
+#: JSON value: a page may name more than a statement can bind.
 _STILL_THERE: Final[Mapping[str, str]] = {
-    "asset": "SELECT id AS id, id AS address FROM assets WHERE id IN (?*)",
-    "person": "SELECT id AS id, id AS address FROM people WHERE id IN (?*)",
-    "site": "SELECT id AS id, id AS address FROM sites WHERE id IN (?*)",
-    "tag": "SELECT id AS id, id AS address FROM tags WHERE id IN (?*)",
-    "collection": "SELECT id AS id, id AS address FROM collections WHERE id IN (?*)",
-    "photo_set": "SELECT id AS id, id AS address FROM photo_sets WHERE id IN (?*)",
-    "song": "SELECT id AS id, id AS address FROM songs WHERE id IN (?*)",
-    "username": "SELECT id AS id, id AS address FROM usernames WHERE id IN (?*)",
+    "asset": "SELECT id AS id, id AS address FROM assets WHERE id IN (SELECT value FROM json_each(?))",
+    "person": "SELECT id AS id, id AS address FROM people WHERE id IN (SELECT value FROM json_each(?))",
+    "site": "SELECT id AS id, id AS address FROM sites WHERE id IN (SELECT value FROM json_each(?))",
+    "tag": "SELECT id AS id, id AS address FROM tags WHERE id IN (SELECT value FROM json_each(?))",
+    "collection": "SELECT id AS id, id AS address FROM collections WHERE id IN (SELECT value FROM json_each(?))",
+    "photo_set": "SELECT id AS id, id AS address FROM photo_sets WHERE id IN (SELECT value FROM json_each(?))",
+    "song": "SELECT id AS id, id AS address FROM songs WHERE id IN (SELECT value FROM json_each(?))",
+    "username": "SELECT id AS id, id AS address FROM usernames WHERE id IN (SELECT value FROM json_each(?))",
     # Probed only for whether it is still there; a user has no page.
-    "login": "SELECT id AS id, id AS address FROM users WHERE id IN (?*)",
+    "login": "SELECT id AS id, id AS address FROM users WHERE id IN (SELECT value FROM json_each(?))",
     # The same: a group has no page.
-    "guest_group": "SELECT id AS id, id AS address FROM acl_groups WHERE id IN (?*)",
-    "pile": "SELECT id AS id, id AS address FROM face_piles WHERE id IN (?*)",
-    "folder": "SELECT id AS id, id AS address FROM folders WHERE id IN (?*)",
+    "guest_group": "SELECT id AS id, id AS address FROM acl_groups WHERE id IN (SELECT value FROM json_each(?))",
+    "pile": "SELECT id AS id, id AS address FROM face_piles WHERE id IN (SELECT value FROM json_each(?))",
+    "folder": "SELECT id AS id, id AS address FROM folders WHERE id IN (SELECT value FROM json_each(?))",
     # Safe without the download slice: no such events without its table. A hidden row counts as
     # gone, since the queue cannot show it.
-    "download": "SELECT id AS id, id AS address FROM downloads WHERE id IN (?*) AND hidden_at IS NULL",
+    "download": (
+        "SELECT id AS id, id AS address FROM downloads"
+        " WHERE id IN (SELECT value FROM json_each(?)) AND hidden_at IS NULL"
+    ),
 }
 
 
@@ -753,8 +760,7 @@ async def subjects_present(
         statement = _STILL_THERE.get(kind)
         if statement is None or not ids:
             continue
-        asked, values = in_clause(statement, sorted(set(ids)))
-        for row in await database.fetch_all(asked, values):
+        for row in await database.fetch_all(statement, (json.dumps(sorted(set(ids))),)):
             mapping = dict(row)
             found[(kind, str(mapping["id"]))] = str(mapping["address"])
     return found

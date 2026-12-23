@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
@@ -19,6 +19,9 @@ from sift.kernel.settings_registry import get_registered
 
 if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_events import LedgerEvent
+
+#: How many ids one read binds, under SQLite's variable limit and far over an ordinary page.
+_NAMES_PER_READ: Final = 10_000
 
 
 async def names_now(
@@ -30,11 +33,13 @@ async def names_now(
         statement = NAME_NOW.get(kind)
         if statement is None or not ids:
             continue
-        asked, values = in_clause(statement, sorted(set(ids)))
-        for row in await database.fetch_all(asked, values):
-            mapping = dict(row)
-            if mapping["name"] is not None:
-                named[(kind, str(mapping["id"]))] = str(mapping["name"])
+        ordered = sorted(set(ids))
+        for start in range(0, len(ordered), _NAMES_PER_READ):
+            asked, values = in_clause(statement, ordered[start : start + _NAMES_PER_READ])
+            for row in await database.fetch_all(asked, values):
+                mapping = dict(row)
+                if mapping["name"] is not None:
+                    named[(kind, str(mapping["id"]))] = str(mapping["name"])
     return named
 
 

@@ -251,6 +251,47 @@ async def test_a_press_held_back_by_what_it_was_done_with_alone_is_off_the_page(
     await _same_as_walked(record)
 
 
+async def test_a_folder_in_hidden_leaves_the_line_the_walk_gives(record: Database) -> None:
+    """A press some acts of which name a folder: one there, one gone, and one said by its path."""
+    folders = (("f0", None, "", "Shelf"), ("f1", "f0", "Low Tide", "Low Tide"))
+    async with record.write() as connection:
+        await connection.execute(
+            "INSERT INTO library_roots (id, name, abs_path, created_at)"
+            " VALUES ('r1', 'Shelf', '/library/shelf', 0)"
+        )
+        for one, parent, path, named in folders:
+            await connection.execute(
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+                " VALUES (?, 'r1', ?, ?, ?)",
+                (one, parent, path, named),
+            )
+    await _press(record, 40)
+    for n, folder, name in ((5, "f1", None), (12, "f0", None), (39, "gone", "Low Tide/Slipway")):
+        await record.execute(
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
+            " VALUES (?, 'folder', ?, ?)",
+            (_id(n), folder, name),
+        )
+    await record.execute(
+        "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,"
+        " actor_kind) VALUES (?, 'skipped', 'Brought back', '', ?, ?, 'decided', 'user')",
+        (_id(9_100), '{"root_id": "r1", "rel_path": "Low Tide/a.mp4"}', AT + 90_000),
+    )
+    await _same_as_walked(record)
+    assert len((await presses_recent(record, ADMIN))[0]) == 2
+    hide = (
+        "INSERT INTO {{KIND}}_user_state ({{KIND}}_id, user_id, hidden, updated_at)"
+        " VALUES (?, ?, 1, 0)"
+    )
+    await record.execute(splice(hide, KIND="folder"), ("f1", ADMIN.id))
+    await _same_as_walked(record)
+    ((line,), total) = await presses_recent(record, ADMIN)
+    assert (total, line.folded) == (1, 38)
+    await record.execute(splice(hide, KIND="root"), ("r1", ADMIN.id))
+    await _same_as_walked(record)
+    assert (await presses_recent(record, ADMIN))[0][0].folded == 37
+
+
 async def _steps(db: Database, viewer: Viewer) -> tuple[int, list[str]]:
     """What one page costs, on a connection opened while the budget hears, as only such counts."""
     heard: list[StatementRun] = []

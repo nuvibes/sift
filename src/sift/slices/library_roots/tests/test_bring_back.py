@@ -4,6 +4,7 @@ into the record in words that say which it was."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -12,9 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
+from sift.kernel.ids import new_id
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.main import create_app
 from sift.slices.library_roots.tests.test_api import QUARANTINE, _decided, add_root, sign_in
+from sift.testing.auth import hide_for_caller
 from sift.testing.library import write_rows
 
 BRING_BACK = "/api/library/rejections/bring-back"
@@ -174,3 +177,92 @@ def test_nothing_to_bring_back_writes_nothing(idle_client: TestClient, library: 
 
     assert client.post(BRING_BACK, json={"every_removed": True}).json() == {"brought_back": 0}
     assert _decided(client) == []
+
+
+HELD, BESIDE = "Sandbar Runways", "Harbor Lane"
+
+
+def _two_folders(client: TestClient, root: str) -> str:
+    """Two folders of a library folder; the one a test puts in Hidden is answered."""
+    held = new_id()
+    write_rows(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        [
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?,"
+                " (SELECT id FROM folders WHERE root_id = ? AND rel_path = ''), ?, ?)",
+                (one, root, root, name, name),
+            )
+            for one, name in ((held, HELD), (new_id(), BESIDE))
+        ],
+    )
+    return held
+
+
+def _stored(client: TestClient, detail: str, payload: dict[str, object]) -> None:
+    """A receipt as it was written before the folder was one of the things it names."""
+    write_rows(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        [
+            (
+                "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at,"
+                " verb, actor_kind) VALUES (?, 'skipped', 'Brought skipped files back into Sift',"
+                " ?, ?, 0, 'decided', 'user')",
+                (new_id(), detail, json.dumps(payload)),
+            )
+        ],
+    )
+
+
+@pytest.mark.parametrize("written", ["new", "stored"])
+@pytest.mark.parametrize("several", [False, True], ids=["one file", "several"])
+def test_app_history_says_no_skipped_file_of_a_folder_in_hidden(
+    idle_client: TestClient, library: Path, written: str, several: bool
+) -> None:
+    client = idle_client
+    sign_in(client, "admin")
+    root = str(add_root(client, library)["id"])
+    held = _two_folders(client, root)
+    for folder in (HELD, BESIDE):
+        paths = [f"{folder}/{one}.mp4" for one in (("a", "b") if several else ("a",))]
+        if written == "new":
+            for at, path in enumerate(paths):
+                _skipped(client, root, path, "removed_from_sift", at)
+            files = [{"root_id": root, "rel_path": path} for path in paths]
+            assert client.post(BRING_BACK, json={"files": files}).status_code == 200
+        elif several:
+            _stored(client, "2 skipped files.", {"brought_back": 2, "files": paths, "unlisted": 0})
+        else:
+            _stored(
+                client,
+                f"Sift skipped {paths[0]} in media.",
+                {"root_id": root, "rel_path": paths[0]},
+            )
+
+        # The second is asked with the first in Hidden, so the two are no one line to begin with.
+        if folder == HELD:
+            assert HELD in client.get("/api/ledger").text
+            hide_for_caller(client, "folder", held)
+
+    said = client.get("/api/ledger").text
+    assert HELD not in said and BESIDE in said
+
+
+def test_one_skipped_file_is_said_with_its_folder_linked(
+    idle_client: TestClient, library: Path
+) -> None:
+    client = idle_client
+    sign_in(client, "admin")
+    root = str(add_root(client, library)["id"])
+    held = _two_folders(client, root)
+    path = f"{HELD}/a.mp4"
+    _skipped(client, root, path, "removed_from_sift", 1)
+
+    client.post(f"/api/library/roots/{root}/rejections/allow", json={"rel_path": path})
+
+    (line,) = client.get("/api/ledger", params={"decisions": "true"}).json()["items"]
+    assert "".join(one["text"] for one in line["pieces"]) == (
+        f"You asked Sift to include a.mp4 from the folder {HELD} in the next scan"
+    )
+    assert [one["id"] for one in line["pieces"] if one["kind"] == "folder"] == [held]
+    assert HELD not in line["receipt"]["detail"] + line["receipt"]["title"]

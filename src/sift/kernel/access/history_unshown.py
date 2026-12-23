@@ -135,7 +135,10 @@ async def unshown_said(
     wanted: dict[str, set[str]] = {}
     events = [without_paths(event) for event in events]
     for event in events:
-        named = [(one.kind or "", one.id or "") for one in say.things_in(event.pieces)]
+        named = [
+            (one.kind or "", one.id or "")
+            for one in say.things_in((*event.pieces, *event.more_pieces))
+        ]
         named += [(link.kind, link.id) for group in event.detail for link in group.links]
         for kind, one in named:
             if kind in (*_COUNTED_KINDS, "folder", *_AN_ADMINS_PAGE) and one:
@@ -148,6 +151,7 @@ async def unshown_said(
         replace(
             event,
             pieces=_nameless(event.pieces, unshown),
+            more_pieces=_nameless(event.more_pieces, unshown),
             detail=tuple(
                 replace(
                     group,

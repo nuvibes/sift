@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Literal, Protocol
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.history_events import names_now
+from sift.kernel.access.history_sources import folder_ids
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now, telling
 from sift.kernel.content.duplicate_groups import KeptGroupings
@@ -77,6 +78,9 @@ WORKBENCH_QUEUE = "duplicates"
 
 #: The exact-copy queue's name, so a receipt says which of the two questions it answered.
 RECLAIM_QUEUE = "copies"
+
+#: What an extra copy's receipt says after the copy, which is where a stored one's path ends.
+DELETED_FROM_DISK = " was deleted from your disk."
 
 Method = Literal["phash", "videohash", "video_phash"]
 Status = Literal["pending", "confirmed", "dismissed"]
@@ -703,32 +707,54 @@ class DedupService(CarryingMixin):
         if copy is None:
             raise NotFound("That copy is no longer here.")
 
+        folder = await self._folder_of(copy)
         await self._remover.remove(asset_id, mode="disk", actor=actor, location_id=location_id)
         log.info("dedup.released", asset_id=asset_id, location_id=location_id, actor=actor.id)
-        await self._record_release(entry, copy, actor=actor)
+        await self._record_release(entry, copy, folder, actor=actor)
 
-    async def _record_release(self, entry: Redundancy, copy: Copy, *, actor: Viewer) -> None:
-        """Write down which copy was let go of, by its path, and what it freed."""
+    async def _folder_of(self, copy: Copy) -> Subject | None:
+        """The folder a copy is in, by its path, as a thing its receipt names."""
+        place = (copy.root_id, copy.rel_path.rpartition("/")[0])
+        found = (await folder_ids(self._db, [place])).get(place)
+        # The ledger names the library folder itself, whose path is empty.
+        return None if found is None else Subject(kind="folder", id=found, name=place[1] or None)
+
+    async def _record_release(
+        self, entry: Redundancy, copy: Copy, folder: Subject | None, *, actor: Viewer
+    ) -> None:
+        """Write down which copy was let go of and what it freed. Its folder is a subject and never
+        words, so the act is left out while that folder is in the reader's Hidden."""
         if self._recorder is None:
             return
-        freed = f" The deletion freed {size_said(copy.size_bytes)}." if copy.size_bytes else ""
-        remaining = len(entry.copies) - 1
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await self._recorder.record_on(
                 connection,
                 queue=RECLAIM_QUEUE,
                 user_id=actor.id,
                 title="Deleted an extra copy",
-                detail=(
-                    f"{copy.rel_path} was deleted from your disk.{freed} "
-                    f"The file is still kept in {remaining} other "
-                    f"{'location' if remaining == 1 else 'locations'}, and everything recorded about the file "
-                    "was kept. Deleting can't be undone."
+                detail=f"The copy {copy.filename}"
+                + _release_left(copy.size_bytes, len(entry.copies) - 1),
+                payload=json.dumps(
+                    {
+                        "asset_id": entry.asset_id,
+                        "location_id": copy.location_id,
+                        "root_id": copy.root_id,
+                        "rel_path": copy.rel_path,
+                    }
                 ),
-                payload=json.dumps({"asset_id": entry.asset_id, "location_id": copy.location_id}),
                 # The asset, not the copy: a location has no history.
-                subjects=[Subject(kind="asset", id=entry.asset_id)],
+                subjects=[Subject(kind="asset", id=entry.asset_id), *([folder] if folder else ())],
             )
+
+
+def _release_left(freed: int | None, kept: int) -> str:
+    """What deleting one extra copy left true, said after the copy's name."""
+    size = f" The deletion freed {size_said(freed)}." if freed else ""
+    return (
+        f"{DELETED_FROM_DISK}{size} The file is still kept in {kept} other"
+        f" {'location' if kept == 1 else 'locations'}, and everything recorded about the file was"
+        " kept. Deleting can't be undone."
+    )
 
 
 def _unrecorded(pairs: Sequence[Pair], recorded: Sequence[Row]) -> tuple[Pair, ...]:

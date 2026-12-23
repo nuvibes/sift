@@ -768,7 +768,7 @@ async def test_settling_a_group_says_it_was_about_every_file_in_it(
     }
 
 
-async def test_releasing_a_copy_says_it_was_about_the_file_and_not_the_copy(
+async def test_releasing_a_copy_says_it_was_about_the_file_and_its_folder_and_not_the_copy(
     temp_db: Database,
     reviewed: DedupService,
     recorded: Store,
@@ -787,7 +787,12 @@ async def test_releasing_a_copy_says_it_was_about_the_file_and_not_the_copy(
     await reviewed.release(entry.asset_id, spare.location_id, actor=admin)
 
     (written, _total) = await recorded.recent(limit=1, offset=0)
-    assert await _subjects_of(temp_db, written[0].id) == {("asset", first.asset.id)}
+    top = await temp_db.fetch_one("SELECT id FROM folders WHERE rel_path = ''")
+    assert top is not None
+    assert await _subjects_of(temp_db, written[0].id) == {
+        ("asset", first.asset.id),
+        ("folder", str(top["id"])),
+    }
 
 
 async def test_the_bound_rule_is_the_dials_as_the_statements_bind_them() -> None:

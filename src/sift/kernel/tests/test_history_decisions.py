@@ -492,7 +492,9 @@ async def test_the_per_file_decision_read_seeks_on_its_index(
     assert any(
         "USING INDEX ix_workbench_subject (kind=? AND subject_id=?)" in step for step in steps
     ), steps
-    assert not any(step.startswith("SCAN ") for step in steps), steps
+    # One act's own paths and gone folder, and the few library folders, of `held_places`.
+    few = ("SCAN kept", "SCAN listed ", "SCAN lost", "SCAN lr ", "SCAN CONSTANT ROW")
+    assert not any(step.startswith("SCAN ") and not step.startswith(few) for step in steps), steps
 
 
 async def test_the_read_of_a_pages_decisions_pins_which_side_it_walks(

@@ -11,7 +11,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.access.sentences_things import heading
 from sift.kernel.config import Settings
 from sift.kernel.seams import SettingsSeam
-from sift.kernel.workbench import DOER, Band, Preview, Recorded, Summary, Worded
+from sift.kernel.workbench import DOER, Band, Named, Preview, Recorded, Summary, Worded
 from sift.slices.library_roots import quarantine
 from sift.slices.library_roots.service import LibraryService
 
@@ -132,7 +132,28 @@ class SkippedQueue:
         if not isinstance(path, str) or not path.strip():
             return None
         name = PurePosixPath(path.replace("\\", "/")).name or path
-        return Worded(said=(DOER, f" asked Sift to include {name} in the next scan"))
+        folder = _folder_said(recorded, path)
+        if folder is None:
+            return Worded(said=(DOER, f" asked Sift to include {name} in the next scan"))
+        return Worded(
+            said=(DOER, f" asked Sift to include {name} from ", folder, " in the next scan")
+        )
+
+
+def _folder_said(recorded: Recorded, path: str) -> Named | None:
+    """The folder a skipped file is in, as a thing: the one the receipt names, or the one a stored
+    receipt's path says; None for the library folder itself, which has no path to say."""
+    named = next((one for one in recorded.subjects if one.kind == "folder"), None)
+    folder = path.replace("\\", "/").rpartition("/")[0]
+    if named is None and not folder:
+        return None
+    return Named(
+        kind="folder",
+        id="" if named is None else named.id,
+        recorded=folder or None,
+        name_then=True,
+        kind_said=True,
+    )
 
 
 def _kept_for(keep_days: int) -> str:

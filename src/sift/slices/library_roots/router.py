@@ -21,6 +21,7 @@ from sift.kernel.access import (
     Viewer,
 )
 from sift.kernel.access.catalog import marked_folders
+from sift.kernel.access.history_sources import folder_ids
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.config import Settings
@@ -35,6 +36,7 @@ from sift.kernel.library_write import LibraryWriteRefused
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, Presence, confine, is_writable, presence
 from sift.kernel.seams import SettingsSeam
+from sift.kernel.vocabulary import Subject
 from sift.kernel.where import blurred, profile_to_blur
 from sift.kernel.wiring import part_of, part_or_none
 from sift.kernel.workbench import Recorder
@@ -548,6 +550,7 @@ async def allow_rejection(
         )
     reason = await service.bring_back(root_id=root_id, rel_path=rel_path)
     title, detail = _said_of_one(rel_path, root.name, reason)
+    subjects = await _folder_of(database, root_id, rel_path)
     async with database.write() as connection:
         await recorder.record_on(
             connection,
@@ -556,22 +559,32 @@ async def allow_rejection(
             title=title,
             detail=detail,
             payload=json.dumps({"root_id": root_id, "rel_path": rel_path}),
+            subjects=subjects,
         )
         announce(EVERY_ADMIN, About.LIBRARY)
 
 
+async def _folder_of(database: Database, root_id: str, rel_path: str) -> list[Subject]:
+    """The folder a skipped file is in, as the thing its receipt names; none where Sift lists no
+    such folder."""
+    place = (root_id, rel_path.rpartition("/")[0])
+    found = (await folder_ids(database, [place])).get(place)
+    return [] if found is None else [Subject(kind="folder", id=found, name=place[1] or None)]
+
+
 def _said_of_one(rel_path: str, root_name: str, reason: str | None) -> tuple[str, str]:
-    """The receipt of one skipped file brought back: its title and its detail."""
+    """The receipt of one skipped file brought back: its title and its detail. The folder is a
+    subject and never words, so the act is left out while that folder is in the reader's Hidden."""
     name = PurePosixPath(rel_path.replace("\\", "/")).name or rel_path
     if reason == REMOVED_FROM_SIFT:
         return (
             f"Brought {name} back into Sift",
-            f"{rel_path} in {root_name} was removed from Sift and has been brought back. The next "
+            f"{name} in {root_name} was removed from Sift and has been brought back. The next "
             "scan imports the file again, with any copies. Nothing was moved or deleted.",
         )
     return (
         f"Asked Sift to look at {name} again",
-        f"Sift skipped {rel_path} in {root_name} because the file couldn't be imported. The "
+        f"Sift skipped {name} in {root_name} because the file couldn't be imported. The "
         "next scan reads the file again, and skips the file again if nothing has changed. Nothing "
         "was moved or deleted.",
     )
@@ -606,6 +619,8 @@ async def bring_back_skipped(
         brought = len(files)
     if brought:
         title, detail, payload = await _brought_back(library, viewer, brought, files, reason)
+        one = payload.get("rel_path")
+        subjects = await _folder_of(database, str(payload["root_id"]), str(one)) if one else []
         async with database.write() as connection:
             await recorder.record_on(
                 connection,
@@ -614,6 +629,7 @@ async def bring_back_skipped(
                 title=title,
                 detail=detail,
                 payload=json.dumps({**payload, "every_removed": body.every_removed}),
+                subjects=subjects,
             )
             announce(EVERY_ADMIN, About.LIBRARY)
     return BroughtBack(brought_back=brought)
@@ -641,9 +657,18 @@ async def _brought_back(
         f"next scan looks at {'the file' if brought == 1 else 'the files'} again. Nothing was moved or "
         "deleted."
     )
-    paths = [rel_path for _root, rel_path in named[:MOST_BROUGHT_BACK_NAMED]]
-    unlisted = len(files) - len(named)
-    return title, detail, {"brought_back": brought, "files": paths, "unlisted": unlisted}
+    listed = named[:MOST_BROUGHT_BACK_NAMED]
+    return (
+        title,
+        detail,
+        {
+            "brought_back": brought,
+            "files": [rel_path for _root, rel_path in listed],
+            # Each file's library folder beside it, so a read can tell which are in Hidden.
+            "roots": [root_id for root_id, _path in listed],
+            "unlisted": len(files) - len(named),
+        },
+    )
 
 
 @router.get("/folders")

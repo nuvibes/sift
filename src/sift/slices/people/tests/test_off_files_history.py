@@ -326,7 +326,7 @@ def test_a_file_in_a_locked_hidden_is_neither_named_nor_counted(
 
     assert _on_person(client, ada) == [REMOVED]
     assert "private.mp4" not in client.get(f"/api/people/{ada}/history").text
-    assert client.get(f"/api/assets/{library.private}/history").status_code == 423
+    assert client.get(f"/api/assets/{library.private}/history").status_code == 404
 
 
 def test_a_receipt_whose_record_cannot_be_read_tells_nothing(

@@ -12,6 +12,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.access import Concealment, Role, Viewer
+from sift.slices.auth.sessions import current_viewer
 from sift.slices.browse.tests.conftest import Library, db_path, share, sign_in, write
 from sift.testing.auth import hide_for_caller
 
@@ -56,9 +58,8 @@ def test_the_passes_are_drawn_for_whoever_may_see_the_file(
 def test_a_file_in_the_vault_or_not_shared_draws_none_of_them(
     client: TestClient, library: Library
 ) -> None:
-    """A guest the file was never shared with gets the 404 a made-up id gets; the admin whose own
-    vault holds it, shut, is told it is in the vault (`kernel.reach.vault_locked`). Neither answer
-    carries a line of its History."""
+    """A guest the file was never shared with and the admin whose own Hidden holds it, shut, get the
+    404 a made-up id gets, without a line of its History."""
     _passes_on(client, library.private)
     sign_in(client, "guest")
     answer = client.get(f"/api/assets/{library.private}/history")
@@ -69,5 +70,34 @@ def test_a_file_in_the_vault_or_not_shared_draws_none_of_them(
     assert "AcoustID" in client.get(f"/api/assets/{library.private}/history").text
     hide_for_caller(client, "asset", library.private)
     answer = client.get(f"/api/assets/{library.private}/history")
-    assert answer.status_code == 423
+    assert answer.status_code == 404
     assert "AcoustID" not in answer.text and "hover preview" not in answer.text
+
+
+@pytest.mark.parametrize("role", ["admin", "guest"])
+@pytest.mark.parametrize(
+    "concealment", [Concealment.FULLY_GONE, Concealment.PLACEHOLDER], ids=["hidden", "placeholder"]
+)
+def test_a_files_history_answers_as_the_file_itself_does(
+    client: TestClient, library: Library, role: str, concealment: Concealment
+) -> None:
+    """One rule for both, for a file shown, one in Hidden, one not shared and one that is not there:
+    the same status and, where refused, the same words. A placeholder has no line to draw."""
+    user_id = sign_in(client, role)
+    if role == "guest":
+        share(client, library.shared, user_id)
+    for revealed in (False, True):
+        viewer = Viewer(id=user_id, role=Role(role), show_hidden=revealed, concealment=concealment)
+        client.app.dependency_overrides[current_viewer] = (  # type: ignore[attr-defined]
+            lambda viewer=viewer: viewer
+        )
+        for hidden in (False, True):
+            hide_for_caller(client, "asset", library.shared, hidden=hidden)
+            for one in (library.shared, library.private, "01HX00000000000000000NONE1"):
+                file = client.get(f"/api/assets/{one}")
+                history = client.get(f"/api/assets/{one}/history")
+                assert history.status_code == file.status_code, (one, hidden, revealed)
+                if file.status_code != 200:
+                    assert history.json() == file.json()
+                else:
+                    assert bool(history.json()["total"]) is not file.json()["concealed"]

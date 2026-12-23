@@ -5,6 +5,7 @@ service."""
 from __future__ import annotations
 
 from collections.abc import Container, Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from sift.kernel.access import Repository, Viewer
@@ -25,6 +26,7 @@ from sift.kernel.workbench import (
 from sift.slices.dedup.grouping import Group
 from sift.slices.dedup.service import (
     CARRY_QUEUE,
+    DELETED_FROM_DISK,
     NAMED_IN_A_TITLE,
     RECLAIM_QUEUE,
     WORKBENCH_QUEUE,
@@ -304,6 +306,30 @@ def _field(recorded: dict[str, Any], key: str) -> str | None:
     return str(value) if value else None
 
 
+def _copy_said(recorded: Recorded) -> tuple[Piece, ...]:
+    """What a deleted copy's receipt says under its line, the copy's folder as a thing: the one the
+    receipt names, or the folder of the path a stored receipt opens with."""
+    copy, deleted, left = recorded.detail.partition(DELETED_FROM_DISK)
+    if not deleted:
+        return (recorded.detail,) if recorded.detail else ()
+    named = next((one for one in recorded.subjects if one.kind == "folder"), None)
+    path = str(recorded.held().get("rel_path") or copy)
+    folder, _, name = path.rpartition("/")
+    if named is not None:
+        said = Named(kind="folder", id=named.id, recorded=named.name)
+    elif folder:
+        said = Named(kind="folder", id="", recorded=folder)
+    else:
+        return ("The copy ", name, deleted + left)
+    return (
+        "The copy ",
+        name,
+        " in ",
+        replace(said, name_then=True, kind_said=True),
+        deleted + left,
+    )
+
+
 class ReclaimQueue:
     name = RECLAIM_NAME
     title = "Exact duplicates"
@@ -360,7 +386,7 @@ class ReclaimQueue:
             return None
         return Worded(
             said=(DOER, " deleted an extra copy of ", Named(kind="asset", id=asset_id)),
-            more=(recorded.detail,) if recorded.detail else (),
+            more=_copy_said(recorded),
         )
 
     async def _pictures(self, viewer: Viewer, asset_ids: tuple[str, ...]) -> tuple[Preview, ...]:

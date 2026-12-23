@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from sift.kernel.workbench import DOER, Recorded
+from sift.kernel.workbench import DOER, Named, Recorded
 from sift.slices.library_roots.queue import SkippedQueue
 
 
@@ -20,8 +20,20 @@ def _worded(payload: object):  # type: ignore[no-untyped-def]
     return SkippedQueue.worded(SkippedQueue.__new__(SkippedQueue), recorded)
 
 
-def test_the_file_is_named_by_its_own_name() -> None:
+def test_the_file_is_named_by_its_own_name_and_its_folder() -> None:
     said = _worded({"root_id": "01R", "rel_path": "Images/beach-walk.jpg"})
+    assert said is not None
+    folder = Named(kind="folder", id="", recorded="Images", name_then=True, kind_said=True)
+    assert said.said == (
+        DOER,
+        " asked Sift to include beach-walk.jpg from ",
+        folder,
+        " in the next scan",
+    )
+
+
+def test_a_file_at_the_top_of_a_library_folder_names_no_folder() -> None:
+    said = _worded({"root_id": "01R", "rel_path": "beach-walk.jpg"})
     assert said is not None
     assert said.said == (DOER, " asked Sift to include beach-walk.jpg in the next scan")
 
