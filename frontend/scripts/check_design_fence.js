@@ -9,7 +9,7 @@
 //     `popover` attribute, `showModal`, a floating-position library): HARD BAN;
 //   - the headless library imported anywhere but the primitives folder, so a screen builds its
 //     own menu or dialog beside the shared one: HARD BAN;
-//   - a raw `<svg>` outside the brand marks: a ratchet; a plotted curve and the target edge's line are the two;
+//   - a raw `<svg>` outside the brand marks and the two named in `DRAWN_LINES`: a ratchet;
 //   - a `@keyframes` of a screen's own, a literal duration on a transition, a literal length where
 //     a token exists, a box drawn by hand (radius, ground and an edge or an inset in one rule), an
 //     inline `style=` attribute: RATCHETS, each recorded at the number found and only ever lower;
@@ -36,6 +36,12 @@ const PRIMITIVES = 'lib/components/common/';
 const DRAWN_ON_PURPOSE = 'routes/design/';
 /** The brand marks are vectors and nothing else is. */
 const BRAND = 'lib/brand/';
+/** A plotted figure, and a dashed line that walks round corners: what no picture, icon or border
+ * can draw. Each holds exactly one vector. */
+const DRAWN_LINES = [
+	'lib/components/common/TargetEdge.svelte',
+	'lib/components/player/ReplayCurve.svelte'
+];
 /** The written judgement for a route that is not a page. */
 const NOT_A_PAGE = 'WHY NOT FRAMED:';
 
@@ -108,11 +114,11 @@ const BANS = [
 const RATCHETS = [
 	{
 		id: 'svg',
-		what: 'a raw <svg> outside lib/brand',
+		what: 'a raw <svg> outside lib/brand and DRAWN_LINES',
 		instead:
 			'an icon is `Icon` (a name from the sanctioned set); a picture is an <img>; only a plotted figure or a drawn line that must turn a corner is a vector of its own',
 		find: (code) => markupOf(code).match(/<svg\b/g)?.length ?? 0,
-		only: (where) => !where.startsWith(BRAND)
+		only: (where) => !where.startsWith(BRAND) && !DRAWN_LINES.includes(where)
 	},
 	{
 		id: 'literal-length',
@@ -210,6 +216,12 @@ async function reachesFrame(path, seen = new Set()) {
 }
 
 const complaints = [];
+for (const where of DRAWN_LINES) {
+	const code = withoutComments(await readFile(join(SOURCE, where), 'utf8').catch(() => ''));
+	const found = markupOf(code).match(/<svg\b/g)?.length ?? 0;
+	if (found !== 1)
+		complaints.push(`${where}: ${found} raw <svg>, and DRAWN_LINES allows it exactly one.`);
+}
 const counts = Object.fromEntries(RATCHETS.map((rule) => [rule.id, 0]));
 const offenders = Object.fromEntries(RATCHETS.map((rule) => [rule.id, []]));
 let unframed = 0;

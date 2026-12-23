@@ -1086,6 +1086,7 @@ describe('a picture that stops arriving', () => {
 	it('asks for the file again once, then counts it as failed', () => {
 		const { cell, video } = playingCell();
 		const failed = vi.spyOn(cell, 'failed').mockResolvedValue();
+		const reconnecting = vi.spyOn(cell, 'reconnecting').mockResolvedValue();
 
 		video.dispatchEvent(new Event('waiting'));
 		vi.advanceTimersByTime(STALL_MS - 1);
@@ -1093,6 +1094,7 @@ describe('a picture that stops arriving', () => {
 		vi.advanceTimersByTime(1);
 		expect(detach, 'the stalled request was not let go').toHaveBeenCalledTimes(1);
 		expect(attached, 'the file was not asked for again').toHaveBeenCalledTimes(1);
+		expect(reconnecting, 'a file moved meanwhile was not asked about').toHaveBeenCalledTimes(1);
 		expect(failed).not.toHaveBeenCalled();
 
 		/* No second event: a fresh request that never gets a byte may say nothing at all, so the

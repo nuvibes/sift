@@ -17,6 +17,7 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 import TheaterWall from './TheaterWall.svelte';
+import { FEED_GAP_TOKEN } from '$lib/theater/fit';
 import { between } from '$lib/components/player/motion';
 import { bezier } from '$lib/shell/motion.svelte';
 import { Wall } from '$lib/theater/wall.svelte';
@@ -404,7 +405,9 @@ describe('the band the bar sits in', () => {
 	}
 
 	it('is the bar, its float and the top gap again', () => {
+		document.documentElement.style.setProperty(FEED_GAP_TOKEN, '8px');
 		draw();
+		document.documentElement.style.removeProperty(FEED_GAP_TOKEN);
 		const frame = host.querySelector('.wall') as HTMLElement;
 		expect(frame.style.getPropertyValue('--band')).toBe(`${16 + 8}px`);
 	});
@@ -425,7 +428,7 @@ describe('the band the bar sits in', () => {
 			'.grid.held {\nmargin-block-end: var(--band);\ntransition: margin-block-end var(--dur-slow) var(--ease);\n}'
 		);
 		expect(source, 'the band was given back on a curve the top bar does not leave on').toContain(
-			'gap: 8px;\ntransition: margin-block-end var(--dur-slow) var(--ease-in);\n}'
+			'gap: var(--space-2);\ntransition: margin-block-end var(--dur-slow) var(--ease-in);\n}'
 		);
 		expect(source, 'the room eased under the cells while the wall moved them').toContain(
 			'.wall.following .grid {\ntransition: none;\n}'

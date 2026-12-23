@@ -111,7 +111,7 @@
 
 	.narrow {
 		inline-size: 100%;
-		block-size: 28px;
+		block-size: var(--inner-box);
 		padding-inline: var(--space-2);
 		/* Room for the cross always, so the words do not jump when it appears. */
 		padding-inline-end: calc(24px + var(--space-2) * 2);

@@ -70,11 +70,9 @@ export const EXCUSED = {
 	'lib/components/theater/CellControls.svelte': "a bar's floating panel",
 	'lib/library/FolderPicker.svelte': 'a chooser inside a sheet',
 	'lib/settings-ui/ApplicationLog.svelte': 'a well holding the log, and its pinned day',
-	'lib/settings-ui/NetworkSharing.svelte': 'a well holding a command',
 	'lib/settings-ui/RecognitionNote.svelte': "a note's ground inside a settings row",
 	'lib/settings-ui/SettingsShell.svelte': "the chosen section in a dialog's list",
 	'lib/settings-ui/Tunnels.svelte': 'a drop zone',
-	'lib/settings-ui/Updates.svelte': 'a well holding the release notes',
 	'lib/settings-ui/Users.svelte': 'a well holding a generated password',
 	'routes/library-location/+page.svelte': 'a well holding a folder path'
 };
@@ -133,7 +131,10 @@ export function unlitCardsIn(code, where) {
 		return refused;
 	}
 
-	if (where in EXCUSED) return [];
+	if (where in EXCUSED) {
+		if (flat.length > 0) return [];
+		return [{ line: 1, what: 'excused, and paints no flat card tone: take it off the list' }];
+	}
 	return flat.map((rule) => ({
 		line: rule.line,
 		what:

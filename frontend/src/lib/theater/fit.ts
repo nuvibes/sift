@@ -34,6 +34,15 @@ export function wallAspect(shape: Shape, aspects: readonly Aspect[]): number | n
 	return wide > 0 ? wide / rows : null;
 }
 
+/** The token the wall's stylesheet draws the gap between feeds with. */
+export const FEED_GAP_TOKEN = '--space-2';
+
+/** That gap in pixels, read from the token, so the sum and the wall never disagree. */
+export function feedGap(): number {
+	const said = getComputedStyle(document.documentElement).getPropertyValue(FEED_GAP_TOKEN);
+	return Number.parseFloat(said) || 0;
+}
+
 /** The height every row gets, in pixels; null while the wall is unmeasured. */
 export function feedHeight(
 	shape: Shape,

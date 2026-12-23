@@ -126,9 +126,9 @@
 <style>
 	/* Square whatever the digit; `:global` for the shared button. */
 	.picker :global(.pick) {
-		min-inline-size: 28px;
-		inline-size: 28px;
-		block-size: 28px;
+		min-inline-size: var(--inner-box);
+		inline-size: var(--inner-box);
+		block-size: var(--inner-box);
 		padding-inline: 0;
 		font-variant-numeric: tabular-nums;
 	}

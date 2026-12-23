@@ -9,7 +9,7 @@
 	import TheaterStart from './TheaterStart.svelte';
 	import type { CellEcho } from '$lib/theater/echoes';
 	import { area, template } from '$lib/theater/layouts';
-	import { feedHeight } from '$lib/theater/fit';
+	import { feedGap, feedHeight } from '$lib/theater/fit';
 	import { FILTERS_PANEL, screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { EDGE_BAND, stage } from '$lib/components/shell/stage.svelte';
 	import { mini } from '$lib/player/mini.svelte';
@@ -235,8 +235,8 @@
 	let boxWide = $state(0);
 	let boxTall = $state(0);
 
-	/** The gap between feeds, which the sum has to account for. Kept beside the rule that sets it. */
-	const GAP = 8;
+	/** The gap between feeds, which the sum has to account for. */
+	const GAP = feedGap();
 
 	/* Unmeasured at the first paint, the bar is simply there rather than flickering in. */
 	const roomForTheBar = $derived(boxWide === 0 || boxWide >= LEAST_FOR_THE_BAR);
@@ -498,7 +498,7 @@
 		min-block-size: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		background: var(--sift-bg);
 	}
 
@@ -522,9 +522,8 @@
 		grid-template: var(--wall, '. .' 1fr / 1fr 1fr);
 		/* The leftover width is the wall's, centred, so it falls evenly at both outside edges. */
 		justify-content: center;
-		/* Written as a number rather than a token because the sum above has to know it, and two
-		   places holding one gap is how they come to disagree by four pixels. */
-		gap: 8px;
+		/* The token `feedGap` reads for the sum. */
+		gap: var(--space-2);
 		transition: margin-block-end var(--dur-slow) var(--ease-in);
 	}
 
@@ -538,7 +537,7 @@
 		transition: margin-block-end var(--dur-slow) var(--ease);
 	}
 
-	/* The same corner on every feed, since an 8px gap shows every corner; what a feed draws on its
+	/* The same corner on every feed, since the gap shows every corner; what a feed draws on its
 	   edge turns that corner too. */
 	.grid :global(.cell) {
 		--stage-radius: var(--radius-sm);

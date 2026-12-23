@@ -29,7 +29,7 @@
 		"empty-line": 0,
 		"input": 0,
 		"textarea": 0,
-		"heading": 5,
+		"heading": 2,
 		"card-wall": 0,
 		"excused": 9
 	},
@@ -56,12 +56,12 @@
 		"unstyled": 0
 	},
 	"design-fence": {
-		"svg": 2,
-		"literal-length": 10,
+		"svg": 0,
+		"literal-length": 8,
 		"box": 40,
 		"inline-style": 0,
 		"unframed-routes": 0,
-		"literal-size": 72
+		"literal-size": 64
 	},
 	"one-time-format": {
 		"written": 0
@@ -89,7 +89,7 @@
 		"fonts": 0
 	},
 	"code-shape": {
-		"lib_top_level": 1,
+		"lib_top_level": 0,
 		"module_code_lines": {},
 		"function_branches": {
 			"frontend/scripts/check_vocabulary.js::readTree": 30,
@@ -118,7 +118,7 @@
 			"frontend/scripts/check_dependencies.js": 31.6,
 			"frontend/scripts/check_effect_load_loop.js": 30.9,
 			"frontend/scripts/check_handed_class.js": 37.9,
-			"frontend/scripts/check_handrolled.js": 43.1,
+			"frontend/scripts/check_handrolled.js": 42.3,
 			"frontend/scripts/check_hover_answers.js": 49,
 			"frontend/scripts/check_keyed_each_is_unique.js": 48.6,
 			"frontend/scripts/check_licenses.js": 28.5,
@@ -149,7 +149,7 @@
 			"frontend/scripts/lib/anchored-globals.js": 48.5,
 			"frontend/scripts/lib/build-freshness.js": 53,
 			"frontend/scripts/lib/button-glyphs.js": 36.3,
-			"frontend/scripts/lib/card-fill.js": 31.6,
+			"frontend/scripts/lib/card-fill.js": 31.4,
 			"frontend/scripts/lib/code-shape.js": 36.6,
 			"frontend/scripts/lib/copy.js": 27.9,
 			"frontend/scripts/lib/coverage-ratchet.js": 65.3,
@@ -180,7 +180,7 @@
 			"frontend/scripts/check_dependencies.js": 18,
 			"frontend/scripts/check_effect_load_loop.js": 58,
 			"frontend/scripts/check_handed_class.js": 61,
-			"frontend/scripts/check_handrolled.js": 113,
+			"frontend/scripts/check_handrolled.js": 115,
 			"frontend/scripts/check_hover_answers.js": 99,
 			"frontend/scripts/check_keyed_each_is_unique.js": 35,
 			"frontend/scripts/check_licenses.js": 35,

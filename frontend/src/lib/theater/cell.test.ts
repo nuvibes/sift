@@ -891,11 +891,14 @@ describe('a file the element refuses', () => {
 		const cell = new Cell();
 		cell.orderBy(null);
 		await cell.restart();
+		vi.mocked(api.post).mockClear();
 
 		await cell.refused();
 
 		expect(cell.playing?.id).toBe('b');
-		expect(asked.filter((id) => id === 'a')).toHaveLength(1);
+		expect(cell.unreachable).toBe(false);
+		for (const [, options] of vi.mocked(api.post).mock.calls)
+			expect((options as { query?: object }).query).toBeUndefined();
 	});
 });
 

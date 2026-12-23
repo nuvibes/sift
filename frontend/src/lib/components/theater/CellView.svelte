@@ -239,6 +239,7 @@
 			attachment?.detach();
 			if (reached > 0) cell.resumeAt = reached;
 			connect(element, plan);
+			void cell.reconnecting();
 			/* The clock runs again: a request that reaches no byte may say nothing. */
 			watch.waiting();
 			return;

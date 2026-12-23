@@ -171,8 +171,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: 28px;
-		block-size: 28px;
+		inline-size: var(--inner-box);
+		block-size: var(--inner-box);
 		border: 1px solid var(--sift-line);
 		border-radius: var(--radius-md);
 		color: var(--sift-ink-2);

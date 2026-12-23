@@ -14,6 +14,8 @@
 	 * an empty cell opens the filter panel on itself; any other state chooses the cell.
 	 */
 	import { Pressable } from '$lib/components/common';
+	import Icon from '$lib/components/Icon.svelte';
+	import { GONE_SAYS } from '$lib/grid/tile-marks.svelte';
 	import { nothingYet } from '$lib/shell/nothing-yet';
 	import { session } from '$lib/shell/session.svelte';
 	import type { Cell } from '$lib/theater/cell.svelte';
@@ -63,10 +65,13 @@
 				Finding something to play&hellip;
 			{:else if cell.state === 'waiting'}
 				Waiting to convert this file. Sift converts one file at a time.
+			{:else if cell.state === 'failed' && cell.unreachable}
+				<!-- The mark a tile wears for a file out of reach, in the tile's words. -->
+				<span class="out-of-reach"><Icon name="unknown_document" size={16} />{GONE_SAYS}</span>
+			{:else if cell.unreachable}
+				Sift can't reach the files this cell found. Check that their drive is connected.
 			{:else if cell.state === 'stopped'}
 				Stopped at the end.
-			{:else if cell.state === 'nothing_here' && cell.unreachable}
-				Sift can't reach the files this cell found. Check that their drive is connected.
 			{:else if cell.state === 'nothing_here' && !cell.source.trim()}
 				<!-- Set to everything: the cell's setting is not what left it empty. -->
 				{nothingYet(session.isAdmin)}
@@ -88,5 +93,11 @@
 		color: var(--sift-ink-2);
 		font: var(--text-body);
 		text-align: center;
+	}
+
+	.out-of-reach {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
 	}
 </style>

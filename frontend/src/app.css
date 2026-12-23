@@ -1072,6 +1072,9 @@
 	 * `scripts/lib/press-height.js`. */
 	--control-height: 36px;
 	--control-height-sm: 32px;
+	/* A small box standing inside a bar, a field or a row: the search field's key cap, the box that
+	   narrows a list, a cell's number, a Site's link. */
+	--inner-box: 28px;
 	--tab-box-floor: 10ch;
 	/* The colour picker's saturation-and-lightness square, and the ring that marks the place in it
 	   (`ColorPicker`). The square is the one control in the app whose HEIGHT is not a row height:

@@ -861,7 +861,7 @@
 		display: grid;
 		place-items: center;
 		flex: none;
-		block-size: 28px;
+		block-size: var(--inner-box);
 		min-block-size: 0;
 		padding-inline: var(--space-2);
 		border: 1px solid var(--sift-line);
@@ -920,7 +920,7 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		min-block-size: 28px;
+		min-block-size: var(--inner-box);
 	}
 
 	/* At a phone's width the mode pair and the field share one line, and the field takes what the

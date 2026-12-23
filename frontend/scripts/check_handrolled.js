@@ -34,6 +34,7 @@
 // beside it. See DRAWN_ON_PURPOSE.
 
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { everySvelteFile, fromSource, ratchet, SOURCE, withoutComments } from './lib/tree.js';
 
@@ -95,11 +96,15 @@ const SITE_IS_THE_ANSWER = 'WHY NOT SHARED:';
 /** The marker with its rule: `WHY NOT SHARED: button: the tile IS the control`. */
 const EXCUSES = /WHY NOT SHARED:\s*([a-z-]+):/g;
 
+/** The shared titles themselves: a screen's, and a settings section's. */
+const TITLES = ['lib/components/shell/PageHeader.svelte', 'lib/settings-ui/SettingsTitle.svelte'];
+
 /**
  * What is counted, and what to do instead.
  *
  * `find` returns how many instances a file holds. A file with four hand-rolled buttons is four, not
- * one: converting three of them is real progress and the number should say so.
+ * one: converting three of them is real progress and the number should say so. `drawnBy` names the
+ * shared components outside the primitives folder, which the rule leaves out.
  */
 const RULES = [
 	{
@@ -162,7 +167,8 @@ const RULES = [
 		id: 'heading',
 		what: 'a hand-written heading element (<h1> to <h6>)',
 		instead:
-			"import { SectionHeading } from '$lib/components/common' (over a group; `band` for a heading inside a page)",
+			"import { SectionHeading } from '$lib/components/common' (over a group; `band` for a heading inside a page); PageHeader is a screen's title",
+		drawnBy: TITLES,
 		// The element, not its rule: a heading written by hand picks one of several faces and inks,
 		// and the eye reads a page's structure from its headings.
 		find: (source) => source.match(/<h[1-6][\s>]/g)?.length ?? 0
@@ -218,7 +224,7 @@ for (const path of await everySvelteFile(SOURCE)) {
 	}
 	const code = withoutComments(source);
 	for (const rule of RULES) {
-		if (excusedRules.has(rule.id)) continue;
+		if (excusedRules.has(rule.id) || rule.drawnBy?.includes(where)) continue;
 		const found = rule.find(code);
 		if (found === 0) continue;
 		counts[rule.id] += found;
@@ -227,6 +233,12 @@ for (const path of await everySvelteFile(SOURCE)) {
 }
 
 const complaints = [];
+
+for (const where of TITLES) {
+	const source = await readFile(join(SOURCE, where), 'utf8').catch(() => '');
+	if (!/<h[1-6][\s>]/.test(withoutComments(source)))
+		complaints.push(`${where} is named in TITLES and draws no heading: take it off the list.`);
+}
 
 if (malformed.length > 0) {
 	complaints.push(

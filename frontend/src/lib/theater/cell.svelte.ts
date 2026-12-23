@@ -5,7 +5,7 @@ import { api, ApiError } from '$lib/api/client';
 import { Loop } from '$lib/player/loop.svelte';
 import { loudness } from '$lib/player/loudness.svelte';
 import { planFor, type PlaybackPlan, type Quality } from '$lib/player/playback';
-import { capabilities, played, refused } from '$lib/player/capabilities';
+import { capabilitiesWithout, played, refused } from '$lib/player/capabilities';
 import type { FileFacts } from '$lib/player/facts';
 import { isLoopMode, type LoopMode } from '$lib/player/loop-modes';
 
@@ -315,6 +315,7 @@ export class Cell {
 	/** The size the player drew a file at, which beats the stored one. */
 	measured = $state<{ file: string; width: number; height: number } | null>(null);
 
+	/** Why nothing plays: no copy of what this cell looked for can be read now. */
 	unreachable = $state(false);
 	#missed: 'none' | 'unreached' | 'other' = 'none';
 
@@ -454,6 +455,7 @@ export class Cell {
 		this.#more = true;
 		this.#failures = 0;
 		this.problem = null;
+		this.unreachable = false;
 		this.state = 'loading';
 		this.coming = file;
 		let plan: PlaybackPlan | null;
@@ -573,6 +575,7 @@ export class Cell {
 		this.facts = null;
 		this.repair = null;
 		this.loop.clear();
+		this.unreachable = false;
 		this.state = state;
 	}
 
@@ -602,7 +605,8 @@ export class Cell {
 		if (this.#outdated(era)) return;
 
 		/* The run has ended and this cell plays through; only after something played. */
-		if (next === null && this.endBehaviour === 'loop_all' && this.#history.length > 0) {
+		const again = this.endBehaviour === 'loop_all' && this.#history.length > 0;
+		if (next === null && again) {
 			next = await this.#startOver(era);
 			if (this.#outdated(era)) return;
 		}
@@ -610,7 +614,9 @@ export class Cell {
 		if (next === null) {
 			// Something shown and now spent, or nothing this account may see: two sentences.
 			this.state = this.#history.length ? 'stopped' : 'nothing_here';
-			this.unreachable = this.#missed === 'unreached';
+			// A run that simply ended is not out of reach, whatever it stepped over on the way.
+			const whole = again || this.#history.length === 0;
+			this.unreachable = whole && this.#missed === 'unreached';
 			this.playing = null;
 			this.plan = null;
 			return;
@@ -624,6 +630,7 @@ export class Cell {
 		const before = this.#round;
 		const shown = this.#shownRound;
 		this.#shownRound = [];
+		this.#missed = 'none';
 		this.#offset = 0;
 		this.#last = null;
 		this.#more = true;
@@ -682,33 +689,42 @@ export class Cell {
 		}
 	}
 
+	/** The file before, stepping over any that can't be reached now; with none, nothing moves. */
 	async back(): Promise<void> {
 		if (!this.hasBack) return;
 		const era = this.#era;
-		this.#history.pop();
-		this.#historyLength = this.#history.length;
-		const previous = this.#history[this.#history.length - 1];
+		const was = this.state;
+		const current = this.#history.pop() as Plays;
 		this.state = 'loading';
-		let plan: PlaybackPlan | null;
-		try {
-			plan = await this.#planOr(previous.file.id);
-		} catch {
+		for (let previous = this.#history.at(-1); previous; previous = this.#history.at(-1)) {
+			this.#historyLength = this.#history.length;
+			let plan: PlaybackPlan | null;
+			try {
+				plan = await this.#planOr(previous.file.id);
+			} catch {
+				if (this.#outdated(era)) return;
+				this.problem = PLAN_UNASKED;
+				this.state = 'failed';
+				return;
+			}
 			if (this.#outdated(era)) return;
-			this.problem = PLAN_UNASKED;
-			this.state = 'failed';
-			return;
+			if (plan !== null) {
+				this.#show(previous, plan);
+				return;
+			}
+			// Moved on while this was asked: what plays now stays.
+			if (this.#history.at(-1) !== previous) return;
+			this.#history.pop();
 		}
-		if (this.#outdated(era)) return;
-		if (plan === null) {
-			this.state = 'failed';
-			return;
-		}
-		this.#show(previous, plan);
+		this.#history.push(current);
+		this.#historyLength = this.#history.length;
+		this.state = was;
 	}
 
-	/** The browser could not play this file; a few in a row and the cell holds on the message. */
-	async failed(reason: string | null = null): Promise<void> {
+	/** The file could not be played here, or reached; a few in a row and the cell holds on why. */
+	async failed(reason: string | null = null, unreachable = false): Promise<void> {
 		this.#failures += 1;
+		this.unreachable = unreachable;
 		if (reason !== null) this.problem = reason;
 		this.state = 'failed';
 		if (this.endBehaviour === 'once' || this.#failures >= GIVE_UP_AFTER) return;
@@ -756,34 +772,48 @@ export class Cell {
 	}
 
 	/**
-	 * The element refused the file as planned. A direct or copied video is asked for once more as a
-	 * conversion; anything else, or a refusal of the conversion, is `failed`.
+	 * The element refused the file as planned. The server is asked again: a file moved since is out
+	 * of reach, never converted or held against its codec; a direct or copied video is converted
+	 * once; anything else is `failed`.
 	 */
 	async refused(): Promise<void> {
 		const file = this.playing;
 		const plan = this.plan;
-		const direct = plan?.route === 'direct' || plan?.route === 'remux';
-		if (file === null || !direct || file.media_type !== 'video' || this.#fellBack === file.id) {
+		if (file === null) {
 			await this.failed();
 			return;
 		}
+		const direct = plan?.route === 'direct' || plan?.route === 'remux';
+		const converts = direct && file.media_type === 'video' && this.#fellBack !== file.id;
+		const codec = this.facts?.vcodec;
 		const era = this.#era;
-		this.#fellBack = file.id;
-		refused(this.facts?.vcodec);
-		let converted: PlaybackPlan | null;
-		try {
-			converted = await planFor(file.id, capabilities(), { fallback: true });
-		} catch {
-			converted = null;
-		}
-		if (this.#outdated(era) || this.playing?.id !== file.id) return;
-		if (converted === null || converted.route !== 'transcode') {
-			await this.failed();
+		if (converts) this.#fellBack = file.id;
+		const answer = await this.#planOr(file.id, () =>
+			converts ? planFor(file.id, capabilitiesWithout(codec), { fallback: true }) : planFor(file.id)
+		).catch(() => undefined);
+		if (converts && answer !== null) refused(codec);
+		if (this.#outdated(era) || this.plan !== plan || this.playing?.id !== file.id) return;
+		if (!converts || answer?.route !== 'transcode') {
+			await this.failed(null, answer === null);
 			return;
 		}
 		if (this.position > 0) this.resumeAt = this.position;
-		this.plan = converted;
-		this.state = converted.streamable ? 'ready' : 'waiting';
+		this.plan = answer;
+		this.state = answer.streamable ? 'ready' : 'waiting';
+	}
+
+	/** A stalled stream is asked for again on its old plan: move on if its file was moved since. */
+	async reconnecting(): Promise<void> {
+		const file = this.playing;
+		const plan = this.plan;
+		const from = this.position;
+		if (file === null) return;
+		const era = this.#era;
+		const answer = await this.#planOr(file.id).catch(() => undefined);
+		if (answer !== null || this.#outdated(era) || this.plan !== plan) return;
+		// Playing again: what the server can open now no longer matters to it.
+		if (this.playing?.id !== file.id || this.position > from + 1) return;
+		await this.failed(null, true);
 	}
 
 	/** Something is playing: the only honest end to a run of failures. */
@@ -805,6 +835,7 @@ export class Cell {
 	#show(plays: Plays, plan: PlaybackPlan): void {
 		const { file } = plays;
 		this.problem = null;
+		this.unreachable = false;
 		this.#fellBack = null;
 		const onScreen = this.playing?.id === file.id && this.plan?.url === plan.url;
 		if (plays.kind === 'loop') this.#hold(plays.loop, file, onScreen);
@@ -861,9 +892,10 @@ export class Cell {
 
 		chosen ??= fallback;
 		if (chosen === null && held !== null) {
-			const plan = await this.#planOr(held.file.id).catch(() => null);
+			const plan = await this.#planOr(held.file.id).catch(() => undefined);
 			if (this.#outdated(era)) return null;
-			if (plan !== null && plan.route !== 'unread') chosen = { plays: held, plan };
+			if (plan && plan.route !== 'unread') chosen = { plays: held, plan };
+			else this.#note(plan === null);
 		}
 		if (chosen === null) return null;
 		const picked = chosen.plays;
@@ -930,10 +962,10 @@ export class Cell {
 
 	/** The server's plan for this file; null on a 404 and for a file no copy of which can be
 	 * read now (gone from its folder, or its drive away); anything else asked once more. */
-	async #planOr(id: string): Promise<PlaybackPlan | null> {
+	async #planOr(id: string, ask = () => planFor(id)): Promise<PlaybackPlan | null> {
 		for (let attempt = 0; ; attempt += 1) {
 			try {
-				const plan = await planFor(id);
+				const plan = await ask();
 				return plan.unreadable ? null : plan;
 			} catch (error) {
 				if (error instanceof ApiError && error.status === 404) return null;
