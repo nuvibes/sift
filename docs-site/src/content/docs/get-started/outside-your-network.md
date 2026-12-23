@@ -18,7 +18,7 @@ Until your sign-in codes are on, your admin sign-in is refused from outside. The
 
 ## Set the address
 
-1. Set up a tunnel or a proxy on the computer running Sift. It serves Sift over HTTPS and hands each request to `http://127.0.0.1:5172`. Sift keeps that port for requests from outside, so point nothing else at it. At home you open Sift on port 5171 as before.
+1. Set up a tunnel or a proxy on the computer running Sift. The tunnel or proxy serves Sift over HTTPS and hands each request to `http://127.0.0.1:5172`. Sift keeps port 5172 for requests from outside, so point nothing else at that port. At home you open Sift on port 5171 as before.
 2. In Sift on the computer running Sift, open [Settings > Privacy and Security](/settings/privacy).
 3. Under **Public address**, type the address, such as `sift.example.com`.
 
@@ -28,30 +28,30 @@ Sift limits sign-ins by the visitor's own address. Your tunnel or proxy must sen
 
 ## Turn the cache off
 
-Sift tells Cloudflare to store nothing it sends, so Cloudflare keeps no copy of your files. A rule in your Cloudflare account can override that. To be certain, add a rule there too, under **Caching > Cache Rules**: match the **Hostname** you gave Sift and choose **Bypass cache**.
+Sift tells Cloudflare to store nothing Sift sends, so Cloudflare keeps no copy of your files. A rule in your Cloudflare account can override that. To be certain, add a rule there too, under **Caching > Cache Rules**: match the **Hostname** you gave Sift and choose **Bypass cache**.
 
 Two things stay true with the cache off:
 
-- **Cloudflare can read everything sent through it.** It opens the encrypted connection and makes a new one to the computer running Sift.
+- **Cloudflare can read everything sent through a Cloudflare Tunnel.** Cloudflare opens the encrypted connection and creates a new one to the computer running Sift.
 - **Cloudflare's terms limit video.** Its Free, Pro and Business plans don't allow [video through a tunnel's public address](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/). Turning the cache off doesn't change that. Cloudflare may limit or redirect your address, so read its terms and decide for yourself.
 
 With a different proxy, turn off any cache it has.
 
 ## Invite a guest
 
-Add a guest in [Settings > User Management](/settings/users). Then open the menu on their row, choose **Create invite link**, and click **Copy link**. Send it privately. The link works once, for a week, and the guest chooses their own password.
+Add a guest in [Settings > User Management](/settings/users). Then open the menu on their row, choose **Create invite link**, and click **Copy link**. Send the link privately. The link works once, for a week, and the guest chooses their own password.
 
 A guest needs a username and a password only. Sift keeps no email address, no real name and no record of their internet address.
 
-Make a guest for each person. People who share one guest share everything that guest has: what was watched and searched, favorites, ratings, Loops and Insights. You also can't sign one of them out alone.
+Create a guest for each person. People who share one guest share everything that guest has: what was watched and searched, favorites, ratings, Loops and Insights. You also can't sign one of them out alone.
 
 If several people do share one, keep **Guests can change their own sign-in** off in [Settings > Privacy and Security](/settings/privacy), which is how it starts. None of them can then lock out the rest.
 
-A guest sees the files you share and the names on them: people, tags, Sites, usernames and Collections. They're never told the folders a file sits in.
+A guest sees the files you share and the names on them: people, tags, Sites, usernames and Collections. A guest never sees which folders a file is in.
 
 ## See who tried
 
-[Settings > Privacy and Security](/settings/privacy) shows **Failed sign-ins**: how many Sift refused in the last 7 days, and how many came from outside your network. It warns you when one had the right password but not the code. Change that password if it wasn't you or a guest.
+[Settings > Privacy and Security](/settings/privacy) shows **Failed sign-ins**: how many Sift refused in the last 7 days, and how many came from outside your network. Sift warns you when a sign-in had the right password but not the code. Change that password if the sign-in wasn't yours or a guest's.
 
 ## What changes when you're away
 

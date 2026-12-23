@@ -22,9 +22,9 @@ Windows SmartScreen warns about an installer it doesn't recognize. The Sift inst
 
 ## Where Sift keeps its files
 
-Sift installs for you only, so Windows doesn't ask for administrator rights. The program goes in `%LOCALAPPDATA%\Programs\Sift`. Sift keeps its own data apart from it, in `%LOCALAPPDATA%\Sift` unless you choose another folder at your first start.
+Sift installs for you only, so Windows doesn't ask for administrator rights. The program goes in `%LOCALAPPDATA%\Programs\Sift`. Sift keeps its own data apart from the program, in `%LOCALAPPDATA%\Sift` unless you choose another folder at your first start.
 
-Your photos and videos stay where they are. Sift indexes them in place and keeps its thumbnails and previews in its own folder. Uninstalling Sift keeps your library too, unless you select **Also delete Sift's data (the database and settings)** in the uninstaller.
+Your photos and videos stay where they are. Sift lists your files without moving them, and keeps its thumbnails and previews in its own folder. Uninstalling Sift keeps your library too, unless you select **Also delete Sift's data (the database and settings)** in the uninstaller.
 
 ## Updates
 

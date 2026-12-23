@@ -63,7 +63,7 @@ Var siftRemoveBox
   ; Sift first opens, which is where somebody would otherwise look for it.
   !define MUI_PAGE_HEADER_TEXT "Where to install Sift"
   !define MUI_PAGE_HEADER_SUBTEXT "Sift installs for you only, so Windows doesn't ask for administrator rights."
-  !define MUI_DIRECTORYPAGE_TEXT_TOP "Choose the folder for Sift's program. Your library goes in a different folder, which Sift asks you for the first time you open Sift."
+  !define MUI_DIRECTORYPAGE_TEXT_TOP "Choose the folder for Sift's program. Your library goes in a different folder, which you choose the first time you open Sift."
   !define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Folder"
   ; The progress page once it has finished, or stopped.
   !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "Sift is installed"
@@ -206,7 +206,7 @@ Function un.siftFarewell
       StrCpy $siftBesideDir ""
       StrCpy $siftLibrariesDir ""
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 44u "Sift keeps its own data on this device: the database with your tags, people and ratings, its settings, its thumbnails and the models it downloaded. This data is in:$\r$\n$\r$\n      $siftDataDir"
+    ${NSD_CreateLabel} 0 0 100% 44u "Sift keeps its database (your tags, people and ratings), its settings, its thumbnails and the models it downloaded on this device, in this folder:$\r$\n$\r$\n      $siftDataDir"
     Pop $0
     ${NSD_CreateCheckbox} 0 46u 100% 14u "Also delete Sift's data (the database and settings)"
     Pop $siftRemoveBox

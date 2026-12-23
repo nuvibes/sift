@@ -364,7 +364,7 @@ async def test_a_file_ffmpeg_reads_but_draws_nothing_from_says_so_plainly(
     monkeypatch.setattr(ffmpeg, "run", wrote_nothing)
 
     destination = tmp_path / "thumb.jpg"
-    with pytest.raises(jobs.Unusable, match="produced no image"):
+    with pytest.raises(jobs.Unusable, match="found no frame"):
         await shared._render(["ffmpeg", "-i", "in.mp4", str(destination)], destination)
 
     assert not destination.exists()
@@ -468,7 +468,7 @@ async def test_a_video_no_moment_of_which_could_be_cut_says_so_plainly(
 
     monkeypatch.setattr(thumbnails, "_cut_stills", nothing_cut)
 
-    with pytest.raises(shared.Unusable, match="produced no image"):
+    with pytest.raises(shared.Unusable, match="found no frame"):
         await thumbnails._cut_by_content(
             tmp_path / "clip.mp4", tmp_path / "thumb.jpg", 4_000, settings=settings
         )

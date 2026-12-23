@@ -215,7 +215,7 @@ def test_a_card_is_refused_in_words_when_the_runtime_cannot_start() -> None:
         refused = device_refusal("Recognition")("nvidia")
 
     assert refused == (
-        "Recognition can't run on this device: the model runtime couldn't start "
+        "Recognition can't run on this device, because the model runtime couldn't start "
         "(it stopped with code 0xC0000005). Restart Sift to try again."
     )
 
@@ -871,7 +871,7 @@ def test_a_runtime_that_cannot_start_is_said_in_each_features_words_and_kept(
     for feature in ("Recognition", "Smart Search"):
         with pytest.raises(DeviceUnavailable) as refused:
             question.ask(settings, feature)
-        assert str(refused.value).startswith(f"{feature} can't run on this device: ")
+        assert str(refused.value).startswith(f"{feature} can't run on this device, ")
         assert "(ImportError: DLL load failed)" in str(refused.value)
     assert len(asked) == 1
 

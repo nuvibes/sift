@@ -764,7 +764,7 @@ FELL_BACK: dict[str, str] = {}
 def runtime_wont_start(feature: str, why: str) -> str:
     """What a screen says when the runtime can't load on this device."""
     return (
-        f"{feature} can't run on this device: the model runtime couldn't start ({why}). "
+        f"{feature} can't run on this device, because the model runtime couldn't start ({why}). "
         "Restart Sift to try again."
     )
 

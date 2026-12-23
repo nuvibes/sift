@@ -21,4 +21,4 @@ The search box at the top of Favorites searches only the files with a heart, and
 
 ## A file's menu
 
-Right-click a tile, or click its three dots, to open the file's menu. It's the same menu as on Browse (see [A file's menu](/library/browse/#a-files-menu)). On a picture, **Copy image** takes the place of **Save to device**, and a file you hide moves into [Hidden](/library/hidden/#what-hidden-holds).
+Right-click a tile, or click its three dots, to open the file's menu. It's the same menu as on Browse (see [A file's menu](/library/browse/#a-files-menu)). On a picture, **Copy image** replaces **Save to device**, and a file you hide moves into [Hidden](/library/hidden/#what-hidden-holds).

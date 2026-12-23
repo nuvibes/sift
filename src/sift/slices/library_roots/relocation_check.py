@@ -159,7 +159,7 @@ class FolderCheck:
                 " ",
                 other_size or _files(self.other_size),
                 f" {'have' if self.other_size > 1 else 'has'} a "
-                "different size at the new location, so Sift reads "
+                "different size at the new location, so Sift will scan "
                 f"{'the files' if self.other_size > 1 else 'the file'} again.",
             ]
         if self.unknown:

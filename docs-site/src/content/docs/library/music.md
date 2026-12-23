@@ -7,18 +7,18 @@ Music lists the songs your files carry, with the artists each song credits. To o
 
 ![Music in the demo library, with no song named yet](../../../assets/screens/library-music.jpg)
 
-Sift recognizes a song by its sound with Chromaprint, which makes a music fingerprint of each file on the computer running Sift. AcoustID, a free online service, can name the song from that fingerprint.
+Sift recognizes a song by its sound with Chromaprint, which creates a music fingerprint of each file on the computer running Sift. AcoustID, a free online service, can name the song from that fingerprint.
 
 ## How songs are found
 
 Sift finds songs in two steps:
 
-1. Sift makes a music fingerprint, a short summary of each file's sound, without sending anything anywhere. Files whose fingerprints line up share a song.
-2. With your AcoustID key added, AcoustID names the song. Sift sends it the fingerprint of the first two minutes and the file's length, never the file.
+1. Sift creates a music fingerprint, a short summary of each file's sound, without sending anything anywhere. Files whose fingerprints line up share a song.
+2. With your AcoustID key added, AcoustID names the song. Sift sends AcoustID the fingerprint of the first two minutes and the file's length, never the file.
 
 Choose when fingerprints are made in [Settings > Music > When music fingerprints are made](/settings/music#music.fingerprints). Turn on naming, and add your key, in [Settings > Music > Name songs with AcoustID](/settings/music#music.lookup).
 
-AcoustID names whole songs, not short clips. A short clip gets its song from a longer file it shares the song with. A song can also come from a download page that names it, or from you. **Add song** makes one, and **Add to** > **Song** puts it on files.
+AcoustID names whole songs, not short clips. A short clip gets its song from a longer file it shares the song with. A song can also come from a download page that names it, or from you. **Add song** creates a song, and **Add to** > **Song** puts a song on files.
 
 AcoustID learns new songs over weeks, so a file it didn't know is worth asking about again later. [Settings > Music > Ask AcoustID again](/settings/music#music.acoustid-again) does that for every file waiting, and **Auto-enrich** > **Ask AcoustID again** in a file's menu does it for one file at any time.
 
@@ -30,7 +30,7 @@ Each card shows the song's cover, or a music note, and how many files carry it, 
 
 ## A song's menu on the wall
 
-Right-click a card, or select several, to open the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), such as **Hide** or **Unhide**. A song carries no tags of its own and no stash-box knows one, so it has no Tag or stash-box rows. **Merge** folds songs into one, such as a name you typed and the one AcoustID gave. **Don't swap** or **Allow swapping** keeps it out of a swap, or offers it again. **Delete** takes the song off every file carrying it and leaves their Music field empty, and the files themselves aren't touched.
+Right-click a card, or select several, to open the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), such as **Hide** or **Unhide**. A song carries no tags of its own and no stash-box knows one, so it has no Tag or stash-box rows. **Merge** folds songs into one, such as a name you typed and the one AcoustID gave. **Don't swap** or **Allow swapping** keeps the song out of a swap, or offers the song again. **Delete** takes the song off every file carrying it and leaves their Music field empty, and the files themselves aren't touched.
 
 Only an admin sees Merge, Rename, Share and Delete.
 

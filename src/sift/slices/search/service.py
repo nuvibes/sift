@@ -596,7 +596,7 @@ class SearchService(SuggestionsMixin):
                 return False
             if wall is not None:
                 if not opens(str(rows[0]["kind"]), wall):
-                    raise ValueError(f"a saved search of this kind cannot open {wall!r}")
+                    raise ValueError(f"a saved filter of this kind can't open {wall!r}")
                 await connection.execute(_LET_GO_OF_WALL, (viewer.id, wall, saved_id))
             await connection.execute(_OPEN_WALL, (wall, viewer.id, saved_id))
         return True

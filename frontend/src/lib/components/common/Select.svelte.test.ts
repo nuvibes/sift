@@ -19,7 +19,7 @@ import type { SelectOption } from './Select.svelte';
 
 /* An option that means "no answer".
  *
- * Written as the empty string by every caller that has one ("Any sharing", "Follow the default",
+ * Written as the empty string by every caller that has one ("Any sharing", "Default",
  * "Default download folder") because that is the natural way to say it. The underlying Select
  * reads "" as NOTHING CHOSEN rather than as a choice, so left alone the control would come up blank
  * and could not be moved back onto that option once something else was in it. Both halves are
@@ -31,7 +31,7 @@ let showing: Record<string, unknown> | null = null;
 let host: HTMLElement;
 
 const OPTIONS = [
-	{ value: '', label: 'Follow the default' },
+	{ value: '', label: 'Default' },
 	{ value: 't1', label: 'Sweden' }
 ];
 
@@ -85,14 +85,14 @@ describe('the option meaning no answer', () => {
 	it('says its label rather than drawing a blank control', () => {
 		show({ value: '' });
 
-		expect(host.textContent).toContain('Follow the default');
+		expect(host.textContent).toContain('Default');
 	});
 
 	it('is offered in the list beside the real choices', () => {
 		show({ value: 't1' });
 		open();
 
-		expect(everything()).toContain('Follow the default');
+		expect(everything()).toContain('Default');
 		expect(everything()).toContain('Sweden');
 	});
 
@@ -102,7 +102,7 @@ describe('the option meaning no answer', () => {
 		let told: string | null = null;
 		show({ value: 't1', onValueChange: (next: string) => (told = next) });
 		open();
-		pick('Follow the default');
+		pick('Default');
 
 		expect(told).toBe('');
 	});
@@ -110,9 +110,9 @@ describe('the option meaning no answer', () => {
 	it('moves the control off what was chosen before', () => {
 		show({ value: 't1' });
 		open();
-		pick('Follow the default');
+		pick('Default');
 
-		expect(host.textContent).toContain('Follow the default');
+		expect(host.textContent).toContain('Default');
 		expect(host.textContent).not.toContain('Sweden');
 	});
 });
@@ -509,7 +509,7 @@ describe('a list whose words have to be looked at rather than read', () => {
 		const dressed = [...document.querySelectorAll('.ui-select-item .dressed')].map((one) =>
 			one.textContent?.trim()
 		);
-		expect(dressed).toEqual(['Follow the default', 'Sweden']);
+		expect(dressed).toEqual(['Default', 'Sweden']);
 	});
 
 	it('draws them on the trigger as well, for the option that is chosen', () => {

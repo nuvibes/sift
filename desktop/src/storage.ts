@@ -206,7 +206,7 @@ export async function refuse(
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code;
 		if (code === 'ENOENT') return "That folder doesn't exist.";
-		if (code === 'ENOTDIR') return 'That is a file, not a folder.';
+		if (code === 'ENOTDIR') return "That's a file, not a folder.";
 		return "Sift couldn't read that folder.";
 	}
 	if (entries.length > 0) {

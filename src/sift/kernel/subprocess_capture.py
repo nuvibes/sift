@@ -39,7 +39,7 @@ async def capture_once(
         try:
             process = tools._start(argv, priority, paused, False, True, None, confined, writes)
         except OSError as exc:
-            raise tools.SubprocessError(f"could not run {argv[0]!r}") from exc
+            raise tools.SubprocessError(f"couldn't run {argv[0]!r}") from exc
         try:
             tools._hold_then_start(process, priority, paused)
         except BaseException:

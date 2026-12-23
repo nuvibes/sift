@@ -159,7 +159,7 @@ describe('saving one Site', () => {
 		box.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
 		await tick();
 
-		// Empty means "follow the default", which is a null and not an empty string, and the other
+		// Empty means the default, which is a null and not an empty string, and the other
 		// two answers survive it.
 		expect(put).toHaveBeenCalledWith('/site-options/pornhub', {
 			body: { naming: null, dest_folder_id: 'f2', downloader: 'ytdlp' }

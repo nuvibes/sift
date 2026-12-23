@@ -102,7 +102,7 @@ async def test_it_says_what_it_would_do_and_changes_nothing(
     removed, lines = await _run(temp_db, tmp_path)
     assert removed == 0 and await _on(temp_db, library[0]) == 1
     assert any("Orla Fennimore -> Nadia Vance" in line for line in lines)
-    assert "names removed 1" in lines[-2]
+    assert "Names to remove: 1." in lines[-2]
     assert "--apply" in lines[-1]
 
 
@@ -227,4 +227,4 @@ def test_folders_with_nothing_to_take_back_are_summed_up_not_listed() -> None:
     lines = folder_names.said([quiet])
     assert not any("Orla Fennimore" in line for line in lines)
     assert lines[-1].startswith("1 more folders hold such names")
-    assert "face on the file 3" in lines[-1] and "right copy 1" in lines[-1]
+    assert "3 for a face on the file" in lines[-1] and "1 for a right copy" in lines[-1]

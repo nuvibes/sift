@@ -17,7 +17,7 @@ Hidden keeps things off the screen. Your files stay on the disk exactly where th
 
 Hiding and showing things takes a PIN of six digits. You create it the first time you open Hidden. To change it later, open [Settings > Profile > PIN](/settings/profile#profile.pin).
 
-Sift slows down repeated wrong guesses, and after too many it stops taking the PIN for a while.
+Sift slows down repeated wrong guesses, and after too many Sift refuses the PIN for a while.
 
 ## Unlock and lock Hidden
 

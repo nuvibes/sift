@@ -194,7 +194,7 @@ def test_a_tool_that_will_not_start_is_not_answering_rather_than_an_error(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def missing(argv: list[str], *, time_limit: float) -> SubprocessResult:
-        raise SubprocessError(f"could not run {argv[0]!r}")
+        raise SubprocessError(f"couldn't run {argv[0]!r}")
 
     monkeypatch.setattr(tools, "run", missing)
     tools.MEASURED.forget()
@@ -276,7 +276,7 @@ def test_a_tool_that_did_not_answer_is_asked_again_at_the_next_start(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def missing(argv: list[str], *, time_limit: float) -> SubprocessResult:
-        raise SubprocessError(f"could not run {argv[0]!r}")
+        raise SubprocessError(f"couldn't run {argv[0]!r}")
 
     monkeypatch.setattr(tools, "run", missing)
     client.get("/api/download-tools")

@@ -16,7 +16,7 @@ export const MORE_ICON_USES = {
 	table_view: {
 		what: 'Your Saved Layouts',
 		where:
-			'The theater bar, on the Saved Layouts panel. A ruled grid, which is what a Saved Layout IS \u2014 a wall divided into places with a source in each.'
+			'The theater bar, on the Saved Layouts panel. A ruled grid, which is what a Saved Layout IS \u2014 a wall divided into cells with a source in each.'
 	},
 	grid_view: {
 		what: 'The grid',

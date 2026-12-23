@@ -262,7 +262,7 @@ async def _proxy(answer: bytes | None) -> AsyncIterator[str]:
 
 async def test_a_tunnel_that_is_not_an_http_proxy_is_refused_before_anything_is_dialled() -> None:
     for proxy in ("socks5://127.0.0.1:1080", "http://127.0.0.1", "http:///nowhere"):
-        with pytest.raises(lock.LockFailed, match="not an address Sift can use"):
+        with pytest.raises(lock.LockFailed, match="isn't an address Sift can use"):
             await lock.dial("8.8.4.4", 40000, proxy, lock.client_context(_KEY))
 
 
@@ -271,7 +271,7 @@ async def test_a_tunnel_that_will_not_carry_the_connection_is_a_failed_lock() ->
     guest hears so rather than waiting on a connection that goes nowhere."""
     for answer in (b"HTTP/1.1 403 Forbidden\r\n\r\n", b"HTTP/1.1\r\n\r\n", None):
         async with _proxy(answer) as proxy:
-            with pytest.raises(lock.LockFailed, match="did not carry the connection"):
+            with pytest.raises(lock.LockFailed, match="didn't carry the connection"):
                 await lock.dial("8.8.4.4", 40000, proxy, lock.client_context(_KEY), seconds=2.0)
 
 
@@ -281,5 +281,5 @@ async def test_a_host_nobody_is_listening_on_could_not_be_reached() -> None:
     server.close()
     await server.wait_closed()
 
-    with pytest.raises(lock.LockFailed, match="could not be reached"):
+    with pytest.raises(lock.LockFailed, match="couldn't be reached"):
         await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY), seconds=2.0)

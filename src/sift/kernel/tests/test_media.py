@@ -292,7 +292,7 @@ async def test_a_tool_that_does_not_answer_in_json_is_reported_as_that(
 
     monkeypatch.setattr(media, "run", answers)
 
-    with pytest.raises(FFmpegError, match="did not return JSON"):
+    with pytest.raises(FFmpegError, match="didn't return JSON"):
         await media.run_json(["/usr/bin/ffprobe", "-x"], time_limit=1)
 
 
@@ -565,7 +565,7 @@ async def test_no_copy_that_opens_says_what_the_person_should_check(tmp_path: Pa
         },
     )
 
-    with pytest.raises(media_sources.CopiesAway, match="not connected") as raised:
+    with pytest.raises(media_sources.CopiesAway, match="may not be connected") as raised:
         await media.resolve(store, "01HX0000000000000000000A01")
 
     assert held_for(raised.value) == media_sources.AWAY_WAIT

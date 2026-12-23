@@ -74,7 +74,7 @@
 		}
 	}
 
-	const noun = $derived(NOUNS[target?.type ?? 'item']?.[0] ?? 'item');
+	const noun = $derived((target && NOUNS[target.type]?.[0]) ?? 'file');
 
 	/* The Sites within (`sites_within`), as the sharing sheet says it; its own effect. */
 	let within = $state(0);

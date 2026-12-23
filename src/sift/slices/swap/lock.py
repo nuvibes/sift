@@ -148,7 +148,7 @@ async def _through_proxy(
     """A plain connection to `address:port` through an HTTP CONNECT proxy on this device."""
     parts = urlsplit(proxy)
     if parts.scheme != "http" or not parts.hostname or parts.port is None:
-        raise LockFailed("the tunnel's proxy is not an address Sift can use")
+        raise LockFailed("the tunnel's proxy isn't an address Sift can use")
     reader, writer = await asyncio.wait_for(
         asyncio.open_connection(parts.hostname, parts.port), seconds
     )
@@ -159,11 +159,11 @@ async def _through_proxy(
         head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), seconds)
     except (TimeoutError, OSError, asyncio.IncompleteReadError, asyncio.LimitOverrunError) as error:
         _close(writer)
-        raise LockFailed("the tunnel did not carry the connection") from error
+        raise LockFailed("the tunnel didn't carry the connection") from error
     status = head.split(b"\r\n", 1)[0].split()
     if len(head) > _PROXY_REPLY_CAP or len(status) < 2 or status[1] != b"200":
         _close(writer)
-        raise LockFailed("the tunnel did not carry the connection")
+        raise LockFailed("the tunnel didn't carry the connection")
     return reader, writer
 
 
@@ -177,7 +177,7 @@ async def open_through(
     try:
         return await asyncio.wait_for(asyncio.open_connection(address, port), seconds)
     except (TimeoutError, OSError) as error:
-        raise LockFailed("the host could not be reached") from error
+        raise LockFailed("the host couldn't be reached") from error
 
 
 async def dial(
@@ -198,7 +198,7 @@ async def dial(
     except LockFailed:
         raise
     except (TimeoutError, OSError) as error:
-        raise LockFailed("the host could not be reached") from error
+        raise LockFailed("the host couldn't be reached") from error
     try:
         await asyncio.wait_for(
             writer.start_tls(context, server_hostname="", ssl_handshake_timeout=seconds), seconds

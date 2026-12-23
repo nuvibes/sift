@@ -61,7 +61,7 @@ export function linker(site: {
 			return { kind: 'setting', section: parts[1] as string, ...(hash ? { key: hash } : {}) };
 		}
 		if (`/${parts[0]}` in site.routes) {
-			if (hash) throw new DocRefused(`a link to a place in Sift with an anchor: ${href}`);
+			if (hash) throw new DocRefused(`a link to a screen of Sift with an anchor: ${href}`);
 			return { kind: 'place', path: `/${parts.join('/')}` };
 		}
 		const slug = parts.join('/');

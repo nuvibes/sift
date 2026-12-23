@@ -275,7 +275,7 @@ def _press_app(starter: _Pressed) -> TestClient:
             False,
             1,
             2,
-            "Looking up 1 file on AcoustID. Left out b.mp4 and 1 more that have a song already,"
+            "Looking up 1 file on AcoustID. Sift didn't look up b.mp4 and 1 more that have a song already,"
             " were asked before, or have no music to send.",
         ),
         (False, 3, 0, "Looking up 3 files on AcoustID."),
@@ -319,11 +319,17 @@ def test_what_an_enrich_press_left_out_is_named_and_the_rest_opens() -> None:
     def line(count: int, names: list[str]) -> Line:
         return _left_out(count, [thing("asset", one, one) for one in names])
 
-    assert text_of(line(1, ["a"])).startswith(" Left out a, which has a song already, was asked")
-    assert text_of(line(1, [])).startswith(" Left out 1 file, which has a song already")
-    assert text_of(line(2, ["a", "b"])).startswith(" Left out a and b that have a song already")
+    assert text_of(line(1, ["a"])).startswith(
+        " Sift didn't look up a, which has a song already, was asked"
+    )
+    assert text_of(line(1, [])).startswith(" Sift didn't look up 1 file, which has a song already")
+    assert text_of(line(2, ["a", "b"])).startswith(
+        " Sift didn't look up a and b that have a song already"
+    )
     several = line(30, ["a", "b", "c"])
-    assert text_of(several).startswith(" Left out a and 29 more that have a song already")
+    assert text_of(several).startswith(
+        " Sift didn't look up a and 29 more that have a song already"
+    )
     [fold] = [one for one in several if one.rest]
     assert text_of(fold.rest) == ", b, c and 27 more"
 

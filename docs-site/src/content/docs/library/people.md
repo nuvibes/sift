@@ -7,13 +7,13 @@ People holds a card for each person in your files, and a page with everything Si
 
 ![People, with ten people from the demo library on the wall](../../../assets/screens/library-people.jpg)
 
-Sift recognizes faces with the InsightFace models, which run on the computer running Sift. It looks people up on the stash-boxes you add.
+Sift recognizes faces with the InsightFace models, which run on the computer running Sift. Sift looks people up on the stash-boxes you add.
 
 ## The People wall
 
 Each card shows a person's cover, how many files they're on and how much room those take. Its marks count the Sites, Collections, Photo Sets and tags their files are in.
 
-**Search people** finds a person by any name they go by. **Add person** makes a person with a name and an optional picture.
+**Search people** finds a person by any name they go by. **Add person** creates a person with a name and an optional picture.
 
 **Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each person: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**.
 
@@ -21,7 +21,7 @@ Each card shows a person's cover, how many files they're on and how much room th
 
 - **Tags**: the tags on the person, not on their files.
 - **Enriched by**: which stash-box filled in the person, or **Not enriched**.
-- **Created by**: what made the person, whether you, a stash-box, or Sift from a folder name, a face, a download or a swap.
+- **Created by**: who or what created the person, whether you, a stash-box, or Sift from a folder name, a face, a download or a swap.
 - **Sharing status** and **Stash-box disagreements**: who the person is shared with, and people whose stash-boxes give different answers. Only an admin sees these columns.
 
 ## A person's menu on the wall
@@ -41,18 +41,18 @@ Only an admin sees Tag under Add to, Merge, Rename, the three stash-box rows, Do
 
 The page opens with the person's cover and what Sift has on them. Their other names appear as chips under the name, and their links as marks.
 
-**Created by** shows what made the person. **Created by Sift, from a folder name** means Sift made them from the name of a folder their files are in.
+**Created by** shows who or what created the person. **Created by Sift, from a folder name** means Sift created them from the name of a folder their files are in.
 
 Point at the cover for **Change the picture**, **Reframe the cover** and **Remove the cover**. **Hide the details** folds this part away so the files start at the top. **More** opens every field of the record, and **Edit** turns it into a form.
 
 ## The faces lines
 
-When Sift recognizes faces, the lines under the cover show what it knows of this person's face. A line with nothing to count isn't shown.
+When Sift recognizes faces, the lines under the cover show what Sift has learned of this person's face. A line with nothing to count isn't shown.
 
 - **You confirmed** a number of faces as this person. Only a face you confirm teaches Sift what they look like.
 - **Sift recognized** a number as this person by itself. Click the line to review them in Organize.
-- **Faces awaiting your input** counts the faces Sift thinks may be them. Click it to answer yes or no to each one.
-- **Files from a folder have a face with no name yet** counts the files filed under them from a folder whose face nobody has named. Click it to see those files in Browse.
+- **Faces awaiting your input** counts the faces Sift thinks may be this person. Click the line to answer yes or no to each one.
+- **Files from a folder have a face with no name yet** counts the files filed under them from a folder whose face nobody has named. Click the line to see those files in Browse.
 
 A bar under the lines shows how well Sift recognizes this person, such as **Sift now identifies Anouk effectively**.
 

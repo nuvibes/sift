@@ -9,7 +9,7 @@
 		basis: 'composes:Button,HistorySentence',
 		states: [
 			'yours',
-			"somebody else's",
+			"another user's",
 			'automatic',
 			'undoable',
 			'undone',

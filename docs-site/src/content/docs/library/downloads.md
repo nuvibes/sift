@@ -3,11 +3,11 @@ title: Downloads
 description: Paste a link and Sift downloads the file into your library, with the queue, its states and where files go.
 ---
 
-Downloads takes a link you paste, downloads what it points to, and adds the file to your library. To open it, click [Downloads](/downloads) in the sidebar.
+Downloads takes a link you paste, downloads the files the link points to, and adds them to your library. To open it, click [Downloads](/downloads) in the sidebar.
 
 ![Downloads, with the paste box and an empty queue](../../../assets/screens/library-downloads.jpg)
 
-Sift downloads with yt-dlp and gallery-dl, two open-source downloaders that read each Site's pages. It finds who posted the file and adds it to their Username. To see every Site it can download from, click **Open supported Sites**.
+Sift downloads with yt-dlp and gallery-dl, two open-source downloaders that read each Site's pages. Sift finds who posted a file and adds the file to their Username. To see every Site Sift can download from, click **Open supported Sites**.
 
 ## Download a link
 
@@ -43,7 +43,7 @@ Some Sites show their files only when you're signed in. Add the cookies your bro
 
 ## Where files go
 
-A download lands in the folder set in [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To send the next downloads somewhere else, choose a folder under **Options > Download folder**. A folder outside your library is added to it.
+A download goes in the folder set in [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To send the next downloads to another location, choose a folder under **Options > Download folder**. If that folder is outside your library, Sift adds the folder to your library.
 
 [Settings > Downloads > Name template](/settings/downloads#downloads.name_template) sets what each file is called and which folder under the Download folder it goes in.
 

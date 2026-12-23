@@ -9,7 +9,7 @@ Sift downloads the files on a Site's page when you paste the page's address. To 
 
 ![The Downloads screen with the Paste a link box, the Download button and the Options menu](../../../assets/screens/get-started-your-first-download.jpg)
 
-Sift downloads with yt-dlp and gallery-dl, which come with Sift. It finds who posted the file and adds it to their Username.
+Sift downloads with yt-dlp and gallery-dl, which come with Sift. Sift finds who posted a file and adds the file to their Username.
 
 ## Download a link
 
@@ -37,7 +37,7 @@ To get the cookies file, click **Show how to get a cookies file** in the Cookies
 - Export the cookies for that Site with a cookie export extension for your browser.
 - Drop the file it saves into the Cookies window, or paste what's inside it, then click **Save cookies**.
 
-Sift shows what it read from the file before you save it, and never shows the cookies again. They're locked with your password, which unlocks them each time you sign in.
+Sift shows what it read from the file before you save it, and never shows the cookies again. Your password locks the cookies, and unlocks them each time you sign in.
 
 ## Options
 

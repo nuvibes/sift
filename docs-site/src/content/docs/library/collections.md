@@ -7,17 +7,17 @@ Collections holds the groups of files you put together yourself. To open it, cli
 
 ![Collections, with one Collection from the demo library](../../../assets/screens/library-collections.jpg)
 
-Sift never makes a Collection for you. A file can be in any number of Collections, and adding it to one never moves it on the disk.
+Sift never creates a Collection for you. A file can be in any number of Collections, and adding it to one never moves it on the disk.
 
-## Make a Collection and fill it
+## Create a Collection and fill it
 
-**Add Collection** makes a Collection with a name and an optional picture. To put files in it, select them anywhere in Sift and choose **Add to** > **Collection**, or drop a file onto a Collection's page.
+**Add Collection** creates a Collection with a name and an optional picture. To put files in a Collection, select them anywhere in Sift and choose **Add to** > **Collection**, or drop a file onto a Collection's page.
 
 ## A guest's own Collections
 
-A guest can make Collections too, with **Add Collection** on Collections, or from **Add to** > **Collection** on any file they can see. A guest's Collection has no picture of its own.
+A guest can create Collections too, with **Add Collection** on Collections, or from **Add to** > **Collection** on any file they can see. A guest's Collection has no picture of its own.
 
-A guest's Collection is theirs alone. No other guest sees it, its name, or how many files it holds. A guest can fill, rename and delete their own Collections, but never one an admin made. A guest can make 200 Collections, each holding up to 10,000 files.
+A guest's Collection is theirs alone. No other guest sees it, its name, or how many files it holds. A guest can fill, rename and delete their own Collections, but never one an admin created. A guest can create 200 Collections, each holding up to 10,000 files.
 
 A file a guest can't see is left out of their Collections and their counts. Removing a guest removes their Collections.
 
@@ -31,7 +31,7 @@ Each card shows the Collection's cover, how many files it holds and how much roo
 
 ## A Collection's menu on the wall
 
-Right-click a card, or select several, for the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), with no stash-box rows, because no stash-box knows a Collection. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of your selection** finds files with at least one, and **Add all of your selection** files with every one. **Hide** or **Unhide** works as it does there. **Don't swap** or **Allow swapping** keeps it out of a swap, or offers it again. **Delete** deletes the Collection and leaves its files where they are.
+Right-click a card, or select several, for the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), with no stash-box rows, because no stash-box knows a Collection. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of your selection** finds files with at least one, and **Add all of your selection** files with every one. **Hide** or **Unhide** works as it does there. **Don't swap** or **Allow swapping** keeps the Collection out of a swap, or offers the Collection again. **Delete** deletes the Collection and leaves its files where they are.
 
 Only an admin sees Tag under Add to and Share. Rename and Delete are an admin's, and a guest's on their own Collections.
 

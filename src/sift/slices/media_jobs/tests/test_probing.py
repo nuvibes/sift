@@ -645,7 +645,7 @@ async def test_a_job_with_no_asset_id_is_a_bug_and_says_so(
 ) -> None:
     payloads: list[dict[str, object]] = [{}, {"asset_id": ""}, {"asset_id": 12}]
     for payload in payloads:
-        with pytest.raises(ValueError, match="asset_id"):
+        with pytest.raises(ValueError, match="which file"):
             await jobs.probe(
                 await context_for("probe", payload), settings=settings, hardware=hardware
             )

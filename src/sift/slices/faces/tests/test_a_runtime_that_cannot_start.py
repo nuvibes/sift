@@ -44,7 +44,9 @@ def test_a_runtime_that_kills_its_process_leaves_the_server_answering_in_words(
 
     assert first.status_code == again.status_code == 200
     problem = first.json()["device_problem"]
-    assert problem.startswith("Recognition can't run on this device: the model runtime couldn't")
+    assert problem.startswith(
+        "Recognition can't run on this device, because the model runtime couldn't"
+    )
     assert problem.endswith("Restart Sift to try again.")
     assert again.json()["device_problem"] == problem
     assert started == [1], "a runtime that crashed is not started again on every ask"
@@ -65,6 +67,6 @@ async def test_the_identify_readiness_says_the_same_words_and_never_raises(
 
     assert answer.ready is False
     assert answer.problem == (
-        "Recognition can't run on this device: the model runtime couldn't start "
+        "Recognition can't run on this device, because the model runtime couldn't start "
         "(it stopped with code 0xC0000005). Restart Sift to try again."
     )

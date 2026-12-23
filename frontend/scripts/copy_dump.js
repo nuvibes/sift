@@ -13,10 +13,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { copyIn } from './lib/copy.js';
+import { shellFiles } from './lib/copy-shell.js';
 import { FRONTEND, SOURCE, everyFile } from './lib/tree.js';
 
 const REPO = join(FRONTEND, '..');
-const DESKTOP = join(REPO, 'desktop', 'src');
 
 /** @param {string} where the path from the repository root */
 const skipped = (where) =>
@@ -33,28 +33,26 @@ const resolver = (path) => (/** @type {string} */ specifier) => {
 
 const found = [];
 const unreadable = [];
-for (const [root, extensions] of [
-	[SOURCE, ['.svelte', '.ts']],
-	[DESKTOP, ['.ts']]
+for (const path of [
+	...(await everyFile(SOURCE, ['.svelte', '.ts'])),
+	...(await shellFiles()).map((one) => one.path)
 ]) {
-	for (const path of await everyFile(/** @type {string} */ (root), extensions)) {
-		const where = relative(REPO, path).replaceAll('\\', '/');
-		if (skipped(where)) continue;
-		// `lib/copy.js` and the client gates name a file from `frontend/src`; the shell's by its own.
-		const named = where.startsWith('frontend/src/')
-			? relative(SOURCE, path).replaceAll('\\', '/')
-			: where;
-		for (const one of copyIn(await readFile(path, 'utf8'), named, resolver(path))) {
-			if (one.kind === 'unreadable') unreadable.push(`${where}: ${one.text}`);
-			else
-				found.push({
-					path: where,
-					line: one.line,
-					text: one.text,
-					kind: one.kind,
-					control: one.control
-				});
-		}
+	const where = relative(REPO, path).replaceAll('\\', '/');
+	if (skipped(where)) continue;
+	// `lib/copy.js` and the client gates name a file from `frontend/src`; the shell's by its own.
+	const named = where.startsWith('frontend/src/')
+		? relative(SOURCE, path).replaceAll('\\', '/')
+		: where;
+	for (const one of copyIn(await readFile(path, 'utf8'), named, resolver(path))) {
+		if (one.kind === 'unreadable') unreadable.push(`${where}: ${one.text}`);
+		else
+			found.push({
+				path: where,
+				line: one.line,
+				text: one.text,
+				kind: one.kind,
+				control: one.control
+			});
 	}
 }
 if (unreadable.length > 0) {

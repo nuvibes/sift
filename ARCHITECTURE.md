@@ -73,7 +73,7 @@ root, `wiring/`, builds every part at startup and hands each one to whoever aske
 than a failure on screen. `composition.py` holds the few answers that need two
 features' tables together, such as turning a name a stash-box returned into a Person or a Site.
 
-`wiring/` is the only place that names more than one slice, and it spells everything out, with
+`wiring/` is the only folder that names more than one slice, and it spells everything out, with
 every router, handler and service on a line of its own and no discovery step. Reading it is reading the whole
 application. A seam has no placeholder behind it. An interface with no backend is a boundary named
 before anything needs it, and a placeholder would be a claim that something works.

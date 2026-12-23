@@ -135,7 +135,7 @@ async def test_a_cut_says_which_path_cut_it_and_what_that_path_met(
             live.wanted = [0]
 
             async def refused() -> Any:
-                raise LockFailed("the host could not be reached")
+                raise LockFailed("the host couldn't be reached")
 
             live._dial = refused  # type: ignore[method-assign,assignment]
             await live.stream(0)

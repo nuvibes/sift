@@ -464,7 +464,7 @@ class Settings(BaseSettings):
         choice = str(value).lower()
         if choice not in allowed:
             raise ValueError(
-                f"SIFT_GPU is '{value}', which Sift does not recognize. "
+                f"SIFT_GPU is '{value}', which Sift doesn't recognize. "
                 f"Use one of: {', '.join(sorted(allowed))}."
             )
         return choice

@@ -48,6 +48,9 @@ substitution replaced by a space, because what it substitutes is data, not words
    lower-case words, three or more, wherever it sits: a returned sentence, a sentence a helper
    builds, a raised refusal of any class Sift defines, a CLI's answer. Code rarely holds a sentence
    like that for any reader but a person, so it is read as copy unless it is ruled out below.
+10. **Words told by their shape alone** (`_worded_in`): what the rules above leave, wherever it
+   sits: a phrase too short to be a sentence, a piece that carries on from the one before it, an
+   f-string that puts a word beside a value, a word's one-or-many form, and a label of one word.
 
 `what=` and `reason=` name a sweep, a key or a sentence depending on the call, so only a value that
 starts with a capital and reads as a sentence is copy there, in a call or inside an assignment.
@@ -58,8 +61,9 @@ Never read: docstrings, comments, anything handed to a log call or `print` (a lo
 whoever reads the log), a `description=` (the API's documentation, read by a developer tool), a
 `seen=` (the evidence a Site's catalog entry keeps of what a tool said, in the tool's words), and
 the message of a builtin or internal exception (`BUILTIN_EXCEPTIONS`, `INTERNAL_EXCEPTIONS`): a
-programming error. Whether one of those reaches a screen depends on who catches it, so
-`unplaced` lists the sentence-shaped ones for a person to judge.
+programming error, and neither is a raise's message with no capital and no full stop. Whether one
+of those reaches a screen depends on who catches it, so `unplaced` lists the ones that read as words
+for a person to judge.
 
 ## What it cannot see
 
@@ -170,8 +174,47 @@ NOT_COPY_CONSTANTS = frozenset(
         "src/sift/kernel/access/merged.py:NOT_FOLLOWED",
         # Why the fetch skips each policy value, read by its test.
         "src/sift/slices/download/sources/fetcher.py:NOT_FOR_SIFTS_OWN_FETCH",
+        # What a worker pool built without its parts tells whoever built it.
+        "src/sift/kernel/jobs/job_context.py:_NO_WORKSPACES",
+        "src/sift/kernel/jobs/job_context.py:_NO_CAPABILITIES",
     }
 )
+
+#: A string the rules cannot read, or should not, by `(path, text)`, each with why. The text is as
+#: the reader sees it, a substitution read as a space.
+HELD: dict[tuple[str, str], str] = {
+    (
+        "src/sift/kernel/ingress.py",
+        " : constructs IngressResult; only the ingress gate may mint one",
+    ): "a complaint the ingress gate prints in a test run",
+    (
+        "src/sift/kernel/ingress.py",
+        " : calls  () without importing verify_ingress",
+    ): "a complaint the ingress gate prints in a test run",
+    (
+        "src/sift/kernel/ingress.py",
+        " : has its own media extension list; import ALLOWED_MEDIA instead",
+    ): "a complaint the ingress gate prints in a test run",
+    (
+        "src/sift/kernel/public_net.py",
+        "403 Blocked by Sift: not a public address",
+    ): "an HTTP status line, answered to a downloader and matched in its output",
+    ("src/sift/kernel/subprocess.py", "where SIFT_ _PATH says"): "names a variable by its spelling",
+    ("src/sift/kernel/subprocess_confine.py", "output on a share"): "a reason in the log",
+    (
+        "src/sift/logbundle.py",
+        "facts.txt: unreadable",
+    ): "a line of the log zip's own list: a file and its state",
+    (
+        "src/sift/wiring/folder_names.py",
+        "remove  face-on-file  face-in-archive  right-copy  answer  folder -> person",
+    ): "the column names over a table in a terminal",
+    ("src/sift/slices/people/site_merge.py", "other names"): "a stored count's key",
+    (
+        "src/sift/slices/search/filter_facets.py",
+        "unnamed_face takes the ID of one person",
+    ): "names a filter by what was typed",
+}
 
 #: The files whose sentence-shaped strings are all copy.
 COPY_MODULES = (
@@ -355,6 +398,10 @@ RECEIPT_CALL = "record_on"
 NOTE_CALL = "set_note"
 
 
+#: What rule 10's strings are read under.
+WORDED_VIA = "words"
+
+
 def is_history_module(where: str) -> bool:
     """Whether one module (by its path from the repository root) says History lines."""
     return where in HISTORY_MODULES or where.endswith(f"/{WORDED}")
@@ -407,6 +454,8 @@ INTERNAL_EXCEPTIONS = frozenset(
         "MigrationError",
         "ScheduleError",
         "SubprocessError",
+        # A task type no handler answers: a mistake in the code, met by its author.
+        "UnknownJobType",
         "WebpError",
     }
 )
@@ -444,9 +493,9 @@ class Copy:
     via: str
 
 
-#: A `str.format` placeholder (`{site}` in the download failure table), which is a gap in a
-#: sentence, not code.
-_PLACEHOLDER = re.compile(r"\{\w*\}")
+#: A placeholder a sentence is filled in at (`{site}`, `{the subjects}`, `{folders:,}`): a gap in
+#: it, not code.
+_PLACEHOLDER = re.compile(r"\{[\w ]*(?::,)?\}")
 
 
 def sentence_shaped(text: str) -> bool:
@@ -477,6 +526,42 @@ def prose_shaped(text: str) -> bool:
         and sum(word.islower() for word in words) >= 0.6 * len(words)
         and not _SQL_WORDS.search(text)
     )
+
+
+#: Punctuation and brackets a piece of a sentence starts or ends with, around its words.
+_AROUND = " \n.,:;%()'\"\u2026\u2014"
+
+#: Two words or more, or one written as a label.
+_PHRASE = re.compile(
+    r"(?:[A-Za-z]|\d[\d,]* (?=[a-z]{3}))[\w'-]*(?:[,.:;!?%)\"']*[ \n]+[(\"']*[A-Za-z0-9][\w'.,-]*)+"
+)
+_LABEL = re.compile(r"[A-Z][a-z]+(?:-[a-z]+)*")
+
+#: What a phrase that is code has: a mark prose does not use, a dotted or underscored name, a flag,
+#: a media type.
+_PHRASE_CODE = re.compile(
+    r"[{}<>=\\|`*#$@\[\]]|%(?=\w)|\w/\w|\w_\w|[a-z]\.[a-z]|(?:^|\s)-"
+    r"|\b(?:[A-Z]+ BY|AND|OR|NOT|IN|IS|ELSE|ON)\b"
+)
+
+
+#: A rate's unit, the one slash prose holds.
+_RATE = re.compile(r"\b(?:KB|MB|tasks)/(?:s|min)\b")
+
+
+def _is_code(text: str) -> bool:
+    """Whether a phrase is code or SQL, in capitals anywhere in it."""
+    text = _RATE.sub("a rate", text)
+    return bool(_PHRASE_CODE.search(text) or _SQL.match(text) or _SQL_WORDS.search(text))
+
+
+def phrase_shaped(text: str) -> bool:
+    """Whether a string is a piece of wording: words with a space between, or one label."""
+    words = _PLACEHOLDER.sub(" ", text)
+    if _is_code(words):
+        return False
+    words = words.strip(_AROUND)
+    return bool(_LABEL.fullmatch(words) or _PHRASE.fullmatch(words))
 
 
 def word_shaped(text: str) -> bool:
@@ -613,7 +698,7 @@ def copy_in(source: str, where: str) -> list[Copy]:
     helpers = _helpers(tree)
 
     def emit(line: int, text: str, via: str) -> None:
-        if (line, text) in seen or not text.strip():
+        if (line, text) in seen or not text.strip() or (where, text) in HELD:
             return
         seen[(line, text)] = via
         found.append(Copy(where, line, text, via))
@@ -745,6 +830,10 @@ def copy_in(source: str, where: str) -> list[Copy]:
             if read_as is not None:
                 for line, text in _substituted(node):
                     emit(line, text, f"{read_as}{SUBSTITUTED}")
+
+    # Last, so a string another rule reads keeps that rule's name.
+    for line, text in _worded_in(tree, skip | _programming_errors(tree) | _raised_notes(tree)):
+        emit(line, text, WORDED_VIA)
     return sorted(found, key=lambda one: (one.line, one.text))
 
 
@@ -902,6 +991,40 @@ def _excluded(tree: ast.AST) -> set[int]:
     return found
 
 
+#: Calls whose strings are names a program reads: a query, a header, a process, a file's own bytes.
+_NAMED_CALLS = frozenset(
+    {"compile", "encode", "endswith", "execute", "executemany", "executescript", "find"}
+    | {"getLogger", "header", "join", "Literal", "query", "register_function", "replace", "run"}
+    | {"scalar", "span", "split", "startswith", "strftime", "strip", "sub", "TypeVar"}
+)
+
+
+def _named_not_worded(tree: ast.AST) -> set[int]:
+    """Every string handed to a call that names something (`_NAMED_CALLS`), or to `what=` and
+    `reason=`, which name a sweep as often as they say a sentence; the key a lookup is given; and
+    a type written as a string, and a list of a module's or a structure's own names."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.arg | ast.AnnAssign) and node.annotation is not None:
+            found.update(id(inner) for inner in ast.walk(node.annotation))
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.returns is not None:
+            found.update(id(inner) for inner in ast.walk(node.returns))
+        elif isinstance(node, ast.Assign) and _target_name(node.targets[0]) in (
+            "__all__",
+            "_fields_",
+        ):
+            found.update(id(inner) for inner in ast.walk(node.value))
+        if isinstance(node, ast.Call) and _callee(node) in _NAMED_CALLS:
+            found.update(id(argument) for argument in node.args)
+        elif isinstance(node, ast.Call) and _callee(node) == "APIRouter":
+            found.update(id(inner) for inner in ast.walk(node))
+        elif isinstance(node, ast.Call) and _callee(node) in ("get", "setdefault", "cast"):
+            found.update(id(argument) for argument in node.args[:1])
+        elif isinstance(node, ast.keyword) and node.arg in SENTENCE_ONLY_ARGUMENTS:
+            found.update(id(inner) for inner in ast.walk(node))
+    return found
+
+
 def _prose_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str]]:
     """Rule 7: every prose-shaped string not ruled out."""
     excluded = skip | _excluded(tree)
@@ -912,11 +1035,93 @@ def _prose_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str]]:
                 yield node.lineno, text
 
 
+#: What a raise of these says goes out in the answer: `Unreadable` is the reason inside Search's own
+#: sentence, and an `HTTPException` is a refusal's detail.
+_ANSWERED = frozenset({"HTTPException", "Unreadable"})
+
+
+def _raised_notes(tree: ast.AST) -> set[int]:
+    """Every message a `raise` carries that is written as a note rather than a sentence: no capital
+    and no full stop, and is not `_ANSWERED`. `unplaced` lists them."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
+            if ast.unparse(node.exc.func).split(".")[-1] in _ANSWERED:
+                continue
+            for inner in ast.walk(node.exc):
+                text = _text_of(inner) if isinstance(inner, ast.expr) else None
+                if text and not text.strip()[:1].isupper() and text.rstrip()[-1:] not in ".!?":
+                    found.update(id(one) for one in ast.walk(inner))
+    return found
+
+
+def _is_count(test: ast.expr) -> bool:
+    """`n == 1`, `n != 1`, `n > 1`, or a name that says it: which form of a word to write."""
+    if isinstance(test, ast.Compare):
+        return any(isinstance(one, ast.Constant) and one.value == 1 for one in test.comparators)
+    return isinstance(test, ast.Name) and test.id in ("one", "single", "alone")
+
+
+#: A word of a sentence, with the punctuation and quotes around it.
+_PLAIN_WORD = re.compile(r"[('\"]*(?:[A-Z]?[a-z]+(?:['-][a-z]+)*|[AI])['\"]*[.,:;?!)]*['\"]?")
+
+#: A query's own comment, a table's statement and a pattern hold sentences no screen shows.
+_COMMENTED = re.compile(r"^\s*--|\bTABLE\b|\\[.(]")
+
+
+def _whole_sentence(text: str) -> bool:
+    """Six words or more, nearly all of them plain, and a stop at the end: words for a person even
+    with a code mark or a query's verb among them ("the name=value line your browser shows.")."""
+    if _COMMENTED.search(text):
+        return False
+    words = text.split()
+    plain = sum(bool(_PLAIN_WORD.fullmatch(word)) for word in words)
+    return len(words) >= 6 and plain >= 0.7 * len(words) and words[-1].rstrip("'\")")[-1:] in ".!?"
+
+
+def _word_beside_a_value(node: ast.expr) -> bool:
+    """A string with a word and a space beside what it substitutes: `f"{n} files"`, `", {n} times"`."""
+    if isinstance(node, ast.JoinedStr):
+        text = "\0".join(
+            part.value if isinstance(part, ast.Constant) and isinstance(part.value, str) else ""
+            for part in node.values
+        )
+    else:
+        text = _PLACEHOLDER.sub("\0", _text_of(node) or "")
+    return not _is_code(text) and bool(
+        re.search(r"\0[.,%)\"']* [(\"']?[A-Za-z]{2,}|(?:^|[ (])[A-Za-z]+:? [\"']?\0", text)
+    )
+
+
+def _worded_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str]]:
+    """Rule 10: every string whose shape says it is words, not ruled out."""
+    never = skip | _excluded(tree)
+    excluded = never | _named_not_worded(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.IfExp) and _is_count(node.test):
+            for arm in (node.body, node.orelse):
+                text = _text_of(arm)
+                if text is not None and id(arm) not in excluded and word_shaped(text):
+                    yield arm.lineno, text
+        if not isinstance(node, ast.Constant | ast.JoinedStr) or id(node) in never:
+            continue
+        text = _text_of(node)
+        if text is None or (id(node) in excluded and not _whole_sentence(text)):
+            continue
+        if _whole_sentence(text) or phrase_shaped(text) or _word_beside_a_value(node):
+            yield node.lineno, text
+            if isinstance(node, ast.JoinedStr):
+                yield from _substituted(node)
+
+
 def unplaced(source: str) -> list[tuple[int, str, str]]:
     """`(line, text, exception)`: the prose a builtin or internal exception carries, which reaches a
-    screen only if something catches it and shows it. Listed for a person, never counted."""
+    screen only if something catches it and shows it, and the notes any other raise carries
+    (`_raised_notes`) that no rule of `copy_in` reads. Listed for a person, never counted."""
     tree = ast.parse(source)
     skip = _docstrings(tree) | _log_subtrees(tree) | _excluded(tree)
+    notes = _raised_notes(tree) - skip
+    read = {(one.line, one.text) for one in copy_in(source, "")}
     found = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and _callee(node) in BUILTIN_EXCEPTIONS | INTERNAL_EXCEPTIONS:
@@ -925,6 +1130,15 @@ def unplaced(source: str) -> list[tuple[int, str, str]]:
                     text = _text_of(inner)
                     if text is not None and prose_shaped(text):
                         found.append((inner.lineno, text, _callee(node)))
+        elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
+            for argument in [*node.exc.args, *(one.value for one in node.exc.keywords)]:
+                text = _text_of(argument)
+                if text is None or (argument.lineno, text) in read:
+                    continue
+                if id(argument) in notes and (
+                    phrase_shaped(text) or _word_beside_a_value(argument)
+                ):
+                    found.append((argument.lineno, text, _callee(node.exc)))
     return found
 
 

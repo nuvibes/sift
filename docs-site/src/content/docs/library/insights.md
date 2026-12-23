@@ -17,7 +17,7 @@ The tabs at the top choose the period, and **Earlier** and **Later** step to the
 
 Insights is a board of tiles that fills the window, opening with the period's headline and the time you spent viewing. Press a tile to open its table on **Stats**. The tiles fall into these families:
 
-- **Overview**: how long you viewed, how many views you had, and when you opened Sift first.
+- **Overview**: how long you viewed, how many views you had, and when you first opened Sift.
 - **By kind**: your viewing split into videos, pictures and Theater, the files you came back to, and the Photo Sets you looked through.
 - **When**: your earliest start, your latest finish, and the hours you view most.
 - **Most viewed**: your top People, Sites, Tags, Photo Sets and Files.

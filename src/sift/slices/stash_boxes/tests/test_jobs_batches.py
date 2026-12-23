@@ -236,7 +236,7 @@ async def test_one_subject_going_wrong_does_not_stop_the_ones_after_it(
     # The partial result is reported in full: what landed, and that one of them did not.
     assert "1 filled in" in note
     assert "1 already agreed" in note
-    assert "Sift couldn't look up 1 person, and the log says why." in note
+    assert "Sift couldn't look up 1 person. Settings > Tasks and Activity > Logs shows why." in note
     # The one is kept by id, for the row to name to whoever may see her.
     said = (await context.queue.get(context.job.id)).payload["said"]  # type: ignore[union-attr]
     assert ["person", "p2", "1 person"] in said["note"]
@@ -264,7 +264,10 @@ async def test_several_that_went_wrong_are_counted_and_listed_for_show_which(
     job = await context.queue.get(context.job.id)
     assert job is not None
     # Nothing else happened, so nothing else is said.
-    assert job.note == "Sift couldn't look up 1 Site and 2 people, and the log says why."
+    assert (
+        job.note
+        == "Sift couldn't look up 1 Site and 2 people. Settings > Tasks and Activity > Logs shows why."
+    )
     assert job.payload["said"]["which"] == {"kind": "person", "ids": ["p1", "p2"], "total": 2}
     assert len(job.payload["subjects"]) == 3, "what was asked stays on the task"
 

@@ -221,7 +221,7 @@ async def run_json(
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError as error:
-        raise FFmpegError(f"{Path(argv[0]).name} did not return JSON") from error
+        raise FFmpegError(f"{Path(argv[0]).name} didn't return JSON") from error
     if not isinstance(payload, dict):
         raise FFmpegError(f"{Path(argv[0]).name} returned something other than an object")
     return payload

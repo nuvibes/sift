@@ -15,7 +15,7 @@ With autoplay off, a wall you open with nothing chosen asks how to start. **Play
 
 To play files you picked, select them on any wall of files and choose **Open in Theater**. The cells take the files in the order you picked them, and pictures are left out, because Theater plays videos and GIFs only.
 
-An empty cell says **Choose what plays here**. Press it to open the filter panel on that cell.
+An empty cell says **Choose what plays here**. Press those words to open the filter panel on that cell.
 
 ## The bar above the wall
 
@@ -42,7 +42,7 @@ To change what a cell plays, use **Filter** on the bar above the wall, or **Choo
 
 ## What a cell's menu does
 
-Right-click a cell for its menu, or press and hold the cell on a touch screen. **Randomize**, **Hear only this cell** and **Full screen** come first. Besides the play and sound controls, it holds **Choose what this cell plays** and **Shape**, the cell's frame, such as **Dynamic** or **Widescreen (16:9)**. It also acts on the file playing, with **Add to**, **Rating**, **Copy file name** and **Save to device**. **Add a cell** and **Duplicate cell** make the wall one cell larger, up to four. **Remove this feed** takes the cell off the wall.
+Right-click a cell for its menu, or press and hold the cell on a touch screen. **Randomize**, **Hear only this cell** and **Full screen** come first. Besides the play and sound controls, it holds **Choose what this cell plays** and **Shape**, the cell's frame, such as **Dynamic** or **Widescreen (16:9)**. It also acts on the file playing, with **Add to**, **Rating**, **Copy file name** and **Save to device**. **Add a cell** and **Duplicate cell** make the wall one cell larger, up to four. **Remove this cell** takes the cell off the wall.
 
 ## Keep a wall to open again
 

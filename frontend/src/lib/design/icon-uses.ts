@@ -186,7 +186,7 @@ const FIRST_ICON_USES = {
 	add: {
 		what: 'Add something',
 		where:
-			'The Add button on the top bar, the tag adder and every control that creates something new. Also the menu row that holds the places a file can be filed.'
+			'The Add button on the top bar, the tag adder and every control that creates something new. Also the menu row that holds everything you can add a file to.'
 	},
 	arrow_back: {
 		what: 'Back',
@@ -475,7 +475,7 @@ const FIRST_ICON_USES = {
 		where: "A folder's own menu in the explorer on Browse."
 	},
 	file_copy: {
-		what: 'Exact Duplicates: the same file, byte for byte, in more than one place.',
+		what: 'Exact Duplicates: the same file, byte for byte, in more than one location.',
 		where: 'Its card on the Organize board, and the screen behind it.'
 	},
 	shield: {
@@ -492,7 +492,7 @@ const FIRST_ICON_USES = {
 	},
 	fullscreen_exit: {
 		what: 'Leave full screen',
-		where: 'The same places, once you are in it.'
+		where: "The same locations, once you're in full screen."
 	},
 	close_fullscreen: {
 		what: 'Put the identity band on an entity page away',

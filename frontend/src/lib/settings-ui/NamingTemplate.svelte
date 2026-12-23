@@ -103,7 +103,7 @@
 		return [{ value: UNSET, ...first }, ...placed];
 	}
 
-	/* What "follow the default" says on a Site's own chooser, and it NAMES the folder. */
+	/* The first row of a Site's own chooser: the default, with its folder named. */
 	const followsDefault = $derived.by(() => {
 		/* Nothing set for everything, and none for this Site: the same honest phrase the default row
 		   wears, because "Default download folder" there would promise a folder that does not exist. */

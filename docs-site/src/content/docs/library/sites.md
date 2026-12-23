@@ -15,7 +15,7 @@ Each card shows the Site's logo, how many files came from it and how much room t
 
 The logos come from a pack that ships with Sift, with one for each of hundreds of Sites, found by the Site's address. Sift never downloads a logo from a Site while you use it, so drawing this wall tells no Site what is in your library. A Site the pack doesn't have shows its first letter until you choose a picture.
 
-**Search Sites** finds a Site by its name or any of its aliases. **Add Site** makes a Site with a name and an optional picture.
+**Search Sites** finds a Site by its name or any of its aliases. **Add Site** creates a Site with a name and an optional picture.
 
 **Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each Site: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**.
 
@@ -27,7 +27,7 @@ Right-click a card, or select several, to open the menu. It has the same rows as
 
 ## A Site's page
 
-The page opens with the Site's logo or cover, how many files and people it has, and **Created by**. **Created by Sift, from a mirror folder** means Sift made the Site from a folder named for one username on it, such as `cassialynn (Instagram)`.
+The page opens with the Site's logo or cover, how many files and people it has, and **Created by**. **Created by Sift, from a mirror folder** means Sift created the Site from a folder named for one username on it, such as `cassialynn (Instagram)`.
 
 **More** opens the whole record, and **Edit** turns it into a form. **Part of** names the network the Site belongs to, and **Stash-boxes** the stash-box entries it's linked to.
 
@@ -37,7 +37,7 @@ The tabs are **Files**, **Photo Sets**, **Loops**, **Sites**, **People**, **Tags
 
 A username is a person's name on one Site, so the same name on two Sites is two usernames. A username has no page of its own. It stands on its Site's **People** tab, under the person it belongs to, with a line such as **junopellerin posted 6 files**. A username that belongs to nobody yet stands as a card of its own after the people.
 
-When you download from a Site, Sift adds the username in the link too. [Settings > Downloads > Add creators you download to People](/settings/downloads#download.people_from_usernames) decides whether Sift also makes a person for it.
+When you download from a Site, Sift adds the username in the link too. [Settings > Downloads > Add creators you download to People](/settings/downloads#download.people_from_usernames) decides whether Sift also creates a person for that username.
 
 ## Options
 

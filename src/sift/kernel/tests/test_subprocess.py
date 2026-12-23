@@ -636,7 +636,7 @@ async def test_a_caller_that_stops_reading_kills_the_tool() -> None:
 
 @pytest.mark.integration
 async def test_a_tool_that_will_not_start_is_reported() -> None:
-    with pytest.raises(sp.SubprocessError, match="could not run"):
+    with pytest.raises(sp.SubprocessError, match="couldn't run"):
         [piece async for piece in sp.stream(["/nonexistent/tool"], frame_bytes=8, time_limit=30)]
 
 
@@ -706,7 +706,7 @@ async def test_a_captured_tool_that_wrote_nothing_is_empty_rather_than_none() ->
 
 
 async def test_a_captured_tool_that_will_not_start_is_reported() -> None:
-    with pytest.raises(sp.SubprocessError, match="could not run"):
+    with pytest.raises(sp.SubprocessError, match="couldn't run"):
         await sp.capture(["a-binary-that-does-not-exist-anywhere"], time_limit=10)
 
 
@@ -1087,7 +1087,7 @@ async def test_waiting_for_a_long_lived_child_is_bounded() -> None:
 
 
 async def test_a_long_lived_child_that_will_not_start_is_reported() -> None:
-    with pytest.raises(sp.SubprocessError, match="could not run"):
+    with pytest.raises(sp.SubprocessError, match="couldn't run"):
         await sp.start_long_lived(["definitely-not-a-real-program-sift"])
 
 
@@ -1691,7 +1691,7 @@ async def test_a_streamed_tool_nobody_can_let_go_is_ended_and_refused(
 ) -> None:
     monkeypatch.setattr(sp, "_popen_of", lambda process: None)
     monkeypatch.setattr(sp, "_let_go_by_id", lambda pid: False)
-    with pytest.raises(sp.SubprocessError, match="could not run"):
+    with pytest.raises(sp.SubprocessError, match="couldn't run"):
         async for _ in sp.stream(
             [sys.executable, "-c", WRITES_PIECES], frame_bytes=8, time_limit=30
         ):

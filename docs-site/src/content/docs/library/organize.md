@@ -31,9 +31,9 @@ Files that don't match the rest of the folder are listed under it. Deselect any 
 
 Faces holds the questions about who is in your files. Sift groups the faces that look alike, and each answer teaches it that person.
 
-**Faces to confirm** shows groups of faces that look like people you already named, the surest first. Click **Yes**, or use the arrow for **No**, **No, one at a time** or **Show me**. Type a name in **Search people** to see only that person's questions, by name or alias.
+**Faces to confirm** shows groups of faces that look like people you already named, the surest first. Click **Yes**, or use the arrow for **No**, **No, one at a time** or **Show these faces**. Type a name in **Search people** to see only that person's questions, by name or alias.
 
-**Disagreements** lists files whose name says one person while their face is named as another. **Yes, these are** that person answers for the whole group. For one face, choose **Yes, this face is** that person, or **No, take** that person **off this file**. A correction fixes the name everywhere.
+**Disagreements** lists files whose name says one person while their face is named as another. The answers name the person and count the faces, as in **Yes, these 12 are Anouk** and **No, these 12 aren't Anouk**. A correction fixes the name everywhere.
 
 **Unnamed faces** holds groups of look-alike faces Sift can't name yet, the largest first. **Add as person** names every face in the group. Under the arrow, **Discard** stops Sift asking about the group, and **Delete** deletes the faces Sift found in it. Your files aren't touched, and you can't bring a deleted face back.
 
@@ -49,7 +49,7 @@ A group can look like someone from a facial fingerprints file you added in [Sett
 
 Click **Keep this one instead** to keep a file in place of Sift's choice, or **Keep all** to keep every file in a group. **Delete other copies on this page** answers every group on the page. **Show groups that need your input** shows only the groups no rule could decide. **Copy details** gives each duplicate the details of its identical copy and deletes nothing.
 
-**Exact duplicates** shows the same file, byte for byte, in more than one place. Choose the copy to keep with **Keep this one instead**, then **Delete this copy**, or **Delete the extra copies on this page**. Deleting frees the disk space permanently, and the copy you keep keeps everything recorded about it.
+**Exact duplicates** shows the same file, byte for byte, in more than one location. Choose the copy to keep with **Keep this one instead**, then **Delete this copy**. The button at the top deletes every extra copy on the page together. Deleting frees the disk space permanently, and the copy you keep keeps everything recorded about it.
 
 The same three choices are in [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep), [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level) and [Settings > Maintenance > Largest difference in length](/settings/maintenance#dedup.max_duration_gap_seconds).
 
@@ -59,13 +59,13 @@ Usernames to assign lists the usernames Sift couldn't give a person, because two
 
 ## Music
 
-The Music card counts the files whose music Sift hasn't fingerprinted yet. Its **Review** opens the task that does it, in [Settings > Tasks and Activity](/settings/tasks#tasks.music.when).
+The Music card counts the files whose music Sift hasn't fingerprinted yet. Its **Review** opens the task that fingerprints them, in [Settings > Tasks and Activity](/settings/tasks#tasks.music.when).
 
 ## Files a stash-box recognized
 
 This card appears after you set up a stash-box in [Settings > Stash-boxes](/settings/stash-boxes).
 
-**Matches to review** holds what a stash-box found for each file where the match wasn't certain. Each match shows how sure it is, such as **Exact fingerprint** or **Looks the same and is about as long**. The stash-box's details are beside yours. For each field, choose **Keep** for yours or **Use** for the stash-box's. **Apply to** saves the chosen matches, and **Discard** sets them aside. Nothing is saved until you confirm, and Auto-enrich adds exact matches without asking.
+**Matches to review** holds what a stash-box found for each file where the match wasn't certain. Each match shows how sure the match is, such as **Exact fingerprint** or **Looks the same and is about as long**. The stash-box's details are beside yours. For each field, choose **Keep** for yours or **Use** for the stash-box's. **Apply to** saves the chosen matches, and **Discard** sets them aside. Nothing is saved until you confirm, and Auto-enrich adds exact matches without asking.
 
 **Enriched by a stash-box** lists every person, Site and tag linked to a stash-box, with **See them in Browse** for the files. To remove a link, open the record.
 

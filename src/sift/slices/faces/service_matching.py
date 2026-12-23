@@ -297,8 +297,8 @@ def _from_groups_detail(many: str, name: str, faces: int, known_by: int) -> str:
     """That receipt's second line: why these faces were asked, and what its Undo does."""
     one = faces == 1
     return (
-        f"{many} {'was' if one else 'were'} asked about when somebody named "
-        f"{'the group' if one else 'the groups'} as {name}, and "
+        f"{many} {'was' if one else 'were'} asked about when "
+        f"{'the group was' if one else 'the groups were'} named {name}, and "
         f"{'the' if one else 'each'} face looked enough like {name} to name without asking, compared "
         f"with {_pictures(known_by)}. {_undo_asks(faces, faces)} No file is touched and nothing "
         "is deleted."

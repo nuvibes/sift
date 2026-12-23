@@ -474,7 +474,7 @@ def test_a_tile_whose_still_will_never_come_carries_the_verdicts_reason(
             (
                 "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
                 " VALUES (?, 'thumbnails', 'no_frame', ?, 0, 1)",
-                (library.shared, "ffmpeg read the file but produced no image from it"),
+                (library.shared, "ffmpeg read the file but found no frame it could decode"),
             ),
             (
                 "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"

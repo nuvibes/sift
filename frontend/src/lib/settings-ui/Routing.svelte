@@ -50,7 +50,7 @@
 		[...tunnels.sites].sort((first, second) => first.name.localeCompare(second.name))
 	);
 	const steps = new FirstFew(() => byName.length);
-	/* With no tunnel every Site can only follow the default, unless one still names a deleted
+	/* With no tunnel every Site can only use the default, unless one still names a deleted
 	   tunnel: then its row is how it is put right. */
 	const choosable = $derived(
 		tunnels.items.length > 0 || byName.some((site) => tunnels.isOrphaned(site.key))

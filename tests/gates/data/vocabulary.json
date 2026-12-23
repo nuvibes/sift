@@ -454,7 +454,11 @@
       "Tunnel server",
       "Discord server",
       "Your tunnel and theirs leave from the same server. Choose a tunnel on another server."
-    ]
+    ],
+		"_labels_why": "A whole label that is right on one screen whose scope refuses its word: one file and one exact text each.",
+		"labels": [
+			{ "text": "Remove", "file": "settings-ui/Users.search", "why": "takes a guest out of a group; the guest and the group both stay, which is what Remove means" }
+		]
 	},
 
 	"retired_headings": [
@@ -527,6 +531,8 @@
 	},
 
 	"retired_words": [
+		{ "pattern": "\\bfollow(?:s|ed|ing)? (?:the|its|your) (?:\\w+ )?defaults?\\b", "instead": "Default", "example": "Follow the default" },
+		{ "pattern": "(?<!\\bin )(?<!\\btake )(?<!\\btakes )(?<!\\btook )(?<!\\btake the )(?<!\\btakes the )(?<!\\btook the )(?<!\\bin the first )(?<!\\bhas no )\\bplaces?\\b", "instead": "location (in place, takes place, took the place of, in the first place and has no place in are sentences of their own)", "example": "This file is in more than one place." },
 		{ "pattern": "(?<!\\{)\\b[Ss]tarred\\b", "case": true, "instead": "added to favorites (the heart; the stars are the rating)", "example": "Files you starred" },
 		{ "pattern": "\\bcookie files?\\b", "case": true, "instead": "cookies file (Cookie File stays in the file format's own first line)", "example": "Choose a cookie file" },
 		{ "pattern": "\\bcouldn't (?:save|undo) that(?=[.:!?]|\\s*$)|\\bthat couldn't be (?:saved|undone)\\b", "instead": "Your change couldn't be saved, or undone", "example": "That couldn't be saved. Try again in a moment." },
@@ -839,6 +845,7 @@
 			"screens": ["lib/theater/", "routes/theater/", "components/theater/", "components/player/"]
 		},
 		"not_a_status": [
+			{ "word": "Started", "file": "lib/components/swap/receipt.ts", "why": "what the host did before the first file, beside Joined; a verb in a sentence, not a state" },
 			{ "word": "Sent", "file": "lib/settings-ui/Swaps.search.ts", "why": "which way a past swap went, beside Received and Sent and received; a direction, not a state" },
 			{ "word": "Waiting", "file": "lib/components/organize/TaggerPanel.svelte", "why": "which half of the questions is listed, beside Answered: the ones waiting for an answer; a filter, not the state of work" }
 		]

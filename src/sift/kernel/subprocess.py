@@ -243,7 +243,7 @@ async def run(
         if cut and on_line is None:
             raise OutputTooLong(
                 f"{command[0]!r} answered with more than {size_said(_MAX_OUTPUT_BYTES)},"
-                " which is more than Sift reads"
+                " which is over the limit"
             )
         return SubprocessResult(returncode=process.returncode or 0, stdout=stdout, stderr=stderr)
 
@@ -311,7 +311,7 @@ async def _spawn(
             await asyncio.to_thread(_abandon, await starting)
         raise
     except OSError as exc:
-        raise SubprocessError(f"could not run {argv[0]!r}") from exc
+        raise SubprocessError(f"couldn't run {argv[0]!r}") from exc
 
 
 def _start(
@@ -788,7 +788,7 @@ async def _launch_streaming(
                 env=chosen.variables,
             )
     except OSError as exc:
-        raise SubprocessError(f"could not run {argv[0]!r}") from exc
+        raise SubprocessError(f"couldn't run {argv[0]!r}") from exc
     held = _popen_of(process)
     if held is not None:
         confine.launched(held, chosen, opened)
@@ -800,7 +800,7 @@ async def _launch_streaming(
             raise
     elif paused and not _let_go_by_id(process.pid):
         await _kill(process)
-        raise SubprocessError(f"could not run {argv[0]!r}")
+        raise SubprocessError(f"couldn't run {argv[0]!r}")
     return process, held
 
 

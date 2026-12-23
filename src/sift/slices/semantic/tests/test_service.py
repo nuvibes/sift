@@ -1271,7 +1271,7 @@ async def test_a_runtime_that_cannot_start_is_said_in_words_rather_than_raised(
 
     assert readiness.ready is False
     assert readiness.problem == (
-        "Smart Search can't run on this device: the model runtime couldn't start "
+        "Smart Search can't run on this device, because the model runtime couldn't start "
         "(it stopped with code 0xC0000005). Restart Sift to try again."
     )
     assert readiness.why is SmartSearchWhy.RUNTIME
@@ -1285,7 +1285,7 @@ async def test_a_vocabulary_that_cannot_load_is_said_and_the_search_takes_the_or
     service, preferences, embedder, _reader = wired
     preferences.values[semantic_settings.ENABLED_KEY] = True
     refused = (
-        "Smart Search can't run on this device: the model runtime couldn't start "
+        "Smart Search can't run on this device, because the model runtime couldn't start "
         "(it stopped with code 0xC0000005). Restart Sift to try again."
     )
 

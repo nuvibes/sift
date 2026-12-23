@@ -95,8 +95,8 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
     if away:
         raise CopiesAway(
             f"none of the {len(locations)} known copies of this file could be opened. The drive "
-            "or network share the file is on is probably not connected, so the task waits for "
-            "the drive or share."
+            "or network share the file is on may not be connected, so the task waits for the "
+            "drive or share."
         )
     raise CopiesGone(
         f"none of the {len(locations)} known copies of this file is where it was. The file may "

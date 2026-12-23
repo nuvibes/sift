@@ -764,7 +764,7 @@ async def test_a_tool_that_cannot_be_started_is_a_media_error(
     _timed(monkeypatch)
     workspace = tmp_path / "once"
     workspace.mkdir()
-    with pytest.raises(media.FFmpegError, match="could not run"):
+    with pytest.raises(media.FFmpegError, match="couldn't run"):
         await media.decode_once(
             SOURCE,
             [_raw(_moments(2))],

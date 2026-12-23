@@ -7,7 +7,7 @@ sidebar:
 
 Sift shows the files in the folders you add, and reads each folder where it is. To add one, open [Settings > Folders](/settings/library) and click **Add a folder**.
 
-![The Folders section of Settings, with Add a folder at the top and one folder in the list](../../../assets/screens/get-started-add-your-folders.jpg)
+![The Folders section of Settings, with Add a folder at the top and the list of folders below](../../../assets/screens/get-started-add-your-folders.jpg)
 
 A folder can be on the computer running Sift, on another drive, or on a network share Windows can already open. Sift never moves, renames or deletes a file there unless you ask it to.
 
@@ -32,14 +32,14 @@ After you add your first folder, Sift offers to create a **Download folder** for
 
 ## A big first import
 
-Sift counts every folder you add first, so Activity can show how many files are left. Each file's thumbnail, fingerprint, face scan and Smart Search description follow as soon as the scan reaches it. On a network share, Sift copies a file once into its cache, and every task uses that copy.
+Sift counts every folder you add first, so Activity can show how many files are left. Each file's thumbnail, fingerprint, face scan and Smart Search description follow as soon as the scan reaches the file. On a network share, Sift copies a file once into its cache, and every task uses that copy.
 
 ## A folder's menu
 
 Right-click a folder in the list to open its menu. These rows need more than their names:
 
 - **Scan now**: reads the files in this folder again, and nothing more.
-- **Change location**: points a folder at a copy of its files on another drive or NAS, keeping their people, tags and ratings.
+- **Change location**: tells Sift the new location after you copy a folder to another drive or NAS. Its files keep their People, tags and ratings.
 - **Auto-enrich this folder**: asks your stash-boxes about each file in the folder. Sift fills in an exact match immediately, and anything less certain waits in Organize.
 - **Don't enrich** or **Allow enrichment**: stops or allows looking up the folder's files anywhere outside the computer running Sift.
 - **Remove**: Sift stops showing the folder's files, and your files stay on your disk. Add the folder back within thirty days to keep its tags, People and ratings.

@@ -7,7 +7,7 @@ Browse shows every file in your library on one wall, newest first. To open it, c
 
 ![Browse, with photos and videos from the demo library on the wall](../../../assets/screens/library-browse.jpg)
 
-Smart Search finds files by what they look like, with the SigLIP 2 model on the computer running Sift. Nothing about your files leaves it to search them.
+Smart Search finds files by what they look like, with the SigLIP 2 model on the computer running Sift. A search sends nothing about your files anywhere else.
 
 ## The wall
 
@@ -40,10 +40,10 @@ Most columns are what their names say, such as Media type, Tags, People, Folder,
 - **O count**: how many times you pressed the O counter on a file.
 - **View status**: whether you have watched or opened the file.
 - **Enriched by**: what filled in a file without you, such as a stash-box, a face, a folder name or a watermark.
-- **Created by**: what made the file, such as a download, a swap, a library folder, or Sift compressing or editing it.
+- **Created by**: where the file came from, such as a download, a swap, a library folder, or Sift compressing or editing it.
 - **Sharing status**: who the file is shared with. Only an admin sees this column.
 - **Asked a stash-box**: when a stash-box was last asked about the file, or that it's kept local.
-- **Failed**: what Sift couldn't make for the file, such as its thumbnail, hover preview or facial fingerprints.
+- **Failed**: what Sift couldn't create for the file, such as its thumbnail, hover preview or facial fingerprints.
 - **Network**: the network the file's Site belongs to.
 - **Usernames**: the Usernames the file is filed under.
 - **Artists**: the artists of the file's song.
@@ -56,13 +56,13 @@ The **Tags**, **People**, **Sites**, **Collections**, **Photo Sets** and **Music
 
 ## Save a filter
 
-A saved filter keeps what is filtering the wall under a name, so one click puts it back:
+A saved filter keeps what is filtering the wall under a name, so one click brings the filter back:
 
 1. Filter the wall the way you want it.
 2. Click **Add to saved filters** at the end of the filters bar.
 3. Enter a name and click **Save**.
 
-Your saved filters are at the foot of the filter panel. Click one to apply it. Its menu has **Edit**, **Rename**, **Update from current filters**, **Open this page with this filter** and **Delete**. **Update from current filters** keeps what is filtering the wall now under the same name. **Open this page with this filter** puts it on each time you open the page with nothing filtered. Clear its chips to see everything. Each page opens with one at most, and a person's or a Site's own page never does.
+Your saved filters are at the foot of the filter panel. Click one to apply it. Its menu has **Edit**, **Rename**, **Update from current filters**, **Open this page with this filter** and **Delete**. **Update from current filters** keeps what is filtering the wall now under the same name. **Open this page with this filter** applies the filter each time you open the page with nothing filtered. Clear its chips to see everything. Each page opens with one at most, and a person's or a Site's own page never does.
 
 A saved filter can name a tag, person, Site, Collection, Photo Set, song or folder. When you delete the last thing it names, Sift deletes the saved filter too, and App History records it. A saved filter that holds something else keeps the deleted one, and its chip shows that it doesn't exist.
 
@@ -108,7 +108,7 @@ Right-click a tile, or click the three dots on the file page, to open a file's m
 - **Show similar**: shows the files that look most like this one, closest first.
 - **Pin**: keeps the file at the top of the wall it's pinned on.
 - **Copy link**: copies the file's address in Sift.
-- **Open in Explorer**: opens the file's folder in Windows Explorer with the file selected. It's only in the Sift app, for an admin. When the app shows a library on another computer, it works only on a network share you can reach.
+- **Open in Explorer**: opens the file's folder in Windows Explorer with the file selected. Only an admin sees this row, in the Sift app. When the app shows a library on another computer, the row works only for a file on a network share you can reach.
 - **Save to device**: saves a copy of the file to the device you're using.
 - **Trim** (a video) or **Modify** (a photo): opens the editor, which saves the result as a new file.
 - **Run task**: runs **Scan now**, **Generate now** or **Identify now** on this file alone.
@@ -128,7 +128,7 @@ Move, Rename, Trim, Modify, Create GIF and Compress need a folder Sift can write
 
 Click a tile to open the file over the wall. The address is the file's own, so you can send it or open it again later.
 
-Under the picture or video are the file's name, the heart, the stars, the O counter and **Add to**. **More for this file** opens the file's menu. Further down are the people, Sites, tags and song on the file. **Who is in this** shows each face Sift found, and **Same music** the files that share its song. **File info** has three tabs: **About** for the location and fields, **Media** for size, format and codecs, and **History**.
+Under the picture or video are the file's name, the heart, the stars, the O counter and **Add to**. **More for this file** opens the file's menu. Further down are the people, Sites, tags and song on the file. **Who is in this file** shows each face Sift found, and **Same music** the files that share its song. **File info** has three tabs: **About** for the location and fields, **Media** for size, format and codecs, and **History**.
 
 ## The player
 
@@ -151,6 +151,6 @@ A video plays on the file page. Point at any control to see its name, or why it'
 
 The mini player keeps a video playing in a corner while you browse, search or open another screen. Drag it by its top edge, and resize it from its edges. The audio player keeps only the sound playing, in a bar at the foot of the page. **Back to full size** returns either one to the file page, and **Close** stops it.
 
-In the Sift app, **Keep on top** moves the mini player into a window of its own that stays above your other windows. You can watch while you work in another program. Next and Back still follow the list you opened it from. Close that window and the file comes back to the corner where it had got to.
+In the Sift app, **Keep on top** moves the mini player into a window of its own that stays above your other windows. You can watch while you work in another program. Next and Back still follow the list you opened it from. Close that window, and the video comes back to the corner at the moment it had reached.
 
 [Settings > Playback > Remember where you left off](/settings/playback#playback.resume_enabled) decides whether a video you open again starts where you stopped.

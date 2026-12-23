@@ -48,7 +48,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  *   scoped_wrong_words: { word: string, instead: string, scope: string }[],
  *   sign_in: { screens: string[], words: string[] },
  *   scopes: Record<string, string[]>,
- *   allowed_sentences: { phrases: string[] },
+ *   allowed_sentences: { phrases: string[], labels: { text: string, file: string, why: string }[] },
  *   retired_headings: { old: string, now: string }[],
  *   verbs: {
  *     allowed: { verb: string, use: string, scope?: string }[],
@@ -253,7 +253,8 @@ function rulesFor(check, where) {
 /**
  * `{ found, instead }` for every occurrence of one check in one string, in the file `where`.
  *
- * A sentence argued for in `allowed_sentences` is never an offence, whatever it holds.
+ * A sentence argued for in `allowed_sentences` is never an offence, whatever it holds; nor is one of
+ * its whole `labels`, on the screen that argued for it.
  *
  * @param {string} check
  * @param {string} text
@@ -261,9 +262,9 @@ function rulesFor(check, where) {
  * @returns {Offence[]}
  */
 export function offences(check, text, where = '') {
-	if (loadVocabulary().allowed_sentences.phrases.some((allowed) => text.includes(allowed))) {
-		return [];
-	}
+	const { phrases, labels } = loadVocabulary().allowed_sentences;
+	if (phrases.some((allowed) => text.includes(allowed))) return [];
+	if (labels.some((one) => one.text === text && where.includes(one.file))) return [];
 	/** @type {Offence[]} */
 	const out = [];
 	for (const { pattern, instead } of rulesFor(check, where)) {
@@ -303,7 +304,9 @@ export function startsWithAVerb(label, where = '') {
 	const words = label.replace(/^[^A-Za-z]+/, '').toLowerCase();
 	return verbs(where).some((verb) => {
 		const lowered = verb.toLowerCase();
-		return words === lowered || words.startsWith(`${lowered} `) || words.startsWith(`${lowered},`);
+		return (
+			words === lowered || [' ', ',', ':'].some((after) => words.startsWith(`${lowered}${after}`))
+		);
 	});
 }
 

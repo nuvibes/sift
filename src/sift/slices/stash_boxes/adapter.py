@@ -512,9 +512,7 @@ class StashBoxAdapter:
         except TimeoutError as failure:
             raise StashBoxUnreachable(f"{box.name} didn't answer in time.") from failure
         except ValueError as failure:
-            raise StashBoxUnreachable(
-                f"{box.name} sent something that was not an answer."
-            ) from failure
+            raise StashBoxUnreachable(f"{box.name} sent an answer Sift couldn't read.") from failure
 
         return _payload(box, body)
 
@@ -522,7 +520,7 @@ class StashBoxAdapter:
 def _payload(box: Box, body: Any) -> dict[str, Any]:
     """`errors` first, `data` second, and never the body in a log."""
     if not isinstance(body, dict):
-        raise StashBoxUnreachable(f"{box.name} sent something that was not an answer.")
+        raise StashBoxUnreachable(f"{box.name} sent an answer Sift couldn't read.")
     problems = body.get("errors")
     if problems:
         first = problems[0] if isinstance(problems, list) and problems else {}

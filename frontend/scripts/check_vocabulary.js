@@ -7,7 +7,8 @@
  * `lib/copy.js`: every string the client puts on screen, found with the Svelte and TypeScript
  * parsers by WHERE it is written: text between tags, every copy attribute (a dialog's
  * `consequence`, `message`, `detail`, `lead` among them), lookup tables, toasts, the words a `.ts`
- * helper returns, the arms of a ternary.
+ * helper returns, the arms of a ternary. The desktop shell, its installer and the manifests are read
+ * with it (`lib/copy-shell.js`).
  *
  * ## What it counts, per file
  *
@@ -60,6 +61,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { copyIn, readRowsOf, submenuCalls } from './lib/copy.js';
+import { shellFiles } from './lib/copy-shell.js';
 import {
 	BASELINES,
 	RATCHET_FELL,
@@ -144,6 +146,12 @@ const GALLERY = 'routes/design/';
 const skipped = (where) =>
 	/\.test\.|\.d\.ts$|(?:Harness|Probe)\.svelte$/.test(where) || where.startsWith(GALLERY);
 
+/** The shell's words no screen shows: a start's facts in the log, and a code. @type {Record<string, string[]>} */
+const NEVER_SHOWN = {
+	'desktop/src/facts.ts': ['as set in Settings', 'held off for this start', 'none beside Sift'],
+	'desktop/src/door.ts': ['no account']
+};
+
 /**
  * Files whose every value is a name, so sentence case is not a question they can be asked: the
  * country table ("United Arab Emirates", "Isle of Man") is the whole of it.
@@ -186,6 +194,7 @@ export async function readTree() {
 	let strings = 0;
 	let files = 0;
 	const paths = await everyFile(SOURCE, ['.svelte', '.ts']);
+	const outside = await shellFiles();
 	// A submenu's rows built by a function in one file and hung under a row in another: the rows are
 	// the objects of the parent's verb when the parent starts with one (`submenuCalls`).
 	const builders = new Set();
@@ -195,8 +204,10 @@ export async function readTree() {
 		}
 	}
 	readRowsOf(builders);
-	for (const path of paths) {
-		const file = fromSource(path);
+	for (const { path, where: file } of [
+		...paths.map((one) => ({ path: one, where: fromSource(one) })),
+		...outside
+	]) {
 		if (skipped(file)) continue;
 		const source = await readFile(path, 'utf8');
 		const plain = withoutComments(source, { markup: path.endsWith('.svelte') });
@@ -219,7 +230,7 @@ export async function readTree() {
 			} catch {
 				return null;
 			}
-		});
+		}).filter((one) => !NEVER_SHOWN[file]?.includes(one.text));
 		files += 1;
 		for (const one of copy) {
 			if (one.kind === 'unreadable') {

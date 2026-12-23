@@ -91,10 +91,10 @@ async def test_only_whole_asks_are_prepared_and_a_refusal_is_said(
     monkeypatch.undo()
 
     async def will_not_run(*_args: Any, **_kwargs: Any) -> Any:
-        raise tools.SubprocessError("could not run it")
+        raise tools.SubprocessError("couldn't run it")
 
     monkeypatch.setattr(tools, "run", will_not_run)
-    with pytest.raises(media.FFmpegError, match="could not run it"):
+    with pytest.raises(media.FFmpegError, match="couldn't run it"):
         await media_seek.seek_once(
             clip, [whole], workspace=tmp_path, settings=settings, time_limit=60
         )

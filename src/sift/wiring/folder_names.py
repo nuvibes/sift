@@ -88,18 +88,18 @@ def said(planned: Sequence[FolderToPutRight]) -> list[str]:
             f"  {one.kept_elsewhere:10}  {flags}  {one.shown} -> {one.person}"
         )
     lines.append(
-        f"folders {len(acting)}, names removed {sum(len(one.remove) for one in acting)}, kept for a"
-        f" face on the file {sum(one.face_on_file for one in acting)}, kept for a face in the"
-        f" archive {sum(one.face_in_archive for one in acting)}, kept for a right copy"
-        f" {sum(one.kept_elsewhere for one in acting)}, standing answers dropped"
-        f" {sum(one.standing for one in acting)}"
+        f"Folders: {len(acting)}. Names to remove: {sum(len(one.remove) for one in acting)}."
+        f" Sift keeps {sum(one.face_on_file for one in acting)} for a face on the file,"
+        f" {sum(one.face_in_archive for one in acting)} for a face in the archive and"
+        f" {sum(one.kept_elsewhere for one in acting)} for a right copy."
+        f" Standing answers to drop: {sum(one.standing for one in acting)}."
     )
     if quiet:
         lines.append(
-            f"{len(quiet)} more folders hold such names and keep every one: for a face on the file"
-            f" {sum(one.face_on_file for one in quiet)}, for a face in the archive"
-            f" {sum(one.face_in_archive for one in quiet)}, for a right copy"
-            f" {sum(one.kept_elsewhere for one in quiet)}"
+            f"{len(quiet)} more folders hold such names and keep every one."
+            f" Sift keeps {sum(one.face_on_file for one in quiet)} for a face on the file,"
+            f" {sum(one.face_in_archive for one in quiet)} for a face in the archive and"
+            f" {sum(one.kept_elsewhere for one in quiet)} for a right copy."
         )
     return lines
 

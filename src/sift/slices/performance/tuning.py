@@ -617,7 +617,9 @@ class _PassTuning:
                 tuned.Tuned(rows=rows, pad_from=padded),
             )
         else:
-            self.said.append(f"{self.one.name}: not proven ({choice.why}); the size kept stays.")
+            self.said.append(
+                f"{self.one.name} keeps its size, which Sift couldn't confirm ({choice.why})."
+            )
         return padded
 
     async def answers_checked(self, words: Sequence[Ask]) -> None:

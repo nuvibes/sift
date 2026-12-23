@@ -488,7 +488,7 @@ async def test_a_decoder_that_will_not_start_is_reported_as_a_media_failure(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def refuse(*_: object, **__: object) -> bytes:
-        raise SubprocessError("could not run it")
+        raise SubprocessError("couldn't run it")
 
     monkeypatch.setattr(frames_module, "subprocess_capture", refuse)
 

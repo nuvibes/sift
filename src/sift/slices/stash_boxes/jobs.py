@@ -716,7 +716,7 @@ def _note_of(tally: Counter[Outcome], failed: Failed) -> list[Run]:
     for nth, (kind, ids) in enumerate(of_kind.items()):
         words = counted(kind, len(ids))
         said += [" and " if nth else "", Kept(kind, ids[0], words) if len(ids) == 1 else words]
-    return [*said, ", and the log says why."]
+    return [*said, ". Settings > Tasks and Activity > Logs shows why."]
 
 
 async def _put_note(context: JobContext, note: list[Run], failed: Failed) -> None:

@@ -208,7 +208,7 @@ describe('refusals that need the disk to be in a bad mood', () => {
 		const file = path.join(root, 'a-file.txt');
 		await fs.writeFile(file, 'x');
 
-		expect(await refuse(current, file)).toBe('That is a file, not a folder.');
+		expect(await refuse(current, file)).toBe("That's a file, not a folder.");
 	});
 
 	it('says it could not read the folder, rather than naming an errno', async () => {

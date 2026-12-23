@@ -973,7 +973,7 @@ async def test_a_client_that_is_not_on_the_machine_is_an_installation_problem(
         try:
             raise OSError(2, "The system cannot find the file specified")
         except OSError as exc:
-            raise SubprocessError(f"could not run {argv[0]!r}") from exc
+            raise SubprocessError(f"couldn't run {argv[0]!r}") from exc
 
     monkeypatch.setattr(tunnels, "start_long_lived", missing)
 
@@ -1006,7 +1006,7 @@ async def test_a_configuration_that_cannot_be_checked_because_the_client_is_gone
     """
 
     async def refuse(*_args: object, **_kwargs: object) -> object:
-        raise SubprocessError("could not run it")
+        raise SubprocessError("couldn't run it")
 
     monkeypatch.setattr(tunnels, "run_once", refuse)
     monkeypatch.setattr(tunnels, "_client_is_present", lambda: False)

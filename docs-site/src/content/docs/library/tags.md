@@ -13,11 +13,11 @@ A tag is a word you put on a file, a person, a Site, a Collection or a Photo Set
 
 On a file, choose **Add to** > **Tag** in its menu, then pick the tag. On a person's or Site's page, click **Add tag** under the name. On a wall of people, Sites, Collections or Photo Sets, **Add to** > **Tag** tags every card you picked.
 
-A stash-box can add tags too, when you enrich a file or a person from it. [Settings > Stash-boxes > Create new tags](/settings/stash-boxes#stash_boxes.invent.tag) decides whether it may make a tag you don't have yet.
+A stash-box can add tags too, when you enrich a file or a person from it. [Settings > Stash-boxes > Create new tags](/settings/stash-boxes#stash_boxes.invent.tag) decides whether a stash-box may create a tag you don't have yet.
 
 ## The Tags wall
 
-Each card shows the tag's cover, or its first letter on a color, with how many files carry it and how much room they take. **Search tags** finds a tag by its name or any of its aliases. **Add tag** makes a tag with a name and an optional picture.
+Each card shows the tag's cover, or its first letter on a color, with how many files carry it and how much room they take. **Search tags** finds a tag by its name or any of its aliases. **Add tag** creates a tag with a name and an optional picture.
 
 **Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each tag: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**.
 

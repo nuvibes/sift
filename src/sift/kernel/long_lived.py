@@ -125,5 +125,5 @@ async def start_long_lived(
             _release(abandoned)
         raise
     except OSError as exc:
-        raise SubprocessError(f"could not run {argv[0]!r}") from exc
+        raise SubprocessError(f"couldn't run {argv[0]!r}") from exc
     return LongLivedChild(started)

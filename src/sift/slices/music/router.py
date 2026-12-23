@@ -181,12 +181,12 @@ def _left_out(count: int, named: Sequence[Piece]) -> Line:
         )
     if count == 1:
         return said(
-            " Left out ",
+            " Sift didn't look up ",
             files,
             ", which has a song already, was asked before, or has no music to send.",
         )
     return said(
-        " Left out ",
+        " Sift didn't look up ",
         files,
         " that have a song already, were asked before, or have no music to send.",
     )

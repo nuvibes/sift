@@ -138,7 +138,7 @@ cd frontend && npm run test:e2e                                        # the bro
   client for a word before you name a thing.
 - **Sentence case, American spelling and contractions**, at most 25 words a sentence. A name keeps
   its capital wherever it stands (Site, Photo Set, Tasks and Activity).
-- **Name a place in Sift by its breadcrumb**, the path the settings search takes pasted. On
+- **Name a screen or setting by its breadcrumb**, the path the settings search takes pasted. On
   screen a setting is a `SettingLink`, which opens Settings at that row. In the documentation site
   the path links to the row on its page:
   `[Settings > Tasks and Activity > Logs](/settings/tasks#activity.log)`. In this repository's own

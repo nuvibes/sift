@@ -33,7 +33,7 @@ async def test_a_tool_that_hangs_is_killed() -> None:
 
 
 async def test_a_missing_tool_raises_rather_than_returning() -> None:
-    with pytest.raises(SubprocessError, match="could not run"):
+    with pytest.raises(SubprocessError, match="couldn't run"):
         await subproc.run(["/definitely/not/a/real/binary/anywhere"])
 
 

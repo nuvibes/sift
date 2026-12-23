@@ -426,7 +426,7 @@ class Mover:
     async def _carry(self, context: JobContext) -> None:
         """A Move somebody pressed whose files go to another disk, small files several at once."""
         actor = await self._access.load_viewer(
-            context.require_str("actor_id", "this task needs the user that asked for it"),
+            context.require_str("actor_id", "this task needs to know who asked"),
             show_hidden=True,
         )
         folder_id = context.require_str("folder_id", "this task needs the folder to move to")

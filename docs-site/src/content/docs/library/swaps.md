@@ -11,7 +11,7 @@ Both devices need a recent enough Sift. If one is too old, nothing is sent, and 
 
 A swap never uses your own connection. Each side goes through a tunnel, added under [Settings > Sites and Tunnels > Tunnels](/settings/sites#sites.tunnels):
 
-- **The side that starts the swap** needs a tunnel made on a P2P VPN server with port forwarding on. With Proton VPN, choose a P2P VPN server when you create the WireGuard configuration, and turn on **NAT-PMP (Port Forwarding)** before you create it. A configuration made without it can't start a swap, and the row beside it shows that.
+- **The side that starts the swap** needs a tunnel created on a P2P VPN server with port forwarding on. With Proton VPN, choose a P2P VPN server when you create the WireGuard configuration, and turn on **NAT-PMP (Port Forwarding)** before you create the configuration. A configuration created without NAT-PMP can't start a swap, and its row shows that.
 - **The side that joins** needs any working tunnel. A free VPN plan is enough.
 
 Use a different configuration on each device. Two devices on the same one push each other off the VPN server.
@@ -63,7 +63,7 @@ After a swap, the token box on **Join** is empty again, because a token joins on
 
 When it's done, the receipt lists the files you received and any that failed. **Undo this swap** deletes the files it brought, from your library and from your disk, and what it left part-way. Sift first stops its own work on those files, such as creating a thumbnail. If a file is in use, it tries again for a few seconds. When everything the swap brought is gone, so is its folder, and the people, Usernames and Sites only it created.
 
-Undo removes only a file the swap's own record names. A file you put in the swap's folder yourself stays, and so does one that was already in your library before the swap. A file you moved out of the folder stays where you moved it. One you changed since it came stays as you changed it. The receipt shows how many were kept.
+Undo removes only a file the swap's own record names. A file you put in the swap's folder yourself stays, and so does one that was already in your library before the swap. A file you moved out of the folder stays where you moved it. A file you changed after the swap brought it stays as you changed it. The receipt shows how many were kept.
 
 Every swap that has ended is listed under [Settings > Swaps](/settings/swaps#swaps.past), newest first, each with its receipt and its Undo.
 

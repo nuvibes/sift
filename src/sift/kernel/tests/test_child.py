@@ -705,7 +705,7 @@ def test_a_runtime_that_raises_as_it_loads_costs_one_child_and_says_why(
         DeviceQuestion().ask(settings, "Recognition")
 
     assert str(refused.value) == (
-        "Recognition can't run on this device: the model runtime couldn't start "
+        "Recognition can't run on this device, because the model runtime couldn't start "
         "(ImportError: DLL load failed: the specified module). Restart Sift to try again."
     )
 
@@ -725,7 +725,7 @@ def test_a_runtime_that_kills_its_process_costs_one_child_and_leaves_a_record(
         DeviceQuestion().ask(settings, "Smart Search")
 
     said = str(refused.value)
-    assert said.startswith("Smart Search can't run on this device: ")
+    assert said.startswith("Smart Search can't run on this device, ")
     if sys.platform == "win32":
         assert "(it stopped with code 0xC0000005)" in said
     else:

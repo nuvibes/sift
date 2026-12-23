@@ -159,8 +159,8 @@ def _held_back_said(held: Sequence[str]) -> list[Run]:
     files: Run = Kept("asset", held[0], "1 file") if len(held) == 1 else f"{len(held):,} files"
     return [
         files,
-        " couldn't be described with the new models, and may be on a drive that isn't connected, "
-        "so press Switch now in Settings > Smart Search to use the new models anyway.",
+        " couldn't be described with the new models, and may be on a drive that isn't connected. "
+        "Press Switch now in Settings > Smart Search to use the new models anyway.",
     ]
 
 

@@ -1298,7 +1298,7 @@ async def test_a_payload_without_a_download_id_is_a_bug(
     make_context: MakeContext,
 ) -> None:
     context = await make_context({}, capabilities=_caps(content_store, library_store, key=None))
-    with pytest.raises(ValueError, match="download_id"):
+    with pytest.raises(ValueError, match="which download"):
         await download(
             context,
             service=download_service,

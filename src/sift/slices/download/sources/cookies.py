@@ -129,7 +129,7 @@ def header_for(body: str, host: str) -> str:
 def _expected_message() -> str:
     return (
         "Sift couldn't read that as cookies. Paste what's inside an exported cookies file, or "
-        "the name=value; name=value line your browser's developer tools show."
+        "the line of name=value pairs your browser's developer tools show."
     )
 
 

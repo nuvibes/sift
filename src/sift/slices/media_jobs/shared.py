@@ -127,9 +127,8 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
         # reads as zero, or whose only frames are unreadable, leaves no frame to save.
         if not await asyncio.to_thread(staging.exists):
             raise Unusable(
-                "ffmpeg read the file but produced no image from it, because it has no frame that "
-                "can be decoded at that point, which usually means the file is truncated or is not "
-                "the kind of media it claims to be"
+                "ffmpeg read the file but found no frame it could decode at that point. The file "
+                "may be cut short, or may not be the kind of media its name says"
             )
         await asyncio.to_thread(shutil.move, staging, destination)
     except (OSError, FFmpegError) as error:
@@ -160,9 +159,7 @@ async def _size_of(path: Path) -> int:
 
 
 def _asset_id(context: JobContext) -> str:
-    return context.require_str(
-        "asset_id", "this job needs an asset_id in its payload, and there is not one"
-    )
+    return context.require_str("asset_id", "this task needs to know which file to work on")
 
 
 def _at_ms(context: JobContext) -> int:

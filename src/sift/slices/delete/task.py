@@ -202,7 +202,7 @@ def _why_kept(removal: Removal, *, counted: bool) -> list[Run]:
 async def delete_files(context: JobContext, *, deleter: Deleter, access: Repository) -> None:
     """Carry out a delete handed to a task. Stopped by a pause or a cancel, it keeps what it did
     and says so; Sift stopping hands it back with the files not yet reached."""
-    actor_id = context.require_str("actor_id", "this task needs the user that asked for it")
+    actor_id = context.require_str("actor_id", "this task needs to know who asked")
     mode: Mode = "disk" if context.payload.get("mode") == "disk" else "sift"
     asset_ids = _ids(context.payload.get("asset_ids"))
     total = max(_count(context.payload.get("total")), len(asset_ids))

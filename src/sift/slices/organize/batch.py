@@ -690,7 +690,7 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
     Every rename is on the receipt as it is made, so a row cancelled while it waits, or a stretch
     that fails part way, leaves a receipt for every file it renamed.
     """
-    actor_id = context.require_str("actor_id", "this task needs the user who asked")
+    actor_id = context.require_str("actor_id", "this task needs to know who asked")
     template = context.require_str("template", "this task needs the template to fill")
     raw_ids = context.payload.get("asset_ids")
     asset_ids = (
