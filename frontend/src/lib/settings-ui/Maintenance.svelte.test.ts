@@ -320,6 +320,27 @@ describe('a row whose entries were in library folders', () => {
 		expect(wordsOn(dialog)).toContain('1 more is in Hidden and not named here.');
 	});
 
+	it('says to unlock Hidden where no file can be named while Hidden is locked', async () => {
+		ran.extra = [{ ...gone, count: 3, listed: true }];
+		ran.listing = {
+			name: 'gone-files',
+			first: [],
+			read: 0,
+			unlisted: 0,
+			next: null,
+			needsUnlock: true,
+			failed: false
+		};
+		await groups();
+		row()?.querySelector<HTMLButtonElement>('button')?.click();
+		await vi.waitFor(() =>
+			expect(wordsOn(document.querySelector('[role="alertdialog"]')!)).toContain(
+				"Unlock Hidden to see the files' names here, because Sift can't tell what was in Hidden once its folder is gone."
+			)
+		);
+		expect(document.querySelector('[role="alertdialog"] details.each')).toBeNull();
+	});
+
 	it('asks about one file by its name', async () => {
 		ran.extra = [{ ...gone, count: 1, listed: true, places: [] }];
 		ran.listing = {

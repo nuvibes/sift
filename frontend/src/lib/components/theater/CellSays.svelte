@@ -90,7 +90,8 @@
 	.say {
 		animation: appear var(--dur-fast) var(--ease);
 		margin: 0;
-		color: var(--sift-ink-2);
+		/* Over the cell's ground, which can have a bright picture under it. */
+		color: var(--sift-ink);
 		font: var(--text-body);
 		text-align: center;
 	}

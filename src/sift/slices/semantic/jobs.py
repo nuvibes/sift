@@ -7,6 +7,7 @@ import asyncio
 from collections.abc import Sequence
 from contextlib import suppress
 
+from sift.kernel.access.job_lines import Kept, Run, kept, plain
 from sift.kernel.jobs import JobContext, JobQueue, backs_off, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import Actor
@@ -146,12 +147,21 @@ async def _conclude(context: JobContext, *, service: SemanticService, asking: in
     if service.walks < SWITCH_WALKS:
         await context.queue.enqueue(SEMANTIC_SWITCH, {}, dedupe=True)
         return
-    held = await service.held_back()
-    await context.set_note(
-        f"{held:,} {'file' if held == 1 else 'files'} Smart Search finds now couldn't be "
-        "described with the new models. They may be on a drive that isn't connected. "
-        f"Settings > Smart Search shows {'the file' if held == 1 else 'each one'}."
-    )
+    held = await service.held_back_ids()
+    note = _held_back_said(held)
+    which = ("asset", held if len(held) > 1 else ())
+    await context.keep(kept(note=note, which=which, total=len(held)))
+    await context.set_note(plain(note))
+
+
+def _held_back_said(held: Sequence[str]) -> list[Run]:
+    """What the switch-over waits for: the one file by its name, or how many."""
+    files: Run = Kept("asset", held[0], "1 file") if len(held) == 1 else f"{len(held):,} files"
+    return [
+        files,
+        " couldn't be described with the new models, and may be on a drive that isn't connected, "
+        "so press Switch now in Settings > Smart Search to use the new models anyway.",
+    ]
 
 
 async def clear(context: JobContext, *, service: SemanticService) -> None:

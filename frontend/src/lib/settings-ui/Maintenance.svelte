@@ -374,6 +374,9 @@
 		</div>
 	{/if}
 	{#if tidy.listing?.unlisted}<p class="opens">{COPY.tidy.inHidden(tidy.listing.unlisted)}</p>{/if}
+	{#if tidying && tidy.listing?.needsUnlock}
+		<p class="opens">{COPY.tidy.unlockToList(tidying.count ?? 0)}</p>
+	{/if}
 	{#if tidy.listing?.failed}<Problem message={COPY.tidy.cannotList} />{/if}
 {/snippet}
 

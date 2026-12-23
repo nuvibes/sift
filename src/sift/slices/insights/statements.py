@@ -585,10 +585,12 @@ def named_and_filed(faces_named: int, files_filed: int) -> Line | None:
     return said(f"You {and_then(parts)}.")
 
 
-def arrived(period: Period, added: int) -> Line:
-    """ "142 files were imported this month.", or "No files..."."""
+def arrived(period: Period, added: int, one: Named | None = None) -> Line:
+    """ "142 files were imported this month.", the one file by its name, or "No files..."."""
     if added <= 0:
         return said(f"No files were imported {when(period)}.")
+    if added == 1 and one is not None:
+        return said(named(one), f" was imported {when(period)}.")
     were = "was" if added == 1 else "were"
     return said(f"{counted(added, 'file', 'files')} {were} imported {when(period)}.")
 

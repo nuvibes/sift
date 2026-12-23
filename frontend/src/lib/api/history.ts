@@ -110,7 +110,7 @@ export async function undoHistoryEvent(event: HistoryEvent): Promise<string | nu
 }
 
 /** Take one act back through its door. Answers the server's words for any part it could not put
- *  back, which only a Photo Set's change has; null otherwise. */
+ *  back; null where the act went back whole. */
 export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<string | null> {
 	const id = encodeURIComponent(door.id);
 	if (door.kind === 'move') {
@@ -130,6 +130,5 @@ export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<s
 		);
 		return done?.said ?? null;
 	}
-	await undoDecision(door.id);
-	return null;
+	return (await undoDecision(door.id))?.said ?? null;
 }

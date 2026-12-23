@@ -14,6 +14,7 @@ User has reached, so what is tested is how the PAGE reads a split, not how the s
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -397,6 +398,64 @@ async def test_a_month_is_compared_only_with_one_recorded_whole(
         if said(line).startswith("That's")
     ]
     assert that == [f"That's 12 hours more than {st.named_period(before)}."]
+
+
+async def test_the_one_file_imported_is_named_and_linked_to_who_may_see_it(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    temp_db: Database,
+    library: World,
+    people: dict[str, Viewer],
+) -> None:
+    admin, guest = people["admin"], people["guest"]
+    day = a_closed_month()
+    middle = store.day_bounds(day)[0] + 60
+    await temp_db.execute("UPDATE assets SET added_at = ? WHERE id = ?", (middle, library.solo))
+    await temp_db.execute("UPDATE assets SET title = 'orchid walk' WHERE id = ?", (library.solo,))
+    for viewer in (admin, guest):
+        await added_up(temp_db, viewer.id, day, [("files_added", "", 1, 0)])
+    when = st.when(st.period_of("month", day, local_today(), None))
+
+    async def line(viewer: Viewer) -> tuple[str, list[str]]:
+        as_(app, viewer)
+        asked = {"period": "month", "at": day.isoformat()}
+        body = (await client.get("/api/insights", params=asked)).json()
+        pieces = block(body, "arrived")["statements"][0]
+        return said(pieces), [one["id"] for one in pieces if one["id"]]
+
+    assert await line(admin) == (f"orchid walk was imported {when}.", [library.solo])
+    # The page's first sentences say it the same way, once there has been something to view.
+    await added_up(temp_db, admin.id, day, [("sittings", "", 12, 0)])
+    asked = {"period": "month", "at": day.isoformat()}
+    body = (await client.get("/api/insights", params=asked)).json()
+    assert block(body, "arrived")["statements"][0] in body["first_sentences"]
+    # Nothing is shared with the guest, and a file in a locked Hidden goes by its count.
+    assert await line(guest) == (f"1 file was imported {when}.", [])
+    await hide(temp_db, "asset", library.solo, admin.id)
+    for how in Concealment:
+        assert await line(replace(admin, concealment=how)) == (f"1 file was imported {when}.", [])
+    opened = replace(admin, show_hidden=True)
+    assert await line(opened) == (f"orchid walk was imported {when}.", [library.solo])
+
+
+async def test_one_imported_beside_one_in_hidden_is_the_one_named(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    temp_db: Database,
+    library: World,
+    people: dict[str, Viewer],
+) -> None:
+    admin, day = people["admin"], a_closed_month()
+    last = store.day_bounds(st.period_of("month", day, local_today(), None).end)[1] - 1
+    for asset_id, at in ((library.solo, last), (library.twin, last), (library.loose, last + 1)):
+        await temp_db.execute("UPDATE assets SET added_at = ? WHERE id = ?", (at, asset_id))
+    await hide(temp_db, "asset", library.twin, admin.id)
+    await added_up(temp_db, admin.id, day, [("files_added", "", 2, 1)])
+    as_(app, replace(admin, concealment=Concealment.PLACEHOLDER))
+    asked = {"period": "month", "at": day.isoformat()}
+    body = (await client.get("/api/insights", params=asked)).json()
+    linked = [one["id"] for one in block(body, "arrived")["statements"][0] if one["id"]]
+    assert linked == [library.solo]
 
 
 def every_block_of_a_month(library: World, wall: str) -> list[tuple[str, str, int, int]]:

@@ -673,17 +673,21 @@ class SemanticService:
             weights.revision_of(chosen.reading), weights.revision_of(chosen.beside)
         )
 
+    async def held_back_ids(self) -> list[str]:
+        """The files `held_back` counts, by id."""
+        chosen = await self.library_set()
+        if chosen.beside is None:
+            return []
+        return await self._records.held_back_ids(
+            weights.revision_of(chosen.reading), weights.revision_of(chosen.beside)
+        )
+
     async def held_back_files(
         self, viewer: Viewer, *, limit: int, offset: int = 0
     ) -> tuple[int, list[tuple[str, str | None]]]:
         """Of the files `held_back` counts, how many this viewer may see, and a page of them by id
         and name. For once the pass has walked its last: during it they are most of the library."""
-        chosen = await self.library_set()
-        if chosen.beside is None:
-            return 0, []
-        held = await self._records.held_back_ids(
-            weights.revision_of(chosen.reading), weights.revision_of(chosen.beside)
-        )
+        held = await self.held_back_ids()
         seen = await self._repository.visible_of(viewer, held)
         shown = [one for one in held if one in seen]
         page = shown[offset : offset + limit]

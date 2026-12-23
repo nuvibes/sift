@@ -82,6 +82,11 @@ class LeftoverFiles(Wire):
         default=0,
         description="How many on this page are in Hidden while Hidden is locked, so not named.",
     )
+    needs_unlock: bool = Field(
+        default=False,
+        description="Whether no file is named until Hidden is unlocked, because Sift no longer "
+        "knows which of these files were in Hidden.",
+    )
 
 
 class TidyView(Wire):

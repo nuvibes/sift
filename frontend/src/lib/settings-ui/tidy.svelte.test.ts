@@ -66,6 +66,13 @@ describe('the files a row counts', () => {
 		expect(get).toHaveBeenCalledTimes(2);
 	});
 
+	it('keeps that no file is named until Hidden is unlocked', async () => {
+		get.mockResolvedValueOnce({ files: [], next: null, unlisted: 0, needs_unlock: true });
+		const view = new Tidy();
+		await view.list(row());
+		expect(view.listing).toMatchObject({ first: [], needsUnlock: true, failed: false });
+	});
+
 	it('asks for nothing where the files cannot be named, and says when a read failed', async () => {
 		const view = new Tidy();
 		await view.list(row({ listed: false }));

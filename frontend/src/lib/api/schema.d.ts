@@ -18561,6 +18561,12 @@ export interface components {
             /** Files */
             files: components["schemas"]["HistoryLink"][];
             /**
+             * Needs Unlock
+             * @description Whether no file is named until Hidden is unlocked, because Sift no longer knows which of these files were in Hidden.
+             * @default false
+             */
+            needs_unlock: boolean;
+            /**
              * Next
              * @description What to send as `after` for the next page, or null at the end.
              */

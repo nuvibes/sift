@@ -81,7 +81,16 @@ async def test_a_concealed_folder_is_the_folder_s_event_and_not_its_files(
     """One press concealed a tree. An event per file would be a wrong story as well as a flood."""
     assert await access.set_folder_vault(actors.admin, world.leaf, vault=True)
 
-    assert await _one_about(temp_db, actors, "folder", world.leaf, "hidden") is not None
+    # Hidden shut: an act that names a folder in Hidden is left out.
+    assert await _one_about(temp_db, actors, "folder", world.leaf, "hidden") is None
+    opened = Viewer(
+        id=actors.admin.id,
+        role=actors.admin.role,
+        show_hidden=True,
+        concealment=actors.admin.concealment,
+    )
+    found = await events_of_entity(temp_db, opened, "folder", world.leaf)  # type: ignore[arg-type]
+    assert [one.verb for one in found] == ["hidden"]
     assert await _verbs_on_asset(temp_db, actors, world.solo) == []
 
 

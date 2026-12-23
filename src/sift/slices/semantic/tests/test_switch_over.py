@@ -525,6 +525,9 @@ class Context:
     async def set_note(self, value: str) -> None:
         self.note = value
 
+    async def keep(self, added: Any) -> None:
+        self.payload = {**self.payload, **added}
+
 
 async def test_the_pass_hands_out_each_file_and_switches_once_every_one_is_described(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
@@ -635,11 +638,62 @@ async def test_past_the_last_walk_the_pass_leaves_it_to_switch_now(
     await jobs.switch_check(checked, service=service)  # type: ignore[arg-type]
 
     assert queue.queued == []
-    assert checked.note == (
-        "1 file Smart Search finds now couldn't be described with the new models."
-        " They may be on a drive that isn't connected. Settings > Smart Search shows the file."
-    )
+    assert checked.note == "1 file" + HELD_BACK_WORDS
     assert (await service.library_set()).beside == weights.STANDARD
+
+
+HELD_BACK_WORDS = (
+    " couldn't be described with the new models, and may be on a drive that isn't connected, so"
+    " press Switch now in Settings > Smart Search to use the new models anyway."
+)
+
+
+@pytest.mark.parametrize("count", [1, 3])
+async def test_what_the_switch_waits_for_is_named_or_listed_to_who_may_see_it(
+    wired: Wired,
+    temp_db: Database,
+    content_store: ContentStore,
+    settings: Settings,
+    tmp_path: Path,
+    count: int,
+) -> None:
+    from sift.kernel.access import Role
+    from sift.kernel.access.job_lines import lines_for
+    from sift.kernel.access.sentences_pieces import text_of
+    from sift.slices.semantic import jobs
+    from sift.testing.fixtures import create_user, hide
+
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, count)
+    for asset_id in ids:
+        await service.describe_asset(asset_id)
+    await service.begin_switch()
+    service.walks = jobs.SWITCH_WALKS
+    checked = Context(Queue())
+    await jobs.switch_check(checked, service=service)  # type: ignore[arg-type]
+    admin, guest = await create_user(temp_db, Role.ADMIN), await create_user(temp_db, Role.GUEST)
+    access = Repository(temp_db, content_store)
+
+    async def read(viewer: Any) -> Any:
+        return (await lines_for(temp_db, access, viewer, {"row": checked.payload}))["row"]
+
+    said = await read(admin)
+    counted = f"{count} file{'' if count == 1 else 's'}" + HELD_BACK_WORDS
+    assert checked.note == counted
+    if count == 1:
+        assert text_of(said.note) == "still.jpg" + HELD_BACK_WORDS
+        assert [one.id for one in said.note if one.id] == ids
+        assert said.which == ()
+    else:
+        assert sorted(one.id for one in said.which[0].things) == sorted(ids)
+    await hide(temp_db, "asset", ids[0], admin.id)
+    said = await read(admin)
+    assert "still.jpg" not in str(said)
+    if count == 1:
+        assert text_of(said.note) == counted
+    said = await read(guest)
+    assert said.which == ()
+    assert "still" not in str(said)
 
 
 async def test_the_space_a_second_set_takes_is_what_the_pane_says(temp_db: Database) -> None:
@@ -745,7 +799,7 @@ async def test_a_file_the_new_set_cannot_open_now_never_lets_the_switch_happen_b
 
     assert (await service.library_set()).reading == "compact"
     assert await service.held_back() == 1
-    assert checked.note is not None and checked.note.startswith("1 file Smart Search finds now")
+    assert checked.note is not None and checked.note.startswith("1 file couldn't be described")
     from sift.kernel.access import Role, Viewer
 
     state = await service.switch_state(Viewer(id="admin", role=Role.ADMIN, show_hidden=True))

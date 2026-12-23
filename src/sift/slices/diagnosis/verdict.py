@@ -92,9 +92,13 @@ def storage_stopped(facts: Facts) -> Finding | None:
 _MEMORY_CEILINGS_GB = (8, 32)
 
 
+def _memory(gigabytes: float) -> str:
+    return f"{gigabytes:g} GB of memory"
+
+
 def _memory_said(gigabytes: float) -> str:
     floor = gigabytes in _MEMORY_CEILINGS_GB or gigabytes > max(_MEMORY_CEILINGS_GB)
-    return f"{'at least' if floor else 'about'} {gigabytes:g} GB of memory"
+    return f"{'at least' if floor else 'about'} {_memory(gigabytes)}"
 
 
 def _device_said(device: dict[str, Any]) -> str | None:
@@ -103,7 +107,7 @@ def _device_said(device: dict[str, Any]) -> str | None:
     if device.get("runs_sift"):
         lead = "This device is the computer running Sift, with"
         parts = [counted(threads, "CPU thread", "CPU threads") if threads else None]
-        parts.append(f"{memory:g} GB of memory" if memory else None)
+        parts.append(_memory(memory) if memory else None)
     else:
         lead = "This device's browser reports"
         parts = [f"at least {counted(threads, 'CPU thread', 'CPU threads')}" if threads else None]

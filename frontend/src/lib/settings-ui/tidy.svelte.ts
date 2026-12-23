@@ -22,6 +22,8 @@ interface Listing {
 	read: number;
 	unlisted: number;
 	next: string | null;
+	/** Whether the server names none of them until Hidden is unlocked. */
+	needsUnlock: boolean;
 	failed: boolean;
 }
 
@@ -100,7 +102,15 @@ export class Tidy {
 		this.listing = null;
 		if (!one.listed || !one.count) return;
 		const { name } = one;
-		this.listing = { name, first: [], unlisted: 0, next: '', read: 0, failed: false };
+		this.listing = {
+			name,
+			first: [],
+			unlisted: 0,
+			next: '',
+			read: 0,
+			needsUnlock: false,
+			failed: false
+		};
 		const first = await this.#page();
 		if (this.listing?.name === name) this.listing.first = first;
 	}
@@ -117,6 +127,7 @@ export class Tidy {
 			});
 			at.next = page.next ?? null;
 			at.unlisted += page.unlisted ?? 0;
+			at.needsUnlock = page.needs_unlock ?? false;
 			at.read += page.files.length;
 			return page.files;
 		} catch {

@@ -134,7 +134,7 @@ async def _first_sentences(
         if block is not None and block.floor_reached and block.statements:
             first.append(block.statements[0])
     if book.total("files_added") > 0:
-        first.append(pieces_of(st.arrived(page.period, book.total("files_added"))))
+        first.append(by_id["arrived"].statements[0])
     return first[:3]
 
 

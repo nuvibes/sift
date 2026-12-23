@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from sift.kernel.access import (
@@ -828,6 +828,26 @@ def _organizing(page: Page, board: Workbench) -> InsightsBlock:
     )
 
 
+async def _the_one_imported(access: Repository, database: Database, page: Page) -> st.Named | None:
+    """The one file the period's count is of, or None where it has gone since. A file in a locked
+    Hidden is not in that count, so it is not looked for either."""
+    if page.book.total("files_added") != 1:
+        return None
+    viewer = page.viewer
+    if not viewer.show_hidden:
+        viewer = replace(viewer, concealment=Concealment.FULLY_GONE)
+    start, end = store.day_bounds(page.period.start)[0], store.day_bounds(page.period.end)[1]
+    between = AllOf((Where("added_from", (start,)), Where("added_to", (end - 1,))))
+    found = await access.visible_assets(
+        viewer, limit=2, asset_filter=AssetFilter(where=between), count_total=False
+    )
+    if len(found.items) != 1:
+        return None
+    asset_id = found.items[0].asset.id
+    names = await known(access, database, viewer, "asset", [asset_id])
+    return st.Named("asset", asset_id, names[asset_id].name) if asset_id in names else None
+
+
 async def _arrived(access: Repository, database: Database, page: Page) -> InsightsBlock:
     book = page.book
     sites = await top(access, database, page.viewer, "site", book.keyed("files_added:site"))
@@ -835,7 +855,11 @@ async def _arrived(access: Repository, database: Database, page: Page) -> Insigh
     return _block(
         "arrived",
         [
-            st.arrived(page.period, book.total("files_added")),
+            st.arrived(
+                page.period,
+                book.total("files_added"),
+                await _the_one_imported(access, database, page),
+            ),
             st.deleted(book.total("files_removed")),
         ],
         figures=[

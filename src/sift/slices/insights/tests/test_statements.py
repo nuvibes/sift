@@ -702,3 +702,6 @@ def test_a_figure_takes_its_definition_from_its_label_unless_named() -> None:
 
 def test_one_imported_file_was_imported() -> None:
     assert say.text_of(st.arrived(THIS_MONTH, 1)) == "1 file was imported this month."
+    named = st.arrived(THIS_MONTH, 1, st.Named("asset", "a1", "clip.mp4"))
+    assert say.text_of(named) == "clip.mp4 was imported this month."
+    assert [one.id for one in named if one.id] == ["a1"]

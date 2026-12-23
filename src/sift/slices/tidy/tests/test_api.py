@@ -30,7 +30,7 @@ from sift.kernel.tidy import SURVEY_FRESH_FOR
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.tidy.jobs import TIDY_SURVEY
-from sift.testing.auth import establish_session
+from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.jobs import pressed_by
 from sift.testing.library import hide_for, seed_asset, seed_root
@@ -122,6 +122,7 @@ def cache_dir(client: TestClient) -> Path:
 
 
 GONE = "/api/tidy/gone-files/files"
+STRANDED = "/api/tidy/stranded-assets/files"
 A_ROOT, A_FOLDER = "01HX0000000000000000000001", "01HX0000000000000000000002"
 
 
@@ -149,7 +150,7 @@ def test_the_files_gone_from_disk_are_read_by_name_a_page_at_a_time(client: Test
     sign_in(client, "admin")
     ids = _seed_gone(client, 3)
     rows = {one["name"]: one["listed"] for one in client.get("/api/tidy").json()["leftovers"]}
-    assert [name for name, listed in rows.items() if listed] == ["gone-files"]
+    assert [name for name, listed in rows.items() if listed] == ["stranded-assets", "gone-files"]
     (gone,) = [
         one for one in client.get("/api/tidy").json()["leftovers"] if one["name"] == "gone-files"
     ]
@@ -183,13 +184,49 @@ def test_a_gone_file_in_hidden_is_counted_out_of_the_list_and_never_named(
 def test_only_a_row_whose_files_can_be_named_is_listed_and_only_to_an_admin(
     client: TestClient,
 ) -> None:
-    """A file missing from every folder is not: with no folder left, whether it was in Hidden is
-    no longer known."""
     sign_in(client, "admin")
-    for name in ("stranded-assets", "settled-failures", "no-such-tidying"):
+    for name in ("settled-failures", "no-such-tidying"):
         assert client.get(f"/api/tidy/{name}/files").status_code == 404
     sign_in(client, "guest")
     assert client.get(GONE).status_code == 403
+    assert client.get(STRANDED).status_code == 403
+
+
+def test_files_missing_from_every_folder_are_named_only_while_hidden_is_unlocked(
+    client: TestClient,
+) -> None:
+    """A file hidden by its folder reads as shown once the folder is gone, so none is named to a
+    reader whose Hidden is locked."""
+    user_id = sign_in(client, "admin")
+    ids = _seed_gone(client, 3)
+    hide_for(db_path(client), "folder", A_FOLDER, user_id)
+    write(
+        db_path(client),
+        [
+            ("UPDATE assets SET original_filename = 'f' || substr(id, 24, 1) || '.mp4'", ()),
+            ("DELETE FROM asset_locations", ()),
+            ("UPDATE assets SET stranded_at = NULL", ()),
+        ],
+    )
+    assert counted(client.get("/api/tidy").json(), "stranded-assets") == 3
+
+    locked = client.get(STRANDED).json()
+
+    assert (locked["files"], locked["needs_unlock"], locked["next"]) == ([], True, None)
+    assert not any(one in str(locked) for one in ids)
+
+    give_pin(db_path(client), user_id)
+    assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
+    first = client.get(STRANDED, params={"limit": 2}).json()
+    rest = client.get(STRANDED, params={"limit": 2, "after": first["next"]}).json()
+
+    assert first["needs_unlock"] is False
+    # No folder, so no page: each is named, never linked.
+    assert all(one["gone"] for one in first["files"] + rest["files"])
+    assert [(one["id"], one["name"]) for one in first["files"] + rest["files"]] == [
+        (asset_id, f"f{nth}.mp4") for nth, asset_id in enumerate(ids)
+    ]
+    assert rest["next"] is None
 
 
 # --- the refusals -----------------------------------------------------------------------------

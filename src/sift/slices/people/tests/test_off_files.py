@@ -18,9 +18,9 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.kernel.vocabulary import OFF_FILES_QUEUE
-from sift.kernel.workbench import DOER, Named, Recorded
+from sift.kernel.workbench import DOER, Named, Recorded, Reversal
 from sift.slices.people import service_files
-from sift.slices.people.off_files import OffFiles
+from sift.slices.people.off_files import GONE_SAID, OffFiles
 from sift.slices.people.service import PeopleService
 from sift.slices.people.tests.conftest import (
     Library,
@@ -443,6 +443,24 @@ async def test_a_run_cut_between_pages_leaves_what_it_took_on_its_receipt(
     assert {str(row["asset_id"]) for row in on} == set(files[2:])
 
 
+async def test_an_undo_after_the_person_was_deleted_says_why_nothing_goes_back(
+    temp_db: Database, access: Repository
+) -> None:
+    off, ledger, admin, ada = await _built(temp_db, access, _Told())
+    [file] = await some_files(temp_db, 1)
+    await PeopleService(temp_db, access).assign([file], [ada], actor=Actor.user(admin.id))
+    done = await off.take_off(admin, ada, ADA, [file])
+    receipt = await ledger.decision(done.decision_id)
+    assert receipt is not None
+    async with temp_db.write() as connection:
+        await connection.execute("DELETE FROM people WHERE id = ?", (ada,))
+
+    answered = await off.reverse(admin, receipt.id, receipt.payload)
+
+    assert answered == Reversal(put_back=0, of=1, said=GONE_SAID)
+    assert await temp_db.fetch_all("SELECT 1 FROM asset_people") == []
+
+
 async def test_a_file_in_hidden_is_counted_and_never_named(
     temp_db: Database, access: Repository, world: World
 ) -> None:
@@ -501,7 +519,8 @@ async def test_undo_with_nobody_to_put_back_moves_nothing(
     told = _Told()
     off, _ledger, admin, ada = await _built(temp_db, access, told)
 
-    assert await off.reverse(admin, new_id(), json.dumps({"person_id": new_id()})) is False
+    gone = await off.reverse(admin, new_id(), json.dumps({"person_id": new_id()}))
+    assert gone == Reversal(put_back=0, of=1, said=GONE_SAID)
     assert await off.reverse(admin, new_id(), json.dumps({"person_id": ada})) is False
     assert told.files == []
 

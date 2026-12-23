@@ -107,6 +107,8 @@ export const COPY = {
 		files: 'Files in this count',
 		inHidden: (n: number) =>
 			`${n === 1 ? '1 more is' : `${counted(n)} more are`} in Hidden and not named here.`,
+		unlockToList: (n: number) =>
+			`Unlock Hidden to see ${n === 1 ? "the file's name" : "the files' names"} here, because Sift can't tell what was in Hidden once its folder is gone.`,
 		cannotList: "Couldn't list the files. Close this and press Delete to try again.",
 		/** "69,768 in Pictures, 2 in Videos": the library folders these were in, most first, each the
 		    way to its files, and past the largest few the rest behind their count. */

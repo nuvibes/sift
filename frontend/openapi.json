@@ -14638,6 +14638,12 @@
             "title": "Files",
             "type": "array"
           },
+          "needs_unlock": {
+            "default": false,
+            "description": "Whether no file is named until Hidden is unlocked, because Sift no longer knows which of these files were in Hidden.",
+            "title": "Needs Unlock",
+            "type": "boolean"
+          },
           "next": {
             "anyOf": [
               {
@@ -14660,7 +14666,8 @@
         "required": [
           "files",
           "next",
-          "unlisted"
+          "unlisted",
+          "needs_unlock"
         ],
         "title": "LeftoverFiles",
         "type": "object"

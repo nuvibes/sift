@@ -121,6 +121,8 @@ async def leftover_files(
     chosen = _named(resources, name)
     if not isinstance(chosen, Listed):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's nothing by that name to list.")
+    if not chosen.hidden_known and not admin.show_hidden:
+        return LeftoverFiles(files=[], needs_unlock=True)
     shown: list[str] = []
     looked = 0
     going = True
@@ -134,7 +136,12 @@ async def leftover_files(
     names = await names_of(resources, shown)
     return LeftoverFiles(
         files=[
-            HistoryLink(kind="asset", id=one, name=names.get(one) or A_THING["asset"])
+            HistoryLink(
+                kind="asset",
+                id=one,
+                name=names.get(one) or A_THING["asset"],
+                gone=not chosen.opens,
+            )
             for one in shown
         ],
         next=after if going else None,

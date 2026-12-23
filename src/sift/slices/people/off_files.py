@@ -44,6 +44,7 @@ from sift.kernel.workbench import (
     Preview,
     Recorded,
     Recorder,
+    Reversal,
     Worded,
     payload_held,
 )
@@ -59,6 +60,9 @@ _TAKE_OFF = (
     " AND asset_id IN (SELECT value FROM json_each(?))"
     " RETURNING asset_id, source, decided_at, box_id"
 )
+_KNOWN = "SELECT 1 FROM people WHERE id = ?"
+#: An Undo pressed after the person was deleted: nothing went wrong, and nothing can go back.
+GONE_SAID = "The person was deleted after this change, so Sift has nobody to put back."
 _REFUSED = (
     "SELECT asset_id, refused_at FROM asset_person_refusals WHERE person_id = ?"
     " AND asset_id IN (SELECT value FROM json_each(?))"
@@ -247,12 +251,15 @@ class OffFiles:
             if one in seen and (viewer.show_hidden or not seen[one])
         )
 
-    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
+    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool | Reversal:
         """Put her back on the files and on the faces, every row as it stood. A file or a face
         answered since keeps that answer. True if anything moved."""
         recorded = payload_held(payload)
         person_id = str(recorded.get("person_id") or "")
         if await self._access.visible_person(viewer, person_id) is None:
+            # A person this reader may not see is not told apart from one who is there.
+            if await self._db.fetch_one(_KNOWN, (person_id,)) is None:
+                return Reversal(put_back=0, of=1, said=GONE_SAID)
             return False
         async with self._db.read() as connection:
             kept = await kept_for_undo_on(connection, receipt_id)

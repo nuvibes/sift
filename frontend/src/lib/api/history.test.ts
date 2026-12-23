@@ -132,6 +132,13 @@ describe('taking an event back', () => {
 		expect(await undoAt({ kind: 'photo_set_change', id: 'p1' })).toBe(said);
 	});
 
+	it("and a decision's words for why nothing went back", async () => {
+		const said = 'The person was deleted after this change, so Sift has nobody to put back.';
+		mocked.post.mockResolvedValueOnce({ undone: false, put_back: 0, of: 1, said, pieces: [] });
+
+		expect(await undoAt({ kind: 'decision', id: 'd1' })).toBe(said);
+	});
+
 	it('does nothing at all for an event with no door', async () => {
 		// Most events have none. Refusing would make every caller ask the same question twice.
 		await undoHistoryEvent(event());

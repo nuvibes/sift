@@ -842,6 +842,6 @@
 		place-items: center;
 		padding: var(--space-5);
 		/* A file's last picture can still be under the sentence. */
-		background: var(--sift-scrim);
+		background: var(--sift-scrim-strong);
 	}
 </style>

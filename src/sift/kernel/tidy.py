@@ -114,8 +114,18 @@ class Tidying(Protocol):
 
 @runtime_checkable
 class Listed(Protocol):
-    """A tidying whose files can be read before they go. Not `StrandedAssets`: with no folder left,
-    whether one of its files is in Hidden is no longer known."""
+    """A tidying whose files can be read before they go."""
+
+    @property
+    def hidden_known(self) -> bool:
+        """Whether Sift still knows which of its files are in Hidden. Where it does not, no file
+        is named while Hidden is locked."""
+        ...
+
+    @property
+    def opens(self) -> bool:
+        """Whether each of its files still has a page to open. A file in no folder has none."""
+        ...
 
     async def files(self, after: str, limit: int) -> list[str]:
         """The next of its files by id, after this one."""
@@ -357,6 +367,9 @@ class StrandedAssets:
         "counted, because adding that folder back restores everything about them."
     )
     lost = "The files' tags, ratings, People and favorites are deleted too."
+    #: A file hidden by its folder stops being so once the folder is gone.
+    hidden_known = False
+    opens = False
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database
@@ -377,6 +390,10 @@ class StrandedAssets:
             nouns=self.nouns,
             count=len(await self._content.stranded_asset_ids(self._stranded_before())),
         )
+
+    async def files(self, after: str, limit: int) -> list[str]:
+        stranded = await self._content.stranded_asset_ids(self._stranded_before())
+        return sorted(one for one in stranded if one > after)[:limit]
 
     async def run(self) -> int:
         # Imported here, as the access repository holds a content store and would close a cycle.
@@ -413,6 +430,8 @@ class GoneFiles:
         "that comes back after its entry is deleted is imported as new."
     )
     lost = "The files' tags, ratings, People and favorites are deleted too."
+    hidden_known = True
+    opens = True
 
     def __init__(self, resources: Resources) -> None:
         self._content = ContentStore(resources.database, resources.settings)
