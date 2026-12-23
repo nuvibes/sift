@@ -232,6 +232,23 @@
     "vis_recompute_moved_username",
     "vis_recompute_moved_site",
     "vis_recompute_moved_folder",
-    "vis_recompute_moved_person"
+    "vis_recompute_moved_person",
+    "vis_assets_added",
+    "vis_photo_sets_delete_before",
+    "vis_photo_sets_name",
+    "vis_recompute_fold_answers_1",
+    "vis_recompute_fold_answers_2",
+    "vis_recompute_fold_answers_3",
+    "vis_recompute_fold_answers_4",
+    "vis_recompute_fold_answers_5",
+    "vis_recompute_fold_answers_6",
+    "vis_recompute_fold_answers_7",
+    "vis_recompute_fold_answers_8",
+    "vis_recompute_fold_before_links",
+    "vis_recompute_fold_before_things",
+    "vis_recompute_fold_read_links",
+    "vis_recompute_touch_links",
+    "vis_recompute_user_links",
+    "vis_recompute_was_links"
   ]
 }

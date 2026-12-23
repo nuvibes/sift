@@ -30,6 +30,9 @@ WRITES = frozenset({"write", "telling", "writing", "_writing"})
 
 #: Each loop allowed inside one write, keyed `path::function::iterable`, with what bounds it.
 BOUNDED: dict[str, str] = {
+    "slices/insights/rollup.py::split_stale_days::settled.items()": (
+        "the days one pass settles, cut off at SETTLED_ROWS stored rows"
+    ),
     "slices/photo_sets/service.py::_made_once::filter(None, orphans)": (
         "the one or two sets a ZIP file's name may be tied back to"
     ),

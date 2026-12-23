@@ -17,7 +17,7 @@
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 39,
+    "visibility": 40,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -3187,7 +3187,9 @@
         "permitted_bytes": "integer not null default 0",
         "concealed_bytes": "integer not null default 0",
         "permitted_ms": "integer not null default 0",
-        "concealed_ms": "integer not null default 0"
+        "concealed_ms": "integer not null default 0",
+        "newest": "text",
+        "newest_shown": "text"
       },
       "constraints": [
         "primary key ( user_id , kind , object_id )"
@@ -3698,6 +3700,33 @@
         "primary key ( user_id , identity )"
       ],
       "options": "without rowid"
+    },
+    "visibility_by_link": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null",
+        "done": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "visibility_by_link_place": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null",
+        "done": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "visibility_by_set_name": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null",
+        "done": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
     }
   },
   "virtual": {
@@ -4008,7 +4037,9 @@
     "ux_usernames_number": "create unique index ux_usernames_number on usernames ( site_id , number ) where number is not null",
     "ix_stash_waiting_page": "create index ix_stash_waiting_page on stash_waiting ( run , kind , label_key , id )",
     "ix_photo_set_kept_out_folder": "create index ix_photo_set_kept_out_folder on photo_set_kept_out ( folder_id )",
-    "ix_swap_sent_newest": "create index ix_swap_sent_newest on swap_sent ( user_id , sent_at )"
+    "ix_swap_sent_newest": "create index ix_swap_sent_newest on swap_sent ( user_id , sent_at )",
+    "ix_viewer_entity_counts_newest": "create index ix_viewer_entity_counts_newest on viewer_entity_counts ( newest ) where newest is not null",
+    "ix_viewer_entity_counts_newest_shown": "create index ix_viewer_entity_counts_newest_shown on viewer_entity_counts ( newest_shown ) where newest_shown is not null"
   },
   "triggers": {
     "asset_titles_added": "assets",
@@ -4367,8 +4398,6 @@
     "vis_recompute_decide": "visibility_step_decide",
     "vis_recompute_fold": "visibility_step_fold",
     "vis_recompute_fold_answers": "visibility_step_fold_answers",
-    "vis_recompute_fold_answers_things": "visibility_step_fold_answers_things",
-    "vis_recompute_fold_before": "visibility_step_fold_before",
     "vis_recompute_fold_page": "visibility_step_fold_page",
     "vis_recompute_fold_read": "visibility_step_fold_read",
     "vis_recompute_fold_read_things": "visibility_step_fold_read_things",
@@ -4472,15 +4501,30 @@
     "viewer_words_step_unshown_6": "viewer_words_step_unshown",
     "viewer_words_step_unshown_7": "viewer_words_step_unshown",
     "viewer_words_step_unshown_8": "viewer_words_step_unshown",
-    "viewer_words_step_unshown_9": "viewer_words_step_unshown"
+    "viewer_words_step_unshown_9": "viewer_words_step_unshown",
+    "vis_assets_added": "assets",
+    "vis_photo_sets_delete_before": "photo_sets",
+    "vis_photo_sets_name": "photo_sets",
+    "vis_recompute_fold_answers_1": "visibility_step_fold_answers_1",
+    "vis_recompute_fold_answers_2": "visibility_step_fold_answers_2",
+    "vis_recompute_fold_answers_3": "visibility_step_fold_answers_3",
+    "vis_recompute_fold_answers_4": "visibility_step_fold_answers_4",
+    "vis_recompute_fold_answers_5": "visibility_step_fold_answers_5",
+    "vis_recompute_fold_answers_6": "visibility_step_fold_answers_6",
+    "vis_recompute_fold_answers_7": "visibility_step_fold_answers_7",
+    "vis_recompute_fold_answers_8": "visibility_step_fold_answers_8",
+    "vis_recompute_fold_before_links": "visibility_step_fold_before_links",
+    "vis_recompute_fold_before_things": "visibility_step_fold_before_things",
+    "vis_recompute_fold_read_links": "visibility_step_fold_read_links",
+    "vis_recompute_touch_links": "visibility_step_touch_links",
+    "vis_recompute_user_links": "visibility_step_user_links",
+    "vis_recompute_was_links": "visibility_step_was_links"
   },
   "views": {
     "visibility_step_answers": "create view visibility_step_answers ( user_id ) as select null where 0",
     "visibility_step_decide": "create view visibility_step_decide ( user_id ) as select null where 0",
     "visibility_step_fold": "create view visibility_step_fold ( user_id ) as select null where 0",
     "visibility_step_fold_answers": "create view visibility_step_fold_answers ( user_id ) as select null where 0",
-    "visibility_step_fold_answers_things": "create view visibility_step_fold_answers_things ( user_id ) as select null where 0",
-    "visibility_step_fold_before": "create view visibility_step_fold_before ( user_id ) as select null where 0",
     "visibility_step_fold_page": "create view visibility_step_fold_page ( user_id ) as select null where 0",
     "visibility_step_fold_read": "create view visibility_step_fold_read ( user_id ) as select null where 0",
     "visibility_step_fold_read_things": "create view visibility_step_fold_read_things ( user_id ) as select null where 0",
@@ -4507,7 +4551,21 @@
     "visibility_step_was_things": "create view visibility_step_was_things ( user_id ) as select null where 0",
     "visibility_step_moved_person": "create view visibility_step_moved_person ( id , was , now , kept ) as select null , null , null , null where 0",
     "viewer_words_step_shown": "create view viewer_words_step_shown ( slot , asset_id ) as select null , null where 0",
-    "viewer_words_step_unshown": "create view viewer_words_step_unshown ( slot , asset_id ) as select null , null where 0"
+    "viewer_words_step_unshown": "create view viewer_words_step_unshown ( slot , asset_id ) as select null , null where 0",
+    "visibility_step_fold_answers_1": "create view visibility_step_fold_answers_1 ( user_id ) as select null where 0",
+    "visibility_step_fold_answers_2": "create view visibility_step_fold_answers_2 ( user_id ) as select null where 0",
+    "visibility_step_fold_answers_3": "create view visibility_step_fold_answers_3 ( user_id ) as select null where 0",
+    "visibility_step_fold_answers_4": "create view visibility_step_fold_answers_4 ( user_id ) as select null where 0",
+    "visibility_step_fold_answers_5": "create view visibility_step_fold_answers_5 ( user_id ) as select null where 0",
+    "visibility_step_fold_answers_6": "create view visibility_step_fold_answers_6 ( user_id ) as select null where 0",
+    "visibility_step_fold_answers_7": "create view visibility_step_fold_answers_7 ( user_id ) as select null where 0",
+    "visibility_step_fold_answers_8": "create view visibility_step_fold_answers_8 ( user_id ) as select null where 0",
+    "visibility_step_fold_before_links": "create view visibility_step_fold_before_links ( user_id ) as select null where 0",
+    "visibility_step_fold_before_things": "create view visibility_step_fold_before_things ( user_id ) as select null where 0",
+    "visibility_step_fold_read_links": "create view visibility_step_fold_read_links ( user_id ) as select null where 0",
+    "visibility_step_touch_links": "create view visibility_step_touch_links ( user_id ) as select null where 0",
+    "visibility_step_user_links": "create view visibility_step_user_links ( user_id ) as select null where 0",
+    "visibility_step_was_links": "create view visibility_step_was_links ( user_id ) as select null where 0"
   },
   "rows": {
     "backlog_clock": [
@@ -4617,13 +4675,34 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "fcf03a45e27f961a09b5310e702bf5bea7dfe9ad3e28b0b485065256d7243fea"
+        "digest": "729a31765b4b4e7d9355bb95cf9969b89a6f3571939adfb22b57130079d8eb13"
       }
     ],
     "stash_waiting_run": [
       {
         "one": 1,
         "current": 0
+      }
+    ],
+    "visibility_by_link": [
+      {
+        "id": 1,
+        "upto": "",
+        "done": 1
+      }
+    ],
+    "visibility_by_link_place": [
+      {
+        "id": 1,
+        "upto": "",
+        "done": 1
+      }
+    ],
+    "visibility_by_set_name": [
+      {
+        "id": 1,
+        "upto": "",
+        "done": 1
       }
     ]
   }
