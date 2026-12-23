@@ -153,7 +153,7 @@ def test_a_song_credits_its_artists_in_order_and_keeps_its_name(
     assert _ids(client, sort="artist") == [blue, green]
     # The History line says what changed.
     lines = [line["what"] for line in client.get(f"/api/songs/{blue}/history").json()]
-    assert lines[-1] == "You edited the artists", lines
+    assert lines[-1] == "You edited the artists of Blue - Marla Quist, Odo Venn", lines
 
 
 def test_an_artist_renamed_reaches_every_song_and_an_uncredited_artist_goes(

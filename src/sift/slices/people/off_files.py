@@ -353,13 +353,13 @@ def _files(count: int) -> str:
 
 def _undo_said[Name](name: Name, files: int, faces: int) -> tuple[Name | str, ...]:
     """What went with the file, and what Undo puts back."""
-    file, it = ("the file", "it") if files == 1 else ("the files", "them")
+    file = "the file" if files == 1 else "the files"
     face = "the face" if faces == 1 else "the faces"
     kept = ". No file is touched and nothing is deleted."
     if not faces:
         return ("Undo puts ", name, f" on {file} again{kept}")
     return (
-        f"The name was also cleared from {counted_faces(faces)} in {it}. Undo puts ",
+        f"The name was also cleared from {counted_faces(faces)} in {file}. Undo puts ",
         name,
         f" on {file} and on {face} again{kept}",
     )

@@ -8,7 +8,13 @@ import logging
 
 from structlog.testing import capture_logs
 
-from sift.kernel.log import configure_logging, get_logger, root_handlers, root_level
+from sift.kernel.log import (
+    configure_logging,
+    get_logger,
+    redacts_personal,
+    root_handlers,
+    root_level,
+)
 from sift.testing.logs import log_handed_back
 
 
@@ -32,6 +38,14 @@ def test_a_log_configured_inside_the_keeping_is_gone_after_it() -> None:
         assert root_handlers() != handlers
     assert root_level() == level
     assert root_handlers() == handlers
+
+
+def test_a_log_told_to_show_names_scrubs_them_again_after_the_keeping() -> None:
+    assert redacts_personal()
+    with log_handed_back():
+        configure_logging("INFO", redact_personal=False)
+        assert not redacts_personal()
+    assert redacts_personal()
 
 
 def test_one_test_configures_the_log() -> None:

@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 import structlog
 
+from sift.kernel import log as log_module
 from sift.kernel.log import get_logger, root_handed_back
 
 _configure = structlog.configure
@@ -37,9 +38,14 @@ def log_handed_back() -> Iterator[None]:
     """The root logger's level and handlers, on the way out, as they were on the way in.
 
     A handler left behind writes to a capture that has closed, and every later line then prints a
-    traceback: megabytes a test."""
-    with root_handed_back():
-        yield
+    traceback: megabytes a test. Whether names are scrubbed is handed back too: a test that
+    configured the log to show them would leave every later test's lines unscrubbed."""
+    scrubbed = log_module._redact_personal
+    try:
+        with root_handed_back():
+            yield
+    finally:
+        log_module._redact_personal = scrubbed
 
 
 def uncached_log(monkeypatch: pytest.MonkeyPatch, module: ModuleType) -> None:

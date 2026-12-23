@@ -531,8 +531,8 @@ def _recorded(subjects: tuple[object, ...], faces: int = 0) -> Recorded:
     ("files", "faces", "where", "more"),
     [
         (1, 0, None, ("Undo puts ", " on the file again. ")),
-        (1, 1, None, ("The name was also cleared from 1 face in it. Undo puts ", " on the file and on the face again. ")),
-        (3, 2, "3 files", ("The name was also cleared from 2 faces in them. Undo puts ", " on the files and on the faces again. ")),
+        (1, 1, None, ("The name was also cleared from 1 face in the file. Undo puts ", " on the file and on the face again. ")),
+        (3, 2, "3 files", ("The name was also cleared from 2 faces in the files. Undo puts ", " on the files and on the faces again. ")),
     ],
 )  # fmt: skip
 async def test_the_line_and_what_undo_does_agree_with_the_count(

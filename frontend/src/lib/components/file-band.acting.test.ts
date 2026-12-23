@@ -221,7 +221,7 @@ describe('taking a person off the file', () => {
 	it('says how many faces lost the name', async () => {
 		await pressed({ faces: 2 });
 		expect(words()).toBe(
-			'pier.mp4 was removed from Ada Byron. The name was also cleared from 2 faces in it.'
+			'pier.mp4 was removed from Ada Byron. The name was also cleared from 2 faces in the file.'
 		);
 	});
 

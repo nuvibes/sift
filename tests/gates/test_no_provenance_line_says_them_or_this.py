@@ -33,6 +33,8 @@ from sift.kernel.access.sentences_pieces import Line, Piece
 from sift.kernel.ledger import NAMED_KINDS, VERBS
 from sift.kernel.vocabulary import Subject, SubjectKind
 
+pytestmark = [pytest.mark.gate, pytest.mark.unit]
+
 ROOT = Path(sift.__file__).parent
 CLIENT = ROOT.parents[1] / "frontend" / "src"
 

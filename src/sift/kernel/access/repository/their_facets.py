@@ -14,8 +14,8 @@ from sift.kernel.access.filter_parts import (
     THEIR_KEPT_LOCAL_HERE,
     from_theirs,
 )
-from sift.kernel.access.repository.asset_facets import FACETS
-from sift.kernel.access.sites import NETWORK_OF, concealed_from_above
+from sift.kernel.access.repository.asset_facets import _UNDER, FACETS
+from sift.kernel.access.sites import NETWORK_OF, SITE_REACH, concealed_from_above
 
 #: When a box was last asked about one file, read from the file.
 _LAST_ASKED_OF = "(SELECT MAX(fxs.scanned_at) FROM stash_box_scans fxs WHERE fxs.asset_id = a.id)"
@@ -81,18 +81,57 @@ THEIR_FACETS: dict[str, tuple[str, str]] = {
 
 
 #: A name two rows share is counted from their files. An admin's statement lists each thing's files
-#: and asks which are shown; anybody else's walks the files they are shown and asks which sit under
-#: the thing, so no row of a file they are not shown is read.
+#: and asks which are shown. Anybody else's reads the files they are shown once, however many names
+#: are shared, and finds each one's things in `twins`: no row of a file they are not shown is read.
+#: With no name shared none is read: `EXISTS` asks first, since SQLite does not always stop there.
 _SHARED_NAMES = "FROM shared h CROSS JOIN counted s"
+_COUNTED_ONCE = ")\nSELECT facet_value, files FROM counted\n"
+_TWINS = """),
+twins(facet_value, object_id) AS MATERIALIZED (
+  SELECT h.facet_value, s.object_id
+    FROM counted s CROSS JOIN shared h ON h.facet_value = s.facet_value
+)
+SELECT facet_value, files FROM counted
+"""
 _MEMBERS_FIRST = re.compile(
+    r"  FROM shared h CROSS JOIN counted s ON s\.facet_value = h\.facet_value\n"
     r"  CROSS JOIN (\w+) m ON m\.(\w+) = s\.object_id\n"
     r"  CROSS JOIN viewer_assets v ON v\.user_id = :viewer AND v\.asset_id = m\.asset_id\n"
+    r" WHERE "
 )
-_THEIR_FILES_FIRST = (
-    "  CROSS JOIN viewer_assets v ON v.user_id = :viewer\n"
-    r"  CROSS JOIN \1 m ON m.asset_id = v.asset_id AND m.\2 = s.object_id"
+_THEIR_FILES_ONCE = (
+    "  FROM json_each('[0]') lead CROSS JOIN viewer_assets v ON v.user_id = :viewer\n"
+    r"  CROSS JOIN \1 m ON m.asset_id = v.asset_id"
     "\n"
+    r"  CROSS JOIN twins s ON s.object_id = m.\2"
+    "\n WHERE EXISTS (SELECT 1 FROM twins) AND "
 )
+
+#: Under one Site or person, `_UNDER` lists every file there is under it: here each file is asked.
+_UNDER_ASKED: dict[str, str] = {
+    "site": (
+        "EXISTS (SELECT 1 FROM asset_usernames tu CROSS JOIN usernames tn ON tn.id = tu.username_id"  # noqa: S608
+        " WHERE tu.asset_id = m.asset_id AND +tn.site_id IN"
+        " (SELECT tr.site_id FROM (" + SITE_REACH + ") tr WHERE tr.ancestor_id = :thing))"
+    ),
+    "person": (
+        "EXISTS (SELECT 1 FROM asset_people tp"
+        " WHERE tp.asset_id = m.asset_id AND tp.person_id = :thing)"
+    ),
+}
+
+
+def _shared_from_theirs(statement: str) -> str:
+    """The count of a name two rows share, read once from the viewer's own files."""
+    turned, found = _MEMBERS_FIRST.subn(_THEIR_FILES_ONCE, statement)
+    if found != 1 or turned.count(_COUNTED_ONCE) != 1:
+        raise ValueError("a shared name's count is no longer written as this module reads it")
+    turned = turned.replace(_COUNTED_ONCE, _TWINS)
+    for thing, listed in _UNDER.items():
+        turned = turned.replace("m.asset_id IN (" + listed + ")", _UNDER_ASKED[thing])
+    if "m.asset_id IN (" in turned:
+        raise ValueError("a thing's files are no longer listed as this module reads them")
+    return turned
 
 
 @cache
@@ -105,9 +144,7 @@ def counts_first(statement: str) -> str:
         "FROM json_each('[0]') lead CROSS JOIN viewer_entity_counts c\n",
     )
     if _SHARED_NAMES in led:
-        led, turned = _MEMBERS_FIRST.subn(_THEIR_FILES_FIRST, led)
-        if turned != 1:
-            raise ValueError("a shared name's count is no longer written as this module reads it")
+        led = _shared_from_theirs(led)
     return concealed_from_above(from_theirs(led))
 
 

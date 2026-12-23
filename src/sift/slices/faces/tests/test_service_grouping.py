@@ -407,11 +407,11 @@ async def test_a_match_made_during_a_scan_is_written_down_too(
     assert receipts[0].queue == "identified"
     # "named", not "matched": the sentence table uses the word a person would use for what the
     # pass DID: it put a name on a file. `matched_sentence` is the source.
-    assert receipts[0].title == "Sift recognized Ada Lovelace here, 100% sure"
+    assert receipts[0].title == "Sift recognized Ada Lovelace in clip.mp4, 100% sure"
     # The verb agrees with the count: one face "was" attached, never "were".
     # And what the match was based on: her reference pictures, counted as they were at the time.
     assert receipts[0].detail.startswith(
-        "1 face was named by comparing it with 1 reference picture of Ada"
+        "1 face was named by comparing the face with 1 reference picture of Ada"
     )
     stored = await temp_db.fetch_one(
         "SELECT payload FROM workbench_decisions WHERE id = ?", (receipts[0].id,)

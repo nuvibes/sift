@@ -30,7 +30,7 @@ export function saidOff(
 				one ? ' was removed from ' : ' were removed from ',
 				thing('person', person.id, person.name),
 				...(done.faces > 0
-					? [`. The name was also cleared from ${went} in ${one ? 'it' : 'them'}.`]
+					? [`. The name was also cleared from ${went} in ${one ? 'the file' : 'the files'}.`]
 					: [])
 			],
 			done.decision_ids,
