@@ -8,6 +8,7 @@ import { PAGE } from '$lib/library/ledger';
 import { pressWithMouse } from '../../test-setup';
 import Ledger from './Ledger.svelte';
 import { COPY } from './Ledger.search';
+import { vault } from '$lib/shell/vault.svelte';
 
 const mocks = vi.hoisted(() => ({
 	readLedger: vi.fn(),
@@ -259,7 +260,51 @@ describe("a run's report", () => {
 
 	beforeEach(() => {
 		mocks.readLedger.mockResolvedValue(page([event('run', { verb: 'ran', report: 'run/1' })]));
-		mocks.get.mockResolvedValue({ text: REPORT });
+		mocks.get.mockResolvedValue({ text: REPORT, hidden_left_out: false });
+	});
+
+	it('says beside it, and not in the copy, that Hidden is left out of it', async () => {
+		mocks.copyText.mockResolvedValue(true);
+		await draw();
+		await press(COPY.showReport);
+		expect(host.textContent).not.toContain(COPY.hiddenLeftOut);
+		await press(COPY.hideReport);
+
+		mocks.get.mockResolvedValue({ text: 'Read some files', hidden_left_out: true });
+		await press(COPY.showReport);
+		expect(host.querySelector('.left-out')?.textContent).toBe(COPY.hiddenLeftOut);
+		await press(COPY.copyReport);
+		expect(mocks.copyText).toHaveBeenCalledExactlyOnceWith('Read some files');
+	});
+
+	it('is off the screen as Hidden shuts, and comes back as it reads now', async () => {
+		await draw();
+		await press(COPY.showReport);
+
+		let answer = (_report: unknown) => {};
+		mocks.get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+		vault.generation += 1;
+		await settle();
+		expect(host.textContent).not.toContain(REPORT);
+
+		answer({ text: 'Read some files', hidden_left_out: true });
+		await settle();
+		expect(host.querySelector('.report')?.textContent).toBe('Read some files');
+	});
+
+	it('is asked for again where Hidden shut before it was answered', async () => {
+		let answer = (_report: unknown) => {};
+		mocks.get.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		mocks.get.mockResolvedValue({ text: 'Read some files', hidden_left_out: true });
+		await draw();
+		await press(COPY.showReport);
+		vault.generation += 1;
+		await settle();
+
+		answer({ text: REPORT, hidden_left_out: false });
+		await settle();
+		expect(mocks.get).toHaveBeenCalledTimes(2);
+		expect(host.querySelector('.report')?.textContent).toBe('Read some files');
 	});
 
 	it('opens under its line, and shuts again without a second read', async () => {

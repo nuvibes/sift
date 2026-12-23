@@ -27,11 +27,13 @@ from sift.kernel import lanes, lifecycle
 from sift.kernel.access import Viewer
 from sift.kernel.jobs import JobState
 from sift.kernel.jobs.ledger import report_text
+from sift.kernel.jobs.run_files import told_of_run
 from sift.kernel.log import get_logger
 from sift.kernel.machine_acts import record_act
 from sift.kernel.ml import accel, dml
 from sift.kernel.ml.offers import offers
 from sift.kernel.wiring import (
+    ACCESS,
     DATABASE,
     HARDWARE,
     LEDGER,
@@ -321,12 +323,13 @@ async def run_report(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> RunReportView:
     """One run as the plain text a person copies and passes on, made here so every screen's copy
-    says the same words."""
-    _ = viewer
+    says the same words. While the reader's Hidden is locked it counts what the run's History line
+    does, and nothing the whole count can be worked out from."""
     run = await part_of(request, LEDGER).get(run_id)
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no run with that id")
-    return RunReportView(text=report_text(run))
+    told = await told_of_run(part_of(request, DATABASE), part_of(request, ACCESS), viewer, run_id)
+    return RunReportView(text=report_text(run, told), hidden_left_out=told is not None)
 
 
 @router.get("/performance/hardware", response_model=HardwareView)

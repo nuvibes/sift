@@ -24,9 +24,9 @@ from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs import run_failures
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
+from sift.kernel.jobs.run_files import files_among
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
-from sift.slices.workbench.ledger_failures import files_among
 from sift.testing.fixtures import create_user
 from sift.testing.library import seed_root
 

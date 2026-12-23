@@ -39,6 +39,7 @@ from sift.kernel.access.worded import StoredRow, worded_or_stored
 from sift.kernel.covers import covered_lines
 from sift.kernel.db import Database, in_clause
 from sift.kernel.jobs.ledger import Ledger
+from sift.kernel.jobs.run_files import files_among
 from sift.kernel.ledger import ACTOR_SIFT
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.serving import face_version
@@ -58,7 +59,6 @@ from sift.kernel.workbench import (
     Workbench,
 )
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.workbench.ledger_failures import files_among
 from sift.slices.workbench.models import (
     AsideView,
     BoardView,

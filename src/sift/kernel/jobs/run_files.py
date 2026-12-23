@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files a page's runs name, read for one viewer: a file hidden from them is left out of the
+"""The files a page's runs name, and a run's report counts, read for one viewer: a file hidden from them is left out of the
 list of failures and of the count, and one deleted since is named with nowhere to go unless it was
 in their Hidden and Hidden is locked. The one file a run was about is named by the same rule. The
 files a run finished are kept by id alone, so one hidden or deleted is not listed. While Hidden is
@@ -12,11 +12,16 @@ from dataclasses import dataclass, replace
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access import sentences as say
-from sift.kernel.access.history_events import LedgerEvent, subjects_present
+from sift.kernel.access.history_events import (
+    LedgerEvent,
+    latest_events_of_entities,
+    subjects_present,
+)
 from sift.kernel.access.history_names import names_now
 from sift.kernel.access.sentences_lines import RunListed
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
+from sift.kernel.jobs.ledger_report import RunTold
 
 #: Whether a User can have hidden anything: hiding asks for a PIN first.
 _CAN_HIDE = (
@@ -75,6 +80,26 @@ async def files_among(
         )
         for key, failed in answered.items()
     }
+
+
+async def told_of_run(
+    database: Database, access: Repository | None, viewer: Viewer, run_id: str
+) -> RunTold | None:
+    """What a run's report counts for this reader, the numbers its History line says to them; None
+    where that is the whole run. A run with no line (one still going, say) counts nothing."""
+    if viewer.show_hidden or not await _can_hide(database, viewer):
+        return None
+    event = (await latest_events_of_entities(database, viewer, "run", [run_id])).get(run_id)
+    if event is None:
+        return RunTold()
+    line = (await files_among(database, access, viewer, [event], {}))[event.id]
+    counted = line.counted if isinstance(line, RunListed) else None
+    failed = line.failed.each if line.failed is not None else ()
+    return RunTold(
+        # The one file it was about is one they are shown.
+        files=_whole((say.payload_of(event.payload) if counted is None else counted).get("files")),
+        failed={one.why: one.of_files or one.times for one in failed},
+    )
 
 
 @dataclass(frozen=True)

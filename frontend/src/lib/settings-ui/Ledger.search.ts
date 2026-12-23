@@ -45,6 +45,8 @@ export const COPY = {
 	hideReport: 'Hide report',
 	copyReport: 'Copy report',
 	copied: 'Copied',
+	/* Beside the report and never in it: the text is copied and passed on. */
+	hiddenLeftOut: 'Unlock Hidden to include what you hid.',
 	cannotReport: "Couldn't load that report. Try again.",
 	/* A swap's line opens the receipt the swap left, under it. */
 	showReceipt: 'Show receipt',

@@ -616,7 +616,8 @@ export interface paths {
         };
         /**
          * Get History
-         * @description What happened to this file, oldest first: the newest `limit` lines and the total.
+         * @description What happened to this file, oldest first: the newest `limit` lines and the total. The same
+         *     404 as the file itself where it is not told of, and nothing of one that is a placeholder.
          */
         get: operations["get_history_api_assets__asset_id__history_get"];
         put?: never;
@@ -7182,7 +7183,8 @@ export interface paths {
         /**
          * Run Report
          * @description One run as the plain text a person copies and passes on, made here so every screen's copy
-         *     says the same words.
+         *     says the same words. While the reader's Hidden is locked it counts what the run's History line
+         *     does, and nothing the whole count can be worked out from.
          */
         get: operations["run_report_api_performance_runs__run_id__report_get"];
         put?: never;
@@ -23476,6 +23478,11 @@ export interface components {
          * @description One run as the block of plain text a person copies and passes on.
          */
         RunReportView: {
+            /**
+             * Hidden Left Out
+             * @description Whether Hidden is locked and the text leaves out what the reader may have hidden, for the screen to say: the text is passed on, so it does not.
+             */
+            hidden_left_out: boolean;
             /** Text */
             text: string;
         };

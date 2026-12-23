@@ -25924,13 +25924,19 @@
       "RunReportView": {
         "description": "One run as the block of plain text a person copies and passes on.",
         "properties": {
+          "hidden_left_out": {
+            "description": "Whether Hidden is locked and the text leaves out what the reader may have hidden, for the screen to say: the text is passed on, so it does not.",
+            "title": "Hidden Left Out",
+            "type": "boolean"
+          },
           "text": {
             "title": "Text",
             "type": "string"
           }
         },
         "required": [
-          "text"
+          "text",
+          "hidden_left_out"
         ],
         "title": "RunReportView",
         "type": "object"
@@ -38361,7 +38367,7 @@
     },
     "/api/assets/{asset_id}/history": {
       "get": {
-        "description": "What happened to this file, oldest first: the newest `limit` lines and the total.",
+        "description": "What happened to this file, oldest first: the newest `limit` lines and the total. The same\n404 as the file itself where it is not told of, and nothing of one that is a placeholder.",
         "operationId": "get_history_api_assets__asset_id__history_get",
         "parameters": [
           {
@@ -55026,7 +55032,7 @@
     },
     "/api/performance/runs/{run_id}/report": {
       "get": {
-        "description": "One run as the plain text a person copies and passes on, made here so every screen's copy\nsays the same words.",
+        "description": "One run as the plain text a person copies and passes on, made here so every screen's copy\nsays the same words. While the reader's Hidden is locked it counts what the run's History line\ndoes, and nothing the whole count can be worked out from.",
         "operationId": "run_report_api_performance_runs__run_id__report_get",
         "parameters": [
           {

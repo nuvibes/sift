@@ -374,6 +374,10 @@ class RunReportView(Wire):
     """One run as the block of plain text a person copies and passes on."""
 
     text: str
+    hidden_left_out: bool = Field(
+        description="Whether Hidden is locked and the text leaves out what the reader may have "
+        "hidden, for the screen to say: the text is passed on, so it does not."
+    )
 
 
 class BenchmarkChangeView(Wire):

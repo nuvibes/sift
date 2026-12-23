@@ -27,6 +27,7 @@
 	import type { components } from '$lib/api/schema';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { vault } from '$lib/shell/vault.svelte';
 	import {
 		ANY,
 		PAGE,
@@ -232,7 +233,7 @@
 		return event.report ?? null;
 	}
 
-	const reports = new SvelteMap<string, string>();
+	const reports = new SvelteMap<string, RunReport>();
 	let reportFailed = $state<string | null>(null);
 	let reportCopied = $state<string | null>(null);
 
@@ -242,18 +243,36 @@
 			reports.delete(run);
 			return;
 		}
+		await readReport(run);
+	}
+
+	/** Read again where Hidden opened or shut meanwhile: the answer is for how it was. */
+	async function readReport(run: string): Promise<void> {
 		try {
-			const report = await api.get<RunReport>(
-				`/performance/runs/${encodeURIComponent(run)}/report`
-			);
-			reports.set(run, report.text);
+			let asked: number;
+			let report: RunReport;
+			do {
+				asked = vault.generation;
+				report = await api.get<RunReport>(`/performance/runs/${encodeURIComponent(run)}/report`);
+			} while (asked !== vault.generation);
+			reports.set(run, report);
 		} catch {
 			reportFailed = COPY.cannotReport;
 		}
 	}
 
+	/* An open report is taken off the screen as Hidden opens or shuts, and read again. */
+	$effect(() => {
+		void vault.generation;
+		untrack(() => {
+			const open = [...reports.keys()];
+			reports.clear();
+			for (const run of open) void readReport(run);
+		});
+	});
+
 	async function copyReport(run: string): Promise<void> {
-		const text = reports.get(run);
+		const text = reports.get(run)?.text;
 		if (text === undefined) return;
 		if (await copyText(text)) {
 			reportCopied = run;
@@ -496,7 +515,10 @@
 					{/if}
 					{#if runOf(one) && reports.has(runOf(one) ?? '')}
 						<!-- The report as the server wrote it, selectable, under the line it is about. -->
-						<pre class="report">{reports.get(runOf(one) ?? '')}</pre>
+						<pre class="report">{reports.get(runOf(one) ?? '')?.text}</pre>
+						{#if reports.get(runOf(one) ?? '')?.hidden_left_out}
+							<p class="left-out">{COPY.hiddenLeftOut}</p>
+						{/if}
 					{/if}
 					{#if swapOf(one) && openReceipts.has(swapOf(one) ?? '')}
 						<div class="receipt"><SwapReceipt sessionId={swapOf(one) ?? ''} /></div>
@@ -674,5 +696,13 @@
 		font: var(--text-data);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+
+	/* What the report above it leaves out, in quiet ink, level with its text. */
+	.left-out {
+		margin: var(--space-2) 0 0;
+		padding-inline-start: calc(var(--space-3) + 2px);
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
 	}
 </style>

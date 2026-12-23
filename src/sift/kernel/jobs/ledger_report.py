@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from sift.kernel.jobs.failure_words import KINDS, OTHERWISE
 from sift.kernel.jobs.families import FAMILY_LABELS, Family
@@ -11,6 +12,15 @@ from sift.kernel.jobs.ledger_store import STEPPED_BACK
 from sift.kernel.jobs.run_records import RunRecord
 from sift.kernel.sizes import size_said
 from sift.kernel.when import stamp as machine_stamp
+
+
+@dataclass(frozen=True, slots=True)
+class RunTold:
+    """What a reader whose Hidden is locked is told of a run: its files less those in Hidden, 0
+    where Sift cannot know that, and by reason how many of the others failed."""
+
+    files: int = 0
+    failed: Mapping[str, int] = field(default_factory=dict)
 
 
 def _took(seconds: int | None) -> str:
@@ -52,8 +62,19 @@ def _time_left_lines(scored: Mapping[str, object]) -> list[str]:
     return lines
 
 
-def report_text(run: RunRecord) -> str:
-    """A run as plain text to paste: every line a fact the table holds, in ASCII."""
+def _ended_lines(ended_with: Mapping[str, int]) -> list[str]:
+    """Why jobs failed, the most common reason first."""
+    return [
+        f"Why {n:,} failed: {words}"
+        if words in _FAILED
+        else f"{'Ended' if n == 1 else f'{n:,} ended'} with: {words}"
+        for words, n in sorted(ended_with.items(), key=lambda one: (-one[1], one[0]))
+    ]
+
+
+def report_text(run: RunRecord, told: RunTold | None = None) -> str:
+    """A run as plain text to paste: every line a fact the table holds, in ASCII. For a reader
+    `told` less than the whole run, no size, pace or worker time: each gives the whole count back."""
     when = machine_stamp(run.started_at, "%Y-%m-%d %H:%M")
     lines = [
         f"Sift {run.version}, {_label(run.family)} run, {when}, took {_took(run.seconds)}"
@@ -65,6 +86,18 @@ def report_text(run: RunRecord) -> str:
             f"{_SETTING_SAID.get(key, key)} {value}" for key, value in sorted(run.settings.items())
         )
         lines.append(f"Settings: {said}")
+    if told is None:
+        lines += _whole_run(run)
+    else:
+        lines += [f"Files: {told.files:,}"] if told.files else []
+        lines += _time_left_lines(run.time_left or {})
+        lines += _ended_lines(told.failed)
+    return "\n".join(lines)
+
+
+def _whole_run(run: RunRecord) -> list[str]:
+    """Every file, task and stage of it, and how fast each went."""
+    lines = []
     # A kind nobody named with no bytes is a job about no file (a walk): nothing to say of it.
     known = {k: one for k, one in run.files.items() if k != "unknown" or one.get("bytes")}
     kinds = ", ".join(
@@ -75,13 +108,7 @@ def report_text(run: RunRecord) -> str:
         lines.append(f"Files: {kinds or 'none recorded'}")
     lines.append(f"Tasks: {run.jobs_done:,} done, {run.jobs_failed:,} failed")
     lines += _time_left_lines(run.time_left or {})
-    ended = sorted(run.ended_with.items(), key=lambda one: (-one[1], one[0]))
-    lines += [
-        f"Why {n:,} failed: {words}"
-        if words in _FAILED
-        else f"{'Ended' if n == 1 else f'{n:,} ended'} with: {words}"
-        for words, n in ended
-    ]
+    lines += _ended_lines(run.ended_with)
     took = run.seconds
     if took and took > 0 and run.jobs_done:
         moved = f", {size_said(int(run.bytes_total * 60 / took))}/min" if run.bytes_total else ""
@@ -108,4 +135,4 @@ def report_text(run: RunRecord) -> str:
             ms = int(one.get("ms", 0))
             each = f", {ms / n / 1000:.2f} s each" if n else ""
             lines.append(f"  {stage}: {ms / 1000:.0f} s over {n:,}{each}")
-    return "\n".join(lines)
+    return lines
