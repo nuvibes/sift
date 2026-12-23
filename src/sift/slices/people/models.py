@@ -10,6 +10,7 @@ from pydantic import Field, field_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
+from sift.kernel.reach import FilesAdded
 from sift.kernel.text import clean_name, clean_stored_text
 from sift.kernel.wire import AdminNote, ReaderRecord, Refused, Wire
 
@@ -55,6 +56,8 @@ class PersonView(Wire):
     source: str | None = None
     #: The box, the username, or "its folder" that put the name here.
     source_name: str | None = None
+    #: Faces in that file named as them, for the question a removal asks. Admin only.
+    named_faces: int = 0
     #: This viewer's own.
     favorite: bool = False
     rating: int | None = None
@@ -377,6 +380,15 @@ class PeopleAssignment(Wire):
     asset_ids: list[str] = Field(min_length=1, max_length=MAX_ASSIGN)
     person_ids: list[str] = Field(min_length=1, max_length=MAX_ASSIGN)
     add: bool = True
+
+
+class PeopleAssigned(FilesAdded):
+    """The reply of `PeopleAssignment`, with what an Undo of a removal needs."""
+
+    #: One a person taken off, none where nothing came off or where people were put on.
+    decision_ids: list[str] = Field(default_factory=list)
+    #: The faces whose name was cleared with it.
+    faces: int = 0
 
 
 class SiteAssignment(Wire):

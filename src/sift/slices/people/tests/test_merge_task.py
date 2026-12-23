@@ -62,8 +62,8 @@ async def _two_people(temp_db: Database, access: Repository) -> tuple[PeopleServ
     kept = await service.create_person(admin, "Bryn Calloway", notes=None)
     files = await some_files(temp_db, FILES)
     actor = Actor.user(admin.id)
-    await service.assign(files, [going.id], add=True, actor=actor)
-    await service.assign(files[:SHARED], [kept.id], add=True, actor=actor)
+    await service.assign(files, [going.id], actor=actor)
+    await service.assign(files[:SHARED], [kept.id], actor=actor)
     return service, admin, going.id, kept.id
 
 

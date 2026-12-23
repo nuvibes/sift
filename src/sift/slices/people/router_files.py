@@ -3,17 +3,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import (
     APIRouter,
     Depends,
+    Request,
     Response,
     status,
 )
 
 from sift.kernel import wiring
 from sift.kernel.access import (
+    Actionable,
     Repository,
     SiteSuggestion,
     Viewer,
@@ -27,10 +30,12 @@ from sift.kernel.site_icons import icon_token as site_icon_token
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.people.models import (
     FiledUnder,
+    PeopleAssigned,
     PeopleAssignment,
     PersonView,
     SiteAssignment,
 )
+from sift.slices.people.off_files import OFF_FILES, OffFiles
 from sift.slices.people.router_base import _missing, _person_card, _require_person, _service
 from sift.slices.people.service import (
     Attribution,
@@ -49,6 +54,10 @@ STASH_BOX = "stash_box"
 
 #: What a folder-read attribution is called out loud.
 BY_FOLDER = "its folder"
+
+
+def _off_files(request: Request) -> OffFiles:
+    return wiring.part_of(request, OFF_FILES)
 
 
 async def _box_that_recognised(access: Repository, asset_id: str) -> str | None:
@@ -77,9 +86,11 @@ async def people_of_asset(
     asset_id: str,
     access: Annotated[Repository, Depends(wiring.access)],
     service: Annotated[PeopleService, Depends(_service)],
+    off_files: Annotated[OffFiles, Depends(_off_files)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> list[PersonView]:
     resolved = await require_reachable(access, viewer, asset_id, _missing)
+    faces = await off_files.named_faces(resolved) if viewer.is_admin else {}
     automatic = await service.automatic_on(resolved)
     # Asked once for the whole file rather than once per person: a box recognised the FILE, so
     # every name it put there was put there by the same box.
@@ -115,6 +126,7 @@ async def people_of_asset(
         card.source = None if held is None else held.source
         card.source_name = None if held is None else _named_by(held, box)
         card.automatic = card.source is not None
+        card.named_faces = faces.get(person.id, 0)
         cards.append(card)
     return cards
 
@@ -126,11 +138,12 @@ async def assign_people(
     service: Annotated[PeopleService, Depends(_service)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
+    off_files: Annotated[OffFiles, Depends(_off_files)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> FilesAdded:
+) -> PeopleAssigned:
     """Attach or detach people, for one asset or a selection of them.
 
-    **No file is moved.**
+    **No file is moved.** Taking somebody off clears their name from the faces that carry it there.
     """
     actionable = await access.actionable_of(viewer, body.asset_ids)
 
@@ -144,12 +157,13 @@ async def assign_people(
         for person_id in body.person_ids
         if (person := await service.get_person(viewer, person_id)) is not None
     }
+    if not body.add:
+        return await _taken_off(off_files, database, viewer, actionable, named)
     landed: list[str] = []
     changed = (
         await service.assign(
             list(actionable.allowed),
             body.person_ids,
-            add=body.add,
             actor=Actor.user(viewer.id),
             names=named,
             landed=landed,
@@ -163,7 +177,31 @@ async def assign_people(
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, changed)
-    return await naming_the_one(database, done, landed if body.add else ())
+    said = await naming_the_one(database, done, landed)
+    return PeopleAssigned(**said.model_dump())
+
+
+async def _taken_off(
+    off_files: OffFiles,
+    database: Database,
+    viewer: Viewer,
+    actionable: Actionable,
+    named: Mapping[str, str],
+) -> PeopleAssigned:
+    """The people off the files, a receipt each, with the faces that named them there."""
+    done = [
+        await off_files.take_off(
+            viewer, person_id, name, actionable.allowed, unnamed=actionable.hidden
+        )
+        for person_id, name in named.items()
+    ]
+    files = [one for each in done for one in each.files]
+    said = await naming_the_one(database, BulkWriteDone.after(actionable, len(files)), files)
+    return PeopleAssigned(
+        **said.model_dump(),
+        decision_ids=[each.decision_id for each in done if each.decision_id],
+        faces=sum(len(each.faces) for each in done),
+    )
 
 
 # --- sites ------------------------------------------------------------------------------

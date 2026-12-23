@@ -14,6 +14,7 @@
 	import { filingName, filingRemovalLabel, type Filing } from '$lib/library/filings';
 	import { session } from '$lib/shell/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import { facesNaming } from '$lib/people/off-files';
 	import { nameOrigin } from '$lib/people/origin';
 	import type { FileBand, Membership } from './file-band.svelte';
 
@@ -24,6 +25,9 @@
 	}
 
 	let { band, fileId }: Props = $props();
+
+	/* Each person's chip, so the menu asks the question the cross asks. */
+	const chips: Record<string, Chip | undefined> = $state({});
 </script>
 
 <Fold section summary="Enrichment" remember="sift.file.fold.enrichment" weight={450}>
@@ -49,7 +53,7 @@
 									<ContextMenuItem
 										label="Remove person"
 										icon="close"
-										onselect={() => void band.detach(person.id)}
+										onselect={() => chips[person.id]?.askToRemove()}
 									/>
 								{/if}
 							{/snippet}
@@ -66,14 +70,18 @@
 								     address every wall uses; the preview's listeners on a wrapper. -->
 									<span {...props} class="hovered">
 										<Chip
+											bind:this={chips[person.id]}
 											tone="quiet"
 											href={pageOf('person', person.id)}
 											picture={entityPicture('person', person.id, person.name, person)}
-											onremove={session.isAdmin ? () => void band.detach(person.id) : undefined}
+											onremove={session.isAdmin ? () => void band.detach(person) : undefined}
 											removeLabel="Remove {person.name} from this file"
 											confirm={{
 												what: person.name,
-												where: pageOf('person', person.id)
+												where: pageOf('person', person.id),
+												also: person.named_faces
+													? `This also clears the name from ${facesNaming(person.named_faces, person.name)} in this file.`
+													: undefined
 											}}
 											label={origin ? `${person.name}, ${origin.label}` : undefined}
 										>

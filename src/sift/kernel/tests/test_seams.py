@@ -47,6 +47,8 @@ EXPECTED_SEAMS = {
     # by the grid and again, under the same part name, by collections.
     "FilterEngine",
     "Narrowed",
+    # A person taken off a file clears and restores the names of their faces in it.
+    "FileFacesSeam",
 }
 
 

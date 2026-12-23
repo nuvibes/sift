@@ -17,12 +17,13 @@ import { filingsOf, removeFiling, type Filing } from '$lib/library/filings';
 import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 import { OwnChanges } from '$lib/library/changes.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
-import { people as peopleStore } from '$lib/people/people.svelte';
+import { saidOff } from '$lib/people/off-files';
+import { people as peopleStore, type PeopleAssigned } from '$lib/people/people.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 /** Enough of a person to draw them as a face, name them and link to their page. */
 type PersonRef = Pick<components['schemas']['PersonView'], 'id' | 'name'> &
-	Partial<Pick<components['schemas']['PersonView'], 'source' | 'source_name'>> &
+	Partial<Pick<components['schemas']['PersonView'], 'source' | 'source_name' | 'named_faces'>> &
 	CoverOf;
 
 /** A collection, photo set or song holding the file, with the fields that name its cover. */
@@ -259,13 +260,20 @@ export class FileBand {
 		);
 	}
 
-	/* Take somebody off this file; admin only, as assigning is. */
-	async detach(personId: string): Promise<void> {
+	/* Take somebody off this file, and the name off every face in it; admin only. */
+	async detach(person: Pick<PersonRef, 'id' | 'name'>): Promise<void> {
+		const from = this.current();
+		const answer: { done?: PeopleAssigned } = {};
 		await this.#takeOff(
 			() => this.people,
 			(next) => (this.people = next),
-			(person) => person.id === personId,
-			(id) => wentOff(peopleStore.assign([id], [personId], false))
+			(one) => one.id === person.id,
+			async (id) => {
+				answer.done = await peopleStore.assign([id], [person.id], false);
+				return !(answer.done.skipped > 0);
+			}
 		);
+		// Said once the list has settled, so the Undo's own read draws the chip in its place.
+		if (answer.done) saidOff(person, answer.done, () => void this.load(from));
 	}
 }

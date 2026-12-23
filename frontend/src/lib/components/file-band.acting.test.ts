@@ -4,10 +4,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
+import { libraryChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { FileBand, PANEL_WAIT_MS, type Membership } from './file-band.svelte';
 
-const WROTE = { changed: 1, skipped: 0, reason: null, reason_many: null, vault_locked: false };
+const WROTE = {
+	changed: 1,
+	skipped: 0,
+	reason: null,
+	reason_many: null,
+	vault_locked: false,
+	decision_ids: ['d1'],
+	faces: 0
+};
 
 const LISTS: Record<string, unknown> = {
 	'/assets/f1/people': [{ id: 'p1', name: 'Ada Byron' }],
@@ -144,7 +153,7 @@ const CROSSES: [
 	],
 	[
 		'a person',
-		(band) => band.detach('p1'),
+		(band) => band.detach({ id: 'p1', name: 'Ada Byron' }),
 		(band) => band.people.length,
 		'/assets/people',
 		{ asset_ids: ['f1'], person_ids: ['p1'], add: false }
@@ -162,6 +171,64 @@ describe.each(CROSSES)('taking the file off %s', (_name, press, left, path, body
 
 		expect(sent).toEqual([[path, body]]);
 		expect(left(band)).toBe(0);
+	});
+});
+
+describe('taking a person off the file', () => {
+	const ADA = { id: 'p1', name: 'Ada Byron' };
+	const FILE = { id: 'f1', name: 'pier.mp4' };
+
+	/** The band with somebody either side of her, and what the server answers her removal. */
+	async function pressed(answer: object): Promise<FileBand> {
+		const three = [{ id: 'p0', name: 'Bo' }, ADA, { id: 'p2', name: 'Cy' }];
+		let on = three;
+		vi.mocked(api.get).mockImplementation((async (path: string) =>
+			path === '/assets/f1/people' ? on : (LISTS[path] ?? [])) as never);
+		vi.mocked(api.post).mockImplementation((async (path: string) => {
+			sent.push([path, undefined]);
+			if (path !== '/assets/people') {
+				on = three;
+				return { undone: true, said: null };
+			}
+			on = three.filter((one) => one.id !== 'p1');
+			return { ...WROTE, only: FILE, ...answer };
+		}) as never);
+		const band = await drawn();
+		await band.detach(ADA);
+		return band;
+	}
+
+	const words = () =>
+		(vi.mocked(toasts.show).mock.calls[0][0] as (string | { text: string })[])
+			.map((one) => (typeof one === 'string' ? one : one.text))
+			.join('');
+
+	it('says so with an Undo that draws the chip in its own place', async () => {
+		const rang = libraryChanges.generation;
+		const band = await pressed({});
+		expect(ids(band.people)).toEqual(['p0', 'p2']);
+		expect(words()).toBe('pier.mp4 was removed from Ada Byron');
+		// The faces under the picture read again on this bell.
+		expect(libraryChanges.generation).toBe(rang + 1);
+
+		vi.mocked(toasts.show).mock.calls[0][1]?.action?.run();
+
+		await vi.waitFor(() => expect(ids(band.people)).toEqual(['p0', 'p1', 'p2']));
+		expect(sent.at(-1)?.[0]).toBe('/workbench/decisions/d1/undo');
+		expect(libraryChanges.generation).toBe(rang + 2);
+	});
+
+	it('says how many faces lost the name', async () => {
+		await pressed({ faces: 2 });
+		expect(words()).toBe(
+			'pier.mp4 was removed from Ada Byron. The name was also cleared from 2 faces in it.'
+		);
+	});
+
+	it('puts the chip back and offers no Undo when the server refuses', async () => {
+		const band = await pressed({ changed: 0, skipped: 1, reason: 'No.', only: null });
+		expect(ids(band.people)).toEqual(['p0', 'p1', 'p2']);
+		expect(vi.mocked(toasts.show).mock.calls.every((call) => !call[1]?.action)).toBe(true);
 	});
 });
 

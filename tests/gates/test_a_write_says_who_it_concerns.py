@@ -1068,6 +1068,7 @@ NAMES_ONE_USER: dict[str, str] = {
     "kernel.access.visibility_refill": "a page of one user's own share, filed after their press",
     "slices.browse.service": "a user's own save, told to them under their own subject",
     "slices.collections.service": "a collection's maker, and whoever made a membership write",
+    "slices.people.off_files": "whoever made a membership write, told with whoever is shown it",
     "slices.people.service_base": "whoever made a membership write, told with whoever is shown it",
     "slices.settings_hub.service": "a user's own setting, which may change what they are shown",
     "slices.tags_ratings.service": "whoever made a membership write, told with whoever is shown it",

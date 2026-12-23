@@ -31,6 +31,11 @@ export type Site = components['schemas']['SiteView'];
 
 export type Link = components['schemas']['sift__slices__people__models__LinkView'];
 
+/** What putting people on files or taking them off answered: the receipts Undo reads, and how many
+ * faces lost the name with it. */
+export type PeopleAssigned = FilesAdded &
+	Pick<components['schemas']['PeopleAssigned'], 'decision_ids' | 'faces'>;
+
 type AliasMatch = components['schemas']['AliasMatchView'];
 
 /** One page of People, as the list route answers it. */
@@ -295,17 +300,22 @@ export class People {
 	}
 
 	/** Attach or detach, for one asset or a whole selection. Moves no file. */
-	async assign(assetIds: string[], personIds: string[], add = true): Promise<FilesAdded> {
+	async assign(assetIds: string[], personIds: string[], add = true): Promise<PeopleAssigned> {
+		const receipts: string[] = [];
+		let faces = 0;
 		// The whole answer. See `Collections.#edit` for why the count alone is not enough.
-		const done = await overChunks(assetIds, (chunk) =>
-			api.post<FilesAdded>('/assets/people', {
+		const done = await overChunks(assetIds, async (chunk) => {
+			const answer = await api.post<PeopleAssigned>('/assets/people', {
 				body: { asset_ids: chunk, person_ids: personIds, add }
-			})
-		);
+			});
+			receipts.push(...answer.decision_ids);
+			faces += answer.faces;
+			return answer;
+		});
 		// A line in each file's history, which the server may tell nobody about (see `recorded`).
 		recorded.changed();
 		await this.load();
-		return done;
+		return { ...done, decision_ids: receipts, faces };
 	}
 
 	/** Say that these files came from these sites, or that they did not. */

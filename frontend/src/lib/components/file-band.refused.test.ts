@@ -17,7 +17,9 @@ const REFUSED = {
 	skipped: 1,
 	reason: 'It is in your vault.',
 	reason_many: 'They are in your vault.',
-	vault_locked: true
+	vault_locked: true,
+	decision_ids: [],
+	faces: 0
 };
 
 beforeEach(() => {
@@ -44,7 +46,7 @@ const all = (band: FileBand) =>
 const EVERYTHING = [['p1', 'p1-2'], ['t1', 't1-2'], ['c1', 'c1-2'], ['h1', 'h1-2'], ['g1']];
 
 const CROSSES: [string, (band: FileBand) => Promise<void>][] = [
-	['a person', (band) => band.detach('p1')],
+	['a person', (band) => band.detach({ id: 'p1', name: 'Ada Byron' })],
 	['a tag', (band) => band.untag('t1')],
 	['a collection', (band) => band.leave(band.heldBy[0])],
 	['a photo set', (band) => band.leave(band.shotIn[0])],

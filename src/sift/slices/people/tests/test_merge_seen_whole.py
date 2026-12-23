@@ -66,8 +66,8 @@ async def _pair(
     going = await service.create_person(admin, names[0], notes=None)
     kept = await service.create_person(admin, names[1], notes=None)
     actor = Actor.user(admin.id)
-    await service.assign(files, [going.id], add=True, actor=actor)
-    await service.assign(files[:SHARED], [kept.id], add=True, actor=actor)
+    await service.assign(files, [going.id], actor=actor)
+    await service.assign(files[:SHARED], [kept.id], actor=actor)
     async with database.write() as connection:
         await connection.execute(_SOURCED, (going.id, files[0]))
         await connection.execute(_SOURCED, (going.id, files[-1]))

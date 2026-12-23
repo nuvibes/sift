@@ -340,7 +340,7 @@ test('a person nobody has heard of can be made from the flyout and filed under',
 		return route.fulfill({
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify({ changed: 2 })
+			body: JSON.stringify({ changed: 2, decision_ids: [], faces: 0 })
 		});
 	});
 
@@ -384,7 +384,7 @@ test('Add to Person goes through the same flyout to the people endpoint', async 
 		return route.fulfill({
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify({ changed: 2 })
+			body: JSON.stringify({ changed: 2, decision_ids: [], faces: 0 })
 		});
 	});
 

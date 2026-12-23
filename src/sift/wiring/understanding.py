@@ -160,6 +160,8 @@ def _build_faces(
         store.database, preferences=hub, store=face_store, teacher=face_service, queue=queue
     )
     provide(app, wiring.FACE_EVIDENCE, face_evidence)
+    # The faces naming somebody in a file, for taking a person off it.
+    provide(app, wiring.FILE_FACES, faces.NamesOnFiles(face_store, queue=queue))
     return face_service, face_evidence
 
 
@@ -230,6 +232,16 @@ def _register_piles(
             wiring.part_of_app(app, people.SERVICE), store.access, touched=reindexer.touched_many
         )
     )
+    # Taking a person off files, with the faces naming them there; its receipts are undone here.
+    off_files = people.OffFiles(
+        store.database,
+        store.access,
+        faces=wiring.part_of_app(app, wiring.FILE_FACES),
+        recorder=wiring.part_of_app(app, wiring.RECORDER),
+        touched=reindexer.touched_many,
+    )
+    provide(app, people.OFF_FILES, off_files)
+    board.register_reverser(off_files)
 
 
 def _register_face_piles(

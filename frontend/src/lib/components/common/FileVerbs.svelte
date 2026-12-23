@@ -48,6 +48,7 @@
 	import { collections as collectionStore } from '$lib/library/collections.svelte';
 	import { photoSets as photoSetStore } from '$lib/library/photo-sets.svelte';
 	import { songs as songStore } from '$lib/entity/songs.svelte';
+	import { saidOff } from '$lib/people/off-files';
 	import { people as peopleStore, sites as siteStore } from '$lib/people/people.svelte';
 	import {
 		AssetActions,
@@ -323,10 +324,6 @@
 			wall: '/collections',
 			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from the Collection`
 		},
-		person: {
-			wall: '/people',
-			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from`
-		},
 		site: {
 			wall: '/sites',
 			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from the Site`
@@ -365,16 +362,17 @@
 	}
 
 	/** One removal with its one failure message, answering what landed. */
-	async function takeOff(
+	async function takeOff<Done extends BulkWriteDone>(
 		ids: string[],
 		choice: PickChoice,
 		kind: string,
-		write: () => Promise<BulkWriteDone>
+		write: () => Promise<Done>,
+		say: (done: Done) => void = (done) => cameOff(ids, choice, kind, done)
 	): Promise<PickLanded> {
 		if (ids.length === 0) return 'refused';
 		try {
 			const done = await write();
-			cameOff(ids, choice, kind, done);
+			say(done);
 			return landedOf(done, ids.length);
 		} catch {
 			toasts.show('Nothing was removed. Try again.', { tone: 'error' });
@@ -425,7 +423,16 @@
 				already: async (ids) => onAlready((await membershipsOf(ids)).people),
 				pick: (ids, choice) => wentOn(ids, (how) => actions.assign(ids, [choice], how)),
 				unpick: (ids, choice) =>
-					takeOff(ids, choice, 'person', () => peopleStore.assign(ids, [choice.id], false)),
+					takeOff(
+						ids,
+						choice,
+						'person',
+						() => peopleStore.assign(ids, [choice.id], false),
+						(done) => {
+							membershipsMoved();
+							saidOff(choice, done, membershipsMoved);
+						}
+					),
 				create: makePerson
 			},
 			site: {

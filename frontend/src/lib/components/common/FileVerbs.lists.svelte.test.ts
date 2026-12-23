@@ -189,7 +189,13 @@ describe('taking the files back off a list', () => {
 		},
 		{
 			id: 'assign',
-			wrote: () => vi.spyOn(people, 'assign').mockResolvedValue(WROTE),
+			wrote: () =>
+				vi.spyOn(people, 'assign').mockResolvedValue({
+					...WROTE,
+					only: { id: ONE, name: 'f-otter.mp4' },
+					decision_ids: ['d1'],
+					faces: 0
+				}),
 			says: 'f-otter.mp4 was removed from Marram'
 		},
 		{

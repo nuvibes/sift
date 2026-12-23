@@ -105,7 +105,7 @@ function around(items: Actionable[]) {
 beforeEach(() => {
 	vi.clearAllMocks();
 	store.tags.assign.mockResolvedValue({ ...done, changed: 1 });
-	store.people.assign.mockResolvedValue({ ...done, changed: 1 });
+	store.people.assign.mockResolvedValue({ ...done, changed: 1, decision_ids: [], faces: 0 });
 	store.people.filedUnder.mockResolvedValue({ ...done, changed: 1 });
 	store.collections.add.mockResolvedValue({ ...done, changed: 1 });
 	store.photoSets.add.mockResolvedValue({ ...done, changed: 1 });

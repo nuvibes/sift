@@ -238,7 +238,7 @@ export interface paths {
          * Assign People
          * @description Attach or detach people, for one asset or a selection of them.
          *
-         *     **No file is moved.**
+         *     **No file is moved.** Taking somebody off clears their name from the faces that carry it there.
          */
         post: operations["assign_people_api_assets_people_post"];
         delete?: never;
@@ -20844,6 +20844,39 @@ export interface components {
             /** Paths */
             paths: components["schemas"]["LearningPath"][];
         };
+        /**
+         * PeopleAssigned
+         * @description The reply of `PeopleAssignment`, with what an Undo of a removal needs.
+         */
+        PeopleAssigned: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Decision Ids */
+            decision_ids: string[];
+            /**
+             * Faces
+             * @default 0
+             */
+            faces: number;
+            only: components["schemas"]["FileNamed"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
+        };
         /** PeopleAssignment */
         PeopleAssignment: {
             /**
@@ -20963,6 +20996,11 @@ export interface components {
             locked: boolean;
             /** Name */
             name: string;
+            /**
+             * Named Faces
+             * @default 0
+             */
+            named_faces: number;
             /** Notes */
             notes: string | null;
             /**
@@ -28000,7 +28038,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAdded"];
+                    "application/json": components["schemas"]["PeopleAssigned"];
                 };
             };
             /** @description Validation Error */

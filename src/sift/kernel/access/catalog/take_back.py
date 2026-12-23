@@ -459,16 +459,18 @@ _KEEP_EDITED: Mapping[str, str] = {
 
 _KEEP_FOR_UNDO = "INSERT OR REPLACE INTO undo_rows (receipt_id, seq, row) VALUES (?, ?, ?)"
 _KEPT_FOR_UNDO = "SELECT row FROM undo_rows WHERE receipt_id = ? ORDER BY seq"
+_STILL_HERE = "SELECT id FROM assets WHERE id IN (SELECT value FROM json_each(?))"
 _FORGET_KEPT = "DELETE FROM undo_rows WHERE receipt_id = ?"
 
 
 async def keep_for_undo_on(
-    connection: Connection, receipt_id: str, kept: Sequence[Mapping[str, object]]
+    connection: Connection, receipt_id: str, kept: Sequence[Mapping[str, object]], *, after: int = 0
 ) -> None:
-    """Keep what an Undo of this receipt puts back, in its order. See the section's note."""
+    """Keep what an Undo of this receipt puts back, in its order. See the section's note. `after`
+    is how many an earlier page of the same receipt kept."""
     await connection.executemany(
         _KEEP_FOR_UNDO,
-        [(receipt_id, at, json.dumps(one)) for at, one in enumerate(kept)],
+        [(receipt_id, at, json.dumps(one)) for at, one in enumerate(kept, after)],
     )
 
 
@@ -483,6 +485,12 @@ async def kept_for_undo_on(connection: Connection, receipt_id: str) -> list[dict
         if isinstance(held, dict):
             out.append(held)
     return out
+
+
+async def files_still_here_on(connection: Connection, asset_ids: Sequence[str]) -> set[str]:
+    """Which of a receipt's files are still in the library, since nothing goes back on one gone."""
+    rows = await connection.execute_fetchall(_STILL_HERE, (json.dumps(list(asset_ids)),))
+    return {str(row["id"]) for row in rows}
 
 
 async def forget_kept_on(connection: Connection, receipt_id: str) -> None:

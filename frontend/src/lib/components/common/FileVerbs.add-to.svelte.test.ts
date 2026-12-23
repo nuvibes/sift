@@ -170,7 +170,10 @@ describe('a pick from the selection bar acts on the whole selection', () => {
 		{
 			id: 'assign',
 			label: 'Person',
-			wrote: () => vi.spyOn(people, 'assign').mockResolvedValue(WROTE) as never
+			wrote: () =>
+				vi
+					.spyOn(people, 'assign')
+					.mockResolvedValue({ ...WROTE, decision_ids: [], faces: 0 }) as never
 		},
 		{
 			id: 'tag',

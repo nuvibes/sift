@@ -262,6 +262,18 @@ DECISIONS: dict[str, Decision] = {
         reverse=("slices.performance.benchmark:BenchmarkReceipts.reverse",),
         within=("slices.settings_hub.service",),
     ),
+    "slices.people.off_files:OffFiles": Decision(
+        accept=("slices.people.off_files:OffFiles.take_off",),
+        reverse=("slices.people.off_files:OffFiles.reverse",),
+        within=(
+            "slices.faces.names_on_files",
+            "slices.faces.store_removals",
+            "slices.faces.store_found",
+            "slices.faces.store_references",
+            *_FACES,
+            *_CATALOG,
+        ),
+    ),
     "slices.people.queue:UsernameQueue": Decision(
         accept=("slices.people.service_usernames:UsernamesMixin.attach_username",),
         reverse=("slices.people.queue:UsernameQueue.reverse",),

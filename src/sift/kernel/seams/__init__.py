@@ -3,12 +3,19 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Collection,
+    Mapping,
+    Sequence,
+)
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from sift.kernel.access import AssetFilter, Viewer
-from sift.kernel.attribution import FolderFaces, FolderStamp
+from sift.kernel.attribution import FacesUnnamed, FolderFaces, FolderStamp
 from sift.kernel.db import Connection, Params, Row
 from sift.kernel.forgetting import RemovedFile
 from sift.kernel.library_write import Placed, Room, Staged
@@ -157,6 +164,28 @@ class FaceEvidenceSeam(Protocol):
         self, group_id: str, person_id: str, *, folder_id: str, files: int, of: int
     ) -> bool: ...
     async def withdraw_proposals(self, folder_id: str, person_id: str) -> int: ...
+
+
+@runtime_checkable
+class FileFacesSeam(Protocol):
+    """The faces naming somebody in a file, for the feature that puts people on files.
+
+    `unname_on` and `name_again_on` run in the caller's write; the rest open their own after it."""
+
+    async def named_in(self, asset_id: str) -> dict[str, int]: ...
+    async def unname_on(
+        self, connection: Connection, person_id: str, asset_ids: Sequence[str]
+    ) -> FacesUnnamed: ...
+    async def name_again_on(
+        self,
+        connection: Connection,
+        person_id: str,
+        kept: Sequence[Mapping[str, object]],
+        *,
+        claiming: Collection[str],
+    ) -> tuple[int, int]: ...
+    async def settled(self, asset_ids: Sequence[str]) -> None: ...
+    async def pictures_back(self, person_id: str, starters: Sequence[str]) -> None: ...
 
 
 @runtime_checkable
@@ -350,6 +379,7 @@ __all__ = [
     "DownloaderSeam",
     "DuplicatePairSeam",
     "FaceEvidenceSeam",
+    "FileFacesSeam",
     "FilingSeam",
     "FilterEngine",
     "ForgetGoneSeam",

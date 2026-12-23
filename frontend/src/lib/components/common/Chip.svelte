@@ -100,9 +100,9 @@
 		removeLabel?: string;
 		/**
 		 * Ask before removing, naming the thing; the sheet draws the chip itself. Absent removes
-		 * now.
+		 * now. `also` is a sentence on what else goes.
 		 */
-		confirm?: { what: string; where?: string };
+		confirm?: { what: string; where?: string; also?: string };
 		/** Drawn as the drop target it currently is. Set by whoever owns the drag. */
 		dropping?: boolean;
 		disabled?: boolean;
@@ -165,14 +165,19 @@
 		if (confirm) void recallInterfaceState();
 	});
 
-	function remove(event: MouseEvent) {
-		event.stopPropagation();
+	/** Ask as the cross does, for a second way in to the same removal. */
+	export function askToRemove(): void {
 		if (confirm && !chipRemoveSkipped()) {
 			stopAsking = false;
 			asking = true;
 			return;
 		}
 		onremove?.();
+	}
+
+	function crossed(event: MouseEvent) {
+		event.stopPropagation();
+		askToRemove();
 	}
 
 	/* Written only after the button is pressed; a cancelled tick agrees to nothing. */
@@ -244,7 +249,7 @@
 	{/if}
 
 	{#if onremove}
-		<button type="button" class="remove" onclick={remove} aria-label={removeLabel} {disabled}>
+		<button type="button" class="remove" onclick={crossed} aria-label={removeLabel} {disabled}>
 			<Icon name="close" size={ICON} />
 		</button>
 	{/if}
@@ -260,6 +265,7 @@
 		onconfirm={confirmed}
 	>
 		{#snippet extra()}
+			{#if confirm?.also}<p class="also">{confirm.also}</p>{/if}
 			{#if confirm?.where}
 				<!-- The thing itself, deep-linked; following it shuts the sheet. -->
 				<div class="subject">
@@ -597,6 +603,13 @@
 	}
 
 	/* The thing the question is about, on its own line; this is only the room around it. */
+	/* What else goes, under the consequence and in its hand. */
+	.also {
+		margin: 0;
+		font: var(--text-body);
+		color: var(--sift-ink-2);
+	}
+
 	.subject {
 		display: flex;
 		margin-block-start: var(--space-3);

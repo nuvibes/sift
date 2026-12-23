@@ -84,6 +84,8 @@ def test_assigning_a_person_moves_no_file(client: TestClient, library: Library) 
         "reason_many": None,
         "vault_locked": False,
         "only": {"id": library.shared, "name": "shared.mp4"},
+        "decision_ids": [],
+        "faces": 0,
     }
 
     assert library.path_of("shared").exists()
@@ -109,6 +111,8 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "reason_many": None,
         "vault_locked": False,
         "only": {"id": library.shared, "name": "shared.mp4"},
+        "decision_ids": [],
+        "faces": 0,
     }
     assert assign(client, [library.shared], [person]).json() == {
         "changed": 0,
@@ -117,6 +121,8 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "reason_many": None,
         "vault_locked": False,
         "only": None,
+        "decision_ids": [],
+        "faces": 0,
     }
 
 
@@ -125,13 +131,17 @@ def test_a_person_can_be_taken_off_again(client: TestClient, library: Library) -
     person = make_person(client, "Jane Doe")
     assign(client, [library.shared], [person])
 
-    assert assign(client, [library.shared], [person], add=False).json() == {
+    done = assign(client, [library.shared], [person], add=False).json()
+
+    assert len(done.pop("decision_ids")) == 1
+    assert done == {
         "changed": 1,
         "skipped": 0,
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
-        "only": None,
+        "only": {"id": library.shared, "name": "shared.mp4"},
+        "faces": 0,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []
 
@@ -189,6 +199,8 @@ def test_one_unknown_asset_is_skipped_and_the_rest_are_assigned(
         # to unlock for it would be an offer that changes nothing.
         "vault_locked": False,
         "only": {"id": library.shared, "name": "shared.mp4"},
+        "decision_ids": [],
+        "faces": 0,
     }
     assert [row["name"] for row in client.get(f"/api/assets/{library.shared}/people").json()] == [
         "Jane Doe"
@@ -222,6 +234,8 @@ def test_a_selection_where_NOTHING_can_be_reached_writes_nothing_and_says_so(
         "reason_many": "Sift couldn't find the files.",
         "vault_locked": False,
         "only": None,
+        "decision_ids": [],
+        "faces": 0,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []
 

@@ -51,19 +51,16 @@ async def test_a_person_on_many_files_is_a_write_per_page_and_resumes(
     writes.fail_at = 2
 
     with pytest.raises(RuntimeError):
-        await service.assign(files, [person.id], add=True, actor=actor)
+        await service.assign(files, [person.id], actor=actor)
     assert await count_of(temp_db, _ON, (person.id,)) == PAGE
 
     writes.fail_at = 0
     writes.opened = 0
-    assert await service.assign(files, [person.id], add=True, actor=actor) == FILES - PAGE
+    assert await service.assign(files, [person.id], actor=actor) == FILES - PAGE
     assert writes.opened == pages(FILES, PAGE)
     assert await count_of(temp_db, _ON, (person.id,)) == FILES
     assert await count_of(temp_db, _NAMED, ("linked",)) == FILES
     assert await count_of(temp_db, _ACTS, ("linked",)) == 2
-
-    assert await service.assign(files, [person.id], add=False, actor=actor) == FILES
-    assert await count_of(temp_db, _ON, (person.id,)) == 0
 
 
 async def test_files_under_a_site_are_a_write_per_page_and_resume(

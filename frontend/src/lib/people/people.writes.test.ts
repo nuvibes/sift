@@ -107,18 +107,34 @@ describe("a person's own records", () => {
 
 describe('putting files on people and Sites', () => {
 	it('attaches in one write and reads the list again', async () => {
-		mocked.post.mockResolvedValue(WROTE);
+		mocked.post.mockResolvedValue({ ...WROTE, decision_ids: ['d1'], faces: 1 });
 		mocked.get.mockResolvedValue(page([person()]));
 		const history = vi.spyOn(recorded, 'changed');
 		const store = new People();
 
-		expect(await store.assign(['f1', 'f2'], ['p1'], false)).toEqual(WROTE);
+		expect(await store.assign(['f1', 'f2'], ['p1'], false)).toEqual({
+			...WROTE,
+			decision_ids: ['d1'],
+			faces: 1
+		});
 
 		expect(mocked.post).toHaveBeenCalledWith('/assets/people', {
 			body: { asset_ids: ['f1', 'f2'], person_ids: ['p1'], add: false }
 		});
 		expect(history).toHaveBeenCalled();
 		expect(store.items).toEqual([person()]);
+	});
+
+	it('keeps the receipt of every request a long selection takes', async () => {
+		mocked.post
+			.mockResolvedValueOnce({ ...WROTE, decision_ids: ['d1'], faces: 2 })
+			.mockResolvedValueOnce({ ...WROTE, decision_ids: ['d2'], faces: 1 });
+		mocked.get.mockResolvedValue(page([]));
+		const files = Array.from({ length: 501 }, (_, at) => `f${at}`);
+
+		const done = await new People().assign(files, ['p1'], false);
+
+		expect(done).toMatchObject({ decision_ids: ['d1', 'd2'], faces: 3 });
 	});
 
 	it('files under a Site without reading the people again', async () => {

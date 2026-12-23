@@ -181,6 +181,21 @@ describe('a cross that asks first', () => {
 		expect(document.body.textContent).toContain('Remove from the Collection Keepers');
 	});
 
+	it('says what else goes, under its own sentence', () => {
+		remembered.skipped = false;
+		const chip = render({
+			onremove: () => {},
+			removeLabel: `Remove ${WHO} from this file`,
+			confirm: { what: WHO, also: 'This also clears something.' }
+		});
+
+		press(cross(chip));
+
+		const said = document.querySelector('[role="alertdialog"]')?.textContent;
+		expect(said).toContain('Nothing is deleted and the file stays where it is.');
+		expect(said).toContain('This also clears something.');
+	});
+
 	it('puts the thing itself on the question, as a link to its own page', () => {
 		/*
 		 * The chips behind the sheet are under the veil, so the thing is drawn on the sheet as the

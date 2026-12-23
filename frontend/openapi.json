@@ -19767,6 +19767,82 @@
         "title": "Path",
         "type": "object"
       },
+      "PeopleAssigned": {
+        "description": "The reply of `PeopleAssignment`, with what an Undo of a removal needs.",
+        "properties": {
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "decision_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Decision Ids",
+            "type": "array"
+          },
+          "faces": {
+            "default": 0,
+            "title": "Faces",
+            "type": "integer"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileNamed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Many"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "vault_locked": {
+            "default": false,
+            "title": "Vault Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped",
+          "reason",
+          "reason_many",
+          "vault_locked",
+          "only",
+          "decision_ids",
+          "faces"
+        ],
+        "title": "PeopleAssigned",
+        "type": "object"
+      },
       "PeopleAssignment": {
         "properties": {
           "add": {
@@ -20063,6 +20139,11 @@
             "title": "Name",
             "type": "string"
           },
+          "named_faces": {
+            "default": 0,
+            "title": "Named Faces",
+            "type": "integer"
+          },
           "notes": {
             "anyOf": [
               {
@@ -20177,6 +20258,7 @@
           "automatic",
           "source",
           "source_name",
+          "named_faces",
           "favorite",
           "rating",
           "o_count",
@@ -36940,7 +37022,7 @@
     },
     "/api/assets/people": {
       "post": {
-        "description": "Attach or detach people, for one asset or a selection of them.\n\n**No file is moved.**",
+        "description": "Attach or detach people, for one asset or a selection of them.\n\n**No file is moved.** Taking somebody off clears their name from the faces that carry it there.",
         "operationId": "assign_people_api_assets_people_post",
         "requestBody": {
           "content": {
@@ -36957,7 +37039,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FilesAdded"
+                  "$ref": "#/components/schemas/PeopleAssigned"
                 }
               }
             },

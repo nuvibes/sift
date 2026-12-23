@@ -13,7 +13,6 @@ from sift.kernel.access import (
     bump_stamps_for_object,
     clear_refusal_on,
     file_assets_under_site_on,
-    refuse_person_on,
 )
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling
@@ -43,7 +42,6 @@ from sift.slices.people.service_statements import (
     _AUTOMATIC_ON_ASSET,
     _FILINGS_OF_ASSET,
     _PEOPLE_OF_ASSET,
-    _UNASSIGN_PERSON,
     _UNFILE_ASSET_FROM_SITE,
     _UNFILE_ASSET_FROM_USERNAME,
     _USERNAME_NAME,
@@ -75,27 +73,21 @@ async def _assign_page(
     asset_ids: Sequence[str],
     person_ids: Sequence[str],
     *,
-    add: bool,
     actor: Actor,
     names: Mapping[str, str] | None,
-    now: int,
     acts: dict[str, str],
 ) -> tuple[list[str], Audience]:
-    """One page of `assign`: the rows, the refusals, the stamps, the files that moved added to each
-    person's one act for the press (`acts`, by person); each moved row's file and who to tell."""
-    statement = _ASSIGN_PERSON if add else _UNASSIGN_PERSON
+    """One page of `assign`: the rows, the refusals cleared, the stamps, the files that moved added
+    to each person's one act for the press (`acts`, by person); each moved row's file and who to
+    tell."""
     moved: set[str] = set()
     #: The pairs that really changed, which is what the record is written from. A drag that
     #: attaches somebody who is already on the file writes no row and is not an act.
     pairs: set[tuple[str, str]] = set()
     for asset_id in asset_ids:
         for person_id in person_ids:
-            cursor = await connection.execute(statement, (asset_id, person_id))
-            # Remembered either way, and in the same transaction as the change itself.
-            if add:
-                await clear_refusal_on(connection, asset_id=asset_id, person_id=person_id)
-            else:
-                await refuse_person_on(connection, asset_id=asset_id, person_id=person_id, now=now)
+            cursor = await connection.execute(_ASSIGN_PERSON, (asset_id, person_id))
+            await clear_refusal_on(connection, asset_id=asset_id, person_id=person_id)
             if cursor.rowcount > 0:
                 moved.add(person_id)
                 pairs.add((asset_id, person_id))
@@ -110,7 +102,7 @@ async def _assign_page(
         acts[person_id] = await record_press(
             connection,
             actor=actor,
-            verb="linked" if add else "unlinked",
+            verb="linked",
             files=sorted(asset_id for asset_id, one in pairs if one == person_id),
             object=Object(kind="person", id=person_id, name=(names or {}).get(person_id)),
             into=acts.get(person_id),
@@ -119,7 +111,7 @@ async def _assign_page(
 
 
 class FilesMixin(PeopleBase):
-    """Puts people on files and takes them off, and files a file under a Site or a username."""
+    """Puts people on files, and files a file under a Site or a username."""
 
     async def people_of(self, viewer: Viewer, asset_id: str) -> list[Person]:
         """Who is in one asset."""
@@ -142,14 +134,12 @@ class FilesMixin(PeopleBase):
         asset_ids: Sequence[str],
         person_ids: Sequence[str],
         *,
-        add: bool,
         actor: Actor,
         names: Mapping[str, str] | None = None,
         landed: list[str] | None = None,
     ) -> int:
-        """Attach or detach people, and touch no file on disk; a paced page of files per write.
-        `landed` is given each file that changed, once per person."""
-        now = int(time.time())
+        """Put people on files, and touch no file on disk; a paced page of files per write.
+        `landed` is given each file that changed, once per person. `OffFiles` takes them off."""
         written = 0
         acts: dict[str, str] = {}
 
@@ -161,10 +151,8 @@ class FilesMixin(PeopleBase):
                     connection,
                     page,
                     person_ids,
-                    add=add,
                     actor=actor,
                     names=names,
-                    now=now,
                     acts=acts,
                 )
                 announce(told, About.LIBRARY)

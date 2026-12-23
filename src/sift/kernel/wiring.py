@@ -41,6 +41,7 @@ from sift.kernel.seams import (
     BoxPicturesSeam,
     DisagreementSeam,
     FaceEvidenceSeam,
+    FileFacesSeam,
     FilterEngine,
     ForgetGoneSeam,
     PhotoSetSeam,
@@ -218,6 +219,9 @@ SEMANTIC_SEARCH: Part[SemanticSeam] = Part("semantic_search")
 
 FACE_EVIDENCE: Part[FaceEvidenceSeam] = Part("face_evidence")
 """What the faces in a folder say, for a feature that reads folder names."""
+
+FILE_FACES: Part[FileFacesSeam] = Part("file_faces")
+"""The faces that name somebody in a file, un-named when a person comes off it."""
 
 DISAGREEMENTS: Part[DisagreementSeam] = Part("disagreements")
 """How many fields a stash-box disagrees with about one record, for the tab strip's mark."""

@@ -110,9 +110,6 @@ ON CONFLICT(person_id, user_id) DO UPDATE SET
 _ASSIGN_PERSON = "INSERT OR IGNORE INTO asset_people (asset_id, person_id) VALUES (?, ?)"
 
 
-_UNASSIGN_PERSON = "DELETE FROM asset_people WHERE asset_id = ? AND person_id = ?"
-
-
 #: `added_at` is named and bound like every other column here. The column is nullable, so leaving it
 #: out would write an alias that arrived at no moment, which is what a row from before the column
 #: existed looks like, and the two must not be confusable.

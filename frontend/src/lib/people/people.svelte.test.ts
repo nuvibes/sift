@@ -57,6 +57,7 @@ function person(overrides: Partial<Person> = {}): Person {
 		// Which pass named them, where one did. Null is what a person doing it looks like.
 		source: null,
 		faces_claimed: 0,
+		named_faces: 0,
 		shared: false,
 		restricted: false,
 		art: null,

@@ -65,6 +65,7 @@ from sift.slices.faces.models import (
     ToCheckKind,
     ToCheckShow,
 )
+from sift.slices.faces.names_on_files import NamesOnFiles
 from sift.slices.faces.packs import Pack, PackError
 from sift.slices.faces.queue import (
     DISAGREEMENTS,
@@ -205,6 +206,7 @@ __all__ = [
     "FingerprintRecords",
     "IdentifiedRecords",
     "IgnoredRecords",
+    "NamesOnFiles",
     "Opener",
     "Origin",
     "Pack",

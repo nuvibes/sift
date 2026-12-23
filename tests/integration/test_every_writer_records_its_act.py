@@ -151,22 +151,21 @@ async def test_adding_renaming_and_deleting_somebody_each_leave_a_line(
     assert [one.verb for one in found] == ["deleted", "renamed", "added"]
 
 
-async def test_taking_somebody_off_a_file_is_recorded_although_the_link_row_has_gone(
+async def test_putting_somebody_on_a_file_names_who(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The fault the whole record exists to end: a removal erasing the link retroactively."""
+    """`test_off_files.py` has the other half: taking somebody off writes a receipt."""
     people = PeopleService(temp_db, access)
-    await people.assign([world.solo], [world.person], add=False, actor=Actor.user(actors.admin.id))
+    await temp_db.execute("DELETE FROM asset_people")
     await people.assign(
         [world.solo],
         [world.person],
-        add=True,
         actor=Actor.user(actors.admin.id),
         names={world.person: _KEEPER},
     )
 
     found = await events_of_asset(temp_db, actors.admin, world.solo)
-    assert [one.verb for one in found] == ["linked", "unlinked"]
+    assert [one.verb for one in found] == ["linked"]
     assert found[0].object is not None
     assert found[0].object.id == world.person
     assert found[0].object.name == _KEEPER
