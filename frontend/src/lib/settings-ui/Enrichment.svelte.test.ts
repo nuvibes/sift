@@ -29,9 +29,10 @@ vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 
 import Enrichment from './Enrichment.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
-import { noServerAt } from '../../test-setup';
+import { noServerAt, pressWithMouse } from '../../test-setup';
 
 /* Left unanswered on purpose: the settings values, read on the way past. */
 noServerAt('/api/settings');
@@ -406,4 +407,56 @@ it('answers a link to a switch behind More settings while lookups are off by rin
 		Element.prototype.scrollIntoView = scrolled;
 		show.mockRestore();
 	}
+});
+
+it('says why a save was refused, and puts the switch back', async () => {
+	const show = vi.spyOn(toasts, 'show');
+	mocks.fetchSettings.mockResolvedValue(
+		connections([entry('stash_boxes.scan', { label: 'Match files', value: false })])
+	);
+	mocks.saveSettings.mockRejectedValue(new Error('down'));
+	await draw();
+	const toggle = host.querySelector<HTMLElement>('[role="switch"]')!;
+	toggle.click();
+	await vi.waitFor(() =>
+		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", { tone: 'error' })
+	);
+	flushSync();
+	expect(toggle.getAttribute('aria-checked')).toBe('false');
+});
+
+/* The select primitive captures the pointer, which jsdom does not implement. */
+for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
+	if (!(name in Element.prototype)) {
+		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
+	}
+}
+
+it('says why when every rule together was refused', async () => {
+	const show = vi.spyOn(toasts, 'show');
+	const rule = (key: string) =>
+		entry(key, {
+			label: key,
+			value: 'merge',
+			choices: ['merge', 'ignore'],
+			choice_labels: ['Merge', 'Ignore']
+		});
+	mocks.fetchSettings.mockResolvedValue(
+		connections([
+			entry('stash_boxes.scan', { label: 'Match files', value: true }),
+			rule('enrich.asset.title')
+		])
+	);
+	mocks.saveSettings.mockRejectedValue(new Error('down'));
+	await draw();
+	pressWithMouse(host.querySelector('.ui-select[aria-label="For every field"]'));
+	flushSync();
+	pressWithMouse(
+		[...document.querySelectorAll('.ui-select-item')].find((one) =>
+			one.textContent?.includes('Ignore')
+		)
+	);
+	await vi.waitFor(() =>
+		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", { tone: 'error' })
+	);
 });

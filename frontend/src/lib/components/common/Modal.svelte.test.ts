@@ -36,6 +36,7 @@ function render(overrides: Record<string, unknown> = {}) {
 		description: 'What is on the disk, inside the folders your library covers.',
 		children: body,
 		onback: undefined as (() => void) | undefined,
+		held: false,
 		...overrides
 	});
 
@@ -177,5 +178,28 @@ describe('where it is drawn', () => {
 
 		expect(host.contains(sheet)).toBe(false);
 		expect(sheet.parentElement?.closest('section')).toBeNull();
+	});
+});
+
+describe('a sheet held up by its work', () => {
+	it('answers neither Escape nor a step back until it is let go', () => {
+		let backs = 0;
+		const { props } = render({ held: true, onback: () => (backs += 1) });
+		const escape = () => {
+			document.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			);
+			flushSync();
+		};
+
+		escape();
+		expect(props.open).toBe(true);
+		expect(backs).toBe(0);
+
+		props.held = false;
+		props.onback = undefined;
+		flushSync();
+		escape();
+		expect(props.open).toBe(false);
 	});
 });

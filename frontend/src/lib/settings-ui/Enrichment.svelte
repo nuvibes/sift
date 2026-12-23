@@ -1,7 +1,13 @@
 <script lang="ts">
 	/* What a stash-box is allowed to write, field by field. */
 	import { onMount, type Snippet } from 'svelte';
-	import { fetchSettings, saveSettings, type SettingEntry } from '$lib/settings-ui/settings';
+	import {
+		fetchSettings,
+		refusalOf,
+		saveSettings,
+		type SettingEntry
+	} from '$lib/settings-ui/settings';
+	import { toasts } from '$lib/shell/toasts.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { Problem, Skeleton } from '$lib/components/common';
 	import SettingGroup from './SettingGroup.svelte';
@@ -153,8 +159,9 @@
 		values = { ...values, ...batch };
 		try {
 			await saveSettings(batch);
-		} catch {
+		} catch (error) {
 			values = before;
+			toasts.show(refusalOf(error), { tone: 'error' });
 		}
 	}
 
@@ -163,10 +170,9 @@
 		values = { ...values, [key]: next };
 		try {
 			await saveSettings({ [key]: next });
-		} catch {
-			// Put it back. A control that stays where it was pushed after the write failed is a
-			// screen telling somebody a thing is true when it is not.
+		} catch (error) {
 			values = { ...values, [key]: before };
+			toasts.show(refusalOf(error), { tone: 'error' });
 		}
 	}
 

@@ -50,6 +50,8 @@
 		onOpenChange?: (open: boolean) => void;
 		/** Escape calls this instead of closing, to pop a step; pass the step's own Back. */
 		onback?: () => void;
+		/** Stays up while its work runs: neither Escape nor a press outside closes it. */
+		held?: boolean;
 		/** Where focus lands on open; a plain `autofocus` loses to the library's. */
 		onOpenAutoFocus?: (event: Event) => void;
 		/** The contents, handed the two buttons wired into the dialog's own dismiss. */
@@ -71,6 +73,7 @@
 		footer,
 		onOpenChange,
 		onback,
+		held = false,
 		onOpenAutoFocus,
 		children,
 		portalTo
@@ -85,9 +88,9 @@
 
 	/* Escape is prevented so the sheet stays up while `onback` pops a step. */
 	function escaped(event: KeyboardEvent) {
-		if (!onback) return;
+		if (!onback && !held) return;
 		event.preventDefault();
-		onback();
+		if (!held) onback?.();
 	}
 
 	/** Whether the sentence was written as markup rather than passed as a string. */
@@ -98,11 +101,11 @@
 	/* Enter in a one-line box presses the sheet's one act (`enterPresses`); a form inside answers
 	   its own Enter, and a box that acts on Enter itself takes the key first. */
 	$effect(() => {
-		const held = sheet;
-		if (!held) return;
-		const pressed = (event: KeyboardEvent) => enterPresses(event, held);
-		held.addEventListener('keydown', pressed);
-		return () => held.removeEventListener('keydown', pressed);
+		const drawn = sheet;
+		if (!drawn) return;
+		const pressed = (event: KeyboardEvent) => enterPresses(event, drawn);
+		drawn.addEventListener('keydown', pressed);
+		return () => drawn.removeEventListener('keydown', pressed);
 	});
 </script>
 
@@ -116,7 +119,7 @@
 
 		<Parts.Content
 			forceMount
-			interactOutsideBehavior="close"
+			interactOutsideBehavior={held ? 'ignore' : 'close'}
 			onEscapeKeydown={escaped}
 			{onOpenAutoFocus}
 		>

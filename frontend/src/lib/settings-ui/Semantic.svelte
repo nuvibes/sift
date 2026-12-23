@@ -115,6 +115,7 @@
 			entries = new Map(all.map((entry) => [entry.key, entry]));
 			enabled = Boolean(entries.get(ENABLED_KEY)?.value);
 			status = state;
+			loadFailed = false;
 		} catch {
 			if (mine === generation) loadFailed = true;
 		}

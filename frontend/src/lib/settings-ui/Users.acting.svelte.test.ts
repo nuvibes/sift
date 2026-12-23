@@ -359,3 +359,19 @@ describe('turning sign-in off, and deleting', () => {
 		await vi.waitFor(() => expect(said()).toContain("Couldn't delete wren"));
 	});
 });
+
+describe('resetting one guest after another', () => {
+	it('opens with nothing typed for the guest before', async () => {
+		await show([ADMIN, GUEST]);
+		await press('Reset password');
+		await type(field('New password'), PASSWORD);
+		await type(field('New password again'), 'something-else-19');
+		await submitAround(field('New password'));
+		expect(document.body.textContent).toContain("The two passwords don't match.");
+
+		await press('Reset password');
+		expect(field('New password').value).toBe('');
+		expect(field('New password again').value).toBe('');
+		expect(document.body.textContent).not.toContain("The two passwords don't match.");
+	});
+});

@@ -42,13 +42,16 @@
 	const shown = $derived(device?.device_id ? inFours(device.device_id) : null);
 
 	async function copy(): Promise<void> {
-		if (shown && (await copyText(shown))) toasts.show(COPY.copied);
+		if (!shown) return;
+		if (await copyText(shown)) toasts.show(COPY.copied);
+		else toasts.show("Couldn't copy the device id", { tone: 'error' });
 	}
 
 	async function reset(): Promise<void> {
 		busy = true;
 		try {
 			device = await resetDevice();
+			problem = null;
 			toasts.show(COPY.wasReset);
 		} catch (error) {
 			problem = error instanceof ApiError ? (error.detail ?? error.message) : COPY.cannotReset;
@@ -71,11 +74,14 @@
 		<!-- A reset is rare and changes what every later swap is told, so it waits behind the
 		     three dots and a confirm rather than sitting beside Copy. -->
 		<Hint
-			onlyWhy
 			heading={COPY.more}
 			sentence={shown || !device ? '' : device.locked ? GREYED.secretsLocked : COPY.notYet}
 		>
 			<MenuButton label={COPY.more} disabled={!shown || busy}>
+				{#snippet trigger({ props })}
+					<!-- The Hint around it names it, so it takes no tooltip of its own. -->
+					<Button {...props} tone="ghost" icon="more_vert" aria-label={COPY.more} />
+				{/snippet}
 				<ContextMenuItem label={COPY.reset.press} onselect={() => (confirming = true)} />
 			</MenuButton>
 		</Hint>

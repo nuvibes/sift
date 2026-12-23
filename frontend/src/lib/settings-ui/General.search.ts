@@ -64,6 +64,8 @@ export const COPY = {
 		restarting: (machine: string | null) =>
 			`Sift is restarting on ${machine ?? 'the computer running it'}\u2026`,
 		cannot: "Sift didn't get the request to restart. Check your connection, then try again.",
+		cannotStart:
+			"Your change to Start Sift when Windows starts couldn't be saved, so check your connection and try again.",
 		slow: "Sift hasn't come back yet. Wait a moment, then reload this page.",
 		firewall: {
 			label: 'Firewall',

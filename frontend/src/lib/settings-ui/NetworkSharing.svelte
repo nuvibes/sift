@@ -114,7 +114,7 @@
 <!-- WHAT IS HAPPENING, SAID THE INSTANT IT STARTS. -->
 <Modal
 	open={sharingBusy}
-	onOpenChange={() => undefined}
+	held
 	title="Changing network sharing"
 	description="Sift is restarting on a different network address, which takes a few seconds. Nothing is lost, and this page comes back by itself."
 >

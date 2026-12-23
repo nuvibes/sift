@@ -109,11 +109,18 @@
 		void readLastCopy();
 	});
 
+	/* What a read of the list said when it failed: the next good read takes back that alone, never
+	   what an act was refused for. */
+	let unread: string | null = null;
+
 	async function read() {
 		try {
 			server = await api.get<LibrariesView>('/libraries');
+			if (unread !== null && problem === unread) problem = null;
+			unread = null;
 		} catch (error) {
-			problem = sayRefusal(error, COPY.cannotList);
+			unread = sayRefusal(error, COPY.cannotList);
+			problem = unread;
 		}
 		if (offered) {
 			shell = await bridge.libraries();

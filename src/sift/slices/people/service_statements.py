@@ -107,7 +107,11 @@ ON CONFLICT(person_id, user_id) DO UPDATE SET
 
 # `OR IGNORE` because assigning a person to something they are already on is not an error. Drag
 # the same clip onto the same face twice and the second is a no-op, which is what doing it means.
-_ASSIGN_PERSON = "INSERT OR IGNORE INTO asset_people (asset_id, person_id) VALUES (?, ?)"
+# `decided_at` goes on the row, not only on the press: a merge moves the row to a person the press
+# never named, and the row is then all that says when.
+_ASSIGN_PERSON = (
+    "INSERT OR IGNORE INTO asset_people (asset_id, person_id, decided_at) VALUES (?, ?, ?)"
+)
 
 
 #: `added_at` is named and bound like every other column here. The column is nullable, so leaving it

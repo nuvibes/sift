@@ -134,11 +134,9 @@
 	/** Which user a row-level request is in flight for, so two clicks cannot race. */
 	let busy = $state<string | null>(null);
 
-	/** The user the reset form is open on, and what is typed into it. */
-	let resetting = $state<User | null>(null);
-	let resetPassword = $state('');
-	let resetPasswordAgain = $state('');
-	let resetError = $state<string | undefined>(undefined);
+	/** The open reset form: whose password it sets, what is typed and what was refused. A new one
+	 *  per opening, so nothing typed for one guest is there for the next. */
+	let reset = $state<{ user: User; password: string; again: string; error?: string } | null>(null);
 
 	/* Who is being removed, and whether the question is on screen: two things rather than one. */
 	let removing = $state<User | null>(null);
@@ -246,9 +244,7 @@
 				label: 'Reset password',
 				icon: 'lock',
 				run: () => {
-					resetting = user;
-					resetPassword = '';
-					resetError = undefined;
+					reset = { user, password: '', again: '' };
 				}
 			},
 			{
@@ -342,28 +338,27 @@
 
 	async function resetTheirPassword(event: SubmitEvent) {
 		event.preventDefault();
-		const user = resetting;
-		if (!user) return;
-		resetError = undefined;
-		if (resetPassword !== resetPasswordAgain) {
-			resetError = "The two passwords don't match.";
+		const form = reset;
+		if (!form) return;
+		const { user } = form;
+		form.error = undefined;
+		if (form.password !== form.again) {
+			form.error = "The two passwords don't match.";
 			return;
 		}
 		busy = user.id;
 		try {
 			await api.post<void>(`/auth/users/${user.id}/password`, {
-				body: { new_password: resetPassword }
+				body: { new_password: form.password }
 			});
-			resetting = null;
-			resetPassword = '';
-			resetPasswordAgain = '';
+			if (reset === form) reset = null;
 			toasts.show(`${user.username} has been signed out and needs the new password`, {
 				tone: 'success'
 			});
 		} catch (error) {
 			if (error instanceof ApiError && error.status === 422)
-				resetError = error.detail ?? "That password doesn't meet the requirements.";
-			else resetError = "The new password couldn't be saved.";
+				form.error = error.detail ?? "That password doesn't meet the requirements.";
+			else form.error = "The new password couldn't be saved.";
 		} finally {
 			busy = null;
 		}
@@ -581,48 +576,43 @@
 			</SettingGroup>
 		{/if}
 
-		{#if resetting}
-			<SettingGroup
-				heading="New password for {resetting.username}"
-				help="Set a new password when a guest forgets theirs, which signs the guest out everywhere."
-			>
-				<FormCard onsubmit={resetTheirPassword}>
-					<FieldRow label="New password" error={resetError}>
-						{#snippet control({ id, describedBy, invalid })}
-							<PasswordInput {id} {describedBy} {invalid} bind:value={resetPassword} />
-						{/snippet}
-						{#snippet under()}
-							<PasswordStrength password={resetPassword} />
-						{/snippet}
-					</FieldRow>
+		{#if reset}
+			{#key reset}
+				{@const form = reset}
+				<SettingGroup
+					heading="New password for {form.user.username}"
+					help="Set a new password when a guest forgets theirs, which signs the guest out everywhere."
+				>
+					<FormCard onsubmit={resetTheirPassword}>
+						<FieldRow label="New password" error={form.error}>
+							{#snippet control({ id, describedBy, invalid })}
+								<PasswordInput {id} {describedBy} {invalid} bind:value={form.password} />
+							{/snippet}
+							{#snippet under()}
+								<PasswordStrength password={form.password} />
+							{/snippet}
+						</FieldRow>
 
-					<FieldRow label="New password again">
-						{#snippet control({ id, describedBy })}
-							<PasswordInput {id} {describedBy} bind:value={resetPasswordAgain} />
-						{/snippet}
-						{#snippet press()}
-							<Button
-								tone="ghost"
-								onclick={() => {
-									resetting = null;
-									resetPasswordAgain = '';
-								}}
-							>
-								Cancel
-							</Button>
-							<Hint
-								onlyWhy
-								heading="Reset password"
-								sentence={resetPassword && resetPasswordAgain ? '' : GREYED.emptyBoxes}
-							>
-								<Button type="submit" disabled={!resetPassword || !resetPasswordAgain}>
-									Reset password
-								</Button>
-							</Hint>
-						{/snippet}
-					</FieldRow>
-				</FormCard>
-			</SettingGroup>
+						<FieldRow label="New password again">
+							{#snippet control({ id, describedBy })}
+								<PasswordInput {id} {describedBy} bind:value={form.again} />
+							{/snippet}
+							{#snippet press()}
+								<Button tone="ghost" onclick={() => (reset = null)}>Cancel</Button>
+								<Hint
+									onlyWhy
+									heading="Reset password"
+									sentence={form.password && form.again ? '' : GREYED.emptyBoxes}
+								>
+									<Button type="submit" disabled={!form.password || !form.again}>
+										Reset password
+									</Button>
+								</Hint>
+							{/snippet}
+						</FieldRow>
+					</FormCard>
+				</SettingGroup>
+			{/key}
 		{/if}
 
 		<!-- The rules every guest is held to, under the guests they apply to and below the one

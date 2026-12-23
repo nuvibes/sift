@@ -112,17 +112,17 @@
 			<DateRangePicker.Calendar>
 				{#snippet children({ months, weekdays })}
 					<div class="head">
-						<DateRangePicker.PrevButton aria-label="The month before">
+						<DateRangePicker.PrevButton>
 							{#snippet child({ props })}
-								<button {...props} class="step" type="button">
+								<button {...props} aria-label="Previous month" class="step" type="button">
 									<Icon name="chevron_left" size={16} />
 								</button>
 							{/snippet}
 						</DateRangePicker.PrevButton>
 						<DateRangePicker.Heading class="month" />
-						<DateRangePicker.NextButton aria-label="The month after">
+						<DateRangePicker.NextButton>
 							{#snippet child({ props })}
-								<button {...props} class="step" type="button">
+								<button {...props} aria-label="Next month" class="step" type="button">
 									<Icon name="chevron_right" size={16} />
 								</button>
 							{/snippet}

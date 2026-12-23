@@ -10,7 +10,8 @@
 		NarrowBox,
 		Problem,
 		SettingLink,
-		ShowMore
+		ShowMore,
+		Skeleton
 	} from '$lib/components/common';
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 	import SettingRow from './SettingRow.svelte';
@@ -237,8 +238,10 @@
 
 		{#if knownList.declined}
 			<Empty scope="block">{knownList.declined}</Empty>
-		{:else if !knownList.loaded}
+		{:else if knownList.failed}
 			<Problem message="Couldn't load this list." />
+		{:else if !knownList.loaded}
+			<Skeleton lines={3} />
 		{:else if knownList.people.length === 0}
 			<Empty scope="block">
 				{lookingFor.trim()

@@ -8,12 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
+import { settingChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../test-setup';
 import { COPY } from './Faces.search';
 
 noServerAt('/api/creator-art');
 noServerAt('/api/jobs');
 noServerAt('/api/performance/models');
+noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),
@@ -526,4 +528,20 @@ describe('deleting face data', () => {
 
 		expect(mocks.removal.couldNotStart).toHaveBeenCalledTimes(1);
 	});
+});
+
+it('draws the settings again once a re-read succeeds after one that failed', async () => {
+	await draw(true);
+	mocks.fetchSettings.mockRejectedValueOnce(new Error('down'));
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(host.textContent).toContain("These settings couldn't be loaded.");
+	});
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(host.textContent).not.toContain("These settings couldn't be loaded.");
+	});
+	expect(host.querySelector('[id="faces.more"]')).not.toBeNull();
 });

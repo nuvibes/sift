@@ -59,6 +59,7 @@ from sift.slices.people.service_statements import (
     _UPDATE_SITE,
     _UPDATE_SITE_DETAILS,
 )
+from sift.slices.people.site_merge import _COUNT_FILES
 
 log = get_logger(__name__)
 
@@ -142,6 +143,7 @@ class SiteRecordMixin(PeopleBase):
         # name at all.
         was_called = (await self._site_names([site_id])).get(site_id)
         async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
+            (on,) = await connection.execute_fetchall(_COUNT_FILES, (site_id,))
             await connection.execute(_DELETE_SITE_USERNAMES, (site_id,))
             rows = list(await connection.execute_fetchall(_DELETE_SITE, (site_id,)))
             if rows:
@@ -150,6 +152,7 @@ class SiteRecordMixin(PeopleBase):
                     actor=Actor.user(viewer.id),
                     verb="deleted",
                     subject=Subject(kind="site", id=site_id, name=was_called),
+                    payload=json.dumps({"filed": int(on["n"])}) if int(on["n"]) else None,
                 )
         deleted = bool(rows)
         if deleted:

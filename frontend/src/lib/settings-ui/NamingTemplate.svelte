@@ -50,6 +50,10 @@
 	   (it differs) from one nobody touched (it does not), and leave the first alone. */
 	let storedTemplate: string | null = null;
 
+	/* The Sites given a card here that the server holds no answers for yet, so a re-read keeps
+	   their cards. */
+	const unsaved = new Set<string>();
+
 	async function readOptions(): Promise<void> {
 		try {
 			const [options, supported] = await Promise.all([
@@ -62,8 +66,10 @@
 			tool = options.default.downloader ?? '';
 			tokens = options.tokens;
 			downloaders = options.downloaders;
-			sites = options.sites;
+			for (const one of options.sites) unsaved.delete(one.scope);
+			sites = [...options.sites, ...sites.filter((one) => unsaved.has(one.scope))];
 			known = supported;
+			problem = null;
 		} catch {
 			problem = COPY.cannotLoad;
 		}
@@ -206,7 +212,8 @@
 			);
 			// Refused: the row goes back to what the server holds, so the line under it describes
 			// the rule that will actually name the next file rather than the one that was refused.
-			if (!stored && before) sites = sites.map((one) => (one.scope === scope ? before : one));
+			if (stored) unsaved.delete(scope);
+			else if (before) sites = sites.map((one) => (one.scope === scope ? before : one));
 		})();
 	}
 
@@ -214,6 +221,7 @@
 	function add(scope: string): void {
 		if (!scope || sites.some((one) => one.scope === scope)) return;
 		adding = undefined;
+		unsaved.add(scope);
 		sites = [...sites, { scope, naming: null, dest_folder_id: null, downloader: null }];
 	}
 
@@ -221,6 +229,7 @@
 	async function follow(scope: string): Promise<void> {
 		try {
 			await api.del(`/site-options/${encodeURIComponent(scope)}`);
+			unsaved.delete(scope);
 			sites = sites.filter((one) => one.scope !== scope);
 		} catch {
 			toasts.show(COPY.notUndone, { tone: 'error' });

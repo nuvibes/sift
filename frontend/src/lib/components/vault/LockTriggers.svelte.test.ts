@@ -97,6 +97,29 @@ describe('the timer that locks Sift', () => {
 		expect(mocks.post).toHaveBeenCalledWith('/auth/lock');
 	});
 
+	it('asks again when the server did not take the lock, until it does', async () => {
+		mocks.vault.sessionLocked.mockClear();
+		mocks.post
+			.mockRejectedValueOnce(new Error('offline'))
+			.mockRejectedValueOnce(new Error('offline'));
+		await render();
+
+		await vi.advanceTimersByTimeAsync(5 * 60_000);
+		expect(mocks.post).toHaveBeenCalledTimes(1);
+		expect(mocks.vault.sessionLocked).not.toHaveBeenCalled();
+
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(mocks.post).toHaveBeenCalledTimes(2);
+		expect(mocks.vault.sessionLocked).not.toHaveBeenCalled();
+
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(mocks.post).toHaveBeenCalledTimes(3);
+		expect(mocks.vault.sessionLocked).toHaveBeenCalledOnce();
+
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		expect(mocks.post).toHaveBeenCalledTimes(3);
+	});
+
 	it('does nothing at all for an account with no PIN', async () => {
 		/* The one this file exists for. Locking an account that has nothing to unlock with leaves it
 		 * at a door with no key, and a quiet spell is not a thing that should do that on its own. */

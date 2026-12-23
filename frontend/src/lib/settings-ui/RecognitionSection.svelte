@@ -157,6 +157,7 @@
 			faces = face;
 			semantic = meaning;
 			watermarks = marks;
+			loadFailed = false;
 		} catch {
 			loadFailed = true;
 		}

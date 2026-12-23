@@ -1,5 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { settingChanges } from '$lib/library/changes.svelte';
 import {
+	updates as shared,
 	Updates,
 	describeLastChecked,
 	inlineRuns,
@@ -309,5 +311,25 @@ describe('the release notes', () => {
 		// Both far past the bounded window a link is read in, so neither is short for that reason.
 		const times = Math.ceil(20_000 / marker.length);
 		expect(walkedBy(marker.repeat(times * 2))).toBeLessThan(walkedBy(marker.repeat(times)) * 2.3);
+	});
+});
+
+describe('a first read that fails', () => {
+	it('has ended, and the next setting change asks again', async () => {
+		vi.useFakeTimers();
+		try {
+			fetchMock.mockRejectedValueOnce(new Error('down'));
+			await shared.load();
+			expect(shared.loaded).toBe(true);
+			expect(shared.unavailable).toBe(true);
+
+			fetchMock.mockResolvedValue(answer(AVAILABLE));
+			settingChanges.changed();
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(shared.state?.latest_version).toBe('1.5.0');
+			expect(shared.unavailable).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

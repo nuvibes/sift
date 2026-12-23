@@ -427,7 +427,7 @@
 	<span class="name"><MarkedText text={choice.name} {typed} /></span>
 	{#if choice.within}
 		<!-- Its branch, where that is not the row above. -->
-		<span class="within"><span class="unseen">in </span>{choice.within}</span>
+		<span class="within"><span class="unseen">in</span> {choice.within}</span>
 	{/if}
 	{#if recentIds.has(choice.id)}
 		<!-- Picked lately, said on hover. -->

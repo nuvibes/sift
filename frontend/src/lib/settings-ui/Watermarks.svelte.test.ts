@@ -3,10 +3,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
+import { settingChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../test-setup';
 
 /* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
 noServerAt('/api/performance/models');
+noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),
@@ -151,4 +153,20 @@ it('answers a link to the way out before anything is scanned by saying why it is
 		Element.prototype.scrollIntoView = scrolled;
 		said.mockRestore();
 	}
+});
+
+it('draws the settings again once a re-read succeeds after one that failed', async () => {
+	await draw(true, {});
+	mocks.fetchSettings.mockRejectedValueOnce(new Error('down'));
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(host.textContent).toContain("These settings couldn't be loaded.");
+	});
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(host.textContent).not.toContain("These settings couldn't be loaded.");
+	});
+	expect(host.textContent).toContain('Scan files for Site watermarks');
 });

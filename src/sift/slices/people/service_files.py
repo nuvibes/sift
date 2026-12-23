@@ -76,6 +76,7 @@ async def _assign_page(
     actor: Actor,
     names: Mapping[str, str] | None,
     acts: dict[str, str],
+    now: int,
 ) -> tuple[list[str], Audience]:
     """One page of `assign`: the rows, the refusals cleared, the stamps, the files that moved added
     to each person's one act for the press (`acts`, by person); each moved row's file and who to
@@ -86,7 +87,7 @@ async def _assign_page(
     pairs: set[tuple[str, str]] = set()
     for asset_id in asset_ids:
         for person_id in person_ids:
-            cursor = await connection.execute(_ASSIGN_PERSON, (asset_id, person_id))
+            cursor = await connection.execute(_ASSIGN_PERSON, (asset_id, person_id, now))
             await clear_refusal_on(connection, asset_id=asset_id, person_id=person_id)
             if cursor.rowcount > 0:
                 moved.add(person_id)
@@ -154,6 +155,7 @@ class FilesMixin(PeopleBase):
                     actor=actor,
                     names=names,
                     acts=acts,
+                    now=self._now(),
                 )
                 announce(told, About.LIBRARY)
             written += len(changed)

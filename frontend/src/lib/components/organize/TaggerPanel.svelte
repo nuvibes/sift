@@ -25,7 +25,7 @@
 	import CreatesList from '$lib/components/organize/CreatesList.svelte';
 	import MatchRow from '$lib/components/organize/MatchRow.svelte';
 	import { answered } from '$lib/organize/organize.svelte';
-	import { fields } from '$lib/entity/records.svelte';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import {
 		apply,
 		PAGE,
@@ -169,7 +169,7 @@
 			const first = items[0];
 			rememberAnchor(address.url, path, first ? matchKey(first) : null, page.offset);
 		} catch (error) {
-			failed = problemFrom(error);
+			failed = saveProblem(error, "The matches couldn't be loaded. Reload the page to try again.");
 		} finally {
 			loading = false;
 		}
@@ -223,26 +223,6 @@
 			busy = false;
 		}
 	}
-
-	/** What one field is called, from the registry every record screen reads. A field this version
-	 *  has never heard of falls back to its own key rather than drawing nothing. */
-	function labelOf(field: string): string {
-		return fields.one('asset', field)?.label ?? field;
-	}
-
-	/** A value as one short line. A record row draws these properly; here they only have to be
-	 *  recognisable side by side, and a wrapped list of forty tags would bury the row it is in. */
-	function short(value: unknown): string {
-		if (value === null || value === undefined || value === '') return 'nothing';
-		if (Array.isArray(value)) return value.map((one) => String(one)).join(', ') || 'nothing';
-		return String(value);
-	}
-
-	function sureness(grade: Match['grade']): string {
-		if (grade === 'certain') return 'Exact fingerprint';
-		if (grade === 'likely') return 'Looks the same and is about as long';
-		return 'Looks the same, length unchecked';
-	}
 </script>
 
 <section class="pile" aria-label="Files a stash-box recognized">
@@ -258,7 +238,7 @@
 	     through a queue does over and over. `EntityGrid` does it this way too. -->
 	{#if loading && items.length === 0}
 		<Skeleton lines={3} />
-	{:else if items.length === 0}
+	{:else if items.length === 0 && !failed}
 		<Empty
 			scope="page"
 			icon="shoppingmode"

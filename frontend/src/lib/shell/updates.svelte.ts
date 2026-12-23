@@ -34,10 +34,9 @@ export interface UpdateState {
 
 export class Updates {
 	state = $state<UpdateState | null>(null);
+	/** Whether the first read has ended, well or not: until then the screen draws a skeleton. */
 	loaded = $state(false);
-	/* A guest never sees this screen, and a signed-out browser has bigger problems. Anything else
-	   that goes wrong is the check failing, which is not worth a message: the screen shows what it
-	   knows, which is nothing. */
+	/** The last read failed. The next good one clears it. */
 	unavailable = $state(false);
 	/** What version THIS copy of the application is where it is not the library's own (client mode);
 	 *  null in a browser and on the computer running Sift (`bridge.shellVersion`). */
@@ -47,10 +46,11 @@ export class Updates {
 		void this.readHere();
 		try {
 			this.state = await api.get<UpdateState>('/update/check');
-			this.loaded = true;
 			this.unavailable = false;
 		} catch {
 			this.unavailable = true;
+		} finally {
+			this.loaded = true;
 		}
 	}
 

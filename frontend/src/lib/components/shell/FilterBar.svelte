@@ -166,16 +166,6 @@
 	/* What the target filters by on its own control; the panel counts within it. See `Narrowing`. */
 	const panelWithin = $derived(asQuery(narrowing.within?.() ?? new URLSearchParams()));
 
-	/* `getAll`, not `get`: a facet says "these, and not that one" by repeating its parameter, and
-	   comparing against the first value alone would draw the second as a locked chip. */
-	const locked = $derived(
-		onTheAddress
-			? Object.entries(query).filter(
-					([name, value]) => !describing.read().getAll(name).includes(value)
-				)
-			: []
-	);
-
 	/* The named parameters in the address. `?tags=beach` is what clicking a tag produces, and it is
 	 * a filter somebody can take back off. `q` is the query language and is drawn below. */
 	const named = $derived(

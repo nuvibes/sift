@@ -3,7 +3,7 @@
  * kept as two fields. Every flow (share, hide, delete, merge, tag, rename, pin) lives here once;
  * `wall-verbs.walls.test.ts` refuses a wall importing one of those sheets again. */
 
-import { counted, filesSaid } from '$lib/entity/entity-counts';
+import { counted, filesSaid, picturesSaid } from '$lib/entity/entity-counts';
 import { goto } from '$app/navigation';
 import { api, ApiError, type ApiPath } from '$lib/api/client';
 import { thing } from '$lib/components/common/toast-pieces';
@@ -24,7 +24,7 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import { vault } from '$lib/shell/vault.svelte';
 import { addedToFilter, type FilterField } from '$lib/search/add-to-filter';
 import { filesWallSearch } from '$lib/shell/navigation.svelte';
-import { setKeptFromSwaps, type RefusalSubject } from '$lib/components/swap/swap';
+import { setKeptFromSwaps } from '$lib/components/swap/swap';
 import { SwapStanding } from '$lib/components/swap/kept-out.svelte';
 import { swapAsk } from '$lib/swap/ask.svelte';
 import type { EntityVerbHandlers } from './verbs';
@@ -41,7 +41,7 @@ const FILTERED_AS: Partial<Record<EntityKind, FilterField>> = {
 };
 
 /** What swaps call each kind that can be kept out of them. */
-const SWAPPED_AS: Partial<Record<EntityKind, RefusalSubject>> = {
+const SWAPPED_AS: Partial<Record<EntityKind, EnrichSubject>> = {
 	person: 'person',
 	site: 'site',
 	tag: 'tag'
@@ -91,14 +91,34 @@ interface KindFacts {
 	nameLimit: number;
 }
 
-/** How many things these rows hold or are on, added up. One number is the size of the decision. */
-function held(rows: WallRow[]): number {
-	return rows.reduce((total, row) => total + (row.count ?? 0), 0);
+/** How much comes off one of them, as a phrase; `whole` where its count is not known. */
+function amount(row: WallRow, whole: string): string {
+	return row.count === undefined ? whole : filesSaid(row.count);
 }
 
-/** How much comes off, as a phrase: a real sum only when every row has a count. */
-function amount(rows: WallRow[], whole: string): string {
-	return rows.some((row) => row.count === undefined) ? whole : filesSaid(held(rows));
+/**
+ * Several of them, each with its own count: the first three and how many more, or null where a
+ * count is missing. Never one total: a file on two of them would be counted twice.
+ */
+function each(
+	rows: WallRow[],
+	said: (named: string, count: number) => string,
+	rest = ''
+): string | null {
+	const phrases: string[] = [];
+	for (const { name, count } of rows.slice(0, 3)) {
+		if (count === undefined) return null;
+		phrases.push(said(name ? `"${name}"` : 'one in Hidden', count));
+	}
+	const more = rows.length - phrases.length;
+	const last = more > 0 ? `${counted(more)} more${rest}` : phrases.pop();
+	return `${phrases.join(', ')} and ${last}`;
+}
+
+/** What a delete takes several of them off, or `whole` where a count is missing. */
+function offEach(rows: WallRow[], whole: string): string {
+	const from = (named: string, count: number) => `${named} from ${filesSaid(count)}`;
+	return `Sift removes ${each(rows, from, ' from their files') ?? whole}.`;
 }
 
 /** What differs between the kinds; the fuller sentence wins, since a confirmation is read once. */
@@ -114,7 +134,9 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'person',
 		nameLimit: 120,
 		consequence: (rows) =>
-			`Sift removes ${rows.length === 1 ? 'this person' : 'these people'} from ${amount(rows, 'every file they are on')}, and deletes their other names and any sharing set on them. The files themselves aren't touched.`
+			rows.length === 1
+				? `Sift removes this person from ${amount(rows[0], 'every file they are on')}, and deletes their other names and any sharing set on them. The files themselves aren't touched.`
+				: `${offEach(rows, 'these people from every file they are on')} Their other names and any sharing set on these people are deleted too, and the files themselves aren't touched.`
 	},
 	site: {
 		wall: 'sites',
@@ -127,7 +149,9 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'site',
 		nameLimit: 120,
 		consequence: (rows) =>
-			`Sift no longer knows where ${amount(rows, 'the files filed under it')} came from, and deletes any sharing set on ${rows.length === 1 ? 'the Site' : 'these Sites'}. The people and the files stay.`
+			rows.length === 1
+				? `Sift no longer knows where ${amount(rows[0], 'the files filed under it')} came from, and deletes any sharing set on the Site. The people and the files stay.`
+				: `${offEach(rows, 'these Sites from the files filed under them')} Any sharing set on these Sites is deleted too, and the people and the files stay.`
 	},
 	tag: {
 		wall: 'tags',
@@ -140,7 +164,9 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'tag',
 		nameLimit: 64,
 		consequence: (rows) =>
-			`Sift removes ${rows.length === 1 ? 'this tag' : 'these tags'} from ${amount(rows, 'every file carrying it')}, and deletes any sharing set on ${rows.length === 1 ? 'it' : 'them'}. The files themselves aren't touched.`
+			rows.length === 1
+				? `Sift removes this tag from ${amount(rows[0], 'every file carrying it')}, and deletes any sharing set on it. The files themselves aren't touched.`
+				: `${offEach(rows, 'these tags from every file carrying them')} Any sharing set on these tags is deleted too, and the files themselves aren't touched.`
 	},
 	collection: {
 		wall: 'collections',
@@ -153,7 +179,9 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'collection',
 		nameLimit: 120,
 		consequence: (rows) =>
-			`Sift deletes ${rows.length === 1 ? 'the list' : 'the lists'} of ${amount(rows, 'everything in it')}, and any sharing set on ${rows.length === 1 ? 'it' : 'them'}. The files themselves aren't touched and stay exactly where they are.`
+			rows.length === 1
+				? `Sift deletes the list of ${amount(rows[0], 'everything in it')}, and any sharing set on it. The files themselves aren't touched and stay exactly where they are.`
+				: `Sift deletes ${each(rows, (named, count) => `${named} (${filesSaid(count)})`) ?? 'these Collections'}, and any sharing set on these Collections. The files themselves aren't touched and stay exactly where they are.`
 	},
 	photo_set: {
 		wall: 'photo-sets',
@@ -166,12 +194,16 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'photo_set',
 		nameLimit: 120,
 		consequence: (rows) => {
-			const count = held(rows);
-			const stay = rows.some((row) => row.count === undefined)
-				? 'pictures in it stay exactly where they are'
-				: count === 1
-					? '1 picture stays exactly where it is'
-					: `${counted(count)} pictures stay exactly where they are`;
+			const pictures = (named: string, held: number) => `${named} (${picturesSaid(held)})`;
+			if (rows.length > 1)
+				return `The pictures in ${each(rows, pictures) ?? 'these Photo Sets'} stay exactly where they are on disk. Only the grouping is deleted, and you can't undo the deletion.`;
+			const count = rows[0].count;
+			const stay =
+				count === undefined
+					? 'pictures in it stay exactly where they are'
+					: count === 1
+						? '1 picture stays exactly where it is'
+						: `${counted(count)} pictures stay exactly where they are`;
 			return `The ${stay} on disk. Only the grouping is deleted, and you can't undo the deletion.`;
 		}
 	},
@@ -187,7 +219,9 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		reach: 'song',
 		nameLimit: 200,
 		consequence: (rows) =>
-			`Sift removes ${rows.length === 1 ? 'this song' : 'these songs'} from ${amount(rows, 'every file carrying it')}, and leaves those files' Music field empty. The files themselves aren't touched.`
+			rows.length === 1
+				? `Sift removes this song from ${amount(rows[0], 'every file carrying it')}, and leaves those files' Music field empty. The files themselves aren't touched.`
+				: `${offEach(rows, 'these songs from every file carrying them')} The Music field of those files is left empty, and the files themselves aren't touched.`
 	}
 };
 
@@ -443,21 +477,26 @@ export class WallVerbs {
 		return handlers;
 	}
 
-	/** Enrichment standing, one holder per kind: one instance serves several tabs. */
-	#standing = new Map<EnrichSubject, EntityEnrichment>();
+	/* One holder per kind, since one instance serves several tabs, each made with the wall: state
+	   made inside a menu's own derived read never updates that read. */
+	readonly #standing: Record<EnrichSubject, EntityEnrichment> = {
+		person: new EntityEnrichment('person'),
+		site: new EntityEnrichment('site'),
+		tag: new EntityEnrichment('tag')
+	};
 
 	enrichment(subject: EnrichSubject): EntityEnrichment {
-		const held = this.#standing.get(subject) ?? new EntityEnrichment(subject);
-		this.#standing.set(subject, held);
-		return held;
+		return this.#standing[subject];
 	}
 
-	#swaps = new Map<RefusalSubject, SwapStanding>();
+	readonly #swaps: Record<EnrichSubject, SwapStanding> = {
+		person: new SwapStanding('person'),
+		site: new SwapStanding('site'),
+		tag: new SwapStanding('tag')
+	};
 
-	swapStanding(subject: RefusalSubject): SwapStanding {
-		const held = this.#swaps.get(subject) ?? new SwapStanding(subject);
-		this.#swaps.set(subject, held);
-		return held;
+	swapStanding(subject: EnrichSubject): SwapStanding {
+		return this.#swaps[subject];
 	}
 
 	/** Whether every one of these is kept out of swaps, for the Don't swap row; asks as it reads. */

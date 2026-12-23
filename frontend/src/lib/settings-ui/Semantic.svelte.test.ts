@@ -854,3 +854,18 @@ it.each([
 		pane.remove();
 	}
 });
+
+it('draws the settings again once a re-read succeeds after one that failed', async () => {
+	await render(status({ enabled: true, ready: true }), true);
+	fetchSettings.mockRejectedValueOnce(new Error('down'));
+	settingChanges.changed();
+	await vi.advanceTimersByTimeAsync(5_000);
+	flushSync();
+	expect(host.textContent).toContain("These settings couldn't be loaded.");
+
+	settingChanges.changed();
+	await vi.advanceTimersByTimeAsync(5_000);
+	flushSync();
+	expect(host.textContent).not.toContain("These settings couldn't be loaded.");
+	expect(toggle()).not.toBeNull();
+});

@@ -727,3 +727,25 @@ it('says the refusal of the app there in its words, and waits for nothing', asyn
 	expect(said()).toContain(older);
 	expect(wentTo).toEqual([]);
 });
+
+it('takes back that the list could not be read once a later read answers', async () => {
+	vi.useFakeTimers();
+	let reads = 0;
+	let state = 'running';
+	get.mockImplementation(async (url: string) => {
+		if (url === '/jobs')
+			return { jobs: [{ id: 'job-1', state, progress: 0.5, note: null, updated_at: 1 }] };
+		reads += 1;
+		if (reads === 1) throw new Error('down');
+		return structuredClone(SERVER);
+	});
+	await draw();
+	expect(said()).toContain(COPY.cannotList);
+
+	// A copy under way ends, which reads the list again.
+	state = 'done';
+	await vi.advanceTimersByTimeAsync(2_100);
+	await settle();
+	expect(reads).toBe(2);
+	expect(said()).not.toContain(COPY.cannotList);
+});

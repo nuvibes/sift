@@ -6,6 +6,8 @@ import NamingTemplate from './NamingTemplate.svelte';
 import { ApiError } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { movable } from '$lib/library/movable.svelte';
+import { settingChanges } from '$lib/library/changes.svelte';
+import { COPY } from './NamingTemplate.search';
 
 /* What downloaded files are called and where they land. */
 
@@ -640,4 +642,78 @@ it('draws the ready-made names above the box they fill, and the placeholders fol
 	expect(presets).toBeGreaterThan(-1);
 	expect(box).toBeGreaterThan(presets);
 	expect(markup.indexOf('<Fold summary={COPY.tokensFold')).toBeGreaterThan(box);
+});
+
+it('takes the notice away once a re-read succeeds after one that failed', async () => {
+	await render();
+	const answer = get.getMockImplementation()!;
+	get.mockRejectedValue(new Error('down'));
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(host.textContent).toContain(COPY.cannotLoad);
+	});
+	get.mockImplementation(answer);
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(host.textContent).not.toContain(COPY.cannotLoad);
+	});
+});
+
+describe('a Site just given a card, with nothing saved for it yet', () => {
+	/* The Sites Sift can download from, which are the ones the chooser offers. */
+	const offered = SITES.map((site) => ({ ...site, supported: true }));
+	const answers = (sites: unknown[] = []) =>
+		get.mockImplementation((path: string) => {
+			if (path === '/site-options') return Promise.resolve(stored(sites));
+			if (path === '/supported-sites') return Promise.resolve(offered);
+			return Promise.resolve({ roots: [], folders: [] });
+		});
+
+	async function addSite(name: string): Promise<void> {
+		pressWithMouse(
+			[...host.querySelectorAll<HTMLElement>('button')].find(
+				(one) => one.getAttribute('aria-label') === COPY.selectSite
+			)
+		);
+		await vi.waitFor(() => expect(document.querySelector('.ui-select-item')).not.toBeNull());
+		pressWithMouse(
+			[...document.querySelectorAll('.ui-select-item')].find((one) =>
+				one.textContent?.includes(name)
+			)
+		);
+		flushSync();
+	}
+	const cards = () =>
+		[...host.querySelectorAll('.sites > li')].map((one) =>
+			(one.querySelector('summary, button')?.textContent ?? '').replace(/[^\x20-\x7e]/g, '').trim()
+		);
+	async function readAgain(): Promise<void> {
+		const reads = get.mock.calls.length;
+		settingChanges.changed();
+		await vi.waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(reads + 1));
+		await tick();
+		await tick();
+		flushSync();
+	}
+
+	it('keeps the card when a setting changes elsewhere, and lets it go once saved and removed', async () => {
+		await render();
+		answers();
+		await readAgain();
+		await addSite('Discord');
+		expect(cards()).toEqual(['Discord']);
+
+		await readAgain();
+		expect(cards()).toEqual(['Discord']);
+
+		// The server holds it, then another window puts it back to the default.
+		answers([{ scope: 'discord', naming: null, dest_folder_id: 'f1', downloader: null }]);
+		await readAgain();
+		expect(cards()).toEqual(['Discord']);
+		answers();
+		await readAgain();
+		expect(cards()).toEqual([]);
+	});
 });

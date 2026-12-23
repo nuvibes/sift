@@ -1337,3 +1337,9 @@ describe('the row that opens out', () => {
 		expect(getComputedStyle(chevron).marginInlineStart).toBe('auto');
 	});
 });
+
+it("reads a choice's branch as words, with the space between them", async () => {
+	const rows = [{ id: 'c-amber', name: 'Amber', within: 'Plants' }];
+	await openTheList(verbs({ ask: async (typed) => pageFor(typed, rows) }));
+	expect(document.querySelector('.within')?.textContent).toBe('in Plants');
+});

@@ -77,7 +77,7 @@
 			desk = await setServerStartsWithWindows(on);
 		} catch {
 			desk = await readServerDesktop();
-			serverProblem = COPY.server.cannot;
+			serverProblem = COPY.server.cannotStart;
 		}
 	}
 

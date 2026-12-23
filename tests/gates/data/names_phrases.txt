@@ -2,12 +2,14 @@
 # names, the start of a sentence, the words a filename fixture carries where a handle would sit.
 # `test_only_invented_names.py` reads this beside `names_cast.txt`. It is kept apart from the cast
 # so that list stays short enough to read. Check a phrase is not a person before adding it.
+# --- The packs and sections the facial fingerprints tests and the docs site name
 Aaa First
 About Identify
 About Jane
 About Sift
 Action Allow
 Add Clips
+Add Collection
 Add Music
 Add Title
 Add Videos
@@ -27,13 +29,16 @@ Apache License
 App History
 Appearances Sift
 Archivo Variable
+Ask Sift
 Asked Sift
 Aurora Feed
 Awaiting Review
 Backup Drive
+Backups Sift
 Bad Gateway
 Bad Request
 Basic Multilingual Plane
+Beach Day
 Beside Sift
 Better Name
 Big Network
@@ -41,21 +46,37 @@ Blacked Raw
 Block Sign
 Blond Hair
 Both None
+Box One
+Box Three
+Box Two
 Bring Stash
+Build Sift
 Buried Person
 Buried Set
 Bytes Sift
+Cache Rules
 Camera Roll
+Cancel Identify
 Caps Lock
 Cell Groups
 Center Stage
+Checking Holidays
+Checking Music
+Checking Videos
+Choose Collections
 Choose Neve Arbogast
 Choose Photo Sets
 Choose Sites
+Choose Start
 Choose Stash
 Client Install
 Client Mode
+Close Friends
 Close Sift
+Cloudflare Tunnel
+Collection Best
+Collection Keepers
+Collection Marram
 Confirmed Sandbar
 Cookie File
 Copy Link
@@ -63,23 +84,33 @@ Copy Stash
 Costa Rica
 Create Beach
 Create Elina Sorrel
-Create Orla Fennimore
 Create Jane
 Create Nadia Vance
 Create Neve
+Create Orla Fennimore
 Create People
 Create Photo Set
 Create Photo Sets
+Created Wren Halloway
+Creating Photo Sets
 Danger Zone
 Database Switcher
+Delete Box One
+Delete Friends
 Delete Holiday
+Deleted Holidays
+Deleting Photo Sets
+Descriptions Smart Search
 Direction Inbound
 Directories Sift
 Discord Server
 Display Matrix
 Docker Compose
 Docker Desktop
+Each None
 Each Site
+Each User
+Eastern Standard Time
 Edit Beach
 Edit Concurrency
 Edit Generate
@@ -91,7 +122,9 @@ Edit Scan
 Editing File
 Editing File Info
 Enriched Neve Alder
+Esme Wrenfield Backup
 Every History
+Every Photo Set
 Every Site
 Everybody Sift
 Everything Sift
@@ -100,13 +133,16 @@ Exact Duplicates
 Example Box
 Faces Awaiting Review
 Faces Sift
+Family Nothing
 Fashion Week
 Fatal Python
 File Explorer
 Filed From Filenames
 Filed Without Asking
-Files Smart Search
+Files History
 Files Sift
+Files Smart Search
+Files Tags History
 First Sift
 Five Ten
 Fold Jane
@@ -115,11 +151,18 @@ Folders Sift
 Folding Twitter
 Following Hidden
 Following Sift
+Forget Hollis
 Free Api Limit
+From Browse
 From Stash
+From Studio Faces
 Geist Mono
 General Public License
+Give Sift
+Going Song
 Google Chrome
+Guest Not
+Guest Shared Shared
 Handing Sift
 Handles Waiting
 Harborline Connected
@@ -128,7 +171,12 @@ Her Other Name
 Hidden One
 Hide Browse
 Hide Settings
+Hide Tags
+Holiday Scanning
+Home Movies
+Home Screen
 How Sift
+Hugging Face
 Identified People
 Identify When
 Idol Erotic
@@ -136,19 +184,27 @@ Ignored Faces
 Import People
 Independent Creators
 Inside Docker
+Install Sift
 Instrument Sans
 Instrument Sans Variable
 Integrity Violation
 Intel Mac
 Intel Quick Sync
+Internal Server Error
+Internet Options
 Its Undo
 Keep Birthdate
 Keep Pmvhaven
 Kept Aside Site
+Kept Best
+Kept Song
+Layout Presets
 Lets Sift
 Library One
 Linked Sites
 Live Check
+Local Storage
+Location Swaps
 Lock Hidden
 Lock Sift
 Locking Hidden
@@ -165,10 +221,13 @@ Media Source
 Media Source Extensions
 Mega Pack
 Merged Ilva
+Merging People
 Microsoft Basic Display
 Microsoft Remote Display
 Modeling Agency
 Most Sites
+Move Ilsa Moor
+Move Odo Venn
 Moving Electron
 Mozilla Firefox
 Nadia Vance Collection
@@ -181,6 +240,7 @@ Needs Your Input
 Never None
 Never Seen
 Never Written
+New Collection
 New Face
 New Person
 New Site
@@ -199,52 +259,76 @@ Not This Song
 Not Ticked Person
 Not Yours
 Nothing Here
+Nothing Installed
 Nothing Sift
 Offence What
 Official Website
 Old Name
 Old Project Vids
 One Chromium
+One Collection
+One Exif
 One History
+One Loop
 One Organize
+One Photo Set
 One Platform
 One Save
 One Simple Icons
 One Site
+One User
 One Yes
+Open Activity
 Open Duplicates
+Open Faces
+Open Folders
+Open Font License
 Open Graph
 Open Sift
+Open Sites
+Open Smart Search
+Open Swap
+Open Watermarks
 Opened How
 Opening Hidden
 Opening Stash
 Original Name
 Other Shoot
+Other Song
 Other Spelling
 Overview Overview
 Part Two
 Pass None
 Passing None
 People Sift
+Performance Improvements
 Photo Set
 Photo Set Ada
+Photo Set Beach
 Photo Set Cassia
+Photo Set Marram
 Photo Set Pool
 Photo Set Sift
 Photo Sets
+Picking Media
 Pictures Sift
 Pictures Stash
+Pier Shoot
 Platform Connection
 Platform Discord
 Point Sift
+Port Forwarding
 Press Add
+Press Save
 Pressing Auto
 Pressing Save
 Profile Any
 Profile Private
 Program Files
+Programs Sift
 Proposed People
 Proposing Photo Sets
+Proxy Authentication Required
 Public Sans
 Put Instagram
 Put Reddit
@@ -252,34 +336,59 @@ Put Sift
 Quick Sync
 Quit Sift
 Random Clips
+Raw Cuts
+Reaching Sift
 Recycle Bin
 Red Sports Car
 Reddit User
+Refusing Has
+Remove Ada Lovelace
 Remove Cassia Lynn
+Remove Fenn Marchetti
 Remove Kept
+Remove Neve Arbor
+Remove Odo Venn
 Remove Programs
 Remove Site
+Remove Videos
+Remove Wren Halloway
+Removed Clips
 Removed Ilva Brennan
+Removed Videos
 Rename Centred
 Rename First
 Rename Half
 Renamed Ilva
 Replace Birthdate
+Reset Bug
+Restart Manager
 Restart Sift
+Restarting Sift
 Returning False
 Returning None
 Returns None
 Returns True
+Review Duplicates
+Review Folders
+Review Shoots
+Review Sites
 Rows Stash
 Rule One
+Runs Windows
 Sans Variable
 Save Music
+Saved Cookies
 Saved Filter
 Saved Filters
+Saved Layout
+Saved Layouts
 Saved Site
 Scene Title
+Search Collections
 Search Sites
+Second Faces
 Seeded Site
+Seen Site
 Server Error
 Server Install
 Server Mode
@@ -292,13 +401,15 @@ Shelf One
 Show Hidden
 Show Settings
 Show Tags
-Since Stash
 Sift Downloads
 Simple Icons
+Since Stash
+Site Cedar Vale
 Site Discord
 Site Foo
-Site Studio
+Site Marram
 Site Sift
+Site Studio
 Skipped Files
 Slow Motion
 Smart Search
@@ -321,27 +432,42 @@ Space Grotesk
 Space Grotesk Variable
 Sports Car
 Stage Name
+Stage View
 Stars Stash
 Start Sift
 Starting Sift
+Storing People
+Studio Faces
 Studio Name
 Studio Profile
 Suggest People
+Summer Afternoon
 Sunrise Over Everything
+Supported Sites
 Swim Week
+Take Bryn
+Take Bryn Calloway
+Take Northlight Media
+Take Orla Tennant
 Take Sift
 Task Manager
+Task Queue
 Telegram Desktop
 Tell Sift
 Test Card
+That Collection
 That Need Sorted
 That Saved Layout
+That Site
 The About
+The Accurate
 The Added
+The Alongside
 The American
 The Automatic
 The Beach
 The Build
+The Collection
 The Collections
 The Content
 The Countess
@@ -349,14 +475,17 @@ The Docker
 The Downloads
 The Duration
 The Editing
+The Faces
 The Files
+The Filter
 The Filters
 The Fingerprint
 The Folders
 The Generate
+The Has
 The Hidden
 The History
-The Scan
+The Huffman
 The Identified
 The Identify
 The Importing
@@ -364,8 +493,10 @@ The Insights
 The Instagram
 The Jobs
 The Linux
+The Loop
 The Loops
 The Maintenance
+The Marchfield
 The Monday
 The Music
 The New
@@ -377,9 +508,13 @@ The Performance
 The Person
 The Photo
 The Photo Set
+The Photo Sets
 The Pier
 The Platform
+The Random
 The Reddit
+The Restart Manager
+The Scan
 The Scheduled
 The September
 The Settings
@@ -388,6 +523,8 @@ The Sift
 The Simple Icons
 The Site
 The Sites
+The Skipped
+The Songs
 The Stash
 The Studio
 The Survivor
@@ -395,15 +532,20 @@ The Tagger
 The Tags
 The Tasks
 The Theater
+The Tidewater
 The Type
 The Undo
 The Updates
 The User
+The Vale
 The When
 The Windows
+Theater Wednesday
 Their Name
+Their Sift
 These People
 Thessaly Street
+This Collection
 This Site
 This User
 Three Identify
@@ -413,24 +555,35 @@ Tidecrest Blue
 Title Case
 Too Many Requests
 Took Northbox
+Top Site
 Tunneled Sites
 Tushy Raw
 Two Sites
+Two Users
 Type Holiday
 Type Work
 Under Docker
 Under Importing
 Under Merge
 Under People
+Undo Sift
+Uninstalling Sift
 United Arab Emirates
 Unlock Hidden
+Unlock Sift
+Unlocking Hidden
 Update Sift
 Use Theirs
+User Management
 Usernames Waiting
 Using Sweden
+Videos Sift
 Vixen Media Group
+What Activity
+What App History
 What Ctrl
 What History
+What Insights
 What Partial
 What Settings
 What Sift
@@ -441,20 +594,33 @@ Whatever They Called
 When Not
 Where Sift
 Where Stash
+Where Swaps
+Whether Activity
+Whether Hidden
 Whether Sift
 Which People
+Which Site
+Which Sites
 Which Stash
 Whichever Video
+While Hidden
 Who Sift
 Who Sift Has
 Why Smart Search
+Why Undo
 Wikimedia Commons
 Windows Defender
 Windows Firewall
 Windows Subsystem
+With Automatic
+With Generate
+With Permissive
 With Sites
+Your August
 Your Saved Layouts
 Your September
+Your Sift
+Your Tuesday
 Zzz Second
 axb
 cdn n
@@ -475,165 +641,3 @@ shot
 sitting
 sunset
 tall
-Beach Day
-Open Sites
-Each None
-Home Screen
-Open Swap
-Storing People
-What Activity
-Which Sites
-Picking Media
-Eastern Standard Time
-Kept Best
-Pier Shoot
-Build Sift
-Their Sift
-Your Sift
-Backups Sift
-Review Folders
-Review Shoots
-The Photo Sets
-The Songs
-Site Cedar Vale
-Move Ilsa Moor
-Move Odo Venn
-Remove Odo Venn
-Two Users
-What Insights
-That Site
-# --- The packs and sections the facial fingerprints tests and the docs site name
-Studio Faces
-From Studio Faces
-Home Movies
-Remove Neve Arbor
-User Management
-The Vale
-Created Wren Halloway
-Install Sift
-Saved Layout
-Saved Layouts
-The Faces
-The Loop
-With Generate
-With Permissive
-Files History
-Files Tags History
-Internal Server Error
-One User
-One Loop
-Refusing Has
-The Has
-Esme Wrenfield Backup
-Local Storage
-Open Activity
-Raw Cuts
-One Exif
-Stage View
-Whether Activity
-Task Queue
-Cancel Identify
-Your Tuesday
-The Alongside
-One Collection
-Top Site
-Your August
-Theater Wednesday
-Which Site
-Review Duplicates
-Take Bryn Calloway
-Take Bryn
-Take Northlight Media
-Take Orla Tennant
-Where Swaps
-The Filter
-The Random
-Reset Bug
-Programs Sift
-Whether Hidden
-The Accurate
-With Automatic
-The Huffman
-Undo Sift
-Ask Sift
-Runs Windows
-Open Faces
-Open Smart Search
-Open Watermarks
-Reaching Sift
-Nothing Installed
-One Photo Set
-Review Sites
-Each User
-Every Photo Set
-From Browse
-Going Song
-Kept Song
-Other Song
-Internet Options
-Photo Set Beach
-Collection Best
-Proxy Authentication Required
-Restart Manager
-The Restart Manager
-Second Faces
-Seen Site
-The Skipped
-Why Undo
-Holiday Scanning
-Close Friends
-Creating Photo Sets
-Delete Friends
-Family Nothing
-Guest Not
-Guest Shared Shared
-Summer Afternoon
-Box One
-Box Three
-Box Two
-Checking Holidays
-Checking Videos
-Delete Box One
-Deleted Holidays
-Hide Tags
-Photo Set Marram
-Remove Fenn Marchetti
-Remove Videos
-Remove Wren Halloway
-Site Marram
-Deleting Photo Sets
-Cache Rules
-Cloudflare Tunnel
-Descriptions Smart Search
-Give Sift
-Hugging Face
-Layout Presets
-Merging People
-Open Folders
-Open Font License
-Performance Improvements
-Port Forwarding
-Restarting Sift
-Saved Cookies
-Supported Sites
-Uninstalling Sift
-Unlock Sift
-Unlocking Hidden
-Videos Sift
-While Hidden
-Checking Music
-Choose Collections
-Forget Hollis
-Location Swaps
-Press Save
-Removed Clips
-Removed Videos
-The Marchfield
-The Tidewater
-Add Collection
-Collection Keepers
-Collection Marram
-New Collection
-Search Collections
-That Collection
-This Collection

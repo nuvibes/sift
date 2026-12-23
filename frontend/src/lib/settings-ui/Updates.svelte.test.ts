@@ -600,3 +600,18 @@ describe('a link to a row that is not drawn', () => {
 		expect(said).not.toHaveBeenCalledWith(ROW_NOT_FOUND);
 	});
 });
+
+it('says the check could not be read when the first read fails, not a skeleton', async () => {
+	vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+		if (path === '/update/version') return { version: '1.4.0' } as never;
+		throw new Error('offline');
+	});
+	host = document.createElement('div');
+	document.body.append(host);
+	mount(Updates, { target: host });
+	await vi.waitFor(() => {
+		flushSync();
+		expect(text()).toContain(COPY.unavailable);
+	});
+	expect(host.querySelector('.bone')).toBeNull();
+});

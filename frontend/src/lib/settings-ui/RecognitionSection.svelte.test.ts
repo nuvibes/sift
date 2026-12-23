@@ -3,6 +3,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
+import { settingChanges } from '$lib/library/changes.svelte';
+import { noServerAt } from '../../test-setup';
+
+/* Left unanswered: what the shared settings listeners read again on the bell. */
+noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),
@@ -208,4 +213,19 @@ it('offers no Smart Search row on a device that cannot hold the index, only why'
 
 	expect(host.querySelector('a[href="/settings/semantic#semantic.enabled"]')).toBeNull();
 	expect(host.textContent).toContain('This copy cannot load the add-on.');
+});
+
+it('draws the features again once a re-read succeeds after one that failed', async () => {
+	await draw({ faces: true });
+	mocks.fetchSettings.mockRejectedValueOnce(new Error('down'));
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(order()).toEqual([]);
+	});
+	settingChanges.changed();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(order().length).toBeGreaterThan(0);
+	});
 });

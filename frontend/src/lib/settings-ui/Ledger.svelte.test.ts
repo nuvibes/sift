@@ -776,3 +776,16 @@ it("opens a swap's receipt under its line, and only on the line that ended a swa
 	expect(host.querySelector('.receipt .figure')?.textContent?.trim()).toBe('12');
 	expect(opens[0].textContent?.trim()).toBe('Hide receipt');
 });
+
+it('draws the list when something happens after a first read that failed', async () => {
+	mocks.readLedger.mockRejectedValueOnce(new Error('down'));
+	await draw();
+	expect(host.textContent).toContain("Couldn't load App History.");
+
+	mocks.readLedger.mockResolvedValue(page([event('e1')]));
+	libraryChanges.changed();
+	await vi.advanceTimersByTimeAsync(5_000);
+	await settle();
+	expect(host.textContent).not.toContain("Couldn't load App History.");
+	expect(lines()).toHaveLength(1);
+});

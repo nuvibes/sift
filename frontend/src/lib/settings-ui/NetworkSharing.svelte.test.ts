@@ -201,3 +201,25 @@ it('copies the address and says whether it went', async () => {
 	expect(copyText).toHaveBeenCalledWith('http://10.0.0.4:5171');
 	expect(show).toHaveBeenCalledWith('Address copied', { tone: 'success' });
 });
+
+it('keeps the sheet up through Escape while Sift restarts, and closes it when that ends', async () => {
+	let finish!: (answer: Sharing) => void;
+	setSharing.mockReturnValue(new Promise<Sharing>((resolve) => (finish = resolve)));
+	await draw();
+	host.querySelector<HTMLElement>('[role="switch"]')?.click();
+	flushSync();
+	expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+
+	document.dispatchEvent(
+		new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+	);
+	flushSync();
+	await new Promise((settled) => setTimeout(settled, 50));
+	expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+
+	finish(state({ enabled: false, live: false }));
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('[role="dialog"]')).toBeNull();
+	});
+});

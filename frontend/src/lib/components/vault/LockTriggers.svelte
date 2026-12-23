@@ -36,6 +36,8 @@
 
 	// Armed whenever the app lock is on: it is about the machine being left alone.
 	let appLockTimer: ReturnType<typeof setTimeout> | undefined;
+	/* How soon a lock the server did not take is asked for again. */
+	const LOCK_AGAIN_MS = 15_000;
 
 	async function lockNow(why: string, { always = false } = {}) {
 		// `always` for the panic control: a lock that never landed still marks itself locked here.
@@ -92,7 +94,10 @@
 		try {
 			await api.post('/auth/lock');
 		} catch {
-			// A lock the server did not take is not a lock; the timer fires again later.
+			// A lock the server did not take is not a lock: ask again until it is taken. Any use
+			// of Sift arms the timer afresh, which ends the asking.
+			clearTimeout(appLockTimer);
+			appLockTimer = setTimeout(() => void lockSiftNow(), LOCK_AGAIN_MS);
 			return;
 		}
 		vault.sessionLocked();

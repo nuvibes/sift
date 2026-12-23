@@ -7,6 +7,7 @@
  * still carry it.
  */
 
+import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
@@ -312,7 +313,7 @@ describe('what a delete says it will do', () => {
 		expect(verbs.deleteLabel).toBe('Delete person');
 	});
 
-	it('counts the whole selection, because that is the number being decided about', () => {
+	it('says each one with its own count, never one total: a file on both would count twice', () => {
 		const rows: WallRow[] = [
 			{ id: 'r1', name: 'beach', count: 4 },
 			{ id: 'r2', name: 'shore', count: 6 }
@@ -320,7 +321,9 @@ describe('what a delete says it will do', () => {
 		const { verbs } = wall('tag', rows);
 		verbs.askToDelete(['r1', 'r2']);
 		expect(verbs.deleteTitle).toBe('Delete 2 tags?');
-		expect(verbs.deleteConsequence).toContain('10 files');
+		expect(verbs.deleteConsequence).toBe(
+			'Sift removes "beach" from 4 files and "shore" from 6 files. Any sharing set on these tags is deleted too, and the files themselves aren\'t touched.'
+		);
 		expect(verbs.deleteLabel).toBe('Delete 2');
 	});
 
@@ -338,14 +341,46 @@ describe('what a delete says it will do', () => {
 		expect(verbs.deleteConsequence).not.toMatch(/\d/);
 	});
 
-	it('will not add up a set where one row-s count is missing', async () => {
-		// One missing makes the SUM wrong rather than small, which is the worse of the two.
+	it.each([
+		[
+			'person',
+			'Sift removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
+		],
+		[
+			'site',
+			'Sift removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
+		],
+		[
+			'song',
+			'Sift removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
+		],
+		[
+			'collection',
+			'Sift deletes "Ada" (1 file), "Wren" (2 files), "Lark" (3 files) and 2 more, and any'
+		],
+		[
+			'photo_set',
+			'The pictures in "Ada" (1 picture), "Wren" (2 pictures), "Lark" (3 pictures) and 2 more stay'
+		]
+	] as const)('names the first three of several %s rows and how many more', (kind, said) => {
+		const rows = ['Ada', 'Wren', 'Lark', 'Rook', 'Finch'].map((name, at) => ({
+			id: name,
+			name,
+			count: at + 1
+		}));
+		const { verbs } = wall(kind, rows);
+		verbs.askToDelete(rows.map((row) => row.id));
+		expect(verbs.deleteConsequence).toContain(said);
+	});
+
+	it('counts none of a set where one row-s count is missing', async () => {
 		const { verbs } = wall('tag', [
 			{ id: 'r1', name: 'beach', count: 4 },
 			{ id: 'r2', name: 'shore' }
 		]);
 		verbs.askToDelete(['r1', 'r2']);
-		expect(verbs.deleteConsequence).toContain('every file carrying it');
+		expect(verbs.deleteConsequence).toContain('every file carrying them');
+		expect(verbs.deleteConsequence).not.toMatch(/\d/);
 	});
 
 	it('deletes one at a time, so a refusal part-way leaves a readable result', async () => {
@@ -666,5 +701,40 @@ describe('Add to filter', () => {
 	it('is not offered on a Photo Set or a song', () => {
 		expect(wall('photo_set').verbs.handlers.filter).toBeUndefined();
 		expect(wall('song').verbs.handlers.filter).toBeUndefined();
+	});
+});
+
+/* A menu asks from inside its own derived rows, and nothing else on the page has asked before. */
+describe('a row read for the first time by a menu', () => {
+	it.each(['keptFromSwaps', 'keptLocal'] as const)('updates when %s is answered', async (which) => {
+		mocked.get.mockImplementation((async (path: string) => ({
+			id: path.includes('p2') ? 'p2' : 'p1',
+			subject: 'person',
+			kept_out: true,
+			kept_out_here: true,
+			kept_local: true,
+			refused: true
+		})) as never);
+		const { verbs } = wall('person', [
+			{ id: 'p1', name: 'Ada' },
+			{ id: 'p2', name: 'Wren' }
+		]);
+		const seen: boolean[] = [];
+		const stop = $effect.root(() => {
+			const kept = $derived(
+				which === 'keptFromSwaps'
+					? verbs.keptFromSwaps(['p1', 'p2'])
+					: verbs.enrichment('person').allKeptLocal(['p1', 'p2'])
+			);
+			$effect(() => {
+				seen.push(kept);
+			});
+		});
+		flushSync();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(seen.at(-1)).toBe(true);
+		});
+		stop();
 	});
 });

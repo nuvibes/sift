@@ -359,7 +359,11 @@ it('says so when the pile could not be read', async () => {
 
 	await draw();
 
-	expect(host.textContent).toContain("The match couldn't be saved. Try again.");
+	expect(host.textContent).toContain(
+		"The matches couldn't be loaded. Reload the page to try again."
+	);
+	expect(host.textContent).not.toContain("couldn't be saved");
+	expect(host.textContent).not.toContain('Nothing to review');
 });
 
 it('leaves a disagreement alone until somebody answers it', async () => {

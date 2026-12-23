@@ -203,3 +203,15 @@ it('names this computer above its own rows, and its switch changes this computer
 	expect(setStartsWithWindows).toHaveBeenCalledWith(false);
 	expect(setServerStartsWithWindows).not.toHaveBeenCalled();
 });
+
+it('names the switch when it could not be saved, never the restart nobody asked for', async () => {
+	setServerStartsWithWindows.mockRejectedValue(new Error('down'));
+	await draw();
+
+	(group()?.querySelector('[role="switch"]') as HTMLElement).click();
+	await settle();
+
+	expect(group()?.textContent).toContain(COPY.server.cannotStart);
+	expect(group()?.textContent).not.toContain(COPY.server.cannot);
+	expect(group()?.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
+});

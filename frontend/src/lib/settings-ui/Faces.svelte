@@ -52,34 +52,22 @@
 	import { GREYED } from '$lib/tips/greyed';
 
 	/* Which settings this screen draws, by key, in order: each is worded by its declaration. */
-	interface Field {
-		key: string;
-		/** Drawn only while `key` holds `is`. */
-		when?: { key: string; is: string };
-	}
-
 	/** The one dial on the page itself: how much of each video Sift checks. */
 	const THOROUGH_KEY = 'faces.effort';
 
-	const MORE_GROUPS: { heading: string; fields: Field[] }[] = [
+	const MORE_GROUPS: { heading: string; keys: string[] }[] = [
 		{
 			heading: COPY.groups.device,
-			fields: [{ key: DEVICE_KEY }, { key: 'faces.model' }]
+			keys: [DEVICE_KEY, 'faces.model']
 		},
 		{
 			heading: COPY.groups.finding,
-			fields: [{ key: 'faces.minimum_quality' }, { key: 'faces.file_budget_seconds' }]
+			keys: ['faces.minimum_quality', 'faces.file_budget_seconds']
 		}
 	];
 
 	/** Every key the More settings page draws, so a deep link to one opens the page first. */
-	const MORE_KEYS = MORE_GROUPS.flatMap((group) => group.fields.map((field) => field.key));
-
-	/* Whether a field's condition is met. */
-	function applies(field: Field): boolean {
-		if (!field.when) return true;
-		return String(entries.get(field.when.key)?.value ?? '') === field.when.is;
-	}
+	const MORE_KEYS = MORE_GROUPS.flatMap((group) => group.keys);
 
 	let entries = $state<Map<string, SettingEntry>>(new Map());
 
@@ -186,6 +174,7 @@
 			entries = new Map(all.map((entry) => [entry.key, entry]));
 			enabled = Boolean(entries.get(ENABLED_KEY)?.value);
 			feature = state;
+			loadFailed = false;
 		} catch {
 			if (mine === generation) loadFailed = true;
 		}
@@ -282,13 +271,13 @@
 {#snippet moreSettings()}
 	{#each MORE_GROUPS as group (group.heading)}
 		<SettingGroup heading={group.heading}>
-			{#each group.fields as field (field.key)}
-				{@const entry = applies(field) ? entries.get(field.key) : undefined}
+			{#each group.keys as key (key)}
+				{@const entry = entries.get(key)}
 				{#if entry}
 					<SettingRow
 						{entry}
 						value={entry.value}
-						onchange={(next: unknown) => void save(field.key, next)}
+						onchange={(next: unknown) => void save(key, next)}
 					/>
 				{/if}
 			{/each}

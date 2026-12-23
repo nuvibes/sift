@@ -58,25 +58,11 @@
 	const helpId = $derived(`${entry.key}-help`);
 	const rowId = $derived(`${entry.key}-control`);
 
-	// A number arrives from an input as a string and is stored as a number.
-	function asNumber(raw: string): number | null {
-		// An empty box is not a zero. `Number('')` is 0, so without this a cleared field saves 0,
-		// which on the job count means "let Sift decide" and on a size target means one megabyte.
-		if (raw.trim() === '') return null;
-		const parsed = Number(raw);
-		return Number.isFinite(parsed) ? Math.round(parsed) : null;
-	}
-
-	/* A committed number, or the stored one put back. */
-	function commitNumber(raw: string, box?: HTMLInputElement) {
-		const parsed = asNumber(raw);
-		if (parsed === null) {
-			if (box) box.value = String(shown ?? '');
-			return;
-		}
+	/* A whole number inside the setting's own range. */
+	function commitNumber(next: number) {
 		const low = entry.minimum ?? Number.NEGATIVE_INFINITY;
 		const high = entry.maximum ?? Number.POSITIVE_INFINITY;
-		onchange(Math.min(high, Math.max(low, parsed)));
+		onchange(Math.min(high, Math.max(low, Math.round(next))));
 	}
 
 	/** What the control shows: the stored value, or the declared default when nothing is stored. */
@@ -157,7 +143,7 @@
 				{disabled}
 				describedBy={entry.help ? helpId : undefined}
 				oninput={(next) => (dragging = next)}
-				onchange={(next) => commitNumber(String(next))}
+				onchange={(next) => commitNumber(next)}
 			/>
 			<span class="reading">{reading}{PERCENT}</span>
 		</div>

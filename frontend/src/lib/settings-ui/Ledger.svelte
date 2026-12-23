@@ -144,6 +144,8 @@
 		if (page === null) return;
 		events = page.items;
 		total = page.total;
+		failed = null;
+		asked = true;
 	}
 
 	/* TAKING ONE BACK, from the list that holds every act rather than from the screen it was
@@ -255,6 +257,7 @@
 		if (text === undefined) return;
 		if (await copyText(text)) {
 			reportCopied = run;
+			reportFailed = null;
 			setTimeout(() => (reportCopied = null), 2000);
 		} else {
 			reportFailed = COPY.blocked;
