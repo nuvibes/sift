@@ -61,6 +61,11 @@ export const FAILED = {
 	help: 'See the sign-ins refused in the last 7 days, for any username.',
 	count: (tries: number) => (tries === 0 ? 'None' : tries.toLocaleString()),
 	outside: (outside: number) => `${outside.toLocaleString()} came from outside your network.`,
+	outsideInOneHour: (outside: number, when: string) =>
+		`${outside.toLocaleString()} came from outside your network in the hour starting ${when}.`,
+	which: 'Show which',
+	hour: (when: string, tries: number) =>
+		`${when}: ${tries.toLocaleString()} ${tries === 1 ? 'failed sign-in' : 'failed sign-ins'}`,
 	last: (ago: string) =>
 		`See the sign-ins refused in the last 7 days, for any username, the last of them ${ago}.`,
 	passwordKnown: (tries: number) =>

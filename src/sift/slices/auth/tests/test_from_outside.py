@@ -24,7 +24,13 @@ from sift.kernel.http import CSRF_HEADER_NAME, SECURE_SESSION_COOKIE_NAME, SESSI
 from sift.slices.auth import AuthService, codes
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.auth.errors import CodeAlreadyOn, CodeNeeded, InvalidCredentials, NoSuchInvite
-from sift.slices.auth.misses import STOPPED_SECONDS, failed_lately, note_failed
+from sift.slices.auth.misses import (
+    LATELY,
+    STOPPED_SECONDS,
+    FailedHour,
+    failed_lately,
+    note_failed,
+)
 from sift.slices.auth.schema import initialize_sessions
 from sift.testing.authz import booted
 from sift.testing.outside import from_outside, open_to_outside
@@ -189,7 +195,13 @@ def test_wrong_codes_shut_the_code_for_a_while_even_to_the_right_one(
 def test_an_admin_is_told_of_refused_sign_ins_and_which_had_the_password(
     app: TestClient, admin: Person, guest_id: str
 ) -> None:
-    none = {"tries": 0, "outside": 0, "password_right": 0, "last_at": None}
+    none: dict[str, Any] = {
+        "tries": 0,
+        "outside": 0,
+        "password_right": 0,
+        "last_at": None,
+        "outside_hours": [],
+    }
     assert admin.ask("GET", "/auth/failed").json() == none
     thief = Person(app)
     thief.sign_in("kate", "Wr0ng-entirely!pass")
@@ -199,7 +211,13 @@ def test_an_admin_is_told_of_refused_sign_ins_and_which_had_the_password(
     thief.sign_in("kate", ADMIN, away=True)  # asked for the code, which is no refusal
     thief.sign_in("kate", ADMIN, away=True, code="000000")
     told = admin.ask("GET", "/auth/failed").json()
-    assert told == {"tries": 4, "outside": 3, "password_right": 2, "last_at": NOW}
+    assert told == {
+        "tries": 4,
+        "outside": 3,
+        "password_right": 2,
+        "last_at": NOW,
+        "outside_hours": [{"at": NOW - NOW % 3600, "tries": 3}],
+    }
     guest = Person(app)
     guest.sign_in("visitor", GUEST)
     assert guest.ask("GET", "/auth/failed").status_code == 403
@@ -217,6 +235,39 @@ async def test_failed_sign_ins_are_a_week_shown_and_a_month_kept(temp_db: Databa
     assert (told.tries, told.last_at) == (2, now - day + 1)
     kept = await temp_db.fetch_all("SELECT tries FROM failed_sign_ins ORDER BY hour", ())
     assert [row["tries"] for row in kept] == [1, 2], "one row an hour, and none past a month"
+
+
+async def test_the_hours_of_sign_ins_from_outside_add_up_to_their_count(temp_db: Database) -> None:
+    async with temp_db.write() as connection:
+        await initialize_sessions(connection, on_disk=0)
+    hour = 3600
+    now = NOW - NOW % hour
+    for at, outside, password_right in (
+        (now - 8 * 24 * hour, True, False),
+        (now - 5 * hour + 9, True, False),
+        (now - 5 * hour + 99, True, True),
+        (now - 2 * hour + 1, True, False),
+        (now - 2 * hour + 2, False, False),
+        (now - hour, False, True),
+    ):
+        await note_failed(temp_db, outside=outside, password_right=password_right, now=at)
+    told = await failed_lately(temp_db, now=now)
+    assert told.outside_hours == (
+        FailedHour(now - 2 * hour, 1),
+        FailedHour(now - 5 * hour, 2),
+    ), "newest first, both kinds of refusal in one hour, and no hour only home was refused in"
+    assert (told.tries, told.outside, told.password_right) == (5, 3, 2)
+    assert told.last_at == now - hour
+
+
+async def test_the_failed_sign_ins_are_read_by_key_and_sorted_by_it(temp_db: Database) -> None:
+    async with temp_db.write() as connection:
+        await initialize_sessions(connection, on_disk=0)
+    plan = await temp_db.fetch_all(
+        "EXPLAIN QUERY PLAN " + LATELY,  # nosemgrep: sift-no-string-built-sql
+        (0,),
+    )
+    assert [row["detail"] for row in plan] == ["SEARCH failed_sign_ins USING PRIMARY KEY (hour>?)"]
 
 
 def test_a_session_begun_at_home_opens_nothing_outside(app: TestClient, admin: Person) -> None:

@@ -7726,6 +7726,25 @@
         "title": "FacetValue",
         "type": "object"
       },
+      "FailedHour": {
+        "description": "An hour with sign-ins refused from outside the local network.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "tries": {
+            "title": "Tries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "tries"
+        ],
+        "title": "FailedHour",
+        "type": "object"
+      },
       "FailedSignInsResponse": {
         "description": "Sign-ins refused in the last week, whoever they were for.",
         "properties": {
@@ -7744,6 +7763,13 @@
             "title": "Outside",
             "type": "integer"
           },
+          "outside_hours": {
+            "items": {
+              "$ref": "#/components/schemas/FailedHour"
+            },
+            "title": "Outside Hours",
+            "type": "array"
+          },
           "password_right": {
             "title": "Password Right",
             "type": "integer"
@@ -7757,7 +7783,8 @@
           "tries",
           "outside",
           "password_right",
-          "last_at"
+          "last_at",
+          "outside_hours"
         ],
         "title": "FailedSignInsResponse",
         "type": "object"

@@ -15511,6 +15511,16 @@ export interface components {
             value: string;
         };
         /**
+         * FailedHour
+         * @description An hour with sign-ins refused from outside the local network.
+         */
+        FailedHour: {
+            /** At */
+            at: number;
+            /** Tries */
+            tries: number;
+        };
+        /**
          * FailedSignInsResponse
          * @description Sign-ins refused in the last week, whoever they were for.
          */
@@ -15519,6 +15529,8 @@ export interface components {
             last_at: number | null;
             /** Outside */
             outside: number;
+            /** Outside Hours */
+            outside_hours: components["schemas"]["FailedHour"][];
             /** Password Right */
             password_right: number;
             /** Tries */

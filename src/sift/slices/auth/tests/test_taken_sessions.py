@@ -485,8 +485,8 @@ async def test_a_restore_carries_a_sign_in_with_no_code_and_no_session_of_its_ow
 
 async def test_a_count_of_failed_sign_ins_that_reads_no_row_says_none_failed() -> None:
     class _Unread:
-        async def fetch_one(self, *_: Any) -> None:
-            return None
+        async def fetch_all(self, *_: Any) -> list[Any]:
+            return []
 
     found = await failed_lately(_Unread(), now=1_800_000_000)  # type: ignore[arg-type]
-    assert found == FailedSignIns(0, 0, 0, None)
+    assert found == FailedSignIns(0, 0, 0, None, ())

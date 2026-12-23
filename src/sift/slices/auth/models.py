@@ -87,6 +87,14 @@ class SignedInResponse(Wire):
     name: str | None = None
 
 
+class FailedHour(Wire):
+    """An hour with sign-ins refused from outside the local network."""
+
+    #: When the hour began.
+    at: int
+    tries: int
+
+
 class FailedSignInsResponse(Wire):
     """Sign-ins refused in the last week, whoever they were for."""
 
@@ -95,6 +103,8 @@ class FailedSignInsResponse(Wire):
     #: Refused at the code, the password being right.
     password_right: int
     last_at: int | None
+    #: What `outside` counts, newest first.
+    outside_hours: list[FailedHour]
 
 
 class InviteResponse(Wire):

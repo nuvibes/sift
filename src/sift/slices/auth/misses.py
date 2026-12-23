@@ -23,13 +23,22 @@ ON CONFLICT(hour, outside, password_right) DO UPDATE
    SET tries = tries + excluded.tries, last_at = MAX(last_at, excluded.last_at)
 """
 _DROP_OLD = "DELETE FROM failed_sign_ins WHERE hour < ?"
-_READ = """
-SELECT COALESCE(SUM(tries), 0) AS tries,
-       COALESCE(SUM(CASE WHEN outside THEN tries END), 0) AS outside,
-       COALESCE(SUM(CASE WHEN password_right THEN tries END), 0) AS password_right,
+#: By hour, newest first: the counts are their sums, so the two never disagree.
+LATELY = """
+SELECT hour,
+       SUM(tries) AS tries,
+       SUM(CASE WHEN outside THEN tries ELSE 0 END) AS outside,
+       SUM(CASE WHEN password_right THEN tries ELSE 0 END) AS password_right,
        MAX(last_at) AS last_at
-  FROM failed_sign_ins WHERE hour >= ?
+  FROM failed_sign_ins WHERE hour >= ? GROUP BY hour ORDER BY hour DESC
 """
+
+
+@dataclass(frozen=True, slots=True)
+class FailedHour:
+    #: When the hour began.
+    at: int
+    tries: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +48,8 @@ class FailedSignIns:
     #: The password was right and the code was not, or there was no code to give.
     password_right: int
     last_at: int | None
+    #: The hours with one from outside, newest first.
+    outside_hours: tuple[FailedHour, ...]
 
 
 async def note_failed(
@@ -75,9 +86,13 @@ class StoppedAtTheCode:
 
 
 async def failed_lately(database: Database, *, now: int) -> FailedSignIns:
-    row = await database.fetch_one(_READ, ((now - SHOWN_SECONDS) // _HOUR,))
-    if row is None:
-        return FailedSignIns(0, 0, 0, None)
+    hours = await database.fetch_all(LATELY, ((now - SHOWN_SECONDS) // _HOUR,))
     return FailedSignIns(
-        int(row["tries"]), int(row["outside"]), int(row["password_right"]), row["last_at"]
+        tries=sum(row["tries"] for row in hours),
+        outside=sum(row["outside"] for row in hours),
+        password_right=sum(row["password_right"] for row in hours),
+        last_at=max((row["last_at"] for row in hours), default=None),
+        outside_hours=tuple(
+            FailedHour(row["hour"] * _HOUR, row["outside"]) for row in hours if row["outside"]
+        ),
     )

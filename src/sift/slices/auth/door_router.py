@@ -32,6 +32,7 @@ from sift.slices.auth.models import (
     CodeOfferResponse,
     CodesResponse,
     CodesTurnOnRequest,
+    FailedHour,
     FailedSignInsResponse,
     InviteAcceptRequest,
     InviteLookRequest,
@@ -322,6 +323,7 @@ async def read_failed(
         outside=found.outside,
         password_right=found.password_right,
         last_at=found.last_at,
+        outside_hours=[FailedHour(at=one.at, tries=one.tries) for one in found.outside_hours],
     )
 
 
