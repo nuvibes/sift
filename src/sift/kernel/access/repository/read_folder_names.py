@@ -5,8 +5,9 @@ counts kept by name where they say it, any other walked."""
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import Any
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, FolderDepth
@@ -35,15 +36,17 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_by_media import COLUMN_WHOLE_NOW
 from sift.kernel.paging import MAX_PAGE_SIZE
 
+#: The bind naming the rows of `PLACES_ARM` among a panel's.
+PLACES_KEY = "column_places"
 
-@dataclass(frozen=True, slots=True)
-class NamesSaid:
-    """Files counted by exact folder name, each name with everything below its folders: kept over
-    every folder of the name, or with `shown`, the spellings of the names the viewer is shown,
-    walked over those folders alone."""
-
-    counts: Mapping[str, int]
-    shown: Mapping[str, frozenset[str]] | None = None
+#: The kept files grouped by the folders holding their copies, one id per copy: files kept in the
+#: same folders sit under the same names, so the names are read once a group, not once a file.
+PLACES_ARM = (
+    "\nSELECT :" + PLACES_KEY + " AS facet_key,"  # noqa: S608 (module constants only)
+    " (SELECT group_concat(fxl.folder_id) FROM asset_locations fxl WHERE fxl.asset_id = a.id)"
+    " AS facet_value, COUNT(*) AS files, NULL AS facet_label"
+    "\n  FROM kept a\n GROUP BY facet_value"
+)
 
 
 class FolderNameCounts(FileCounts):
@@ -58,16 +61,14 @@ class FolderNameCounts(FileCounts):
         kept: tuple[str, Mapping[str, object]] | None = None,
         *,
         read: Sequence[Any] | None = None,
-        over_shown: bool = False,
         words: WordMatches | None = None,
         folders: Sequence[Folder] = (),
     ) -> list[Any]:
         """The folder column with each name the viewer is shown counted as choosing it filters,
         every name where `size` is None. A name is read off rows counted by exact name where they
-        say it (`NamesSaid`), any other walked: `kept` reads the counts kept by name for this
+        say it (`_names_kept`), any other walked: `kept` reads the counts kept by name for this
         question (whole, per kind, under one thing, of what was viewed) once they hold every
-        file; `read` holds such rows already read, or with `over_shown` a walk of the files the
-        filter keeps under the folders shown; every value of each. A name no folder of the
+        file; `read` holds such rows already read; every value of each. A name no folder of the
         viewer's bears keeps its row, which only an admin is shown. Ties by name, as the walk of
         a filter's files breaks them. `folders`, those the viewer may see, where already read."""
         folders = folders or await self._folders(viewer)
@@ -79,16 +80,8 @@ class FolderNameCounts(FileCounts):
             else read
         )
         said = (
-            None
-            if rows is None
-            else NamesSaid({str(row["facet_value"]): int(row["files"]) for row in rows})
+            None if rows is None else {str(row["facet_value"]): int(row["files"]) for row in rows}
         )
-        if over_shown and said is not None:
-            spelled: dict[str, set[str]] = {}
-            for folder in folders:
-                if not folder.concealed or viewer.show_hidden:
-                    spelled.setdefault(folder.name.casefold(), set()).add(folder.name)
-            said = replace(said, shown={key: frozenset(one) for key, one in spelled.items()})
         counted = await self.folder_names_counted(
             viewer,
             named,
@@ -104,6 +97,30 @@ class FolderNameCounts(FileCounts):
         found.sort(key=lambda row: (-int(row["files"]), str(row["facet_value"])))
         return found if size is None else found[:size]
 
+    async def _named_by_place(
+        self, rows: Sequence[Any], bears: Mapping[str, str], *, direct: bool = False
+    ) -> list[dict[str, Any]]:
+        """Each folder name with its files among groups of `PLACES_ARM`: a group counts once
+        under each name that `bears`, by folder id, gives a folder of its own or one above, as
+        `in:` reads a name; with `direct` its own folders alone. Most files first, ties by name."""
+        # A file with no copy in a folder sits under none.
+        groups = [
+            (set(str(row["facet_value"]).split(",")), int(row["files"]))
+            for row in rows
+            if row["facet_value"] is not None
+        ]
+        above = {folder: {folder} for held, _ in groups for folder in held}
+        if not direct:
+            asked = {"folder_ids": json.dumps(sorted(above))}
+            for row in await self._db.fetch_all(FOLDERS_ABOVE, asked):
+                above[str(row["folder_id"])].add(str(row["ancestor_id"]))
+        counts: Counter[str] = Counter()
+        for held, files in groups:
+            for name in {bears[one] for folder in held for one in above[folder] if one in bears}:
+                counts[name] += files
+        ordered = sorted(counts.items(), key=lambda one: (-one[1], one[0]))
+        return [{"facet_value": name, "files": files} for name, files in ordered]
+
     async def folder_names_counted(
         self,
         viewer: Viewer,
@@ -114,7 +131,7 @@ class FolderNameCounts(FileCounts):
         limit: int = 24,
         words: WordMatches | None = None,
         walk: bool = False,
-        said: NamesSaid | None = None,
+        said: Mapping[str, int] | None = None,
     ) -> list[FacetCount]:
         """How many of the files this query reaches sit under each folder name: in a folder of
         that name or anywhere below one, as `in:` reads a name. `names` maps each name to the ids
@@ -178,7 +195,7 @@ class FolderNameCounts(FileCounts):
         viewer: Viewer,
         names: Mapping[str, Sequence[str]],
         limit: int,
-        said: NamesSaid | None,
+        said: Mapping[str, int] | None,
         asset_filter: AssetFilter,
         hidden_only: bool,
         words: WordMatches | None,
@@ -232,20 +249,12 @@ class FolderNameCounts(FileCounts):
         return [FacetCount(value=name, count=count) for count, name in counted[:limit]]
 
     async def _names_kept(
-        self, viewer: Viewer, names: Mapping[str, Sequence[str]], said: NamesSaid | None
+        self, viewer: Viewer, names: Mapping[str, Sequence[str]], said: Mapping[str, int] | None
     ) -> dict[str, int]:
         """The count by name of each name it says, from `said`, else its own kept count once those
         hold every file; the other names are left out. A count kept by name says a name spelled
-        one way only and borne by no folder the viewer is not shown, a walk of the folders shown
-        one spelled one way among them: any other name's count by exact name is not what choosing
-        it counts."""
-        if said is not None and said.shown is not None:
-            shown = said.shown
-            return {
-                name: said.counts.get(name, 0)
-                for name in names
-                if shown.get(name.casefold()) == frozenset({name})
-            }
+        one way only and borne by no folder the viewer is not shown: any other name's count by
+        exact name is not what choosing it counts."""
         if said is None and not await self._whole(COLUMN_WHOLE_NOW):
             return {}
         borne = {
@@ -261,7 +270,7 @@ class FolderNameCounts(FileCounts):
             if spellings.get(name.casefold()) == {name} and borne[name] == len(set(folders))
         ]
         if said is not None:
-            return {name: said.counts.get(name, 0) for name in whole}
+            return {name: said.get(name, 0) for name in whole}
         read: dict[str, int] = {}
         for start in range(0, len(whole), MAX_PAGE_SIZE):
             asked: dict[str, object] = {

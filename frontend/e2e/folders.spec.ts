@@ -84,7 +84,7 @@ async function serveLibrary(page: Page): Promise<Served> {
 			body: JSON.stringify(FACTS)
 		});
 	});
-	await page.route('**/api/library/folders/*/properties', (route) => {
+	await page.route('**/api/library/folders/*/properties*', (route) => {
 		const id = new URL(route.request().url()).pathname.split('/').at(-2) ?? '';
 		served.properties.push(id);
 		const said = PROPERTIES[id] ?? { file_count: 0, folder_count: 0 };
@@ -184,7 +184,7 @@ test('pointing at a folder asks what is in it ONCE, and asks nothing before that
 test('the delete question carries the count, and the folder it is about is inside one', async ({
 	page
 }) => {
-	/* The confirm names the files ("Delete Holiday and the 1,954 files in it?"), from the tally.
+	/* The confirm names the files ("This deletes 1,954 files"), asked for as it opens.
 	 * On a folder inside a library one: Delete is withheld from a library folder. */
 	const served = await openFolders(page);
 	await page.getByRole('button', { name: 'Alpha', exact: true }).click();

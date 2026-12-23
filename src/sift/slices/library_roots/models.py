@@ -232,8 +232,8 @@ class FolderProperties(Wire):
     file_count: int
     folder_count: int
     created_at: float | None
-    #: The copies present on disk under it: what deleting it removes.
-    copies_on_disk: int
+    #: The copies present on disk under it, what deleting it removes: absent where not asked for.
+    copies_on_disk: int | None
 
 
 class NewFolder(Wire):

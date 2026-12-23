@@ -725,8 +725,11 @@ async def folder_properties(
     access: Annotated[Repository, Depends(wiring.access)],
     library: Annotated[LibraryStore, Depends(wiring.library)],
     viewer: Annotated[Viewer, Depends(require_admin)],
+    copies: Annotated[bool, Query()] = False,
 ) -> FolderProperties:
-    """What a folder is: where it sits, how big it is, what is in it, when it was made. Admin-only."""
+    """What a folder is: where it sits, how big it is, what is in it, when it was made. Admin-only.
+
+    `copies` counts the copies on disk too, which reads every one of them."""
     folder = await access.get_folder(viewer, folder_id)
     if folder is None:
         raise HTTPException(
@@ -747,7 +750,7 @@ async def folder_properties(
             status.HTTP_404_NOT_FOUND, "That folder isn't in your library any more."
         ) from None
 
-    contents = await access.folder_contents(viewer, folder)
+    contents = await access.folder_contents(viewer, folder, copies=copies)
     counted = contents or FolderContents(files=0, bytes=0, folders=0)
 
     return FolderProperties(

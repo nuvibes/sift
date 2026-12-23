@@ -328,7 +328,7 @@
 				enrich: () => void enrichFolder(folder.id, folder.name),
 				scan: () => void library.rescanFolder(folder.root_id, folder.id, folder.name),
 				properties: () => void properties?.askAboutProperties(folder),
-				remove: () => askToDelete(folder),
+				remove: () => void askToDelete(folder),
 				swap: () => picks.swap([folder.id]),
 				createSet: () => void createSetsFrom([folder.id], () => undefined)
 			}
@@ -491,13 +491,23 @@
 	/* Bound to the dialog; `deleting` stays while the sheet fades, so the name does not vanish. */
 	let deleteOpen = $state(false);
 
-	const deletingCount = $derived(deleting === null ? null : (tallies.get(deleting.id) ?? null));
+	/** What the delete removes. The copies on disk are read one by one, so only this asks for them. */
+	let deletingCount = $state<components['schemas']['FolderProperties'] | null>(null);
 
-	function askToDelete(folder: Folder) {
-		// Asked here too: a menu opened from the keyboard never hovered the row.
-		void tallyFor(folder);
+	async function askToDelete(folder: Folder) {
 		deleting = folder;
+		deletingCount = null;
 		deleteOpen = true;
+		try {
+			const said = await api.get<components['schemas']['FolderProperties']>(
+				`/library/folders/${encodeURIComponent(folder.id)}/properties`,
+				{ query: { copies: true } }
+			);
+			// Still the folder being asked about, or a slow answer would land under another name.
+			if (deleting?.id === folder.id) deletingCount = said;
+		} catch {
+			// The warning without its figures is still true.
+		}
 	}
 
 	async function deleteIt(folder: Folder) {
@@ -808,7 +818,7 @@
 <ConfirmDialog
 	bind:open={deleteOpen}
 	title="Delete {deleting?.name ?? 'this folder'}?"
-	consequence={deletingCount === null
+	consequence={deletingCount?.copies_on_disk == null
 		? "This deletes the folder and every file Sift has indexed inside it from your disk. Nothing goes to the Recycle Bin, so you can't get the files back."
 		: `This deletes ${countOf(deletingCount.copies_on_disk, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. Nothing goes to the Recycle Bin, so you can't get the files back.`}
 	confirmLabel="Delete"

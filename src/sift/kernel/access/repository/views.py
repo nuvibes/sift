@@ -289,8 +289,8 @@ class FolderContents:
     files: int
     bytes: int
     folders: int
-    #: The copies present on disk under it: what deleting it removes.
-    copies_on_disk: int = 0
+    #: The copies present on disk under it, what deleting it removes: None where not asked for.
+    copies_on_disk: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

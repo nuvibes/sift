@@ -248,6 +248,14 @@ _ASKED_OR_LOCAL = (
     + " UNION SELECT sbs.asset_id FROM stash_box_scans sbs"
 )
 
+#: The filings on every Site in a network, its root's own among them, from the Sites that have one.
+IN_A_NETWORK = (
+    " FROM (SELECT id FROM sites WHERE parent_id IS NOT NULL"
+    " UNION SELECT parent_id FROM sites WHERE parent_id IS NOT NULL) cs"
+    " CROSS JOIN usernames cu ON cu.site_id = cs.id"
+    " CROSS JOIN asset_usernames cn ON cn.username_id = cu.id"
+)
+
 #: The person columns the file wall asks through the people on a file, by word: the column each
 #: reads, whose being set is what lets a person give a file a value.
 PERSON_COLUMNS = {
@@ -512,6 +520,15 @@ PREDICATES: dict[str, str] = {
     "carries_artists": _seen(
         "song_files cs", "cs.song_id IN (SELECT csa.song_id FROM song_artists csa)"
     ),
+    "carries_duration": "a.id IN (SELECT cd.id FROM assets cd WHERE cd.duration_ms IS NOT NULL)",
+    "carries_left_out": (
+        "a.id IN (SELECT cv.asset_id FROM file_verdicts cv WHERE cv.transient = 0)"
+    ),
+    "carries_sharing": (
+        "a.id IN (SELECT cg.object_id FROM acl_grants cg WHERE cg.object_type = 'item'"
+        " AND cg.effect IN ('share', 'restrict'))"
+    ),
+    "carries_network": "a.id IN (SELECT cn.asset_id" + IN_A_NETWORK + ")",
     "asked_or_local": "a.id IN (" + _ASKED_OR_LOCAL + ")",
     # The year, because a facet over exact dates is a column of ones; no date compares false.
     "released": "substr(COALESCE(a.release_date, ''), 1, 4) = {}",

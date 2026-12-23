@@ -8,11 +8,11 @@ from collections.abc import Iterable, Sequence
 
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.repository.folders import (
+    _COPIES_UNDER,
     _COUNT_FILES_UNDER,
     _COUNT_FOLDERS_UNDER,
     _FOLDER_COVERS,
     _FOLDER_FACTS,
-    _FOLDER_FILE_COUNT,
     _FOLDER_FILE_COUNTS,
     _NEWEST_UNDER,
 )
@@ -187,7 +187,7 @@ class FolderReads(RepositoryCore):
             return None
 
         row = await self._db.fetch_one(
-            _FOLDER_FILE_COUNT,
+            _COUNT_FILES_UNDER,
             {
                 "folder_id": folder.id,
                 "reveal": self._reveal_existence(viewer),
@@ -197,27 +197,28 @@ class FolderReads(RepositoryCore):
         )
         return 0 if row is None else int(row["files"])
 
-    async def folder_contents(self, viewer: Viewer, folder: Folder) -> FolderContents | None:
+    async def folder_contents(
+        self, viewer: Viewer, folder: Folder, *, copies: bool = False
+    ) -> FolderContents | None:
         """What is under a folder: how many files, how many bytes, how many folders. None for a guest.
         The same kept count `folder_file_count` reads, so a move and the properties panel agree;
-        guests are refused for the reason given there."""
+        guests are refused for the reason given there. `copies` walks the folder's copies too."""
         if not viewer.is_admin:
             return None
 
-        under = await self._db.fetch_one(
-            _COUNT_FILES_UNDER,
-            {
-                "folder_id": folder.id,
-                "reveal": self._reveal_existence(viewer),
-                "viewer": viewer.id,
-            },
-        )
+        asked = {
+            "folder_id": folder.id,
+            "reveal": self._reveal_existence(viewer),
+            "viewer": viewer.id,
+        }
+        under = await self._db.fetch_one(_COUNT_FILES_UNDER, asked)
+        present = await self._db.fetch_one(_COPIES_UNDER, asked) if copies else None
         folders = await self._db.fetch_one(_COUNT_FOLDERS_UNDER, {"folder_id": folder.id})
         return FolderContents(
             files=0 if under is None else int(under["files"]),
             bytes=0 if under is None else int(under["bytes"]),
             folders=0 if folders is None else int(folders["folders"]),
-            copies_on_disk=0 if under is None else int(under["copies_on_disk"]),
+            copies_on_disk=None if present is None else int(present["copies"]),
         )
 
     async def folder_facts(

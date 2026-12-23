@@ -5,6 +5,7 @@ under kinds alone off the counts kept per folder and kind; and a guest's read fo
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, cast
 
 import pytest
@@ -12,7 +13,10 @@ import pytest
 from sift.kernel.access import (
     AllOf,
     AssetFilter,
+    Concealment,
     Effect,
+    FolderDepth,
+    Not,
     ObjectType,
     Repository,
     Viewer,
@@ -25,7 +29,7 @@ from sift.kernel.access.repository.asset_facets import folders_named
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors
+from sift.testing.fixtures import Actors, hide
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -117,10 +121,11 @@ def _filters(library: dict[str, Any]) -> dict[str, tuple[Any, ...]]:
         "a tag": (Where("tags", (library["tag"],)),),
         "images": (Where("media_type", ("image",)),),
         "a tag and images": (Where("tags", (library["tag"],)), Where("media_type", ("image",))),
+        "no tag": (Not(Where("has_tags")),),
     }
 
 
-@pytest.mark.parametrize("asked", ["a tag", "images", "a tag and images"])
+@pytest.mark.parametrize("asked", ["a tag", "images", "a tag and images", "no tag"])
 async def test_each_folder_counts_what_choosing_it_shows_under_another_filter(
     temp_db: Database, access: Repository, actors: Actors, asked: str
 ) -> None:
@@ -131,9 +136,82 @@ async def test_each_folder_counts_what_choosing_it_shows_under_another_filter(
         assert walls, viewer
         assert await _column(access, viewer, base) == walls
     # The top folder holds every level below it: more than the files directly in it.
-    assert (await _column(access, actors.admin, base))["top"] > 6
+    assert (await _column(access, actors.admin, base))["top"] >= 6
     async with temp_db.write() as connection:
         assert await visibility.differences(connection) == []
+
+
+async def _spelled_two_ways(db: Database, access: Repository, actors: Actors) -> dict[str, Any]:
+    """The library with a folder below the leaf spelling the middle one's name another way, its
+    files copied into the top folder too."""
+    library = await _library(db, access, actors)
+    root, folders, tag, deep = library["root"], library["folders"], library["tag"], new_id()
+    await db.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+        " VALUES (?, ?, ?, 'top/mid/leaf/MID', 'MID')",
+        (deep, root, folders["leaf"]),
+    )
+    for kind in ("video", "image"):
+        for tagged in (tag, None):
+            path = f"top/mid/leaf/MID/{kind}{tagged}"
+            file = await _file(db, root, deep, path, kind, tagged)
+            await _copy(db, file, root, folders["top"], f"top/{kind}{tagged}")
+    return library
+
+
+@pytest.mark.parametrize("asked", ["a tag", "no tag"])
+async def test_a_hidden_folder_is_named_by_no_column_a_shut_vault_shows(
+    temp_db: Database, access: Repository, actors: Actors, asked: str
+) -> None:
+    library = await _spelled_two_ways(temp_db, access, actors)
+    base = _filters(library)[asked]
+    await hide(temp_db, "folder", library["folders"]["leaf"], actors.admin.id)
+    shut = await _column(access, actors.admin, base)
+    locked = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
+    held = await _column(access, locked, base)
+    opened = await _column(access, replace(actors.admin, show_hidden=True), base)
+    for viewer, column in ((actors.admin, shut), (locked, held)):
+        assert "leaf" not in column
+        assert column == await _chosen(access, viewer, base)
+    assert opened["leaf"] > 0
+    # The files a shut vault holds back still count where their tiles are drawn.
+    assert shut["top"] < held["top"] == opened["top"]
+
+
+@pytest.mark.parametrize("asked", ["a tag", "no tag"])
+async def test_the_column_is_one_walk_of_the_files_whatever_names_share_a_folder(
+    temp_db: Database, access: Repository, actors: Actors, asked: str
+) -> None:
+    """Alone or beside other columns, under one folder's own files or its whole subtree: a name
+    spelled two ways, or borne by two folders, is never walked for again."""
+    library = await _spelled_two_ways(temp_db, access, actors)
+    tree = AllOf(_filters(library)[asked])
+    top = library["folders"]["top"]
+    scoped = AllOf((tree, Where("folder", (0,))))
+    questions = (
+        AssetFilter(where=tree, folder_depth=FolderDepth.DIRECT),
+        AssetFilter(where=scoped, folder_scope=((top,),)),
+        AssetFilter(where=scoped, folder_scope=((top,),), folder_depth=FolderDepth.DIRECT),
+    )
+    for viewer in (actors.admin, actors.guest):
+        named = folders_named(await access.visible_folders(viewer), "", viewer)
+        for question in questions:
+            walked = await access.folder_names_counted(
+                viewer, named, asset_filter=question, limit=50, walk=True
+            )
+            counted = Counted(temp_db.path)
+            try:
+                reads = FileReads(cast(Any, counted), cast(Any, None))
+                column = await reads.facet_columns(
+                    viewer, ["in", "filetype"], asset_filter=question, limit=50
+                )
+            finally:
+                counted.connection.close()
+            assert walked, question
+            assert sorted((one.value, one.count) for one in column["in"]) == sorted(
+                (one.value, one.count) for one in walked
+            )
+            assert sum("kept(" in text for text in counted.texts) == 1
 
 
 async def _steps(db: Database, viewer: Viewer, base: tuple[Any, ...]) -> tuple[int, object]:

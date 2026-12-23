@@ -152,6 +152,8 @@ class _Column:
     rest: str | None = None
     #: Behind placeholders, its Has row is a kept count less the concealed files it leaves out.
     has_kept: bool = False
+    #: None of the viewer's files carries the dimension: no value, and a Has row of none.
+    bare: bool = False
     #: The folder column under nothing narrowing: each name counted with everything below it, as
     #: choosing one filters (`folder_names_counted`), not the files directly in folders so named.
     subtree: bool = False
@@ -161,6 +163,12 @@ class _Column:
     words: WordMatches | None = None
     #: The folder column's folders the viewer may see, read once for every use of the column.
     folders: tuple[Folder, ...] = ()
+
+    @property
+    def placed(self) -> bool:
+        """The folder column of a walk: its files grouped by the folders holding their copies
+        (`PLACES_ARM`), each group then counted under every name above it."""
+        return self.facet == "in" and self.walks
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +189,7 @@ def _asks_presence(column: _Column) -> bool:
     return (
         column.facet in FACET_PRESENCE
         and not column.empty
+        and not column.bare
         and column.others is None
         and column.less is None
         and not column.has_by_thing
@@ -294,6 +303,16 @@ def _shown_folders(viewer: Viewer, folders: Sequence[Folder]) -> str:
     """The folders a name resolves to for `in:`, which the folder column under a filter reads."""
     shown = folders_named(folders, "", viewer)
     return json.dumps([one for ids in shown.values() for one in ids])
+
+
+def _names_borne(
+    viewer: Viewer, folders: Sequence[Folder], *, spelled: bool = False
+) -> dict[str, str]:
+    """The name each folder the viewer is shown counts under, by id: the one `in:` reads for
+    every spelling of it, or with `spelled` the folder's own."""
+    shown = folders_named(folders, "", viewer)
+    names = {one: name for name, ids in shown.items() for one in ids if name}
+    return {one.id: one.name for one in folders if one.id in names} if spelled else names
 
 
 def _files_of(rows: Sequence[Any]) -> int:

@@ -228,6 +228,32 @@ describe('renaming a folder', () => {
 });
 
 describe('deleting a folder', () => {
+	it('asks for the copies on disk only when the warning opens', async () => {
+		serving({
+			'GET /library/folders/inner-1/properties': () =>
+				json({ file_count: 12, copies_on_disk: null, folder_count: 2, size_bytes: 2048 })
+		});
+		await open();
+		const asked = () =>
+			vi
+				.mocked(globalThis.fetch)
+				.mock.calls.map(([url]) => String(url))
+				.filter((url) => url.includes('/properties'));
+
+		host
+			.querySelector('[data-tile-id="inner-1"]')!
+			.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
+		await settle();
+		expect(asked()).toHaveLength(1);
+		expect(asked()[0]).not.toContain('copies');
+
+		await pressInMenuOf('Holidays', 'Delete');
+		await vi.waitFor(() => expect(asked().at(-1)).toContain('copies=true'));
+		expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+			'This deletes the folder and every file Sift has indexed inside it from your disk.'
+		);
+	});
+
 	it('names how much is in it, and says what was deleted', async () => {
 		const sent = serving({
 			'GET /library/folders/inner-1/properties': () =>

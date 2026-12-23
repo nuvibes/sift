@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -21,9 +21,11 @@ from sift.kernel.access import (
     Where,
     visibility,
 )
+from sift.kernel.access.repository.read_folders import FolderReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors, World, hide
+from sift.testing.fixtures import Actors, World, hide, plain_files
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -181,7 +183,8 @@ async def test_a_delete_warns_of_the_copies_on_disk_while_the_tile_counts_files(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
     """A file twice under the folder and a missing one: the tile says the files, each once and
-    the missing one too, as the wall does; a delete removes the two copies present."""
+    the missing one too, as the wall does; a delete removes the two copies present, counted only
+    where the delete asks."""
     await _copy(temp_db, world.solo, world.root, world.mid, "top/mid/solo again.mp4")
     await temp_db.execute(
         "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ? AND folder_id = ?",
@@ -191,15 +194,41 @@ async def test_a_delete_warns_of_the_copies_on_disk_while_the_tile_counts_files(
     assert top is not None
     contents = await access.folder_contents(actors.admin, top)
     assert contents is not None
+    assert (contents.files, contents.copies_on_disk) == (2, None)
+    contents = await access.folder_contents(actors.admin, top, copies=True)
+    assert contents is not None
     assert (contents.files, contents.copies_on_disk) == (2, 2)
     await temp_db.execute(
         "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ? AND folder_id = ?",
         (world.solo, world.mid),
     )
-    contents = await access.folder_contents(actors.admin, top)
+    contents = await access.folder_contents(actors.admin, top, copies=True)
     assert contents is not None
     assert (contents.files, contents.copies_on_disk) == (2, 1)
     assert await _wall(access, actors.admin, [world.top]) == 2
+
+
+async def test_what_a_folder_holds_costs_the_same_however_many_files_are_in_it(
+    temp_db: Database, world: World, actors: Actors, access: Repository
+) -> None:
+    top = await access.get_folder(actors.admin, world.top)
+    assert top is not None
+
+    async def steps() -> tuple[int, int]:
+        counted = Counted(temp_db.path)
+        try:
+            reads = FolderReads(cast(Any, counted), cast(Any, None))
+            contents = await reads.folder_contents(actors.admin, top)
+            assert contents is not None
+            return contents.files, counted.steps
+        finally:
+            counted.connection.close()
+
+    before, small = await steps()
+    await plain_files(temp_db, world.leaf, 400)
+    after, large = await steps()
+    assert after == before + 400
+    assert large == small
 
 
 def test_a_copy_marked_missing_or_present_fires_no_count_trigger() -> None:

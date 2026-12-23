@@ -11,6 +11,7 @@ from sift.kernel.access.constraints import (
     AGE_YEARS,
     FILE_MADE_BY,
     HEIGHT_BAND,
+    IN_A_NETWORK,
     KEPT_LOCAL_HERE,
     PERSON_COLUMNS,
     only_shown,
@@ -437,6 +438,13 @@ LINKED_ROWS = {
     "usernames": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM asset_usernames LIMIT :most)",
     "artists": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM song_files s"
     " WHERE s.song_id IN (SELECT song_id FROM song_artists) LIMIT :most)",
+    "duration": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM assets"
+    " WHERE duration_ms IS NOT NULL LIMIT :most)",
+    "left_out": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM file_verdicts"
+    " WHERE transient = 0 LIMIT :most)",
+    "sharing": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM acl_grants"
+    " WHERE object_type = 'item' LIMIT :most)",
+    "network": "SELECT COUNT(*) AS n FROM (SELECT 1" + IN_A_NETWORK + " LIMIT :most)",  # noqa: S608
 }
 
 #: ...and a username, concealed by its Site.

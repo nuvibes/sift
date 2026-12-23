@@ -662,7 +662,11 @@ def test_a_folder_s_properties_are_its_path_its_size_and_what_is_under_it(
     assert facts["location"] == str(library / "clips")
     assert facts["file_count"] == 2, "the file in the subfolder counts towards the folder above it"
     assert facts["folder_count"] == 1, "`more`, and not `clips` itself"
-    assert facts["copies_on_disk"] == 2
+    assert facts["copies_on_disk"] is None, "reads every copy, so only a delete asks"
+    asked = client.get(
+        f"{FOLDERS}/{folders['clips']['id']}/properties", params={"copies": True}
+    ).json()
+    assert asked["copies_on_disk"] == 2
     # A floor: what ffmpeg produces is not this test's business.
     assert facts["size_bytes"] > 0
     assert facts["created_at"] is not None

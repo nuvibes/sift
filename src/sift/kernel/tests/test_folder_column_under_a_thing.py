@@ -27,6 +27,7 @@ from sift.kernel.access.repository.asset_facets import (
     folders_named,
 )
 from sift.kernel.access.repository.read_files import FileReads
+from sift.kernel.access.repository.read_folder_names import PLACES_KEY
 from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -144,7 +145,7 @@ async def _read(db: Database, viewer: Viewer, term: Where) -> tuple[int, list[st
 
 def _walked(sent: list[str]) -> bool:
     """Whether a read went through the files: a column's walk or a name's."""
-    return any("COUNT(DISTINCT a.id)" in one for one in sent)
+    return any("COUNT(DISTINCT a.id)" in one or PLACES_KEY in one for one in sent)
 
 
 @pytest.mark.parametrize("thing", ["person", "site", "viewed"])

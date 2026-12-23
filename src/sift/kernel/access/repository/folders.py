@@ -57,34 +57,27 @@ SELECT f.*,
 _FOLDER_FILES = "permitted - CASE WHEN :reveal = 1 THEN 0 ELSE concealed END"
 _FOLDER_BYTES = "permitted_bytes - CASE WHEN :reveal = 1 THEN 0 ELSE concealed_bytes END"
 
-# The files and their bytes off the kept count, so the properties, a move and the wall agree; and
-# in one walk the copies present on disk, what a delete removes. CROSS JOIN starts the walk at the
-# folder, not at the user's every row.
+# The files and their bytes off the kept count, so the properties, a move and the wall agree.
 _COUNT_FILES_UNDER = splice(
     """
-SELECT COALESCE(c.files, 0) AS files, COALESCE(c.bytes, 0) AS bytes,
-       COALESCE(w.copies_on_disk, 0) AS copies_on_disk
-  FROM (SELECT SUM(l.status = 'present') AS copies_on_disk
-          FROM folder_ancestry an
-          CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
-          CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
-         WHERE an.ancestor_id = :folder_id
-           AND (:reveal = 1 OR v.concealed = 0)) w
-  LEFT JOIN (SELECT {{FILES}} AS files, {{BYTES}} AS bytes FROM viewer_entity_counts
-              WHERE user_id = :viewer AND kind = 'folder' AND object_id = :folder_id) c
+SELECT {{FILES}} AS files, {{BYTES}} AS bytes
+  FROM viewer_entity_counts
+ WHERE user_id = :viewer AND kind = 'folder' AND object_id = :folder_id
 """,
     FILES=_FOLDER_FILES,
     BYTES=_FOLDER_BYTES,
 )
 
-_FOLDER_FILE_COUNT = splice(
-    """
-SELECT {{FILES}} AS files
-  FROM viewer_entity_counts
- WHERE user_id = :viewer AND kind = 'folder' AND object_id = :folder_id
-""",
-    FILES=_FOLDER_FILES,
-)
+# The copies present on disk under a folder, what a delete removes: a walk of every copy under it.
+# CROSS JOIN starts at the folder, not at the user's every row.
+_COPIES_UNDER = """
+SELECT COUNT(*) AS copies
+  FROM folder_ancestry an
+  CROSS JOIN asset_locations l ON l.folder_id = an.folder_id AND l.status = 'present'
+  CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
+ WHERE an.ancestor_id = :folder_id
+   AND (:reveal = 1 OR v.concealed = 0)
+"""
 
 _FOLDER_FILE_COUNTS = splice(
     """
