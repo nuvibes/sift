@@ -321,6 +321,7 @@ async def test_a_thing_said_with_its_kind_leads_the_line_with_its_link(
     [
         (Named("person", DELETED, recorded="wren"), "wren (since deleted) was kept"),
         (Named("person", "", recorded="wren"), "wren was kept"),
+        (Named("folder", "", recorded="harbor lane/pier"), "harbor lane/pier was kept"),
         (Named("person", DELETED), "A person that was deleted was kept"),
         (Named("tag", DELETED, recorded="wren", kind_said=True), "The tag wren (since deleted)"),
     ],

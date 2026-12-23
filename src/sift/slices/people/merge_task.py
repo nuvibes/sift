@@ -76,7 +76,7 @@ async def carry_out(
     reindexer: ReindexSeam,
 ) -> None:
     """Carry out every merge into the task's survivor that is under way."""
-    keeping = context.require_str("keeping", "this task needs the person or Site that's kept")
+    keeping = context.require_str("keeping", "This task needs the person or Site that's kept.")
     going = await merging.into(database, kind, keeping)
     total = sum(one.rows for one in going)
     left = sum([await merge_paged.rows_of(database, kind, one.id) for one in going])

@@ -13,7 +13,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import Asset, DerivativeKind, VerdictProduct
 from sift.kernel.content.identity import made_for
 from sift.kernel.ingress import TRANSIENT_REASONS, Reason
-from sift.kernel.jobs import JobContext, JobFailedPermanently
+from sift.kernel.jobs import JobContext, JobFailedPermanently, JobLacksWhatItNeeds
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.media import FFmpegError
 from sift.kernel.sizes import size_said
@@ -159,7 +159,7 @@ async def _size_of(path: Path) -> int:
 
 
 def _asset_id(context: JobContext) -> str:
-    return context.require_str("asset_id", "this task needs to know which file to work on")
+    return context.require_str("asset_id", "This task needs to know which file to work on.")
 
 
 def _at_ms(context: JobContext) -> int:
@@ -169,5 +169,5 @@ def _at_ms(context: JobContext) -> int:
     """
     value = context.payload.get("at_ms")
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError("this job needs a whole, non-negative at_ms in its payload")
+        raise JobLacksWhatItNeeds("This task needs to know which moment of the file to picture.")
     return value

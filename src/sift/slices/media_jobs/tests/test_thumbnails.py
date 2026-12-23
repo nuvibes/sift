@@ -261,7 +261,7 @@ async def test_a_moment_that_is_not_a_whole_number_of_milliseconds_is_refused(
     """
     payload: dict[str, object] = {"asset_id": ingested_video.asset.id, "at_ms": at_ms}
 
-    with pytest.raises(ValueError, match="non-negative at_ms"):
+    with pytest.raises(ValueError, match="which moment of the file"):
         await jobs.loop_thumbnail(
             await context_for("loop_thumbnail", payload), settings=settings, hardware=hardware
         )

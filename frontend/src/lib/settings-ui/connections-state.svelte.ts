@@ -75,11 +75,11 @@ export class Connections {
 				body: { site, cookie }
 			});
 		} catch (error) {
-			// A 400 IS the verdict: the server's reader could make nothing of the text, which is
-			// exactly "that is not a cookies file", and it is answered as a read of nought cookies
-			// so the box says so.
+			// A 400 IS the verdict: the reader made nothing of the text. Its sentence says what
+			// it does read, so the box repeats it.
 			if (error instanceof ApiError && error.status === 400) {
-				return { cookies: 0, domains: [], expires_at: null, expired: false };
+				const refused = error.detail ?? undefined;
+				return { cookies: 0, domains: [], expires_at: null, expired: false, refused };
 			}
 			return null;
 		}

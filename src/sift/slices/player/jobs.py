@@ -28,7 +28,7 @@ async def repaired_copy(store: ContentStore, asset_id: str) -> Path | None:
 
 async def transcode(context: JobContext, *, service: PlayerService) -> None:
     """Render one segment of one asset into the cache."""
-    asset_id = context.require_str("asset_id", "this task needs to know which file to convert")
+    asset_id = context.require_str("asset_id", "This task needs to know which file to convert.")
     index = int(context.payload.get("index", 0))
     route = policy.Route(context.payload.get("route", policy.Route.TRANSCODE.value))
     raw_height = context.payload.get("scale_height")

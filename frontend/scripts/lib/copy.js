@@ -26,6 +26,7 @@
 import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 
+import { fieldStrength, handedOnBy, listAddedTo } from './copy-held.js';
 import {
 	hasWords,
 	labelShapedIn,
@@ -237,7 +238,6 @@ const returnsWords = (name) =>
  *
  * @param {ts.CallExpression | ts.NewExpression} call
  * @param {ts.Node} argument
- * @returns {boolean}
  */
 function isAWordArgument(call, argument) {
 	const callee = call.expression;
@@ -252,9 +252,17 @@ function isAWordArgument(call, argument) {
 	return at === 0 || textOf(given[0]) === null;
 }
 
+/** Whether a call adds words to a list, told by the list's name or what returns the list. @param {ts.CallExpression | ts.NewExpression} call */
+function addsWords(call) {
+	const list = listAddedTo(call);
+	if (!list) return false;
+	const handed = handedOnBy(call, list);
+	return WORDY_NAME.test(list) || Boolean(handed && returnsWords(enclosingFunctionName(handed)));
+}
+
 /** @param {ts.CallExpression | ts.NewExpression} call @param {ts.Node} argument */
 const argumentStrength = (call, argument) =>
-	isAWordArgument(call, argument) ? 'position' : 'shape';
+	isAWordArgument(call, argument) || addsWords(call) ? 'position' : 'shape';
 
 /** Calls whose first argument is a message a person reads. */
 const TOAST_CALL =
@@ -597,7 +605,7 @@ function classify(literal, top) {
 					!saysWhyItIsOff(branches, offWhenOf(at.parent)));
 			return { strength: 'position', kind: `field:${name}`, control };
 		}
-		return { strength: 'shape', kind: `table:${name}`, control: false };
+		return { strength: fieldStrength(at, name), kind: `table:${name}`, control: false };
 	}
 	if (ts.isCallExpression(at) || ts.isNewExpression(at)) {
 		if (child === at.expression) return null;

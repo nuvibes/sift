@@ -16,6 +16,7 @@ from sift.kernel.jobs.queue import (
     STOP_TO_HAND_BACK,
     Job,
     JobCanceled,
+    JobLacksWhatItNeeds,
     JobQueue,
 )
 from sift.kernel.jobs.registry import (
@@ -145,10 +146,10 @@ class JobContext:
         return self.job.payload
 
     def require_str(self, key: str, message: str) -> str:
-        """A non-empty string from the job payload, or a `ValueError` carrying `message`."""
+        """A non-empty string from the job payload, or `JobLacksWhatItNeeds` saying `message`."""
         value = self.payload.get(key)
         if not isinstance(value, str) or not value:
-            raise ValueError(message)
+            raise JobLacksWhatItNeeds(message)
         return value
 
     @property

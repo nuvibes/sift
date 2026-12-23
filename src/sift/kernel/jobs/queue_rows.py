@@ -88,6 +88,10 @@ class JobFailedPermanently(Exception):
     expected = False
 
 
+class JobLacksWhatItNeeds(JobFailedPermanently, ValueError):
+    """Queued without something it needs: fails once, in its own words."""
+
+
 class JobCanceled(Exception):
     """Raised inside a handler whose job was cancelled, or taken from it, while it ran."""
 

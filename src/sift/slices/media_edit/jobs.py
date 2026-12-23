@@ -137,12 +137,12 @@ def _read(context: JobContext) -> _Request:
     payload = context.payload
     target = payload.get("target_bytes")
     return _Request(
-        asset_id=context.require_str("asset_id", "this task needs to know which file to work on"),
-        actor_id=context.require_str("actor_id", "this task needs to know who asked"),
+        asset_id=context.require_str("asset_id", "This task needs to know which file to work on."),
+        actor_id=context.require_str("actor_id", "This task needs to know who asked."),
         target_bytes=int(target) if isinstance(target, int) else None,
         compatibility=bool(payload.get("compatibility")),
         preset=payload.get("preset") if isinstance(payload.get("preset"), str) else None,
-        filename=context.require_str("filename", "this task needs a name for the new file"),
+        filename=context.require_str("filename", "This task needs a name for the new file."),
         location_id=str(payload["location_id"]) if payload.get("location_id") else None,
     )
 
@@ -510,8 +510,8 @@ def _read_edit(context: JobContext) -> _Edit:
         raise ProductionFailed("this task's edits aren't in a form Sift understands") from broken
 
     return _Edit(
-        asset_id=context.require_str("asset_id", "this task needs to know which file to work on"),
-        actor_id=context.require_str("actor_id", "this task needs to know who asked"),
+        asset_id=context.require_str("asset_id", "This task needs to know which file to work on."),
+        actor_id=context.require_str("actor_id", "This task needs to know who asked."),
         steps=steps,
         orientation=Orientation(
             quarter_turns=int(payload.get("quarter_turns") or 0),
@@ -520,7 +520,7 @@ def _read_edit(context: JobContext) -> _Edit:
         # Older jobs lack the field; `gif` is what they meant.
         gif_format=str(payload.get("gif_format") or "gif"),
         as_loop=bool(payload.get("as_loop")),
-        filename=context.require_str("filename", "this task needs a name for the new file"),
+        filename=context.require_str("filename", "This task needs a name for the new file."),
         location_id=str(payload["location_id"]) if payload.get("location_id") else None,
     )
 
@@ -597,8 +597,8 @@ async def compress_sample(
 ) -> None:
     """A few seconds encoded the way the whole file would be, from a quarter of the way in, into the
     cache."""
-    asset_id = context.require_str("asset_id", "this task needs to know which file to work on")
-    actor_id = context.require_str("actor_id", "this task needs to know who asked")
+    asset_id = context.require_str("asset_id", "This task needs to know which file to work on.")
+    actor_id = context.require_str("actor_id", "This task needs to know who asked.")
     await _actor(access, actor_id)
 
     payload = context.payload

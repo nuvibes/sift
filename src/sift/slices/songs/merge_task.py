@@ -141,7 +141,7 @@ async def run(
     context: JobContext, *, database: Database, service: SongService, reindexer: ReindexSeam
 ) -> None:
     """Carry out every merge into the task's survivor that is under way."""
-    keeping = context.require_str("keeping", "this task needs the song that's kept")
+    keeping = context.require_str("keeping", "This task needs the song that's kept.")
     going = await merging.into(database, SONG, keeping)
     total = sum(one.rows for one in going)
     done = max(0, total - sum([await rows_of(database, one.id) for one in going]))

@@ -1063,6 +1063,19 @@ def test_require_str_returns_a_present_field_and_refuses_a_missing_one(job_queue
             context.require_str("asset_id", "needs an asset_id")
 
 
+def test_a_job_lacking_what_it_needs_fails_once_in_its_own_words(job_queue: JobQueue) -> None:
+    """No retry adds a missing field, and the Failed list draws the stored text: so the failure
+    is permanent and stored as the sentence, with no exception name in front."""
+    from sift.kernel.jobs import JobFailedPermanently, JobLacksWhatItNeeds
+    from sift.kernel.jobs.job_line import stored
+
+    context = JobContext(job=replace(_a_job(), payload={}), worker_id=WORKER, queue=job_queue)
+    with pytest.raises(JobLacksWhatItNeeds) as raised:
+        context.require_str("asset_id", "This task needs to know which file to work on.")
+    assert isinstance(raised.value, JobFailedPermanently)
+    assert stored(raised.value) == "This task needs to know which file to work on."
+
+
 # --- the face finder's picture work runs outside the server ---------------------------------
 
 #: The source folder the functions below are read from.

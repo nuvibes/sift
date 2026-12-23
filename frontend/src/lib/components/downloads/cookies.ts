@@ -17,7 +17,10 @@ export type CookieRow = components['schemas']['ConnectionItem'];
 export type CookiesRead = Pick<
 	components['schemas']['SavedConnection'],
 	'cookies' | 'domains' | 'expires_at' | 'expired'
->;
+> & {
+	/** The reader's own sentence when it made nothing of the text. */
+	refused?: string;
+};
 
 export interface CookiesChecked {
 	accepted: boolean;
@@ -79,6 +82,7 @@ export function readIsGood(read: CookiesRead): boolean {
 /** What the box says about a file BEFORE it is saved: after Save a cookie cannot be looked at. */
 export function readBack(read: CookiesRead, site: string): string {
 	if (read.cookies === 0) {
+		if (read.refused) return read.refused;
 		return `That isn't a cookies file. Export a cookies file with a browser extension while you're signed in to ${site}.`;
 	}
 	if (read.expired) {

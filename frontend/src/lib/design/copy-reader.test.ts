@@ -61,6 +61,40 @@ describe('words told by their shape', () => {
 		expect(read(`const mode = $derived(busy ? 'busy' : 'idle');`)).toEqual([]);
 	});
 
+	it('reads a name as what its thing is called, and not as a key, a glyph or a stored value', () => {
+		expect(read(`const STEPS = [{ upTo: 60, name: 'minute' }, { name: 'PIN' }];`)).toEqual([
+			'minute',
+			'PIN'
+		]);
+		expect(read(`const BANDS = [{ name: 'cleanup', label: 'Tidying up' }];`)).toEqual([
+			'Tidying up'
+		]);
+		expect(read(`const MARK = { done: { name: 'pause', filled: true } };`)).toEqual([]);
+		expect(read(`const design = { name: 'ActionBar', basis: 'own' };`)).toEqual([]);
+		expect(read(`jar.get({ url, name: 'sift_device' });`)).toEqual([]);
+	});
+
+	it('reads a word added to a list by the name of the list, or of what returns the list', () => {
+		const built = (name: string, handed: string) =>
+			read(`function ${name}() { const out = []; if (a) out.push('sent'); return ${handed}; }`);
+		expect(built('filedWords', `out.join(', ')`)).toEqual(['sent']);
+		expect(built('filedWords', 'out')).toEqual(['sent']);
+		expect(built('filedWords', 'other')).toEqual([]);
+		expect(built('turnSteps', 'out')).toEqual([]);
+		expect(read(`const reasons = []; reasons.unshift('sent');`)).toEqual(['sent']);
+		expect(read(`const keys = []; keys.push('sent');`)).toEqual([]);
+	});
+
+	it('reads a word added to a list inside a loop, by the function that hands the list on', () => {
+		const looped = `function filedWords(all) {
+	const out = [];
+	all.forEach((one) => { out.push('sent'); });
+	const seen = () => { return out; };
+	return out.join(', ');
+}`;
+		expect(read(looped)).toEqual(['sent']);
+	});
+
 	it('reads the words of a snippet call, a constant and a rune in the markup', () => {
 		const svelte = `<script lang="ts">
 	const said = $derived(busy ? 'Reading the folder' : 'Nothing to read');

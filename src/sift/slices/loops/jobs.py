@@ -28,7 +28,7 @@ async def backfill_stills(context: JobContext, *, service: LoopService) -> None:
 
 async def mark_whole(context: JobContext, *, service: LoopService) -> None:
     """Put a loop over the whole of a just-produced file, its length handed in by the cut."""
-    asset_id = context.require_str("asset_id", "this task needs to know which file to work on")
+    asset_id = context.require_str("asset_id", "This task needs to know which file to work on.")
     running = int(context.payload.get("duration_ms") or 0)
     if running <= 0:
         log.info("loops.whole.skipped", asset_id=asset_id)

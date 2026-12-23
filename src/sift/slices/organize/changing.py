@@ -208,7 +208,7 @@ class FolderChanger:
 
     async def run(self, context: JobContext) -> None:
         """Register the change if it is not yet, then move every file of the folder."""
-        change_id = context.require_str(FOLDER_CHANGE, "this task needs the change it carries out")
+        change_id = context.require_str(FOLDER_CHANGE, "This task needs the change it carries out.")
         self._active.add(change_id)
         try:
             change = await self._changes.get(change_id)

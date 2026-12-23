@@ -25,7 +25,7 @@ import pytest
 import sift.slices.download.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Effect, ObjectType, Repository, Role
+from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.access.history import Event, history_of_asset
 from sift.kernel.access.history_entity import history_of_site, history_of_tag
 from sift.kernel.access.history_person import history_of_person
@@ -33,7 +33,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, Reversal, record_event
 from sift.kernel.vocabulary import VIA_STASH, Subject
-from sift.testing.fixtures import Actors, World, create_user
+from sift.testing.fixtures import Actors, World, create_user, hide
 
 pytestmark = pytest.mark.anyio
 
@@ -576,6 +576,38 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
         ("asset", world.loose),
         ("site", world.site),
     ]
+
+
+async def _downloads_said(
+    database: Database, access: Repository, viewer: Viewer, site: str
+) -> list[str]:
+    fresh = await access.load_viewer(viewer.id)
+    assert fresh is not None
+    events = await history_of_site(database, fresh, site)
+    words = [one.what for one in events if one.kind == "downloaded"]
+    return words + [link.name for one in events for group in one.detail for link in group.links]
+
+
+async def test_a_day_of_downloads_names_only_the_files_this_user_may_see(
+    temp_db: Database, access: Repository, world: World, actors: Actors
+) -> None:
+    """A file put in Hidden, or kept from a guest, is neither named nor counted for that user:
+    the one left is named, and a day with none left has no line."""
+    day = (ADDED_AT // 86400) * 86400
+    await downloaded_at(temp_db, world, world.solo, "solo.mp4", day + 100)
+    await downloaded_at(temp_db, world, world.twin, "twin.mp4", day + 200)
+    await downloaded_at(temp_db, world, world.loose, "loose.mp4", day + 86400 + 50)
+    for one in (world.twin, world.loose):
+        await hide(temp_db, "asset", one, actors.admin.id)
+    await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
+    await access.grant(ObjectType.SITE, world.site, actors.guest.id, Effect.SHARE)
+    await access.grant(ObjectType.ITEM, world.twin, actors.guest.id, Effect.RESTRICT)
+    await access.grant(ObjectType.ITEM, world.loose, actors.guest.id, Effect.RESTRICT)
+
+    for viewer in (actors.admin, actors.guest):
+        assert await _downloads_said(temp_db, access, viewer, world.site) == [
+            "Sift downloaded solo.mp4 from site"
+        ]
 
 
 async def test_a_site_says_a_download_from_it_failed(

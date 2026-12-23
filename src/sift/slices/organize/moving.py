@@ -426,10 +426,10 @@ class Mover:
     async def _carry(self, context: JobContext) -> None:
         """A Move somebody pressed whose files go to another disk, small files several at once."""
         actor = await self._access.load_viewer(
-            context.require_str("actor_id", "this task needs to know who asked"),
+            context.require_str("actor_id", "This task needs to know who asked."),
             show_hidden=True,
         )
-        folder_id = context.require_str("folder_id", "this task needs the folder to move to")
+        folder_id = context.require_str("folder_id", "This task needs the folder to move to.")
         folder = await self._library.get_folder(folder_id)
         if actor is None or folder is None:
             await context.set_note(NOBODY if actor is None else FOLDER_GONE)

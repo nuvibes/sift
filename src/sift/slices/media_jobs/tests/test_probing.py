@@ -668,7 +668,7 @@ async def test_an_unreachable_copy_is_worth_retrying_and_a_missing_asset_is_not(
     unplugged = video.parent.with_name(video.parent.name + "-unplugged")
     video.parent.rename(unplugged)
 
-    with pytest.raises(jobs.NoReadableCopy, match="not connected"):
+    with pytest.raises(jobs.NoReadableCopy, match="may not be connected"):
         await jobs.probe(
             await context_for("probe", {"asset_id": ingested_video.asset.id}),
             settings=settings,

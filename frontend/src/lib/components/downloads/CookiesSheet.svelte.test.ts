@@ -359,6 +359,25 @@ describe('the read-back in front of Save', () => {
 		expect(button('Save cookies').disabled).toBe(true);
 	});
 
+	it("repeats the reader's own refusal, which says what it does read", async () => {
+		await render({ site: 'sunhollow' });
+		const refused =
+			"Sift couldn't read that as cookies. Paste what's inside an exported cookies file, or the line of name=value pairs your browser's developer tools show.";
+
+		mocks.post.mockResolvedValueOnce({
+			cookies: 0,
+			domains: [],
+			expires_at: null,
+			expired: false,
+			refused
+		});
+		await paste('a shopping list');
+
+		expect(words()).toContain(refused);
+		expect(words()).not.toContain("That isn't a cookies file");
+		expect(button('Save cookies').disabled).toBe(true);
+	});
+
 	/* The mark's word is the sentence's first word: read out once, by the sentence. */
 	it('reads the read-back once to a screen reader', async () => {
 		await render({ site: 'sunhollow' });

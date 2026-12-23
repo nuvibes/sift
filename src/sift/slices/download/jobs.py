@@ -160,7 +160,7 @@ _ANYWAY_KEY = "ignore_ledger"
 
 
 def _download_id(context: JobContext) -> str:
-    return context.require_str("download_id", "this task needs to know which download to run")
+    return context.require_str("download_id", "This task needs to know which download to run.")
 
 
 def register_handlers(
