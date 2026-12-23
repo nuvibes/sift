@@ -1428,7 +1428,7 @@ def test_forgetting_a_refusal_is_written_into_the_record(
 
     (written,) = _decided(client)
     assert written["queue"] == "skipped"
-    assert "clips/broken.mp4" in written["detail"]
+    assert "broken.mp4" in written["detail"] and "clips/" not in written["detail"]
     assert "Nothing was moved or deleted" in written["detail"]
 
 

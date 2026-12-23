@@ -465,6 +465,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `PUT /api/sites/{site_id}/details`: Set Site Details
 - `PUT /api/sites/{site_id}/favorite`: Set Site Favorite
 - `GET /api/sites/{site_id}/history`: History Of A Site
+- `GET /api/sites/{site_id}/history/{event_id}/files`: Files Of A Line On A Site
 - `PUT /api/sites/{site_id}/pin`: Set Site Pinned
 - `PUT /api/sites/{site_id}/rating`: Set Site Rating
 - `GET /api/sites/{site_id}/tags`: Tags Of Site

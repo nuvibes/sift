@@ -91,7 +91,7 @@ export async function writeInterfaceState(
  * tail after the image data, so the copies are distinct files to the library rather than one file
  * found several times; a decoder stops at the image's end marker and never reads the tail.
  */
-const MEDIA = fileURLToPath(new URL('./.media', import.meta.url));
+export const MEDIA = fileURLToPath(new URL('./.media', import.meta.url));
 const PHOTO = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.jpg', import.meta.url)
 );
@@ -115,6 +115,15 @@ export async function seedPhotos(page: Page, folder: string, count: number): Pro
 			Buffer.concat([photo, tail])
 		);
 	}
+	return watchFolder(page, directory, count);
+}
+
+/** Add a folder of the media area to the library and wait for its `count` files to be in it. */
+export async function watchFolder(
+	page: Page,
+	directory: string,
+	count: number
+): Promise<SeededFolder> {
 	const added = await page.request.post('/api/library/roots', {
 		data: { abs_path: directory },
 		headers: { 'x-csrf-token': await csrfOf(page) }
@@ -139,7 +148,7 @@ export async function seedPhotos(page: Page, folder: string, count: number): Pro
 				assetIds = items.map((item) => item.id);
 				return assetIds.length;
 			},
-			{ timeout: 60_000, message: 'the seeded photos never reached the library' }
+			{ timeout: 60_000, message: 'the seeded files never reached the library' }
 		)
 		.toBeGreaterThanOrEqual(count);
 	return { rootId, directory, assetIds };

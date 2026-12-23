@@ -200,8 +200,8 @@ def test_a_delete_that_fails_part_way_is_handed_to_the_task(
     set_id = make_set(client, "harbour")
     assert edit_items(client, set_id, shoot.pictures).status_code < 300
 
-    async def refused(self: service.PhotoSetService, photo_set_id: str) -> None:
-        del self, photo_set_id
+    async def refused(self: service.PhotoSetService, photo_set_id: str, pacer: object) -> None:
+        del self, photo_set_id, pacer
         raise RuntimeError("the database was busy")
 
     with monkeypatch.context() as held:

@@ -105,7 +105,7 @@ test('taking one box value sets the other aside, says so, and Undo puts it back'
 		await expect(receipt).toBeVisible();
 		await expect(receipt).toContainText('Blonde');
 		await expect(receipt).toContainText('Auburn');
-		await expect(receipt).toContainText(/set aside Southbox's Auburn/);
+		await expect(receipt).toContainText(/discarded Southbox's Auburn/);
 
 		const record = await page.request.get(`/api/stash-boxes/record/person/${personId}`);
 		expect((await record.json()).values.hair_color).toBe('Blonde');
@@ -114,7 +114,7 @@ test('taking one box value sets the other aside, says so, and Undo puts it back'
 		/* The state is the proof rather than the toast, which is gone in a few seconds: the row is
 		   a question again and the thread says the decision was undone. */
 		await expect(rows).toHaveCount(1);
-		await expect(page.getByText('That decision was undone')).toBeVisible();
+		await expect(page.getByText(/^Undone: You chose Northbox's hair color/)).toBeVisible();
 		await expect(rows.first()).toContainText('Northbox');
 		const after = await page.request.get(`/api/stash-boxes/record/person/${personId}`);
 		expect((await after.json()).values.hair_color).toBe('Auburn');

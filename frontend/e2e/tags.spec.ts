@@ -23,6 +23,8 @@ async function serveLibrary(page: import('@playwright/test').Page) {
 	});
 	await page.route('**/api/assets/*/thumb', (route) => route.fulfill({ status: 404 }));
 	await page.route('**/api/assets/*/preview', (route) => route.fulfill({ status: 404 }));
+	// The suggestion of models arrives after the wall and moves it down from under the pointer.
+	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 }
 
 test.beforeEach(async ({ page }) => {

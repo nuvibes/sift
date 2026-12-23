@@ -18,7 +18,7 @@ import NearCrop from '$lib/components/faces/NearCrop.svelte';
 import Avatar from '$lib/components/common/Avatar.svelte';
 import Thumb from '$lib/components/organize/Thumb.svelte';
 import { NEAR_SCREENS } from './justify';
-import { waitingCount, whenNear } from './near';
+import { nearNow, waitingCount, whenNear } from './near';
 
 /** The observers made, each with what it watches, so a test says which elements are near. */
 let made: FakeObserver[] = [];
@@ -132,6 +132,17 @@ it('asks immediately where nothing can observe, so a picture is never withheld f
 	whenNear(told)(element);
 	expect(told).toHaveBeenCalledOnce();
 	if (saved) globalThis.IntersectionObserver = saved;
+});
+
+it('counts everything inside a box as near when told to, and nothing outside it', () => {
+	const drawn = board(3);
+	nearNow(drawn.rows()[1].parentElement as Element);
+	flushSync();
+	expect(drawn.asked().map((img) => img.getAttribute('src'))).toEqual(
+		Array.from({ length: 12 }, (_one, at) => `/api/faces/card-1-face-${at}/crop`)
+	);
+	expect(waitingCount()).toBe(2);
+	drawn.close();
 });
 
 it('holds a single crop until it is near', () => {

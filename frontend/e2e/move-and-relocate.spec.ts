@@ -187,7 +187,7 @@ test('a folder inside a library folder refuses a new place inside a library fold
 
 	const sheet = page.getByRole('dialog', { name: 'Move folder' });
 	await expect(sheet).toBeVisible();
-	await expect(sheet).toContainText(`${INNER} becomes a library folder of its own`);
+	await expect(sheet).toContainText('the folder becomes a library folder of its own');
 
 	// A location inside a library folder is refused in words, and the sheet stays to choose again.
 	await sheet.getByRole('button', { name: 'New location' }).click();

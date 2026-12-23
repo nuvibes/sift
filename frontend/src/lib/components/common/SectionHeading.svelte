@@ -22,7 +22,7 @@
 
 	/* The section header (--text-h2, display face, full ink) every group gets. Every group after the
 	 * first on a page (`section-stack`) opens with a hairline, decided by the stylesheet. `level`
-	 * is for the outline only. `band` is the quieter heading over a block inside a page, with no
+	 * is for the outline only, and 1 is for a page nothing else names. `band` is the quieter heading over a block inside a page, with no
 	 * hairline; `href` makes the words a link that still reads as the heading. */
 	import type { Snippet } from 'svelte';
 
@@ -34,8 +34,11 @@
 		children: Snippet;
 		/** The anchor a search or deep link lands on, on the heading so the ring is one line. */
 		id?: string;
-		/** `2` for a group of a page, `3` for a block inside a group. See above: the outline only. */
-		level?: 2 | 3;
+		/**
+		 * `2` for a group of a page, `3` for a block inside a group, `1` for a page with no
+		 * `PageHeader`. See above: the outline only.
+		 */
+		level?: 1 | 2 | 3;
 		/** A control belonging to the heading, at the end of its line. */
 		actions?: Snippet;
 		/** A control at the start of the heading's line (File info's Edit). */
@@ -81,7 +84,9 @@
 		{#if leading}
 			<span class="leading">{@render leading()}</span>
 		{/if}
-		{#if outline === 3}
+		{#if outline === 1}
+			<h1 {id} bind:this={words}>{@render wording()}</h1>
+		{:else if outline === 3}
 			<h3 {id} bind:this={words}>{@render wording()}</h3>
 		{:else}
 			<h2 {id} bind:this={words}>{@render wording()}</h2>
@@ -105,6 +110,7 @@
 	}
 
 	/* Full ink, never the accent, which means a link. */
+	h1,
 	h2,
 	h3 {
 		margin: 0;

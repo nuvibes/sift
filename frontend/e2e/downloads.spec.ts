@@ -138,7 +138,7 @@ test('the queue is narrowed by state tabs that say how many are in each state', 
 	await page.goto('/downloads');
 
 	const tabs = page.getByRole('navigation', { name: 'Which downloads to show' });
-	for (const label of ['All', 'Active', 'Needs you', 'Done', 'Failed']) {
+	for (const label of ['All', 'In progress', 'Needs you', 'Done', 'Failed']) {
 		await expect(tabs.getByRole('link', { name: new RegExp(label) })).toBeVisible();
 	}
 

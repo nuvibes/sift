@@ -34,7 +34,7 @@ WHOLE = {
         {
             "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
             "generate": (94, [None, 87, 100], 63, 0, 34, 67, 10),
-            "fingerprint": (94, [None, 88, 100], 64, 0, 27, 68, 10),
+            "fingerprint": (94, [None, 88, 100], 64, 0, 22, 65, 10),
         },
     ),
     "import-stall-and-eco.csv.gz": (

@@ -272,6 +272,18 @@ def test_a_paced_page_stays_between_its_least_and_its_most() -> None:
     assert pacer.pause == 10_000.0 * db_writer.PAGE_PAUSE_SHARE / 1000
 
 
+def test_a_page_that_found_less_than_it_asked_for_is_measured_by_what_it_carried() -> None:
+    pacer = db_writer.PagePacer(50, most=1_000, target_ms=100.0)
+    pacer.held(200.0, carried=20)
+    assert pacer.size == 10, "20 cost 200 ms, so 10 fit; by the 50 asked for it would be 25"
+    pacer.held(1.0, carried=1)
+    assert pacer.size == 10, "one light item says nothing of a larger page"
+    pacer.held(0.0, carried=0)
+    assert (pacer.size, pacer.pause) == (10, 0.0)
+    pacer.held(1.0, carried=10)
+    assert pacer.size == 20, "a full page grows as ever"
+
+
 def test_waits_over_budget_are_said_once_a_window_with_the_count_and_the_worst(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

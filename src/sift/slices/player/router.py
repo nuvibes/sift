@@ -35,6 +35,7 @@ from sift.kernel.reach import refuse_one
 from sift.kernel.serving import keeps, serve_file
 from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.threads import on_serving_thread
+from sift.kernel.told_outside import path_told
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import HARDWARE, QUEUE, SETTINGS, SETTINGS_HUB, part_of
 from sift.slices import media_jobs
@@ -389,9 +390,10 @@ class LocalFile(Wire):
 def _machine_independent(path: Path) -> str | None:
     r"""The path, when it names the same file on any computer (UNC); otherwise None.
 
-    `\\?\` and `\\.\` name a local device, so they are excluded.
+    `\\?\` and `\\.\` name a local device, so they are excluded. None from outside the home
+    network, where no share can be reached.
     """
-    text = str(path)
+    text = path_told(str(path))
     if not text.startswith("\\\\"):
         return None
     if text.startswith("\\\\?\\") or text.startswith("\\\\.\\"):

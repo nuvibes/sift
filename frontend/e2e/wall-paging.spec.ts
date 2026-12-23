@@ -138,6 +138,8 @@ test('the address carries where a wall was left, and a new question forgets it',
 	await page.goto('/people');
 	await expect(page.locator('.card').first()).toBeVisible();
 
+	/* A page on, since the top of a wall is no place and writes nothing. */
+	await page.getByRole('button', { name: 'Next page' }).click();
 	await expect(page).toHaveURL(/[?&]from=/);
 
 	// A new question starts at the top, not at the anchor written for the old one.

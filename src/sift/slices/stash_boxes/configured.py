@@ -16,7 +16,7 @@ from sift.kernel.access.catalog import (
 )
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now, telling
-from sift.kernel.db import Database, PointRead, Row, point_read
+from sift.kernel.db import Connection, Database, PointRead, Row, point_read
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.log import get_logger
@@ -57,6 +57,8 @@ _SET_PACE = "UPDATE stash_boxes SET requests_per_minute = ? WHERE id = ?"
 _SET_ROUTE = "UPDATE stash_boxes SET route = ? WHERE id = ?"
 
 _SET_KEY = "UPDATE stash_boxes SET secret_id = ? WHERE id = ?"
+
+_KEY_OF = "SELECT secret_id FROM stash_boxes WHERE id = ?"
 
 _DROP_CACHE = "DELETE FROM stash_box_answers WHERE box_id = ?"
 
@@ -270,38 +272,49 @@ class ConfiguredBoxes:
         reason = refusal_of(endpoint.strip())
         if reason is not None:
             raise AddressRefused(_REFUSED.get(reason, _NOT_AN_ADDRESS))
-        secret_id = None
-        if api_key and master_key:
-            secret_id = await self._secrets.seal(api_key.encode("utf-8"), master_key)
         box_id = new_id()
         sites_are = sites_are_for(endpoint)
         # The second thing derived from the address and stored beside the first. NULL for a box
         # nothing here has a word for, which is the honest answer and what the screens draw as the
         # ordinary accent.
         slug = slug_for(endpoint)
-        await self._say(
-            _ADD,
-            (
-                box_id,
-                name,
-                endpoint,
-                secret_id,
-                route,
-                requests_per_minute,
-                sites_are,
-                slug,
-                self._now(),
-            ),
-            About.SETTINGS,
-        )
+        async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
+            secret_id = None
+            if api_key and master_key:
+                secret_id = await self._secrets.seal_on(connection, api_key.encode(), master_key)
+            await connection.execute(
+                _ADD,
+                (
+                    box_id,
+                    name,
+                    endpoint,
+                    secret_id,
+                    route,
+                    requests_per_minute,
+                    sites_are,
+                    slug,
+                    self._now(),
+                ),
+            )
         log.info("stashbox.added", box=name)
         return box_id
 
     async def forget(self, box_id: str) -> bool:
-        """Remove a box. Its cached answers go with it, by the foreign key."""
+        """Remove a box and its sealed key. Its cached answers go with it, by the foreign key."""
         await clear_created_by_box(self._db, box_id)
-        await self._say(_FORGET, (box_id,), About.SETTINGS)
+        async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
+            await self._forget_key_on(connection, box_id)
+            await connection.execute(_FORGET, (box_id,))
         return True
+
+    async def _forget_key_on(self, connection: Connection, box_id: str) -> bool:
+        """Delete the sealed key a box holds, in the write that takes the box or the key away.
+        Whether there is such a box."""
+        rows = list(await connection.execute_fetchall(_KEY_OF, (box_id,)))
+        for row in rows:
+            if row["secret_id"] is not None:
+                await self._secrets.forget_on(connection, str(row["secret_id"]))
+        return bool(rows)
 
     async def set_enabled(self, box_id: str, enabled: bool) -> None:
         """Switch a box on or off. Off is absent, not broken: nothing asks it and nothing complains."""
@@ -316,10 +329,13 @@ class ConfiguredBoxes:
         await self._say(_SET_ROUTE, (route, box_id), About.SETTINGS)
 
     async def set_key(self, box_id: str, api_key: str, master_key: bytes) -> None:
-        """Replace the key. Sealed on the way in; the old secret is left for the store to reap."""
-        secret_id = await self._secrets.seal(api_key.encode("utf-8"), master_key)
-        await self._say(_SET_KEY, (secret_id, box_id), About.SETTINGS)
-        await self._say(_DROP_CACHE, (box_id,), About.SETTINGS)
+        """Replace the key, and what the box said to the old one, in one write."""
+        async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
+            if not await self._forget_key_on(connection, box_id):
+                return
+            secret_id = await self._secrets.seal_on(connection, api_key.encode(), master_key)
+            await connection.execute(_SET_KEY, (secret_id, box_id))
+            await connection.execute(_DROP_CACHE, (box_id,))
 
     async def forget_answers(self, box_id: str) -> None:
         """Throw away what a box has said, so the next question is asked for real.

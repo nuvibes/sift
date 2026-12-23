@@ -25,9 +25,11 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 # Registers the component: a library records a "benchmarks" version.
 import sift.kernel.benchmarks  # noqa: F401
@@ -58,6 +60,7 @@ from sift.kernel.log import (
     stop_writing,
     tell_the_shell,
 )
+from sift.kernel.told_outside import text_told
 from sift.kernel.version import app_version
 from sift.kernel.wire import Refused
 
@@ -118,7 +121,18 @@ HSTS_HEADER_NAME = "strict-transport-security"
 HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains"
 
 
+def _add_refusal_handler(app: FastAPI) -> None:
+    @app.exception_handler(HTTPException)
+    async def _refused(request: Request, exc: HTTPException) -> Response:
+        """A refusal as its route wrote it, quoting no path in an answer going outside."""
+        if isinstance(exc.detail, str):
+            exc = HTTPException(exc.status_code, text_told(exc.detail), exc.headers)
+        return await http_exception_handler(request, exc)
+
+
 def _add_error_handlers(app: FastAPI) -> None:
+    _add_refusal_handler(app)
+
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         """Report which field was wrong without echoing it back: a rejected password would leak."""

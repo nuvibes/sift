@@ -818,6 +818,34 @@ def test_a_hand_rolled_button_is_counted() -> None:
     assert "GateFixtureButton" in answer.stderr
 
 
+def test_a_heading_written_by_hand_is_counted() -> None:
+    plant = SOURCE / "routes" / "GateFixtureHeading.svelte"
+
+    with _planted(plant, "<h1>a heading drawn by hand</h1>\n"):
+        answer = _run("check_handrolled.js")
+
+    assert answer.returncode == 1, "the hand-rolled gate passed a bare <h1>"
+    assert "handrolled.heading" in answer.stderr
+    assert "GateFixtureHeading" in answer.stderr
+
+
+@pytest.mark.parametrize(
+    "picture",
+    [
+        "<Avatar src={one.cover} name={one.name} />",
+        "<img src={thumbUrl({ id: one.id })} alt='' />",
+    ],
+)
+def test_a_list_that_asks_for_every_picture_at_once_is_counted(picture: str) -> None:
+    plant = SOURCE / "routes" / "GateFixturePictures.svelte"
+
+    with _planted(plant, f"{{#each rows as one (one.id)}}\n\t{picture}\n{{/each}}\n"):
+        answer = _run("check_near_pictures.js")
+
+    assert answer.returncode == 1, "the near-pictures gate passed a list asking for them all"
+    assert "GateFixturePictures" in answer.stderr
+
+
 def test_a_scroller_under_a_cap_with_no_height_is_counted() -> None:
     plant = SOURCE / "routes" / "GateFixtureCapped.svelte"
     body = (

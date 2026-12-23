@@ -491,7 +491,7 @@ def test_the_screen_names_a_storage_with_no_number_yet_and_why() -> None:
     view = router_module._view(state, current={}, rounds=3, measured=True, unmeasured=(waiting,))
     assert view.measurement is not None
     named = {one.storage: one.failed for one in view.measurement.storages}
-    assert named[NEW_SHARE.storage] == why
+    assert named[storage_id(NEW_SHARE.storage)] == why
     assert len(named) == len(a_measurement().storages) + 1
 
 

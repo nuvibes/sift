@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { csrfOf, removePhotos, seedPhotos } from './seed';
-import { settled } from './settled';
+import { agreed, settled } from './settled';
 import { tileSizeSlider } from './tile-size';
 
 /* The grid drawing real tiles: a unit test has no layout engine, so only here do the widths reach
@@ -304,8 +304,7 @@ test('a tile carries a heart and a rating, and neither leaves the tile', async (
 	for (const windowHeight of [700, 640, 580, 520, 460]) {
 		await page.setViewportSize({ width: 1280, height: windowHeight });
 		await expect(page.locator('.tile')).toHaveCount(SHAPES.length);
-		await expect.poll(async () => Math.round((await small.boundingBox())!.height)).not.toBe(height);
-		height = Math.round((await small.boundingBox())!.height);
+		height = await agreed(page, async () => Math.round((await small.boundingBox())!.height));
 		if (height <= 150) break;
 	}
 	await small.hover();

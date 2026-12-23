@@ -771,6 +771,9 @@ _cov_log_settings() { _cov src/sift/kernel/tests/test_log_settings.py --cov=sift
 # The header names and the cookie the whole application agrees on. Nine lines, and a disagreement
 # about any of them is a session that does not survive a request.
 _cov_http() { _cov src/sift/kernel/tests/test_http.py --cov=sift.kernel.http; }
+# What an answer going outside the home network says of the computer running Sift. A branch lost
+# here is a path or its name told to somebody holding a stolen session.
+_cov_told_outside() { _cov src/sift/kernel/tests/test_told_outside.py --cov=sift.kernel.told_outside; }
 # The base every model that crosses the wire is built on. One setting, one line, and
 # losing it costs nothing that fails. It only makes the server publish a description of
 # itself that is wrong about four hundred fields.
@@ -970,6 +973,7 @@ COV_LABELS=(
   "coverage: settings/config gate"
   "coverage: log settings gate"
   "coverage: http contract gate"
+  "coverage: told outside gate"
   "coverage: wire base gate"
   "coverage: enrichment rules gate"
   "coverage: composition gate"
@@ -1113,6 +1117,7 @@ COV_FNS=(
   _cov_settings
   _cov_log_settings
   _cov_http
+  _cov_told_outside
   _cov_wire
   _cov_enrichment
   _cov_composition

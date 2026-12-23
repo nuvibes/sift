@@ -32,6 +32,8 @@ async function serveLibrary(page: Page) {
 		route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL })
 	);
 	await page.route('**/api/assets/*/preview', (route) => route.fulfill({ status: 404 }));
+	// The suggestion of models arrives after the wall and moves it down from under the pointer.
+	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 }
 
 /** How many tiles are drawn as chosen. The ring is the only thing that says so on screen. */
@@ -353,12 +355,10 @@ test('the stars rate every picked file with the value chosen', async ({ page }) 
 	});
 
 	await pickFirst(page, 3);
-	// Behind a button, in a flyout portalled to the end of the document.
-	await bar(page).getByRole('button', { name: 'Rating' }).click();
-	await page
-		.getByRole('group', { name: 'Rating' })
-		.getByRole('button', { name: '3 stars' })
-		.click();
+	// Behind the bar's three dots, in a flyout portalled to the end of the document.
+	await bar(page).getByRole('button', { name: 'More for 3 files' }).click();
+	await page.getByRole('menuitem', { name: 'Rating' }).hover();
+	await page.getByRole('menuitemradio', { name: '3 stars' }).click();
 
 	// ONE request naming all three.
 	await expect.poll(() => rated.length).toBe(1);
@@ -477,6 +477,17 @@ test('Save downloads every picked file, not just the first', async ({ page }) =>
 	expect(asked.sort()).toEqual(['a1', 'a2', 'a3']);
 });
 
+/** Every verb the bar offers over two files, its own buttons and then the rows behind its dots. */
+async function offered(page: Page): Promise<string[]> {
+	const buttons = await bar(page).getByRole('button').allTextContents();
+	await bar(page).getByRole('button', { name: 'More for 2 files' }).click();
+	await expect(page.getByRole('menuitem', { name: 'Run task' })).toBeVisible();
+	const rows = await page.getByRole('menu').getByRole('menuitem').allTextContents();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	return [...buttons, ...rows];
+}
+
 test('Recently viewed offers the same verbs as the grid', async ({ page }) => {
 	/* Recently viewed is the grid narrowed to `viewed=yes`, so its bar must equal the grid's. */
 	const landed = barLists(page);
@@ -484,12 +495,12 @@ test('Recently viewed offers the same verbs as the grid', async ({ page }) => {
 
 	// Read once the lists the bar asks the server for have landed.
 	await pickFirst(page, 2);
-	await expect(bar(page).getByRole('button').filter({ hasText: 'Run task' })).toBeVisible();
 	await landed();
-	const fromGrid = await bar(page).getByRole('button').allTextContents();
+	const fromGrid = await offered(page);
 	await page.getByRole('button', { name: 'Clear selection' }).click();
 
 	// The same endpoint, narrowed.
+	const landedAgain = barLists(page);
 	await page.goto('/recent');
 	const watched = page.locator('.frame-body-inner');
 	await expect(watched.locator('.tile').first()).toBeVisible();
@@ -501,8 +512,8 @@ test('Recently viewed offers the same verbs as the grid', async ({ page }) => {
 	}
 	await expect(bar(page)).toContainText('2 files selected');
 	// Its own page asks for the same lists again.
-	await expect.poll(() => bar(page).getByRole('button').allTextContents()).toEqual(fromGrid);
-	const fromWatched = await bar(page).getByRole('button').allTextContents();
+	await landedAgain();
+	const fromWatched = await offered(page);
 
 	expect(fromWatched).toEqual(fromGrid);
 	// Not two bars agreeing on nothing.

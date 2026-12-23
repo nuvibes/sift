@@ -20,7 +20,7 @@ from sift.kernel.jobs import unlisted_job_types
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.settings_registry import get_registered
-from sift.kernel.wire import Wire
+from sift.kernel.wire import DiskPath, MayQuoteAPath, Wire
 from sift.kernel.wiring import part_of, part_or_none
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.tasks.parts import DryReport, NotAPart
@@ -65,7 +65,7 @@ class LastRunView(Wire):
     ended_at: int = Field(description="When it ended, in seconds since the epoch.")
     outcome: str = Field(description="done, failed or canceled.")
     seconds: int | None = Field(description="How long it took, or null where that is not known.")
-    said: str | None = Field(
+    said: MayQuoteAPath | None = Field(
         description="What it did in its own sentence, or why it failed; null where it said nothing."
     )
     report: DryReportView | None = Field(
@@ -92,7 +92,9 @@ class PartView(Wire):
 
     key: str = Field(description="What a press names it by.")
     label: str = Field(description="What it's called on screen.")
-    path: str = Field(description="For a library folder, where it is on this device; else empty.")
+    path: DiskPath = Field(
+        description="For a library folder, where it is on this device; else empty, as it is from outside."
+    )
 
 
 class TaskView(Wire):

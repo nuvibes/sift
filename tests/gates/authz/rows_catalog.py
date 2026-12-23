@@ -135,6 +135,12 @@ ROWS: dict[tuple[str, str], Case] = {
     ),
     # The sharing half is about USERS, and the kernel leaves it out for anybody but an admin.
     ("GET", "/api/sites/{site_id}/history"): Case(Policy.AUTHENTICATED, params={"site_id": A_SITE}),
+    # The seeded decision is no line of this Site's, so an allowed caller's answer is a 404.
+    ("GET", "/api/sites/{site_id}/history/{event_id}/files"): Case(
+        Policy.AUTHENTICATED,
+        params={"site_id": A_SITE, "event_id": A_DECISION},
+        answers_anyway=404,
+    ),
     ("GET", "/api/people/{person_id}/aliases"): Case(
         Policy.AUTHENTICATED, params={"person_id": A_PERSON}
     ),

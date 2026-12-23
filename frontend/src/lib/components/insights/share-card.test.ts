@@ -15,6 +15,7 @@ import {
 	linesOf,
 	paintCard,
 	pictureName,
+	PICTURES_WAIT_MS,
 	topLevel,
 	verticalStops,
 	type Word
@@ -159,7 +160,8 @@ beforeEach(() => {
 	Object.defineProperty(Range.prototype, 'getClientRects', { value: wordBox, configurable: true });
 	Object.defineProperty(Element.prototype, 'checkVisibility', {
 		value(this: Element) {
-			return !this.hasAttribute('data-unseen');
+			const shut = this instanceof HTMLElement && this.style.display === 'none';
+			return !shut && !this.hasAttribute('data-unseen');
 		},
 		configurable: true
 	});
@@ -183,13 +185,25 @@ beforeEach(() => {
 		value: { ready: Promise.resolve() },
 		configurable: true
 	});
+	answers = true;
+	vi.stubGlobal('Image', AskedPicture);
 });
+
+/* A picture's answer from the server, which the test browser never asks for. */
+let answers = true;
+class AskedPicture {
+	onload: (() => void) | null = null;
+	set src(_address: string) {
+		if (answers) setTimeout(() => this.onload?.(), 5);
+	}
+}
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 	if (mounted) void unmount(mounted);
 	mounted = null;
 	host?.remove();
@@ -254,6 +268,28 @@ function draw(one: Card, extra: Record<string, unknown> = {}): HTMLElement {
 	flushSync();
 	return host.querySelector('.recap-card') as HTMLElement;
 }
+
+/* A screen that never comes near anything, as for a card laid out where nobody sees it. */
+class NeverNear {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+}
+
+const drawnPictures = () =>
+	calls.flatMap(([name, image]) =>
+		name === 'drawImage' ? [(image as HTMLImageElement).getAttribute('src')] : []
+	);
+
+const fileRow = (id: string) => ({
+	piece: piece(`${id}.mp4`, { kind: 'asset', id, href: `/asset/${id}` }),
+	value: 3,
+	unit: 'views' as const,
+	said: '3 views',
+	cover: `/api/assets/${id}/thumb`
+});
+const files = (...ids: string[]) => ids.map(fileRow);
+const thumbs = (...ids: string[]) => ids.map((id) => `/api/assets/${id}/thumb`);
 
 const painted = () => calls.filter(([name]) => name === 'fillText').map(([, text]) => text);
 
@@ -361,6 +397,67 @@ describe('a card painted as a picture', () => {
 		expect(fills.filter((one) => one === 'rgb(10, 20, 30)')).toHaveLength(22);
 		expect(fills.filter((one) => one === 'rgb(40, 50, 60)')).toHaveLength(1);
 		expect(painted().some((one) => String(one).startsWith('11:00'))).toBe(true);
+	});
+
+	describe('whose pictures nobody has scrolled to', () => {
+		beforeEach(() => {
+			vi.stubGlobal('IntersectionObserver', NeverNear);
+		});
+
+		it('keeps the five files of a year', async () => {
+			const rows = files('a', 'b', 'c', 'd', 'e');
+			await cardPicture(draw(card({ kind: 'mosaic', figure: null, rows }), { ground: [] }));
+			expect(drawnPictures()).toEqual(thumbs('a', 'b', 'c', 'd', 'e'));
+		});
+
+		it('keeps the files of the first month and the last', async () => {
+			const month = (label: string) => ({
+				label,
+				said: '',
+				parts: [{ kind: 'video', value: 3, said: '' }]
+			});
+			const chart = {
+				kind: 'share',
+				unit: 'ms',
+				today: null,
+				caption: [],
+				bars: [month('January'), month('December')]
+			} as Card['chart'];
+			const rows = files('a', 'b', 'c', 'd');
+			await cardPicture(
+				draw(card({ kind: 'before_after', figure: null, chart, rows }), { ground: [] })
+			);
+			expect(drawnPictures()).toEqual(thumbs('a', 'b', 'c', 'd'));
+		});
+
+		it('keeps the pages of a session', async () => {
+			const session = {
+				steps: ['a', 'b'].map((id) => ({ piece: fileRow(id).piece, after_ms: 60_000 })),
+				more: 0
+			};
+			await cardPicture(draw(card({ kind: 'session', figure: null }), { ground: [], session }));
+			expect(drawnPictures()).toEqual(thumbs('a', 'b'));
+		});
+
+		it('is saved without a picture that never answers, and is not held up twice', async () => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			try {
+				answers = false;
+				const rows = files('a');
+				const drawn = draw(card({ kind: 'mosaic', figure: null, rows }), { ground: [] });
+				const saving = cardPicture(drawn);
+				await vi.advanceTimersByTimeAsync(PICTURES_WAIT_MS - 1);
+				expect(painted()).toEqual([]);
+				await vi.advanceTimersByTimeAsync(1);
+				expect((await saving)?.type).toBe('image/png');
+				expect(drawnPictures()).toEqual([]);
+				expect(painted()).toContain('a.mp4');
+				// A film paints the card again for each frame.
+				expect(await paintCard(drawn)).not.toBeNull();
+			} finally {
+				vi.useRealTimers();
+			}
+		});
 	});
 
 	it('waits for the second beat before it paints, so the number is there', async () => {

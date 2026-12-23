@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from sift.kernel.wire import Wire
+from sift.kernel.wire import DiskPath, Wire
 
 #: Closed: an unknown word would be a download that silently goes nowhere.
 AimedAt = Literal["person", "site", "collection", "tag", "photo_set", "song", "favorite"]
@@ -116,7 +116,7 @@ class DownloadFolder(Wire):
 
     id: str
     name: str
-    path: str
+    path: DiskPath
 
 
 class DownloadItem(Wire):

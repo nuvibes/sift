@@ -471,7 +471,7 @@ def test_only_a_pass_of_one_type_has_its_kinds_fitted() -> None:
 def test_a_types_range_reaches_as_far_as_its_pace_moved_hour_to_hour() -> None:
     one = {("t", "image"): 10.0, ("other", "video"): 10.0}
 
-    def swing(*hours: float) -> float:
+    def swing(*hours: float) -> float | None:
         return pooled._swing(_hours(*hours), Family.IDENTIFY, "t", one, {})  # type: ignore[arg-type]
 
     assert swing(1.5, 1.0, 1.0) == pytest.approx(1.5)
@@ -480,17 +480,57 @@ def test_a_types_range_reaches_as_far_as_its_pace_moved_hour_to_hour() -> None:
     assert swing() == RATIO
 
 
-def test_a_range_over_kinds_told_apart_reaches_as_far_as_their_prices_missed() -> None:
-    """The hours' pace moved fourfold, all of it one odd hour: the middle hour missed by half."""
+def test_a_range_over_kinds_told_apart_reaches_as_far_as_its_figures_lately_missed() -> None:
     two = {("t", "image"): 10.0, ("t", "video"): 10.0}
+    swing = pooled._swing(_hours(4.0, 1.0), Family.IDENTIFY, "t", two, {})  # type: ignore[arg-type]
+    assert swing is None, "an hour's pace says nothing of a mix that moved"
 
-    def swing(*hours: float) -> float:
-        return pooled._swing(_hours(*hours), Family.IDENTIFY, "t", two, {})  # type: ignore[arg-type]
+    def reach(was: float) -> float:
+        """How far a figure of 1,200 s reaches that `was` this twenty minutes ago."""
+        pooled._STEADY.forget(Family.IDENTIFY)
+        for now, seconds in ((0.0, was), (1200.0, 1200.0)):
+            priced = pooled.Priced(seconds, False, swing=None)
+            found = pooled._missed(Family.IDENTIFY, priced, now, 10)
+        return found
 
-    assert swing(1.0, 1 / 1.5, 4.0) == pytest.approx(1.5)
-    assert swing(1.0, 1.1, 4.0) == RATIO
-    assert swing(4.0, 4.0) == pooled.SWING_MOST
-    assert swing() == RATIO
+    assert reach(3600.0) == pytest.approx(1.5)
+    assert reach(2400.0) == RATIO, "right all along, and no narrower for it"
+    assert reach(24000.0) == pooled.SWING_MOST
+    # A pass with a swing of its own keeps it.
+    own = pooled.Priced(1200.0, False, swing=1.6)
+    assert pooled._missed(Family.IDENTIFY, own, 2400.0, 10) == 1.6
+
+
+def test_a_pass_beside_another_is_timed_at_its_own_pace_from_the_other_s_end() -> None:
+    rows = {
+        Family.SEMANTIC: _row("Smart Search", ["describe"], 10, running=1),
+        Family.IDENTIFY: _row("Identify", ["face_scan"], 10, running=1),
+        Family.GENERATE: _row("Generate", ["thumbnail"], 10, running=0),
+    }
+
+    def after(
+        semantic: float, identify: float | None, *, settled: set[Family] | None = None
+    ) -> list[float | None]:
+        figs = {
+            Family.SEMANTIC: pooled.Priced(semantic, False),
+            Family.IDENTIFY: pooled.Priced(identify, False),
+            Family.GENERATE: pooled.Priced(None, False),
+        }
+        book: Any = SimpleNamespace(quicker_alone=lambda _family, _prices: 2.0)
+        found = pooled._after_the_others(
+            rows, figs, set(rows) if settled is None else settled, book, {}
+        )
+        return [found[one].seconds for one in (Family.SEMANTIC, Family.IDENTIFY)]
+
+    # An hour together, and the two hours after it at twice the pace.
+    assert after(10800.0, 3600.0) == [7200.0, 3600.0]
+    assert after(3600.0, 10800.0) == [3600.0, 7200.0]
+    # The other's end not known, or priced from its first minutes: the pace it has now.
+    assert after(10800.0, None) == [10800.0, None]
+    assert after(10800.0, 3600.0, settled={Family.SEMANTIC}) == [10800.0, 3600.0]
+    # One more beside them whose end is not known: neither is when the pass goes alone.
+    rows[Family.GENERATE] = _row("Generate", ["thumbnail"], 10, running=1)
+    assert after(10800.0, 3600.0) == [10800.0, 3600.0]
 
 
 def test_a_pass_of_one_type_and_several_kinds_ends_when_its_minutes_say(

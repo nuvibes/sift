@@ -310,12 +310,10 @@
     "tasks.backup.when",
     "tasks.duplicates.when",
     "tasks.enrichment.when",
-    "tasks.face-subscriptions.when",
     "tasks.faces.when",
     "tasks.generate.when",
     "tasks.identify.when",
     "tasks.keep_awake",
-    "tasks.messages-prune.when",
     "tasks.music-lookup.when",
     "tasks.music.when",
     "tasks.queue",
@@ -326,7 +324,6 @@
     "tasks.smart-search.when",
     "tasks.stages",
     "tasks.suggestions.when",
-    "tasks.unplayed-copies.when",
     "tasks.watermarks.when"
   ],
   "updates": [

@@ -118,8 +118,8 @@ class Event:
     stored_words: bool = False
     #: The line under, as pieces: what else a decision wrote, its things linked.
     more_pieces: Line = ()
-    #: A press on many files recorded as one act: its id and how many of its files this viewer may
-    #: see, the first page of them in `detail` and the rest paged from the press's own route.
+    #: A line counting many files, a press on them or a day of downloads: the act that pages them and
+    #: how many this viewer may see, the first page in `detail` and the rest from the page's route.
     press: tuple[str, int] | None = None
 
     @property

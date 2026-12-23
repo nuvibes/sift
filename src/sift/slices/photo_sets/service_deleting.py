@@ -18,9 +18,9 @@ from sift.kernel.vocabulary import Subject
 from sift.slices.photo_sets.kept_out import ZipFile, keep_out_on
 from sift.slices.photo_sets.service_base import PhotoSetServiceBase
 
-#: A set's pictures let go before the set, a press's page per write: each one held about 1.4 ms
-#: of visibility work, so a set of a few hundred in one write held the writer past its budget.
-DELETE_FIRST_PAGE = 50
+#: The pictures a delete's first write lets go of. Nothing is timed yet, and on a busy machine one
+#: picture can hold the writer 13 ms, so it is small; each page that fills doubles it at most.
+DELETE_FIRST_PAGE = 5
 
 _DELETE = "DELETE FROM photo_sets WHERE id = ?"
 _STOP_FILLING = "DELETE FROM photo_set_filling WHERE photo_set_id = ?"
@@ -56,6 +56,12 @@ _EMPTY_PAGE = (
 )
 
 
+def delete_pacer() -> PagePacer:
+    """The pace of a delete's pages. Sets deleted together share one, so each set's pages are
+    sized by what the sets before it held the writer for."""
+    return PagePacer(DELETE_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+
+
 class DeletingMixin(PhotoSetServiceBase):
     """The delete, and what is left of the ones begun."""
 
@@ -67,10 +73,12 @@ class DeletingMixin(PhotoSetServiceBase):
         under_floor: int | None = None,
         recorded: bool = True,
         kept_out: ZipFile | None = None,
+        pacer: PagePacer | None = None,
     ) -> None:
         """Delete the set and the grants naming it; pictures untouched. `under_floor` says why;
         `recorded=False` where the caller's own receipt is the line, as an Undo's is; `kept_out`
-        is the ZIP file no scan creates a set from again."""
+        is the ZIP file no scan creates a set from again; `pacer` is the one the sets deleted
+        together share (`delete_pacer`)."""
         # Read before the row goes: afterwards there is no name left anywhere to write down.
         was_called = await self._name_of(photo_set_id)
         # First, so no page lands while the set empties, and a stop part way is finished later.
@@ -83,7 +91,7 @@ class DeletingMixin(PhotoSetServiceBase):
                 recorded=recorded,
                 kept_out=kept_out,
             )
-        await self._empty(photo_set_id)
+        await self._empty(photo_set_id, pacer or delete_pacer())
         async with telling(
             self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
         ) as connection:
@@ -138,9 +146,8 @@ class DeletingMixin(PhotoSetServiceBase):
         """The deletes begun and not finished, oldest first, as each was asked (`deleting`)."""
         return list(await self._db.fetch_all(_DELETING_LEFT, ()))
 
-    async def _empty(self, photo_set_id: str) -> None:
+    async def _empty(self, photo_set_id: str, pacer: PagePacer) -> None:
         """The set's pictures let go a paced page per write, as its deletion would let them go."""
-        pacer = PagePacer(DELETE_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
         while True:
             size = pacer.size
             async with telling(
@@ -148,7 +155,7 @@ class DeletingMixin(PhotoSetServiceBase):
             ) as connection:
                 began = time.monotonic()
                 cursor = await connection.execute(_EMPTY_PAGE, (photo_set_id, photo_set_id, size))
-            pacer.held((time.monotonic() - began) * 1000)
+            pacer.held((time.monotonic() - began) * 1000, carried=cursor.rowcount)
             if cursor.rowcount < size:
                 return
             await asyncio.sleep(pacer.pause)

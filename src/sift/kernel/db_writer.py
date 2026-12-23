@@ -121,27 +121,33 @@ class PagePacer:
         self._latest: tuple[int, float] | None = None
         self._other: tuple[int, float] | None = None
 
-    def held(self, held_ms: float) -> None:
-        """The page just written held the writer `held_ms`: the next one sized and paused by it."""
-        wanted = self.size * self._target_ms / max(held_ms, 1.0)
-        if self._apart:
-            wanted = max(wanted, self._uncut(held_ms))
-        self.size = int(max(self._least, min(self._most, 2 * self.size, wanted)))
+    def held(self, held_ms: float, *, carried: int | None = None) -> None:
+        """The page just written held the writer `held_ms`: the next one sized and paused by it.
+        `carried` is what a page found to carry: one short of `size` is measured by that, and
+        never grows the next, as no page of that size was timed."""
         self.pause = held_ms * PAGE_PAUSE_SHARE / 1000
+        size = self.size if carried is None else min(carried, self.size)
+        if size <= 0:
+            return
+        wanted = size * self._target_ms / max(held_ms, 1.0)
+        if self._apart:
+            wanted = max(wanted, self._uncut(size, held_ms))
+        grown = self.size if size < self.size else 2 * self.size
+        self.size = int(max(self._least, min(self._most, grown, wanted)))
 
-    def _uncut(self, held_ms: float) -> float:
+    def _uncut(self, page: int, held_ms: float) -> float:
         """The size to keep where two sizes show a cost apart from the items over the target: at
         most the larger of the two, and 0 where a smaller page still costs less."""
-        if self._latest is not None and self._latest[0] != self.size:
+        if self._latest is not None and self._latest[0] != page:
             self._other = self._latest
-        self._latest = (self.size, held_ms)
+        self._latest = (page, held_ms)
         if self._other is None:
             return 0.0
         size, other_ms = self._other
-        each_ms = (held_ms - other_ms) / (self.size - size)
-        if held_ms - each_ms * self.size <= self._target_ms:
+        each_ms = (held_ms - other_ms) / (page - size)
+        if held_ms - each_ms * page <= self._target_ms:
             return 0.0
-        larger = float(max(self.size, size))
+        larger = float(max(page, size))
         return larger if each_ms <= 0 else min(larger, self._target_ms / each_ms)
 
 

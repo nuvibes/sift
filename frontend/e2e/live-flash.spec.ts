@@ -202,7 +202,9 @@ test("a file's page says the file is gone when it is deleted elsewhere", async (
 	const file = seeded.assetIds[0];
 	await watcher.goto(`/asset/${file}`);
 	await expect(watcher.locator('.acts')).toBeVisible();
-	await arm(watcher, { text: 'Not found.' });
+	await arm(watcher, {
+		text: "Sift couldn't find this file, or you don't have access to it."
+	});
 
 	await write(writer, 'post', '/api/assets/delete', { asset_ids: [file], mode: 'sift' });
 	await figures(watcher, Date.now());

@@ -193,7 +193,7 @@ test('changing the target asks again', async ({ page }) => {
 	 * `aria-pressed`, with the tick drawn inside it as a mark a screen reader is not told about. So
 	 * the role is `button`, the state is `aria-pressed`, and the name is the words.
 	 */
-	const anywhere = page.getByRole('button', { name: /play it anywhere/i });
+	const anywhere = page.getByRole('button', { name: 'Play on any device' });
 	await expect(anywhere).toHaveAttribute('aria-pressed', 'false');
 	await anywhere.click();
 	await expect(anywhere).toHaveAttribute('aria-pressed', 'true');
@@ -210,7 +210,7 @@ test('a file that already meets the target is taken off the count, not queued an
 	await serve(page, () => aPreflight([aFile({ copy_only: true })]));
 	await openThePanel(page);
 
-	await expect(page.getByText('1 file already meets this')).toBeVisible();
+	await expect(page.getByText('holiday.mp4 is already 26 MB or smaller')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Nothing to compress' })).toBeDisabled();
 });
 
@@ -223,7 +223,15 @@ test('a file that cannot be made that small is named, with its reason and a size
 				reachable: false,
 				predicted_bytes: null,
 				smallest_reachable_bytes: 60 * 1024 * 1024,
-				reason: '40s of 1920x1080 video cannot be worked down that far.'
+				reason: "holiday.mp4 is 40s of 1920x1080 video, which Sift can't compress to 26 MB."
+			}),
+			aFile({
+				asset_id: 'c2',
+				filename: 'beach.mp4',
+				reachable: false,
+				predicted_bytes: null,
+				smallest_reachable_bytes: 40 * 1024 * 1024,
+				reason: "beach.mp4 is 30s of 1920x1080 video, which Sift can't compress to 26 MB."
 			})
 		])
 	);
@@ -233,13 +241,13 @@ test('a file that cannot be made that small is named, with its reason and a size
 	   SENTENCE rather than on the box around it (a region role on the panel would have a
 	   screen reader read the whole file list out with the announcement), so the alert carries
 	   the count and the names sit beside it, inside the same advisory. */
-	const warning = page.getByRole('alert').filter({ hasText: "can't be made that small" });
-	await expect(warning).toContainText("1 file can't be made that small");
+	const warning = page.getByRole('alert').filter({ hasText: "can't be compressed to" });
+	await expect(warning).toContainText("2 files can't be compressed to 26 MB.");
 
 	const advisory = page.locator('.advisory');
-	await expect(advisory).toContainText('holiday.mp4');
-	await expect(advisory).toContainText('cannot be worked down that far');
-	await expect(advisory).toContainText('60');
+	await expect(advisory).toContainText('holiday.mp4 is 40s of 1920x1080 video');
+	await expect(advisory).toContainText('beach.mp4 is 30s of 1920x1080 video');
+	await expect(advisory).toContainText('The smallest size every file can reach is about 63 MB.');
 });
 
 test('going ahead regardless is never pre-selected, and puts the refused files back', async ({
@@ -273,13 +281,13 @@ test('going ahead regardless is never pre-selected, and puts the refused files b
 	expect(traffic.started[0]).toMatchObject({ force: true });
 });
 
-test('a file the verb should never have run on is listed as left alone', async ({ page }) => {
+test('a file the verb should never have run on is listed as skipped', async ({ page }) => {
 	await serve(page, () =>
 		aPreflight([aFile({ skip_reason: 'A photograph is resized rather than compressed.' })])
 	);
 	await openThePanel(page);
 
-	await expect(page.getByText('1 file will be left alone')).toBeVisible();
+	await expect(page.getByText('1 file will be skipped')).toBeVisible();
 	await expect(page.getByText('A photograph is resized rather than compressed.')).toBeVisible();
 });
 
@@ -291,7 +299,7 @@ test('starting it sends what was asked about and says it is running', async ({ p
 
 	await expect.poll(() => traffic.started.length).toBe(1);
 	expect(traffic.started[0]).toMatchObject({ asset_ids: ['c1'], preset: 'standard', force: false });
-	await expect(page.getByText(/it runs in the background/)).toBeVisible();
+	await expect(page.getByText('Compressing holiday.mp4 in the background')).toBeVisible();
 });
 
 test('a photograph is not offered compression at all', async ({ page }) => {

@@ -569,7 +569,7 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
         for one in events
         for group in one.detail
     ] == [
-        ("2 files", [("asset", world.solo, A_FILE), ("asset", world.twin, "twin.mp4")]),
+        ("2 files", [("asset", world.twin, "twin.mp4"), ("asset", world.solo, A_FILE)]),
     ]
     # The one file is named and linked on the line itself, so there is nothing to open.
     assert [(one.kind, one.id) for one in events[1].links] == [

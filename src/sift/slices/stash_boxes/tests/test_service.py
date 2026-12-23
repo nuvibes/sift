@@ -252,6 +252,33 @@ async def test_replacing_a_key_throws_away_what_the_old_one_was_told(
     assert adapter.keys_seen[-1] == "a-different-key"
 
 
+async def test_a_box_keeps_one_sealed_key_and_none_once_it_is_removed(
+    service: StashBoxService, temp_db: Database
+) -> None:
+    """A key replaced, or whose box is removed, is not left sealed in the database, and another
+    box's key is not touched."""
+
+    async def sealed() -> int:
+        return len(await temp_db.fetch_all("SELECT id FROM secrets"))
+
+    box_id = await _a_box(service)
+    assert await sealed() == 1
+    await service.set_key(box_id, "a-different-key", A_KEY)
+    assert await sealed() == 1
+    assert await service.key_ready(box_id, A_KEY)
+
+    other = await _a_box(service, endpoint="https://fansdb.example/graphql")
+    assert await sealed() == 2
+    await service.forget(box_id)
+    assert await sealed() == 1
+    assert await service.key_ready(other, A_KEY)
+    # A box that is gone takes no key.
+    await service.set_key(box_id, "a-third-key", A_KEY)
+    assert await sealed() == 1
+    await service.forget(other)
+    assert await sealed() == 0
+
+
 async def test_forgetting_a_box_takes_what_it_said_with_it(
     service: StashBoxService, temp_db: Database
 ) -> None:

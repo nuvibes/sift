@@ -537,6 +537,38 @@ describe('the Remote screen', () => {
 		]);
 	});
 
+	it("asks for a cell's picture once the cell nears the screen, and not before", async () => {
+		const waiting = new Map<Element, () => void>();
+		class ByHand {
+			constructor(readonly tell: IntersectionObserverCallback) {}
+			observe(target: Element) {
+				const entry = { target, isIntersecting: true } as IntersectionObserverEntry;
+				waiting.set(target, () => this.tell([entry], this as never));
+			}
+			unobserve(target: Element) {
+				waiting.delete(target);
+			}
+			disconnect() {}
+		}
+		vi.stubGlobal('IntersectionObserver', ByHand);
+		try {
+			const root = await open(aWall());
+			const pictures = [...root.querySelectorAll<HTMLImageElement>('img.thumb')];
+			expect(pictures.map((one) => one.getAttribute('src'))).toEqual([null, null]);
+
+			waiting.get(pictures[0])?.();
+			flushSync();
+			expect(pictures[0].getAttribute('src')).toBe('/api/assets/f1/thumb');
+			expect(pictures[1].getAttribute('src')).toBe(null);
+
+			waiting.get(pictures[1])?.();
+			flushSync();
+			expect(pictures[1].getAttribute('src')).toMatch(/^data:image/);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("sends a wall's preset as its place in the wall's own list", async () => {
 		const root = await open(aWall());
 

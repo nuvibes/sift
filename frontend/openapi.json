@@ -19591,7 +19591,7 @@
             "type": "string"
           },
           "path": {
-            "description": "For a library folder, where it is on this device; else empty.",
+            "description": "For a library folder, where it is on this device; else empty, as it is from outside.",
             "title": "Path",
             "type": "string"
           }
@@ -61351,6 +61351,69 @@
           }
         },
         "summary": "History Of A Site",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/sites/{site_id}/history/{event_id}/files": {
+      "get": {
+        "description": "A page of the files one line of this Site's history counts, those this viewer may see.",
+        "operationId": "files_of_a_line_on_a_site_api_sites__site_id__history__event_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryFilesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Files Of A Line On A Site",
         "tags": [
           "people"
         ]

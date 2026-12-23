@@ -307,7 +307,7 @@ it('draws the closest three groups and counts the rest into her own questions', 
 	expect(host.querySelector('.section-heading')?.textContent?.trim()).toBe(
 		'These 3 groups may be Wren Halloway'
 	);
-	const more = host.querySelector<HTMLAnchorElement>('a.unseen');
+	const more = host.querySelector<HTMLAnchorElement>('a.others');
 	expect(more?.textContent?.trim()).toBe('and 4 more');
 	expect(more?.getAttribute('href')).toBe(
 		'/organize/known-people/person-1?show=suggested&via=faces'
@@ -326,7 +326,7 @@ it('draws the closest three groups and counts the rest into her own questions', 
 it('says nothing more under a card of three groups or fewer', () => {
 	render();
 
-	expect(host.querySelector('a.unseen')).toBeNull();
+	expect(host.querySelector('a.others')).toBeNull();
 });
 
 it('shares the one strip of twelve between the groups, and says Yes about only the faces it drew', () => {
@@ -377,5 +377,5 @@ it('leaves the question as words where "and N more" already links there', () => 
 		(one) => one.getAttribute('href') === '/organize/known-people/person-1?show=suggested&via=faces'
 	);
 	expect(links).toHaveLength(1);
-	expect(links[0].classList.contains('unseen')).toBe(true);
+	expect(links[0].classList.contains('others')).toBe(true);
 });

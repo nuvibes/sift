@@ -247,8 +247,8 @@ test('the filters control says what it is, and says why when it cannot act', asy
 	const dimmed = page.getByRole('button', { name: 'Filter', exact: true });
 	await expect(dimmed).toBeDisabled();
 	await dimmed.hover();
-	await expect(page.getByRole('tooltip')).toHaveText(
-		'This screen lists things to review, not files'
+	await expect(page.getByRole('tooltip')).toContainText(
+		'This screen lists things to review, not files.'
 	);
 });
 
@@ -321,6 +321,7 @@ test('every control in Settings starts at the same place, beside the name it bel
 				left: number;
 				right: number;
 				figure: boolean;
+				wide: boolean;
 				controlTop: number;
 				nameBottom: number;
 			}[] = [];
@@ -336,6 +337,7 @@ test('every control in Settings starts at the same place, beside the name it bel
 					left: Math.round(mine.left),
 					right: Math.round(mine.right),
 					figure: control.querySelector(':scope > .note') !== null,
+					wide: row.classList.contains('wide'),
 					controlTop: mine.top,
 					nameBottom: words.bottom
 				});
@@ -352,7 +354,8 @@ test('every control in Settings starts at the same place, beside the name it bel
 				.map((row) => row.label)
 				.join(' | ')}`
 		).toBe(1);
-		const plain = rows.filter((row) => !row.figure);
+		// A `.wide` row holds two controls side by side, so its column starts further left.
+		const plain = rows.filter((row) => !row.figure && !row.wide);
 		const edges = new Set(plain.map((row) => row.left));
 		expect(
 			edges.size,
@@ -361,7 +364,7 @@ test('every control in Settings starts at the same place, beside the name it bel
 				.join(' | ')}`
 		).toBeLessThanOrEqual(1);
 		const start = Math.min(...plain.map((row) => row.left));
-		for (const row of rows.filter((one) => one.figure)) {
+		for (const row of rows.filter((one) => one.figure || one.wide)) {
 			expect(row.left, `${section}: ${row.label} starts after the column`).toBeLessThanOrEqual(
 				start
 			);

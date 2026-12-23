@@ -44,10 +44,10 @@
 		song: historyOfSong
 	};
 
-	/* The pages whose presses page their files: what was added to or taken from them. */
+	/* The pages whose lines page their files: what was added, taken off or downloaded from them. */
 	const pressFiles = $derived.by(() => {
 		const on = subject;
-		if (on !== 'collection' && on !== 'photo_set' && on !== 'song') return undefined;
+		if (on === 'person' || on === 'tag') return undefined;
 		return async (eventId: string, offset: number) =>
 			(await pressFilesOn(on, id, eventId, offset)).items;
 	});

@@ -173,6 +173,30 @@ class Estimates:
             minutes = [one for one, quiet in zip(minutes, alone, strict=True) if quiet]
         return time_left.fitted_elapsed(minutes, prices, max(1, int(-(-within // 60))))
 
+    def quicker_alone(self, family: Family, prices: Mapping[Key, float]) -> float | None:
+        """How many times faster the family's items go by themselves than beside the pass going
+        with them now, by its open run's minutes of each; None while it goes by itself, or with
+        under `time_left.PACE_AT_LEAST` of either."""
+        run = self._open.get(family)
+        found = self.fitted(family, prices)
+        if run is None or found is None:
+            return None
+        whole = [one for one in list(run.minutes)[-time_left.FIT_OVER - 1 : -1] if one[2][DUE] > 0]
+        if 2 * sum(map(by_itself, whole[-time_left.FIT_HELD :])) > time_left.FIT_HELD:
+            return None
+
+        def a_second(quiet: bool) -> float | None:
+            """The items done a second of those minutes, each counted as the seconds it takes."""
+            mine = [one for one in whole if by_itself(one) is quiet]
+            busy = sum(one[2][DUE] for one in mine)
+            if busy < time_left.PACE_AT_LEAST:
+                return None
+            took = found.elapsed
+            return sum(n * took.get(key, 0.0) for one in mine for key, n in one[1].items()) / busy
+
+        alone, beside = a_second(True), a_second(False)
+        return max(1.0, alone / beside) if alone and beside else None
+
     def type_seconds(
         self, family: Family, left: Mapping[Key, float], prices: Mapping[Key, float], within: float
     ) -> dict[str, float]:

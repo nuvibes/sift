@@ -6,7 +6,7 @@ from __future__ import annotations
 from pydantic import Field
 
 from sift.kernel.covers import CoveredLink
-from sift.kernel.wire import HistoryDetail, HistoryLink, HistoryPiece, Wire
+from sift.kernel.wire import HistoryDetail, HistoryLink, HistoryPiece, MayQuoteAPath, Wire
 
 
 class PreviewView(Wire):
@@ -171,8 +171,8 @@ class LedgerReceiptView(Wire):
     """The queue an event was decided on, where it was a decision at all."""
 
     queue: str
-    title: str
-    detail: str
+    title: MayQuoteAPath
+    detail: MayQuoteAPath
     reversed_at: int | None = None
     #: Asked of the registry when read, so a queue that becomes reversible says so about old rows.
     final: bool = False

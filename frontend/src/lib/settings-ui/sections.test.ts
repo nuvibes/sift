@@ -181,6 +181,16 @@ describe('the resolver behind every settings address', () => {
 		expect(settledSection(REGISTRY_HOME.Importing)).toBe('tasks');
 	});
 
+	it('lands the When of upkeep no pane draws on the row its work is about', () => {
+		for (const [task, lands] of [
+			['unplayed-copies', { section: 'tasks', key: 'performance.repair_playback' }],
+			['face-subscriptions', { section: 'faces', key: 'faces.subscribe' }],
+			['messages-prune', { section: 'tasks', key: 'tasks.quiet-hours' }]
+		] as const) {
+			expect(resolveAddress('tasks', `tasks.${task}.when`), task).toEqual(lands);
+		}
+	});
+
 	it('lands the device id, which left Privacy and then Updates, on Swaps', () => {
 		expect(resolveAddress('privacy', 'privacy.swaps')).toEqual({
 			section: 'swaps',

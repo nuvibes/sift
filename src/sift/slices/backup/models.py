@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import ConfigDict, Field
 
-from sift.kernel.wire import Wire
+from sift.kernel.wire import DiskPath, MayQuoteAPath, Wire
 from sift.slices.backup.libraries import MAX_NAME
 from sift.slices.backup.service import (
     MAX_EVERY_DAYS,
@@ -159,18 +159,18 @@ class LibraryEntry(Wire):
 
     id: str
     name: str
-    data_dir: str
+    data_dir: DiskPath
     in_folder: bool
     current: bool
     verdict: str
-    detail: str
+    detail: MayQuoteAPath
     opens_at_start: bool = False
 
 
 class LibrariesView(Wire):
     """Every library the server knows of, the running one first."""
 
-    folder: str
+    folder: DiskPath
     can_switch: bool
     libraries: list[LibraryEntry]
 

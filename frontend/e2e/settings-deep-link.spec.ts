@@ -279,7 +279,9 @@ test('every address settings gives out lands on a row that is seen, or says why 
 		const lit = page.locator('[data-sift-found]').first();
 		const said = page.locator('.toast .message').first();
 		// Either, or both: a row can be rung while a toast says what about it is folded away.
-		await expect(lit.or(said).first()).toBeVisible({ timeout: 20_000 });
+		await expect(lit.or(said).first(), `${address}: nothing rung or said`).toBeVisible({
+			timeout: 20_000
+		});
 		if (await said.isVisible()) {
 			const sentence = (await said.textContent()) ?? '';
 			if (sentence.includes(NOT_ON_THE_PAGE)) unseen.push(`${address}: ${sentence}`);

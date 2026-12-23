@@ -42,6 +42,7 @@ class StorageCurveView(Wire):
     """One storage as more files were read at the same time; `best_at_once` None where nothing was."""
 
     storage: str
+    """An id for the storage, never its path: the answer may leave the home network."""
     label: str
     folders: str = ""
     """The library folders on it now; `label` is the storage's own short name."""

@@ -50,7 +50,7 @@ const PRESS = {
 	files: 7
 };
 
-async function draw(subject: 'collection' | 'photo_set' | 'song' | 'person') {
+async function draw(subject: 'collection' | 'photo_set' | 'site' | 'song' | 'person') {
 	mocks.get.mockImplementation(async (path: string) =>
 		path.endsWith('/files') ? { items: [file(5), file(6)] } : [PRESS]
 	);
@@ -71,6 +71,7 @@ const more = () =>
 it.each([
 	['collection', '/collections/c1/history/p1/files'],
 	['photo_set', '/photo-sets/c1/history/p1/files'],
+	['site', '/sites/c1/history/p1/files'],
 	['song', '/songs/c1/history/p1/files']
 ] as const)('of a %s reads the rest of the files from that page', async (subject, path) => {
 	await draw(subject);

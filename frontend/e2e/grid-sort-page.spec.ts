@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { agreed } from './settled';
 
 /* Sort and pagination against a mocked library: the client's requests, not the SQL. */
 
@@ -120,7 +121,8 @@ test('changing the sort returns to the beginning', async ({ page }) => {
 	await pager.getByRole('button', { name: 'Next page' }).click();
 	await expect.poll(() => asks.at(-1)?.offset).toBeGreaterThan(0);
 
-	const before = asks.length;
+	// The page's own top-ups asked first, or one of them reads as the new sort's.
+	const before = await agreed(page, async () => asks.length);
 	await page.getByRole('combobox', { name: 'Sort by' }).click();
 	await page.getByRole('option', { name: 'Oldest first', exact: true }).click();
 
@@ -142,7 +144,7 @@ test('a new search starts at the top, not where the last one was left', async ({
 	await expect.poll(() => asks.at(-1)?.offset).toBeGreaterThan(0);
 	await expect.poll(() => new URL(page.url()).searchParams.get('from')).not.toBeNull();
 
-	const before = asks.length;
+	const before = await agreed(page, async () => asks.length);
 	await page.goto('/browse?q=something-else');
 
 	await expect.poll(() => asks.length).toBeGreaterThan(before);

@@ -7,7 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { capture } from '$lib/capture/capture.svelte';
-	import { Button, Scroller, Toaster } from '$lib/components/common';
+	import { Button, Scroller, SectionHeading, Toaster } from '$lib/components/common';
 	import AssetModal from '$lib/components/AssetModal.svelte';
 	import MiniPlayer from '$lib/components/player/MiniPlayer.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
@@ -522,7 +522,7 @@
 	<Toaster />
 {:else if unreachable}
 	<main class="broken">
-		<h1>Sift isn't answering</h1>
+		<SectionHeading level={1}>Sift isn't answering</SectionHeading>
 		<p>The computer running Sift didn't respond. Sift may still be starting up.</p>
 		<Button onclick={() => location.reload()}>Try again</Button>
 	</main>
@@ -652,11 +652,9 @@
 		font: var(--text-body);
 	}
 
-	.broken h1 {
-		font: var(--text-h2);
-		letter-spacing: var(--tracking-h2);
-		color: var(--sift-ink);
-		margin: 0;
+	/* A paragraph's own room above it, less what the heading already keeps under itself. */
+	.broken p {
+		margin-block-start: calc(1em - var(--space-2));
 	}
 
 	/* The rail, and a panel floating beside it: the window's ground is the rail's colour and the

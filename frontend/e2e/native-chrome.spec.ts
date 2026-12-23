@@ -228,6 +228,9 @@ const NOT_CHECKED_HERE: Record<string, string> = {
 	platforms:
 		"the Sites wall's old address, kept for links written before the rename: a 308 redirect" +
 		' with no page of its own, so opening it here would be opening /sites under a second name',
+	popout:
+		"the player's own window in the desktop app, opened by the shell on one file: without a file in" +
+		' its address it draws nothing, and with one the whole window is the picture',
 	profile: 'reached from the session menu; covered by the users spec',
 	remote:
 		'the phone driving what is open at the desk: with nothing open at a desk it draws no' +

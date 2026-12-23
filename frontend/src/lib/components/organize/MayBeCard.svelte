@@ -226,7 +226,7 @@
 				disabled={momentary(busy)}
 			/>
 			{#if unseen > 0}
-				<a class="unseen" href={herInput}>and {unseen.toLocaleString()} more</a>
+				<a class="others" href={herInput}>and {unseen.toLocaleString()} more</a>
 			{/if}
 		</div>
 	{/snippet}
@@ -293,7 +293,7 @@
 		gap: var(--space-3);
 	}
 
-	.unseen {
+	.others {
 		font: var(--text-body-sm);
 		color: var(--sift-ink-2);
 	}

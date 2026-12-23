@@ -28,7 +28,6 @@ from sift.kernel.config import Settings
 from sift.kernel.content import FolderRow, LibraryError, LibraryStore, Root, RootKind
 from sift.kernel.content.library import FolderNotAnswering
 from sift.kernel.db import Database
-from sift.kernel.front_door import came_from_outside
 from sift.kernel.hardware import machine_name
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
 from sift.kernel.ledger import Actor
@@ -36,6 +35,7 @@ from sift.kernel.library_write import LibraryWriteRefused
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, Presence, confine, is_writable, presence
 from sift.kernel.seams import SettingsSeam
+from sift.kernel.told_outside import answering_outside, folder_by_name
 from sift.kernel.vocabulary import Subject
 from sift.kernel.where import blurred, profile_to_blur
 from sift.kernel.wiring import part_of, part_or_none
@@ -130,7 +130,7 @@ def _root_view(
     Not `placed`, it is named without where it sits on this computer."""
     return RootView(
         id=root.id,
-        name=Path(root.abs_path).name or str(root.abs_path),
+        name=folder_by_name(Path(root.abs_path).name or str(root.abs_path)),
         path=blurred(str(root.abs_path), profile) if placed else "",
         kind=root.kind,
         vault=hidden,
@@ -313,7 +313,7 @@ async def list_roots(
                 presence=where.get(root.id),
                 machine=None if root.kind == RootKind.NAS else here,
                 scanning=root.id in scanning,
-                placed=not came_from_outside(request),
+                placed=not answering_outside(),
             )
             for root in roots
         ]
@@ -788,7 +788,9 @@ async def folder_properties(
 
     return FolderProperties(
         # From outside, where it sits within the library and never on this computer.
-        location=(folder.rel_path or folder.name) if came_from_outside(request) else str(directory),
+        location=str(directory)
+        if not answering_outside()
+        else folder.rel_path or folder_by_name(folder.name),
         size_bytes=counted.bytes,
         file_count=counted.files,
         folder_count=counted.folders,

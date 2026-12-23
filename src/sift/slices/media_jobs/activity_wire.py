@@ -12,7 +12,7 @@ from sift.kernel.budget import STEP_BACK_SHARE
 from sift.kernel.jobs import (
     JobState,
 )
-from sift.kernel.wire import HistoryDetail, HistoryPiece, Wire
+from sift.kernel.wire import HistoryDetail, HistoryPiece, MayQuoteAPath, Wire
 
 
 class NamedTask(Wire):
@@ -50,7 +50,7 @@ class FailureLine(Wire):
     """Why a family failed, in one line: the newest failed row's name, reason, file and tries."""
 
     name: str = Field(description="What the failed row was doing, in its handler's words.")
-    reason: str = Field(
+    reason: MayQuoteAPath = Field(
         description="Why, in plain words where the failure is a kind Sift knows, else the last "
         "line of the tool's own words."
     )
@@ -139,9 +139,9 @@ class JobView(Wire):
     progress: float
     attempts: int
     max_attempts: int
-    error: str | None
+    error: MayQuoteAPath | None
     #: What the job did, when it has something to say a progress bar cannot. Mostly absent.
-    note: str | None
+    note: MayQuoteAPath | None
     #: When a job becomes eligible to be taken, as unix SECONDS, or null for one that is eligible
     #: now. A job waiting for its moment is not work in progress: without this the indicator that
     #: says Sift is busy would turn for the whole minute a settled batch waits, with nothing
@@ -162,7 +162,7 @@ class JobView(Wire):
     #: wait, which keeps its own words and its own door.
     waits_for_password: bool = False
     #: Why it failed, in one line (see `FailureLine.reason`); null for a row that did not fail.
-    reason: str | None = None
+    reason: MayQuoteAPath | None = None
     #: The files and folders its lines name, for the row to link; null on most.
     names: RowNames | None = None
 
@@ -368,7 +368,7 @@ class FamilyOfWork(Wire):
         description="This pass's failed runs in the Failed list that a person can still act on: "
         "none over a folder no longer in the library, and none a later run made good.",
     )
-    last_error: str | None = Field(
+    last_error: MayQuoteAPath | None = Field(
         default=None,
         description="Why the newest of them failed, in plain words, or null while none stands.",
     )
@@ -421,7 +421,7 @@ class Chore(Wire):
     last_state: str | None = Field(
         default=None, description="How it ended: done, failed or canceled."
     )
-    last_error: str | None = Field(
+    last_error: MayQuoteAPath | None = Field(
         default=None,
         description="Why that run failed, in plain words keyed by the kind of failure (the tool's "
         "own text stays on the job's row in the Failed list), or null for a run that did not fail.",

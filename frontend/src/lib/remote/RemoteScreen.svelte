@@ -57,6 +57,7 @@
 	 * and each slider stands in a 44px band.
 	 */
 	import { onMount, type Snippet } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		Button,
 		ChoiceCard,
@@ -80,6 +81,7 @@
 	import Transport from '$lib/components/player/Transport.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { thumbUrl } from '$lib/entity/art';
+	import { whenNear } from '$lib/grid/near';
 	import { lengthClock, playheadClock } from '$lib/shell/duration';
 	import { LOOP_MODES } from '$lib/player/loop-modes';
 	import { SKIP_SECONDS } from '$lib/player/skip';
@@ -174,6 +176,8 @@
 	const marks = $derived(Math.min(2, Math.max(0, screen?.loop_marks ?? 0)));
 	const qualities = $derived(screen?.qualities ?? []);
 	const cellFiles = $derived(screen?.cell_files ?? []);
+	/* The cells that have come near the screen, whose pictures are asked for. */
+	const near = new SvelteSet<number>();
 	const presets = $derived(screen?.presets ?? []);
 
 	function send(action: RemoteAction, value: number | null = null) {
@@ -516,9 +520,19 @@
 								>
 									{#snippet preview()}
 										{#if shows?.file}
-											<img class="thumb" src={thumbUrl({ id: shows.file })} alt="" />
+											<img
+												class="thumb"
+												src={near.has(index) ? thumbUrl({ id: shows.file }) : undefined}
+												alt=""
+												{@attach whenNear(() => near.add(index))}
+											/>
 										{:else if shows?.hidden}
-											<img class="thumb" src={thumbUrl({ id: '', concealed: true })} alt="" />
+											<img
+												class="thumb"
+												src={near.has(index) ? thumbUrl({ id: '', concealed: true }) : undefined}
+												alt=""
+												{@attach whenNear(() => near.add(index))}
+											/>
 										{:else}
 											<span class="thumb"></span>
 										{/if}

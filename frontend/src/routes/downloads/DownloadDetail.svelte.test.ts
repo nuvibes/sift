@@ -173,6 +173,14 @@ describe('the facts', () => {
 		expect(words(host)).not.toContain('default folder');
 	});
 
+	it('names the folder alone where the server says no place for it, as it does from outside', () => {
+		render(
+			item('done', { asset_id: 'a1', folder: { id: 'f1', name: 'Sift Downloads', path: '' } })
+		);
+		expect(valueOf('Saved to')).toBe('Sift Downloads');
+		expect(host.querySelector('dd .where')).toBeNull();
+	});
+
 	it('says there is no folder when none is set anywhere, in those words', () => {
 		render(item('queued', { folder: null }));
 		expect(valueOf('Save to')).toBe('No download folder');

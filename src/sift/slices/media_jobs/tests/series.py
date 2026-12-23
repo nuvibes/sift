@@ -217,7 +217,8 @@ async def play(day: Day, database: Database) -> list[Said]:
                 rows = day.rows[latest]
                 unfinished = {TYPES[f][0]: row.outstanding for f, row in rows.items()}
                 unfinished |= {one: 1 for since, to, one in day.beside if since <= at < to}
-                await book.settle(unfinished, settings={})
+                # Settings that never move: with none at all, every tick would price every run again.
+                await book.settle(unfinished, settings={"workers": day.workers})
             elif what == "read":
                 latest = at
                 said += await _page(day, at, book)

@@ -413,10 +413,7 @@ test('a card of faces to confirm is two rows of six, and its ground opens the re
 	await expect(page).toHaveURL(/\/organize\/known-people\/ask1\?show=suggested&via=faces$/);
 });
 
-// FAULT: app.css hides every `.unseen`, so MayBeCard's "and N more" link is never drawn.
-test.fixme('a card of more than three groups draws three and links to the others', async ({
-	page
-}) => {
+test('a card of more than three groups draws three and links to the others', async ({ page }) => {
 	await setFaces(page, true);
 	const groups = (await facesToConfirm(page)).nth(2);
 

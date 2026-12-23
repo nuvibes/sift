@@ -308,7 +308,7 @@ class VectorStore:
         self._ready = False
         self._kept = kept_for(database)
         self._frames = frames_kept_for(database)
-        self._frames.filled = partial(frame_vectors_filled, database)
+        self._frames.filled = frame_vectors_filled
 
     def keep_within(self, total_ram_bytes: int | None) -> None:
         """How much memory this machine has, which sizes the copies searches rank in memory."""

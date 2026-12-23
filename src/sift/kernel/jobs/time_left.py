@@ -454,6 +454,10 @@ def holds(quick: float, slow: float, seconds: float) -> bool:
 #: move a `MOVE_AFTER`, while the work left is within that many times what it was: a figure that
 #: jumps because the newest files were cheaper is followed a step at a time, not believed immediately.
 MOVE_MOST = 1.5
+#: A figure's miss is read over the figures of this many seconds back ...
+MISSED_OVER = 3600.0
+#: ... each at least this old, one a minute: a younger one has had no time to be wrong.
+MISSED_AFTER = 600.0
 
 
 class Steady:
@@ -466,6 +470,26 @@ class Steady:
         self._off_since: dict[Hashable, float] = {}
         #: The work left at the last ask, as the caller counts it.
         self._left: dict[Hashable, float] = {}
+        #: The figures of the last `MISSED_OVER`, one a minute: when, its seconds, the work left.
+        self._figures: dict[Hashable, deque[tuple[float, float, float]]] = {}
+
+    def missed(self, key: Hashable, now: float, seconds: float, left: float) -> float:
+        """How many times over or under the figures of the last hour were, by where this one,
+        `seconds` with `left` to do, puts the end: the root mean square of their misses, 1.0 with
+        none to compare. A figure made with less work left than now was of other work."""
+        kept = self._figures.setdefault(key, deque())
+        while kept and now - kept[0][0] > MISSED_OVER:
+            kept.popleft()
+        misses = [
+            math.log(max(UNDER_A_MINUTE, now - at + seconds) / max(UNDER_A_MINUTE, was))
+            for at, was, had in kept
+            if now - at >= MISSED_AFTER and had >= left
+        ]
+        if not kept or now - kept[-1][0] >= 60:
+            kept.append((now, seconds, left))
+        if not misses:
+            return 1.0
+        return math.exp(math.sqrt(sum(one * one for one in misses) / len(misses)))
 
     def show(
         self, key: Hashable, now: float, quick: float, slow: float, left: float | None = None
@@ -538,6 +562,7 @@ class Steady:
         self._shown.pop(key, None)
         self._off_since.pop(key, None)
         self._left.pop(key, None)
+        self._figures.pop(key, None)
 
 
 def _step(shown: float, figure: float) -> float:

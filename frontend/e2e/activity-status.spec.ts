@@ -2,9 +2,9 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* The Status column of Tasks and Activity holds its longest words: the state and its left-out
+/* The Status column of Tasks and Activity holds its longest words: the state and its failed
  * chip stay inside the cell (the chip goes under the state where both do not fit), and the line
- * on what sets a pass's pace starts under Status, never left of the table. The longest words
+ * on what sets a pass's pace starts under Progress, never under the task's name. The longest words
  * are put into the server's own answer; everything else is the real screen. */
 
 const LONG_STATE = '94 waiting, runs as files are imported';
@@ -48,7 +48,7 @@ type Box = { left: number; right: number };
 async function drawn(page: Page): Promise<void> {
 	await page.goto('/settings/tasks?show=now');
 	await expect(page.locator('.now-cell', { hasText: LONG_STATE }).first()).toBeVisible();
-	await expect(page.locator('.now-cell', { hasText: 'left out' }).first()).toBeVisible();
+	await expect(page.locator('.now-cell', { hasText: 'files failed' }).first()).toBeVisible();
 	await page.waitForFunction(() => document.getAnimations().length === 0);
 }
 
@@ -68,10 +68,13 @@ for (const width of [1100, 1600]) {
 			return [...document.querySelectorAll('.now-cell')].map((cell) => {
 				const row = cell.closest('.line') ?? cell.parentElement!;
 				const pace = row.querySelector('.pass-pace');
+				// The task's name, then its Progress.
+				const progress = row.querySelectorAll('.cell')[1];
 				return {
 					cell: box(cell),
 					parts: [...cell.children].map(box),
-					pace: pace ? box(pace) : null
+					pace: pace ? box(pace) : null,
+					progress: progress ? box(progress) : null
 				};
 			});
 		});
@@ -84,7 +87,7 @@ for (const width of [1100, 1600]) {
 				expect(part.left).toBeGreaterThanOrEqual(one.cell.left - 1);
 			}
 			if (one.pace) {
-				expect(one.pace.left, 'the pace line starts where Status does').toBe(one.cell.left);
+				expect(one.pace.left, 'the pace line starts where Progress does').toBe(one.progress?.left);
 			}
 		}
 	});

@@ -21,6 +21,8 @@ async def test_a_closed_database_is_not_held_and_an_open_one_keeps_its_copies(
     closed = Database(tmp_path / "closed.sqlite3")
     await closed.connect()
     VectorStore(closed)
+    # Closed before the read's first step: the stopped read still leads back to the database.
+    kept_files.kept_for(closed).start(closed, "siglip2-test")
     await closed.close()
     gone = weakref.ref(closed)
     del closed

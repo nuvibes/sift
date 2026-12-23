@@ -219,7 +219,7 @@ test.describe('the swap as the Manifest', () => {
 		await expect(page.getByText('24 MB/s on 16 streams', { exact: false })).toBeVisible();
 		const list = page.getByRole('list', { name: 'What the swap carries' });
 		await expect(list).toContainText('Now: beach set 03.mp4, 1.2 GB');
-		await expect(list).toContainText('Landed');
+		await expect(list).toContainText('Done');
 		await expect(list).toContainText('3 of 308');
 	});
 });

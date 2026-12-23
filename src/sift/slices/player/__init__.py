@@ -147,6 +147,7 @@ SCREENSHOT_FOLDER_KEY = "playback.screenshot_folder"
 
 register_setting(
     key=SCREENSHOT_FOLDER_KEY,
+    names_a_folder=True,
     read_by=ReadBy.CLIENT,
     scope="user",
     default="",

@@ -24,17 +24,22 @@ from sift.kernel.access.history_line import (
 )
 from sift.kernel.access.history_reads import _text_or_none
 from sift.kernel.access.history_removals import removals_named
+from sift.kernel.access.history_thing_acts import (
+    DOWNLOADED_FROM,
+    DownloadDay,
+    acts_of_thing,
+    download_days,
+)
 from sift.kernel.access.history_unshown import unshown_unnamed
 from sift.kernel.access.sentences import LINKED_KINDS as _LINKED_KINDS_OF
 from sift.kernel.access.sentences import SIFT, Line, Piece, Said
-from sift.kernel.access.sentences_things import counted, files_listed, things_said
+from sift.kernel.access.sentences_things import files_listed, things_said
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
 from sift.kernel.ledger import taken_back_sort
 
 # At module level, unlike `LEDGER_QUEUE` in `ledger_events`: the vocabulary imports nothing.
 from sift.kernel.vocabulary import Subject as LedgerSubject
-from sift.kernel.when import day_number
 
 if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_events import LedgerEvent
@@ -265,14 +270,6 @@ def _drawn_elsewhere(
     """Whether some other source already says this, in which case the event is not drawn."""
     if about is not None and box_said and event.verb == "enriched" and event.object is None:
         return True
-    if (
-        about is not None
-        and about[0] in COUNTED_ON_ITS_PAGE
-        and event.verb in LINK_VERBS
-        and event.object is not None
-        and (event.object.kind, event.object.id) == about
-    ):
-        return True
     if event.queue != ledger_queue:
         return not (about is None and from_object and event.reversed_at is None)
     if event.verb == "added":
@@ -447,29 +444,18 @@ async def ledger_events(
 ) -> list[Event]:
     """Everything the ledger recorded about one thing, said in this history's own voice. `own` is
     that thing by name, as every line on its page says it."""
-    from sift.kernel.access.history_events import events_of_asset, events_of_entity
+    from sift.kernel.access.history_events import events_of_asset
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
     if len(list(await database.fetch_all(_LEDGER_TABLES))) != 2:
-        return []
-    found = (
-        await events_of_asset(database, viewer, subject_id, limit=limit)
-        if kind == "asset"
-        else await events_of_entity(
-            database, viewer, cast("SubjectKind", kind), subject_id, limit=limit
-        )
-    )
-    if not found:
         return []
     standing = await _links_that_stand(
         database, kind=kind, subject_id=subject_id, grants_as=grants_as
     )
     on_object = _on_object_of(kind, subject_id)
 
-    drawn = [
-        one
-        for one in found
-        if not _drawn_elsewhere(
+    def is_line(one: LedgerEvent) -> bool:
+        return not _drawn_elsewhere(
             one,
             viewer=viewer,
             standing=standing,
@@ -478,15 +464,27 @@ async def ledger_events(
             box_said=box_said,
             from_object=on_object(one),
         )
-    ]
+
+    downloads: list[DownloadDay] = []
+    if kind == "asset":
+        found = await events_of_asset(database, viewer, subject_id, limit=limit)
+        drawn = [one for one in found if is_line(one)]
+    else:
+        if kind == DOWNLOADED_FROM:
+            downloads = await download_days(database, viewer, subject_id, days=limit)
+        found = drawn = await _lines_of_thing(
+            database, viewer, kind, subject_id, is_line=is_line, days=downloads, limit=limit
+        )
+    if not found and not downloads:
+        return []
     drawn = await _with_subjects(database, viewer, drawn, kind, subject_id, on_object)
     drawn = await removals_named(database, drawn, subject_id if kind == "asset" else None)
     drawn = _copies_not_standing(drawn, standing, subject_id, on_object)
     drawn, unshown = await unshown_unnamed(database, viewer, drawn)
     present = await _present_of(database, drawn, on_object)
-    who = await _ledger_who(database, viewer, found, drawn, standing, lent)
+    who = await _ledger_who(database, viewer, found, drawn, downloads, standing, lent)
 
-    return await _said_oldest_first(
+    said = await _said_oldest_first(
         database,
         drawn,
         kind=kind,
@@ -500,6 +498,37 @@ async def ledger_events(
         unshown=unshown,
         own=own,
     )
+    return [*said, *await _downloads_said(database, downloads, here, who, own)]
+
+
+async def _lines_of_thing(
+    database: Database,
+    viewer: Viewer,
+    kind: str,
+    subject_id: str,
+    *,
+    is_line: Callable[[LedgerEvent], bool],
+    days: Sequence[DownloadDay],
+    limit: int,
+) -> list[LedgerEvent]:
+    """The newest `limit` acts on this page's thing that are lines of its own, newest first: read
+    on past an act another source says, and no further back than its days of downloads fill."""
+    asked = limit
+    while True:
+        found = await acts_of_thing(
+            database,
+            viewer,
+            cast("SubjectKind", kind),
+            subject_id,
+            elsewhere=(LINK_VERBS if kind in COUNTED_ON_ITS_PAGE else frozenset())
+            | {"added", "downloaded"},
+            since=days[limit - 1].last if len(days) >= limit else 0,
+            limit=asked,
+        )
+        lines = [one for one in found if is_line(one)]
+        if len(lines) >= limit or len(found) < asked:
+            return lines[:limit]
+        asked *= 4
 
 
 def _on_object_of(kind: str, subject_id: str) -> Callable[[LedgerEvent], bool]:
@@ -637,6 +666,7 @@ async def _ledger_who(
     viewer: Viewer,
     found: list[LedgerEvent],
     drawn: list[LedgerEvent],
+    downloads: Sequence[DownloadDay],
     standing: set[tuple[str, str]],
     lent: dict[tuple[str, str], Lent] | None,
 ) -> _Who:
@@ -660,9 +690,13 @@ async def _ledger_who(
         names=await _names_of(
             database,
             [
-                one.actor_id or ""
-                for one in (*drawn, *(act for _thing, act in standing_acts))
-                if one.actor_kind == "user" and one.actor_id
+                actor_id
+                for actor_kind, actor_id in (
+                    *((one.actor_kind, one.actor_id) for one in drawn),
+                    *((one.actor_kind, one.actor_id) for one in downloads),
+                    *((act.actor_kind, act.actor_id) for _thing, act in standing_acts),
+                )
+                if actor_kind == "user" and actor_id
             ],
         ),
     )
@@ -694,14 +728,7 @@ async def _said_oldest_first(
     first, taken = await _firsts_and_merged(database, drawn, kind, subject_id, name_now, on_object)
     undone = _undos(drawn, kind, viewer)
     events: list[Event] = []
-    fetched: dict[tuple[int, str, str | None], list[tuple[LedgerEvent, Actor, str | None]]] = {}
     for one in reversed(drawn):
-        if one.verb == "downloaded" and kind != "asset":
-            actor, actor_name = _ledger_actor(one, who)
-            fetched.setdefault((day_number(one.at), actor.value, actor_name), []).append(
-                (one, actor, actor_name)
-            )
-            continue
         if one.verb == "enriched" and one.object is not None and one.object.kind == "box":
             # One helper draws every box line, so an event and a link table cannot say one press two
             # ways.
@@ -745,7 +772,6 @@ async def _said_oldest_first(
                 reversed=one.reversed_at is not None and _sort_of(one, kind) is not None,
             )
         )
-    events.extend(_downloads_by_day(fetched, here, present, own))
     return events
 
 
@@ -850,16 +876,19 @@ async def _taken_as(
 _NOT_TAKEN_AS = frozenset({"merged", "renamed"})
 
 
-def _downloads_by_day(
-    days: Mapping[tuple[int, str, str | None], Sequence[tuple[LedgerEvent, Actor, str | None]]],
-    here: str,
-    present: Mapping[tuple[str, str], str],
-    own: Piece,
+async def _downloads_said(
+    database: Database, days: Sequence[DownloadDay], here: str, who: _Who, own: Piece
 ) -> list[Event]:
-    """One line per day of downloads, counting them and opening to the files; oldest first."""
+    """One line per day of downloads, counting its files and opening to them, a page at a time;
+    oldest first."""
+    from sift.kernel.access.history_events import subjects_present
+
+    present = await subjects_present(
+        database, {"asset": [thing.id for one in days for thing in one.things]}
+    )
     events: list[Event] = []
-    for runs in days.values():
-        first, actor, actor_name = runs[0]
+    for one in reversed(days):
+        actor, actor_name = _actor_of_act(one.actor_kind, one.actor_id, None, who)
         files = tuple(
             Link(
                 kind="asset",
@@ -867,29 +896,28 @@ def _downloads_by_day(
                 name=say.name_of("asset", thing.name),
                 gone=("asset", thing.id) not in present,
             )
-            for one, _, _ in runs
-            for thing in one.subjects
-            if thing.kind == "asset"
+            for thing in one.things
         )
         pieces = [
-            Piece(say.since_deleted(one.name)) if one.gone else piece_of(one) for one in files
+            Piece(say.since_deleted(file.name)) if file.gone else piece_of(file) for file in files
         ]
-        what = things_said("asset", pieces, len(runs))
-        line = say.downloads_folded(by_of(actor, actor_name) or SIFT, what, here, own)
-        opens = len(runs) > 1 and bool(files)
-        last = runs[-1][0]
+        what = things_said("asset", pieces, one.files)
+        several = one.files > 1
         events.append(
             Event(
-                at=last.at,
+                at=one.last,
                 actor=actor,
                 actor_name=actor_name,
-                kind=_event_kind(first),
-                pieces=line,
-                detail=(Detail(kind="asset", words=counted("asset", len(runs)), links=files),)
-                if opens
-                else (),
-                via=_ledger_via(first),
-                since=None if len(runs) == 1 else first.at,
+                kind=_EVENT_KINDS["downloaded"],
+                pieces=say.downloads_folded(by_of(actor, actor_name) or SIFT, what, here, own),
+                detail=(
+                    (Detail(kind="asset", words=files_listed(len(files), one.files), links=files),)
+                    if several
+                    else ()
+                ),
+                via=_via_of(one.actor_kind, one.actor_id),
+                since=one.first if several else None,
+                press=(one.id, one.files) if several else None,
             )
         )
     return events
@@ -926,6 +954,10 @@ def _event_kind(event: LedgerEvent) -> str:
 
 def _ledger_via(event: LedgerEvent) -> str | None:
     """Which pass did it, in the `enriched:` filter's own words, or None where it was not a pass."""
-    if event.actor_kind not in (None, "sift"):
+    return _via_of(event.actor_kind, event.actor_id)
+
+
+def _via_of(actor_kind: str | None, actor_id: str | None) -> str | None:
+    if actor_kind not in (None, "sift"):
         return None
-    return event.actor_id if event.actor_id in VIAS else None
+    return actor_id if actor_id in VIAS else None

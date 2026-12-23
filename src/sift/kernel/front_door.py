@@ -33,6 +33,7 @@ from sift.kernel.http import (
     reached_over_the_local_network,
 )
 from sift.kernel.log import security_event
+from sift.kernel.told_outside import answering
 from sift.kernel.wiring import SETTINGS, Part, hold, part_or_none
 
 PUBLIC_ADDRESS_KEY = "network.public_address"
@@ -155,11 +156,14 @@ class Reach(StrEnum):
 #: Reads refused from outside as well as writes: what they answer names the disk, the logs, a key.
 _HOME_READS = (
     "/api/backup",
-    "/api/desktop/log",
+    "/api/desktop",
+    "/api/libraries/duplicate",
     "/api/library/browse",
     "/api/library/grants",
+    "/api/library/roots/change-location",
     "/api/logs",
     "/api/save-log",
+    "/api/stash-migration",
 )
 
 #: Writes refused from outside.
@@ -463,7 +467,9 @@ class Guard:
             return
         connection = HTTPConnection(scope)
         door = part_or_none(connection, FRONT_DOOR) or FrontDoor()
-        if not came_from_outside(connection):
+        outside = came_from_outside(connection)
+        answering(outside=outside)
+        if not outside:
             if not answers_to(_host_of(connection.headers), door.host):
                 security_event("door.wrong_name")
                 await _refuse(_plain(421, WRONG_NAME), scope, receive, send)

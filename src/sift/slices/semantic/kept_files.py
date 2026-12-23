@@ -73,8 +73,9 @@ class KeptFiles(Kept):
         return tuple((asset_id, distance) for asset_id, _, distance in ranked)
 
 
-#: Whether every frame is in the plain table, finishing what is owed first; given by the store.
-Filled = Callable[[], Awaitable[bool]]
+#: Whether every frame is in the plain table, finishing what is owed first; given by the store. The
+#: database is passed at the call: a copy holding its own would never be let go.
+Filled = Callable[[Database], Awaitable[bool]]
 
 
 class KeptFrames(Kept):
@@ -123,7 +124,7 @@ class KeptFrames(Kept):
         )
 
     async def _ready_to_read(self, database: Database) -> bool:
-        return self.filled is not None and await self.filled()
+        return self.filled is not None and await self.filled(database)
 
 
 @dataclass(slots=True)

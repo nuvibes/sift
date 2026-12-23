@@ -17,6 +17,8 @@
  * The deck's video paints the same way, frame by frame (`deck-video.ts`), with each figure at the
  * number it has counted up to by that frame (`counting`).
  */
+import { nearNow } from '$lib/grid/near';
+
 /** The picture's width: a phone's screen at the resolution a phone shows one. */
 const PICTURE_WIDTH = 1080;
 
@@ -310,6 +312,51 @@ export function built(card: HTMLElement): Promise<void> {
 	});
 }
 
+/** The longest a card waits for its pictures before it is painted without them. */
+export const PICTURES_WAIT_MS = 4000;
+
+/* Cards painted without a picture that never came: a film paints one card many times, and waits
+   for it once. */
+const gaveUp = new WeakSet<HTMLElement>();
+
+/* Settles once no `Avatar` of the card is still loading its picture; `stop` ends the watch. */
+function avatarsLoaded(card: HTMLElement): { done: Promise<void>; stop: () => void } {
+	const loading = () => card.querySelector('.avatar[data-status="loading"] > .waiting') !== null;
+	if (!loading()) return { done: Promise.resolve(), stop: () => {} };
+	let watch: MutationObserver | null = null;
+	const done = new Promise<void>((settle) => {
+		watch = new MutationObserver(() => {
+			if (!loading()) settle();
+		});
+		watch.observe(card, { subtree: true, childList: true, attributeFilter: ['data-status'] });
+	});
+	return { done, stop: () => watch?.disconnect() };
+}
+
+/* Every picture of the card asked for now, near the screen or not, and waited for: painted before
+   it has loaded, a picture would be missing from the card. */
+async function picturesLoaded(card: HTMLElement): Promise<void> {
+	nearNow(card);
+	if (gaveUp.has(card)) return;
+	const avatars = avatarsLoaded(card);
+	const decoded = avatars.done.then(() => {
+		const pictures = [...card.querySelectorAll('img')];
+		// Nobody scrolls to a card laid out to be painted, so a lazy picture would never load.
+		for (const one of pictures) one.loading = 'eager';
+		return Promise.all(pictures.map((one) => one.decode().catch(() => undefined)));
+	});
+	let late: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<void>((settle) => {
+		late = setTimeout(() => {
+			gaveUp.add(card);
+			settle();
+		}, PICTURES_WAIT_MS);
+	});
+	await Promise.race([decoded, deadline]);
+	clearTimeout(late);
+	avatars.stop();
+}
+
 /** The card painted at 1080 wide onto a canvas, each counting figure at `counting`'s words. Null
  *  for a card that may not be saved (the second lock on the deck's door), one not laid out, or
  *  where the browser gives no canvas. */
@@ -324,9 +371,7 @@ export async function paintCard(
 	if (context === null) return null;
 	await built(card);
 	await document.fonts.ready;
-	await Promise.all(
-		[...card.querySelectorAll('img')].map((image) => image.decode().catch(() => undefined))
-	);
+	await picturesLoaded(card);
 	// Read after the waits: the page may have moved under the card while they ran.
 	const origin = card.getBoundingClientRect();
 	const scale = PICTURE_WIDTH / origin.width;

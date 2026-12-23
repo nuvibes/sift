@@ -144,7 +144,7 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	});
 
 	await page.goto('/settings/tasks?show=history#activity.history');
-	await page.getByRole('button', { name: 'Receipt', exact: true }).click();
+	await page.getByRole('button', { name: 'Show receipt', exact: true }).click();
 	const card = page.locator('.receipt');
 	await expect(card.locator('.figure')).toHaveText('12');
 	await expect(card).toContainText('files received, 1.2 GB, in 11 min');

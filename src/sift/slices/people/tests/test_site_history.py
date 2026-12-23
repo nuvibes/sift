@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.ids import new_id
 from sift.slices.people.tests.conftest import (
     NEVER_EXISTED,
+    Library,
     db_path,
     make_username,
     read,
@@ -69,6 +70,42 @@ def test_a_site_nothing_has_happened_to_is_an_empty_thread_and_not_a_404(
 
     assert answer.status_code == 200
     assert answer.json() == []
+
+
+def test_a_day_of_downloads_pages_its_files_from_the_site(
+    client: TestClient, library: Library
+) -> None:
+    """The line's own act pages the rest of its list, on this Site's address and on no other's."""
+    user = sign_in(client, "admin")
+    site, other = a_site(client), a_site(client, "Other")
+    acts = [
+        (
+            "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload,"
+            " decided_at, verb, actor_kind, actor_id, object_kind, object_id, object_name)"
+            " VALUES (?, 'ledger', ?, '', '', '{}', ?, 'downloaded', 'user', ?, 'site', ?, 'Studio')",
+            (act, user, at, user, site),
+        )
+        for act, at in (("d1", 1_700_049_600), ("d2", 1_700_049_700))
+    ]
+    about = [
+        ("INSERT INTO workbench_decision_subjects VALUES (?, 'asset', ?, ?)", (act, file, name))
+        for act, file, name in (("d1", library.shared, "one"), ("d2", library.private, "two"))
+    ]
+    write(db_path(client), [*acts, *about])
+
+    (line,) = [
+        one
+        for one in client.get(f"/api/sites/{site}/history").json()
+        if one["kind"] == "downloaded"
+    ]
+
+    assert line["what"] == "You downloaded 2 files from Studio"
+    assert (line["press"], line["files"]) == ("d2", 2)
+    rest = client.get(f"/api/sites/{site}/history/d2/files?offset=1").json()
+    assert (rest["total"], rest["offset"]) == (2, 1)
+    assert [(one["id"], one["name"]) for one in rest["items"]] == [(library.shared, "one")]
+    for address in (f"{other}/history/d2", f"{site}/history/none", f"{NEVER_EXISTED}/history/d2"):
+        assert client.get(f"/api/sites/{address}/files").status_code == 404
 
 
 def test_a_site_that_was_never_minted_is_a_404(client: TestClient) -> None:

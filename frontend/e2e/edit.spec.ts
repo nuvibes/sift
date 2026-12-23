@@ -267,8 +267,8 @@ test('a video is offered the lengths worth asking for, and marks on the picture'
 	await expect(lengths.nth(0)).toContainText('5s');
 	await expect(lengths.nth(4)).toContainText('60s');
 	await expect(lengths.nth(5)).toContainText('Create GIF');
-	await expect(page.getByRole('button', { name: /Where it starts/ })).toBeVisible();
-	await expect(page.getByRole('button', { name: /Where it ends/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Clip start, at/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Clip end, at/ })).toBeVisible();
 	// The marks sit across the video itself.
 	await expect(page.locator('figure.stage video')).toBeVisible();
 });
@@ -477,7 +477,7 @@ test('a photograph off a phone says it is coming back as a jpeg before it runs',
 	await expect(page.getByText('saved as a JPEG')).toBeVisible();
 });
 
-test('a cut says it may begin a moment early, which is the price of it being instant', async ({
+test('a cut says it may start a moment early, which is the price of it being instant', async ({
 	page
 }) => {
 	await serve(page, 'video', {
@@ -494,7 +494,7 @@ test('a cut says it may begin a moment early, which is the price of it being ins
 	await openTheEditor(page, 'Trim');
 	await page.getByRole('button', { name: '15s' }).click();
 
-	await expect(page.getByText(/begin/i)).toBeVisible();
+	await expect(page.getByText('up to a moment before the point you chose')).toBeVisible();
 });
 
 test('the two handles cannot be dragged past each other', async ({ page }) => {
@@ -547,7 +547,7 @@ test('a video that has never had a strip built still edits, and asks for none', 
 	await openTheEditor(page, 'Trim');
 
 	// The panel works and asks for no strip at all: the video is its own preview.
-	await expect(page.getByRole('button', { name: /Where it starts/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Clip start, at/ })).toBeVisible();
 	expect(stripAsked).toBe(0);
 });
 
@@ -567,7 +567,9 @@ test('saving sends the edit that was asked about and says it is running', async 
 		operation: 'rotate',
 		turn: 'left'
 	});
-	await expect(page.getByText(/it runs in the background/)).toBeVisible();
+	await expect(
+		page.getByText('Saving holiday-cropped-800x600.jpg in the background')
+	).toBeVisible();
 });
 
 test('the name the copy will have can be typed over, and the extension cannot', async ({

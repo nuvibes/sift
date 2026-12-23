@@ -18,6 +18,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.slices.photo_sets.service import PhotoSetService
+from sift.slices.photo_sets.service_deleting import delete_pacer
 
 log = get_logger(__name__)
 
@@ -30,6 +31,7 @@ async def finish_deleting(
 ) -> list[str]:
     """Finish every delete begun, as first asked, one begun meanwhile too; the sets that went."""
     finished: list[str] = []
+    pacer = delete_pacer()
     while left := await service.deleting_left():
         for row in left:
             under_floor = row["under_floor"]
@@ -39,6 +41,7 @@ async def finish_deleting(
                 actor=Actor(str(row["actor_kind"]), row["actor_id"]),
                 under_floor=None if under_floor is None else int(under_floor),
                 recorded=bool(row["recorded"]),
+                pacer=pacer,
             )
             finished.append(photo_set_id)
             await after_each()

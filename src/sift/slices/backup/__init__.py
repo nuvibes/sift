@@ -311,6 +311,7 @@ register_setting(
     scope="app",
     default="",
     validator=_folder_validator,
+    names_a_folder=True,
     section="Backup",
     label="Backup folder",
     help="Choose a folder on another drive, so your backups survive if the drive with your "

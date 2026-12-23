@@ -12,7 +12,8 @@ local runner.
      only schema check those files get.
   7. Every check in this repository is run by something.
   8. The suite's shards hold every test file exactly once, and the suite and code scanning spend no
-     minutes in a private copy unless dispatched.
+     minutes in a private copy unless dispatched. The browser run is written once, in a workflow
+     the suite calls and every night starts by itself.
   9. The local runner's default is what `quick.yml` runs, gate tests included.
  10. Every gate file is placed: in the tier `quick` runs on every push, or named with what makes it
      wait for the whole run.
@@ -77,6 +78,25 @@ def all_jobs() -> list[tuple[str, str, dict[str, Any]]]:
     ]
 
 
+#: How a job calls a workflow of this repository, at this commit.
+CALL = "./.github/workflows/"
+
+
+def running_jobs() -> list[tuple[str, str, dict[str, Any]]]:
+    """Every job but the ones that call a workflow: those start no runner, and the called one's do."""
+    return [found for found in all_jobs() if "uses" not in found[2]]
+
+
+def called(job: dict[str, Any]) -> Path | None:
+    """The workflow of this repository a job calls, or None for a job that runs steps."""
+    if "uses" not in job:
+        return None
+    target = str(job["uses"])
+    path = WORKFLOWS / target.removeprefix(CALL)
+    assert target.startswith(CALL) and path.is_file(), f"{target} is no workflow of this repository"
+    return path
+
+
 def runners(job: dict[str, Any], name: str) -> set[str]:
     """Which runners a job actually uses, resolved through its matrix.
 
@@ -121,24 +141,46 @@ def test_there_are_workflows_to_read() -> None:
 def test_every_job_runs_on_a_hosted_runner() -> None:
     """A label list, a group or an expression could name a machine of somebody's own; a job names
     one of the hosted runners outright."""
-    for file, name, job in all_jobs():
+    for file, name, job in running_jobs():
         declared = job.get("runs-on")
         assert isinstance(declared, str), f"{file}:{name} runs on {declared!r}, not a hosted label"
         assert runners(job, name) <= HOSTED, f"{file}:{name} runs on {runners(job, name)}"
+
+
+def test_a_called_workflow_is_one_here_that_may_be_called() -> None:
+    """A call hands over what the calling job is granted. A called job asking for more is a run that
+    never starts."""
+    calls = [(file, name, job) for file, name, job in all_jobs() if called(job)]
+    assert calls, "no job calls a workflow, so the readers of a call read nothing"
+    for file, name, job in calls:
+        path = called(job)
+        assert path is not None
+        body = workflow(path)
+        assert "workflow_call" in triggers(body), f"{file}:{name} calls {path.name}, which refuses"
+        for inner, one in body["jobs"].items():
+            more = set(one["permissions"].items()) - set(job["permissions"].items())
+            assert not more, f"{file}:{name} grants {path.name}:{inner} too little: {more}"
+
+
+@pytest.mark.parametrize("uses", ["somebody/else/.github/workflows/x.yml@main", f"{CALL}no.yml"])
+def test_a_call_that_leaves_this_repository_is_refused(uses: str) -> None:
+    with pytest.raises(AssertionError, match="no workflow of this repository"):
+        called({"uses": uses})
 
 
 #: The jobs that run Sift, or what it ships, where it ships: the suite's system branches and the
 #: coverage gates read differently on Linux, and the shell branches on `process.platform`.
 WINDOWS_JOBS = {
     ("quick.yml", "desktop"),
-    *(("suite.yml", name) for name in ("tests", "authz", "coverage", "e2e", "shipped")),
+    *(("suite.yml", name) for name in ("tests", "authz", "coverage", "shipped")),
+    ("browser.yml", "e2e"),
     ("release-verify.yml", "verify"),
     ("release-verify.yml", "sbom"),
 }
 
 
 def test_what_ships_on_windows_is_checked_on_windows() -> None:
-    found = {(file, name): runners(job, name) for file, name, job in all_jobs()}
+    found = {(file, name): runners(job, name) for file, name, job in running_jobs()}
     moved = sorted(key for key in WINDOWS_JOBS if found.get(key) != {WINDOWS})
     assert not moved, f"jobs that check what ships on Windows and run elsewhere: {moved}"
 
@@ -262,7 +304,7 @@ POSIX_ONLY = {
 
 def test_no_step_that_runs_on_windows_names_a_posix_only_path() -> None:
     offences = []
-    for _, name, job in all_jobs():
+    for _, name, job in running_jobs():
         if WINDOWS not in runners(job, name):
             continue
         for step in steps(job):
@@ -487,7 +529,7 @@ def test_the_suite_hands_each_shard_its_place_and_runs_the_rest_alone() -> None:
     assert "shard_tests.py --alone" in alone_step, "nothing runs the files kept out of the shards"
 
 
-@pytest.mark.parametrize("file", ["suite.yml", "codeql.yml"])
+@pytest.mark.parametrize("file", ["suite.yml", "browser.yml", "codeql.yml"])
 def test_the_long_workflows_spend_nothing_while_private(file: str) -> None:
     """A private copy (a fork made private, say) has a monthly allowance one suite run would take a
     large share of, and code scanning cannot store results there at all. A job skipped by its `if`
@@ -498,6 +540,81 @@ def test_the_long_workflows_spend_nothing_while_private(file: str) -> None:
         gated = PUBLIC_OR_DISPATCHED in condition or "!github.event.repository.private" in condition
         by_hand = condition == "github.event_name == 'workflow_dispatch'"
         assert gated or by_hand, f"{file}:{name} runs on a private repository without being asked"
+
+
+def crons(body: dict[str, Any]) -> list[str]:
+    return [str(one["cron"]) for one in triggers(body).get("schedule") or []]
+
+
+def nightly(cron: str) -> bool:
+    """Once a day, every day."""
+    return re.fullmatch(r"\d+ \d+ \* \* \*", cron) is not None
+
+
+def weekly(cron: str) -> bool:
+    """One named day of the week and one time of it."""
+    return re.fullmatch(r"\d+ \d+ \* \* \d", cron) is not None
+
+
+@pytest.mark.parametrize(
+    "cron", ["17 3 * * *", "17 3 * * 1-5", "17 3 * * 1,4", "17 3 */2 * *", "17 */6 * * 1"]
+)
+def test_a_schedule_of_more_than_one_day_a_week_is_not_weekly(cron: str) -> None:
+    assert not weekly(cron)
+    assert weekly("17 3 * * 1") and not nightly("17 3 * * 1") and nightly("17 3 * * *")
+
+
+def test_the_suite_is_scheduled_weekly_and_never_nightly() -> None:
+    """Its concurrency group cancels the run before, so a night of it could stop a push's run, and
+    it is twenty jobs."""
+    found = crons(workflow(WORKFLOWS / "suite.yml"))
+    oftener = [cron for cron in found if not weekly(cron)]
+    assert found and not oftener, f"suite.yml is scheduled {oftener or 'never'}, not weekly"
+
+
+def test_the_browser_run_starts_every_night_and_by_hand() -> None:
+    """A schedule runs on the default branch, so a red browser test is known the morning after."""
+    body = workflow(WORKFLOWS / "browser.yml")
+    assert any(nightly(cron) for cron in crons(body)), f"browser.yml is scheduled {crons(body)}"
+    assert "workflow_dispatch" in triggers(body), "browser.yml cannot be started by hand"
+
+
+def test_the_suite_calls_the_browser_run_and_holds_no_copy_of_it() -> None:
+    """The hunt keeps its own steps: it runs copies, with no second try."""
+    jobs = workflow(WORKFLOWS / "suite.yml")["jobs"]
+    callers = [name for name, job in jobs.items() if called(job) == WORKFLOWS / "browser.yml"]
+    assert callers == ["e2e"], f"the suite's jobs that call the browser run: {callers}"
+    running = {file for file, script in run_scripts() if "npm run test:e2e" in script}
+    assert running == {"browser.yml", "hunt.yml"}, f"the browser run is written in {running}"
+
+
+def run_scripts() -> list[tuple[str, str]]:
+    return [
+        (file, str(step["run"]))
+        for file, _, job in all_jobs()
+        for step in steps(job)
+        if "run" in step
+    ]
+
+
+def test_a_night_and_a_suite_run_never_cancel_each_other() -> None:
+    """A called workflow reads the caller's `github.workflow` and `github.ref`, and its own group."""
+
+    def group(file: str, started: str) -> str:
+        found = str(workflow(WORKFLOWS / file)["concurrency"]["group"])
+        for context, value in (("workflow", started), ("ref", "refs/heads/main")):
+            found = found.replace(f"${{{{ github.{context} }}}}", value)
+        assert "${{" not in found, f"{file}: cannot read the group {found!r}. Teach this the form"
+        return found
+
+    groups = [
+        group("suite.yml", "suite"),
+        group("browser.yml", "suite"),
+        group("browser.yml", "browser"),
+    ]
+    assert len(set(groups)) == 3, (
+        f"the suite, the run it calls and the night share a group: {groups}"
+    )
 
 
 def test_quick_runs_on_every_pull_request_and_is_never_gated() -> None:
@@ -559,6 +676,7 @@ GATES = REPO / "tests" / "gates"
 #: detected, so a new gate is placed on purpose: marked `unit`, or named here.
 WHOLE_RUN_ONLY: dict[str, str] = {
     "test_a_guest_never_reads_an_admins_notes.py": "builds a library and asks every route",
+    "test_outside_reads_no_disk_path.py": "builds a library and asks every read of it from outside",
     "test_not_yours_is_the_same_404.py": "builds the application and asks its routes as a guest",
     "test_a_cover_write_answers_with_the_row.py": "builds the application",
     "test_a_guest_is_told_no_name_off_what_was_not_shared.py": "asks every read of a built library",
@@ -695,7 +813,7 @@ def test_every_job_states_the_least_permissions_it_needs() -> None:
 
 
 def test_every_job_has_a_time_limit_and_every_workflow_a_concurrency_group() -> None:
-    for file, name, job in all_jobs():
+    for file, name, job in running_jobs():
         assert isinstance(job.get("timeout-minutes"), int), f"{file}:{name} has no time limit"
     for path in workflow_files():
         assert "group" in workflow(path).get("concurrency", {}), f"{path.name}: no concurrency"
@@ -764,9 +882,10 @@ def test_the_hosted_workflows_reach_every_job_of_the_local_whole_run() -> None:
     assert found, "ci-local.sh has no run_default"
     jobs = set(re.findall(r"^\s*(job_\w+)", found.group(1), re.M))
     assert jobs == set(LOCAL_JOBS_HOSTED), (jobs, set(LOCAL_JOBS_HOSTED))
-    hosted = "\n".join(
-        (WORKFLOWS / name).read_text(encoding="utf-8") for name in ("quick.yml", "suite.yml")
-    )
+    reached = [WORKFLOWS / "quick.yml", WORKFLOWS / "suite.yml"]
+    for path in list(reached):
+        reached += [one for job in workflow(path)["jobs"].values() if (one := called(job))]
+    hosted = "\n".join(path.read_text(encoding="utf-8") for path in reached)
     missing = [
         f"{job}: {command}"
         for job, commands in LOCAL_JOBS_HOSTED.items()

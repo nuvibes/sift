@@ -201,3 +201,16 @@ def test_the_hours_end_at_one_paused_or_spent_on_another_type(ledger: Ledger) ->
     prices = {**PRICES, ("preview", "video"): 3.0}
     assert ledger.hours_explained(Family.GENERATE, "thumbnail", prices, 6) == []
     assert len(ledger.hours_explained(Family.GENERATE, "preview", prices, 6)) == 1
+
+
+def test_a_pass_beside_another_says_how_much_faster_it_goes_by_itself(ledger: Ledger) -> None:
+    assert ledger.quicker_alone(Family.GENERATE, PRICES) is None, "no run"
+    _opened(ledger, 100, slowed=range(40, 100))
+    assert ledger.quicker_alone(Family.GENERATE, PRICES) == pytest.approx(3.0, rel=0.1)
+    del ledger._open[Family.GENERATE]
+    _opened(ledger, 100, slowed=range(60))
+    assert ledger.quicker_alone(Family.GENERATE, PRICES) is None, "by itself again"
+    # Beside it from its first minute: nothing says what its files take alone.
+    del ledger._open[Family.GENERATE]
+    _opened(ledger, 40, slowed=range(40))
+    assert ledger.quicker_alone(Family.GENERATE, PRICES) is None

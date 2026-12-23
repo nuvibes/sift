@@ -13,6 +13,7 @@ from sift.kernel import lifecycle, subprocess_confine, wiring
 from sift.kernel.access import Viewer
 from sift.kernel.db_repair_run import REPAIR, RepairRefused, RepairState
 from sift.kernel.serving import serve_file
+from sift.kernel.told_outside import named_by_path_told
 from sift.kernel.wire import Wire
 from sift.slices import (
     auth,
@@ -114,7 +115,8 @@ def _health_detail(request: Request) -> dict[str, Any]:
             "full_count": threads.full_count,
             "waiting_seconds": round(threads.waiting_seconds, 3),
         },
-        "storage": storage.readings(),
+        # Each is named by its drive or share.
+        "storage": named_by_path_told(storage.readings()),
         "database": _database_reading(request),
         # `worst` is the loop's worst wait; `latest` is what it is now.
         "loop_queue": {

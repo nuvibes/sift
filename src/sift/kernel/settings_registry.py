@@ -106,6 +106,8 @@ class Setting:
     #: The release whose update last changed `default`, so its first start says so on History.
     default_since: str | None = None
     names_a_tunnel: bool = False
+    #: Its value may be a folder's path on the disk, which leaves the home network in no answer.
+    names_a_folder: bool = False
     #: A personal setting that acts only for an admin: a guest is not shown it and may not set it.
     admins_only: bool = False
 
@@ -275,6 +277,7 @@ def register_setting(
     changes_visibility: bool = False,
     default_since: str | None = None,
     names_a_tunnel: bool = False,
+    names_a_folder: bool = False,
     admins_only: bool = False,
 ) -> None:
     """Declare a preference, once, at import, by the feature that owns it."""
@@ -326,6 +329,7 @@ def register_setting(
         changes_visibility=changes_visibility,
         default_since=_a_release(key, default_since),
         names_a_tunnel=names_a_tunnel,
+        names_a_folder=names_a_folder,
         admins_only=admins_only,
     )
 

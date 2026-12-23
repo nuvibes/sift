@@ -62,10 +62,16 @@ class SecretStore:
 
     async def seal(self, plaintext: bytes, master_key: bytes) -> str:
         """Seal a value under the master key and store it. Returns the new secret's id."""
+        async with self._db.write() as connection:
+            return await self.seal_on(connection, plaintext, master_key)
+
+    @staticmethod
+    async def seal_on(connection: Connection, plaintext: bytes, master_key: bytes) -> str:
+        """`seal` on the caller's own write, so a secret is never stored with nothing naming it."""
         ciphertext, nonce = seal_secret(_current(master_key), plaintext)
         secret_id = new_id()
         now = int(time.time())
-        await self._db.execute(_SEAL_SQL, (secret_id, ciphertext, nonce, now, now))
+        await connection.execute(_SEAL_SQL, (secret_id, ciphertext, nonce, now, now))
         return secret_id
 
     async def open(self, secret_id: str, master_key: bytes) -> bytes | None:
@@ -77,4 +83,10 @@ class SecretStore:
 
     async def forget(self, secret_id: str) -> None:
         """Delete a stored secret. Used when a site login is replaced or removed."""
-        await self._db.execute(_FORGET_SQL, (secret_id,))
+        async with self._db.write() as connection:
+            await self.forget_on(connection, secret_id)
+
+    @staticmethod
+    async def forget_on(connection: Connection, secret_id: str) -> None:
+        """`forget` on the caller's own write, with the row that named it."""
+        await connection.execute(_FORGET_SQL, (secret_id,))

@@ -77,8 +77,13 @@ export async function pressFiles(eventId: string, offset: number): Promise<Press
  * server's `HistoryFilesPage`. */
 export type HistoryFilesPage = components['schemas']['HistoryFilesPage'];
 
-/** Where each page that pages its own presses' files lives. */
-const PRESSED_ON = { collection: 'collections', photo_set: 'photo-sets', song: 'songs' } as const;
+/** Where each page that pages its own lines' files lives. */
+const PRESSED_ON = {
+	collection: 'collections',
+	photo_set: 'photo-sets',
+	site: 'sites',
+	song: 'songs'
+} as const;
 
 /** The next page of a press's files from `offset`, asked of the page it was done with, so the
  * answer is this account's own files only. */

@@ -3,7 +3,7 @@
  * its pages' pictures, the top five as a podium a month, the year's days with the busiest named,
  * and the closing card with the top face and the top file. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { mount, unmount, type Component } from 'svelte';
+import { flushSync, mount, unmount, type Component } from 'svelte';
 
 import type { components } from '$lib/api/schema';
 import BeforeAfter from './BeforeAfter.svelte';
@@ -32,6 +32,7 @@ function draw<P extends Record<string, unknown>>(component: Component<P>, props:
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(component, { target: host, props });
+	flushSync();
 	return host;
 }
 

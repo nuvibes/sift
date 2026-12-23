@@ -250,7 +250,7 @@
 				<!-- The name, then where it is on disk: two folders can share a name, and the path is
 				     what somebody types into their own file manager to go and look. -->
 				<span class="folder">{folder.name}</span>
-				<span class="where">{folder.path}</span>
+				{#if folder.path}<span class="where">{folder.path}</span>{/if}
 			{:else}
 				No download folder
 			{/if}

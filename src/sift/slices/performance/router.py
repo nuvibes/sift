@@ -45,7 +45,7 @@ from sift.kernel.wiring import (
 from sift.slices import performance
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.performance import choosing, models_offer, selftest, selftest_time
-from sift.slices.performance.benchmark import BENCHMARK, FIRST_BENCHMARK, HELD
+from sift.slices.performance.benchmark import BENCHMARK, FIRST_BENCHMARK, HELD, storage_id
 from sift.slices.performance.jobs import ACCEL_INSTALL
 from sift.slices.performance.measure_encoder import CardCurve
 from sift.slices.performance.measure_models import ModelCurve
@@ -102,7 +102,7 @@ def _storage_view(curve: selftest.StorageCurve, folders: _On) -> StorageCurveVie
         if isinstance(achieved, float) and ceiling
         else None,
         read_megabytes=round(nbytes / 1_000_000, 1) if isinstance(nbytes, int) and nbytes else None,
-        storage=curve.storage,
+        storage=storage_id(curve.storage),
         label=curve.name,
         folders="" if on is None else on.label,
         folder_count=0 if on is None else len(on.roots),

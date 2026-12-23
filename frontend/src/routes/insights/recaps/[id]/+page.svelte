@@ -171,31 +171,15 @@
 		}
 	}
 
-	/* THE STAGE: a card laid out where nobody sees it, to be painted as a picture or filmed. Within
-	   the window, so its pictures load as they would on screen, and clipped to nothing. */
+	/* THE STAGE: a card laid out where nobody sees it, to be painted as a picture or filmed, and
+	   clipped to nothing. The painter asks for its pictures and waits for them (`paintCard`). */
 	let stage = $state<HTMLElement | null>(null);
 	let staged = $state<number | null>(null);
-
-	/* The longest a staged card waits for its pictures before it is painted without them. */
-	const STAGE_WAIT_MS = 4000;
 
 	async function laidOut(index: number): Promise<HTMLElement | null> {
 		staged = index;
 		await tick();
-		await document.fonts?.ready;
-		const card = stage?.querySelector<HTMLElement>('.recap-card') ?? null;
-		/* A picture is put in once it has loaded (an `Avatar` waits on its own ground until then), a
-		   beat after: painted before, it would be missing. A second at most. */
-		for (let frame = 0; frame < 60 && card?.querySelector('.waiting'); frame += 1)
-			await new Promise((next) => requestAnimationFrame(() => next(null)));
-		const pictures = [...(card?.querySelectorAll('img') ?? [])];
-		/* Nobody scrolls to the stage, so a picture waiting to be scrolled to would never load and
-		   its painting would wait for ever: here every picture loads now. */
-		for (const one of pictures) one.loading = 'eager';
-		const settled = Promise.all(pictures.map((one) => one.decode?.().catch(() => undefined)));
-		await Promise.race([settled, new Promise((late) => setTimeout(late, STAGE_WAIT_MS))]);
-		await tick();
-		return card;
+		return stage?.querySelector<HTMLElement>('.recap-card') ?? null;
 	}
 
 	/* The set: every card that may be saved, less the ones the reader unticked. */

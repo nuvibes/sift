@@ -31,7 +31,12 @@ from sift.kernel.access.history import (
 )
 from sift.kernel.access.history_actors import made_by
 from sift.kernel.access.history_boxes import BOX_OF_A_ROW, thing_linked
-from sift.kernel.access.history_events import NOTHING_HIDDEN, press_files_on, verdict_of
+from sift.kernel.access.history_events import (
+    NOTHING_HIDDEN,
+    press_files_on,
+    subjects_present,
+    verdict_of,
+)
 from sift.kernel.access.history_folds import (
     NO_RECEIPT,
     NOTHING_TAKEN,
@@ -47,6 +52,7 @@ from sift.kernel.access.history_folds import (
 from sift.kernel.access.history_hands import linked_by_hand
 from sift.kernel.access.history_ledger import granted_to
 from sift.kernel.access.history_receipts import files_counted, the_one_files
+from sift.kernel.access.history_thing_acts import DOWNLOADED_FROM, download_day_files
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.history_usernames import site_username_lines
 from sift.kernel.access.repository import Repository
@@ -617,11 +623,17 @@ async def press_files_page(
     object_id: str,
     offset: int,
 ) -> HistoryFilesPage | None:
-    """A page of a press's files for a page this viewer may open; None where the press is not
-    that page's or names no file the viewer may see."""
+    """A page of a press's files, or of a day of downloads by the act it closed with, for a page
+    this viewer may open; None where the act is not that page's or names no file they may see."""
     things, total = await press_files_on(
         database, viewer, event_id, object_kind=object_kind, object_id=object_id, offset=offset
     )
+    if not total and object_kind == DOWNLOADED_FROM:
+        files, total = await download_day_files(
+            database, viewer, object_id, event_id, offset=offset
+        )
+        present = await subjects_present(database, {"asset": [one.id for one in files]})
+        things = [(one, ("asset", one.id) not in present) for one in files]
     if not total:
         return None
     return HistoryFilesPage(

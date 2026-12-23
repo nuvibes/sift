@@ -413,3 +413,29 @@ def test_the_newest_minute_is_read_whole_on_the_turn_of_a_minute() -> None:
     throughput.done(70.0, 1.0, 0.0, 60.0)
     assert throughput.worked_over(120.0, 60.0) == (60.0, 60.0)
     assert throughput.worked_over(130.0, 60.0) == (60.0, 70.0)
+
+
+def test_a_figure_s_miss_is_how_far_the_last_hour_s_figures_put_the_end_from_it() -> None:
+    steady = Steady()
+    # Said an hour's work at every minute of half an hour: the end moved back as fast as the clock.
+    for minute in range(30):
+        found = steady.missed("identify", 60.0 * minute, 3600.0, 100)
+        assert (found == 1.0) is (minute < 10), "a figure under ten minutes old says nothing"
+    # By this one the end is where the first put it: the later ones missed by up to the half hour.
+    end = steady.missed("identify", 1800.0, 1800.0, 100)
+    assert 1.0 < end < (1800.0 + 1200.0 + 3600.0) / 3600.0
+    # Every figure twice what it comes to, and then every one half of it: as far off either way.
+    for name, was in (("over", 7200.0), ("under", 1800.0)):
+        steady.missed(name, 0.0, was, 100)
+        assert steady.missed(name, 1200.0, 2400.0, 90) == pytest.approx(2.0)
+
+
+def test_a_figure_an_hour_old_or_made_of_less_work_is_no_miss() -> None:
+    steady = Steady()
+    steady.missed("scan", 0.0, 1200.0, 100)
+    assert steady.missed("scan", 1200.0, 3600.0, 100) == pytest.approx(4.0)
+    assert steady.missed("scan", 1200.0, 3600.0, 101) == 1.0, "files arrived since"
+    assert steady.missed("scan", time_left.MISSED_OVER + 1201.0, 60.0, 90) == 1.0
+    steady.missed("generate", 0.0, 1200.0, 100)
+    steady.forget("generate")
+    assert steady.missed("generate", 1200.0, 3600.0, 100) == 1.0

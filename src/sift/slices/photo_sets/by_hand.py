@@ -41,6 +41,7 @@ from sift.slices.photo_sets import deleting
 from sift.slices.photo_sets.filling import Filling
 from sift.slices.photo_sets.kept_out import ZipFile, let_in_on, zip_of_set
 from sift.slices.photo_sets.service import PhotoSetService
+from sift.slices.photo_sets.service_deleting import delete_pacer
 
 log = get_logger(__name__)
 
@@ -401,8 +402,9 @@ class SetsByHand:
             pacer.held(await self._begin_page(viewer, page, zips))
         few = len(going) <= UNDO_SETS_IN_THE_PRESS
         if few and await self._service.pictures_in(going) <= UNDO_PHOTOS_IN_THE_PRESS:
+            pictures = delete_pacer()
             for one in going:
-                await self._delete_now(viewer, one, recorded=False)
+                await self._delete_now(viewer, one, recorded=False, pacer=pictures)
         else:
             await deleting.start(self._queue, by=viewer.id)
 
@@ -418,6 +420,7 @@ class SetsByHand:
         *,
         recorded: bool = True,
         kept_out: ZipFile | None = None,
+        pacer: PagePacer | None = None,
     ) -> None:
         """The delete inside the request. Once begun it is off the walls, so one that fails part
         way goes to the task rather than waiting there for the next start."""
@@ -427,6 +430,7 @@ class SetsByHand:
                 actor=Actor.user(viewer.id),
                 recorded=recorded,
                 kept_out=kept_out,
+                pacer=pacer,
             )
         except Exception as failed:
             if not await self._service.being_deleted(photo_set_id):

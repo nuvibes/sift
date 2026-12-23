@@ -12,7 +12,7 @@ import pytest
 from sift.kernel.db import Database
 from sift.kernel.jobs import ledger, ledger_estimates, ledger_run, time_left
 from sift.kernel.jobs.families import Family
-from sift.slices.media_jobs.tests import series
+from sift.slices.media_jobs.tests import made_up, series
 from sift.slices.media_jobs.tests.replay import Clock
 
 VIDEO = ("describe", "video")
@@ -93,11 +93,43 @@ async def test_a_pass_whose_videos_come_first_is_priced_by_what_each_kind_takes(
     said = await series.play(day, temp_db)
     right, wide = _words(said, day)
     # Priced at one pace for every kind, 30% of its minutes held the end and the median range
-    # was 3.3 times wide; with another pass's first two hours beside it left in the fit, 72%.
-    assert right >= 76, right
+    # was 3.3 times wide; with another pass's first two hours beside it left in the fit, 72%; and
+    # reaching as far as its hours' middle miss, not its figures' own, 76%.
+    assert right >= 81.9, right
     assert wide <= 3.0, wide
     widest = sorted(_widths(said))[int(len(said) * 0.9)]
-    assert widest <= 4.3, "its width is its kinds' prices' own miss, not the hours' pace"
+    assert widest <= 4.0, "its width is what its figures missed, not the hours' pace"
+
+
+@pytest.mark.integration
+async def test_a_pass_with_another_beside_it_is_timed_past_the_other_s_end(
+    temp_db: Database,
+) -> None:
+    """Made up: five hours of describing, two of them with an Identify on the same storage. Held
+    to its pace beside it for all that was left, 79% of its minutes held the end, 3 times wide."""
+    files = made_up.by_folder(480, 14_400, seed=11), made_up.by_folder(120, 3_600, seed=12)
+    passes = [
+        made_up.Pass("semantic", files[0]),
+        made_up.Pass("identify", files[1], begins=2_400.0),
+    ]
+    day, ends = made_up.day_of(passes, seed=11)
+    said = await series.play(day, temp_db)
+    for family, bar, widest in (("semantic", 95, 2.5), ("identify", 90, 2.7)):
+        end = ends[family]
+        windows = [
+            (end - one.at, time_left.window_of(one.quick, one.slow))
+            for one in said
+            if one.family == family
+            and one.at < end
+            and one.quick is not None
+            and one.slow is not None
+        ]
+        held = sum(
+            low - time_left.TOLERANCE <= truth <= high + time_left.TOLERANCE
+            for truth, (low, high) in windows
+        )
+        assert held >= len(windows) * bar / 100, (family, held, len(windows))
+        assert statistics.median(high / max(low, 60) for _, (low, high) in windows) <= widest
 
 
 async def _said_from_a_run_of(

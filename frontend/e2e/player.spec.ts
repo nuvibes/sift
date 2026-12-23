@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { stillFor } from './settled';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -988,6 +989,8 @@ test('the panel shows a play control under the pointer, and then puts it away', 
 	await page.getByRole('button', { name: 'Open mini player' }).click();
 	await expect(page.locator('.mini')).toBeVisible();
 
+	// It is put in its corner after it is drawn, and would leave the pointer behind.
+	await stillFor(page.locator('.mini'));
 	await page.locator('.mini .screen').hover({ position: { x: 60, y: 170 } });
 	const controls = page.locator('.mini .tapped');
 	await expect(controls, 'nothing appeared under the pointer').toBeVisible();

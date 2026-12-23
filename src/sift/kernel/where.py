@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file sits, said to one viewer: the path for an admin, and no path for anyone else."""
+"""Where a file sits, said to one viewer: the path for an admin, and no path for anyone else.
+Going outside, an admin is told it from the library folder's own name (`kernel.told_outside`)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
 from sift.kernel.content import ROOT_REL_PATH
+from sift.kernel.told_outside import A_FOLDER as A_FOLDER
+from sift.kernel.told_outside import answering_outside, folder_by_name
 
 if TYPE_CHECKING:
     # Types only: History reads this module while the access package is being imported.
@@ -19,8 +22,6 @@ if TYPE_CHECKING:
 
 #: A folder, or a run of folders, the viewer may not see.
 UNSEEN = "..."
-#: A folder somebody who is not an admin may not see, in a sentence.
-A_FOLDER = "a folder"
 #: The profile folder's name when hidden, replaced on the server so the name never leaves it;
 #: a whole segment, which is how the page finds it and draws it covered (`PathText.svelte`).
 REDACTED = "[redacted]"
@@ -146,8 +147,9 @@ def whereabouts_from(
             continue
         seen.setdefault(folder.root_id, set()).add(folder.rel_path)
         if folder.rel_path == ROOT_REL_PATH:
-            tops[folder.root_id] = folder.name
-    if viewer.is_admin:
+            # A library folder that is a whole drive goes by the drive's path.
+            tops[folder.root_id] = folder_by_name(folder.name)
+    if viewer.is_admin and not answering_outside():
         tops = {root_id: root_paths.get(root_id, name) for root_id, name in tops.items()}
     return Whereabouts(
         tops=tops,

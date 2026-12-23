@@ -44,6 +44,7 @@
 								shape="face"
 								mark={step.piece.kind === 'site'}
 								decorative
+								lazy
 							/>
 						</span>
 					{:else}

@@ -7,7 +7,7 @@
 		"greyedWithoutAHint": 0
 	},
 	"near-pictures": {
-		"askedAtOnce": 5
+		"askedAtOnce": 0
 	},
 	"capped-scroller": {
 		"cappedWithoutAHeight": 0
@@ -29,7 +29,7 @@
 		"empty-line": 0,
 		"input": 0,
 		"textarea": 0,
-		"heading": 2,
+		"heading": 0,
 		"card-wall": 0,
 		"excused": 9
 	},
@@ -125,7 +125,7 @@
 			"frontend/scripts/check_live_matrix.js": 28.7,
 			"frontend/scripts/check_live_subjects.js": 37.3,
 			"frontend/scripts/check_named_motions.js": 30.3,
-			"frontend/scripts/check_near_pictures.js": 35.7,
+			"frontend/scripts/check_near_pictures.js": 34.1,
 			"frontend/scripts/check_no_dead_css_under_a_spread.js": 25.6,
 			"frontend/scripts/check_no_hex_literals.js": 48.5,
 			"frontend/scripts/check_no_native_chrome.js": 37.9,
@@ -187,7 +187,7 @@
 			"frontend/scripts/check_live_matrix.js": 66,
 			"frontend/scripts/check_live_subjects.js": 44,
 			"frontend/scripts/check_named_motions.js": 43,
-			"frontend/scripts/check_near_pictures.js": 30,
+			"frontend/scripts/check_near_pictures.js": 28,
 			"frontend/scripts/check_no_dead_css_under_a_spread.js": 34,
 			"frontend/scripts/check_no_hex_literals.js": 33,
 			"frontend/scripts/check_no_native_chrome.js": 105,

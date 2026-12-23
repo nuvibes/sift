@@ -103,6 +103,15 @@ async function barCollection(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
+	/* Another spec's first folder starts a benchmark on the shared server, and its toast can cover
+	   a menu's row here. */
+	await page.route('**/api/performance/benchmark', (route) =>
+		route.request().method() === 'GET'
+			? route.fulfill({
+					json: { state: 'none', job_id: null, said: null, held: null, measured: false }
+				})
+			: route.fallback()
+	);
 });
 
 test('the bar: Add to, then Favorites, leaves nothing behind', async ({ page }) => {
@@ -197,6 +206,9 @@ async function pickTwoPeople(page: Page): Promise<string[]> {
 	const names = [`Aaa menu ${stamp} one`, `Aaa menu ${stamp} two`];
 	for (const name of names) await made(page, '/api/people', { name, vault: false });
 	await page.goto('/people');
+	// Narrowed to the two: other runs' People can fill the wall's first page.
+	await page.getByRole('searchbox', { name: 'Search people' }).fill(`Aaa menu ${stamp}`);
+	await expect(page.locator('.card')).toHaveCount(names.length);
 	for (const name of names) {
 		await page.locator('.card', { hasText: name }).click({ modifiers: ['ControlOrMeta'] });
 	}

@@ -9076,6 +9076,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{site_id}/history/{event_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Files Of A Line On A Site
+         * @description A page of the files one line of this Site's history counts, those this viewer may see.
+         */
+        get: operations["files_of_a_line_on_a_site_api_sites__site_id__history__event_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites/{site_id}/pin": {
         parameters: {
             query?: never;
@@ -20820,7 +20840,7 @@ export interface components {
             label: string;
             /**
              * Path
-             * @description For a library folder, where it is on this device; else empty.
+             * @description For a library folder, where it is on this device; else empty, as it is from outside.
              */
             path: string;
         };
@@ -42695,6 +42715,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoveredEvent"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_of_a_line_on_a_site_api_sites__site_id__history__event_id__files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryFilesPage"];
                 };
             };
             /** @description Validation Error */

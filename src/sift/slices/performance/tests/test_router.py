@@ -24,6 +24,7 @@ from sift.kernel.wiring import HARDWARE, part_of_app
 from sift.main import create_app
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.performance import measure_encoder, measure_together, selftest, selftest_time
+from sift.slices.performance.benchmark import storage_id
 from sift.slices.performance.budget import ENCODING, Budget
 from sift.slices.performance.rates import MachineRates
 from sift.slices.performance.runner import SELF_TEST_RUNNER
@@ -657,7 +658,12 @@ def test_a_storage_with_no_number_yet_is_named_with_why(client: TestClient) -> N
     body = _as_admin(client).get("/api/performance/self-test").json()
 
     [named] = body["measurement"]["storages"]
-    assert (named["storage"], named["folders"], named["levels"]) == ("E:\\", "Clips", [])
+    assert (named["storage"], named["folders"], named["levels"]) == (
+        storage_id("E:\\"),
+        "Clips",
+        [],
+    )
+    assert "E:" not in named["storage"], "the answer names a storage by an id, never by its path"
     assert named["failed"] == runner.unmeasured["E:\\"]
 
 

@@ -476,9 +476,9 @@
 			<!-- The reading's own sentence under a library that can't be read, where it has one: the
 		     mark alone says the same of a stranger's file and of a library an older Sift can bring
 		     up to date. -->
-			{#snippet where()}<span class="path">
-					<PathText path={one.data_dir} />
-				</span>{#if one.verdict === 'unreadable' && one.detail}<span class="why">
+			{#snippet where()}{#if one.data_dir}<span class="path">
+						<PathText path={one.data_dir} />
+					</span>{/if}{#if one.verdict === 'unreadable' && one.detail}<span class="why">
 						{one.detail}
 					</span>{/if}{#if one.opens_at_start}<span class="start">
 						{COPY.opensAtStart}
@@ -594,7 +594,14 @@
 		{#snippet createdIn()}{COPY.createdIn}<span class="inline-path">
 				<PathText path={folder} />
 			</span>.{/snippet}
-		<LabelledRow id="general.new_library" help={COPY.createdHelp} foot={createdIn} wide besideField>
+		<!-- Away from home the server says no folder, so the line about it is left out. -->
+		<LabelledRow
+			id="general.new_library"
+			help={COPY.createdHelp}
+			foot={folder ? createdIn : undefined}
+			wide
+			besideField
+		>
 			<!-- DRESSED BY: .name (LabelledRow styles the label snippet its caller writes) -->
 			{#snippet name()}<label class="name" for="switcher-new-name">{COPY.newLabel}</label>{/snippet}
 			<Hint onlyWhy heading={COPY.newLabel} sentence={whyNoSwitch} stretch shrinks>

@@ -200,7 +200,7 @@ test('the delete question carries the count, and the folder it is about is insid
 	const sheet = page.getByRole('alertdialog');
 	await expect(sheet).toContainText('Delete Holiday?');
 	await expect(sheet, 'the count the tally fetched is not in the question').toContainText('1,954');
-	await expect(sheet).toContainText('no way back');
+	await expect(sheet).toContainText("you can't get the files back");
 });
 
 test('a library folder is not offered Delete at all', async ({ page }) => {
@@ -295,7 +295,7 @@ test('Properties says all six things about a folder, off the one request', async
 	/* The fixture's `f1`; no creation time is drawn as words. */
 	await expect.poll(() => sheet.innerText()).toContain('/media/f1');
 	await expect(sheet).toContainText('1 File, 0 Folders');
-	await expect(sheet).toContainText('1,000 bytes');
+	await expect(sheet).toContainText('1.0 kB');
 	await expect(sheet).toContainText('Not known');
 });
 

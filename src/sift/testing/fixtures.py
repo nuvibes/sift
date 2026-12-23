@@ -229,7 +229,8 @@ def let_closed_databases_go() -> None:
 
 @pytest.fixture(autouse=True)
 def a_closed_database_is_let_go() -> Iterator[None]:
-    """Free each test's application: the copies kept of its database lead back to all of it."""
+    """Free each test's application: a copy whose read was stopped before it began still leads
+    back to all of it."""
     yield
     let_closed_databases_go()
 

@@ -1,0 +1,88 @@
+name: browser
+
+# The app in a real browser: every end-to-end test, against the real server. The suite calls this
+# on each of its runs, and it starts by itself every night on main, so a test that has begun to
+# fail is known the next morning and not on the day of a release. Dispatched by hand as well.
+#
+# The night is here and not in suite.yml, whose runs cancel each other and are twenty jobs.
+#
+# A test that fails here is run again, twice at most, as in the suite: one that passes on another
+# try is named in the job's summary, and in the suite's combined list when the suite called.
+
+on:
+  workflow_call:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+
+# Each job states the permissions it needs, and the workflow grants none by default.
+permissions: {}
+
+# Bash on every runner, Windows included, so one script reads the same everywhere.
+defaults:
+  run:
+    shell: bash
+
+# `github.workflow` is the caller's name in a called run, so a night and the suite's own browser
+# run are in different groups and neither cancels the other.
+concurrency:
+  group: browser-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The app in a real browser, served by the real server: the one check of the assembly, where a
+  # policy refusing the app's own script is a blank page behind a perfectly good 200.
+  e2e:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      # Two browsers at the same time: the runner's four cores are shared with the server under test, and
+      # more than it can serve together ends in timeouts that read as failures.
+      E2E_WORKERS: "2"
+      E2E_RETRIES: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # The server under test reads real files: it needs the ffmpeg that ships, as the suite does.
+      - uses: ./.github/actions/prepare-suite
+
+      - name: A browser to run in
+        working-directory: frontend
+        run: npx playwright install chromium
+
+      - name: End to end
+        working-directory: frontend
+        run: npm run test:e2e
+
+      # A navigation refused for want of socket buffers is the machine's failure, not the app's:
+      # this says which of the things it could have run out of it had.
+      - name: What the machine had left
+        if: failure()
+        shell: pwsh
+        run: |
+          netsh int ipv4 show dynamicport tcp
+          Get-NetTCPConnection | Group-Object State | Select-Object Name, Count | Format-Table
+          Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory, TotalVisibleMemorySize | Format-List
+
+      - name: Which tests failed, and which passed only when run again
+        if: ${{ !cancelled() }}
+        run: |
+          uv run python .github/scripts/outcomes.py browser frontend/test-results/report.json \
+            "$RUNNER_TEMP/outcomes"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e
+
+      # What each failed try left: the page as it stood when the assertion gave up, and for a test
+      # run again, the recording of its second try.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-test-results
+          path: frontend/test-results/
+          retention-days: 7

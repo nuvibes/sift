@@ -64,7 +64,7 @@
 				<ol class="pictures">
 					{#each month.pictures as row, at (row.piece.id ?? at)}
 						<li class="picture">
-							<Avatar src={row.cover} name={row.piece.text} decorative />
+							<Avatar src={row.cover} name={row.piece.text} decorative lazy />
 							<span class="name"><HistorySentence pieces={[row.piece]} /></span>
 						</li>
 					{/each}

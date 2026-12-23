@@ -17,10 +17,8 @@
 //
 // ## Why a ratchet
 //
-// The lists left over each hold a known few pictures, all on one screen; it may fall and may never
-// rise. The year's cards in Insights (`BeforeAfter`, `Mosaic`, `SessionPath`) are each one card
-// drawn whole, with at most a month's few pictures, five tiles or one path; the remote's screen
-// (`RemoteScreen`, twice) draws one picture per cell of its layout, which fits the screen it is on.
+// The number may fall and may never rise, and it stands at none: a list of a few pictures asks as a
+// long one does. A card painted as a picture asks for all of its own at once (`nearNow`).
 
 import { readFile } from 'node:fs/promises';
 

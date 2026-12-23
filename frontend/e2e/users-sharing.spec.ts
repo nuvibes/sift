@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { agreed } from './settled';
 
 /* A guest from creation to being shown something: the screens wired to each other.
  * Serial, one guest: each account costs a deliberately slow, capped password hash. */
@@ -241,6 +242,35 @@ test('a mark on an entity wall opens the sharing panel it says it will', async (
 
 	await expect(panel, 'the mark says click to see the sharing menu and does nothing').toBeVisible();
 	await expect(panel.locator('.consequence')).toContainText(name);
+});
+
+// FAULT: ShareDialog clears its choices whenever the page behind it reads its record again.
+test.fixme('a sharing choice not yet applied outlives a change made elsewhere', async ({
+	page
+}) => {
+	await theGuest(page);
+	const person = await aPerson(page);
+	await page.goto(`/people/${person}`);
+	await openSharing(page);
+	const panel = page.locator('.share-sheet');
+	await panel
+		.locator('li')
+		.filter({ hasText: GUEST })
+		.getByRole('button', { name: 'Share', exact: true })
+		.click();
+	const apply = panel.getByRole('button', { name: /^Apply/ });
+	await expect(apply).toHaveText('Apply (1)');
+
+	// Another person made anywhere has this page read its own again, under the open panel.
+	const again = page.waitForResponse(
+		(answer) =>
+			new URL(answer.url()).pathname === `/api/people/${person}` &&
+			answer.request().method() === 'GET'
+	);
+	await aPerson(page, `e2e-elsewhere-${Date.now()}`);
+	await (await again).finished();
+	await agreed(page, () => apply.innerText());
+	await expect(apply).toHaveText('Apply (1)');
 });
 
 test('and both shortcuts mean the same two sizes of thing to a guest', async ({

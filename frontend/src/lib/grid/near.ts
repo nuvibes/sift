@@ -56,6 +56,20 @@ export function waitingCount(): number {
 }
 
 /**
+ * Counts everything waiting inside `box` as near at once, for a box painted from rather than
+ * scrolled to: what is laid out for a picture may never come near a screen.
+ */
+export function nearNow(box: Element): void {
+	for (const [root, held] of [...byRoot]) {
+		for (const [element, tell] of [...held.told]) {
+			if (!box.contains(element)) continue;
+			forget(root, element);
+			tell();
+		}
+	}
+}
+
+/**
  * Calls `onnear` once the element is near the screen. Where nothing can observe (a test without
  * an observer, an old browser) it is near immediately, so a picture is never withheld for good.
  */

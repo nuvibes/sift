@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, PlainSerializer
 
+from sift.kernel.told_outside import path_told, text_told
+
 if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time)
     from sift.kernel.access.catalog import EntityMaker
     from sift.kernel.access.history import Event
@@ -67,6 +69,15 @@ ReaderRecord = Annotated[
     dict[str, Any] | None,
     PlainSerializer(_record_for_reader, return_type=dict[str, Any] | None, when_used="json"),
 ]
+
+# WHERE THINGS SIT ON THE COMPUTER RUNNING SIFT leaves the home network in no answer
+# (`kernel.told_outside`), by the field's type as above.
+
+#: A path on the disk: left out of an answer going outside.
+DiskPath = Annotated[str, PlainSerializer(path_told, return_type=str, when_used="json")]
+
+#: Words that may quote a path: going outside, each path by its last name alone.
+MayQuoteAPath = Annotated[str, PlainSerializer(text_told, return_type=str, when_used="json")]
 
 
 class Refused(ValueError):
@@ -139,7 +150,7 @@ class HistoryLink(Wire):
 class HistoryPiece(Wire):
     """One run of a history line: plain words, or words standing for a thing."""
 
-    text: str
+    text: MayQuoteAPath
     kind: str | None = None
     id: str | None = None
     href: str | None = None
@@ -173,7 +184,7 @@ class HistoryEvent(Wire):
     #: An unknown kind is drawn as "something happened".
     kind: str
     pieces: list[HistoryPiece] = []
-    what: str
+    what: MayQuoteAPath
     #: The tooltip for the row's mark: what kind of act the line is.
     means: str = ""
     undo: UndoPoint | None = None
@@ -188,11 +199,11 @@ class HistoryEvent(Wire):
     #: When a line standing for a run began, with `at` its last.
     since: int | None = None
     away: HistoryAway | None = None
-    more: str = ""
+    more: MayQuoteAPath = ""
     #: `more` as pieces, so a thing named under a line links as one in the line does.
     more_pieces: list[HistoryPiece] = []
-    #: A press on many files recorded as one act: its id, which pages its files
-    #: (`/history/presses/{id}/files`), and how many of them this viewer may see. Null otherwise.
+    #: A line counting many files, a press on them or a day of downloads: the act that pages them
+    #: (`/{page}/history/{id}/files`), and how many this viewer may see. Null otherwise.
     press: str | None = None
     files: int | None = None
 

@@ -26,6 +26,10 @@ test('every top-level title lands at the same x and y', async ({ page }) => {
 		})
 	);
 
+	/* Browse suggests the models over its title on a library with no folders, which the shared
+	   server's is or is not as other specs run. */
+	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
+
 	/* Measured from the top of `main`: the chips row appears only when there are chips, and
 	 * `/favorites` always draws one. */
 	const spots: { path: string; x: number; y: number }[] = [];
@@ -120,6 +124,11 @@ test('a full-bleed screen visited once does not poison an unrelated one afterwar
 	expect(framed, 'a framed screen lost its own inset').toBeGreaterThan(20);
 
 	// A person's page is full-bleed; its `.page` rule must not follow us back out.
+	// Narrowed first: other specs' People can fill the wall's first page.
+	await page.getByRole('searchbox', { name: 'Search people' }).fill(personName);
+	// The search is written to the address after the typing, and would take a press back here.
+	await expect(page).toHaveURL(/[?&]q=/);
+	await expect(page.locator('.card')).toHaveCount(1);
 	await page.getByRole('link', { name: personName, exact: true }).click();
 	await expect(page).toHaveURL(/\/people\//);
 
@@ -279,6 +288,8 @@ test('the chip in a tile corner centres its LETTERS, not its line box', async ({
 		(size) => localStorage.setItem('sift.grid.rowHeight', String(size)),
 		SIZE_STEPS[SIZE_STEPS.length - 1]
 	);
+	// The suggestion of models arrives after the wall and moves it down mid-photograph.
+	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 	await page.goto('/browse');
 	await expect(page.locator('.duration')).toHaveCount(2);
 	// The tiles rise into place and the face may still be loading: both end before a photograph.

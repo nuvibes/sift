@@ -15,6 +15,7 @@ from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.vocabulary import VIA_PHOTO_SET_FLOOR
 from sift.slices.photo_sets.deleting import register as register_deleting
 from sift.slices.photo_sets.service import PhotoSetService
+from sift.slices.photo_sets.service_deleting import delete_pacer
 
 log = get_logger(__name__)
 
@@ -24,9 +25,13 @@ DISSOLVE_UNDER_FLOOR = "photo_sets_floor"
 async def dissolve_under_floor(context: JobContext, *, service: PhotoSetService) -> None:
     """Dissolve every set Sift made below `MIN_PICTURES`, through `service.delete` only."""
     wanted = await service.under_floor(MIN_PICTURES)
+    pacer = delete_pacer()
     for done, photo_set_id in enumerate(wanted, start=1):
         await service.delete(
-            photo_set_id, actor=Actor.sift(VIA_PHOTO_SET_FLOOR), under_floor=MIN_PICTURES
+            photo_set_id,
+            actor=Actor.sift(VIA_PHOTO_SET_FLOOR),
+            under_floor=MIN_PICTURES,
+            pacer=pacer,
         )
         if done % 25 == 0:
             await context.set_progress(done / len(wanted))

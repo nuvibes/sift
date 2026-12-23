@@ -134,3 +134,14 @@ Turned on, Sift also creates people from the fingerprints you added before. Sift
 - **Path**: [Settings > Faces > Create people as faces are recognized](/settings/faces#faces.people_from_files)
 - **Default**: On
 - **Who sets it**: an admin, for everyone on this Sift
+
+<a id="faces.subscribe"></a>
+
+### Check subscribed facial fingerprints files
+
+Asks each address you subscribed to for a newer facial fingerprints file, and sends it nothing about your library.
+
+- **Path**: [Settings > Faces > Check subscribed facial fingerprints files](/settings/faces#faces.subscribe)
+- **Default**: On a schedule
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Who sets it**: an admin, for everyone on this Sift

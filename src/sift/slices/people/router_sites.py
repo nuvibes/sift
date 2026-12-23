@@ -28,7 +28,7 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
-from sift.kernel.access.history_entity import history_of_site
+from sift.kernel.access.history_entity import history_of_site, press_files_page
 from sift.kernel.covers import CoveredEvent, history_covered
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
@@ -36,7 +36,7 @@ from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam
 from sift.kernel.serving import face_version
 from sift.kernel.text import clean_token_text
-from sift.kernel.wire import FacetCounts, FacetValue
+from sift.kernel.wire import FacetCounts, FacetValue, HistoryFilesPage
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
 from sift.slices.people.models import (
@@ -281,6 +281,25 @@ async def history_of_a_site(
         database, viewer, site_id, limit=limit, final_queues=final, bench=workbench
     )
     return await history_covered(access, viewer, events)
+
+
+@router.get("/sites/{site_id}/history/{event_id}/files")
+async def files_of_a_line_on_a_site(
+    site_id: str,
+    event_id: str,
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> HistoryFilesPage:
+    """A page of the files one line of this Site's history counts, those this viewer may see."""
+    await _visible_site_or_404(access, viewer, site_id)
+    page = await press_files_page(
+        database, viewer, event_id, object_kind="site", object_id=site_id, offset=offset
+    )
+    if page is None:
+        raise _missing()
+    return page
 
 
 @router.post("/sites", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)])

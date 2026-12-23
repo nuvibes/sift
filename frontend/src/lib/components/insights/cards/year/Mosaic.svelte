@@ -24,7 +24,7 @@
 <ol class="mosaic" class:few={shown.length < 4}>
 	{#each shown as row, index (row.piece.id ?? index)}
 		<li class="tile" class:lead={index === 0} class:alone={alone(index)}>
-			<Avatar src={row.cover} name={row.piece.text} decorative />
+			<Avatar src={row.cover} name={row.piece.text} decorative lazy />
 			<span class="place">{index + 1}</span>
 			<p class="name">
 				<span class="said"><HistorySentence pieces={[row.piece]} /></span>

@@ -21,6 +21,7 @@ it('is asked of the ledger by the press, from where the last page ended', async 
 it.each([
 	['collection', '/collections/x1/history/e1/files'],
 	['photo_set', '/photo-sets/x1/history/e1/files'],
+	['site', '/sites/x1/history/e1/files'],
 	['song', '/songs/x1/history/e1/files']
 ] as const)('is asked of the %s it was done on', async (on, address) => {
 	expect(await pressFilesOn(on, 'x1', 'e1', 0)).toBe(PAGE);

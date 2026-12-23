@@ -41,9 +41,11 @@ from sift.kernel.db import Database, in_clause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.run_files import files_among
 from sift.kernel.ledger import ACTOR_SIFT
+from sift.kernel.machine_acts import UNNAMED
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.serving import face_version
 from sift.kernel.settings_registry import get_registered, get_removed, label_of
+from sift.kernel.told_outside import machine_told
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.wire import link_of, pieces_of
 from sift.kernel.wiring import part_of
@@ -571,6 +573,9 @@ def _thing(
             name=_setting_label(one.id, one.name),
             href=setting_href(one.id),
         )
+    if one.kind == "computer":
+        name = machine_told(one.name)
+        return LedgerThingView(kind=one.kind, id=machine_told(one.id) or UNNAMED, name=name)
     name = one.name or named.get((one.kind, one.id))
     href = usernames.get(one.id) if one.kind == "username" else _href(one.kind, address)
     return LedgerThingView(

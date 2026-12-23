@@ -314,6 +314,17 @@ Turn a ZIP file with 10 or more photos inside into a Photo Set named after it.
 - **Default**: On
 - **Who sets it**: an admin, for everyone on this Sift
 
+<a id="performance.repair_playback"></a>
+
+### Delete copies nobody plays
+
+Free disk space by deleting the playback copies of videos that nobody has played for 7 days.
+
+- **Path**: [Settings > Tasks and Activity > Delete copies nobody plays](/settings/tasks#performance.repair_playback)
+- **Default**: During quiet hours
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Who sets it**: an admin, for everyone on this Sift
+
 <a id="tasks.quiet_from"></a>
 
 ### Quiet hours start
@@ -370,4 +381,15 @@ When off, Sift ignores filenames, and Sites and usernames already added stay. It
 
 - **Path**: [Settings > Tasks and Activity > Add usernames from filenames](/settings/tasks#suggestions.file_from_filenames)
 - **Default**: On
+- **Who sets it**: an admin, for everyone on this Sift
+
+<a id="tasks.quiet-hours"></a>
+
+### Delete old messages
+
+Deletes read messages after 30 days, and any message after 180 days.
+
+- **Path**: [Settings > Tasks and Activity > Delete old messages](/settings/tasks#tasks.quiet-hours)
+- **Default**: During quiet hours
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift

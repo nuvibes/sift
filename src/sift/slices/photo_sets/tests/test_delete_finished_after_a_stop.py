@@ -41,8 +41,8 @@ def _cut_short(client: TestClient, monkeypatch: pytest.MonkeyPatch, set_id: str,
     app = client.app
     assert isinstance(app, FastAPI)
 
-    async def stopped(self: service.PhotoSetService, photo_set_id: str) -> None:
-        del self, photo_set_id
+    async def stopped(self: service.PhotoSetService, photo_set_id: str, pacer: object) -> None:
+        del self, photo_set_id, pacer
         raise _Stopped
 
     async def delete() -> None:

@@ -27,6 +27,7 @@ from sift.kernel.settings_registry import (
     registered_settings,
     retired_settings,
 )
+from sift.kernel.told_outside import folder_by_name
 from sift.kernel.tunnels.store import tunnels_said
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
@@ -436,7 +437,7 @@ class SettingsService:
             raw = overrides.get(setting.key)
             value = self._decode(setting, raw) if raw is not None else setting.default
             entry = setting.metadata()
-            entry["value"] = value
+            entry["value"] = folder_by_name(value) if setting.names_a_folder else value
             sections[setting.section].append(entry)
 
         for entries in sections.values():

@@ -59,6 +59,12 @@ function ruleHiddenBy(): string {
 }
 
 describe('the heading', () => {
+	it('is the page heading where nothing else names the page', () => {
+		const block = draw(document.body, { level: 1 }, 'Nothing answered');
+		expect(block.querySelector('h1')?.textContent).toBe('Nothing answered');
+		expect(block.querySelector('h2, h3')).toBeNull();
+	});
+
 	it('is a level-2 heading carrying the anchor a search result lands on', () => {
 		const block = draw(document.body, { id: 'backup.now' }, 'Back up now');
 

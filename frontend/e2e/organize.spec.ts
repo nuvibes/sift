@@ -59,13 +59,13 @@ const BOARD = {
 			}
 		}),
 		pile({
-			name: 'shoots',
-			title: 'Shoots',
-			purpose: 'Photos that look like one shoot, for you to create a Photo Set from.',
+			name: 'duplicates',
+			title: 'Duplicates',
+			purpose: 'Files that look like the same picture, for you to choose which to keep.',
 			icon: 'photo_library',
 			count: 5,
-			verb: 'shoots to review',
-			verb_one: 'shoot to review'
+			verb: 'groups to review',
+			verb_one: 'group to review'
 		}),
 		pile({
 			name: 'filenames',

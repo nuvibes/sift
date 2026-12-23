@@ -10,7 +10,6 @@ from collections import deque
 from collections.abc import Collection, Iterable, Mapping
 from functools import partial
 from itertools import pairwise
-from statistics import median
 from typing import NamedTuple
 
 from sift.kernel.jobs import registered_product_carriers, time_left
@@ -326,6 +325,20 @@ def _carried_prices(
     return found
 
 
+def _with_no_read(
+    ledger: Ledger,
+    rows: Mapping[Family, FamilyOfWork],
+    work: Mapping[str, KindOfWork],
+    kinds: Mapping[str, Mapping[str, float]],
+    prices: Mapping[Key, float],
+    own: Mapping[Family, Mapping[Key, float]],
+) -> dict[Family, float]:
+    """Each pass's worker seconds left at what its items cost with no read beside them, and at
+    `prices` where that is not known."""
+    after = {**prices, **_carried_prices(ledger.prices(alone=True), rows, work, kinds)}
+    return {family: time_left.priced_part(mine, after)[0] for family, mine in own.items()}
+
+
 def _share(
     waiting: list[str],
     work: Mapping[str, KindOfWork],
@@ -386,8 +399,9 @@ class Priced(NamedTuple):
     work: float | None = None
     freed: float | None = None
     read: float | None = None
-    #: How far either side of `seconds` the range reaches.
-    swing: float = time_left.RATIO
+    #: How far either side of `seconds` the range reaches; None: as far as the row's figures of
+    #: the last hour missed (`_missed`).
+    swing: float | None = time_left.RATIO
     #: The files left, a task each however many of the row's products a file lacks.
     files: int | None = None
 
@@ -535,16 +549,50 @@ def _swing(
     job_type: str,
     left: Mapping[Key, float],
     prices: Mapping[Key, float],
-) -> float:
-    """How far either side of its figure a type's finish may land, at least `time_left.RATIO`.
-    With several kinds `left`, how far the middle one of its last hours was from the time its
-    kinds' prices give its files; with one, the most its pace moved from one hour to the next."""
-    hours = ledger.hours_explained(family, job_type, prices, SWING_HOURS)
+) -> float | None:
+    """How far either side of its figure a type's finish may land, at least `time_left.RATIO`:
+    with one kind `left`, the most its pace moved from one of its last hours to the next. Several
+    kinds move the pace by their mix alone, and None leaves it to what the figures missed."""
     if sum(1 for one, _kind in left if one == job_type) > 1:
-        missed = median([max(one, 1 / one) for one in hours] or [1.0])
-    else:
-        missed = max([max(a, b) / min(a, b) for a, b in pairwise(hours)], default=1.0)
+        return None
+    hours = ledger.hours_explained(family, job_type, prices, SWING_HOURS)
+    moved = max([max(a, b) / min(a, b) for a, b in pairwise(hours)], default=1.0)
+    return min(SWING_MOST, max(time_left.RATIO, moved))
+
+
+def _missed(family: Family, priced: Priced, now: float, left: float) -> float:
+    """How far either side of its figure the row's range reaches: its own swing, or as far as its
+    figures of the last hour missed, between `time_left.RATIO` and `SWING_MOST`."""
+    if priced.swing is not None or priced.seconds is None:
+        return priced.swing or time_left.RATIO
+    missed = _STEADY.missed(family, now, priced.seconds, left)
     return min(SWING_MOST, max(time_left.RATIO, missed))
+
+
+def _after_the_others(
+    rows: Mapping[Family, FamilyOfWork],
+    figs: Mapping[Family, Priced],
+    settled: Collection[Family],
+    ledger: Ledger,
+    prices: Mapping[Key, float],
+) -> dict[Family, Priced]:
+    """`figs`, each pass timed at the pace it has now only until the last of the passes running
+    beside it ends, and then at the pace it goes at by itself, where it has been measured. For a
+    pool with workers to spare: what they share is the storage. Not while one of them has a cost
+    that has not `settled`."""
+    going = {one for one, row in rows.items() if row.running > 0}
+    found = dict(figs)
+    for one in going - {Family.SCAN}:
+        mine = figs[one]
+        others = [figs[other].seconds if other in settled else None for other in going - {one}]
+        ends = [seconds for seconds in others if seconds is not None]
+        if mine.seconds is None or not ends or len(ends) < len(others):
+            continue
+        beside = max(ends)
+        quicker = ledger.quicker_alone(one, prices) if mine.seconds > beside else None
+        if quicker is not None:
+            found[one] = mine._replace(seconds=beside + (mine.seconds - beside) / quicker)
+    return found
 
 
 def _spare(rows: Mapping[Family, FamilyOfWork], workers: int) -> bool:
@@ -597,7 +645,7 @@ def _shown(
             }
         )
         return
-    seconds, swing = priced.seconds, priced.swing
+    seconds, swing = priced.seconds, _missed(family, priced, now, row.waiting)
     if bounds is not None:
         # The pass's own swing either side, as a pass alone has always said.
         quick, slow = _STEADY.contain(family, now, bounds[0] / swing, bounds[1] * swing)
@@ -722,8 +770,7 @@ async def priced_together(
         read_seconds = sum(read.values()) / settling
     # A kind nothing has priced yet is left out: the rest is the least the pass takes.
     priced = {family: _fitted(ledger, family, mine, prices) for family, mine in own.items()}
-    after = {**prices, **_carried_prices(ledger.prices(alone=True), rows, work, kinds)}
-    by_itself = {family: time_left.priced_part(mine, after)[0] for family, mine in own.items()}
+    by_itself = _with_no_read(ledger, rows, work, kinds, prices, own)
     spare = pool_bound and _spare(rows, workers)
     tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
@@ -736,6 +783,7 @@ async def priced_together(
         said = price(family, types_left=types_left, tasks=tasks.get(family), carried=carried)
         figs[family] = said._replace(files=files_left(row, work))
     settled = _settled(rows, figs, now := time.monotonic())
+    figs = _after_the_others(rows, figs, settled, ledger, prices) if spare else figs
     bounds = _bounds(rows, figs, stopped, ledger, settled, work, workers) if pool_bound else {}
     for family, row in rows.items():
         said = figs[family]

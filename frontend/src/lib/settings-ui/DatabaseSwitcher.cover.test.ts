@@ -417,3 +417,28 @@ describe('importing a database file', () => {
 		expect(await reasonFor(button(COPY.importOpen))).toBe(`${COPY.importOpen}${GREYED.noName}`);
 	});
 });
+
+describe('away from home, where the server says no folder', () => {
+	it('names each library and draws no line about where it is', async () => {
+		answering({
+			'/libraries': {
+				...SERVER,
+				folder: '',
+				libraries: SERVER.libraries.map((one) => ({ ...one, data_dir: '' }))
+			}
+		});
+		await draw();
+
+		expect(said()).toContain('Work');
+		expect(host.querySelector('.path')).toBeNull();
+		expect(said()).not.toContain(COPY.createdIn.trim());
+	});
+
+	it('says both at home', async () => {
+		answering();
+		await draw();
+
+		expect(host.querySelector('.path')).not.toBeNull();
+		expect(said()).toContain(COPY.createdIn.trim());
+	});
+});
