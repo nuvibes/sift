@@ -33,7 +33,7 @@ from typing import IO, Any, Protocol
 
 import numpy as np
 
-from sift.kernel import foreground
+from sift.kernel import foreground, long_lived
 from sift.kernel.log import get_logger, level_name, note_step_wait, redacts_personal
 from sift.kernel.ml import shared
 from sift.kernel.ml.child import (
@@ -375,6 +375,7 @@ class _Worker:
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+        long_lived.let_go(process)
         with contextlib.suppress(OSError):
             stdout.close()
         self.priority.close()
@@ -388,15 +389,19 @@ def start_worker(warm: Step | None = None) -> _Worker:
     a feature's modules are hundreds of small reads, and at the lowest disk priority on a busy
     machine they take tens of seconds rather than one or two."""
     argv = [*launch_prefix(Priority.BACKGROUND), *worker_command(STEPS_FLAG)]
-    try:
-        process = subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
+
+    def start(paused: int) -> subprocess.Popen[bytes]:
+        return subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
             argv,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=worker_environment(),
-            creationflags=creation_flags(Priority.BACKGROUND),
+            creationflags=creation_flags(Priority.BACKGROUND) | paused,
         )
+
+    try:
+        process = long_lived.started_contained(start)
     except OSError as error:
         raise DeviceUnavailable(f"A preparation process couldn't be started ({error}).") from error
     threading.Thread(

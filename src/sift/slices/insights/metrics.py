@@ -10,8 +10,8 @@ Every statement is one literal, never assembled from pieces (the codebase's rule
 shared openings are written out again where needed and `test_metrics.py` holds every copy identical.
 Each takes `:user`, `:start` and `:end` (the day as seconds on this device's clock), `:views` (the
 `plays` ids the player's own rule counted as views, decided once in Python, among the sittings that
-began this day or ran into it) and `:hidden` (the file ids hidden for this User), and answers
-`key, whole, hidden` rows.
+began this day or ran into it) and `:hidden` (the file ids hidden for this User), those in
+`FROM_WALLS` `:walls` too, and answers `key, whole, hidden` rows.
 
 Time falls on the day it was spent: an amount is cut at midnight, a count belongs to the day the
 sitting began, a moment to the day the evening began. A sitting stops accruing at `SITTING_CAP_MS`
@@ -23,6 +23,7 @@ People, Sites, Tags, Collections, Photo Sets, songs), and what they showed is `t
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
@@ -187,11 +188,11 @@ SELECT EXISTS (SELECT 1 FROM plays p
 
 # --- the openings every family's statements share -----------------------------------------
 #
-# Seven openings recur, each copy held identical by `test_metrics.py`: t a visit's time in Sift
+# Six openings recur, each copy held identical by `test_metrics.py`: t a visit's time in Sift
 # (its pages in front and the files open over them); v the day's views as the
-# stretch each accrued inside the day (capped, cut at both midnights, `began` for counts); c every
-# cell's play reaching into the day; i each wall's played stretches (the union of its cells); w each
-# wall's time, hidden state, first day and Saved Layout; s the sittings for amounts; k the pickups.
+# stretch each accrued inside the day (capped, cut at both midnights, `began` for counts); i each
+# wall's played stretches, from `:walls`; w each wall's time, hidden state, first day and Saved
+# Layout; s the sittings for amounts; k the pickups.
 
 
 #: One statement per metric. Each answers `key, whole, hidden` rows for one User's one day.
@@ -248,6 +249,23 @@ STATEMENTS: Final[Mapping[str, Counter]] = {
     "session_ms:device": use.DEVICE_MS,
     "front_ms:screen": use.SCREEN_MS,
 }
+
+#: The metrics that count Theater from the day's walls: their statements take `:walls` as well.
+FROM_WALLS: Final = frozenset(
+    metric for metric, one in STATEMENTS.items() if isinstance(one, str) and ":walls" in one
+)
+
+#: The metrics about nothing Hidden can hold: a stored row's hidden part is 0 whatever is hidden.
+NEVER_HIDDEN: Final = frozenset(
+    metric
+    for metric, one in STATEMENTS.items()
+    if isinstance(one, str) and one.count("AS hidden") == one.count(" 0 AS hidden")
+)
+
+
+async def walls_of(fetch: Fetch, params: Mapping[str, Any]) -> str:
+    """The day's Theater walls as `:walls`, for every metric in `FROM_WALLS` to share."""
+    return json.dumps([list(row) for row in await fetch(viewing.DAY_WALLS, params)])
 
 
 async def rows_of(metric: str, fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:

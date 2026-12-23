@@ -25,10 +25,13 @@ from sift.slices.insights.metrics import (
     DAY_OPINION_FILES,
     DAY_PLAYS,
     DAY_RAN_ON_FILES,
+    FROM_WALLS,
     METRICS,
     METRICS_VERSION,
     MINUTES,
+    NEVER_HIDDEN,
     rows_of,
+    walls_of,
 )
 
 #: Days the helper has not reached yet still counted live; older would read all history per visit.
@@ -188,6 +191,8 @@ async def count_day(
         files.add(str(row["asset_id"]))
     hidden = await hidden_files(fetch, user_id, day, files)
     params = {**base, "views": json.dumps(views), "hidden": json.dumps(hidden)}
+    if not FROM_WALLS.isdisjoint(asked):
+        params["walls"] = await walls_of(fetch, params)
     counted: list[DayRow] = []
     iso = day.isoformat()
     for metric in asked:
@@ -261,9 +266,13 @@ _READ_SPLITS: WeakKeyDictionary[Database, MarkedMemo[dict[tuple[str, str], int]]
 async def fresh_hidden(
     fetch: Fetch, user_id: str, day: date, metrics: Iterable[str]
 ) -> dict[tuple[str, str], int]:
-    """Which part of each of these metrics' rows of one day is hidden now, counted afresh."""
+    """Which part of each of these metrics' rows of one day is hidden now, counted afresh; a
+    metric in `NEVER_HIDDEN` is not counted."""
+    moved = set(metrics) - NEVER_HIDDEN
+    if not moved:
+        return {}
     return {
-        (row.metric, row.key): row.hidden for row in await count_day(fetch, user_id, day, metrics)
+        (row.metric, row.key): row.hidden for row in await count_day(fetch, user_id, day, moved)
     }
 
 

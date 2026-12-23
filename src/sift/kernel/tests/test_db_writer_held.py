@@ -24,17 +24,17 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def warnings(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
+def lines(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
     said: list[tuple[str, dict[str, Any]]] = []
     from sift.kernel import db_writer
 
     for spoken in (db_module.log, db_writer.log):
-        monkeypatch.setattr(spoken, "warning", lambda event, **fields: said.append((event, fields)))
+        monkeypatch.setattr(spoken, "debug", lambda event, **fields: said.append((event, fields)))
     return said
 
 
 async def test_a_block_holding_the_writer_is_said_while_held_and_when_it_lets_go(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, warnings: list[tuple[str, dict[str, Any]]]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
 ) -> None:
     monkeypatch.setattr(db_module, "WRITER_HELD_SECONDS", 0.05)
     monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 100)
@@ -48,12 +48,12 @@ async def test_a_block_holding_the_writer_is_said_while_held_and_when_it_lets_go
     finally:
         await database.close()
 
-    held = [fields for event, fields in warnings if event == "db.writer_held"]
+    held = [fields for event, fields in lines if event == "db.writer_held"]
     assert len(held) >= 2, "said every so many seconds while the block runs, not once"
     # The block's own two statements, then whatever the before-commit hooks ran.
     assert all(f["statement"] is not None for f in held)
     assert held[-1]["statements"] >= 2
-    ended = [fields for event, fields in warnings if event == "db.write_held"]
+    ended = [fields for event, fields in lines if event == "db.write_held"]
     assert len(ended) == 1 and ended[0]["statements"] >= 2 and ended[0]["blocks"] == 1
     assert ended[0]["held_ms"] >= 150
 
@@ -66,7 +66,7 @@ _SLOW = (
 
 
 async def test_a_held_block_names_its_longest_statement_not_its_last(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, warnings: list[tuple[str, dict[str, Any]]]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
 ) -> None:
     """A block's last statement is often a quick one after the slow one; the line names the slow
     one, with its own time and the block's count."""
@@ -81,7 +81,7 @@ async def test_a_held_block_names_its_longest_statement_not_its_last(
         monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
         async with database.write() as connection:
             await connection.execute("CREATE TABLE quick (n INTEGER)")
-        warnings.clear()
+        lines.clear()
         async with database.write() as connection:
             await connection.execute_fetchall(_SLOW)
             for n in range(3):
@@ -90,18 +90,18 @@ async def test_a_held_block_names_its_longest_statement_not_its_last(
     finally:
         await database.close()
 
-    ended = [fields for event, fields in warnings if event == "db.write_held"]
+    ended = [fields for event, fields in lines if event == "db.write_held"]
     assert len(ended) == 1
     assert ended[0]["statement"].startswith("with:")
     assert ended[0]["statements"] >= 4
     assert 0 < ended[0]["statement_ms"] <= ended[0]["held_ms"]
     # While the slow statement ran, the line named it at its time so far.
-    held = [fields for event, fields in warnings if event == "db.writer_held"]
+    held = [fields for event, fields in lines if event == "db.writer_held"]
     assert held and all(one["statement"].startswith("with:") for one in held)
 
 
 async def test_the_next_block_forgets_the_last_one_s_longest(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, warnings: list[tuple[str, dict[str, Any]]]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
 ) -> None:
     monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
     monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
@@ -115,13 +115,13 @@ async def test_the_next_block_forgets_the_last_one_s_longest(
     finally:
         await database.close()
 
-    ended = [fields for event, fields in warnings if event == "db.write_held"]
+    ended = [fields for event, fields in lines if event == "db.write_held"]
     assert ended[0]["statement"].startswith("with:")
     assert not ended[-1]["statement"].startswith("with:")
 
 
 async def test_the_held_lines_stop_when_the_block_lets_go(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, warnings: list[tuple[str, dict[str, Any]]]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
 ) -> None:
     """Every line after the first is a timer of its own: the block's end cancels the next one."""
     monkeypatch.setattr(db_module, "WRITER_HELD_SECONDS", 0.02)
@@ -134,18 +134,18 @@ async def test_the_held_lines_stop_when_the_block_lets_go(
             said_twice = asyncio.Event()
             loop.call_later(0.1, said_twice.set)
             await said_twice.wait()
-        said = sum(1 for event, _fields in warnings if event == "db.writer_held")
+        said = sum(1 for event, _fields in lines if event == "db.writer_held")
         later = asyncio.Event()
         loop.call_later(0.2, later.set)
         await later.wait()
     finally:
         await database.close()
     assert said >= 2
-    assert sum(1 for event, _fields in warnings if event == "db.writer_held") == said
+    assert sum(1 for event, _fields in lines if event == "db.writer_held") == said
 
 
 async def test_a_short_write_is_not_said_and_the_next_block_counts_afresh(
-    tmp_path: Path, warnings: list[tuple[str, dict[str, Any]]], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, lines: list[tuple[str, dict[str, Any]]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A loaded runner takes seconds over a CREATE TABLE; the claim is about a short write.
     monkeypatch.setattr(db_writer, "WRITE_HELD_BUDGET_MS", 60_000)
@@ -162,7 +162,7 @@ async def test_a_short_write_is_not_said_and_the_next_block_counts_afresh(
     finally:
         await database.close()
 
-    assert not [event for event, _ in warnings if event.startswith("db.write")]
+    assert not [event for event, _ in lines if event.startswith("db.write")]
 
 
 async def test_the_writer_keeps_its_temporary_tables_in_memory_and_a_reader_on_disk(
@@ -183,7 +183,7 @@ async def test_the_writer_keeps_its_temporary_tables_in_memory_and_a_reader_on_d
 
 
 async def test_under_load_the_held_line_comes_once_a_while_and_counts_the_rest(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, warnings: list[tuple[str, dict[str, Any]]]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
 ) -> None:
     monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
     monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 60.0)
@@ -201,7 +201,7 @@ async def test_under_load_the_held_line_comes_once_a_while_and_counts_the_rest(
     finally:
         await database.close()
 
-    said = [fields for event, fields in warnings if event == "db.write_held"]
+    said = [fields for event, fields in lines if event == "db.write_held"]
     assert [one["blocks"] for one in said] == [1], "the first is said; the next three are counted"
 
 

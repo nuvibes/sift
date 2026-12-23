@@ -106,15 +106,25 @@ def text_of(raw: bytes) -> str:
     return raw.decode("utf-8", "backslashreplace")
 
 
+def _parts(raw: bytes) -> list[bytes]:
+    """The line whole, or a native library's wide words with no line end of their own and the
+    plain record written behind them, apart."""
+    end = raw.rfind(b"\x00") + 1
+    if end and raw.startswith(b'{"', end) and raw.rstrip().endswith(b"}"):
+        return [raw[:end], raw[end:]]
+    return [raw]
+
+
 def relay(pipe: IO[bytes] | None, pid: int | None) -> None:
     """Every line of the child's errors relayed until it closes, which is when the child ends."""
     if pipe is None:
         return
     with contextlib.suppress(OSError, ValueError):
         for raw in iter(pipe.readline, b""):
-            line = text_of(raw).strip()
-            if line:
-                relay_line(line, pid)
+            for part in _parts(raw):
+                line = text_of(part).strip()
+                if line:
+                    relay_line(line, pid)
 
 
 #: The module the child runs. Named here and nowhere else, so the parent and the worker cannot

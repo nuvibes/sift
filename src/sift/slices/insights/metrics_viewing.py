@@ -8,23 +8,11 @@ metric"); `test_metrics.py` holds every copy of an opening identical. Registered
 
 from __future__ import annotations
 
-VIEWED_MS = """
-WITH v AS (
-  SELECT *, MAX(0, b - a) AS ms
-    FROM (SELECT p.id, p.asset_id, COALESCE(p.kind, 'video') AS kind,
-                 COALESCE(p.screen, '') = 'theater' AS in_theater, p.theater_session,
-                 p.started_at, p.started_at >= :start AS began,
-                 MAX(p.started_at * 1000, :start * 1000) AS a,
-                 MIN(p.started_at * 1000
-                     + MIN(p.duration_ms, CASE WHEN COALESCE(p.kind, 'video') = 'video'
-                                               THEN MAX(900000, 3 * COALESCE(p.length_ms, 0))
-                                               ELSE 900000 END),
-                     :end * 1000) AS b,
-                 p.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
-            FROM plays p
-           WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
-),
-c AS (
+#: Every Theater wall's played stretches this day, one row each (`session, a, b, hid, began, wall`):
+#: the union of its cells' plays. Read once a day and bound as `:walls`, a list of these rows, by
+#: every statement here that counts Theater.
+DAY_WALLS = """
+WITH c AS MATERIALIZED (
   SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
          MAX(q.started_at * 1000, :start * 1000) AS a,
          MIN(q.started_at * 1000
@@ -48,14 +36,40 @@ i AS (
                                                    AND 1 PRECEDING), 1) AS fresh
                     FROM c WHERE b > a))
    GROUP BY session, stretch
+)
+SELECT i.session, i.a, i.b, g.hid, g.first >= :start AS began,
+       COALESCE(t.arrangement_id, '') AS wall
+  FROM i
+  JOIN (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
+          FROM c GROUP BY session) g ON g.session = i.session
+  LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = i.session
+"""
+
+
+VIEWED_MS = """
+WITH v AS (
+  SELECT *, MAX(0, b - a) AS ms
+    FROM (SELECT p.id, p.asset_id, COALESCE(p.kind, 'video') AS kind,
+                 COALESCE(p.screen, '') = 'theater' AS in_theater, p.theater_session,
+                 p.started_at, p.started_at >= :start AS began,
+                 MAX(p.started_at * 1000, :start * 1000) AS a,
+                 MIN(p.started_at * 1000
+                     + MIN(p.duration_ms, CASE WHEN COALESCE(p.kind, 'video') = 'video'
+                                               THEN MAX(900000, 3 * COALESCE(p.length_ms, 0))
+                                               ELSE 900000 END),
+                     :end * 1000) AS b,
+                 p.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
+            FROM plays p
+           WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
+),
+i AS (
+  SELECT value ->> 0 AS session, value ->> 1 AS a, value ->> 2 AS b, value ->> 3 AS hid,
+         value ->> 4 AS began, value ->> 5 AS wall
+    FROM json_each(:walls)
 ),
 w AS (
-  SELECT g.session, x.ms, g.hid, g.first >= :start AS began,
-         COALESCE(t.arrangement_id, '') AS wall
-    FROM (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
-            FROM c GROUP BY session) g
-    JOIN (SELECT session, SUM(b - a) AS ms FROM i GROUP BY session) x ON x.session = g.session
-    LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = g.session
+  SELECT session, SUM(b - a) AS ms, MIN(hid) AS hid, MIN(began) AS began, MIN(wall) AS wall
+    FROM i GROUP BY session
 ),
 s AS (
   SELECT kind, ms, hid, began, asset_id FROM v WHERE NOT in_theater
@@ -82,38 +96,14 @@ WITH v AS (
             FROM plays p
            WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
 ),
-c AS (
-  SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
-         MAX(q.started_at * 1000, :start * 1000) AS a,
-         MIN(q.started_at * 1000
-             + MIN(q.duration_ms, CASE WHEN COALESCE(q.kind, 'video') = 'video'
-                                       THEN MAX(900000, 3 * COALESCE(q.length_ms, 0))
-                                       ELSE 900000 END),
-             :end * 1000) AS b,
-         q.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
-    FROM plays q
-   WHERE q.user_id = :user AND COALESCE(q.screen, '') = 'theater'
-     AND q.started_at >= :start - 86400 AND q.started_at < :end
-),
 i AS (
-  SELECT session, MIN(a) AS a, MAX(b) AS b
-    FROM (SELECT session, a, b,
-                 SUM(fresh) OVER (PARTITION BY session ORDER BY a, b
-                                  ROWS UNBOUNDED PRECEDING) AS stretch
-            FROM (SELECT session, a, b,
-                         COALESCE(a > MAX(b) OVER (PARTITION BY session ORDER BY a, b
-                                                   ROWS BETWEEN UNBOUNDED PRECEDING
-                                                   AND 1 PRECEDING), 1) AS fresh
-                    FROM c WHERE b > a))
-   GROUP BY session, stretch
+  SELECT value ->> 0 AS session, value ->> 1 AS a, value ->> 2 AS b, value ->> 3 AS hid,
+         value ->> 4 AS began, value ->> 5 AS wall
+    FROM json_each(:walls)
 ),
 w AS (
-  SELECT g.session, x.ms, g.hid, g.first >= :start AS began,
-         COALESCE(t.arrangement_id, '') AS wall
-    FROM (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
-            FROM c GROUP BY session) g
-    JOIN (SELECT session, SUM(b - a) AS ms FROM i GROUP BY session) x ON x.session = g.session
-    LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = g.session
+  SELECT session, SUM(b - a) AS ms, MIN(hid) AS hid, MIN(began) AS began, MIN(wall) AS wall
+    FROM i GROUP BY session
 ),
 s AS (
   SELECT kind, ms, hid, began, asset_id FROM v WHERE NOT in_theater
@@ -140,38 +130,14 @@ WITH v AS (
             FROM plays p
            WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
 ),
-c AS (
-  SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
-         MAX(q.started_at * 1000, :start * 1000) AS a,
-         MIN(q.started_at * 1000
-             + MIN(q.duration_ms, CASE WHEN COALESCE(q.kind, 'video') = 'video'
-                                       THEN MAX(900000, 3 * COALESCE(q.length_ms, 0))
-                                       ELSE 900000 END),
-             :end * 1000) AS b,
-         q.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
-    FROM plays q
-   WHERE q.user_id = :user AND COALESCE(q.screen, '') = 'theater'
-     AND q.started_at >= :start - 86400 AND q.started_at < :end
-),
 i AS (
-  SELECT session, MIN(a) AS a, MAX(b) AS b
-    FROM (SELECT session, a, b,
-                 SUM(fresh) OVER (PARTITION BY session ORDER BY a, b
-                                  ROWS UNBOUNDED PRECEDING) AS stretch
-            FROM (SELECT session, a, b,
-                         COALESCE(a > MAX(b) OVER (PARTITION BY session ORDER BY a, b
-                                                   ROWS BETWEEN UNBOUNDED PRECEDING
-                                                   AND 1 PRECEDING), 1) AS fresh
-                    FROM c WHERE b > a))
-   GROUP BY session, stretch
+  SELECT value ->> 0 AS session, value ->> 1 AS a, value ->> 2 AS b, value ->> 3 AS hid,
+         value ->> 4 AS began, value ->> 5 AS wall
+    FROM json_each(:walls)
 ),
 w AS (
-  SELECT g.session, x.ms, g.hid, g.first >= :start AS began,
-         COALESCE(t.arrangement_id, '') AS wall
-    FROM (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
-            FROM c GROUP BY session) g
-    JOIN (SELECT session, SUM(b - a) AS ms FROM i GROUP BY session) x ON x.session = g.session
-    LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = g.session
+  SELECT session, SUM(b - a) AS ms, MIN(hid) AS hid, MIN(began) AS began, MIN(wall) AS wall
+    FROM i GROUP BY session
 ),
 s AS (
   SELECT kind, ms, hid, began, asset_id FROM v WHERE NOT in_theater
@@ -198,38 +164,14 @@ WITH v AS (
             FROM plays p
            WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
 ),
-c AS (
-  SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
-         MAX(q.started_at * 1000, :start * 1000) AS a,
-         MIN(q.started_at * 1000
-             + MIN(q.duration_ms, CASE WHEN COALESCE(q.kind, 'video') = 'video'
-                                       THEN MAX(900000, 3 * COALESCE(q.length_ms, 0))
-                                       ELSE 900000 END),
-             :end * 1000) AS b,
-         q.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
-    FROM plays q
-   WHERE q.user_id = :user AND COALESCE(q.screen, '') = 'theater'
-     AND q.started_at >= :start - 86400 AND q.started_at < :end
-),
 i AS (
-  SELECT session, MIN(a) AS a, MAX(b) AS b
-    FROM (SELECT session, a, b,
-                 SUM(fresh) OVER (PARTITION BY session ORDER BY a, b
-                                  ROWS UNBOUNDED PRECEDING) AS stretch
-            FROM (SELECT session, a, b,
-                         COALESCE(a > MAX(b) OVER (PARTITION BY session ORDER BY a, b
-                                                   ROWS BETWEEN UNBOUNDED PRECEDING
-                                                   AND 1 PRECEDING), 1) AS fresh
-                    FROM c WHERE b > a))
-   GROUP BY session, stretch
+  SELECT value ->> 0 AS session, value ->> 1 AS a, value ->> 2 AS b, value ->> 3 AS hid,
+         value ->> 4 AS began, value ->> 5 AS wall
+    FROM json_each(:walls)
 ),
 w AS (
-  SELECT g.session, x.ms, g.hid, g.first >= :start AS began,
-         COALESCE(t.arrangement_id, '') AS wall
-    FROM (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
-            FROM c GROUP BY session) g
-    JOIN (SELECT session, SUM(b - a) AS ms FROM i GROUP BY session) x ON x.session = g.session
-    LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = g.session
+  SELECT session, SUM(b - a) AS ms, MIN(hid) AS hid, MIN(began) AS began, MIN(wall) AS wall
+    FROM i GROUP BY session
 ),
 s AS (
   SELECT kind, ms, hid, began, asset_id FROM v WHERE NOT in_theater
@@ -244,8 +186,8 @@ SELECT kind AS key, COUNT(*) AS whole, SUM(hid) AS hidden FROM s WHERE began GRO
 # stretch is already cut to the day, and laid from the top of the clock hour it began in, so an
 # evening in Theater from 22:00 to 01:00 is an hour in each of 22 and 23 here and an hour at 00 on
 # the next day, and 24 bars never hold more than the day's hours. A wall's time is laid by the
-# stretches its cells played, not by its opening. Twenty-five slots, for the day the clocks go
-# back; the slot is named by its own local hour, as the clock on the wall did.
+# stretches its cells played, not by its opening. A slot is named by its own local hour, as the
+# clock on the wall did.
 VIEWED_MS_HOUR = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -262,59 +204,31 @@ WITH v AS (
             FROM plays p
            WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
 ),
-c AS (
-  SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
-         MAX(q.started_at * 1000, :start * 1000) AS a,
-         MIN(q.started_at * 1000
-             + MIN(q.duration_ms, CASE WHEN COALESCE(q.kind, 'video') = 'video'
-                                       THEN MAX(900000, 3 * COALESCE(q.length_ms, 0))
-                                       ELSE 900000 END),
-             :end * 1000) AS b,
-         q.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
-    FROM plays q
-   WHERE q.user_id = :user AND COALESCE(q.screen, '') = 'theater'
-     AND q.started_at >= :start - 86400 AND q.started_at < :end
-),
 i AS (
-  SELECT session, MIN(a) AS a, MAX(b) AS b
-    FROM (SELECT session, a, b,
-                 SUM(fresh) OVER (PARTITION BY session ORDER BY a, b
-                                  ROWS UNBOUNDED PRECEDING) AS stretch
-            FROM (SELECT session, a, b,
-                         COALESCE(a > MAX(b) OVER (PARTITION BY session ORDER BY a, b
-                                                   ROWS BETWEEN UNBOUNDED PRECEDING
-                                                   AND 1 PRECEDING), 1) AS fresh
-                    FROM c WHERE b > a))
-   GROUP BY session, stretch
-),
-w AS (
-  SELECT g.session, x.ms, g.hid, g.first >= :start AS began,
-         COALESCE(t.arrangement_id, '') AS wall
-    FROM (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
-            FROM c GROUP BY session) g
-    JOIN (SELECT session, SUM(b - a) AS ms FROM i GROUP BY session) x ON x.session = g.session
-    LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = g.session
+  SELECT value ->> 0 AS session, value ->> 1 AS a, value ->> 2 AS b, value ->> 3 AS hid,
+         value ->> 4 AS began, value ->> 5 AS wall
+    FROM json_each(:walls)
 ),
 x AS (
   SELECT hid, a, b FROM v WHERE NOT in_theater AND b > a
   UNION ALL
-  SELECT w.hid, i.a, i.b FROM i JOIN w ON w.session = i.session
+  SELECT hid, a, b FROM i
 ),
-h(n) AS (VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11), (12), (13),
-                (14), (15), (16), (17), (18), (19), (20), (21), (22), (23), (24)),
 y AS (
-  SELECT z.hid, z.top + 3600 * h.n AS slot,
-         MIN(z.b, (z.top + 3600 * (h.n + 1)) * 1000) - MAX(z.a, (z.top + 3600 * h.n) * 1000) AS ms
-    FROM (SELECT hid, a, b,
-                 a / 1000
-                 - CAST(strftime('%M', a / 1000, 'unixepoch', 'localtime') AS INTEGER) * 60
-                 - CAST(strftime('%S', a / 1000, 'unixepoch', 'localtime') AS INTEGER) AS top
-            FROM x) z
-    JOIN h ON (z.top + 3600 * h.n) * 1000 < z.b
+  SELECT hid, a, b,
+         a / 1000
+         - CAST(strftime('%M', a / 1000, 'unixepoch', 'localtime') AS INTEGER) * 60
+         - CAST(strftime('%S', a / 1000, 'unixepoch', 'localtime') AS INTEGER) AS slot
+    FROM x
+  UNION ALL
+  SELECT hid, a, b, slot + 3600 FROM y WHERE (slot + 3600) * 1000 < b
+),
+z AS (
+  SELECT hid, slot, MIN(b, (slot + 3600) * 1000) - MAX(a, slot * 1000) AS ms FROM y
 )
 SELECT strftime('%H', slot, 'unixepoch', 'localtime') AS key,
        SUM(ms) AS whole, SUM(ms * hid) AS hidden
-  FROM y GROUP BY key
+  FROM z GROUP BY key
 """
 
 
@@ -336,38 +250,14 @@ WITH v AS (
             FROM plays p
            WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
 ),
-c AS (
-  SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
-         MAX(q.started_at * 1000, :start * 1000) AS a,
-         MIN(q.started_at * 1000
-             + MIN(q.duration_ms, CASE WHEN COALESCE(q.kind, 'video') = 'video'
-                                       THEN MAX(900000, 3 * COALESCE(q.length_ms, 0))
-                                       ELSE 900000 END),
-             :end * 1000) AS b,
-         q.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
-    FROM plays q
-   WHERE q.user_id = :user AND COALESCE(q.screen, '') = 'theater'
-     AND q.started_at >= :start - 86400 AND q.started_at < :end
-),
 i AS (
-  SELECT session, MIN(a) AS a, MAX(b) AS b
-    FROM (SELECT session, a, b,
-                 SUM(fresh) OVER (PARTITION BY session ORDER BY a, b
-                                  ROWS UNBOUNDED PRECEDING) AS stretch
-            FROM (SELECT session, a, b,
-                         COALESCE(a > MAX(b) OVER (PARTITION BY session ORDER BY a, b
-                                                   ROWS BETWEEN UNBOUNDED PRECEDING
-                                                   AND 1 PRECEDING), 1) AS fresh
-                    FROM c WHERE b > a))
-   GROUP BY session, stretch
+  SELECT value ->> 0 AS session, value ->> 1 AS a, value ->> 2 AS b, value ->> 3 AS hid,
+         value ->> 4 AS began, value ->> 5 AS wall
+    FROM json_each(:walls)
 ),
 w AS (
-  SELECT g.session, x.ms, g.hid, g.first >= :start AS began,
-         COALESCE(t.arrangement_id, '') AS wall
-    FROM (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
-            FROM c GROUP BY session) g
-    JOIN (SELECT session, SUM(b - a) AS ms FROM i GROUP BY session) x ON x.session = g.session
-    LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = g.session
+  SELECT session, SUM(b - a) AS ms, MIN(hid) AS hid, MIN(began) AS began, MIN(wall) AS wall
+    FROM i GROUP BY session
 ),
 s AS (
   SELECT kind, ms, hid, began, asset_id FROM v WHERE NOT in_theater
@@ -397,38 +287,14 @@ WITH v AS (
             FROM plays p
            WHERE p.id IN (SELECT value FROM json_each(:views)) AND p.user_id = :user)
 ),
-c AS (
-  SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
-         MAX(q.started_at * 1000, :start * 1000) AS a,
-         MIN(q.started_at * 1000
-             + MIN(q.duration_ms, CASE WHEN COALESCE(q.kind, 'video') = 'video'
-                                       THEN MAX(900000, 3 * COALESCE(q.length_ms, 0))
-                                       ELSE 900000 END),
-             :end * 1000) AS b,
-         q.asset_id IN (SELECT value FROM json_each(:hidden)) AS hid
-    FROM plays q
-   WHERE q.user_id = :user AND COALESCE(q.screen, '') = 'theater'
-     AND q.started_at >= :start - 86400 AND q.started_at < :end
-),
 i AS (
-  SELECT session, MIN(a) AS a, MAX(b) AS b
-    FROM (SELECT session, a, b,
-                 SUM(fresh) OVER (PARTITION BY session ORDER BY a, b
-                                  ROWS UNBOUNDED PRECEDING) AS stretch
-            FROM (SELECT session, a, b,
-                         COALESCE(a > MAX(b) OVER (PARTITION BY session ORDER BY a, b
-                                                   ROWS BETWEEN UNBOUNDED PRECEDING
-                                                   AND 1 PRECEDING), 1) AS fresh
-                    FROM c WHERE b > a))
-   GROUP BY session, stretch
+  SELECT value ->> 0 AS session, value ->> 1 AS a, value ->> 2 AS b, value ->> 3 AS hid,
+         value ->> 4 AS began, value ->> 5 AS wall
+    FROM json_each(:walls)
 ),
 w AS (
-  SELECT g.session, x.ms, g.hid, g.first >= :start AS began,
-         COALESCE(t.arrangement_id, '') AS wall
-    FROM (SELECT session, MIN(started_at) AS first, MIN(CASE WHEN b > a THEN hid END) AS hid
-            FROM c GROUP BY session) g
-    JOIN (SELECT session, SUM(b - a) AS ms FROM i GROUP BY session) x ON x.session = g.session
-    LEFT JOIN theater_sessions t ON t.user_id = :user AND t.session = g.session
+  SELECT session, SUM(b - a) AS ms, MIN(hid) AS hid, MIN(began) AS began, MIN(wall) AS wall
+    FROM i GROUP BY session
 )
 SELECT wall AS key, SUM(ms) AS whole, SUM(ms * hid) AS hidden FROM w GROUP BY wall
 """

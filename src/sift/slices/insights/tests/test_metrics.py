@@ -18,6 +18,7 @@ import pytest
 
 from sift.slices.insights import metrics
 from sift.slices.insights.metrics import ADMIN_ONLY, METRICS, MINUTES, PER_FILE, STATEMENTS, rows_of
+from sift.slices.insights.metrics_viewing import DAY_WALLS
 from sift.slices.insights.tests.conftest import END, START, World
 
 pytestmark = pytest.mark.integration
@@ -56,7 +57,7 @@ def _opening(sql: str, name: str) -> str | None:
     return found.group(1) if found else None
 
 
-@pytest.mark.parametrize("name", ["v", "c", "i", "w", "s", "k", "t"])
+@pytest.mark.parametrize("name", ["v", "i", "w", "s", "k", "t"])
 def test_every_copy_of_a_shared_opening_says_the_same(name: str) -> None:
     copies = {
         metric: body
@@ -101,6 +102,7 @@ async def test_every_statement_runs_against_the_real_tables(world: World) -> Non
         "end": END,
         "views": json.dumps([]),
         "hidden": json.dumps([]),
+        "walls": json.dumps([]),
     }
     for metric in STATEMENTS:
         rows = await rows_of(metric, world.db.fetch_all, params)
@@ -123,7 +125,7 @@ def test_no_statement_names_a_permission_carrying_table() -> None:
 def test_the_limits_in_the_statements_are_the_modules_own() -> None:
     """A statement is a literal, so the cap, the loops and the thresholds are written out in it;
     every place they appear carries the module's figure."""
-    sql = "".join(text for text in STATEMENTS.values() if isinstance(text, str))
+    sql = DAY_WALLS + "".join(text for text in STATEMENTS.values() if isinstance(text, str))
     cap = f"MAX({metrics.SITTING_CAP_MS}, {metrics.VIDEO_LOOPS} * COALESCE("
     assert sql.count(cap) == sql.count("COALESCE(p.length_ms, 0)") + sql.count(
         "COALESCE(q.length_ms, 0)"

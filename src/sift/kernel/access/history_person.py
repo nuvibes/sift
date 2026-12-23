@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
@@ -203,24 +204,29 @@ SELECT b.name AS box, l.box_id AS box_id, l.fetched_at AS at,
  WHERE l.person_id = ?
 """
 
-#: The newest `:kept` bulk judgements that named this person, never an event (`LEDGER_QUEUE`), and
-#: only where every file is one this viewer may be shown, since the stored title's count cannot be
-#: scoped. An older one could not be drawn, so no line is folded into it.
+#: Every bulk judgement that named this person, newest first, never an event (`LEDGER_QUEUE`).
+_JUDGED = """
+SELECT d.id AS id
+  FROM workbench_decision_subjects s
+  JOIN workbench_decisions d ON d.id = s.decision_id
+ WHERE s.kind = 'person' AND s.subject_id = :subject AND d.queue <> :ledger
+ ORDER BY d.decided_at DESC, d.id DESC
+"""
+
+#: Those of `:among`, newest first, whose every file is one this viewer may be shown, since the
+#: stored title's count cannot be scoped.
 _DECIDED = splice(
     """
-SELECT * FROM (
 SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
        d.actor_kind AS actor_kind, d.actor_id AS actor_id,
        d.decided_at AS decided_at, d.reversed_at AS reversed_at, d.verb AS verb,
        d.object_kind AS object_kind, d.object_id AS object_id, d.payload AS payload,
        d.detail AS detail
-  FROM workbench_decision_subjects s
-  JOIN workbench_decisions d ON d.id = s.decision_id
- WHERE s.kind = 'person' AND s.subject_id = :subject AND d.queue <> :ledger
+  FROM json_each(:among) listed CROSS JOIN workbench_decisions d ON d.id = listed.value
+ WHERE 1 = 1
 {{NAMES_A_FILE}}
 {{NOTHING_HIDDEN}}
  ORDER BY d.decided_at DESC, d.id DESC LIMIT :kept
-) ORDER BY decided_at ASC, id ASC
 """,
     NAMES_A_FILE=NAMES_A_FILE,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
@@ -283,9 +289,6 @@ async def history_of_person(
     access: Repository | None = None,
 ) -> list[Event]:
     """Everything that happened to one person, oldest first, the newest `limit` kept."""
-    # Imported here: `kernel.workbench` imports `kernel.access`, so a top-level import is a cycle.
-    from sift.kernel.vocabulary import LEDGER_QUEUE
-
     kept = max(1, min(limit, MAX_LIMIT))
     present = {str(row["name"]) for row in await database.fetch_all(_TABLES)}
     here = {name for name in _FEATURE_TABLES if name in present}
@@ -295,12 +298,7 @@ async def history_of_person(
         return []
 
     decided = (
-        list(
-            await database.fetch_all(
-                _DECIDED,
-                {**verdict_of(viewer), "subject": person_id, "ledger": LEDGER_QUEUE, "kept": kept},
-            )
-        )
+        await _newest_decided(database, viewer, person_id, kept=kept)
         if {"workbench_decisions", "workbench_decision_subjects"} <= here
         else []
     )
@@ -332,6 +330,26 @@ async def history_of_person(
     events = one_line_per_face_answer(events, reword=partial(_faces_left, own))
 
     return await unshown_said(database, access, viewer, ordered(events)[-kept:], own=own)
+
+
+async def _newest_decided(
+    database: Database, viewer: Viewer, person_id: str, *, kept: int
+) -> list[Row]:
+    """The newest `kept` judgements of the person this viewer may be told, oldest first. An older
+    one could not be drawn, so no line is folded into it, and none is asked who may see it."""
+    from sift.kernel.vocabulary import LEDGER_QUEUE
+
+    named = await database.fetch_all(_JUDGED, {"subject": person_id, "ledger": LEDGER_QUEUE})
+    ids = [str(row["id"]) for row in named]
+    found: list[Row] = []
+    start, stretch = 0, kept
+    while start < len(ids) and len(found) < kept:
+        among = json.dumps(ids[start : start + stretch])
+        asked = {**verdict_of(viewer), "among": among, "kept": kept - len(found)}
+        found.extend(await database.fetch_all(_DECIDED, asked))
+        # Twice as many each time, so a viewer told of few is asked in few reads.
+        start, stretch = start + stretch, stretch * 2
+    return found[::-1]
 
 
 async def _person_added(

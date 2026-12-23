@@ -415,9 +415,7 @@ def verify_ingress(
     try:
         head, tail, size = read_ends(path)
     except FileNotFoundError:
-        # Deleted between the listing and the read: nothing about the file, and nothing to move.
-        log.info("ingress.file_gone", handle=handle, origin=str(origin))
-        raise IngressRejected(Reason.UNREADABLE) from None
+        raise _gone(handle, origin) from None
     except OSError:
         raise _reject(Reason.UNREADABLE, path, origin, settings, handle, None, tallied) from None
 
@@ -441,6 +439,26 @@ def verify_ingress(
         )
     log.debug("ingress.accepted", handle=handle, file_type=media.name, file_size=size)
     return IngressResult(path=path, media=media, size=size, origin=origin)
+
+
+#: What a decoder answers of a file deleted since the gate read it, as of one it cannot read.
+_SAID_OF_A_GONE_FILE = frozenset({Reason.NOT_DECODABLE, Reason.ANIMATED_WEBP_UNREADABLE})
+
+
+def _is_gone(path: Path) -> bool:
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
+def _gone(handle: str, origin: Origin) -> IngressRejected:
+    """The refusal of a file deleted before it was read: no security event, and nothing to move."""
+    log.info("ingress.file_gone", handle=handle, origin=str(origin))
+    return IngressRejected(Reason.UNREADABLE)
 
 
 def _reject(
@@ -619,9 +637,13 @@ async def _reject_decoded(
     detail: str | None,
 ) -> IngressRejected:
     """Build the refusal on a thread: refusing a file Sift wrote moves it."""
-    return await asyncio.to_thread(
-        _reject, reason, result.path, result.origin, settings, handle, detail
-    )
+
+    def refuse() -> IngressRejected:
+        if reason in _SAID_OF_A_GONE_FILE and _is_gone(result.path):
+            return _gone(handle, result.origin)
+        return _reject(reason, result.path, result.origin, settings, handle, detail)
+
+    return await asyncio.to_thread(refuse)
 
 
 # --- Keeping the gate the only way in -----------------------------------------------------

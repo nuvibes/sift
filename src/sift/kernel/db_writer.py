@@ -43,9 +43,9 @@ def _log_bytes(database_path: Path) -> int:
         return 0
 
 
-#: A write block over this is said when it ends: it is the budget of a press's own writes, which
-#: queue behind it. A block that is still held after `WRITER_HELD_SECONDS` is said every so many
-#: seconds while it runs, with the statement it is on.
+#: A write block over this is said at Detailed when it ends: the budget of a press's own writes,
+#: which queue behind it. One still held after `WRITER_HELD_SECONDS` is said every so many seconds
+#: while it runs, with the statement it is on.
 WRITE_HELD_BUDGET_MS = 250
 WRITER_HELD_SECONDS = 5.0
 #: Under load many writes run over budget; one line this often carries the count of the rest.
@@ -152,7 +152,7 @@ def _writer_still_held(
     always holds the next: a line cancelled at its first would go on for ever, every few seconds.
     It names the block's longest statement so far, the one running counted at its time so far."""
     statement, statement_ms = connection.costliest()
-    log.warning(
+    log.debug(
         "db.writer_held",
         seconds=round(time.monotonic() - began, 1),
         statements=connection.statements,

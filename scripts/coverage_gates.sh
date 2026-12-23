@@ -189,7 +189,7 @@ _cov() {  # _cov <test-path>... <--cov=...>...
 
 # Ingress decides whether untrusted bytes are allowed in at all. An untested line here is not a
 # coverage statistic, it is a way into the system that nobody has looked at.
-_cov_ingress() { _cov src/sift/kernel/tests/test_ingress.py src/sift/kernel/tests/test_warnings_worth_looking_at.py --cov=sift.kernel.ingress; }
+_cov_ingress() { _cov src/sift/kernel/tests/test_ingress.py src/sift/kernel/tests/test_diagnostic_levels.py src/sift/kernel/tests/test_warnings_worth_looking_at.py --cov=sift.kernel.ingress; }
 # Held at 100% for a different reason: an untested branch in the claim, the fence or the reclaim is
 # not a missing feature, it is work run twice or work lost, and both of those look exactly like
 # success from the outside, right up until a user notices their library is half-scanned.
@@ -614,7 +614,7 @@ _cov_landing() { _cov src/sift/kernel/tests/test_landing.py --cov=sift.kernel.la
 # here is reported as untested code.
 _cov_ml() {
   # The device-wide model store is exercised by its own test file.
-  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_child_relay_text.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py src/sift/kernel/tests/test_gather.py src/sift/kernel/tests/test_tuned.py --cov=sift.kernel.ml
+  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_child_relay_wide_records.py src/sift/kernel/tests/test_step_workers_job.py src/sift/kernel/tests/test_child_relay_text.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py src/sift/kernel/tests/test_gather.py src/sift/kernel/tests/test_tuned.py --cov=sift.kernel.ml
 }
 # Searching by meaning. The lines worth a gate are the ones that do nothing visible when they work:
 # the whole feature going dark rather than the application when an add-on cannot be loaded, and a
@@ -649,7 +649,7 @@ _cov_workbench() { _cov src/sift/slices/workbench/tests --cov=sift.slices.workbe
 # `copy_library_aside` are this module's, and with only `test_db.py` run the gate would read both
 # of them as dead code.
 _cov_db() {
-  _cov src/sift/kernel/tests/test_db.py src/sift/kernel/tests/test_db_upkeep.py src/sift/kernel/tests/test_db_readers_in_turn.py src/sift/kernel/tests/test_db_statistics_stale.py src/sift/kernel/tests/test_db_lead_and_inline_reads.py \
+  _cov src/sift/kernel/tests/test_diagnostic_levels.py src/sift/kernel/tests/test_db_statistics_between_writes.py src/sift/kernel/tests/test_db.py src/sift/kernel/tests/test_db_upkeep.py src/sift/kernel/tests/test_db_readers_in_turn.py src/sift/kernel/tests/test_db_statistics_stale.py src/sift/kernel/tests/test_db_lead_and_inline_reads.py \
     src/sift/kernel/tests/test_db_writer_held.py --cov=sift.kernel.db_writer \
     src/sift/kernel/tests/test_db_steps.py \
     src/sift/kernel/tests/test_library_preflight.py src/sift/kernel/tests/test_db_blocking.py \

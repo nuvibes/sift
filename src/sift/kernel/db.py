@@ -795,7 +795,7 @@ class Database(InlinePointReads, SchemaAtStart):
         if now - self._held_said < WRITE_HELD_SAY_SECONDS:
             return
         statement, statement_ms = counting.costliest()
-        log.warning(
+        log.debug(
             "db.write_held",
             held_ms=round(held_ms),
             statements=counting.statements,
