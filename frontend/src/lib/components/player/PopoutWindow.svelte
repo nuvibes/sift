@@ -32,7 +32,8 @@
 	let { asset: handed, at, paused }: Props = $props();
 
 	type AssetDetail = components['schemas']['AssetDetail'];
-	type Held = ReturnType<typeof heldOf> & { at?: number; paused?: boolean };
+	/* `byTheRun`: the run brought it up, so a picture rests and moves on; an opened one waits. */
+	type Held = ReturnType<typeof heldOf> & { at?: number; paused?: boolean; byTheRun?: boolean };
 
 	const link = new PageLink();
 	/* Sittings here are the corner's: the window is the corner panel, moved out of the page. */
@@ -58,7 +59,7 @@
 	/** Show a file: `not given` where the server refuses it, which the run then steps past. */
 	async function show(
 		id: string,
-		from: { at?: number; paused?: boolean } = {},
+		from: Pick<Held, 'at' | 'paused' | 'byTheRun'> = {},
 		which: 'the file' | 'the next file' | 'the previous file' = 'the file'
 	): Promise<'not given' | undefined> {
 		try {
@@ -98,7 +99,7 @@
 				around = answer.around;
 				return;
 			}
-			if ((await show(answer.to, {}, which)) !== 'not given') return;
+			if ((await show(answer.to, { byTheRun: what === 'on' }, which)) !== 'not given') return;
 			gone = answer.to;
 			passed.add(gone);
 		}
@@ -218,6 +219,7 @@
 			mediaType={held.mediaType}
 			compact
 			onplayedthrough={around.goesOn ? () => void walk('on') : undefined}
+			reachedByRun={held.byTheRun === true}
 		/>
 	{:else if held}
 		{#key held.id}

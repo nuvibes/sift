@@ -13,17 +13,20 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from sift.kernel import lanes
 from sift.kernel.access import Repository, Viewer, lineage
+from sift.kernel.access.job_lines import kept, plain
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.ingress import IngressRejected, Origin, verify_ingress
+from sift.kernel.ingress import IngressRejected, IngressResult, Origin, verify_ingress
 from sift.kernel.jobs import JobContext, register_handler
 from sift.kernel.library_write import Placed, Staged
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.media import FFmpegError, Source, resolve_decodable, square_pixels
 from sift.kernel.media import run as run_tool
 from sift.kernel.seams import DuplicatePairSeam, LibraryWriteSeam, ReindexSeam
+from sift.kernel.storage_waits import Abandoned, Waited, heard
 from sift.kernel.subprocess import Priority
 from sift.kernel.vocabulary import ACT_COMPRESS, ACT_EDIT
 from sift.slices.media_edit import encode, operations, plan, provenance, tuning
@@ -74,6 +77,8 @@ async def compress(
     follow_on: Sequence[str] = (),
 ) -> None:
     """One file: encode it down to the target, put it beside the original, and index it."""
+    from sift.slices.media_edit.missed import missed_note, renamed_for_its_size
+
     request = _read(context)
     viewer = await _actor(access, request.actor_id)
 
@@ -85,13 +90,17 @@ async def compress(
     )
     try:
         await _require_room(staged.working.parent, facts=facts, target=request.target_bytes)
-        await _produce(context, source, staged, request=request, facts=facts, settings=settings)
+        over = await _produce(
+            context, source, staged, request=request, facts=facts, settings=settings
+        )
+        if over is not None:
+            staged = await renamed_for_its_size(writer, staged, size=over, actor=viewer)
         placed = await writer.keep(staged)
     finally:
         # A no-op once placed; otherwise no scratch file is left in somebody's folder.
         await writer.discard(staged)
 
-    await _index(
+    copy_id = await _index(
         context,
         placed=placed,
         source_asset_id=request.asset_id,
@@ -109,6 +118,10 @@ async def compress(
         settings=settings,
         follow_on=follow_on,
     )
+    if over is not None and request.target_bytes is not None:
+        note = missed_note(request.asset_id, copy_id, asked=request.target_bytes, reached=over)
+        await context.keep(kept(note=note))
+        await context.set_note(plain(note))
 
 
 async def _actor(access: Repository, actor_id: str) -> Viewer:
@@ -148,8 +161,9 @@ async def _produce(
     request: _Request,
     facts: plan.SourceFacts,
     settings: Settings,
-) -> None:
-    """Write the finished bytes to the scratch path: rewrap when enough, else climb the ladder."""
+) -> int | None:
+    """Write the finished bytes to the scratch path: rewrap when enough, else climb the ladder.
+    Answers the size they came out at when that is over the target."""
     if plan.rewrap_is_enough(facts, target_bytes=request.target_bytes):
         with timing_hook("compress.rewrap", asset_id=request.asset_id):
             await _run(
@@ -160,7 +174,7 @@ async def _produce(
                     convert_audio=_converts_audio(request, facts),
                 )
             )
-        return
+        return None
 
     if request.target_bytes is None:
         # Compatibility with no size: one encode at the best rung.
@@ -169,9 +183,9 @@ async def _produce(
         await _encode_rung(
             context, source, staged, rung=rung, request=request, facts=facts, settings=settings
         )
-        return
+        return None
 
-    await _climb(context, source, staged, request=request, facts=facts, settings=settings)
+    return await _climb(context, source, staged, request=request, facts=facts, settings=settings)
 
 
 async def _climb(
@@ -182,9 +196,9 @@ async def _climb(
     request: _Request,
     facts: plan.SourceFacts,
     settings: Settings,
-) -> None:
-    """Encode, weigh, decide, repeat, and end holding the best rung that fitted; re-encoded if
-    overwritten."""
+) -> int | None:
+    """Encode, weigh, decide, repeat, and end holding the best rung that fitted, re-encoded if
+    overwritten; or the smallest there is, answering its size, where none did."""
     target = request.target_bytes
     assert target is not None  # noqa: S101 (the caller branches on this above)
     rungs = plan.allowed_rungs(facts)
@@ -220,15 +234,8 @@ async def _climb(
             target_bytes=target,
         )
 
-    best = plan.best_result(attempts, target_bytes=target)
-    if best is None:
-        # Nothing fitted and the caller said go ahead: keep the smallest, with a note.
-        smallest = min(attempts, key=lambda each: each.size_bytes)
-        await context.set_note(
-            "Sift couldn't reach the size you chose, so Sift kept the smallest copy it could "
-            f"create, {smallest.size_bytes // (1024 * 1024)} MB."
-        )
-        best = smallest
+    fitted = plan.best_result(attempts, target_bytes=target)
+    best = fitted or min(attempts, key=lambda each: each.size_bytes)
 
     if best.index != last_encoded:
         await _encode_rung(
@@ -240,6 +247,7 @@ async def _climb(
             facts=facts,
             settings=settings,
         )
+    return None if fitted else best.size_bytes
 
 
 async def _encode_rung(
@@ -264,7 +272,7 @@ async def _encode_rung(
                 hdr=facts.hdr,
             )
         )
-    if not await asyncio.to_thread(staged.working.exists):
+    if not await lanes.ask(staged.working, staged.working.exists):
         # ffmpeg can exit 0 and write nothing.
         raise ProductionFailed(
             "ffmpeg, the tool Sift edits with, produced nothing from this file, which usually "
@@ -275,7 +283,7 @@ async def _encode_rung(
 async def _require_room(directory: Path, *, facts: plan.SourceFacts, target: int | None) -> None:
     """Refuse before starting if the disk has no room; the estimate errs high."""
     expected = target or facts.size_bytes or 0
-    free = (await asyncio.to_thread(shutil.disk_usage, directory)).free
+    free = (await lanes.ask(directory / "any", partial(shutil.disk_usage, directory))).free
     if free < expected + tuning.FREE_SPACE_HEADROOM_BYTES:
         raise ProductionFailed(
             "there isn't enough free space on that disk to write the compressed copy"
@@ -295,7 +303,19 @@ async def _run(argv: list[str]) -> None:
 
 
 async def _size_of(path: Path) -> int:
-    return (await asyncio.to_thread(path.stat)).st_size
+    return (await lanes.ask(path, path.stat)).st_size
+
+
+def _checked(produced: Path, settings: Settings, waited: Waited) -> IngressResult:
+    """The produced file through the gate. One given up on is removed once its disk answers, so
+    the task's next run finds the name free. Blocking."""
+    with waited:
+        checked = verify_ingress(produced, origin=Origin.SCAN, settings=settings)
+    if waited.abandoned:
+        # Built by this task a moment ago, and nothing else knows it yet.
+        produced.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        raise Abandoned
+    return checked
 
 
 async def _index(
@@ -317,12 +337,10 @@ async def _index(
     settings: Settings,
     follow_on: Sequence[str],
     also: Sequence[tuple[str, Mapping[str, object]]] = (),
-) -> None:
-    """Take the finished file in through the gate, then make it a copy of its source."""
+) -> str:
+    """Take the finished file in through the gate, then make it a copy of its source; its id."""
     try:
-        checked = await asyncio.to_thread(
-            verify_ingress, placed.path, origin=Origin.SCAN, settings=settings
-        )
+        checked = await heard(placed.path, partial(_checked, placed.path, settings))
     except IngressRejected as rejection:
         raise ProductionFailed(
             f"the file Sift created didn't pass Sift's own check ({rejection.reason})"
@@ -337,7 +355,7 @@ async def _index(
 
     if not ingested.asset_is_new:
         log.info("produced.already_known", asset_id=ingested.asset.id, operation=operation)
-        return
+        return ingested.asset.id
 
     copy_id = ingested.asset.id
     await lineage.inherit(
@@ -364,6 +382,7 @@ async def _index(
         target_bytes=target_bytes,
         actor_id=actor_id,
         now=now,
+        size_bytes=ingested.asset.size_bytes,
     )
     await duplicates.mark_unrelated(source_asset_id, copy_id)  # a copy matches its original
     await reindexer.touched(copy_id)  # its tags were added after indexing
@@ -378,6 +397,7 @@ async def _index(
         source_asset_id=source_asset_id,
         operation=operation,
     )
+    return copy_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -432,7 +452,7 @@ async def edit(
             await _run(
                 _edit_args(source, staged, request=request, square=square, settings=settings)
             )
-        if not await asyncio.to_thread(staged.working.exists):
+        if not await lanes.ask(staged.working, staged.working.exists):
             # ffmpeg can exit 0 having written nothing.
             raise ProductionFailed(
                 "ffmpeg, the tool Sift edits with, produced nothing from this file, which "

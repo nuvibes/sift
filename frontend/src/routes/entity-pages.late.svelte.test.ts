@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* A person's, a Site's, a tag's, a Photo Set's, a song's and a collection's page: an answer about
  * the one just left draws nothing on, writes nothing to and never walks away from the one open. */
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+	type MockInstance
+} from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 
 interface Place {
@@ -18,7 +27,8 @@ interface Out {
 const mocks = vi.hoisted(() => ({
 	at: null as unknown as { params: { id: string }; url: URL },
 	left: [] as string[],
-	linked: null as null | (() => Promise<void>)
+	linked: null as null | (() => Promise<void>),
+	merged: null as null | ((into: string) => void)
 }));
 
 vi.mock('$app/state', async () => {
@@ -66,7 +76,17 @@ vi.mock('$lib/components/record/LinkToStashBox.svelte', () => ({
 	}
 }));
 
+/* The merge sheet counts what would move; what is held here is where the page goes after it. */
+vi.mock('$lib/components/entity/MergeEntities.svelte', () => ({
+	default: (_anchor: unknown, props: { onmerged: (into: string) => void }) => {
+		mocks.merged = props.onmerged;
+	}
+}));
+
 await import('$app/state');
+const { goto } = await import('$app/navigation');
+const { toasts } = await import('$lib/shell/toasts.svelte');
+const { wordsOf } = await import('$lib/components/common/toast-pieces');
 const { api } = await import('$lib/api/client');
 const { session } = await import('$lib/shell/session.svelte');
 const { words } = await import('$lib/design/testing.svelte');
@@ -90,6 +110,7 @@ let out: Out[];
 let holding: RegExp | null;
 let answers: Record<string, unknown>;
 let drawn: ReturnType<typeof mount> | undefined;
+let show: MockInstance<typeof toasts.show>;
 
 /* Each record's form, down to what is changed in here. */
 const FIELDS = Object.fromEntries(
@@ -141,6 +162,9 @@ beforeEach(() => {
 	answers = {};
 	mocks.left.length = 0;
 	mocks.linked = null;
+	mocks.merged = null;
+	vi.mocked(goto).mockClear();
+	show = vi.spyOn(toasts, 'show');
 	session.viewer = { id: 'u1', username: 'wren', role: 'admin' } as typeof session.viewer;
 	vi.spyOn(api, 'get').mockImplementation(((path: string) => {
 		if (holding?.test(path)) return waiting(`get ${path}`);
@@ -181,6 +205,13 @@ async function go(id: string): Promise<void> {
 	mocks.at.params = { id };
 	mocks.at.url = new URL(`http://localhost/${kind}/${id}`);
 	await settle();
+}
+
+/** Off this page by way of the wall, and onto another of its kind: this page is taken down. */
+async function leave(): Promise<void> {
+	unmount(drawn!);
+	drawn = undefined;
+	await go('two');
 }
 
 async function open(which: string): Promise<void> {
@@ -233,6 +264,22 @@ const heart = () =>
 		.querySelector('[aria-label="Add to favorites"], [aria-label="Remove from favorites"]')
 		?.getAttribute('aria-label');
 const drawnAs = () => words(document.body);
+const spoken = () => show.mock.calls.map(([said]) => wordsOf(said));
+
+/** The two ways off a page: straight to another of its kind, which keeps the page's component, and
+ *  by way of another screen, which takes it down. */
+const MOVES: [string, () => Promise<void>][] = [
+	['gone straight to', () => go('two')],
+	['by way of the wall', leave]
+];
+const NOUNS: Record<string, string> = {
+	people: 'person',
+	sites: 'Site',
+	tags: 'tag',
+	'photo-sets': 'Photo Set',
+	songs: 'song',
+	collections: 'Collection'
+};
 
 describe.each(KINDS)('%s: what was asked about the one just left', (which) => {
 	it('its heart is not drawn on the one open now', async () => {
@@ -256,22 +303,38 @@ describe.each(KINDS)('%s: what was asked about the one just left', (which) => {
 		expect(document.querySelector(`[aria-label="${NAMES.two}: not rated"]`)).not.toBeNull();
 	});
 
-	it('its deletion does not walk away from the one open now', async () => {
+	it.each(MOVES)(
+		'its deletion does not walk away from the one open now, %s',
+		async (_how, move) => {
+			await open(which);
+			await press('Options');
+			await press('Delete');
+			await confirm('Delete');
+			await move();
+			sent(/^del /).land(undefined);
+			await settle();
+			expect(mocks.left).toEqual([]);
+			expect(spoken()).toEqual([`Deleted the ${NOUNS[which]} ${NAMES.one}. No file was deleted.`]);
+		}
+	);
+
+	it.each(MOVES)('its refused deletion is said by its name, %s', async (_how, move) => {
 		await open(which);
 		await press('Options');
 		await press('Delete');
-		await confirm(which === 'songs' || which === 'photo-sets' ? 'Delete' : 'Delete');
-		await go('two');
-		sent(/^del /).land(undefined);
+		await confirm('Delete');
+		await move();
+		sent(/^del /).refuse(new Error('offline'));
 		await settle();
 		expect(mocks.left).toEqual([]);
+		expect(spoken()).toEqual([`${NAMES.one} couldn't be deleted`]);
 	});
 
 	it('its deletion still goes back to the wall from its own page', async () => {
 		await open(which);
 		await press('Options');
 		await press('Delete');
-		await confirm(which === 'songs' || which === 'photo-sets' ? 'Delete' : 'Delete');
+		await confirm('Delete');
 		sent(/^del /).land(undefined);
 		await settle();
 		expect(mocks.left).toEqual([`/${which}`]);
@@ -279,23 +342,55 @@ describe.each(KINDS)('%s: what was asked about the one just left', (which) => {
 });
 
 describe.each(['people', 'songs', 'collections'])('%s: hiding the one just left', (which) => {
-	it('does not walk away from the one open now', async () => {
+	async function hide(): Promise<void> {
+		// The Collections wall is read again before its Hide is over.
+		answers['/collections'] = { items: [], total: 0 };
 		await open(which);
 		await press('Options');
-		const named = 'Hide';
-		await press(named);
-		await confirm(named);
-		await go('two');
+		await press('Hide');
+		await confirm('Hide');
+	}
+
+	it.each(MOVES)('does not walk away from the one open now, %s', async (_how, move) => {
+		await hide();
+		await move();
 		sent(/vault/).land(undefined);
 		await settle();
 		expect(mocks.left).toEqual([]);
+		expect(show).toHaveBeenCalledTimes(1);
+	});
+
+	it('still goes back to the wall from its own page', async () => {
+		await hide();
+		sent(/vault/).land(undefined);
+		await settle();
+		expect(mocks.left).toEqual([`/${which}`]);
+	});
+});
+
+describe.each(['people', 'sites', 'songs'])('%s: merging the one just left', (which) => {
+	async function merge(): Promise<(into: string) => void> {
+		await open(which);
+		await press('Options');
+		await press('Merge into\u2026');
+		return mocks.merged!;
+	}
+
+	it.each(MOVES)('does not open the one it was merged into, %s', async (_how, move) => {
+		const landed = await merge();
+		await move();
+		landed('three');
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('still opens it from its own page', async () => {
+		(await merge())('three');
+		expect(goto).toHaveBeenCalledWith(`/${which}/three`);
 	});
 });
 
 describe.each(KINDS)('%s: the cover', (which) => {
 	it('taken off the one just left is not drawn, and its Undo puts it back on that one', async () => {
-		const { toasts } = await import('$lib/shell/toasts.svelte');
-		const show = vi.spyOn(toasts, 'show');
 		answers[`/${which}/one`] = row('one', { cover_asset_id: 'a1' });
 		await open(which);
 		await press('Remove the cover');
@@ -494,8 +589,6 @@ describe('people: the notes', () => {
 
 describe('tags: a new name', () => {
 	it('for the one just left is not said to have failed while the next one is read', async () => {
-		const { toasts } = await import('$lib/shell/toasts.svelte');
-		const show = vi.spyOn(toasts, 'show');
 		await open('tags');
 		await press('Options');
 		await press('Rename');

@@ -19,6 +19,7 @@ from sift.kernel.access.sentences import and_then
 from sift.kernel.access.sentences import people as people_counted
 from sift.kernel.jobs import JobContext, JobFailedPermanently, JobPaused, JobQueue
 from sift.kernel.log import get_logger
+from sift.kernel.sizes import size_said
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Finding
 from sift.slices.faces.references import PersonReport, folders_in, images_in
@@ -34,7 +35,7 @@ FACE_FOLDER_IMPORT = "face_folder_import"
 #: The most pictures one import may hold, and the most bytes: either alone is bypassable (one
 #: enormous file, or a hundred thousand tiny ones that each cost a round of face detection).
 MAX_FOLDER_FILES = 20_000
-MAX_FOLDER_BYTES = 8 * 1024 * 1024 * 1024
+MAX_FOLDER_BYTES = 8_000_000_000
 
 #: The note while the folder is counted, before the first person is read.
 READING = "Reading the folder\u2026"
@@ -125,10 +126,9 @@ def over_the_caps(listing: FolderListing) -> str | None:
             "one go. Import the folder in parts."
         )
     if listing.size > MAX_FOLDER_BYTES:
-        gigabytes = MAX_FOLDER_BYTES // (1024 * 1024 * 1024)
         return (
-            f"That folder holds more than {gigabytes} GB of pictures, more than Sift imports in "
-            "one go. Import the folder in parts."
+            f"That folder holds more than {size_said(MAX_FOLDER_BYTES)} of pictures, more than "
+            "Sift imports in one go. Import the folder in parts."
         )
     return None
 

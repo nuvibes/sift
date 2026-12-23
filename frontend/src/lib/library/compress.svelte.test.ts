@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as client from '$lib/api/client';
 import {
-	megabytes,
 	preflight,
 	sample,
 	sampleUrl,
 	start,
 	waitForSample,
+	wholeCopy,
 	type CompressRequest
 } from '$lib/library/compress.svelte';
 
@@ -46,12 +46,14 @@ describe('waiting for the sample', () => {
 			.spyOn(client, 'fetchInSession')
 			.mockResolvedValueOnce(new Response(null, { status: 404 }))
 			.mockRejectedValueOnce(new TypeError('dropped'))
-			.mockResolvedValueOnce(new Response('x', { status: 206 }));
+			.mockResolvedValueOnce(
+				new Response('x', { status: 206, headers: { 'Content-Range': 'bytes 0-0/6000000' } })
+			);
 
 		const waiting = waitForSample('j1');
 		await vi.advanceTimersByTimeAsync(2000);
 
-		await expect(waiting).resolves.toBe(true);
+		await expect(waiting).resolves.toBe(6_000_000);
 		expect(asked).toHaveBeenCalledTimes(3);
 		expect(asked).toHaveBeenLastCalledWith('/api/compress/samples/j1', {
 			method: 'GET',
@@ -68,14 +70,19 @@ describe('waiting for the sample', () => {
 		const waiting = waitForSample('j1', 2);
 		await vi.advanceTimersByTimeAsync(2000);
 
-		await expect(waiting).resolves.toBe(false);
+		await expect(waiting).resolves.toBeNull();
 		expect(asked).toHaveBeenCalledTimes(2);
 	});
 });
 
-describe('the words', () => {
-	it('gives a size with one decimal below ten and none above', () => {
-		expect(megabytes(1.26 * 1024 * 1024)).toBe('1.3 MB');
-		expect(megabytes(10.4 * 1024 * 1024)).toBe('10 MB');
+describe("the whole copy, off the sample's size", () => {
+	it('is the sample as many times over as the file is longer, and its sound', () => {
+		const started = { job_id: 'j1', whole_over_sample: 5, sound_bytes: 480_000 };
+		expect(wholeCopy(6_000_000, started)).toBe(30_480_000);
+	});
+
+	it('is not said where the size or the length is not known', () => {
+		expect(wholeCopy(0, { job_id: 'j1', whole_over_sample: 5, sound_bytes: 0 })).toBeNull();
+		expect(wholeCopy(6, { job_id: 'j1', whole_over_sample: null, sound_bytes: 0 })).toBeNull();
 	});
 });

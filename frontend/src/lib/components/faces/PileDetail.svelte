@@ -27,6 +27,7 @@
 	 */
 	import { openAsset } from '$lib/player/asset-view';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import { page } from '$app/state';
 	import Icon from '$lib/components/Icon.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
@@ -97,6 +98,7 @@
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	const pileId = $derived(page.params.id ?? '');
+	const here = stillHere(() => pileId);
 
 	/* Read from the pile, which knows, not from the route. */
 	let status = $state<PileStatus>('open');
@@ -197,7 +199,7 @@
 		const of = pileId;
 		try {
 			const ids = await pileTrackIds(of);
-			if (ids.length === 0 || of !== pileId) return;
+			if (ids.length === 0 || !here.about(of)) return;
 			verb.run?.(ids);
 		} catch {
 			toasts.show("The group couldn't be read. Try again in a moment.", { tone: 'error' });
@@ -304,7 +306,7 @@
 		try {
 			const from = await namesakes.create(asked.entry_id, asked.name);
 			if (!from) return;
-			if (of === pileId) made = from;
+			if (here.about(of)) made = from;
 			const who = thing('person', from.id, from.name);
 			toasts.show(from.joined ? ['Added these faces to ', who] : [who, ' is now in People'], {
 				tone: 'success'
@@ -312,7 +314,7 @@
 		} catch {
 			toasts.show("That person couldn't be created", { tone: 'error' });
 		} finally {
-			if (of === pileId) busy = false;
+			if (here.about(of)) busy = false;
 		}
 	}
 
@@ -389,11 +391,12 @@
 	async function afterDeciding(of: string, message: ToastWords, done: BulkWriteDone) {
 		toasts.show(message, { tone: 'success' });
 		announceSkipped(done, 'face');
-		if (of !== pileId) return;
+		void heldBoard.recount('faces-to-name');
+		if (!here.about(of)) return;
 		selection.clear();
 		naming = false;
 		await load();
-		if (of === pileId && total === 0) await leaveFor(home);
+		if (total === 0 && here(of)) await leaveFor(home);
 	}
 
 	async function name(who: { personId: string } | { name: string }) {
@@ -410,7 +413,7 @@
 		} catch {
 			toasts.show("Those faces couldn't be named", { tone: 'error' });
 		} finally {
-			if (of === pileId) busy = false;
+			if (here.about(of)) busy = false;
 		}
 	}
 
@@ -430,7 +433,7 @@
 		} catch {
 			toasts.show("Those faces couldn't be deleted", { tone: 'error' });
 		} finally {
-			if (of === pileId) busy = false;
+			if (here.about(of)) busy = false;
 		}
 	}
 
@@ -454,22 +457,28 @@
 		} catch {
 			toasts.show("Those faces couldn't be moved", { tone: 'error' });
 		} finally {
-			if (of === pileId) busy = false;
+			if (here.about(of)) busy = false;
 		}
 	}
 
 	/* No confirmation: this is the undo. */
 	async function bringBack() {
 		const of = pileId;
+		const group = thing(
+			'face_pile',
+			of,
+			`The group of ${total === 1 ? '1 face' : `${counted(total)} faces`}`
+		);
 		busy = true;
 		try {
 			await restoreGroup(of);
-			toasts.show('That group is restored', { tone: 'success' });
-			if (of === pileId) await leaveFor(home);
+			toasts.show([group, ' is restored'], { tone: 'success' });
+			void heldBoard.recount('faces-to-name');
+			if (here(of)) await leaveFor(home);
 		} catch {
-			toasts.show("That group couldn't be restored", { tone: 'error' });
+			toasts.show([group, " couldn't be restored"], { tone: 'error' });
 		} finally {
-			if (of === pileId) busy = false;
+			if (here.about(of)) busy = false;
 		}
 	}
 
@@ -489,7 +498,7 @@
 		} catch {
 			toasts.show("Those faces couldn't be discarded", { tone: 'error' });
 		} finally {
-			if (of === pileId) busy = false;
+			if (here.about(of)) busy = false;
 		}
 	}
 

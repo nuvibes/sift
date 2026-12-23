@@ -4,6 +4,7 @@ the next scan, wherever its folder moves; creating one from it by hand lets it i
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -11,15 +12,19 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.wiring import part_of_app
 from sift.slices.photo_sets import SERVICE
+from sift.slices.photo_sets.derive import set_from_archive
+from sift.slices.photo_sets.kept_out import ZipFile, keep_out_on
 from sift.slices.photo_sets.schema import initialize_photo_set_undo
+from sift.slices.photo_sets.service import PhotoSetService
 from sift.slices.photo_sets.tests.conftest import Shoot, db_path, read, sign_in, write
 from sift.slices.photo_sets.tests.test_created_from_zips import ROUTE, _zip
-from sift.slices.photo_sets.tests.test_derive import derive_archive
+from sift.slices.photo_sets.tests.test_derive import _with_a_database, derive_archive
 
 pytestmark = [pytest.mark.integration]
 
@@ -164,3 +169,79 @@ def test_a_scan_never_ties_a_zip_to_a_set_being_deleted(client: TestClient, shoo
     client.portal.call(begin)  # type: ignore[union-attr]
 
     assert _scan(client, shoot, pictures) not in (None, going)
+
+
+@pytest.mark.parametrize("orphan", [False, True], ids=["created", "tied to a set it had"])
+def test_an_undo_after_the_scan_asked_still_keeps_the_zip_out(
+    client: TestClient, shoot: Shoot, orphan: bool
+) -> None:
+    """The scan has asked and been told yes when the Undo lands; its write asks again."""
+    sign_in(client, "admin")
+    pictures = _zip(client, shoot, "beach.zip", MIN_PICTURES)
+    if orphan:
+        assert _scan(client, shoot, pictures) is not None
+        write(
+            db_path(client),
+            [("UPDATE photo_sets SET archive_root_id = NULL, archive_rel_path = NULL", ())],
+        )
+    before = read(db_path(client), "SELECT id, archive_rel_path FROM photo_sets")
+
+    async def scan(content: ContentStore, service: PhotoSetService) -> str | None:
+        chosen = content.stills_among
+
+        async def then_the_undo(asset_ids: Sequence[str]) -> list[str]:
+            async with service.database.write() as connection:
+                await keep_out_on(connection, ZipFile(shoot.folder, "beach.zip"))
+            return await chosen(asset_ids)
+
+        content.stills_among = then_the_undo  # type: ignore[method-assign]
+        return await set_from_archive(
+            pictures,
+            root_id=shoot.root,
+            rel_path=BEACH,
+            name="beach",
+            content=content,
+            service=service,
+        )
+
+    assert _with_a_database(client, scan) is None
+    assert read(db_path(client), "SELECT id, archive_rel_path FROM photo_sets") == before
+
+
+def test_a_library_folder_removed_forgets_its_zips_so_adding_it_again_starts_afresh(
+    client: TestClient, shoot: Shoot
+) -> None:
+    """Added again, it is a new library folder: the scan offers its ZIP files as it offers any."""
+    me = sign_in(client, "admin")
+    _zip(client, shoot, "beach.zip", MIN_PICTURES)
+    pressed = _by_hand(client, shoot)
+    client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo")
+    kept = "SELECT zip_name FROM photo_set_kept_out"
+    assert [row["zip_name"] for row in read(db_path(client), kept)] == ["beach.zip"]
+    app = client.app
+    assert isinstance(app, FastAPI)
+
+    async def removed() -> None:
+        await app.state.library.delete_root(shoot.root, actor=Actor.user(me))
+
+    client.portal.call(removed)  # type: ignore[union-attr]
+
+    assert read(db_path(client), kept) == []
+    write(
+        db_path(client),
+        [
+            ("UPDATE assets SET identity = 'was-' || id", ()),
+            (
+                "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('again', 'a', 'a', 0)",
+                (),
+            ),
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+                " VALUES ('f-again', 'again', NULL, 'shoot', 'shoot')",
+                (),
+            ),
+        ],
+    )
+    again = replace(shoot, root="again", folder="f-again")
+    pictures = _zip(client, again, "beach.zip", MIN_PICTURES)
+    assert _scan(client, again, pictures) is not None

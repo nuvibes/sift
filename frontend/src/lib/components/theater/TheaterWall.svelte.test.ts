@@ -12,7 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 vi.mock('$lib/api/client', () => ({
-	api: { get: vi.fn(async () => ({ items: [], total: 0 })), post: vi.fn(async () => ({})) },
+	api: {
+		get: vi.fn(async () => ({ items: [], total: 0 })),
+		post: vi.fn(async () => ({})),
+		put: vi.fn(async () => ({}))
+	},
 	isMissing: (error: unknown) => (error as { status?: number } | null)?.status === 404
 }));
 
@@ -28,6 +32,8 @@ import { wallChrome } from '$lib/theater/chrome.svelte';
 import { api } from '$lib/api/client';
 import { arrivals, libraryChanges } from '$lib/library/changes.svelte';
 import type { Playable } from '$lib/theater/cell.svelte';
+import { anchorOf, guide } from '$lib/tips/guide.svelte';
+import { tourOf } from '$lib/tips/tours';
 
 let host: HTMLElement;
 let running: Record<string, unknown>;
@@ -124,6 +130,40 @@ function drawnAt(to: DOMRect) {
 	const [sx, sy] = frame.style.scale.split(' ').map(Number);
 	return new DOMRect(to.left + x, to.top + y, to.width * sx, to.height * sy);
 }
+
+/* The Theater tour is offered while the wall waits for its start, when no cell draws anything. */
+describe('what the Theater tour points at', () => {
+	const steps = tourOf('tour.theater').steps.filter((step) => step.at !== 'filter');
+
+	afterEach(() => guide.end());
+
+	it('is drawn outside the cells and in sight, on a waiting wall', async () => {
+		const wall = draw();
+		await wall.open();
+		flushSync();
+		expect(wall.waiting).toBe(true);
+		for (const step of steps) {
+			const at = anchorOf(step);
+			expect(at, step.heading).not.toBeNull();
+			expect(at?.closest('.grid'), `${step.heading} rings an empty cell`).toBeNull();
+			expect(at?.closest('.quiet'), step.heading).toBeNull();
+		}
+	});
+
+	it('keeps the bars up while the tour walks a wall already playing', () => {
+		draw();
+		expect(host.querySelector('.stage-bar.quiet')).not.toBeNull();
+		guide.start('tour.theater');
+		flushSync();
+		expect(host.querySelector('.stage-bar.quiet'), 'the tour rang a hidden bar').toBeNull();
+	});
+
+	it("says a cell menu's own words, and no count of cells", () => {
+		const said = steps.map((step) => step.sentence).join(' ');
+		expect(said).toContain('Hear only this cell');
+		expect(said).not.toMatch(/\d to \d/);
+	});
+});
 
 describe('the bar at the least width', () => {
 	/** Whether the wall keeps a band for its bar with its box this wide. */

@@ -470,7 +470,7 @@ def test_a_copy_that_fails_does_not_leave_the_name_it_claimed(
     def refuses(*args: object, **kwargs: object) -> None:
         raise OSError(1, "Operation not permitted")
 
-    monkeypatch.setattr("shutil.copyfile", refuses)
+    monkeypatch.setattr("sift.slices.capture.pipeline.copy_bytes", refuses)
 
     source = tmp_path / "clip.mp4"
     source.write_bytes(b"the bytes")
@@ -714,7 +714,7 @@ def test_a_library_disk_without_room_holds_the_file_and_writes_nothing(
     def full(*_args: object, **_kwargs: object) -> None:
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(shutil, "copyfile", full)
+    monkeypatch.setattr("sift.slices.capture.pipeline.copy_bytes", full)
     with pytest.raises(WaitingForSpace):
         pipeline._copy_into_folder(source, root, "")
     assert list(root_path.iterdir()) == []

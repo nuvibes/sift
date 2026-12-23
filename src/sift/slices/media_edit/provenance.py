@@ -36,6 +36,7 @@ async def record(
     target_bytes: int | None,
     actor_id: str | None,
     now: int,
+    size_bytes: int | None = None,
 ) -> None:
     """Record that this file was made from that one, with the verb pressed, and the ledger's
     `produced` event
@@ -57,5 +58,9 @@ async def record(
             verb="produced",
             subject=Subject(kind="asset", id=asset_id),
             object=Object(kind="asset", id=source_asset_id),
-            payload=json.dumps({"operation": operation}),
+            payload=json.dumps(
+                {"operation": operation, "target_bytes": target_bytes, "size_bytes": size_bytes}
+                if target_bytes and size_bytes and size_bytes > target_bytes
+                else {"operation": operation}
+            ),
         )

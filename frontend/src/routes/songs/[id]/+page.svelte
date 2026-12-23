@@ -4,6 +4,8 @@
 	import type { Crumb } from '$lib/components/common';
 	import { coverBody, type Frame, type CoverMore } from '$lib/entity/cover-frame';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
+	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
@@ -85,6 +87,7 @@
 	const MUSIC = iconOf('song');
 
 	const songId = $derived(page.params.id ?? '');
+	const here = stillHere(() => songId);
 	/* History has no wall behind it, so it is kept out of `tabsFor`. */
 	const HISTORY = 'history';
 
@@ -108,6 +111,8 @@
 	});
 	let confirmDelete = $state(false);
 	let mergeOpen = $state(false);
+	/* Which one the merge sheet was opened on, for an answer that lands once another is open. */
+	let merging = '';
 	let confirmVault = $state(false);
 
 	/* Sharing a song shares every file carrying it, and keeps doing so as more files are set to
@@ -135,7 +140,10 @@
 						id: 'merge',
 						label: 'Merge into\u2026',
 						icon: 'merge' as const,
-						run: () => (mergeOpen = true)
+						run: () => {
+							merging = songId;
+							mergeOpen = true;
+						}
 					},
 					{
 						id: 'delete',
@@ -178,7 +186,7 @@
 		const one = song.id;
 		const moved = await setHidden([one], true, hiddenAs);
 		// Away from a page that is about to stop answering: hidden, it is not here for you.
-		if (moved.length > 0 && one === songId) await leaveFor('/songs');
+		if (moved.length > 0 && here(one)) await leaveFor('/songs');
 	}
 
 	async function reveal() {
@@ -221,7 +229,7 @@
 		if (names.join('\n') !== (one.artists ?? []).map((artist) => artist.name).join('\n')) {
 			subject.value = await api.put<Song>(`/songs/${one.id}/artists`, { body: { names } });
 		}
-		if (one.id === songId) editing = false;
+		if (here.about(one.id)) editing = false;
 		toasts.show('Details saved', { tone: 'success' });
 	}
 
@@ -348,15 +356,7 @@
 	}
 
 	async function remove() {
-		if (!song) return;
-		try {
-			const one = song.id;
-			await api.del(`/songs/${one}`);
-			toasts.show("Song deleted. Its files haven't moved.", { tone: 'success' });
-			if (one === songId) await leaveFor('/songs');
-		} catch {
-			toasts.show("That song couldn't be deleted", { tone: 'error' });
-		}
+		await deleteFromPage('song', song, (one) => api.del(`/songs/${one}`), here);
 	}
 
 	const crumbs = $derived<Crumb[]>([
@@ -561,7 +561,9 @@
 		kind="song"
 		withButton={false}
 		bind:open={mergeOpen}
-		onmerged={(into) => goto(`/songs/${into}`)}
+		onmerged={(into) => {
+			if (here(merging)) void goto(`/songs/${into}`);
+		}}
 	/>
 {/if}
 

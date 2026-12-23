@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import pytest
 
+from sift.kernel.sizes import size_said
 from sift.slices.media_edit import plan, tuning
 from sift.slices.media_edit.plan import Attempt, SourceFacts
 
-MB = 1024 * 1024
+MB = 1_000_000
 
 
 def a_video(
@@ -414,6 +415,36 @@ def test_a_size_that_already_fits_is_not_re_encoded_even_without_compatibility()
     assert plan.judge(source, target_bytes=50 * MB, compatibility=False).copy_only is True
 
 
-def test_megabytes_read_the_way_a_person_writes_them() -> None:
-    assert plan._megabytes(10 * MB) == "10 MB"
-    assert plan._megabytes(int(1.5 * MB)) == "1.5 MB"
+def test_the_reason_names_the_file_and_says_its_sizes_as_every_screen_does() -> None:
+    source = a_video(width=1280, height=720, minutes=0.5, size_mb=47)
+    verdict = plan.judge(source, target_bytes=1_000_000, compatibility=False, name="clip.mp4")
+    assert verdict.smallest_reachable_bytes is not None
+    assert verdict.reason == (
+        "clip.mp4 is 30s of 1280x720 video. The smallest copy Sift can create is about "
+        f"{size_said(verdict.smallest_reachable_bytes)}, because 1.0 MB would need a picture "
+        "smaller than 720p."
+    )
+
+
+def test_an_estimate_is_unsure_where_the_file_spends_more_than_the_best_rung() -> None:
+    """47 MB for 30 seconds of 720p is noise: its copy came out at 30 MB where 6.0 MB was said."""
+    noisy = a_video(width=1280, height=720, minutes=0.5, size_mb=47)
+    plain = a_video(width=1280, height=720, minutes=0.5, size_mb=9)
+    assert plan.judge(noisy, target_bytes=8_000_000, compatibility=False).estimate_unsure
+    assert not plan.judge(plain, target_bytes=8_000_000, compatibility=False).estimate_unsure
+
+
+def test_a_sample_is_scaled_by_how_much_of_the_file_it_is() -> None:
+    assert plan.whole_over_sample(a_video(minutes=0.5)) == 5
+    # Under eight seconds the sample is what is left after the first quarter.
+    assert plan.whole_over_sample(a_video(minutes=0.05)) == pytest.approx(4 / 3)
+
+
+def test_the_last_try_is_the_smallest_rung_when_nothing_has_fitted() -> None:
+    """Or "the smallest copy Sift could create" is said of one it could have made smaller."""
+    source = a_video(width=640, height=360)
+    attempts: tuple[Attempt, ...] = (Attempt(index=0, size_bytes=900 * MB),)
+    while (index := plan.next_attempt(attempts, target_bytes=MB, source=source)) is not None:
+        attempts += (Attempt(index=index, size_bytes=900 * MB),)
+    assert attempts[-1].index == len(plan.allowed_rungs(source)) - 1
+    assert len(attempts) == tuning.MAX_ATTEMPTS

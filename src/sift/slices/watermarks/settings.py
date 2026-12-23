@@ -15,6 +15,7 @@ from sift.kernel.ml.runtime import (
     device_refusal,
 )
 from sift.kernel.settings_registry import register_setting
+from sift.kernel.sizes import size_said
 from sift.slices.watermarks.reader import FEATURE
 from sift.slices.watermarks.weights import NAMESPACE, download_bytes, working_set
 
@@ -24,7 +25,7 @@ ENABLED_KEY = "watermarks.enabled"
 READ_ON_IMPORT_KEY = "watermarks.read_on_import"
 DEVICE_KEY = "watermarks.device"
 
-_MEGABYTES = round(download_bytes() / 1_000_000)
+_DOWNLOAD = size_said(download_bytes())
 
 
 def register() -> None:
@@ -40,7 +41,7 @@ def register() -> None:
             "A watermark shows where a copy came from, never who is in it. Sift ships no "
             "watermark models. When you choose Download the models, Sift downloads "
             "the PP-OCRv4 mobile pair, published by Baidu as part of PaddleOCR, from Hugging Face. "
-            f"The download is about {_MEGABYTES} MB, and the models recognize the Latin alphabet only, "
+            f"The download is about {_DOWNLOAD}, and the models recognize the Latin alphabet only, "
             "so a watermark in another script isn't found."
         ),
     )

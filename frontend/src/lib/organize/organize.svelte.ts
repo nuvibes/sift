@@ -6,7 +6,7 @@ import { type ToastWords } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import { recorded } from '$lib/library/changes.svelte';
 import type { components } from '$lib/api/schema';
-import { bandsOf, unsettledOf } from '$lib/organize/bands';
+import { bandsOf, tabsFor, unsettledOf } from '$lib/organize/bands';
 
 /* One thing to draw on a card. */
 export type Preview = components['schemas']['PreviewView'];
@@ -57,6 +57,26 @@ export class Held {
 		};
 		this.found = merged;
 		return merged;
+	}
+
+	/** A decision moved the counts of the tabs `queue` stands among: said to be unknown, as before a
+	 * first count, until they are asked for again. The old figures are wrong from here on. */
+	async recount(queue: string): Promise<void> {
+		const held = this.found;
+		if (held === null) return;
+		const tabs = tabsFor(held.queues, queue).map((one) => one.name);
+		const names = tabs.length > 0 ? tabs : [queue];
+		this.found = {
+			...held,
+			queues: held.queues.map((one) =>
+				names.includes(one.name) ? { ...one, count: null, settled: false } : one
+			)
+		};
+		try {
+			await this.refreshOnly(names);
+		} catch {
+			// Unread: a tab without a number, never one with the wrong number.
+		}
 	}
 
 	/* The board answers immediately with what it has; a card whose piles are still being counted asks

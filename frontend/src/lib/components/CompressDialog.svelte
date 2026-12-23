@@ -41,15 +41,18 @@
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { copiesOf, type FileCopy } from '$lib/organize/copies';
 	import {
-		megabytes,
 		preflight as askServer,
 		sample as askForSample,
 		sampleUrl,
 		start as startCompressing,
 		waitForSample,
+		wholeCopy,
+		type FileVerdict,
 		type Preflight,
 		type Preset
 	} from '$lib/library/compress.svelte';
+	import { size } from '$lib/library/facts';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { momentary } from '$lib/tips/greyed';
@@ -58,11 +61,13 @@
 		open?: boolean;
 		/** The files the verb was pressed over. */
 		assetIds: string[];
+		/** What the one file is called; the server's answer says where the caller doesn't. */
+		name?: string | null;
 		/** Called once the work is queued, so the surface can say so and drop its selection. */
 		onqueued?: (started: number) => void;
 	}
 
-	let { open = $bindable(false), assetIds, onqueued }: Props = $props();
+	let { open = $bindable(false), assetIds, name = null, onqueued }: Props = $props();
 
 	/* The named targets, and the one that carries its own number. The names are the server's; the
 	   words beside them are this screen's, because the registry does not carry a pretty name. What
@@ -126,15 +131,21 @@
 	let sampling = $state(false);
 	let sampleAt = $state<string | null>(null);
 	let sampleFailed = $state(false);
+	/* The whole copy's size, off the sample's own. */
+	let measured = $state<number | null>(null);
 
 	async function showASample(): Promise<void> {
 		sampling = true;
 		sampleAt = null;
 		sampleFailed = false;
+		measured = null;
 		try {
-			const { job_id } = await askForSample(assetIds[0], request);
-			sampleFailed = !(await waitForSample(job_id));
-			if (!sampleFailed) sampleAt = sampleUrl(job_id);
+			const started = await askForSample(assetIds[0], request);
+			const bytes = await waitForSample(started.job_id);
+			sampleFailed = bytes === null;
+			if (bytes === null) return;
+			sampleAt = sampleUrl(started.job_id);
+			measured = wholeCopy(bytes, started);
 		} catch {
 			sampleFailed = true;
 		} finally {
@@ -165,6 +176,7 @@
 		// The sample was of the previous target, so it does not answer the question on screen.
 		sampleAt = null;
 		sampleFailed = false;
+		measured = null;
 		void askServer(asked)
 			.then((result) => {
 				answer = result;
@@ -214,14 +226,31 @@
 	const willRun = $derived(eligible - nothingToDo - (force ? 0 : unreachable));
 	const ready = $derived(!asking && willRun > 0);
 
+	/* The files each line below is about: one is named, several are counted and listed. */
+	const acted = $derived(answer?.files.filter((file) => !file.skip_reason) ?? []);
+	const small = $derived(acted.filter((file) => file.copy_only));
+	const resounded = $derived(acted.filter((file) => file.converts_audio));
+	const refused = $derived(acted.filter((file) => !file.reachable));
+	const unsure = $derived(acted.filter((file) => file.estimate_unsure));
+	const target = $derived(size(answer?.target_bytes) ?? 'the size you chose');
+	const one = $derived(assetIds.length === 1 ? (name ?? answer?.files[0]?.filename) : null);
+
+	function said(files: readonly FileVerdict[]): string {
+		return (files.length === 1 && files[0].filename) || counted(files.length);
+	}
+
 	async function confirm(): Promise<void> {
 		starting = true;
+		const going = acted.filter((file) => !file.copy_only && (file.reachable || force));
 		try {
 			const result = await startCompressing({ ...request, force });
+			const [first] = going;
 			toasts.show(
 				result.started === 0
 					? 'There was nothing to compress, so no task started'
-					: `Compressing ${counted(result.started)} in the background`
+					: result.started === 1 && going.length === 1 && first.filename
+						? ['Compressing ', thing('asset', first.asset_id, first.filename), ' in the background']
+						: `Compressing ${counted(result.started)} in the background`
 			);
 			onqueued?.(result.started);
 		} catch {
@@ -234,7 +263,7 @@
 
 <ConfirmDialog
 	bind:open
-	title="Compress {counted(assetIds.length)}?"
+	title="Compress {one ?? counted(assetIds.length)}?"
 	consequence={(copies?.length ?? 0) > 1
 		? "Get a smaller copy that's easier to share. Sift saves the smaller copy in the same folder as the copy you choose, and your originals don't change."
 		: "Get smaller copies that are easier to share. Sift saves each copy in the same folder as its original, and your originals don't change."}
@@ -317,19 +346,24 @@
 				     box below. -->
 				<Problem message={failed} />
 			{:else if answer}
-				{#if answer.copy_only_count > 0}
-					<p class="quiet">
-						{counted(answer.copy_only_count)}
-						{answer.copy_only_count === 1 ? 'is' : 'are'} already this size or smaller, so Sift leaves
-						{answer.copy_only_count === 1 ? 'it' : 'them'} alone.
-					</p>
+				{#if small.length > 0}
+					<div class="quiet capped-list">
+						<p>
+							{said(small)}
+							{small.length === 1 ? 'is' : 'are'} already {target} or smaller, so there's nothing to compress.
+						</p>
+						{@render each(small)}
+					</div>
 				{/if}
 
-				{#if answer.audio_conversion_count > 0}
-					<p class="quiet">
-						The sound on {counted(answer.audio_conversion_count)} doesn't work in the new format, so Sift
-						converts the sound. Other files keep their sound as it is.
-					</p>
+				{#if resounded.length > 0}
+					<div class="quiet capped-list">
+						<p>
+							The sound in {said(resounded)} doesn't work in the new format, so Sift converts the sound.
+							{#if acted.length > resounded.length}Other files keep their sound as it is.{/if}
+						</p>
+						{@render each(resounded)}
+					</div>
 				{/if}
 
 				{#if unreachable > 0}
@@ -342,21 +376,18 @@
 						<div class="advisory">
 							<p role="alert">
 								<Icon name="warning" />
-								<strong>{counted(unreachable)} can't be compressed to this size.</strong>
+								<strong>{said(refused)} can't be compressed to {target}.</strong>
 							</p>
 							<Scroller>
 								<ul>
-									{#each answer.files.filter((file) => !file.reachable && !file.skip_reason) as file (file.asset_id)}
-										<li>
-											<span class="name">{file.filename ?? 'This file'}</span>
-											<span>{file.reason}</span>
-										</li>
+									{#each refused as file (file.asset_id)}
+										<li>{file.reason}</li>
 									{/each}
 								</ul>
 							</Scroller>
-							{#if answer.suggested_target_bytes}
+							{#if answer.suggested_target_bytes && refused.length > 1}
 								<p>
-									The smallest size every file can reach is about {megabytes(
+									The smallest size every file can reach is about {size(
 										answer.suggested_target_bytes
 									)}.
 								</p>
@@ -394,23 +425,55 @@
 
 				{#if willRun > 0}
 					<p class="quiet">
-						{#if answer.files.length === 1 && answer.files[0].predicted_bytes}
-							About {megabytes(answer.files[0].predicted_bytes)}, estimated before compressing.
+						{#if measured !== null && one}
+							Measured on the few seconds shown, the copy of {one} is about {size(
+								measured
+							)}{measured > (answer.target_bytes ?? Infinity) ? `, over ${target}` : ''}.
+						{:else if answer.files.length === 1 && answer.files[0].predicted_bytes}
+							About {size(answer.files[0].predicted_bytes)}, estimated before compressing.
 						{:else}
-							{counted(willRun)} will be compressed.
+							{said(acted.filter((file) => !file.copy_only && (file.reachable || force)))} will be compressed.
 						{/if}
 					</p>
+				{/if}
+
+				{#if unsure.length > 0 && measured === null}
+					<div class="quiet capped-list">
+						<p>
+							{#if unsure.length === 1}
+								{said(unsure)} uses more data for each frame than Sift's highest quality does, so the
+								copy can come out larger than {target}.
+								{#if assetIds.length === 1}To measure the copy first, press Show a few seconds.{/if}
+							{:else}
+								{said(unsure)} use more data for each frame than Sift's highest quality does, so the copies
+								can come out larger than {target}.
+							{/if}
+						</p>
+						{@render each(unsure)}
+					</div>
 				{/if}
 			{/if}
 		</div>
 	{/snippet}
 </ConfirmDialog>
 
+<!-- Which files a count stands for; one is named in its sentence. -->
+{#snippet each(files: readonly FileVerdict[])}
+	{#if files.length > 1}
+		<Scroller>
+			<ul>
+				{#each files as file (file.asset_id)}<li>{file.filename ?? 'A file'}</li>{/each}
+			</ul>
+		</Scroller>
+	{/if}
+{/snippet}
+
 <style>
 	.panel {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
+		margin-block-end: var(--space-5);
 	}
 
 	/* `:global`, because the class is handed to `Pressable` and lands on its element. From `.panel`,

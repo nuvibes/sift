@@ -83,6 +83,7 @@ from blake3 import blake3
 from sift.kernel import lanes, media, places
 from sift.kernel.config import Settings
 from sift.kernel.ingress import ALLOWED_MEDIA, MediaType, classify, read_ends
+from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.subprocess import Priority
 from sift.slices.swap.heif_strip import CannotStrip as CannotStrip
 from sift.slices.swap.heif_strip import _boxes as _boxes
@@ -177,6 +178,12 @@ def digest_file(path: Path) -> str:
         while block := handle.read(CHUNK_SIZE):
             hasher.update(block)
     return hasher.hexdigest()
+
+
+async def heard_digest(path: Path) -> str:
+    """`digest_file` of a file of the swap's own, given up when its disk stops answering: the
+    data folder can share a library folder's disk."""
+    return await heard(path, lambda waited: digest_file(HeardPath(path, waited)))
 
 
 def read_chunk(path: Path, index: int, size: int, chunk_size: int = CHUNK_SIZE) -> bytes:
@@ -777,7 +784,7 @@ async def with_digest(ready: Prepared) -> Prepared:
     """`ready` with its whole digest, for a receiver that checks the whole before the first piece:
     an original read a block at a time through its lane, a copy (this slice's own) read whole."""
     if ready.copy or ready.stamp is None:
-        digest = await asyncio.to_thread(digest_file, ready.path)
+        digest = await heard_digest(ready.path)
     else:
         digest = await _digest_original(ready.path, ready.stamp)
     return replace(ready, digest=digest)

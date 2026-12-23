@@ -248,6 +248,8 @@ _NOT_A_LINE = frozenset(
         "pressed_act",
         "times_said",
         "passes_of",
+        # The end of a copy's line, said by the line that holds it.
+        "over_its_size",
         # A phrase inside a face line ("2 faces that may be Ada"), and the words a take-back's
         # line is built from: each is said by the line that holds it.
         "may_be_faces",

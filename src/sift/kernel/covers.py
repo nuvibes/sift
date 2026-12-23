@@ -36,6 +36,7 @@ from sift.kernel.paths import PathEscape, confine
 from sift.kernel.records import Subject
 from sift.kernel.serving import ART_KEY, CAREFUL, face_version, keeps, serve_file
 from sift.kernel.site_icons import token_of
+from sift.kernel.sizes import size_said
 from sift.kernel.wire import HistoryDetail, HistoryEvent, HistoryLink, history_event
 
 if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time)
@@ -130,7 +131,7 @@ def cover_change(
 
 
 #: The bytes are held in memory to be piped, so an unbounded upload is an unbounded allocation.
-COVER_PICTURE_MAX_BYTES = 20 * 1024 * 1024
+COVER_PICTURE_MAX_BYTES = 20_000_000
 
 _CHUNK_BYTES = 1 << 20
 
@@ -202,8 +203,7 @@ class CoverPictures:
             raw += chunk
             if len(raw) > COVER_PICTURE_MAX_BYTES:
                 raise CoverPictureRefused(
-                    f"A cover picture has to be under "
-                    f"{COVER_PICTURE_MAX_BYTES // (1024 * 1024)} MB."
+                    f"A cover picture has to be under {size_said(COVER_PICTURE_MAX_BYTES)}."
                 )
         if not raw:
             raise CoverPictureRefused("That file is empty. Choose another picture.")

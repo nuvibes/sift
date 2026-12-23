@@ -36,7 +36,7 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	reloadOnLibraryChange: () => {}
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({
-	toasts: { show: (words: unknown) => said.push(words) }
+	toasts: { show: (words: ToastWords) => said.push(wordsOf(words)) }
 }));
 vi.mock('$lib/player/asset-view', () => ({
 	openAsset: (...args: unknown[]) => opened.push(args)
@@ -50,6 +50,7 @@ vi.mock('$lib/api/client', async (importActual) => ({
 	...(await importActual<typeof import('$lib/api/client')>()),
 	api: {
 		get: vi.fn(async (path: string) => {
+			if (path === '/workbench') return { queues: [] };
 			if (path === '/faces/fingerprints/offers') return { items: server.offers };
 			if (path === '/faces/groups/pile-1/tracks') return { track_ids: server.ids };
 			if (path === '/faces/groups/pile-1') {
@@ -84,6 +85,8 @@ vi.mock('$lib/api/client', async (importActual) => ({
 	}
 }));
 
+import { wordsOf, type ToastWords } from '$lib/components/common/toast-pieces';
+import { heldBoard } from '$lib/organize/organize.svelte';
 import PileDetail from './PileDetail.svelte';
 import { ApiError } from '$lib/api/client';
 
@@ -326,6 +329,7 @@ describe('the menu on one face', () => {
 describe('a discarded group', () => {
 	it('offers Restore instead of naming, and goes back to the tab once restored', async () => {
 		server.status = 'ignored';
+		const recount = vi.spyOn(heldBoard, 'recount');
 		await open();
 		expect(buttons().some((one) => words(one) === 'Add as person')).toBe(false);
 
@@ -333,7 +337,9 @@ describe('a discarded group', () => {
 		await settle();
 
 		expect(paths()).toEqual(['/faces/groups/pile-1/restore']);
-		expect(said).toContain('That group is restored');
+		// The tabs it moved between are counted again.
+		expect(recount).toHaveBeenCalledWith('faces-to-name');
+		expect(said).toContain('The group of 3 faces is restored');
 		expect(left).toEqual(['/organize/faces-to-name']);
 	});
 
@@ -347,7 +353,7 @@ describe('a discarded group', () => {
 		button('Restore').click();
 		await settle();
 
-		expect(said).toContain("That group couldn't be restored");
+		expect(said).toContain("The group of 3 faces couldn't be restored");
 		expect(left).toEqual([]);
 	});
 });

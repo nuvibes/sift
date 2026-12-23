@@ -7,6 +7,7 @@
 	import { Button, Panel, Problem, ProgressBar } from '$lib/components/common';
 	import { saveSettings } from '$lib/settings-ui/settings';
 	import { session } from '$lib/shell/session.svelte';
+	import { size } from '$lib/library/facts';
 	import { modelsWatch } from '$lib/jobs/models-all.svelte';
 	import type { ModelsOfferView as Offer } from './models-offer';
 	import { momentary } from '$lib/tips/greyed';
@@ -68,24 +69,20 @@
 				: offer.suggested && (fresh || running))
 	);
 
-	/** A size as a person reads it: megabytes under a gigabyte, gigabytes to one place above. */
-	function size(bytes: number): string {
-		return bytes >= 1_000_000_000
-			? `${(bytes / 1_000_000_000).toFixed(1)} GB`
-			: `${Math.round(bytes / 1_000_000)} MB`;
+	/** The bytes a line's size stands for once it is rounded as `size` rounds it. */
+	function asSaid(bytes: number): number {
+		const unit = 1000 ** Math.floor(Math.log10(Math.max(1, bytes)) / 3);
+		const step = bytes / unit < 10 ? unit / 10 : unit;
+		return Math.round(bytes / step) * step;
 	}
 
-	/* Each line's bytes still to download, and the total as their sum: in megabytes, the sum of
-	   the lines as each is said, so the figures on screen add up. */
+	/* Each line's bytes still to download, and the total as the sum of the lines as each is said,
+	   so the figures on screen add up. */
 	const lines = $derived([
 		...missing.map((one) => one.download_bytes),
 		...(gpu ? [gpu.download_bytes] : [])
 	]);
-	const total = $derived.by(() => {
-		const all = lines.reduce((sum, bytes) => sum + bytes, 0);
-		if (all >= 1_000_000_000) return size(all);
-		return `${lines.reduce((sum, bytes) => sum + Math.round(bytes / 1_000_000), 0)} MB`;
-	});
+	const total = $derived(size(lines.reduce((sum, bytes) => sum + asSaid(bytes), 0)));
 
 	async function press(): Promise<void> {
 		if (busy) return;

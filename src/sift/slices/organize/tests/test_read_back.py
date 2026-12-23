@@ -12,6 +12,7 @@ import pytest
 from blake3 import blake3
 
 from sift.kernel import uncached
+from sift.kernel.storage_waits import Waited, digest_past_cache
 from sift.slices.organize import transfer
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="the unbuffered open is Windows'")
@@ -84,13 +85,12 @@ def test_the_read_back_of_a_move_goes_past_the_cache(
     path = tmp_path / "copy.bin"
     path.write_bytes(b"moved")
     asked: list[Path] = []
-    real = uncached.digest
 
-    def spied(where: Path, **options: Any) -> tuple[int, str, bool]:
+    def spied(where: Path, side: Waited) -> tuple[int, str, bool]:
         asked.append(where)
-        return real(where, **options)
+        return digest_past_cache(where, side)
 
-    monkeypatch.setattr(uncached, "digest", spied)
+    monkeypatch.setattr("sift.slices.organize.transfer.digest_past_cache", spied)
 
     assert transfer.read_back(path) == (5, blake3(b"moved").hexdigest())
     assert asked == [path]
@@ -101,7 +101,9 @@ def test_a_read_back_the_cache_answered_is_still_an_answer(
 ) -> None:
     path = tmp_path / "copy.bin"
     path.write_bytes(b"moved")
-    monkeypatch.setattr(uncached, "digest", lambda where: (5, "d", False))
+    monkeypatch.setattr(
+        "sift.slices.organize.transfer.digest_past_cache", lambda where, side: (5, "d", False)
+    )
     assert transfer.read_back(path) == (5, "d")
 
 

@@ -97,6 +97,7 @@ vi.mock('$lib/player/popout-window', () => ({
 
 import { api } from '$lib/api/client';
 import { bridge } from '$lib/bridge';
+import { dwell, PICTURE_SECONDS } from '$lib/player/dwell.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import PopoutWindow from './PopoutWindow.svelte';
 
@@ -161,6 +162,50 @@ describe('the window', () => {
 		await vi.waitFor(() => expect(line.shown.at(-1)).toBe(ends));
 		expect(line.next).toEqual([]);
 		expect(said).not.toHaveBeenCalled();
+	});
+
+	describe('on a picture', () => {
+		const drawnPicture = () => host.querySelector('video') === null;
+		const picture = async (path: string) =>
+			({ id: path.split('/').pop(), media_type: 'image', concealed: false }) as never;
+
+		beforeEach(() => {
+			dwell.known = true;
+			dwell.pictures = true;
+			dwell.mode = 'loop_all';
+		});
+		afterEach(() => vi.useRealTimers());
+
+		it('the run brought up, asks for the next file once it has rested', async () => {
+			await open();
+			vi.useFakeTimers();
+			line.next = [NEXT];
+			vi.mocked(api.get).mockImplementationOnce(picture);
+			host.querySelector('video')!.dispatchEvent(new Event('ended'));
+			await vi.advanceTimersByTimeAsync(0);
+			flushSync();
+			expect(drawnPicture()).toBe(true);
+			expect(line.asked.filter(([what]) => what === 'on')).toEqual([['on', FILE]]);
+
+			await vi.advanceTimersByTimeAsync(PICTURE_SECONDS * 1000);
+			expect(line.asked.filter(([what]) => what === 'on')).toEqual([
+				['on', FILE],
+				['on', NEXT]
+			]);
+		});
+
+		it('the person stepped to, waits', async () => {
+			await open();
+			vi.useFakeTimers();
+			line.next = [NEXT];
+			vi.mocked(api.get).mockImplementationOnce(picture);
+			(host.querySelector('[aria-label="Next"]')?.closest('button') as HTMLElement).click();
+			await vi.advanceTimersByTimeAsync(0);
+			flushSync();
+			expect(drawnPicture()).toBe(true);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(line.asked.some(([what]) => what === 'on')).toBe(false);
+		});
 	});
 
 	it('goes when the file it was opened on is refused', async () => {

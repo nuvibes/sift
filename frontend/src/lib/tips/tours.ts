@@ -141,23 +141,27 @@ export const TOURS: readonly Tour[] = [
 				sentence: 'Play some files at random, the files you selected, or a Saved Layout.'
 			},
 			{
-				at: 'theater-cell',
+				// The bar stands for the cells, which draw nothing until the wall starts.
+				at: 'theater-bar',
 				mark: 'casino',
-				heading: 'Right-click a cell',
+				heading: "A cell's controls",
 				sentence:
-					'Right-click a cell for its controls, with Randomize, Hear only this and Full screen first.'
-			},
-			{
-				at: 'theater-cell',
-				mark: 'keyboard',
-				heading: 'Number keys',
-				sentence: 'Press 1 to 4 to choose a cell, whose number shows while you point at it.'
+					'Use this bar, or right-click a cell, where Randomize, Hear only this cell and Full screen come first.',
+				placement: 'top'
 			},
 			{
 				at: 'theater-all',
 				mark: 'grid_view',
 				heading: 'All cells',
 				sentence: 'Press All or Ctrl + A, and the controls reach every cell.',
+				placement: 'top'
+			},
+			{
+				at: 'theater-bar',
+				mark: 'keyboard',
+				heading: 'Number keys',
+				sentence:
+					"Press a cell's number to choose the cell this bar controls, and point at a cell to see its number.",
 				placement: 'top'
 			},
 			{

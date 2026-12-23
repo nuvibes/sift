@@ -23,6 +23,7 @@ import aiohttp
 
 from sift.kernel.log import get_logger
 from sift.kernel.ratelimit import HostRateLimiter, Sleep, parse_retry_after
+from sift.kernel.sizes import size_said
 from sift.slices.download.sources import failures, progress, ratelimit
 from sift.slices.download.sources.errors import (
     NO_ANSWER_MESSAGE,
@@ -53,8 +54,6 @@ _FETCH_FAILED_MESSAGE = "The download didn't finish. Try again in a few minutes.
 #: other refusal is the same answer on the next attempt, so it is not asked again here.
 _TOO_MANY_REQUESTS = 429
 _SERVER_TROUBLE = range(500, 600)
-_MEGABYTE = 1024 * 1024
-_KILOBYTE = 1024
 # A live-but-crawling transfer is abandoned once it has had a grace period to get going and still
 # cannot sustain even this average rate. Well below any healthy CDN, so it only catches real trouble.
 _STALL_GRACE_SEC = 30.0
@@ -103,31 +102,24 @@ def _make_timeout(policy: RunPolicy = POLICY) -> aiohttp.ClientTimeout:
     return policy_timeout(policy)
 
 
-def _size_words(size: int) -> str:
-    """A size the way the settings state one: whole megabytes, or kilobytes under one."""
-    if size < _MEGABYTE:
-        return f"{max(1, size // _KILOBYTE)} KB"
-    return f"{round(size / _MEGABYTE)} MB"
-
-
 def _too_large(size: int, largest: int, *, stated: bool = True) -> Skipped:
     """The sentence for a file over the ceiling. A file whose size the Site did not state is only
     known to be too large once it has passed the ceiling, so it is said as stopped, not measured."""
     if not stated:
         return Skipped(
-            f'Sift stopped this file at {_size_words(largest)}, because "Skip files larger '
-            f'than" is set to {_size_words(largest)}.'
+            f'Sift stopped this file at {size_said(largest)}, because "Skip files larger '
+            f'than" is set to {size_said(largest)}.'
         )
     return Skipped(
-        f'Sift skipped this {_size_words(size)} file, because "Skip files larger than" is set '
-        f"to {_size_words(largest)}."
+        f'Sift skipped this {size_said(size)} file, because "Skip files larger than" is set '
+        f"to {size_said(largest)}."
     )
 
 
 def _too_small(size: int, smallest: int) -> Skipped:
     return Skipped(
-        f'Sift skipped this {_size_words(size)} file, because "Skip files smaller than" is set '
-        f"to {_size_words(smallest)}."
+        f'Sift skipped this {size_said(size)} file, because "Skip files smaller than" is set '
+        f"to {size_said(smallest)}."
     )
 
 

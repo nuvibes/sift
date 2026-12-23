@@ -103,14 +103,16 @@ export class Wall {
 
 	/** Opened on nothing and not started yet: the wall offers its starts instead of cells. */
 	get waiting(): boolean {
-		return !this.#draws && !this.opening && this.cells.every((cell) => cell.state === 'empty');
+		return !this.opening && this.#unstarted;
+	}
+
+	get #unstarted(): boolean {
+		return !this.#draws && this.cells.every((cell) => cell.state === 'empty');
 	}
 
 	/** The first start: one file each out of the whole library, as an arrival with autoplay draws. */
 	async drawAtRandom(): Promise<void> {
-		this.#chosen = true;
-		this.#draws = true;
-		this.#play();
+		this.#start(true);
 		this.opening = true;
 		try {
 			await this.#openSomewhere();
@@ -121,10 +123,8 @@ export class Wall {
 
 	/** Files or Loops handed over in order: cell k plays the k-th, then every C-th after it, C the cells. */
 	playList(handed: readonly Handed[]): void {
-		this.#chosen = true;
-		this.#draws = false;
 		if (!this.#opened) this.#handedFirst = true;
-		this.#play();
+		this.#start(false);
 		const cells = this.cells;
 		cells.forEach((cell, at) => {
 			const mine = dealt(handed, at, cells.length);
@@ -133,8 +133,10 @@ export class Wall {
 		});
 	}
 
-	/* A start is a press, so the wall plays; the sound stays as it was. */
-	#play(): void {
+	/* Every start is a press, so the wall plays; the sound stays as it was. */
+	#start(draws: boolean): void {
+		this.#chosen = true;
+		this.#draws = draws;
 		this.paused = false;
 		this.all.forEach((cell) => (cell.paused = false));
 	}
@@ -528,7 +530,9 @@ export class Wall {
 		};
 	}
 
+	/** Put a Saved Layout up: a start on a wall waiting for one; else the wall keeps its hold. */
 	adopt(saved: { id?: string; layout: string; shape?: unknown; cells: SavedCell[] }): void {
+		if (this.#unstarted) this.#start(true);
 		this.#savedWall = saved.id ?? null;
 		this.#chosen = true;
 		this.#draws = true;

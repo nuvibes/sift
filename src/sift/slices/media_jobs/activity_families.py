@@ -39,6 +39,7 @@ from sift.kernel.jobs.queue import LiveProducts, LiveWork
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.room import ROOM_FLOOR_BYTES
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
+from sift.kernel.sizes import size_said
 from sift.slices.media_jobs.activity_wire import (
     FamilyOfWork,
     KindOfWork,
@@ -92,7 +93,7 @@ WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders."
 #: The same with the folders named: those Sift still has, as `_joined` writes them.
 WAITING_FOR_NAMED = "Waiting for {folders} to answer."
 #: Work nobody pressed that waits for space on the disk Sift works on (`kernel/jobs/room.py`).
-NO_ROOM = f"Blocked: less than {ROOM_FLOOR_BYTES // 1024**3} GB free on the disk Sift works on."
+NO_ROOM = f"Blocked: less than {size_said(ROOM_FLOOR_BYTES)} free on the disk Sift works on."
 
 
 async def _held_for_quiet_hours(board: Switchboard, queue: JobQueue | None) -> Mapping[str, int]:

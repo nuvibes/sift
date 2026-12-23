@@ -97,7 +97,15 @@ async def set_from_archive(
     stills = await content.stills_among(asset_ids)
     if len(stills) != len(asset_ids):
         return None
-    photo_set, added = await service.from_archive(root_id, rel_path, name, stills)
+
+    async def folders() -> list[str]:
+        members = await content.archive_members(root_id, rel_path)
+        return list({one.folder_id for one in members if one.folder_id is not None})
+
+    grouped = await service.from_archive(root_id, rel_path, name, stills, folders)
+    if grouped is None:
+        return None
+    photo_set, added = grouped
     if added:
         log.info("photo_sets.derived_from_archive", photo_set=photo_set.id, pictures=added)
     return photo_set.id

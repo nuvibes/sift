@@ -25,6 +25,7 @@ from typing import IO, Any
 from sift.kernel import subprocess_confine as confine
 from sift.kernel.long_lived import LongLivedChild as LongLivedChild
 from sift.kernel.long_lived import start_long_lived as start_long_lived
+from sift.kernel.sizes import size_said
 from sift.kernel.subprocess_capture import capture_once as _capture_once
 from sift.kernel.subprocess_jobs import (
     _EXTENDED_LIMIT_INFORMATION,
@@ -241,7 +242,7 @@ async def run(
         # Streamed lines were each handed over whole; otherwise the output is the answer.
         if cut and on_line is None:
             raise OutputTooLong(
-                f"{command[0]!r} answered with more than {_MAX_OUTPUT_BYTES >> 20} MiB,"
+                f"{command[0]!r} answered with more than {size_said(_MAX_OUTPUT_BYTES)},"
                 " which is more than Sift reads"
             )
         return SubprocessResult(returncode=process.returncode or 0, stdout=stdout, stderr=stderr)

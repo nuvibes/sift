@@ -20,6 +20,7 @@
 	import { between, followEachFrame, screenChanges } from '$lib/components/player/motion';
 	import { durationToken, easingToken, motion } from '$lib/shell/motion.svelte';
 	import { matches } from '$lib/shell/shortcuts';
+	import { guide } from '$lib/tips/guide.svelte';
 	import { api, isMissing } from '$lib/api/client';
 	import { arrivals, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 
@@ -218,6 +219,8 @@
 		if (sentAway) return false;
 		// A wall waiting for its start keeps its bars, which hold the other ways in.
 		if (wall.waiting) return true;
+		// The Theater tour points at the bars.
+		if (guide.tour === 'tour.theater') return true;
 		// On the bar, by pointer or keyboard, or in anything it opened: somebody is using it.
 		if (overTheBar || focusHeld || screenBar.open !== null) return true;
 		/* `stirred` too, so a parked pointer still lets the chrome go. */

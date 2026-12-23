@@ -193,7 +193,15 @@ class CompressService:
             )
 
         facts = source_facts(asset)
-        verdict = plan.judge(facts, target_bytes=target.bytes, compatibility=target.compatibility)
+        verdict = plan.judge(
+            facts,
+            target_bytes=target.bytes,
+            compatibility=target.compatibility,
+            name=filename,
+        )
+        rewrap_only = not verdict.copy_only and plan.rewrap_is_enough(
+            facts, target_bytes=target.bytes
+        )
         return FileVerdict(
             asset_id=asset_id,
             filename=filename,
@@ -203,9 +211,8 @@ class CompressService:
             smallest_reachable_bytes=verdict.smallest_reachable_bytes,
             reason=verdict.reason,
             copy_only=verdict.copy_only,
-            rewrap_only=(
-                not verdict.copy_only and plan.rewrap_is_enough(facts, target_bytes=target.bytes)
-            ),
+            rewrap_only=rewrap_only,
+            estimate_unsure=verdict.estimate_unsure,
             converts_audio=target.compatibility and plan.needs_audio_conversion(facts),
         )
 
@@ -268,7 +275,13 @@ class CompressService:
                 "compatibility": target.compatibility,
             },
         )
-        return SampleStarted(job_id=job_id)
+        facts = source_facts(asset)
+        rewrapped = plan.rewrap_is_enough(facts, target_bytes=target.bytes)
+        return SampleStarted(
+            job_id=job_id,
+            whole_over_sample=None if rewrapped else plan.whole_over_sample(facts),
+            sound_bytes=plan.sound_bytes(facts),
+        )
 
     async def record(
         self,

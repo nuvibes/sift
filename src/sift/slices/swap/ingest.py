@@ -49,6 +49,7 @@ from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY, JobContext
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.seams import ReindexSeam
+from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.vocabulary import VIA_SWAP, Subject
 from sift.slices.swap import leftovers, models, store, transfer
 
@@ -332,7 +333,9 @@ async def _refuse_unless_as_offered(session: LandingSession, received: Received)
         log.warning("swap.file_refused", swap=session.short_id, reason=UNWANTED)
         raise Refused(UNWANTED)
     if not received.checked:
-        whole = await asyncio.to_thread(whole_digest, received.staged)
+        whole = await heard(
+            received.staged, lambda waited: whole_digest(HeardPath(received.staged, waited))
+        )
         if whole != received.digest.strip().lower():
             log.warning("swap.file_refused", swap=session.short_id, reason=DIGEST)
             raise Refused(DIGEST)
@@ -777,7 +780,7 @@ _DIGEST_CHUNK = 4 * 1024 * 1024
 
 
 def whole_digest(path: Path) -> str:
-    """The BLAKE3 of the whole file, hex. Blocking; Sift's own workspace, never a library file."""
+    """The BLAKE3 of the whole file, hex. Blocking."""
     hasher = blake3()
     with path.open("rb") as handle:
         while chunk := handle.read(_DIGEST_CHUNK):

@@ -374,6 +374,7 @@ def test_env_example_parses(
     """The shipped .env.example loads."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".env").write_text((repo_root / ".env.example").read_text())
+    monkeypatch.delenv("SIFT_DATA_DIR")  # the session's own folder, see `own_folders`
 
     settings = Settings()
 

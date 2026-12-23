@@ -58,8 +58,8 @@ async def test_a_stored_value_reaches_the_run() -> None:
     assert read.pacing.retries == 1
     assert read.pacing.timeout_seconds == 90.0
     assert read.pacing.bytes_per_second == 500 * 1024
-    assert read.filters.at_most_bytes == 2048 * 1024 * 1024
-    assert read.filters.at_least_bytes == 3 * 1024 * 1024
+    assert read.filters.at_most_bytes == 2048 * 1_000_000
+    assert read.filters.at_least_bytes == 3 * 1_000_000
     assert read.pacing.wait_after_too_many_requests == 240.0
     assert read.quality == QUALITY_BEST
     assert read.verbose is True

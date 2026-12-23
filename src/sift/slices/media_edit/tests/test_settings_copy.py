@@ -34,7 +34,7 @@ def test_the_sizes_start_at_discords_limits() -> None:
         Preset.SMALL: 10,
         Preset.STANDARD: 50,
         Preset.LARGE: 100,
-        Preset.VERY_LARGE: 1024,
+        Preset.VERY_LARGE: 1000,
     }
 
 

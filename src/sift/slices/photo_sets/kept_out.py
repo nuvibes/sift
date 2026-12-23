@@ -7,7 +7,9 @@ stays out when its folder moves; creating a set from it by hand lets it in again
 
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -20,6 +22,10 @@ _KEEP = (
 )
 _LET_IN = "DELETE FROM photo_set_kept_out WHERE zip_name = ? AND folder_id = ?"
 _FOLDERS_KEEPING = "SELECT folder_id FROM photo_set_kept_out WHERE zip_name = ?"
+_KEPT_OUT_OF = (
+    "SELECT 1 FROM photo_set_kept_out"
+    " WHERE zip_name = ? AND folder_id IN (SELECT value FROM json_each(?)) LIMIT 1"
+)
 _ZIP_OF_SET = (
     "SELECT archive_root_id, archive_rel_path FROM photo_sets"
     " WHERE id = ? AND archive_rel_path IS NOT NULL"
@@ -56,6 +62,12 @@ async def is_kept_out(
     folders = {str(row["folder_id"]) for row in rows}
     members = await content.archive_members(root_id, rel_path)
     return any(one.folder_id in folders for one in members)
+
+
+async def kept_out_on(connection: Connection, rel_path: str, folder_ids: Sequence[str]) -> bool:
+    """`is_kept_out` inside the write that would create the set, for a ZIP file in these folders."""
+    asked = (PurePosixPath(rel_path).name, json.dumps(list(folder_ids)))
+    return bool(list(await connection.execute_fetchall(_KEPT_OUT_OF, asked)))
 
 
 async def keep_out_on(connection: Connection, zip_file: ZipFile) -> None:

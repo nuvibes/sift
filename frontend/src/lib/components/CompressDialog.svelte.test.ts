@@ -18,6 +18,7 @@ import { flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import CompressDialog from './CompressDialog.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 import source from './CompressDialog.svelte?raw';
 import pressable from '$lib/components/common/Pressable.svelte?raw';
 import KindBars from '$lib/components/insights/KindBars.svelte';
@@ -63,14 +64,15 @@ function verdict(over: Partial<Record<string, unknown>> = {}) {
 	return {
 		asset_id: 'a1',
 		filename: 'clip.mp4',
-		output_filename: 'clip-10MB.mp4',
+		output_filename: 'clip-8MB.mp4',
 		reachable: true,
-		predicted_bytes: 9 * 1024 * 1024,
+		predicted_bytes: 6_000_000,
 		smallest_reachable_bytes: null,
 		reason: null,
 		copy_only: false,
 		rewrap_only: false,
 		converts_audio: false,
+		estimate_unsure: false,
 		skip_reason: null,
 		...over
 	};
@@ -78,7 +80,7 @@ function verdict(over: Partial<Record<string, unknown>> = {}) {
 
 function reply(over: Partial<Record<string, unknown>> = {}) {
 	return {
-		target_bytes: 10 * 1024 * 1024,
+		target_bytes: 8_000_000,
 		files: [verdict()],
 		eligible_count: 1,
 		unreachable_count: 0,
@@ -97,7 +99,7 @@ beforeEach(() => {
 	answers.preflight.mockReset().mockResolvedValue(reply());
 	answers.start.mockReset().mockResolvedValue({ job_ids: ['j1'], started: 1, skipped: 0 });
 	answers.sample.mockReset().mockResolvedValue({ job_id: 'j-sample' });
-	answers.waitForSample.mockReset().mockResolvedValue(true);
+	answers.waitForSample.mockReset().mockResolvedValue(1_000_000);
 });
 
 afterEach(() => {
@@ -156,18 +158,26 @@ describe('the compression sheet', () => {
 				files: [
 					verdict({
 						reachable: false,
-						reason: 'This is 2h 14m of 3840x2160 video.',
+						reason: 'clip.mp4 is 2h 14m of 3840x2160 video.',
+						predicted_bytes: null
+					}),
+					verdict({
+						asset_id: 'a2',
+						filename: 'other.mp4',
+						reachable: false,
+						reason: 'other.mp4 is 9m of 3840x2160 video.',
 						predicted_bytes: null
 					})
 				],
-				eligible_count: 1,
-				unreachable_count: 1,
-				suggested_target_bytes: 700 * 1024 * 1024
+				eligible_count: 2,
+				unreachable_count: 2,
+				suggested_target_bytes: 700_000_000
 			})
 		);
-		await render();
+		await render(['a1', 'a2']);
 
-		expect(document.body.textContent).toContain('This is 2h 14m of 3840x2160 video.');
+		expect(document.body.textContent).toContain('clip.mp4 is 2h 14m of 3840x2160 video.');
+		expect(document.body.textContent).toContain('other.mp4 is 9m of 3840x2160 video.');
 		// And it ends in an alternative rather than a dead end.
 		expect(document.body.textContent).toContain('700 MB');
 	});
@@ -243,7 +253,7 @@ describe('the compression sheet', () => {
 		await render();
 
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
-			'1 file is already this size or smaller, so Sift leaves it alone.'
+			"clip.mp4 is already 8.0 MB or smaller, so there's nothing to compress."
 		);
 		// And does not offer to compress it. The server skips a file that already fits, so a button
 		// counting it promises work that the message afterwards says did not happen.
@@ -254,14 +264,21 @@ describe('the compression sheet', () => {
 	it('says it in the plural for several files that already meet the target', async () => {
 		answers.preflight.mockResolvedValue(
 			reply({
-				files: [verdict({ copy_only: true }), verdict({ copy_only: true })],
+				files: [
+					verdict({ copy_only: true }),
+					verdict({ asset_id: 'a2', filename: 'other.mp4', copy_only: true })
+				],
 				copy_only_count: 2
 			})
 		);
-		await render();
+		await render(['a1', 'a2']);
 
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
-			'2 files are already this size or smaller, so Sift leaves them alone.'
+			"2 files are already 8.0 MB or smaller, so there's nothing to compress."
+		);
+		// And which two.
+		expect([...document.querySelectorAll('.capped-list li')].map((one) => one.textContent)).toEqual(
+			['clip.mp4', 'other.mp4']
 		);
 	});
 
@@ -311,10 +328,63 @@ describe('the compression sheet', () => {
 	});
 });
 
+const words = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');
+
+describe('one file', () => {
+	it('is named in the question', async () => {
+		await render();
+		expect(words()).toContain('Compress clip.mp4?');
+	});
+
+	it('is named, and linked, in the message that it started', async () => {
+		const show = vi.spyOn(toasts, 'show');
+		await render();
+		button()!.click();
+		await vi.waitFor(() => expect(show).toHaveBeenCalled());
+		expect(show.mock.calls[0][0]).toEqual([
+			'Compressing ',
+			{ text: 'clip.mp4', kind: 'asset', id: 'a1' },
+			' in the background'
+		]);
+		show.mockRestore();
+	});
+
+	it('says its sizes as every other screen does', async () => {
+		await render();
+		expect(words()).toContain('About 6.0 MB, estimated before compressing.');
+	});
+
+	it('says when the estimate can be too low', async () => {
+		answers.preflight.mockResolvedValue(reply({ files: [verdict({ estimate_unsure: true })] }));
+		await render();
+		expect(words()).toContain(
+			"clip.mp4 uses more data for each frame than Sift's highest quality does, so the copy can come out larger than 8.0 MB. To measure the copy first, press Show a few seconds."
+		);
+	});
+});
+
 describe('the sample', () => {
+	it('gives a measured size in the place of the estimate', async () => {
+		answers.preflight.mockResolvedValue(reply({ files: [verdict({ estimate_unsure: true })] }));
+		answers.sample.mockResolvedValue({ job_id: 's', whole_over_sample: 5, sound_bytes: 41_253 });
+		answers.waitForSample.mockResolvedValue(6_000_000);
+		await render();
+		[...document.querySelectorAll('button')]
+			.find((one) => /few seconds/.test(one.textContent ?? ''))!
+			.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words()).toContain(
+				'Measured on the few seconds shown, the copy of clip.mp4 is about 30 MB, over 8.0 MB.'
+			);
+		});
+		expect(words()).not.toContain('estimated before compressing');
+		expect(words()).not.toContain('can come out larger');
+	});
+
 	it('is offered for one file, and encodes a few seconds on request', async () => {
 		answers.sample.mockResolvedValue({ job_id: 'j-sample' });
-		answers.waitForSample.mockResolvedValue(true);
+		answers.waitForSample.mockResolvedValue(1_000_000);
 		await render(['a1']);
 
 		const ask = [...document.querySelectorAll('button')].find((one) =>
@@ -347,7 +417,7 @@ describe('the sample', () => {
 
 	it('says so when the sample could not be made', async () => {
 		answers.sample.mockResolvedValue({ job_id: 'j-sample' });
-		answers.waitForSample.mockResolvedValue(false);
+		answers.waitForSample.mockResolvedValue(null);
 		await render(['a1']);
 
 		const ask = [...document.querySelectorAll('button')].find((one) =>
@@ -360,6 +430,17 @@ describe('the sample', () => {
 
 		expect(document.body.textContent).toContain("couldn't create the sample");
 		expect(document.querySelector('video')).toBeNull();
+	});
+});
+
+describe('the buttons', () => {
+	afterEach(removeStyles);
+
+	it('stand the same space under the question as on the other sheets', async () => {
+		await render();
+		const panel = document.querySelector('.panel') as HTMLElement;
+		applyStyles(source, panel);
+		expect(getComputedStyle(panel).marginBlockEnd).toBe('var(--space-5)');
 	});
 });
 

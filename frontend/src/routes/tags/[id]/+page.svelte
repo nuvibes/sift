@@ -11,7 +11,8 @@
 	import type { CoverMore, Frame } from '$lib/entity/cover-frame';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import type { Crumb } from '$lib/components/common';
-	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
+	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { EntitySubject } from '$lib/entity/subject.svelte';
@@ -62,6 +63,7 @@
 	import { GREYED } from '$lib/tips/greyed';
 
 	const tagId = $derived(page.params.id ?? '');
+	const here = stillHere(() => tagId);
 	/* History has no wall behind it, so it is kept out of `tabsFor`. */
 	const HISTORY = 'history';
 
@@ -94,10 +96,7 @@
 	/* Deleting the tag. The files it was on are untouched: what goes is the tag, its other
 	 * names, and the rows joining it to files, so those files simply stop carrying it. */
 	async function removeTag() {
-		const one = tagId;
-		await tags.remove(one);
-		toasts.show('Tag deleted. The files it was on are still here.', { tone: 'success' });
-		if (one === tagId) await leaveFor('/tags');
+		await deleteFromPage('tag', tag, (one) => tags.remove(one), here);
 	}
 
 	/* Set the still this tag is drawn as, from one of its own files. */
@@ -316,10 +315,11 @@
 	 *  route wrote through the record's own writer (so a hand link records what it filled in, the
 	 *  same as one made from a queue) and this page holds a copy. */
 	async function afterLinked() {
+		const one = tagId;
 		await reloadSources();
-		if (!tagId) return;
+		if (!one || !here.about(one)) return;
 		try {
-			subject.value = await tags.one(tagId);
+			subject.value = await tags.one(one);
 		} catch {
 			/* The save has landed; a failed re-read is a stale screen, not a failed save. */
 		}
@@ -349,7 +349,7 @@
 			/* "Part of": the tag this one is filed under, by name. Empty takes it back to the top. */
 			parent: String(draft.parent ?? '').trim()
 		});
-		if (one === tagId) editing = false;
+		if (here.about(one)) editing = false;
 		toasts.show('Details saved', { tone: 'success' });
 	}
 	/* The trail, handed to whichever grid is showing and drawn by the frame's band above the

@@ -21,6 +21,7 @@ import aiohttp
 
 from sift.kernel.log import get_logger
 from sift.kernel.public_net import UrlRejected
+from sift.kernel.sizes import size_said
 
 log = get_logger(__name__)
 
@@ -29,7 +30,7 @@ SCHEMES = frozenset({"https"})
 
 #: The most one file may be. A person in a file is about 2 kB a face of numbers, so this holds
 #: tens of thousands of people with pictures; a bigger answer is not a facial fingerprints file.
-MOST_BYTES = 200 * 1024 * 1024
+MOST_BYTES = 200_000_000
 
 #: The longest one check may take, connecting, redirects and the whole body together.
 MOST_SECONDS = 600.0
@@ -43,7 +44,7 @@ _CHUNK = 256 * 1024
 NOT_HTTPS = "Use an address that starts with https://. Sift doesn't ask plain http addresses."
 PRIVATE = "That address is on a private or local network, so Sift didn't ask it."
 NO_HOST = "That doesn't look like a web address."
-TOO_LARGE = f"The file is larger than {MOST_BYTES // (1024 * 1024)} MB, so Sift didn't import it."
+TOO_LARGE = f"The file is larger than {size_said(MOST_BYTES)}, so Sift didn't import it."
 TOO_SLOW = "The address took too long to answer, so Sift stopped asking."
 TOO_MANY_HOPS = "That address redirects too many times, so Sift stopped asking."
 UNREACHED = "Sift couldn't reach that address."

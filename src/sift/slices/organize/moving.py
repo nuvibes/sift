@@ -22,12 +22,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
+from sift.kernel import lanes
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import ContentStore, LibraryStore, Location, Root
 from sift.kernel.content.tree import TreeReads
@@ -45,10 +46,12 @@ from sift.kernel.library_write import Room
 from sift.kernel.log import get_logger
 from sift.kernel.paths import same_filesystem
 from sift.kernel.sizes import size_said
+from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.vocabulary import MOVE_QUEUE
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Named, Piece, Preview, Recorded, Reversal, Worded
 from sift.slices.organize import transfer
+from sift.slices.organize.asking import answered, ask
 from sift.slices.organize.batch import moves_of
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
 from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
@@ -215,11 +218,18 @@ class Mover:
         ids = sorted({one.asset_id for one in members})
         if not ids or busy.intersection(ids) or await self.finished.unfinished_among(ids):
             return None
+        source = await self._library.get_root(root_id)
+        if source is None:
+            return None
         try:
-            path = await self._content.container_path_of(members[0])
+            path = await answered(
+                Path(source.abs_path), partial(self._content.container_path_of, members[0])
+            )
+            size = await lanes.ask(path, partial(_size_or_none, path))
         except (LookupError, ValueError):
             return None
-        size = await asyncio.to_thread(_size_or_none, path)
+        except lanes.StoppedAnswering:
+            return None  # nobody can say it is whole now, so it goes another time
         if size is None:
             return None
         return Ready(members[0], placed.destination(archive), size, archive=archive)
@@ -274,10 +284,13 @@ class Mover:
         target = await self._library.get_root(placed.target.root_id)
         if source is None or target is None:
             return False
-        here = partial(same_filesystem, path)
-        return await asyncio.to_thread(here, Path(source.abs_path)) and not await asyncio.to_thread(
-            here, Path(target.abs_path)
-        )
+        from_base, to_base = Path(source.abs_path), Path(target.abs_path)
+        try:
+            return await ask(
+                from_base, partial(same_filesystem, path, from_base)
+            ) and not await ask(to_base, partial(same_filesystem, path, to_base))
+        except lanes.StoppedAnswering:
+            return False
 
     async def keep_going(self, stop: asyncio.Event, *, every: float = LOOK_EVERY) -> None:
         """Settle moves a stop interrupted, and look for files ready to move, until told to stop."""
@@ -311,6 +324,9 @@ class Mover:
     async def run(self, context: JobContext) -> None:
         """One task: a rule's finished files, a Move somebody pressed, or a folder changing
         location."""
+        # One left part way (by a stop, or a disk that stopped answering) is finished or taken back
+        # before its file is looked at again.
+        await self._organizer.settle_moves()
         rule_id = context.payload.get("rule_id")
         if self.changer is not None and isinstance(context.payload.get(FOLDER_CHANGE), str):
             await self.changer.run(context)
@@ -343,7 +359,11 @@ class Mover:
                         break
                     await _between(context)
                     await flight.start(
-                        partial(self._one_ready, one, placed, root, tally),
+                        partial(
+                            held_by_the_target,
+                            root,
+                            partial(self._one_ready, one, placed, root, tally),
+                        ),
                         size=one.size,
                         key=one.to_rel_path.casefold(),
                         room=partial(self._cannot_take, root, one.to_rel_path),
@@ -357,6 +377,9 @@ class Mover:
                 rule_id, str(waiting), waits=waits, wait_until=now + retry, now=now
             )
             raise JobHeld(str(waiting), retry_in=retry) from waiting
+        except lanes.StoppedAnswering:
+            await self._touched(tally.assets)
+            raise
         await self._touched(tally.assets)
         await self._rules.say(rule_id, tally.what_stayed(), now=self._organizer.now())
         await context.set_note(tally.said())
@@ -432,7 +455,17 @@ class Mover:
                         await tally.moved([asset_id], sizes[asset_id])
                         continue
                     pressed = partial(
-                        self._one_pressed, asset_id, folder_id, actor, copy, sizes[asset_id], tally
+                        held_by_the_target,
+                        root,
+                        partial(
+                            self._one_pressed,
+                            asset_id,
+                            folder_id,
+                            actor,
+                            copy,
+                            tally,
+                            sizes[asset_id],
+                        ),
                     )
                     await flight.start(
                         pressed,
@@ -445,6 +478,9 @@ class Mover:
             waits = self._waits.get(folder.root_id, 0) + 1
             self._waits[folder.root_id] = waits
             raise JobHeld(str(waiting), retry_in=waited(waits)) from waiting
+        except lanes.StoppedAnswering:
+            await self._touched(tally.assets)
+            raise
         self._waits.pop(folder.root_id, None)
         await self._touched(tally.assets)
         await context.set_note(tally.said())
@@ -455,8 +491,8 @@ class Mover:
         folder_id: str,
         actor: Viewer,
         copy: str | None,
-        size: int,
         tally: _Tally,
+        size: int,
     ) -> None:
         """One file of a Move somebody pressed, moved or left with the reason."""
         try:
@@ -471,8 +507,25 @@ async def pace_of(root: Root | None) -> Pace:
     """How many files of a move to `root` go at once, as moves there found; one where it is gone."""
     if root is None:
         return Pace()
-    # Any file in the library folder: its storage is what the pace is kept by.
-    return await asyncio.to_thread(pace_for, Path(root.abs_path) / "file")
+    base = Path(root.abs_path)
+    try:
+        # Any file in the library folder: its storage is what the pace is kept by.
+        return await ask(base, partial(pace_for, base / "file"))
+    except lanes.StoppedAnswering:
+        return Pace()  # each file asks for room first, and is held there
+
+
+async def held_by_the_target(
+    root: Root | None, work: Callable[[], Coroutine[Any, Any, None]]
+) -> None:
+    """One file's move, held as a full target holds it where the target is what stopped answering;
+    a source that did goes back in the line until it answers."""
+    try:
+        await work()
+    except lanes.StoppedAnswering as stopped:
+        if (why := await cannot_take(root, "x", 0)) is not None:
+            raise _Wait(why) from stopped
+        raise
 
 
 def _name_of(locations: list[Location], copy: str | None) -> str:
@@ -487,12 +540,15 @@ async def cannot_take(root: Root | None, rel_path: str, size: int) -> str | None
     """Why the target cannot take this file now, or None when it can."""
     # A library folder taken out of the library meanwhile is away for good; said the same.
     base = Path(root.abs_path) if root is not None else None
-    if base is None or not await asyncio.to_thread(base.is_dir):
+    if base is None:
         return AWAY
-    directory = await asyncio.to_thread(_nearest_existing, base, base / rel_path)
-    if not await asyncio.to_thread(transfer.room_for, directory, size):
-        return FULL
-    return None
+    try:
+        if not await ask(base, base.is_dir):
+            return AWAY
+        directory = await ask(base, partial(_nearest_existing, base, base / rel_path))
+        return None if await ask(directory, partial(transfer.room_for, directory, size)) else FULL
+    except lanes.StoppedAnswering:
+        return AWAY
 
 
 def _already_in(
@@ -607,6 +663,8 @@ class MoveReceipts:
                 put_back.append((await self._organizer.undo(move_id, actor=viewer)).asset_id)
             except OrganizeRefused as refused:
                 said = str(refused)
+            except lanes.StoppedAnswering:
+                said = NOT_ANSWERING
         if put_back:
             await self._touched(put_back)
         return Reversal(put_back=len(put_back), of=len(moves), said=said)

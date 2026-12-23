@@ -13,6 +13,7 @@ identifies it, are the same afterwards as before.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,8 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.job_lines import lines_for, plain
+from sift.kernel.access.sentences_feed import _template as feed_template
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
@@ -28,6 +31,11 @@ from sift.kernel.library_write import LibraryWriteRefused
 from sift.slices.media_edit import jobs as job_module
 from sift.slices.media_edit import plan, tuning
 from sift.slices.media_edit.jobs import compress, compress_sample
+from sift.slices.media_edit.missed import (
+    missed_note,
+    named_for_its_size,
+    renamed_for_its_size,
+)
 from sift.slices.media_edit.refusals import ProductionFailed
 from sift.slices.media_edit.service import PRODUCED_TAG, CompressService
 from sift.slices.media_edit.tests.conftest import FakeDuplicates, FakeReindexer, Library
@@ -927,17 +935,14 @@ async def test_an_overridden_impossible_target_keeps_the_smallest_and_says_so(
     job_queue: JobQueue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Somebody was told it would not fit and went ahead. They get the closest Sift can come.
-
-    Not nothing, and not silence: the job carries a note saying what it actually managed, because
-    a file that is four times the size asked for is not a failure and is not a success either.
-    """
+    """The copy is named for the size it is, never the size asked for, and the task names both files
+    and both sizes."""
     original = await add_file(managed, "clip.mp4")
     await _pretend_it_is_a_long_video(temp_db, original.asset.id)
     body = (CORPUS / "accepted.mp4").read_bytes()
 
     async def always_too_big(argv: list[str], **_: Any) -> bytes:
-        Path(argv[-1]).write_bytes(body + b"\0" * (5 * 1024 * 1024))
+        Path(argv[-1]).write_bytes(body + b"\0" * (5_000_000 - len(body)))
         return b""
 
     monkeypatch.setattr(job_module, "run_tool", always_too_big)
@@ -954,15 +959,63 @@ async def test_an_overridden_impossible_target_keeps_the_smallest_and_says_so(
         temp_db=temp_db,
         content_store=content_store,
         job_queue=job_queue,
-        target_bytes=1024 * 1024,
+        target_bytes=1_000_000,
     )
 
-    assert (managed.path / "clip-1MB.mp4").is_file()
+    assert sorted(one.name for one in managed.path.iterdir()) == ["clip-5.0MB.mp4", "clip.mp4"]
     row = await temp_db.fetch_one(
-        "SELECT note FROM jobs WHERE type = 'compress' ORDER BY id DESC LIMIT 1", ()
+        "SELECT id, note, payload FROM jobs WHERE type = 'compress' ORDER BY id DESC LIMIT 1", ()
     )
     assert row is not None
-    assert "couldn't reach the size you chose" in str(row["note"])
+    lines = await lines_for(temp_db, access, admin, {"job": json.loads(row["payload"])})
+    assert "".join(piece.text for piece in lines["job"].note) == (
+        "Sift couldn't compress clip.mp4 to 1.0 MB. The smallest copy Sift could create, "
+        "clip-5.0MB.mp4, is 5.0 MB."
+    )
+    assert [piece.kind for piece in lines["job"].note if piece.kind] == ["asset", "asset"]
+    event = await temp_db.fetch_one(
+        "SELECT payload FROM workbench_decisions WHERE verb = 'produced'", ()
+    )
+    assert event is not None
+    line = feed_template("produced", "asset", "asset", True, json.loads(event["payload"]))
+    assert line == "{by} compressed {subjects} from {object}, at 5.0 MB instead of 1.0 MB"
+    # The row's own columns name nothing: a payload travels in a backup.
+    assert "clip" not in str(row["note"])
+
+
+async def test_a_taken_name_does_not_cost_a_copy_that_missed_its_size(
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    organizer: Organizer,
+) -> None:
+    original = await add_file(managed, "clip.mp4")
+    (managed.path / "clip-5.0MB.mp4").write_bytes(b"already here")
+    staged = await organizer.stage_beside(
+        original.asset.id, filename="clip-1MB.mp4", actor=admin, location_id=None
+    )
+
+    claimed = await renamed_for_its_size(organizer, staged, size=5_000_000, actor=admin)
+
+    assert (claimed.filename, claimed.rel_path) == ("clip-5.0MB-1.mp4", "clip-5.0MB-1.mp4")
+    assert claimed.working == staged.working
+
+
+@pytest.mark.parametrize(
+    ("filename", "size", "named"),
+    [
+        ("clip-8MB.mp4", 30_041_253, "clip-30MB.mp4"),
+        ("clip-10MB-8MB.mp4", 30_041_253, "clip-10MB-30MB.mp4"),
+        ("clip-1000MB.mp4", 1_400_000_000, "clip-1.4GB.mp4"),
+    ],
+)
+def test_a_missed_copy_is_named_for_the_size_it_is(filename: str, size: int, named: str) -> None:
+    assert named_for_its_size(filename, size) == named
+
+
+def test_a_copy_barely_over_is_not_said_to_be_the_size_it_missed() -> None:
+    note = plain(missed_note("a", "b", asked=30_000_000, reached=30_041_253))
+    assert note.endswith("is slightly over 30 MB.")
 
 
 async def test_a_copy_identical_to_something_already_indexed_records_nothing(

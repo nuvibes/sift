@@ -712,7 +712,7 @@ async def test_a_speed_limit_below_the_crawl_floor_is_not_abandoned_as_a_crawl(
 async def test_a_declared_size_above_the_ceiling_is_refused_before_a_byte_is_written(
     tmp_path: Path,
 ) -> None:
-    response, content = _counted([b"x"], headers={"Content-Length": str(50 * _MIB)})
+    response, content = _counted([b"x"], headers={"Content-Length": "50000000"})
     dest = tmp_path / "huge.mp4"
 
     with pytest.raises(fetcher.Skipped) as caught:
@@ -720,7 +720,7 @@ async def test_a_declared_size_above_the_ceiling_is_refused_before_a_byte_is_wri
             _as_session(_SeqSession([response])),
             url="https://cdn.example/huge.mp4",
             dest=dest,
-            policy=_policy(at_most=10 * _MIB),
+            policy=_policy(at_most=10_000_000),
         )
 
     assert str(caught.value) == (
@@ -735,7 +735,7 @@ async def test_a_declared_size_above_the_ceiling_is_refused_before_a_byte_is_wri
 async def test_a_stream_that_states_no_size_is_cut_off_once_it_passes_the_ceiling(
     tmp_path: Path,
 ) -> None:
-    response, content = _counted([b"x" * (_MIB // 2 + 1)] * 10)  # no Content-Length at all
+    response, content = _counted([b"x" * 500_001] * 10)  # no Content-Length at all
     dest = tmp_path / "unsized.mp4"
 
     with pytest.raises(fetcher.Skipped) as caught:
@@ -743,11 +743,11 @@ async def test_a_stream_that_states_no_size_is_cut_off_once_it_passes_the_ceilin
             _as_session(_SeqSession([response])),
             url="https://cdn.example/unsized.mp4",
             dest=dest,
-            policy=_policy(at_most=_MIB),
+            policy=_policy(at_most=1_000_000),
         )
 
     assert str(caught.value) == (
-        'Sift stopped this file at 1 MB, because "Skip files larger than" is set to 1 MB.'
+        'Sift stopped this file at 1.0 MB, because "Skip files larger than" is set to 1.0 MB.'
     )
     assert content.read == 2  # two halves and a byte is past 1 MB: nothing after is read
     assert not dest.exists()
@@ -762,11 +762,11 @@ async def test_a_declared_size_below_the_floor_is_refused(tmp_path: Path) -> Non
             _as_session(_SeqSession([response])),
             url="https://cdn.example/thumb.jpg",
             dest=dest,
-            policy=_policy(at_least=_MIB),
+            policy=_policy(at_least=1_000_000),
         )
 
     assert str(caught.value) == (
-        'Sift skipped this 1 KB file, because "Skip files smaller than" is set to 1 MB.'
+        'Sift skipped this 10 B file, because "Skip files smaller than" is set to 1.0 MB.'
     )
     assert content.read == 0
     assert not dest.exists()

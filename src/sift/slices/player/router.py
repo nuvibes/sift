@@ -33,6 +33,7 @@ from sift.kernel.media_sources import CopiesAway, MissingAsset, NoReadableCopy, 
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.reach import refuse_one
 from sift.kernel.serving import keeps, serve_file
+from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.threads import on_serving_thread
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import HARDWARE, QUEUE, SETTINGS, SETTINGS_HUB, part_of
@@ -597,12 +598,17 @@ async def _unplaced(
     """How a file reaches somebody who is not an admin: the blanks laid over it as it is read, or
     the door's copy to send instead; neither for a file with no place."""
     try:
-        return await on_serving_thread(places_served.blanks_for, path, stat), None
+        blanks = await heard(
+            path,
+            lambda waited: places_served.blanks_for(HeardPath(path, waited), stat),
+            on=on_serving_thread,
+        )
+        return blanks, None
     except places_served.NeedsACopy:
         return None, await _the_copy(request, path)
     except places.CannotRemovePlaces as refusal:
         raise _cannot_take_the_place_out() from refusal
-    except OSError:
+    except (OSError, lanes.StoppedAnswering):
         raise _missing() from None
 
 

@@ -2,7 +2,8 @@
 	/* One photo set: its cover and name, the pictures in it, and what else those pictures reach. */
 	import type { Crumb } from '$lib/components/common';
 	import { coverBody, type Frame, type CoverMore } from '$lib/entity/cover-frame';
-	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
+	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { page } from '$app/state';
 	import {
 		Button,
@@ -75,6 +76,7 @@
 		Partial<Pick<components['schemas']['PhotoSetSummary'], 'filling' | 'size_bytes'>>;
 
 	const setId = $derived(page.params.id ?? '');
+	const here = stillHere(() => setId);
 	/* History has no wall behind it, so it is kept out of `tabsFor`. */
 	const HISTORY = 'history';
 
@@ -169,7 +171,7 @@
 		if (notes !== (one.notes ?? null)) {
 			subject.value = await api.put<PhotoSet>(`/photo-sets/${one.id}/notes`, { body: { notes } });
 		}
-		if (one.id === setId) editing = false;
+		if (here.about(one.id)) editing = false;
 		toasts.show('Details saved', { tone: 'success' });
 	}
 
@@ -327,15 +329,7 @@
 	}
 
 	async function remove() {
-		if (!set) return;
-		try {
-			const one = set.id;
-			await api.del(`/photo-sets/${one}`);
-			toasts.show("Photo Set deleted. The pictures haven't moved.", { tone: 'success' });
-			if (one === setId) await leaveFor('/photo-sets');
-		} catch {
-			toasts.show("That Photo Set couldn't be deleted", { tone: 'error' });
-		}
+		await deleteFromPage('photo_set', set, (one) => api.del(`/photo-sets/${one}`), here);
 	}
 	/* The trail, handed to whichever grid is showing and drawn by the frame's band above the
 	   identity band: the same trail on every tab of this page. */

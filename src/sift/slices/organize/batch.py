@@ -27,14 +27,15 @@ rather than holding a request open while a share answers a thousand renames.
 
 from __future__ import annotations
 
-import asyncio
 import os
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
+from functools import partial
 from pathlib import Path
 from typing import Literal, Protocol
 
+from sift.kernel import lanes
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.sentences import names_before
 from sift.kernel.audience import EVERY_ADMIN
@@ -45,6 +46,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import extend_receipt
 from sift.kernel.log import get_logger
 from sift.kernel.naming import MOST_COLLISIONS, Facts, fill, numbered, without_unsafe
+from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.vocabulary import RENAME_QUEUE, Subject
 from sift.kernel.workbench import (
     DOER,
@@ -56,6 +58,7 @@ from sift.kernel.workbench import (
     Worded,
     payload_held,
 )
+from sift.slices.organize.asking import ask
 from sift.slices.organize.service import (
     SEVERAL_COPIES,
     SEVERAL_COPIES_EACH,
@@ -394,7 +397,7 @@ class BatchRenamer:
         stems = {one: fill(template, facts[one]) for one, _ in placed}
         directories = {place.directory for _, place in placed}
         folders = {
-            directory: await asyncio.to_thread(_listing, directory)
+            directory: await ask(directory, partial(_listing, directory))
             for directory in sorted(directories)
         }
         return plan(ordered, stems, folders, on_clash=on_clash)
@@ -480,6 +483,10 @@ class BatchRenamer:
                     done.skipped += 1
                     done.reason = done.reason or str(refused)
                     done.kept.append(Kept(row.asset_id, row.before, str(refused)))
+                except lanes.StoppedAnswering:
+                    done.skipped += 1
+                    done.reason = done.reason or NOT_ANSWERING
+                    done.kept.append(Kept(row.asset_id, row.before, NOT_ANSWERING))
                 else:
                     done.was[organized.asset_id] = row.before
                     await self._noted(

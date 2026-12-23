@@ -724,8 +724,14 @@ async def _copy_events(pane: _Pane) -> list[Event]:
                 # NAMED WHERE IT CAN BE: an unreachable original and a deleted one both fall back
                 # to the sentence that names nothing, so the wording is true of both. The verb is a
                 # word on the row (`_COPY_VERBS`).
-                pieces=say.copied_from(
-                    by_of(actor, name), how, pane.file, None if named is None else piece_of(named)
+                pieces=say.said(
+                    say.copied_from(
+                        by_of(actor, name),
+                        how,
+                        pane.file,
+                        None if named is None else piece_of(named),
+                    ),
+                    say.over_its_size(row["target_bytes"], row["size_bytes"]),
                 ),
                 how=how,
             )
@@ -744,7 +750,10 @@ async def _copy_events(pane: _Pane) -> list[Event]:
                 actor=actor,
                 actor_name=name,
                 kind="copied_into",
-                pieces=say.copied_into(by_of(actor, name), how, pane.file, piece_of(made)),
+                pieces=say.said(
+                    say.copied_into(by_of(actor, name), how, pane.file, piece_of(made)),
+                    say.over_its_size(row["target_bytes"], row["size_bytes"]),
+                ),
                 how=how,
             )
         )

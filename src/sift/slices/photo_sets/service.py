@@ -41,6 +41,7 @@ from sift.kernel.vocabulary import (
     Subject,
 )
 from sift.kernel.wiring import Part
+from sift.slices.photo_sets.kept_out import kept_out_on
 from sift.slices.photo_sets.service_deleting import DeletingMixin
 from sift.slices.photo_sets.service_opinions import OpinionsMixin
 
@@ -770,38 +771,56 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return removed, await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
 
     async def from_archive(
-        self, root_id: str, rel_path: str, name: str, asset_ids: Sequence[str]
-    ) -> tuple[PhotoSet, int]:
-        """Make or fill in the set over one archive's pictures, keyed on library and path."""
+        self,
+        root_id: str,
+        rel_path: str,
+        name: str,
+        asset_ids: Sequence[str],
+        folders: Callable[[], Awaitable[Sequence[str]]],
+    ) -> tuple[PhotoSet, int] | None:
+        """Make or fill in the set over one archive's pictures, keyed on library and path; None for
+        an archive kept out. `folders` is asked for the archive's folders when it has no set."""
         existing = await self._db.fetch_one(_BY_ARCHIVE, (root_id, rel_path))
-        photo_set = (
-            photo_set_from_row(existing)
-            if existing
-            else await self._tie_orphan("archive", asset_ids, _TIE_TO_ARCHIVE, (root_id, rel_path))
-            or await self._tie_orphan(
-                VIA_STASH_LIBRARY, asset_ids, _TIE_TO_ARCHIVE, (root_id, rel_path)
-            )
-            or await self._made_once(
-                lambda: self.create(
-                    name, origin="archive", archive_root_id=root_id, archive_rel_path=rel_path
-                ),
-                _BY_ARCHIVE,
-                (root_id, rel_path),
-            )
-        )
+        if existing is not None:
+            photo_set = photo_set_from_row(existing)
+        else:
+            made = await self._made_once(root_id, rel_path, name, asset_ids, await folders())
+            if made is None:
+                return None
+            photo_set = made
         return await self._fill(photo_set, asset_ids, via=VIA_ARCHIVE)
 
     async def _made_once(
         self,
-        create: Callable[[], Awaitable[PhotoSet]],
-        found_by: str,
-        key: tuple[str, ...],
-    ) -> PhotoSet:
-        """Create the set, or take the one a racing grouping made first."""
+        root_id: str,
+        rel_path: str,
+        name: str,
+        asset_ids: Sequence[str],
+        folder_ids: Sequence[str],
+    ) -> PhotoSet | None:
+        """The set tied or created, or the one a racing grouping made first. Whether the archive is
+        kept out is asked in the same write: an Undo since the scan asked has the last word."""
+        orphans = [
+            await self._orphan(origin, asset_ids) for origin in ("archive", VIA_STASH_LIBRARY)
+        ]
         try:
-            return await create()
+            async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+                if await kept_out_on(connection, rel_path, folder_ids):
+                    return None
+                for orphan in filter(None, orphans):
+                    tie = (root_id, rel_path, orphan)
+                    rows = list(await connection.execute_fetchall(_TIE_TO_ARCHIVE, tie))
+                    if rows:  # pragma: no branch (another pass tied it since it was read)
+                        return photo_set_from_row(rows[0])
+                return await self.create_on(
+                    connection,
+                    name,
+                    origin="archive",
+                    archive_root_id=root_id,
+                    archive_rel_path=rel_path,
+                )
         except IntegrityError:
-            existing = await self._db.fetch_one(found_by, key)
+            existing = await self._db.fetch_one(_BY_ARCHIVE, (root_id, rel_path))
             if existing is None:
                 raise
             return photo_set_from_row(existing)
@@ -814,21 +833,15 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         found = await self._db.fetch_one(_HOLDING, (json.dumps(wanted), len(wanted)))
         return None if found is None else str(found["id"])
 
-    async def _tie_orphan(
-        self, origin: str, asset_ids: Sequence[str], tie: str, to: tuple[str, ...]
-    ) -> PhotoSet | None:
-        """The set this rule made before its folder or library went, tied to where it is now."""
+    async def _orphan(self, origin: str, asset_ids: Sequence[str]) -> str | None:
+        """The set this rule made before its folder or library went, to tie to where it is now."""
         found = await self._db.fetch_one(_ORPHAN_HOLDING, (origin, json.dumps(list(asset_ids))))
         if found is None:
             return None
         shared, held = int(found["shared"]), int(found["held"])
         if shared * 2 <= len(asset_ids) or shared * 2 <= held:
             return None
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            rows = list(await connection.execute_fetchall(tie, (*to, str(found["id"]))))
-        if not rows:  # pragma: no cover (another pass tied it between the read and the write)
-            return None
-        return photo_set_from_row(rows[0])
+        return str(found["id"])
 
     async def _fill(
         self, photo_set: PhotoSet, asset_ids: Sequence[str], *, via: str

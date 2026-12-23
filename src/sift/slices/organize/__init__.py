@@ -20,12 +20,12 @@ from sift.slices.organize.moving import (
     MoveReceipts,
     register_mover,
 )
+from sift.slices.organize.receipts import MoveKind
 from sift.slices.organize.router import router
 from sift.slices.organize.rules import RuleStore
 from sift.slices.organize.service import (
     MAX_FILENAME_LENGTH,
     ORGANIZER,
-    MoveKind,
     NotAllowed,
     NotFound,
     Organizability,

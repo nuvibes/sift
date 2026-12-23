@@ -94,6 +94,7 @@ if (
  * with no page, one that has gone, or one the person is looking at as the toast is said.
  */
 const PLAIN = {
+	'lib/entity/delete-from-page.ts': ['name'],
 	// The existing row a 409 names; the answer carries no id.
 	'lib/components/entity/wall-verbs.svelte.ts': [],
 	// A thing that was not made has no page.

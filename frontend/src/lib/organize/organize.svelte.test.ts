@@ -60,6 +60,37 @@ describe('the held board', () => {
 		expect(mocked.get).toHaveBeenCalledTimes(2);
 	});
 
+	it('says no figure a decision has moved until it is counted again, and keeps the rest', async () => {
+		const queue = (name: string, count: number, group: string | null) =>
+			({ name, count, group }) as Board['queues'][number];
+		const store = new Held();
+		store.found = {
+			queues: [
+				queue('folders', 1, null),
+				queue('faces-to-name', 4, 'faces'),
+				queue('discarded-faces', 1, 'faces')
+			]
+		};
+		const counts = () => store.found?.queues.map((one) => one.count);
+		const fresh = held({
+			queues: [queue('faces-to-name', 5, 'faces'), queue('discarded-faces', 0, 'faces')]
+		});
+		mocked.get.mockReturnValueOnce(fresh.promise);
+
+		const counted = store.recount('faces-to-name');
+		expect(counts()).toEqual([1, null, null]);
+		fresh.give();
+		await counted;
+		expect(counts()).toEqual([1, 5, 0]);
+		expect(mocked.get).toHaveBeenCalledWith('/workbench', {
+			query: { only: ['faces-to-name', 'discarded-faces'] }
+		});
+
+		mocked.get.mockRejectedValueOnce(new Error('offline'));
+		await store.recount('faces-to-name');
+		expect(counts()).toEqual([1, null, null]);
+	});
+
 	it('asks again for the queues a screen draws, and leaves the rest as held', async () => {
 		const queue = (name: string, count: number) => ({ name, count }) as Board['queues'][number];
 		mocked.get

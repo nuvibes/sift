@@ -13,6 +13,8 @@
 	/* One site, and the usernames on it. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
+	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { page } from '$app/state';
 	import {
 		Button,
@@ -85,6 +87,7 @@
 	import { GREYED } from '$lib/tips/greyed';
 
 	const siteId = $derived(page.params.id ?? '');
+	const here = stillHere(() => siteId);
 	/* Fetched BY ID, never read out of a wall's page: a wall is one capped page in a chosen
 	   order, so anything ranked past the cap would have no page at all, and anything that
 	   replaced the cached page would take the subject out from under an already-open one. */
@@ -122,7 +125,7 @@
 			await entityTags.set('sites', one, added.id, true);
 		}
 
-		if (one === siteId) editing = false;
+		if (here.about(one)) editing = false;
 		toasts.show('Details saved', { tone: 'success' });
 	}
 
@@ -226,6 +229,8 @@
 	let sourcesAsked = 0;
 	let lookUpOpen = $state(false);
 	let mergeOpen = $state(false);
+	/* Which one the merge sheet was opened on, for an answer that lands once another is open. */
+	let merging = '';
 
 	/* What this page can do to this Site, behind the one door every entity page wears. */
 	/* WHERE THIS ROW STANDS WITH ENRICHMENT, so the two rows that send its name outside are
@@ -310,7 +315,10 @@
 						id: 'merge',
 						label: 'Merge into\u2026',
 						icon: 'merge' as const,
-						run: () => (mergeOpen = true)
+						run: () => {
+							merging = site.id;
+							mergeOpen = true;
+						}
 					}
 				]
 	);
@@ -348,10 +356,11 @@
 	 *  route wrote through the record's own writer (so a hand link records what it filled in, the
 	 *  same as one made from a queue) and this page holds a copy. */
 	async function afterLinked() {
+		const one = siteId;
 		await reloadSources();
-		if (!siteId) return;
+		if (!one || !here.about(one)) return;
 		try {
-			subject.value = await sites.one(siteId);
+			subject.value = await sites.one(one);
 		} catch {
 			/* The save has landed; a failed re-read is a stale screen, not a failed save. */
 		}
@@ -408,10 +417,7 @@
 	/* Deleting the site. The FILES that came from it are untouched: what goes is the site, what
 	 * was recorded about it, and the rows joining it to files. */
 	async function removeSite() {
-		const one = siteId;
-		await sites.remove(one);
-		toasts.show('Site deleted. The files that came from it are still here.', { tone: 'success' });
-		if (one === siteId) await leaveFor('/sites');
+		await deleteFromPage('site', site, (one) => sites.remove(one), here);
 	}
 
 	async function heart(favorite: boolean) {
@@ -732,7 +738,9 @@
 		kind="site"
 		withButton={false}
 		bind:open={mergeOpen}
-		onmerged={(into) => goto(`/sites/${into}`)}
+		onmerged={(into) => {
+			if (here(merging)) void goto(`/sites/${into}`);
+		}}
 	/>
 {/if}
 

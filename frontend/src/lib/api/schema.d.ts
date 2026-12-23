@@ -15892,6 +15892,11 @@ export interface components {
              * @default false
              */
             copy_only: boolean;
+            /**
+             * Estimate Unsure
+             * @default false
+             */
+            estimate_unsure: boolean;
             /** Filename */
             filename: string | null;
             /** Output Filename */
@@ -23586,11 +23591,18 @@ export interface components {
         };
         /**
          * SampleStarted
-         * @description The job building a few seconds to look at, and where the result will be readable.
+         * @description The job building a few seconds to look at, and what turns their size into the whole copy's.
          */
         SampleStarted: {
             /** Job Id */
             job_id: string;
+            /**
+             * Sound Bytes
+             * @default 0
+             */
+            sound_bytes: number;
+            /** Whole Over Sample */
+            whole_over_sample: number | null;
         };
         /**
          * SaveConnectionRequest

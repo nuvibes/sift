@@ -65,6 +65,7 @@
 	<div
 		bind:this={bar}
 		class="stage-bar"
+		data-tip="theater-bar"
 		class:led={lead !== undefined}
 		class:aside-start={aside > 0 && asideAt === 'start'}
 		class:aside-end={aside > 0 && asideAt === 'end'}

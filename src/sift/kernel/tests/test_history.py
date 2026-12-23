@@ -1036,6 +1036,31 @@ async def test_a_copy_this_user_may_not_see_is_left_out_entirely(
     assert "copied_into" not in kinds
 
 
+@pytest.mark.parametrize(
+    ("reached", "end"),
+    [
+        (30_041_253, ", at 30 MB instead of 8.0 MB"),
+        (8_000_001, ", slightly over 8.0 MB"),
+        (7_900_000, ""),
+    ],
+)
+async def test_a_copy_over_the_size_asked_for_says_both_sizes_from_both_ends(
+    temp_db: Database, access: Repository, actors: Actors, reached: int, end: str
+) -> None:
+    await make_file(temp_db, asset_id=SOURCE)
+    await make_file(temp_db)
+    await make_findable(temp_db, ASSET, "beach-30MB.mp4")
+    await make_copy(temp_db, copy=ASSET, source=SOURCE, by=actors.admin.id)
+    await temp_db.execute("UPDATE produced_files SET target_bytes = 8000000", ())
+    await temp_db.execute("UPDATE assets SET size_bytes = ? WHERE id = ?", (reached, ASSET))
+
+    copy = await history_of_asset(temp_db, access, actors.admin, ASSET)
+    original = await history_of_asset(temp_db, access, actors.admin, SOURCE)
+
+    assert copy[-1].what == f"You compressed beach-30MB.mp4 from {SOURCE}.mp4{end}"
+    assert original[-1].what == f"You compressed {SOURCE}.mp4 into beach-30MB.mp4{end}"
+
+
 async def test_a_trimmed_copy_is_said_with_the_verb_that_made_it_from_both_ends(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:

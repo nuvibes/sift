@@ -198,17 +198,17 @@ SELECT p.id AS person_id, p.name AS name, r.created_at AS created_at
 
 _PRODUCED = point_read(
     "history.produced",
-    "SELECT source_asset_id, operation, produced_by, produced_at"
-    " FROM produced_files WHERE asset_id = ?",
+    "SELECT p.source_asset_id, p.operation, p.produced_by, p.produced_at, p.target_bytes,"
+    " a.size_bytes FROM produced_files p JOIN assets a ON a.id = p.asset_id WHERE p.asset_id = ?",
 )
 
 #: What was made out of this file, newest first and capped as the editing feature caps it.
 _MADE_INTO = point_read(
     "history.made_into",
     """
-SELECT asset_id, operation, produced_by, produced_at
-  FROM produced_files WHERE source_asset_id = ?
- ORDER BY produced_at DESC
+SELECT p.asset_id, p.operation, p.produced_by, p.produced_at, p.target_bytes, a.size_bytes
+  FROM produced_files p JOIN assets a ON a.id = p.asset_id WHERE p.source_asset_id = ?
+ ORDER BY p.produced_at DESC
  LIMIT ?
 """,
 )

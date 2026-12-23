@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 pytest_plugins = [
+    "sift.testing.own_folders",
     "sift.testing.fixtures",
     "sift.testing.bytes_compared",
     "sift.testing.passed_output",

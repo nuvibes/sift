@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping
 from typing import Annotated, Any
 
@@ -14,6 +13,7 @@ from sift.kernel import lanes, places, places_kept, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.ingress import media_name
 from sift.kernel.reach import refuse_one
+from sift.kernel.storage_waits import HeardPath, heard
 from sift.kernel.wiring import SETTINGS_HUB, part_of
 from sift.slices.auth import current_viewer, require_admin
 from sift.slices.browse.models import SaveLogResponse, SaveRecord
@@ -78,19 +78,25 @@ async def save_to_device(
     # client to ask before it claims a download happened.
     if request.method == "HEAD":
         try:
-            await asyncio.to_thread(places.places_in, path)
+            await heard(path, lambda waited: places.places_in(HeardPath(path, waited)))
         except places.CannotRemovePlaces as refusal:
             raise _cannot_take_the_place_out() from refusal
+        except lanes.StoppedAnswering:
+            raise _missing() from None
         return FileResponse(path, media_type="application/octet-stream")
 
     # THE COPY THAT LEAVES CARRIES NO LOCATION: where a picture was taken never leaves in anything
     # Sift hands out.
     try:
-        unplaced = await asyncio.to_thread(
-            places_kept.kept_copy, path, wiring.settings(request).cache_dir / OUTGOING_DIR_NAME
+        # Given up only when the file's disk stops answering, never for how long the copy takes.
+        outgoing = wiring.settings(request).cache_dir / OUTGOING_DIR_NAME
+        unplaced = await heard(
+            path, lambda waited: places_kept.kept_copy(HeardPath(path, waited), outgoing)
         )
     except places.CannotRemovePlaces as refusal:
         raise _cannot_take_the_place_out() from refusal
+    except lanes.StoppedAnswering:
+        raise _missing() from None
 
     await service.record_save(viewer, asset_id)
     log.info("browse.saved_to_device", viewer_id=viewer.id, asset_id=asset_id)

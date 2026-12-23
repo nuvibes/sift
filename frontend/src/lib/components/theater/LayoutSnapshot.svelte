@@ -98,12 +98,16 @@
 					{#if one.parts.length > 0}
 						<span class="parts">
 							{#each one.parts as part, index (index)}
-								<FilterChip
-									field={part.field}
-									values={part.values}
-									all={part.all}
-									excluded={part.excluded}
-								/>
+								{#each part.values as value, nth (nth)}
+									<FilterChip
+										field={part.field}
+										values={[value]}
+										of={part.values.length}
+										all={part.all}
+										excluded={part.excluded}
+										matchShown
+									/>
+								{/each}
 							{/each}
 						</span>
 					{:else}
@@ -124,6 +128,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
+		/* No wider than the bubble, however long a name in it is. */
+		min-inline-size: 0;
+		max-inline-size: 100%;
 	}
 
 	.named {
@@ -183,8 +190,22 @@
 	.parts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-half);
+		align-items: center;
+		gap: var(--space-1);
 		min-inline-size: 0;
+	}
+
+	/* A long name wraps whole: nothing in a tooltip can be pointed at to read the rest. */
+	.parts :global(.chip.md) {
+		block-size: auto;
+		min-block-size: var(--chip-height);
+		border-radius: calc(var(--chip-height) / 2);
+	}
+
+	.parts :global(.chip .label) {
+		padding-block: var(--space-half);
+		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 
 	.at {

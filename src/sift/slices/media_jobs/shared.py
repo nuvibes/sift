@@ -16,6 +16,7 @@ from sift.kernel.ingress import TRANSIENT_REASONS, Reason
 from sift.kernel.jobs import JobContext, JobFailedPermanently
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.media import FFmpegError
+from sift.kernel.sizes import size_said
 from sift.slices.media_jobs import ffmpeg
 
 
@@ -141,11 +142,11 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
 
 #: The free space a picture is not written below: the database shares the disk and must keep room
 #: to write, and a preview or a repackaged video can take hundreds of megabytes.
-ROOM_FLOOR = 1024**3
+ROOM_FLOOR = 1_000_000_000
 
 _NO_ROOM = (
-    "Waiting for space, because the disk Sift keeps its pictures on has less than 1 GB free. "
-    "Free some space and the task continues."
+    "Waiting for space, because the disk Sift keeps its pictures on has less than "
+    f"{size_said(ROOM_FLOOR)} free. Free some space and the task continues."
 )
 
 

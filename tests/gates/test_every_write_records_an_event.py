@@ -93,7 +93,7 @@ NOT_AN_ACT: dict[str, str] = {
     # A held download's reason, cleared when it runs: the disk's state, not an act.
     "slices.download.service_ledger.mark_waiting": "why a held download waits, shown on its row and cleared once it runs: the state of a disk, not an act",
     # A derived set re-tied to its folder or archive that came back; its making and filling record.
-    "slices.photo_sets.service.from_archive": "a derived set re-tied to the archive that came back: nobody decided it; its making and filling record their events",
+    "slices.photo_sets.service._made_once": "a derived set re-tied to the archive that came back: nobody decided it; its making and filling record their events",
     # The upsert writers, each answered.
     "kernel.content.user_state.record_view": "a view counted: a measurement of what happened, not an act on the library, and it has a table of its own, `plays`",
     "kernel.content.user_state.record_watch_time": "time watched and where somebody got to: the same measurement as the view beside it, minus the view",

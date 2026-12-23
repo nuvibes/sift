@@ -46,6 +46,7 @@ from sift.kernel.destination import resolve_destination
 from sift.kernel.ingress import NoDestination
 from sift.kernel.jobs import retrying
 from sift.kernel.log import get_logger
+from sift.kernel.storage_waits import HeardPath, heard
 from sift.slices.swap import pieces, transfer
 from sift.slices.swap.diff import Reply
 from sift.slices.swap.frames import Chunk as Chunk
@@ -555,9 +556,7 @@ class _Receiving(_Figures):
         """The staged file's whole digest when it is the file sent, else None. Under `once` the
         sender is asked for its pieces' digest, and the staged file is read once for both."""
         if not state.once:
-            whole = (
-                await asyncio.to_thread(transfer.digest_file, state.path) if state.count else _EMPTY
-            )
+            whole = await transfer.heard_digest(state.path) if state.count else _EMPTY
             return whole if whole == state.digest else None
         await conn.send({"check": index})
         answer = await conn.read()
@@ -565,7 +564,10 @@ class _Receiving(_Figures):
             raise ProtocolError("an answer about another file")
         if answer.get("cannot"):
             return None
-        whole, ours = await asyncio.to_thread(pieces.staged_digests, state.path, state.size)
+        whole, ours = await heard(
+            state.path,
+            lambda waited: pieces.staged_digests(HeardPath(state.path, waited), state.size),
+        )
         return whole if answer.get("pieces") == ours else None
 
     async def land_each(self) -> None:

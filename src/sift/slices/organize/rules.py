@@ -12,9 +12,9 @@ two rules cannot hand files back and forth.
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 
 from sift.kernel.audience import EVERY_ADMIN
@@ -22,8 +22,11 @@ from sift.kernel.changes import About, telling
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Connection, Database, Row, register_schema_initializer
 from sift.kernel.ids import new_id
+from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.migrations import column_exists
 from sift.kernel.paths import PathEscape, confine
+from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.slices.organize.asking import ask
 
 COMPONENT = "move_rules"
 VERSION = 2
@@ -196,14 +199,18 @@ class RuleStore:
         """The folder row for a folder on the disk inside a library folder; library folders never
         overlap, so at most one holds it."""
         candidate = Path(path)
-        if await asyncio.to_thread(candidate.is_dir):
+        silent = False
+        if await self._is_a_folder(candidate):
             for root in await self._library.roots():
                 base = Path(root.abs_path)
                 try:
-                    inside = await asyncio.to_thread(confine, base, candidate)
+                    inside = await ask(base, partial(confine, base, candidate))
+                    resolved = await ask(base, base.resolve)
                 except PathEscape:
                     continue
-                resolved = await asyncio.to_thread(base.resolve)
+                except StoppedAnswering:
+                    silent = True  # another library folder may still hold it
+                    continue
                 rel_path = inside.relative_to(resolved).as_posix()
                 if rel_path != ".":
                     return (await self._library.upsert_folder(root.id, rel_path)).id
@@ -211,7 +218,13 @@ class RuleStore:
                 if top is None:  # pragma: no cover - a library folder is made with its own row
                     break
                 return top.id
-        raise RuleRefused(NOT_IN_THE_LIBRARY)
+        raise RuleRefused(NOT_ANSWERING if silent else NOT_IN_THE_LIBRARY)
+
+    async def _is_a_folder(self, candidate: Path) -> bool:
+        try:
+            return await ask(candidate, candidate.is_dir)
+        except StoppedAnswering as stopped:
+            raise RuleRefused(NOT_ANSWERING) from stopped
 
     async def placed(self, rule: Rule) -> Placed | None:
         """The rule with its two folders, or None while either has left the library."""

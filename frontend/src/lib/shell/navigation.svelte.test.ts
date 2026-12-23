@@ -303,7 +303,14 @@ describe('the screens that leave on their own', () => {
 
 	it('leave through `leaveFor`, never to a fixed address', () => {
 		const fixed = screens.filter((file) => fixedWall.test(readFileSync(file, 'utf8')));
-		const through = screens.filter((file) => readFileSync(file, 'utf8').includes('leaveFor('));
+		/* A page's delete leaves through the one shared delete, which calls `leaveFor`. */
+		const shared = readFileSync('src/lib/entity/delete-from-page.ts', 'utf8');
+		const through = screens.filter((file) => {
+			const source = readFileSync(file, 'utf8');
+			return source.includes('leaveFor(') || source.includes('deleteFromPage(');
+		});
+
+		expect(shared).toContain('await leaveFor(wall)');
 
 		expect(fixed).toEqual([]);
 		expect(through).toEqual(screens);

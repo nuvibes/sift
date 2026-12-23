@@ -24,20 +24,12 @@ _AFTER_A_FIGURE = re.compile(r"\s?(?:bytes?|[kKMGT]i?B|B)\b(?!/)")
 _UNIT = re.compile(r"B|[kKMGT]i?B")
 
 SAID_ITSELF: Mapping[str, tuple[int, str]] = {
-    "diagnosis/verdict.py": (1, "a machine's memory, sold in whole 1024s"),
-    "download/sources/fetcher.py": (2, "a size against a limit set in 1024s, in the limit's unit"),
-    "faces/folder_import.py": (1, "a fixed limit in 1024s"),
+    "diagnosis/verdict.py": (2, "a machine's memory, sold in whole 1024s"),
     "faces/service_starters.py": (1, "what a log names a picture by"),
-    "faces/settings.py": (1, "a published download, in whole megabytes"),
-    "faces/subscription_fetch.py": (1, "a fixed limit in 1024s"),
-    "media_edit/jobs.py": (1, "a size against a target set in 1024s, in the target's unit"),
-    "media_edit/plan.py": (2, "a size against a target set in 1024s, in the target's unit"),
     "media_edit/service.py": (2, "part of a file's name"),
     "media_edit/settings.py": (2, "an upload limit, in the unit it is published in"),
-    "media_jobs/activity_families.py": (1, "a fixed floor in 1024s"),
     "performance/megabytes.py": (2, "progress and its total, held to one unit"),
     "performance/router.py": (4, "room needed beside room free, to a tenth so the two differ"),
-    "watermarks/settings.py": (1, "a published download, in whole megabytes"),
 }
 
 

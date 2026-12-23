@@ -139,7 +139,7 @@
 			"frontend/scripts/check_settings_row.js": 47,
 			"frontend/scripts/check_settings_search_covers_panes.js": 26.5,
 			"frontend/scripts/check_styled.js": 48,
-			"frontend/scripts/check_toast_stops.js": 32.2,
+			"frontend/scripts/check_toast_stops.js": 32,
 			"frontend/scripts/check_tokens_exist.js": 52.3,
 			"frontend/scripts/check_tooltip_is_the_name.js": 39.4,
 			"frontend/scripts/check_vocabulary.js": 34.7,

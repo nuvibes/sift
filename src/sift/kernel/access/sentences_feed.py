@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from sift.kernel.access.sentences_file import copy_verb
+from sift.kernel.access.sentences_file import copy_verb, over_its_size
 from sift.kernel.access.sentences_pieces import GUEST_GROUP, SIFT, YOU, Line, _fill, said
 from sift.kernel.access.sentences_who import ANSWER_OF, FROM_PASS, from_answer_of
 from sift.kernel.text import non_empty_str
@@ -338,12 +338,10 @@ def _template(
     if verb == "wall_sent":
         return _wall_sent((payload or {}), by)
     if verb == "produced":
-        word = copy_verb((payload or {}).get("operation"))
-        return (
-            f"{{by}} {word} {{subjects}} from {{object}}"
-            if has_object
-            else f"{{by}} {word} {{subjects}}"
-        )
+        held = payload or {}
+        origin = " from {object}" if has_object else ""
+        over = over_its_size(held.get("target_bytes"), held.get("size_bytes"))
+        return f"{{by}} {copy_verb(held.get('operation'))} {{subjects}}{origin}{over}"
     if about_guests := _of_guests(verb, object_kind, first_kind, has_object):
         return about_guests
     # An alias taken off a person names the alias. Quoted as it came, and only where it cannot

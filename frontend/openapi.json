@@ -8424,6 +8424,11 @@
             "title": "Copy Only",
             "type": "boolean"
           },
+          "estimate_unsure": {
+            "default": false,
+            "title": "Estimate Unsure",
+            "type": "boolean"
+          },
           "filename": {
             "anyOf": [
               {
@@ -8511,6 +8516,7 @@
           "copy_only",
           "rewrap_only",
           "converts_audio",
+          "estimate_unsure",
           "skip_reason"
         ],
         "title": "FileVerdict",
@@ -26194,15 +26200,33 @@
         "type": "object"
       },
       "SampleStarted": {
-        "description": "The job building a few seconds to look at, and where the result will be readable.",
+        "description": "The job building a few seconds to look at, and what turns their size into the whole copy's.",
         "properties": {
           "job_id": {
             "title": "Job Id",
             "type": "string"
+          },
+          "sound_bytes": {
+            "default": 0,
+            "title": "Sound Bytes",
+            "type": "integer"
+          },
+          "whole_over_sample": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Over Sample"
           }
         },
         "required": [
-          "job_id"
+          "job_id",
+          "whole_over_sample",
+          "sound_bytes"
         ],
         "title": "SampleStarted",
         "type": "object"

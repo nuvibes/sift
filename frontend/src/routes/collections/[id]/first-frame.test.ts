@@ -37,6 +37,8 @@ vi.mock('$app/state', () => ({
 	}
 }));
 
+const { session } = await import('$lib/shell/session.svelte');
+const { words } = await import('$lib/design/testing.svelte');
 const Page = (await import('./+page.svelte')).default;
 
 let host: HTMLElement | undefined;
@@ -44,6 +46,7 @@ let drawn: ReturnType<typeof mount> | undefined;
 
 afterEach(() => {
 	row.answers = false;
+	session.viewer = undefined;
 	if (drawn) unmount(drawn);
 	drawn = undefined;
 	host?.remove();
@@ -66,6 +69,27 @@ it('draws no stand-in name, letter or count while nothing has answered', async (
 	expect(said).not.toMatch(/\b0 files\b/);
 	const letters = [...host!.querySelectorAll('.monogram')].map((one) => one.textContent?.trim());
 	expect(letters.every((one) => !one)).toBe(true);
+});
+
+it('offers nothing to act on until it knows what it is about', async () => {
+	session.viewer = { id: 'u1', username: 'wren', role: 'admin' } as typeof session.viewer;
+	const offered = () => {
+		const buttons = [...host!.querySelectorAll('button')].map((one) => words(one));
+		return [
+			host!.querySelector('.opinions') !== null,
+			buttons.some((one) => /Options/.test(one)),
+			buttons.some((one) => /Add tag/.test(one))
+		];
+	};
+	await open();
+	expect(offered()).toEqual([false, false, false]);
+	unmount(drawn!);
+	host!.remove();
+
+	row.answers = true;
+	await open();
+	expect(offered()).toEqual([true, true, true]);
+	expect(host!.querySelector('[aria-label="Quillhouse picks: not rated"]')).not.toBeNull();
 });
 
 it('counts from the row while the files are still on their way, never 0', async () => {

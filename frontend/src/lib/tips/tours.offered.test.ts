@@ -18,9 +18,9 @@ describe('who is offered a tour', () => {
 		expect(shellOffers('admin', '/theater')).not.toContain('tour.theater');
 		expect(theater.steps.map((step) => step.at)).toEqual([
 			'theater-start',
-			'theater-cell',
-			'theater-cell',
+			'theater-bar',
 			'theater-all',
+			'theater-bar',
 			'filter'
 		]);
 	});

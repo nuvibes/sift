@@ -16,12 +16,12 @@ from typing import Any
 
 import pytest
 
-from sift.kernel import uncached
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobHeld, JobPaused, JobQueue
 from sift.kernel.sizes import size_said
+from sift.kernel.storage_waits import digest_past_cache
 from sift.slices.organize import moving, transfer
 from sift.slices.organize import service as organize_service
 from sift.slices.organize.moving import (
@@ -518,13 +518,12 @@ async def test_the_copy_is_read_back_past_the_cache_before_it_is_named(
     rule = await _rule(mover, library_store, managed, second_managed)
     await add_file(managed, "a.mp4")
     read: list[str] = []
-    real = uncached.digest
 
-    def spied(path: Path, **options: Any) -> tuple[int, str, bool]:
+    def spied(path: Path, side: Any) -> tuple[int, str, bool]:
         read.append(path.name)
-        return real(path, **options)
+        return digest_past_cache(path, side)
 
-    monkeypatch.setattr(uncached, "digest", spied)
+    monkeypatch.setattr("sift.slices.organize.transfer.digest_past_cache", spied)
 
     await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
 

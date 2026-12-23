@@ -113,24 +113,24 @@ it('names every piece with its size and purpose, the total, and the licence', as
 });
 
 /* The lines and the total are what is still to come down, and the total is the lines as each
-   is said: two 1.6 MB files read 2 MB each, so 4 MB in all, never 3. */
+   is said: two 1.64 MB files read 1.6 MB each, so 3.2 MB in all, never 3.3. */
 it('says a total that the lines add up to', async () => {
 	const [faces, marks] = offer().pieces;
 	get.mockResolvedValue(
 		offer({
 			pieces: [
-				{ ...faces, download_bytes: 1_600_000 },
-				{ ...marks, download_bytes: 1_600_000 }
+				{ ...faces, download_bytes: 1_640_000 },
+				{ ...marks, download_bytes: 1_640_000 }
 			],
 			gpu: null,
-			missing_bytes: 3_200_000
+			missing_bytes: 3_280_000
 		})
 	);
 	await draw({ placed: 'settings' });
 	const said = words(host);
-	expect(said).toContain('together, 4 MB still to download:');
-	expect(said).toContain('Faces, 2 MB still to download');
-	expect(said).toContain('Watermarks, 2 MB still to download');
+	expect(said).toContain('together, 3.2 MB still to download:');
+	expect(said).toContain('Faces, 1.6 MB still to download');
+	expect(said).toContain('Watermarks, 1.6 MB still to download');
 });
 
 it('is never asked for, nor drawn, for a guest', async () => {

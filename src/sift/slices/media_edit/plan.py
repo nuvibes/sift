@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sift.kernel.sizes import size_said
 from sift.slices.media_edit import tuning
 from sift.slices.media_edit.tuning import Rung
 
@@ -98,6 +99,32 @@ def predicted_bytes(rung: Rung, source: SourceFacts) -> int | None:
     return int(total_bits / 8)
 
 
+def estimate_unsure(source: SourceFacts) -> bool:
+    """Whether the file already spends more on each pixel than the best rung is assumed to. Grain and
+    fast movement do, and the ladder's sizes are then too low."""
+    seconds = source.duration_seconds
+    if seconds is None or not source.measurable or not source.size_bytes:
+        return False
+    pixels = (source.width or 0) * (source.height or 0) * output_fps(tuning.RUNGS[0], source)
+    return source.size_bytes * 8 / seconds > tuning.HIGHEST_BITS_PER_PIXEL * pixels
+
+
+def whole_over_sample(source: SourceFacts) -> float | None:
+    """How many times longer the file is than the sample cut from it."""
+    seconds = source.duration_seconds
+    if seconds is None:
+        return None
+    return seconds / min(tuning.SAMPLE_SECONDS, seconds * (1 - tuning.SAMPLE_AT_FRACTION))
+
+
+def sound_bytes(source: SourceFacts) -> int:
+    """What the copied sound is assumed to weigh, which a silent sample leaves out."""
+    seconds = source.duration_seconds
+    if seconds is None or not source.has_audio:
+        return 0
+    return int(tuning.ASSUMED_AUDIO_BITS_PER_SECOND * seconds / 8)
+
+
 def smallest_reachable_bytes(source: SourceFacts) -> int | None:
     """The smallest file this source can honestly be turned into. None when unpredictable."""
     rungs = allowed_rungs(source)
@@ -126,6 +153,8 @@ class Verdict:
     reason: str | None = None
     #: Already meets the target and, if asked, already plays anywhere.
     copy_only: bool = False
+    #: `predicted_bytes` can be far too low for this file.
+    estimate_unsure: bool = False
 
 
 def _describe(source: SourceFacts) -> str:
@@ -147,8 +176,9 @@ def judge(
     *,
     target_bytes: int | None,
     compatibility: bool,
+    name: str = "The file",
 ) -> Verdict:
-    """Everything the panel needs to say about one file, before anything is encoded."""
+    """Everything the panel needs to say about the file called `name`, before anything is encoded."""
     needs_encode = compatibility and not _already_compatible(source)
     if target_bytes is None:
         if not needs_encode:
@@ -165,34 +195,32 @@ def judge(
     index = best_rung_under(target_bytes, source)
     if index is not None:
         rungs = allowed_rungs(source)
-        return Verdict(reachable=True, predicted_bytes=predicted_bytes(rungs[index], source))
+        return Verdict(
+            reachable=True,
+            predicted_bytes=predicted_bytes(rungs[index], source),
+            estimate_unsure=estimate_unsure(source),
+        )
 
     smallest = smallest_reachable_bytes(source)
     return Verdict(
         reachable=False,
         smallest_reachable_bytes=smallest,
-        reason=_unreachable_reason(source, target_bytes=target_bytes, smallest=smallest),
+        reason=_unreachable_reason(source, name, target_bytes=target_bytes, smallest=smallest),
     )
 
 
-def _unreachable_reason(source: SourceFacts, *, target_bytes: int, smallest: int | None) -> str:
+def _unreachable_reason(
+    source: SourceFacts, name: str, *, target_bytes: int, smallest: int | None
+) -> str:
     """Why this file cannot meet this target, in terms of the file."""
     described = _describe(source)
-    wanted = _megabytes(target_bytes)
+    wanted = size_said(target_bytes)
     if smallest is None:  # pragma: no cover - measurable sources always predict
-        return f"This is {described}, which Sift can't compress to {wanted}."
+        return f"{name} is {described}, which Sift can't compress to {wanted}."
     return (
-        f"This is {described}. The smallest copy Sift can create is about {_megabytes(smallest)}, "
+        f"{name} is {described}. The smallest copy Sift can create is about {size_said(smallest)}, "
         f"because {wanted} would need a picture smaller than {tuning.MINIMUM_HEIGHT}p."
     )
-
-
-def _megabytes(value: int) -> str:
-    """A byte count as somebody reads it. Whole numbers above ten, one decimal below."""
-    megabytes = value / (1024 * 1024)
-    if megabytes >= 10:
-        return f"{round(megabytes)} MB"
-    return f"{megabytes:.1f} MB"
 
 
 def _already_compatible(source: SourceFacts) -> bool:
@@ -252,6 +280,9 @@ def next_attempt(
     lower = max(over) + 1 if over else 0
 
     candidate = (lower + upper - 1) // 2 if lower < upper else None
+    if candidate is not None and not fitting and len(attempts) == tuning.MAX_ATTEMPTS - 1:
+        # The last try goes to the smallest rung, so nothing smaller is left untried.
+        candidate = len(rungs) - 1
     if candidate is None or candidate in tried or not 0 <= candidate < len(rungs):
         return None
     return candidate

@@ -82,6 +82,7 @@ beforeEach(() => {
 	mocks.at.params = { id: 'one' };
 	vi.spyOn(api, 'get').mockImplementation(((path: string) => {
 		if (holding?.test(path)) return waiting(path);
+		if (path === '/workbench') return Promise.resolve({ queues: [] });
 		if (path === OFFERS) return Promise.resolve({ items: offers });
 		const id = /^\/faces\/groups\/(one|two)$/.exec(path)?.[1];
 		if (!id) return Promise.resolve({});
@@ -210,6 +211,51 @@ it('stays on the open group when the last one is restored', async () => {
 	const restore = [...document.querySelectorAll('button')].find((one) => words(one) === 'Restore');
 	expect(restore?.disabled).toBe(false);
 	out[0].land({});
+	await settle();
+	expect(mocks.left).toEqual([]);
+});
+
+it('stays where it is when a group is restored or emptied after the page is left', async () => {
+	const { wordsOf } = await import('$lib/components/common/toast-pieces');
+	status = 'ignored';
+	await open();
+	await press('Restore');
+	unmount(drawn!);
+	drawn = undefined;
+	out[0].land({});
+	await settle();
+	expect(mocks.left).toEqual([]);
+	expect(mocks.show.mock.calls.map(([words]) => wordsOf(words))).toEqual([
+		'The group of 2 faces is restored'
+	]);
+
+	status = 'open';
+	await open();
+	await pick('one-0');
+	await press('Delete');
+	await press('Delete permanently');
+	unmount(drawn!);
+	drawn = undefined;
+	sizes.one = 0;
+	out[1].land({ changed: 1, skipped: 0 });
+	await settle();
+	expect(mocks.left).toEqual([]);
+	expect(mocks.show).toHaveBeenLastCalledWith('That face has been deleted', { tone: 'success' });
+});
+
+it('stays where it is when the page is left while an emptied group is read again', async () => {
+	await open();
+	await pick('one-0');
+	await press('Delete');
+	await press('Delete permanently');
+	holding = /groups\/one$/;
+	out[0].land({ changed: 2, skipped: 0 });
+	await settle();
+	const read = out.at(-1)!;
+	expect(read.at).toBe('/faces/groups/one');
+	unmount(drawn!);
+	drawn = undefined;
+	read.land({ group: { id: 'one', status, size: 0, faces: [] }, total: 0, offset: 0 });
 	await settle();
 	expect(mocks.left).toEqual([]);
 });

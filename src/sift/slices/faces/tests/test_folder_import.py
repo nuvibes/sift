@@ -202,7 +202,7 @@ def test_a_folder_past_the_byte_cap_says_so(
     monkeypatch.setattr(folder_import, "MAX_FOLDER_BYTES", 1)
     root = gallery(tmp_path / "Gallery", "Ada Lumen")
 
-    with pytest.raises(JobFailedPermanently, match="GB of pictures"):
+    with pytest.raises(JobFailedPermanently, match="more than 1 B of pictures"):
         run(Context(granted(root), given=root), Faces())
 
 

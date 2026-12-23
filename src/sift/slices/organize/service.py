@@ -10,13 +10,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import os
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Literal
 
 from sift.kernel import filenames, places
 from sift.kernel.access import Repository, Viewer
@@ -33,9 +32,9 @@ from sift.kernel.content import (
     subtree_prefix,
 )
 from sift.kernel.content.mounts import is_remote
-from sift.kernel.db import Connection, Database, Row
+from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
-from sift.kernel.ledger import Actor, Object, Reversal, record_event
+from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.library_write import (
     LibraryWriteRefused,
     Placed,
@@ -46,16 +45,18 @@ from sift.kernel.library_write import (
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine, same_filesystem
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, ConcealedByVault, conceals
-from sift.kernel.vocabulary import MOVE_QUEUE, RENAME_QUEUE, Subject
+from sift.kernel.storage_waits import NOT_ANSWERING, HeardPath, heard
+from sift.kernel.vocabulary import MOVE_QUEUE, RENAME_QUEUE
 from sift.kernel.wiring import Part
+from sift.slices.organize.asking import answered, ask, clear
+from sift.slices.organize.asking import rename as rename_file
+from sift.slices.organize.receipts import MoveKind, record_act
+from sift.slices.organize.receipts import rename_receipt as rename_receipt
 from sift.slices.organize.transfer import WORKING_SUFFIX as WORKING_SUFFIX
 from sift.slices.organize.transfer import Carried, Transferer, TransferRefused, nothing_carried
 from sift.slices.organize.transfer import working_name as working_name
 
 log = get_logger(__name__)
-
-#: What a recorded move was: the same operation to a filesystem, two different things to a person.
-MoveKind = Literal["rename", "move"]
 
 #: Re-exported: what a filename may be is the kernel's rule, shared with the editor.
 MAX_FILENAME_LENGTH = filenames.MAX_FILENAME_LENGTH
@@ -189,50 +190,6 @@ SELECT * FROM file_moves
 """
 
 
-def rename_receipt(
-    moves: Sequence[str], was: Mapping[str, str], template: str = ""
-) -> tuple[str, str]:
-    """A rename's stored title and payload, for one file or a batch; `was` is each old name."""
-    files = "file" if len(moves) == 1 else "files"
-    payload = {"moves": list(moves), "template": template, "was": dict(was)}
-    return f"Renamed {len(moves):,} {files}", json.dumps(payload)
-
-
-async def _record_act(
-    connection: Connection,
-    move_id: str,
-    before: Location,
-    after: Location,
-    *,
-    kind: MoveKind,
-    by: str,
-) -> None:
-    """A person's rename or move of one file, as its line on App History."""
-    if kind == "rename":
-        title, payload = rename_receipt([move_id], {after.asset_id: before.filename})
-        await record_event(
-            connection,
-            actor=Actor.user(by),
-            verb="renamed",
-            subject=[Subject(kind="asset", id=after.asset_id, name=after.filename)],
-            payload=payload,
-            receipt=Reversal(RENAME_QUEUE, title, "Undo puts the old name back."),
-        )
-        return
-    # One receipt a file: History folds a selection's into one line, and each keeps its own Undo.
-    await record_event(
-        connection,
-        actor=Actor.user(by),
-        verb="moved",
-        subject=[Subject(kind="asset", id=after.asset_id)],
-        object=None if after.folder_id is None else Object(kind="folder", id=after.folder_id),
-        payload=json.dumps({"moves": [move_id]}),
-        receipt=Reversal(
-            MOVE_QUEUE, f"Moved {after.filename}", "Undo moves the file back to the old folder."
-        ),
-    )
-
-
 class Organizer:
     """The write seam, reached at `app.state.organizer`; nothing else in Sift renames or moves a file."""
 
@@ -327,7 +284,7 @@ class Organizer:
         root_path = Path(root.abs_path)
         source = await self._path_of(location)
         destination = await self._confined(root_path, root_path / to_rel_path)
-        return not await asyncio.to_thread(same_filesystem, source.parent, destination.parent)
+        return not await self._same_disk(source, destination)
 
     async def _planned_move(
         self, asset_id: str, folder_id: str, actor: Viewer, location_id: str | None
@@ -387,7 +344,7 @@ class Organizer:
         parent = _parent_rel_path(rel_path)
         if parent:
             await self._check_writable(root_path)
-            await asyncio.to_thread(destination.parent.mkdir, parents=True, exist_ok=True)
+            await ask(root_path, partial(destination.parent.mkdir, parents=True, exist_ok=True))
             return destination, (await self._library.upsert_folder(root.id, parent)).id
         top = await self._library.root_folder(root.id)
         return destination, None if top is None else top.id
@@ -413,8 +370,8 @@ class Organizer:
         destination, folder = await self._made_way(root, rel_path)
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
-        if await asyncio.to_thread(same_filesystem, source.parent, destination.parent):
-            await asyncio.to_thread(claim_and_move, source, destination)
+        if await self._same_disk(source, destination):
+            await rename_file(claim_and_move, source, destination)
             await self._content.relocate_archive(
                 from_root_id,
                 archive_rel_path,
@@ -439,7 +396,7 @@ class Organizer:
         rel_path: str,
         folder: str | None,
     ) -> None:
-        if await asyncio.to_thread(os.path.lexists, destination):
+        if await ask(destination.parent, partial(os.path.lexists, destination)):
             raise OrganizeRefused(
                 f"There's already something called '{destination.name}' in that folder. "
                 "Sift won't write over it."
@@ -459,7 +416,7 @@ class Organizer:
     async def _path_of_archive(self, member: Location) -> Path:
         """The archive file itself, never a picture pulled out of it."""
         try:
-            return await self._content.container_path_of(member)
+            return await self._in_its_root(member, partial(self._content.container_path_of, member))
         except (LookupError, ValueError) as failure:
             raise OrganizeRefused(
                 "Sift can't find that file where it expects it to be."
@@ -543,7 +500,7 @@ class Organizer:
         overwritten if it is taken meanwhile.
         """
         root_path = Path(root.abs_path)
-        if not await asyncio.to_thread(root_path.is_dir):
+        if not await self._reachable(root_path):
             raise OrganizeRefused(
                 f"Sift can't reach the library folder '{root.name}' right now, so it can't move "
                 "the file back. Check that the drive is connected."
@@ -555,11 +512,11 @@ class Organizer:
                 "Sift can't use that name for a file. Choose a different name."
             ) from refusal
         destination = await self._confined(root_path, root_path / back)
-        if not await asyncio.to_thread(destination.parent.is_dir):
+        if not await ask(root_path, destination.parent.is_dir):
             raise OrganizeRefused(
                 "The folder the file came from is no longer there, so Sift can't move it back."
             )
-        if await asyncio.to_thread(os.path.lexists, destination):
+        if await ask(destination.parent, partial(os.path.lexists, destination)):
             raise OrganizeRefused(
                 f"There's already something called '{destination.name}' where the file was, so "
                 "Sift can't move it back. Move or rename the file there now first."
@@ -640,9 +597,11 @@ class Organizer:
         try:
             directory = await self._confined(root_path, root_path / parent)
             await self._check_writable(directory)
+            return directory, await ask(directory, partial(is_remote, directory))
         except OrganizeRefused as refused:
             return str(refused)
-        return directory, await asyncio.to_thread(is_remote, directory)
+        except StoppedAnswering:
+            return NOT_ANSWERING
 
     async def last_move(self, asset_id: str) -> str | None:
         """The id of the most recent move of this asset that has not been taken back."""
@@ -673,6 +632,8 @@ class Organizer:
             await self._check_writable((await self._path_of(location)).parent)
         except OrganizeRefused as refusal:
             return Organizability(False, str(refusal))
+        except StoppedAnswering:
+            return Organizability(False, NOT_ANSWERING)
         return Organizability(True)
 
     # --- producing a new file beside an existing one ------------------------------------------
@@ -696,7 +657,7 @@ class Organizer:
     ) -> bool:
         """Whether something is already called this beside that file: shown early, settled by `keep`."""
         destination = await self._beside(asset_id, filename, actor, location_id)
-        return await asyncio.to_thread(destination.exists)
+        return await ask(destination.parent, destination.exists)
 
     async def _beside(
         self, asset_id: str, filename: str, actor: Viewer, location_id: str | None
@@ -728,7 +689,7 @@ class Organizer:
         rel_path = str(destination.relative_to(root_path).as_posix())
         await self._check_writable(destination.parent)
 
-        if await asyncio.to_thread(destination.exists):
+        if await ask(destination.parent, destination.exists):
             raise OrganizeRefused(
                 f"There's already something called '{name}' in that folder. Sift won't write "
                 "over it."
@@ -754,8 +715,16 @@ class Organizer:
         destination = await self._confined(root_path, root_path / staged.rel_path)
         await self._check_writable(destination.parent)
         # A produced file keeps no place tag; `working` is the scratch file, never a library file.
-        await asyncio.to_thread(places.remove_places_from_own, staged.working)
-        await asyncio.to_thread(claim_and_move, staged.working, destination)
+        await heard(
+            staged.working,
+            lambda waited: places.remove_places_from_own(HeardPath(staged.working, waited)),
+        )
+        await rename_file(
+            claim_and_move,
+            staged.working,
+            destination,
+            undo=partial(_unlink_quietly, destination),
+        )
         log.info("organize.produced", asset_id=staged.asset_id, root_id=staged.root_id)
         return Placed(
             root_id=staged.root_id,
@@ -767,7 +736,7 @@ class Organizer:
 
     async def discard(self, staged: Staged) -> None:
         """Clear up a scratch file whose work did not finish; silent when there is nothing there."""
-        await asyncio.to_thread(_unlink_quietly, staged.working)
+        await clear(staged.working, _unlink_quietly)
 
     async def _relocate(
         self,
@@ -805,8 +774,8 @@ class Organizer:
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
 
-        if await asyncio.to_thread(same_filesystem, source.parent, destination.parent):
-            await asyncio.to_thread(claim_and_move, source, destination)
+        if await self._same_disk(source, destination):
+            await rename_file(claim_and_move, source, destination)
             moved = await self._content.relocate(
                 location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
             )
@@ -848,8 +817,7 @@ class Organizer:
         folder: str | None,
     ) -> Location:
         """A move a rename cannot make: copied, checked, named, repointed, then removed."""
-        taken = await asyncio.to_thread(os.path.lexists, destination)
-        if taken:
+        if await ask(destination.parent, partial(os.path.lexists, destination)):
             raise OrganizeRefused(
                 f"There's already something called '{destination.name}' in that folder. "
                 "Choose a different name."
@@ -908,7 +876,7 @@ class Organizer:
                 ),
             )
             if mover is not None and not batched:
-                await _record_act(connection, move_id, before, after, kind=kind, by=mover)
+                await record_act(connection, move_id, before, after, kind=kind, by=mover)
         return move_id
 
     async def _unreachable(self, actor: Viewer, asset_id: str) -> OrganizeRefused:
@@ -954,23 +922,39 @@ class Organizer:
     async def _check_writable(self, directory: Path) -> None:
         """That the filesystem allows Sift to write in this folder, asked per folder."""
         try:
-            await check_folder_may_change(directory)
+            await answered(directory, partial(check_folder_may_change, directory))
         except LibraryWriteRefused as refusal:
             raise OrganizeRefused(str(refusal)) from refusal
 
     async def _confined(self, root: Path, candidate: Path) -> Path:
         try:
-            return await asyncio.to_thread(confine, root, candidate)
+            return await ask(root, partial(confine, root, candidate))
         except PathEscape as escape:
             raise OrganizeRefused("Sift can't move this file to that location.") from escape
 
     async def _path_of(self, location: Location) -> Path:
         try:
-            return await self._content.path_of(location)
+            return await self._in_its_root(location, partial(self._content.path_of, location))
         except (LookupError, ValueError, ArchiveRefused) as failure:
             raise OrganizeRefused(
                 "Sift can't find that file where it expects it to be."
             ) from failure
+
+    async def _in_its_root(self, location: Location, start: Callable[[], Awaitable[Path]]) -> Path:
+        """Where a file is, asked of the library folder it is in."""
+        return await answered(Path((await self._writable_root(location.root_id)).abs_path), start)
+
+    async def _same_disk(self, source: Path, destination: Path) -> bool:
+        """Both folders have answered a moment before, so the question is put to the target's."""
+        return await ask(
+            destination.parent, partial(same_filesystem, source.parent, destination.parent)
+        )
+
+    async def _reachable(self, root_path: Path) -> bool:
+        try:
+            return await ask(root_path, root_path.is_dir)
+        except StoppedAnswering:
+            return False
 
 
 #: Why a Move to the folder a file is in does nothing.

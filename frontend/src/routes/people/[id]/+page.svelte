@@ -6,6 +6,8 @@
 	/* One person: their name, the vault flag, and the editor for the other names they go by. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
+	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import { page } from '$app/state';
 	import {
 		Button,
@@ -87,6 +89,7 @@
 	import { GREYED } from '$lib/tips/greyed';
 
 	const personId = $derived(page.params.id ?? '');
+	const here = stillHere(() => personId);
 
 	/* History has no wall behind it, so it is kept out of `tabsFor`. */
 	const HISTORY = 'history';
@@ -175,7 +178,7 @@
 				links: wantedLinks.filter(Boolean)
 			}
 		);
-		if (one.id === personId) notes = wantedNotes;
+		if (here.about(one.id)) notes = wantedNotes;
 
 		/* Tags, which the form edits into its draft rather than writing as they are pressed. */
 		const wantedTags = (draft.tags as { id: string }[] | undefined) ?? [];
@@ -186,9 +189,9 @@
 			await entityTags.set('people', one.id, added.id, true);
 		}
 
-		if (one.id === personId) {
+		if (here.about(one.id)) {
 			await refreshLists(one.id);
-			if (one.id === personId) editing = false;
+			if (here.about(one.id)) editing = false;
 		}
 		toasts.show('Details saved', { tone: 'success' });
 	}
@@ -327,6 +330,8 @@
 	let sourcesAsked = 0;
 	let lookUpOpen = $state(false);
 	let mergeOpen = $state(false);
+	/* Which one the merge sheet was opened on, for an answer that lands once another is open. */
+	let merging = '';
 
 	/* Everything this page can do to this person, behind the one door. */
 	/* WHERE THIS ROW STANDS WITH ENRICHMENT, so the two rows that send its name outside are
@@ -416,7 +421,10 @@
 									id: 'merge',
 									label: 'Merge into\u2026',
 									icon: 'merge' as const,
-									run: () => (mergeOpen = true)
+									run: () => {
+										merging = person.id;
+										mergeOpen = true;
+									}
 								}
 							]
 						: []),
@@ -459,10 +467,11 @@
 	 *  route wrote through the record's own writer (so a hand link records what it filled in, the
 	 *  same as one made from a queue) and this page holds a copy. */
 	async function afterLinked() {
+		const one = personId;
 		await reloadSources();
-		if (!personId) return;
+		if (!one || !here.about(one)) return;
 		try {
-			subject.value = await people.one(personId);
+			subject.value = await people.one(one);
 		} catch {
 			/* The save has landed; a failed re-read is a stale screen, not a failed save. */
 		}
@@ -527,11 +536,7 @@
 
 	/* Deleting the person. */
 	async function removePerson() {
-		if (!person) return;
-		const one = person.id;
-		await people.remove(one);
-		toasts.show('Person deleted. Their files are still here.', { tone: 'success' });
-		if (one === personId) await leaveFor('/people');
+		await deleteFromPage('person', person, (one) => people.remove(one), here);
 	}
 
 	/* What the two below are about, in one place: the noun the sentence uses, the plural it
@@ -551,7 +556,7 @@
 		const moved = await setHidden([one], true, hiddenAs);
 		// Back to the list, because this page is about to stop answering: with the vault shut they
 		// are concealed from every route that names them, this one included.
-		if (moved.length > 0 && one === personId) await leaveFor('/people');
+		if (moved.length > 0 && here(one)) await leaveFor('/people');
 	}
 
 	/** Whether the picture chooser is open. Opened by the pencil on the cover, while editing. */
@@ -889,7 +894,9 @@
 		people={[person]}
 		withButton={false}
 		bind:open={mergeOpen}
-		onmerged={(into) => goto(`/people/${into}`)}
+		onmerged={(into) => {
+			if (here(merging)) void goto(`/people/${into}`);
+		}}
 	/>
 {/if}
 

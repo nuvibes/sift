@@ -52,6 +52,7 @@ class FileVerdict(Wire):
     rewrap_only: bool = False
     #: The one case where the sound is touched at all.
     converts_audio: bool = False
+    estimate_unsure: bool = False
     #: Not something this can act on at all; the verb should not have been offered.
     skip_reason: str | None = None
 
@@ -78,9 +79,12 @@ class CompressStarted(Wire):
 
 
 class SampleStarted(Wire):
-    """The job building a few seconds to look at, and where the result will be readable."""
+    """The job building a few seconds to look at, and what turns their size into the whole copy's."""
 
     job_id: str
+    #: How many times longer the file is; None where that can't be told.
+    whole_over_sample: float | None = None
+    sound_bytes: int = 0
 
 
 class EditStep(Wire):

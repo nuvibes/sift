@@ -22,9 +22,11 @@ from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
+from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.log import get_logger
 from sift.kernel.reach import ConcealedByVault, files_left, vault_locked
 from sift.kernel.seams import ReindexSeam
+from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Recorder
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -74,7 +76,7 @@ def _mover(request: Request) -> Mover:
     return part_of(request, MOVER)
 
 
-def _refusal(error: OrganizeRefused) -> HTTPException:
+def _refusal(error: OrganizeRefused | StoppedAnswering) -> HTTPException:
     """Turn a refusal from the service into the right status, keeping its own sentence.
 
     Three genuinely different answers, which a client acts on differently: 404 means there is
@@ -87,6 +89,8 @@ def _refusal(error: OrganizeRefused) -> HTTPException:
     and never claimed to keep a secret from the person who locked it, and answering 404 tells them
     their file has been deleted, which is a lie, and the more alarming one.
     """
+    if isinstance(error, StoppedAnswering):
+        return HTTPException(status.HTTP_409_CONFLICT, NOT_ANSWERING)
     if isinstance(error, ConcealedByVault):
         return vault_locked()
     if isinstance(error, NotFound):
@@ -121,7 +125,7 @@ async def options(
     """
     try:
         answer = await organizer.organizability(asset_id, actor=viewer)
-    except OrganizeRefused as refused:
+    except (OrganizeRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
     copies: list[OrganizeCopy] = []
     if located := await organizer.copies(asset_id, actor=viewer):
@@ -175,7 +179,7 @@ async def rename(
         # The name and the path are both indexed. Known by id, so it is rewritten now.
         await reindexer.touched(asset_id)
         return _done(organized)
-    except OrganizeRefused as refused:
+    except (OrganizeRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -227,6 +231,9 @@ async def move_many(
                 reason = str(refused)
             elif reason is None:
                 reason = str(refused)
+        except StoppedAnswering:
+            stayed.append(asset_id)
+            reason = reason or NOT_ANSWERING
     if moved:
         # The path is indexed as well as the name, so moving a file changes what finds it. Once
         # for the whole selection rather than once per file.
@@ -276,13 +283,16 @@ async def preview_batch(
     answered in the rows, so without the door a guest would be answered 200 about files it may
     not touch. A POST because the batch is a list of up to a thousand ids.
     """
-    planned = await renamer.plan(
-        body.asset_ids,
-        body.template,
-        on_clash=body.on_clash,
-        actor=viewer,
-        location_id=body.location_id,
-    )
+    try:
+        planned = await renamer.plan(
+            body.asset_ids,
+            body.template,
+            on_clash=body.on_clash,
+            actor=viewer,
+            location_id=body.location_id,
+        )
+    except StoppedAnswering as stopped:
+        raise _refusal(stopped) from stopped
     return RenamePreview(
         rows=[
             RenameRow(
@@ -316,13 +326,16 @@ async def rename_batch(
     One receipt for the whole batch, whose Undo puts every file back. A large batch, or one on a
     folder served from another machine, is handed to a task and the answer names it instead.
     """
-    applied = await renamer.apply(
-        body.asset_ids,
-        body.template,
-        on_clash=body.on_clash,
-        actor=viewer,
-        location_id=body.location_id,
-    )
+    try:
+        applied = await renamer.apply(
+            body.asset_ids,
+            body.template,
+            on_clash=body.on_clash,
+            actor=viewer,
+            location_id=body.location_id,
+        )
+    except StoppedAnswering as stopped:
+        raise _refusal(stopped) from stopped
     return RenameBatchDone(
         renamed=applied.renamed,
         skipped=applied.skipped,
@@ -353,7 +366,7 @@ async def undo(
         # Undo puts the file back at its old name, which is another change to indexed text.
         await reindexer.touched(organized.asset_id)
         return _done(organized)
-    except OrganizeRefused as refused:
+    except (OrganizeRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -467,7 +480,7 @@ async def change_folder_location(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that folder.")
     try:
         job_id = await mover.changer.start(folder_id, body.target, by=viewer.id)
-    except OrganizeRefused as refused:
+    except (OrganizeRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
     log.info("organize.folder_change_queued", folder_id=folder_id, job_id=job_id)
     return FolderLocationStarted(job_id=job_id)

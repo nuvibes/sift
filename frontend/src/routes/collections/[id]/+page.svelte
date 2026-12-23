@@ -77,12 +77,15 @@
 	import { thumbUrl } from '$lib/entity/art';
 	import type { Tag } from '$lib/entity/tags.svelte';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
+	import { deleteFromPage } from '$lib/entity/delete-from-page';
 	import EntityDropZone from '$lib/components/entity/EntityDropZone.svelte';
 	import { makerOf, type Maker } from '$lib/entity/enrich.svelte';
 	import { setHidden } from '$lib/library/hiding';
 	import { vault } from '$lib/shell/vault.svelte';
 
 	const id = $derived(page.params.id ?? '');
+	const here = stillHere(() => id);
 
 	/* The tab is read off the address, so every tab is a real place. */
 	/* History has no wall behind it, so it is kept out of `tabsFor`. */
@@ -370,7 +373,7 @@
 
 	/** A write's answer, kept only where it is about the collection still on screen. */
 	function keep(row: Collection) {
-		if (row.id === id) collection = row;
+		if (here.about(row.id)) collection = row;
 	}
 
 	/** Whether the picture chooser is open. Opened by the pencil on the cover. */
@@ -450,8 +453,8 @@
 				one,
 				taken.map((item) => item.id)
 			);
-			if (done.skipped === 0 && one === id) selection.clear();
-			await reread();
+			if (done.skipped === 0 && here.about(one)) selection.clear();
+			if (here.about(one)) await reread();
 			/* A refused write comes back counted as skipped, not thrown. */
 			if (done.skipped > 0) toasts.show(notRemoved, { tone: 'error' });
 		} catch {
@@ -462,8 +465,9 @@
 	}
 
 	async function addDropped(assetIds: string[]) {
+		const one = id;
 		try {
-			const done = await collections.add(id, assetIds);
+			const done = await collections.add(one, assetIds);
 			toasts.show(
 				done.changed === 0
 					? 'Already in this Collection'
@@ -471,7 +475,7 @@
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
-			await reread();
+			if (here.about(one)) await reread();
 		} catch {
 			toasts.show("Those files couldn't be added", { tone: 'error' });
 		}
@@ -479,12 +483,8 @@
 
 	/* Deleting the collection. The files in it are untouched: a collection is a grouping, so
 	 * what goes is the grouping and its membership rows. */
-	async function removeCollection() {
-		const one = id;
-		await collections.remove(one);
-		toasts.show('Collection deleted. The files in it are still here.', { tone: 'success' });
-		if (one === id) await leaveFor('/collections');
-	}
+	const removeCollection = () =>
+		deleteFromPage('collection', collection, (one) => collections.remove(one), here);
 
 	/* What the two below are about, in one place: the noun the sentence uses, its plural being
 	   the obvious one, and the write itself. */
@@ -500,7 +500,7 @@
 		const one = id;
 		const moved = await setHidden([one], true, hiddenAs);
 		// Away from a page that is about to stop answering: hidden, it is a 404 for you.
-		if (moved.length > 0 && one === id) await leaveFor('/collections');
+		if (moved.length > 0 && here(one)) await leaveFor('/collections');
 	}
 
 	/* The tags on this Collection, as every other kind of thing carries them. */
@@ -553,7 +553,7 @@
 			const held = await api.post<Tag[]>(`/collections/${one}/tags`, {
 				body: { tag_id: tagId, add }
 			});
-			if (one !== id) return;
+			if (!here.about(one)) return;
 			chipsAsked += 1;
 			chips = held;
 		} catch {
@@ -565,8 +565,9 @@
 
 	/* Re-read immediately: the header's own Hide or Stop hiding is drawn off the row it holds. */
 	async function reveal() {
-		const moved = await setHidden([id], false, hiddenAs);
-		if (moved.length > 0) await reread();
+		const one = id;
+		const moved = await setHidden([one], false, hiddenAs);
+		if (moved.length > 0 && here.about(one)) await reread();
 	}
 
 	/* How big the WHOLE collection is, for the line under its name: that line is about the
@@ -631,7 +632,7 @@
 		optionIds={[id]}
 		icon={iconOf('collection')}
 		kind="collection"
-		mayEdit={session.isAdmin}
+		mayEdit={session.isAdmin && collection !== null}
 		deleteWord="Collection"
 		ondelete={session.isAdmin ? removeCollection : undefined}
 		name={collection?.name ?? ''}
@@ -647,12 +648,12 @@
 		oCount={collection?.o_count}
 		favorite={collection?.favorite ?? false}
 		rating={collection?.rating ?? null}
-		onfavorite={(next) => void heart(next)}
-		onrate={(next) => void rate(next)}
+		onfavorite={collection ? (next) => void heart(next) : undefined}
+		onrate={collection ? (next) => void rate(next) : undefined}
 		tags={chipsForHeader}
 		{madeBy}
-		ontag={session.isAdmin ? (tag) => setTag(tag.id, true) : undefined}
-		onuntag={session.isAdmin ? (tagId) => setTag(tagId, false) : undefined}
+		ontag={session.isAdmin && collection ? (tag) => setTag(tag.id, true) : undefined}
+		onuntag={session.isAdmin && collection ? (tagId) => setTag(tagId, false) : undefined}
 	></EntityHeader>
 {/snippet}
 

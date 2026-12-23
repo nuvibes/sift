@@ -17,6 +17,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.reach import VAULT_LOCKED
+from sift.kernel.sizes import size_said
 from sift.slices.media_edit import service as service_module
 from sift.slices.media_edit.models import CompressRequest
 from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused
@@ -113,6 +114,13 @@ def test_two_targets_on_one_file_produce_two_names() -> None:
     assert service_module.output_filename("clip.mkv", small) != service_module.output_filename(
         "clip.mkv", large
     )
+
+
+async def test_the_size_typed_is_the_size_every_screen_says(compressor: CompressService) -> None:
+    wanted = CompressRequest(asset_ids=["a"], preset=Preset.CUSTOM, custom_target_mb=8)
+    target = await compressor.resolve_target(wanted)
+    assert target.bytes == 8_000_000
+    assert (target.label, size_said(target.bytes)) == ("8MB", "8.0 MB")
 
 
 def test_a_fractional_target_keeps_its_fraction_in_the_name() -> None:

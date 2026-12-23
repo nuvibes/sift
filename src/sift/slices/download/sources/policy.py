@@ -46,7 +46,8 @@ VERBOSE_KEY = "download.verbose"
 
 QUALITY_KEY = "download.quality"
 
-_MEGABYTE = 1024 * 1024
+#: Thousands, as `kernel.sizes` says a file's size beside this limit.
+_MEGABYTE = 1_000_000
 _KILOBYTE = 1024
 
 #: Each setting must mean one thing for a tool run and Sift's own fetch; `test_fetcher` holds both.

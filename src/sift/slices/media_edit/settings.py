@@ -10,7 +10,8 @@ from enum import StrEnum
 
 from sift.kernel.settings_registry import ReadBy, register_setting, retire_setting
 
-BYTES_PER_MEGABYTE = 1024 * 1024
+#: Thousands, as `kernel.sizes` says every size.
+BYTES_PER_MEGABYTE = 1_000_000
 
 
 class Preset(StrEnum):
@@ -41,7 +42,7 @@ DEFAULTS: Mapping[Preset, int] = {
     Preset.SMALL: 10,
     Preset.STANDARD: 50,
     Preset.LARGE: 100,
-    Preset.VERY_LARGE: 1024,
+    Preset.VERY_LARGE: 1000,
 }
 
 #: The ceiling stops a typo storing a number no disk could hold.
@@ -57,7 +58,7 @@ STARTS_AT: Mapping[Preset, str] = {
 }
 
 
-MEGABYTES_PER_GIGABYTE = 1024
+MEGABYTES_PER_GIGABYTE = 1000
 
 
 def said_size(megabytes: int) -> str:

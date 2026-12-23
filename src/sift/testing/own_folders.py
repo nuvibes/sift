@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""No test session opens the folders Sift uses when none is given: it gets folders of its own.
+
+A test that starts the app without naming a data folder would otherwise open the installed
+Sift's database, apply schema steps to it and run its tasks.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sift.kernel.config import Settings
+from sift.kernel.db import Database
+
+_ROOTS: list[Path] = []
+
+
+def default_folders() -> dict[str, Path]:
+    """Every folder setting with a default, by its environment name."""
+    prefix = str(Settings.model_config.get("env_prefix", ""))
+    return {
+        f"{prefix}{name}".upper(): field.default
+        for name, field in Settings.model_fields.items()
+        if isinstance(field.default, Path)
+    }
+
+
+def inside(path: Path, folder: Path) -> bool:
+    try:
+        path.resolve().relative_to(folder.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def refuse_default(path: Path) -> None:
+    """Raise where `path` is in a folder Sift uses by default."""
+    for name, folder in default_folders().items():
+        if inside(Path(path), folder):
+            raise RuntimeError(
+                f"A test opened {path}, inside the folder Sift uses when {name} is not set. "
+                "Give the test a temporary folder."
+            )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    root = Path(tempfile.mkdtemp(prefix="sift-tests-"))
+    _ROOTS.append(root)
+    for name in default_folders():
+        os.environ[name] = str(root / name.lower())
+    opened = Database.__init__
+
+    def guarded(self: Database, path: Path, *args: Any, **kwargs: Any) -> None:
+        refuse_default(path)
+        opened(self, path, *args, **kwargs)
+
+    Database.__init__ = guarded  # type: ignore[method-assign]
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    while _ROOTS:
+        shutil.rmtree(_ROOTS.pop(), ignore_errors=True)

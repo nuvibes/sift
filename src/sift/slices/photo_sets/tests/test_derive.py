@@ -32,7 +32,7 @@ from sift.slices.photo_sets.derive import (
     set_from_post,
     set_from_stash_library,
 )
-from sift.slices.photo_sets.service import _BY_ARCHIVE, PhotoSet, PhotoSetService
+from sift.slices.photo_sets.service import _BY_ARCHIVE, PhotoSetService
 from sift.slices.photo_sets.tests.conftest import Shoot, db_path, read, write
 
 pytestmark = [pytest.mark.integration]
@@ -455,11 +455,8 @@ def test_a_refusal_that_is_not_another_grouping_s_set_is_not_swallowed(
     refusal of the write, with no set there to take, is raised rather than read as nothing."""
 
     async def run(content: ContentStore, service: PhotoSetService) -> str | None:
-        async def refused() -> PhotoSet:
-            raise IntegrityError("FOREIGN KEY constraint failed")
-
-        with pytest.raises(IntegrityError):
-            await service._made_once(refused, _BY_ARCHIVE, (new_id(), "gone.zip"))
+        with pytest.raises(IntegrityError, match="FOREIGN KEY"):
+            await service._made_once(new_id(), "gone.zip", "gone", [], [])
         return None
 
     _with_a_database(client, run)

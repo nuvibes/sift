@@ -26,6 +26,7 @@ from sift.kernel.ml.runtime import (
     device_refusal,
 )
 from sift.kernel.settings_registry import register_setting, remove_setting
+from sift.kernel.sizes import size_said
 from sift.slices.faces import tuning
 from sift.slices.faces.runner import FEATURE
 from sift.slices.faces.weights import NAMESPACE, download_bytes, pairing
@@ -63,9 +64,9 @@ PEOPLE_FROM_FILES_KEY = "faces.people_from_files"
 #: anything. Sift ships neither: both are fetched by the person running it, on their terms.
 MODELS = ("accurate", "permissive")
 
-#: What the default family's models cost to download, in the megabytes a person reads: the
-#: archives that come down, not the files kept out of them. See `weights.download_bytes`.
-_DEFAULT_DOWNLOAD_MB = round(download_bytes(pairing("accurate")) / 1_000_000)
+#: What the default family's models cost to download: the archives that come down, not the files
+#: kept out of them. See `weights.download_bytes`.
+_DEFAULT_DOWNLOAD = size_said(download_bytes(pairing("accurate")))
 
 #: Named rather than numeric, because the numbers behind them are meaningless without the
 #: measurements that produced them.
@@ -140,7 +141,7 @@ def _register_the_switch() -> None:
         disclosure=(
             "Sift ships no face models. When you choose Download the models, Sift downloads the "
             "default set, InsightFace buffalo, from the insightface project on GitHub. The download "
-            f"is about {_DEFAULT_DOWNLOAD_MB} MB."
+            f"is about {_DEFAULT_DOWNLOAD}."
         ),
         # The promise stays in the help, which is always drawn: it is what decides the switch.
         help=(

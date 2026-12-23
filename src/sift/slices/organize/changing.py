@@ -14,7 +14,6 @@ The way back is the same change: move the folder back, or Move folder again."""
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import os
 from collections.abc import Awaitable, Callable, Sequence
@@ -44,6 +43,7 @@ from sift.kernel.jobs import JobContext, JobHeld, JobQueue
 from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
 from sift.slices.organize import transfer
+from sift.slices.organize.asking import answered, ask
 from sift.slices.organize.flight import Flight, Held
 from sift.slices.organize.moving import (
     FOLDER_CHANGE,
@@ -52,6 +52,7 @@ from sift.slices.organize.moving import (
     _between,
     _Tally,
     cannot_take,
+    held_by_the_target,
     pace_of,
     waited,
 )
@@ -105,11 +106,11 @@ class Asked:
         return check_name(self.target.name or str(self.target))
 
 
-def _resolved(typed: str) -> Path:
+async def _asked_resolved(typed: str) -> Path:
     path = Path(typed.strip())
     if not typed.strip() or not path.is_absolute():
         raise OrganizeRefused(NOT_A_FULL_PATH)
-    return Path(os.path.realpath(path))
+    return Path(await ask(path, partial(os.path.realpath, path)))
 
 
 def _empty_or_absent(target: Path) -> bool:
@@ -161,8 +162,9 @@ class FolderChanger:
             raise NotFound(NO_FOLDER)
         if not folder.rel_path:
             raise OrganizeRefused(WHOLE_LIBRARY_FOLDER)
-        target = await asyncio.to_thread(_resolved, typed)
-        source = await asyncio.to_thread(os.path.realpath, Path(root.abs_path) / folder.rel_path)
+        target = await _asked_resolved(typed)
+        base = Path(root.abs_path)
+        source = await ask(base, partial(os.path.realpath, base / folder.rel_path))
         if target == Path(source) or Path(source) in target.parents:
             raise OrganizeRefused(INSIDE_ITSELF)
         roots = [(one.name, one.abs_path) for one in await self._library.roots()]
@@ -170,14 +172,14 @@ class FolderChanger:
         if refused is not None:
             raise OrganizeRefused(refused)
         try:
-            await asyncio.to_thread(check_not_reserved, target, self._settings)
+            await ask(target, partial(check_not_reserved, target, self._settings))
         except LibraryError as reserved:
             raise OrganizeRefused(str(reserved)) from reserved
-        if not await asyncio.to_thread(_empty_or_absent, target):
+        if not await ask(target, partial(_empty_or_absent, target)):
             raise OrganizeRefused(NOT_EMPTY)
-        if await asyncio.to_thread(os.path.isdir, source):
+        if await ask(base, partial(os.path.isdir, source)):
             try:
-                await check_folder_may_change(Path(source))
+                await answered(base, partial(check_folder_may_change, Path(source)))
             except LibraryWriteRefused as refusal:
                 raise OrganizeRefused(str(refusal)) from refusal
         return Asked(folder, root, target)
@@ -228,12 +230,13 @@ class FolderChanger:
             return None
         if await self._scanning(change.from_root_id):
             raise JobHeld(SCAN_RUNNING, retry_in=waited(1))
-        if not await asyncio.to_thread(os.path.lexists, asked.target):
+        if not await ask(asked.target, partial(os.path.lexists, asked.target)):
             await self._changes.made_target(change.id, now=self._organizer.now())
             change = replace(change, made_target=True)
-        await asyncio.to_thread(asked.target.mkdir, parents=True, exist_ok=True)
+        await ask(asked.target, partial(asked.target.mkdir, parents=True, exist_ok=True))
+        remote = await ask(asked.target, partial(is_remote, asked.target))
         try:
-            await self._write_registration(change, asked)
+            await self._write_registration(change, asked, remote)
         except LibraryError as refused:
             await self._take_back(change)
             await context.set_note(str(refused))
@@ -242,7 +245,7 @@ class FolderChanger:
         log.info("organize.folder_registered", change_id=change.id, root_id=change.to_root_id)
         return replace(change, step=FolderStep.REGISTERED)
 
-    async def _write_registration(self, change: FolderChange, asked: Asked) -> None:
+    async def _write_registration(self, change: FolderChange, asked: Asked, remote: bool) -> None:
         now = self._organizer.now()
         rule = await self._rules.reaching(change.folder_id, now=now)
         inherit = list(self._inherit)
@@ -257,7 +260,7 @@ class FolderChanger:
             self._db,
             change,
             name=asked.name,
-            kind=RootKind.NAS if is_remote(asked.target) else RootKind.LOCAL,
+            kind=RootKind.NAS if remote else RootKind.LOCAL,
             now=now,
             inherit=inherit,
             then=FolderChanges.registered(change.id, now=now),
@@ -267,7 +270,8 @@ class FolderChanger:
         """Forget a change that never registered; a new place Sift made is removed while empty."""
         if change.made_target:
             with contextlib.suppress(OSError):
-                await asyncio.to_thread(os.rmdir, change.to_abs_path)
+                target = Path(change.to_abs_path)
+                await ask(target, partial(os.rmdir, target))
         await self._changes.finish(change.id)
         log.info("organize.folder_change_taken_back", change_id=change.id)
 
@@ -296,7 +300,11 @@ class FolderChanger:
                     await _between(context)
                     to_rel_path = (one.archive_rel_path or one.rel_path)[len(prefix) :]
                     await flight.start(
-                        partial(self._one, change, target, one, to_rel_path, size or 0, tally),
+                        partial(
+                            held_by_the_target,
+                            target,
+                            partial(self._one, change, target, one, to_rel_path, size or 0, tally),
+                        ),
                         size=size,
                         key=to_rel_path.casefold(),
                         room=partial(cannot_take, target, to_rel_path),
@@ -341,7 +349,8 @@ class FolderChanger:
         source = await self._library.get_root(one.root_id)
         if source is None:  # pragma: no cover - its library folder is not removed while open
             return False
-        return await asyncio.to_thread(os.path.lexists, Path(source.abs_path) / one.rel_path)
+        base = Path(source.abs_path)
+        return await ask(base, partial(os.path.lexists, base / one.rel_path))
 
     async def _repoint_only(self, one: Location, target: Root, to_rel_path: str) -> None:
         parent = to_rel_path.rpartition("/")[0]
@@ -373,16 +382,16 @@ class FolderChanger:
         """Move what has no row and remove the folders left empty, where Sift may write in the
         folder; whether it is gone."""
         try:
-            await check_folder_may_change(old)
+            await answered(old, partial(check_folder_may_change, old))
         except LibraryWriteRefused as refusal:
             tally.left(str(refusal))
             return False
-        _moved, left, why = await asyncio.to_thread(
-            transfer.carry_loose, old, Path(change.to_abs_path), change.id, kept
+        _moved, left, why = await transfer.carry_the_loose(
+            old, Path(change.to_abs_path), change.id, kept
         )
         for _ in range(left):
             tally.left(why or STILL_THERE)
-        return await asyncio.to_thread(transfer.prune_empty, old)
+        return await transfer.prune(old)
 
     async def _finish(
         self, context: JobContext, change: FolderChange, source: Root, tally: _Tally
@@ -396,7 +405,7 @@ class FolderChanger:
                 change.from_root_id, change.from_rel_path
             )
         }
-        if await asyncio.to_thread(old.is_dir):
+        if await ask(Path(source.abs_path), old.is_dir):
             gone = await self._carry_the_rest(old, change, kept, tally)
         else:
             gone = True

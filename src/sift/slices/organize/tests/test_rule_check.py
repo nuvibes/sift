@@ -128,7 +128,7 @@ async def test_a_write_the_disk_refuses_takes_the_move_back_even_unchecked(
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(os, "fsync", refused)
-    with transfer.checking(whole=False), pytest.raises(OrganizeRefused, match="couldn't copy"):
+    with transfer.checking(whole=False), pytest.raises(OrganizeRefused, match="enough free space"):
         await organizer.move(ingested.asset.id, folder_id=target.id, actor=admin)
 
     assert (managed.path / "in" / "clip.mp4").is_file()

@@ -14,10 +14,12 @@ from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.ids import is_id
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import JobQueue, JobState
+from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.library_write import LibraryWriteRefused
 from sift.kernel.log import get_logger
 from sift.kernel.reach import ConcealedByVault, vault_locked
+from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_edit.editor import EDITOR, EditService
@@ -51,6 +53,8 @@ def _editor(request: Request) -> EditService:
 
 def _refusal(error: Exception) -> HTTPException:
     """A refusal from the service as the right status. The vault answers 423, see `kernel.reach`."""
+    if isinstance(error, StoppedAnswering):
+        return HTTPException(status.HTTP_409_CONFLICT, NOT_ANSWERING)
     if isinstance(error, ConcealedByVault):
         return vault_locked()
     if isinstance(error, NotFound):
@@ -71,7 +75,7 @@ async def preflight(
         raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one file first.")
     try:
         return await service.preflight(body, viewer=viewer)
-    except (Refused, LibraryWriteRefused) as refused:
+    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -86,7 +90,7 @@ async def start(
         raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one file to compress.")
     try:
         return await service.start(body, viewer=viewer)
-    except (Refused, LibraryWriteRefused) as refused:
+    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -102,7 +106,7 @@ async def sample(
     try:
         wanted = body or CompressRequest(asset_ids=[asset_id], compatibility=True)
         return await service.sample(asset_id, wanted, viewer=viewer)
-    except (Refused, LibraryWriteRefused) as refused:
+    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -115,7 +119,7 @@ async def edit_frame(
     """How big this picture is as somebody sees it. Asked once, when the editor opens."""
     try:
         return await editor.frame_of(asset_id, viewer=viewer)
-    except (Refused, LibraryWriteRefused) as refused:
+    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -133,7 +137,7 @@ async def edit_preflight(
         if body is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one edit first.")
         return await editor.verdict(asset_id, body, viewer=viewer)
-    except (Refused, LibraryWriteRefused) as refused:
+    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -150,7 +154,7 @@ async def start_edit(
         if body is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one edit first.")
         return await editor.start(asset_id, body, viewer=viewer)
-    except (Refused, LibraryWriteRefused) as refused:
+    except (Refused, LibraryWriteRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
 
 
@@ -170,7 +174,8 @@ async def read_sample(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such sample.")
 
     path = samples_directory(settings) / f"{job_id}.{COMPATIBLE_CONTAINER}"
-    if not await asyncio.to_thread(path.is_file):
+    # Until its task ends, the file on disk is a part of the sample.
+    if job.state is not JobState.DONE or not await asyncio.to_thread(path.is_file):
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "That sample isn't ready, or has already been deleted."
         )

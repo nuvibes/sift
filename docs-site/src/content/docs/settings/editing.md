@@ -71,6 +71,6 @@ Set the target size, which starts at 100 MB, Discord's limit at boost level 3.
 Set the target size, which starts at 1 GB, Discord's limit with Nitro.
 
 - **Path**: [Settings > Editing > Very large](/settings/editing#compress.target_very_large_mb)
-- **Default**: 1024 MB
+- **Default**: 1000 MB
 - **Range**: 1 to 100000 MB
 - **Who sets it**: an admin, for everyone on this Sift

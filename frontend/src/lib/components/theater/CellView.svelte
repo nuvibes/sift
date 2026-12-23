@@ -627,7 +627,6 @@
 	style:grid-area={place}
 	style:--shape={shape}
 	aria-label="Cell {number}"
-	data-tip="theater-cell"
 	bind:this={frame}
 	onpointerenter={() => (over = true)}
 	onpointerleave={() => (over = false)}
@@ -842,5 +841,7 @@
 		display: grid;
 		place-items: center;
 		padding: var(--space-5);
+		/* A file's last picture can still be under the sentence. */
+		background: var(--sift-scrim);
 	}
 </style>

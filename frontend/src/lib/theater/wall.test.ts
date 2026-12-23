@@ -418,6 +418,37 @@ describe('what a wall waits for', () => {
 		expect(wall.paused, 'a start is a press, and the wall stayed held').toBe(false);
 	});
 
+	/* A Saved Layout of three cells with no filter, as one is kept. */
+	const kept = () => ({ id: 'w1', ...new Wall().preset });
+
+	it('plays a Saved Layout opened as its start', async () => {
+		library([file('a'), file('b'), file('c')]);
+		const wall = new Wall();
+		await wall.open();
+		expect(wall.waiting).toBe(true);
+
+		wall.adopt(kept());
+
+		await vi.waitFor(() => expect(wall.cells.every((cell) => cell.playing)).toBe(true));
+		expect(wall.paused, 'the Saved Layout filled the cells and stayed still').toBe(false);
+		expect(wall.cells.some((cell) => cell.paused)).toBe(false);
+	});
+
+	it('keeps a started wall playing or paused when a Saved Layout replaces it', async () => {
+		library([file('a'), file('b'), file('c')]);
+		const wall = new Wall();
+		await wall.open();
+		await wall.drawAtRandom();
+
+		wall.adopt(kept());
+		expect(wall.paused).toBe(false);
+
+		await vi.waitFor(() => expect(wall.cells.every((cell) => cell.playing)).toBe(true));
+		wall.togglePause();
+		wall.adopt(kept());
+		expect(wall.paused, 'a Saved Layout let go of a pause somebody pressed').toBe(true);
+	});
+
 	it('opens on the draw at once when autoplay is on', async () => {
 		const asked = library([file('a'), file('b'), file('c')], AUTOPLAY_ON);
 		const wall = new Wall();

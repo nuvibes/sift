@@ -22,6 +22,7 @@ from sift.kernel.access.sentences_pieces import (
     text_of,
 )
 from sift.kernel.access.sentences_who import _BOX_WORDS, _active, from_pass, had_sift
+from sift.kernel.sizes import size_said
 
 # --- a file's own thread -------------------------------------------------------------------------
 
@@ -411,6 +412,14 @@ CREATED = "created"
 def copy_verb(operation: object) -> str:
     """The verb for one produced row, or `created` where there is no better word."""
     return COPY_VERBS.get(str(operation), CREATED)
+
+
+def over_its_size(asked: object, reached: object) -> str:
+    """The end of a copy's line where the copy came out over the size asked for; "" where not."""
+    if not isinstance(asked, int) or not isinstance(reached, int) or reached <= asked:
+        return ""
+    target, weighs = size_said(asked), size_said(reached)
+    return f", slightly over {target}" if weighs == target else f", at {weighs} instead of {target}"
 
 
 def copied_from(by: str | None, operation: object, file: Piece, source: Piece | None) -> Line:

@@ -5,14 +5,16 @@ Every origin comes through `import_file`, so the ingress gate has exactly one ca
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import re
 import shutil
 import tempfile
+from collections.abc import Callable, Iterator
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
-from typing import NamedTuple
+from typing import BinaryIO, NamedTuple
 from urllib.parse import urlsplit
 
 from sift.kernel import landing, lanes, places
@@ -27,6 +29,7 @@ from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_chan
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.seams import ReindexSeam
+from sift.kernel.storage_waits import Abandoned, Waited, between, copy_bytes
 
 log = get_logger(__name__)
 
@@ -129,10 +132,8 @@ async def import_file(
         log.info("capture.already_here", asset_id=known.asset_id, origin=str(origin))
         return known
 
-    rel_path = await _copied_in(path, destination)
-    # Stamped from the copy, or the first rescan would gate and digest every import again.
+    rel_path, landed = await _copied_in(path, destination)
     copied = Path(destination.root.abs_path) / rel_path
-    landed = await asyncio.to_thread(copied.stat)
 
     ingested = await ctx.content.ingest(
         checked,
@@ -247,15 +248,33 @@ def screenshot_name(of: str, taken: str) -> str:
     return safe_name(f"{stem}{SCREENSHOT_MARK}.{extension}")
 
 
-async def _copied_in(source: Path, destination: Destination) -> str:
+async def _copied_in(source: Path, destination: Destination) -> tuple[str, os.stat_result]:
     """`_copy_into_folder`, once the write door allows the folder; refused with its sentence."""
     root_path = Path(destination.root.abs_path)
     nearest = partial(_nearest_folder, root_path, destination.rel_dir)
     try:
-        await check_folder_may_change(await lanes.ask(root_path / "any", nearest))
+        folder = await lanes.ask(root_path / "any", nearest)
+        await lanes.answer(root_path / "any", partial(check_folder_may_change, folder))
     except LibraryWriteRefused as refusal:
         raise NoDestination(str(refusal)) from refusal
-    return await asyncio.to_thread(_copy_into_folder, source, destination.root, destination.rel_dir)
+    copy = partial(_copy_into_folder, source, destination.root, destination.rel_dir)
+    return await between(source, root_path / "any", partial(_landed_in_time, copy, root_path))
+
+
+def _landed_in_time(
+    copy: Callable[[tuple[Waited, Waited]], str], root_path: Path, here: Waited, there: Waited
+) -> tuple[str, os.stat_result]:
+    """The copy, and its stamp: read from it, or the first rescan would gate and digest every
+    import again. One finished after it was given up on is removed, so the retry's is the only
+    copy. Blocking."""
+    rel_path = copy((here, there))
+    landed = root_path / rel_path
+    try:
+        with there:
+            return rel_path, landed.stat()
+    finally:
+        if there.abandoned:
+            landed.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 def _nearest_folder(root_path: Path, rel_dir: str) -> Path:
@@ -266,11 +285,33 @@ def _nearest_folder(root_path: Path, rel_dir: str) -> Path:
     return here
 
 
-def _copy_into_folder(source: Path, root: Root, rel_dir: str) -> str:
+def _copy_into_folder(
+    source: Path, root: Root, rel_dir: str, sides: tuple[Waited, Waited] | None = None
+) -> str:
     """Copy verified bytes into a root's folder without overwriting anything; return the relative
-    path."""
+    path. `sides` is what the copy asks the staged file's disk and the library's."""
+    here, there = sides or (Waited(), Waited())
     root_path = Path(root.abs_path)
+    with here:
+        size = source.stat().st_size
+    with there:
+        base = _made_folder(root, root_path, rel_dir, size)
+        target = _claim_unique_path(base, safe_name(source.name))
+    try:
+        # The bytes alone: a network share can refuse the chmod after the bytes are written.
+        with _both_open(source, target, here, there) as (reading, writing):
+            copy_bytes(reading, writing, here, there)
+    except (OSError, Abandoned) as error:
+        # This path was created by O_EXCL above, so it holds only our half-written bytes.
+        target.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        if is_disk_full(error):
+            raise WaitingForSpace(_no_room(root.name)) from error
+        raise
+    return target.relative_to(root_path).as_posix()
 
+
+def _made_folder(root: Root, root_path: Path, rel_dir: str, size: int) -> Path:
+    """The destination folder, made, on a disk with room for `size` bytes. Blocking."""
     # Checked first: mkdir(parents=True) on a vanished root would try to recreate the library.
     if not root_path.is_dir():
         raise NoDestination(
@@ -278,7 +319,7 @@ def _copy_into_folder(source: Path, root: Root, rel_dir: str) -> str:
             "go to. Check that the folder's drive is still attached, then try again."
         )
 
-    if shutil.disk_usage(root_path).free < source.stat().st_size + ROOM_TO_SPARE:
+    if shutil.disk_usage(root_path).free < size + ROOM_TO_SPARE:
         raise WaitingForSpace(_no_room(root.name))
 
     base = root_path / rel_dir if rel_dir else root_path
@@ -289,18 +330,22 @@ def _copy_into_folder(source: Path, root: Root, rel_dir: str) -> str:
         confine(root_path, base)
     except PathEscape as exc:
         raise ValueError("the destination folder resolves outside its library root") from exc
+    return base
 
-    target = _claim_unique_path(base, safe_name(source.name))
-    try:
-        # copyfile, not copy2: a network share can refuse the chmod after the bytes are written.
-        shutil.copyfile(source, target)
-    except OSError as error:
-        # This path was created by O_EXCL above, so it holds only our half-written bytes.
-        target.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
-        if is_disk_full(error):
-            raise WaitingForSpace(_no_room(root.name)) from error
-        raise
-    return target.relative_to(root_path).as_posix()
+
+@contextlib.contextmanager
+def _both_open(
+    source: Path, target: Path, here: Waited, there: Waited
+) -> Iterator[tuple[BinaryIO, BinaryIO]]:
+    with here:
+        reading = source.open("rb")
+    with reading:
+        with there:
+            writing = target.open("wb")
+        with writing:
+            yield reading, writing
+            with there:
+                writing.close()  # a share writes out here what it was still holding
 
 
 #: Room left on a library's disk after a file lands, so the disk is never filled to the last byte.

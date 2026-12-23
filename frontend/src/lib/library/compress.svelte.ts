@@ -37,25 +37,26 @@ export function sampleUrl(jobId: string): string {
 	return `/api/compress/samples/${encodeURIComponent(jobId)}`;
 }
 
-/** Wait for a sample to exist, or give up. */
-export async function waitForSample(jobId: string, attempts = 60): Promise<boolean> {
+/** Wait for a sample, and answer how many bytes it is (0 where the answer doesn't say), or null
+ * after the last try. */
+export async function waitForSample(jobId: string, attempts = 60): Promise<number | null> {
 	for (let tried = 0; tried < attempts; tried += 1) {
 		try {
 			const response = await fetchInSession(sampleUrl(jobId), {
 				method: 'GET',
 				headers: { Range: 'bytes=0-0' }
 			});
-			if (response.ok || response.status === 206) return true;
+			if (response.ok) return Number(response.headers.get('Content-Range')?.split('/')[1]) || 0;
 		} catch {
 			// A dropped request while the encode runs is not an answer. Keep asking.
 		}
 		await new Promise((wake) => setTimeout(wake, 1000));
 	}
-	return false;
+	return null;
 }
 
-/** A byte count as somebody reads it. Whole numbers above ten, one decimal below. */
-export function megabytes(value: number): string {
-	const size = value / (1024 * 1024);
-	return size >= 10 ? `${Math.round(size)} MB` : `${size.toFixed(1)} MB`;
+/** What the whole copy weighs at the sample's quality, or null where that can't be told. */
+export function wholeCopy(sampleBytes: number, started: SampleStarted): number | null {
+	if (!sampleBytes || !started.whole_over_sample) return null;
+	return sampleBytes * started.whole_over_sample + started.sound_bytes;
 }

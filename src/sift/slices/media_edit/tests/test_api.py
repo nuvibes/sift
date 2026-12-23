@@ -245,6 +245,21 @@ def test_reading_a_finished_sample_hands_the_bytes_over(
     assert response.headers["cache-control"] == "no-store"
 
 
+def test_a_sample_still_being_written_is_a_404(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    """The file is on disk from the first frame, and its size is read as the whole sample's."""
+    seed(client, library, tmp_path)
+    sign_in(client, "admin")
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    seed_job(db_path, SAMPLE_JOB, state="running", job_type=COMPRESS_SAMPLE)
+    samples = tmp_path / "cache" / SAMPLES_DIRECTORY
+    samples.mkdir(parents=True, exist_ok=True)
+    (samples / f"{SAMPLE_JOB}.mp4").write_bytes(b"part of a few seconds")
+
+    assert client.get(f"/api/compress/samples/{SAMPLE_JOB}").status_code == 404
+
+
 def test_a_sample_that_is_not_there_is_a_404(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
