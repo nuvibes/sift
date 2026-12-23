@@ -216,6 +216,8 @@ _cov_jobs() {
     src/sift/kernel/tests/test_jobs_carry_forward.py src/sift/kernel/tests/test_jobs_give_way.py \
     src/sift/kernel/tests/test_jobs_rollup.py src/sift/kernel/tests/test_jobs_weight.py \
     src/sift/kernel/tests/test_room_on_disk.py \
+    src/sift/slices/workbench/tests/test_run_counts.py src/sift/slices/workbench/tests/test_ledger_route.py \
+    src/sift/slices/performance/tests/test_run_report.py \
     --cov=sift.kernel.jobs --cov=sift.kernel.paging --cov=sift.kernel.foreground
 }
 # What Sift is running on. Its own gate, because measured as part of the queue's it would be
