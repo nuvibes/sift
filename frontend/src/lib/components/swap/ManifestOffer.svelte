@@ -45,9 +45,12 @@
 	/* The offer's people by their place in it, for the files counted under two of them. */
 	const people = $derived(
 		new Map(
-			groups
-				.filter((one) => one.kind === 'person' && one.index !== null)
-				.map((one) => [one.index as number, one.name] as const)
+			// A person with no name here is left out: the sentence says "another person" for them.
+			groups.flatMap((one) =>
+				one.kind === 'person' && one.index !== null && one.name !== null
+					? [[one.index, one.name] as const]
+					: []
+			)
 		)
 	);
 	const choose = {

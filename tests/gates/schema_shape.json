@@ -40,7 +40,7 @@
     "stash_migration": 4,
     "stored_twice": 1,
     "suggestions": 12,
-    "swap": 13,
+    "swap": 14,
     "tidy": 1,
     "tunnels": 1,
     "viewer_words": 2,
@@ -3674,6 +3674,29 @@
       },
       "constraints": [],
       "options": "without rowid"
+    },
+    "swap_request_things": {
+      "columns": {
+        "request_id": "text not null references swap_requests ( id ) on delete cascade",
+        "kind": "text not null check ( kind in ( 'person' , 'site' , 'tag' , 'folder' , 'collection' , 'photo_set' , 'song' ) )",
+        "thing_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( request_id , kind , thing_id )"
+      ],
+      "options": "without rowid"
+    },
+    "swap_sent": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "identity": "text not null",
+        "session_id": "text references swap_sessions ( id ) on delete set null",
+        "sent_at": "integer not null"
+      },
+      "constraints": [
+        "primary key ( user_id , identity )"
+      ],
+      "options": "without rowid"
     }
   },
   "virtual": {
@@ -3983,7 +4006,8 @@
     "ux_tunnels_name": "create unique index ux_tunnels_name on tunnels ( name collate nocase )",
     "ux_usernames_number": "create unique index ux_usernames_number on usernames ( site_id , number ) where number is not null",
     "ix_stash_waiting_page": "create index ix_stash_waiting_page on stash_waiting ( run , kind , label_key , id )",
-    "ix_photo_set_kept_out_folder": "create index ix_photo_set_kept_out_folder on photo_set_kept_out ( folder_id )"
+    "ix_photo_set_kept_out_folder": "create index ix_photo_set_kept_out_folder on photo_set_kept_out ( folder_id )",
+    "ix_swap_sent_newest": "create index ix_swap_sent_newest on swap_sent ( user_id , sent_at )"
   },
   "triggers": {
     "asset_titles_added": "assets",

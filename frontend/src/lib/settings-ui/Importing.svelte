@@ -120,10 +120,14 @@
 		return (sheet?.rows ?? []).filter((row) => products.includes(row.key));
 	}
 
+	/* A product's label inside a sentence: a name keeps its capitals. */
+	function inSentence(label: string): string {
+		return label === 'Smart Search' ? label : label.toLocaleLowerCase();
+	}
+
 	/* One product's name, agreeing with the number in front of it. */
 	function naming(label: string, files: number): string {
-		// A name keeps its capitals in a sentence.
-		const lower = label === 'Smart Search' ? label : label.toLocaleLowerCase();
+		const lower = inSentence(label);
 		return files === 1 && lower.endsWith('s') ? lower.slice(0, -1) : lower;
 	}
 
@@ -272,7 +276,7 @@
 	{#each cannotIn(products) as row (row.key)}
 		<!-- A sentence, so it wraps like one: only a fact (a count, a time) keeps to one line.
 		     DRESSED BY: .sentence (the foot line holds every fact but this one to one line) -->
-		{@const words = said(row.label.toLocaleLowerCase())}
+		{@const words = said(inSentence(row.label))}
 		{@const lastBreak = words.lastIndexOf(' ')}
 		<!-- The sentence's last word rides with the press, so a narrow line breaks inside the
 		     sentence and never leaves the press alone under it. -->

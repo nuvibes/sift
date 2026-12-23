@@ -568,7 +568,8 @@ it('makes the count of files a product left out open them, each with why, beside
 			files: 40,
 			rows: [
 				row('thumbnails', 'Thumbnails', { files: 0, cannot: 24 }),
-				row('faces', 'Faces', { files: 0, cannot: 1 })
+				row('faces', 'Faces', { files: 0, cannot: 1 }),
+				row('meaning', 'Smart Search', { files: 0, cannot: 8 })
 			]
 		})
 	);
@@ -586,6 +587,11 @@ it('makes the count of files a product left out open them, each with why, beside
 	const one = stageRow('identify').querySelector('[data-left-out="faces"] button')!;
 	expect(one.closest('.sentence')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
 		"1 file failed. Sift couldn't check for faces. Try again"
+	);
+	// A name keeps its capitals inside the sentence.
+	const named = stageRow('identify').querySelector('[data-left-out="meaning"] button')!;
+	expect(named.closest('.sentence')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+		"8 files failed. Sift couldn't check for Smart Search. Try again"
 	);
 
 	const tasks = mocks.get.getMockImplementation();

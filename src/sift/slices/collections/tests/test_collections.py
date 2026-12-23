@@ -693,11 +693,11 @@ def test_an_asset_deleted_mid_request_is_the_same_404_and_not_a_crash(
 
     original = collections_service.CollectionService.add
 
-    async def vanish(self, cid, asset_ids, *, actor):  # type: ignore[no-untyped-def]
+    async def vanish(self, cid, asset_ids, **how):  # type: ignore[no-untyped-def]
         # The state a competing delete would have left, applied inside the window. Written on the
         # application's own handle because this runs on the application's loop.
         await self._db.execute("DELETE FROM assets WHERE id = ?", (library.first,))
-        return await original(self, cid, asset_ids, actor=actor)
+        return await original(self, cid, asset_ids, **how)
 
     monkeypatch.setattr(collections_service.CollectionService, "add", vanish)
 

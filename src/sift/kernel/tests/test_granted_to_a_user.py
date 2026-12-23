@@ -218,6 +218,7 @@ async def test_each_things_count_is_what_the_read_admits(
     guest = actors.guest
     for kind in (ObjectType.ROOT, ObjectType.FOLDER, ObjectType.PERSON, ObjectType.ITEM):
         for thing in await _one(temp_db, guest.id, kind):
+            assert thing.id is not None, kind
             assert thing.files == await _sees(access, guest, granted.under[thing.id]), kind
     (root,) = await _one(temp_db, guest.id, ObjectType.ROOT)
     assert (root.name, root.place, root.files) == ("Pictures", granted.root_folder, 3)

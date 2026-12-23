@@ -212,7 +212,8 @@ def let_closed_databases_go() -> None:
     """Drop what Smart Search keeps in memory of every closed database."""
     # Read from what is loaded: a kernel test has no reason to import a slice.
     kept = getattr(sys.modules.get("sift.slices.semantic.kept_files"), "_KEPT", None) or {}
-    for database in [one for one in kept if one._writer is None]:
+    # A test's stand-in has no writer at all: it is let go like a closed one.
+    for database in [one for one in kept if getattr(one, "_writer", None) is None]:
         del kept[database]
 
 
