@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
 	ALWAYS,
+	GONE_SAYS,
 	HIDDEN_MARK,
 	ON_HOVER,
 	ON_HOVER_CLASS,
@@ -372,6 +373,92 @@ describe('the mark for a file whose bytes have gone', () => {
 	});
 });
 
+describe('where the mark for a file that has gone sits', () => {
+	const GONE = { id: 'gone-1', media_type: 'video', duration_ms: 95_000, unreachable: true };
+	const THUMB = '/api/assets/gone-1/thumb';
+
+	afterEach(() => removeStyles());
+
+	it('is the middle of the picture, over all of it, and never the corner row', () => {
+		const item = { ...GONE, hidden: true, views: 3 };
+		const tile = render({ item, width: 200, height: 200, thumbSrc: THUMB });
+
+		const layer = tile.querySelector('.centre-mark') as HTMLElement;
+		expect(layer.querySelector('.mark.gone')).not.toBeNull();
+		expect(host.querySelectorAll('.mark.gone')).toHaveLength(1);
+		expect(host.querySelector('.marks .gone')).toBeNull();
+		expect(host.querySelectorAll('.marks .mark')).toHaveLength(2);
+		applyStyles(tileSource, layer);
+		const style = getComputedStyle(layer);
+		expect(style.position).toBe('absolute');
+		expect(style.inset).toBe('0px');
+		expect(style.placeItems).toBe('center');
+	});
+
+	it('draws no empty corner row when it is the only mark', () => {
+		render({ item: GONE, width: 200, height: 200, thumbSrc: THUMB });
+
+		expect(host.querySelector('.marks')).toBeNull();
+	});
+
+	it('opens the file when pressed, as the rest of the picture does', () => {
+		const onopen = vi.fn();
+		render({ item: GONE, width: 200, height: 200, thumbSrc: THUMB, onopen });
+
+		(host.querySelector('.mark.gone') as HTMLElement).click();
+
+		expect(onopen).toHaveBeenCalledWith('gone-1');
+	});
+
+	it('has a name on a picture, and leaves it to the words where the tile has them', () => {
+		render({ item: GONE, width: 200, height: 200, thumbSrc: THUMB });
+		expect(host.querySelector('.mark.gone .icon')?.getAttribute('aria-label')).toBe(GONE_SAYS);
+
+		unmount(mounted as Record<string, unknown>);
+		host.remove();
+		render({ item: GONE, width: 200, height: 200, placeholder: GONE_SAYS });
+		expect(host.querySelectorAll(`[aria-label="${GONE_SAYS}"]`)).toHaveLength(1);
+	});
+
+	it('says so by itself on a wall that calls every file with no picture importing', () => {
+		render({ item: GONE, width: 200, height: 200, importing: true });
+
+		expect(host.querySelector('.shimmer-label')?.textContent).toBe(GONE_SAYS);
+		expect(host.querySelector('[aria-label="Importing"]')).toBeNull();
+		expect(host.querySelector('.mark.gone')).not.toBeNull();
+	});
+
+	it('stands clear of the words of a tile with no picture', () => {
+		render({ item: GONE, width: 200, height: 200, placeholder: GONE_SAYS, reason: 'Unread' });
+
+		const words = host.querySelector('.shimmer-label') as HTMLElement;
+		expect(words.textContent).toBe(GONE_SAYS);
+		applyStyles(tileSource, words);
+		expect(getComputedStyle(words).gridRow).toMatch(/^2/);
+		expect(getComputedStyle(words).marginBlockStart).toContain('--centre-size');
+	});
+
+	it('leaves the words of any other tile in the middle', () => {
+		render({ item: ITEM, width: 200, height: 200, placeholder: 'Not read yet' });
+
+		expect(host.querySelector('.flat.beneath')).toBeNull();
+	});
+
+	it('gives the middle up to the pick of a swap', () => {
+		for (const pick of [{ swapPicked: true }, { swapRefused: true }]) {
+			const tile = render({ item: GONE, width: 200, height: 200, thumbSrc: THUMB, ...pick });
+			const layer = tile.querySelector('.centre-mark') as HTMLElement;
+			applyStyles(tileSource, layer);
+			expect(host.querySelector('.pick')).not.toBeNull();
+			expect(getComputedStyle(layer).placeItems).toBe('start center');
+			removeStyles();
+			unmount(mounted as Record<string, unknown>);
+			mounted = null;
+			host.remove();
+		}
+	});
+});
+
 describe('the extension points other features build on', () => {
 	it('draws whatever was put in the controls slot, and tells it which asset it is', () => {
 		// Filled by the rating controls. Tested here because the alternative is a feature building
@@ -572,7 +659,6 @@ describe('the smallest tile keeps the one mark nobody chose', () => {
 		expect(rule?.[1]).not.toMatch(/\.marks\s*\{/);
 		// The gone mark is not one of the corner's: it sits in the middle, outside what is hidden.
 		expect(rule?.[1]).not.toContain('centre-mark');
-		expect(css).toMatch(/<span class="centre-mark">[\s\S]{0,260}tile-badge-square gone/);
 	});
 });
 

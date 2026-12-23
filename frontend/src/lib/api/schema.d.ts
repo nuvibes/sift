@@ -10800,26 +10800,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/swap/receipts/{session_id}/listed/{which}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Swap Receipt Listed
-         * @description A page of the files, People or Sites one of a receipt's counts stands for, by name.
-         */
-        get: operations["swap_receipt_listed_api_swap_receipts__session_id__listed__which__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/swap/receipts/{session_id}/undo": {
         parameters: {
             query?: never;
@@ -22053,26 +22033,6 @@ export interface components {
             way: "landed" | "sent";
         };
         /**
-         * ReceiptListed
-         * @description A count the receipt kept the things of: the one, where it is one, and whether there is a
-         *     list to open. A receipt written before they were kept has none of these.
-         */
-        ReceiptListed: {
-            /** Count */
-            count: number;
-            one: components["schemas"]["ReceiptThing"] | null;
-            /**
-             * Opens
-             * @default false
-             */
-            opens: boolean;
-            /**
-             * Which
-             * @enum {string}
-             */
-            which: "refused" | "people" | "sites" | "in_use" | "kept" | "moved" | "stuck" | "changed" | "gone";
-        };
-        /**
          * ReceiptSkipped
          * @description A group that was offered and not taken.
          */
@@ -22091,56 +22051,6 @@ export interface components {
             kind: "person" | "site" | "collection" | "photo_set" | "songs" | "loose";
             /** Name */
             name: string | null;
-        };
-        /**
-         * ReceiptThing
-         * @description One thing a count stands for. No id where it is not in the library, and no name where the
-         *     reader may not be told it. A refused file has why.
-         */
-        ReceiptThing: {
-            /**
-             * Gone
-             * @default false
-             */
-            gone: boolean;
-            /** Id */
-            id: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "received" | "asset" | "person" | "site";
-            /** Name */
-            name: string | null;
-            /** Reason */
-            reason: ("bytes" | "strip" | "landing") | null;
-        };
-        /**
-         * ReceiptThings
-         * @description A page of what one count stands for: `total` may be named to this reader, `withheld` may
-         *     not, and `unlisted` were past what the receipt keeps.
-         */
-        ReceiptThings: {
-            /**
-             * Things
-             * @default []
-             */
-            things: components["schemas"]["ReceiptThing"][];
-            /**
-             * Total
-             * @default 0
-             */
-            total: number;
-            /**
-             * Unlisted
-             * @default 0
-             */
-            unlisted: number;
-            /**
-             * Withheld
-             * @default 0
-             */
-            withheld: number;
         };
         /**
          * ReceiptUndo
@@ -25778,11 +25688,6 @@ export interface components {
              * @default 0
              */
             held: number;
-            /**
-             * Listed
-             * @default []
-             */
-            listed: components["schemas"]["ReceiptListed"][];
             /** Moving */
             moving: number | null;
             /**
@@ -45304,41 +45209,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SwapReceipt"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    swap_receipt_listed_api_swap_receipts__session_id__listed__which__get: {
-        parameters: {
-            query?: {
-                offset?: number;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                session_id: string;
-                which: "refused" | "people" | "sites" | "in_use" | "kept" | "moved" | "stuck" | "changed" | "gone";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReceiptThings"];
                 };
             };
             /** @description Validation Error */

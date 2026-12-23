@@ -25,6 +25,8 @@ class SameMusicFile(Wire):
     art: str | None = None
     #: What the file is called, so the strip can name what it draws. A name, never a path.
     name: str | None = None
+    #: No copy of the file is anywhere Sift can read now.
+    unreachable: bool = False
 
 
 class SameMusic(Wire):

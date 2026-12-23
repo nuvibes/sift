@@ -69,6 +69,8 @@ class CollectionItem(Wire):
     pinned: bool = False
     favorite: bool = False
     rating: int | None = None
+    #: No copy of the file is anywhere Sift can read now.
+    unreachable: bool = False
 
 
 class CollectionContents(Wire):

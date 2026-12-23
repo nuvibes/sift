@@ -200,7 +200,10 @@ describe('a tile whose file Sift cannot reach', () => {
 
 		await wall();
 
-		expect(host.querySelector('.mark.gone'), 'the gone mark was not drawn').not.toBeNull();
+		expect(
+			host.querySelector('.centre-mark .mark.gone'),
+			'the gone mark was not drawn'
+		).not.toBeNull();
 		expect(host.textContent, 'it promised an import that cannot happen').not.toContain('Importing');
 		expect(host.querySelector(`[aria-label="Can't reach this file"]`)).not.toBeNull();
 	});
@@ -211,7 +214,10 @@ describe('a tile whose file Sift cannot reach', () => {
 
 		await wall();
 
-		expect(host.querySelector('.mark.gone'), 'the gone mark was not drawn').not.toBeNull();
+		expect(
+			host.querySelector('.centre-mark .mark.gone'),
+			'the gone mark was not drawn'
+		).not.toBeNull();
 		expect(host.querySelector('[aria-label="No picture yet"]')).toBeNull();
 		expect(host.textContent).toContain("Can't reach this file");
 	});

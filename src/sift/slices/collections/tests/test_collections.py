@@ -256,6 +256,25 @@ def test_a_collection_is_never_moved_or_rearranged(client: TestClient, library: 
     assert item_ids(client, collection_id) == [library.third, library.second, library.first]
 
 
+def test_a_file_with_no_readable_copy_is_marked_in_its_collection(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client)
+    collection_id = make_collection(client, "Mixtape")
+    edit_items(client, collection_id, [library.first, library.second])
+    write(
+        db_path(client),
+        [("UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (library.first,))],
+    )
+
+    items = client.get(f"/api/collections/{collection_id}/items").json()["items"]
+
+    assert {one["id"]: one["unreachable"] for one in items} == {
+        library.first: True,
+        library.second: False,
+    }
+
+
 # --- the cover -----------------------------------------------------------------------------
 
 

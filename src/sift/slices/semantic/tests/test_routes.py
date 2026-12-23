@@ -442,6 +442,7 @@ def test_lookalikes_come_back_resolved_against_whoever_asked(client: TestClient)
     assert body["tier"] == "looks"
     assert [item["id"] for item in body["items"]] == [second]
     assert body["items"][0]["media_type"] == "video"
+    assert body["items"][0]["unreachable"] is False
 
 
 def test_a_file_the_asker_may_not_see_answers_exactly_as_an_invented_id_does(

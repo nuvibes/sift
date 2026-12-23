@@ -169,6 +169,7 @@ def _item(
         pinned=view.pinned,
         favorite=state.favorite if state else False,
         rating=state.rating if state else None,
+        unreachable=view.unreachable,
     )
 
 

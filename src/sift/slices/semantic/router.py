@@ -358,6 +358,7 @@ async def find_similar(
                 height=view.asset.height,
                 duration_ms=view.asset.duration_ms,
                 art=view.art_version,
+                unreachable=view.unreachable,
             )
             for view in page.items
             # A concealed file is not offered as a lookalike while this user's Hidden is shut.

@@ -9,6 +9,7 @@
 	import { api } from '$lib/api/client';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tile from '$lib/components/Tile.svelte';
+	import { fileArriving, stillMissing } from '$lib/components/wall-media.svelte';
 	import { openAsset } from '$lib/player/asset-view';
 	import { thumbUrl } from '$lib/entity/art';
 	import type { GridItem } from '$lib/grid/grid.svelte';
@@ -237,7 +238,9 @@
 										width={widthOf(item)}
 										height={STRIP_HEIGHT}
 										thumbSrc={item.concealed || !item.thumb ? undefined : thumbUrl(item)}
-										placeholder={item.concealed ? 'Hidden' : undefined}
+										importing={fileArriving(item)}
+										placeholder={stillMissing(item)}
+										reason={item.verdict ?? undefined}
 										onopen={item.concealed ? undefined : openAsset}
 									/>
 								{/each}

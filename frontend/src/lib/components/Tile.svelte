@@ -22,6 +22,7 @@
 	import {
 		DURATION_MARK,
 		GIF_MARK,
+		GONE_SAYS,
 		HIDDEN_MARK,
 		O_COUNT_MARK,
 		PINNED_MARK,
@@ -122,6 +123,10 @@
 		broken = false;
 	});
 
+	const showsGone = $derived(item.unreachable === true);
+	/* A file Sift can't reach is never importing, and says so on every wall. */
+	const says = $derived(placeholder ?? (showsGone ? GONE_SAYS : undefined));
+	const arriving = $derived(importing && !showsGone);
 	const showControls = $derived(!item.concealed && !importing && Boolean(thumbSrc));
 
 	/* Marks need no picture; none on a concealed tile or while importing. */
@@ -131,14 +136,12 @@
 	const mark = $derived(markFor(tileMarks.shows(SHARING_MARK) ? item : {}, { file: true }));
 
 	/* `gone` answers to no preference (`tile_marks` on the server). */
-	const showsGone = $derived(item.unreachable === true);
 	const showsPinned = $derived(item.pinned === true && pinnable && tileMarks.shows(PINNED_MARK));
 	const showsSeen = $derived((item.views ?? 0) > 0 && tileMarks.shows(VIEWS_MARK));
 	const showsOCount = $derived((item.o_count ?? 0) > 0 && tileMarks.shows(O_COUNT_MARK));
 	const showsHidden = $derived(item.hidden === true && tileMarks.shows(HIDDEN_MARK));
-	const anyMark = $derived(
-		showsGone || showsPinned || showsSeen || showsOCount || showsHidden || Boolean(mark)
-	);
+	/* The corner's marks; `gone` has the middle. */
+	const anyMark = $derived(showsPinned || showsSeen || showsOCount || showsHidden || Boolean(mark));
 
 	const TOP_ROW = [PINNED_MARK, VIEWS_MARK, O_COUNT_MARK, SHARING_MARK, HIDDEN_MARK] as const;
 
@@ -178,6 +181,7 @@
 			type="button"
 			class="tile"
 			class:picked
+			class:swap-marked={swapPicked || swapRefused}
 			aria-pressed={picked || undefined}
 			style:width="{width}px"
 			style:height="{height}px"
@@ -193,19 +197,20 @@
 					<!-- A file Sift can't reach says so in this same middle: one mark, not two. -->
 					{#if !showsGone}<Icon name="hide_image" size={16} label="No preview" />{/if}
 				</span>
-			{:else if placeholder && !thumbSrc}
-				{#if reason}
+			{:else if says && !thumbSrc}
+				<!-- A gone file's reason is its mark's own. -->
+				{#if reason && !showsGone}
 					<Tooltip label={reason} placement="bottom">
-						<span class="flat still" aria-label={placeholder}>
-							<span class="shimmer-label">{placeholder}</span>
+						<span class="flat still" aria-label={says}>
+							<span class="shimmer-label">{says}</span>
 						</span>
 					</Tooltip>
 				{:else}
-					<span class="flat still" aria-label={placeholder}>
-						<span class="shimmer-label">{placeholder}</span>
+					<span class="flat still" class:beneath={showsGone} aria-label={says}>
+						<span class="shimmer-label">{says}</span>
 					</span>
 				{/if}
-			{:else if importing || !thumbSrc}
+			{:else if arriving || !thumbSrc}
 				<span class="shimmer" aria-label="Importing">
 					<span class="shimmer-label">Importing&hellip;</span>
 				</span>
@@ -248,25 +253,30 @@
 					</span>
 				{/if}
 			{/if}
+
+			<!-- Inside the button: a press on the mark is a press on the tile. -->
+			{#if showsGone && !item.concealed}
+				<span class="centre-mark">
+					<Tooltip
+						label="Sift can't reach this file's folder or drive. The file's tags, People and ratings are still in your library."
+						placement="bottom"
+					>
+						<span class="mark tile-badge tile-badge-square gone">
+							<!-- Named here only where the tile has no words of its own. -->
+							<Icon
+								name="unknown_document"
+								size={16}
+								label={says && !thumbSrc ? undefined : GONE_SAYS}
+							/>
+						</span>
+					</Tooltip>
+				</span>
+			{/if}
 		</button>
 	{/if}
 
 	<!-- Marks are SIBLINGS of the button, so each can be a button. -->
-	<!-- Not where Sift last saw it: in the middle of the picture, where it cannot be missed, and
-	     not a button. -->
-	{#if showMarks && showsGone}
-		<span class="centre-mark">
-			<Tooltip
-				label="Sift can't reach this file's folder or drive. The file's tags, People and ratings are still in your library."
-				placement="bottom"
-			>
-				<span class="mark tile-badge tile-badge-square gone">
-					<Icon name="unknown_document" size={16} />
-				</span>
-			</Tooltip>
-		</span>
-	{/if}
-	{#if showMarks && anyMark && (!showsGone || showsPinned || showsSeen || showsOCount || showsHidden || Boolean(mark))}
+	{#if showMarks && anyMark}
 		<span class="marks">
 			<!--
 			Resting marks first, in the markup (`tileMarks.restingFirst`), so the keyboard walks the
@@ -394,6 +404,8 @@
 		border: 0;
 		border-radius: var(--tile-radius);
 		background: var(--sift-surface-2);
+		/* How tall the mark in the middle is. */
+		--centre-size: var(--tile-chip-height);
 		overflow: hidden;
 		cursor: pointer;
 		outline: none;
@@ -419,13 +431,13 @@
 	 * `:has(:focus-visible)`, not `:focus-within`.
 	 */
 	.tile-frame:hover:not(:has(.tile.concealed))
-		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check),
+		> :is(.tile, .marks, .controls, .ring, .selected-check),
 	.tile-frame:has(:focus-visible):not(:has(.tile.concealed))
-		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check) {
+		> :is(.tile, .marks, .controls, .ring, .selected-check) {
 		translate: 0 var(--lift-y);
 	}
 
-	.tile-frame > :is(.marks, .centre-mark, .controls, .ring, .selected-check) {
+	.tile-frame > :is(.marks, .controls, .ring, .selected-check) {
 		transition: translate var(--dur-fast) var(--ease);
 	}
 
@@ -436,7 +448,7 @@
 	}
 
 	.tile-frame:has(> .tile:active:not(.concealed))
-		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check) {
+		> :is(.tile, .marks, .controls, .ring, .selected-check) {
 		translate: none;
 	}
 
@@ -503,6 +515,17 @@
 	.flat.still {
 		display: grid;
 		place-items: center;
+	}
+
+	/* The words of a tile whose middle is taken: under the mark, never behind it. */
+	.flat.beneath {
+		grid-template-rows: repeat(2, minmax(0, 1fr));
+		place-items: start center;
+	}
+
+	.flat.beneath .shimmer-label {
+		grid-row: 2;
+		margin-block-start: calc(var(--centre-size) / 2 + var(--space-1));
 	}
 
 	.shimmer {
@@ -600,19 +623,26 @@
 		gap: var(--space-1);
 	}
 
-	/* The whole picture, so its one mark sits in the middle at every tile size; presses pass
-	   through to the tile everywhere but on the mark. */
+	/* The whole picture, so its one mark sits in the middle at every tile size. */
 	.centre-mark {
 		position: absolute;
-		z-index: 3;
+		z-index: 1;
 		inset: 0;
 		display: grid;
 		place-items: center;
-		pointer-events: none;
 	}
 
-	.centre-mark > :global(*) {
-		pointer-events: auto;
+	/* A swap's pick takes the middle (`PickMark`), so the mark stands just above it. */
+	.tile.swap-marked {
+		--centre-size: var(--icon-34);
+	}
+
+	.tile.swap-marked .centre-mark {
+		place-items: start center;
+		padding-block-start: max(
+			var(--space-1),
+			calc(50cqh - var(--icon-34) / 2 - var(--space-1) - var(--tile-chip-height))
+		);
 	}
 
 	.mark {
@@ -671,7 +701,7 @@
 
 	:global(:root[data-motion='reduce'])
 		.tile-frame
-		> :is(.tile, .marks, .centre-mark, .controls, .ring, .selected-check) {
+		> :is(.tile, .marks, .controls, .ring, .selected-check) {
 		translate: none;
 		transition: none;
 	}

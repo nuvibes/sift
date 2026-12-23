@@ -113,6 +113,8 @@ class SimilarItem(Wire):
     height: int | None = None
     duration_ms: int | None = None
     art: str | None = None
+    #: No copy of the file is anywhere Sift can read now.
+    unreachable: bool = False
 
 
 class SimilarPage(Wire):

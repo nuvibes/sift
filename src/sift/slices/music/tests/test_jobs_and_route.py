@@ -379,3 +379,38 @@ def test_a_file_that_shares_its_song_with_nothing_answers_an_empty_strip() -> No
 
     assert answer.status_code == 200
     assert answer.json() == {"files": [], "count": 0}
+
+
+def test_a_file_with_no_readable_copy_is_marked_among_the_same_music() -> None:
+    from types import SimpleNamespace
+
+    from sift.slices.auth import current_viewer
+
+    gone = SimpleNamespace(
+        asset=SimpleNamespace(
+            id="01B", media_type="video", width=4, height=3, duration_ms=9, original_filename="b"
+        ),
+        art_version=None,
+        unreachable=True,
+    )
+
+    class _Access:
+        async def can_view(self, viewer: Viewer, asset_id: str) -> bool:
+            return True
+
+        async def assets_of(self, viewer: Viewer, ids: list[str]) -> dict[str, object]:
+            return {"01B": gone}
+
+    class _Groups:
+        async def same_music_of(self, user_id: str, asset_id: str, *, reveal: bool) -> list[str]:
+            return ["01B"]
+
+    app = FastAPI()
+    app.include_router(router)
+    setattr(app.state, SERVICE.name, _Groups())
+    app.dependency_overrides[current_viewer] = lambda: Viewer(id="user-1", role=Role.GUEST)
+    app.dependency_overrides[wiring.access] = _Access
+
+    files = TestClient(app).get("/assets/01A/same-music").json()["files"]
+
+    assert [one["unreachable"] for one in files] == [True]

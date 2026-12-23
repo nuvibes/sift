@@ -39,7 +39,7 @@ export const MORE_ICON_USES = {
 	unknown_document: {
 		what: "Sift can't find the file behind this \u2014 the library and the disk disagree",
 		where:
-			'The first mark on a tile, in the warning color, and the same mark on the file itself where the picture would be. Not the crossed-out eye beside it: that one is about what you have hidden, and this one is about what has gone.'
+			'The mark in the middle of a tile, in the warning color, and the same mark on the file itself where the picture would be. Not the crossed-out eye beside it: that one is about what you have hidden, and this one is about what has gone.'
 	},
 	calendar_month: {
 		what: 'A date',

@@ -701,7 +701,6 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/swap/people/{person_id}/held-faces`: Held Faces
 - `POST /api/swap/people/{person_id}/held-faces`: Add Held Faces
 - `GET /api/swap/receipts/{session_id}`: Swap Receipt
-- `GET /api/swap/receipts/{session_id}/listed/{which}`: Swap Receipt Listed
 - `POST /api/swap/receipts/{session_id}/undo`: Undo Swap
 - `GET /api/swap/requests`: Swap Requests
 - `POST /api/swap/requests`: Ask For Swap

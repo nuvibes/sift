@@ -60,6 +60,7 @@ async def same_music(
             duration_ms=view.asset.duration_ms,
             art=view.art_version,
             name=view.asset.original_filename,
+            unreachable=view.unreachable,
         )
         # In the group's order, not the read's.
         for view in (views.get(one) for one in ids)

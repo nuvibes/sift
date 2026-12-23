@@ -70,6 +70,29 @@ afterEach(() => {
 	globalThis.fetch = originalFetch;
 });
 
+describe('the Favorites strip', () => {
+	it("marks a file Sift can't reach, and doesn't say it is importing", async () => {
+		const gone = {
+			id: 'f1',
+			media_type: 'video',
+			width: 1920,
+			height: 1080,
+			thumb: false,
+			unreachable: true
+		};
+		globalThis.fetch = vi.fn(async (url: URL | RequestInfo): Promise<Response> => {
+			const path = new URL(String(url), 'http://sift.test').pathname;
+			return json({ items: path.endsWith('/assets') ? [gone] : [], total: 1 });
+		}) as unknown as typeof fetch;
+		drawn = mount(EntityBand, { target: host, props: { word: 'juniper' } });
+		await settle();
+
+		expect(host.querySelector('.strip .centre-mark .gone')).not.toBeNull();
+		expect(host.querySelector('.strip')?.textContent).toContain("Can't reach this file");
+		expect(host.textContent).not.toContain('Importing');
+	});
+});
+
 describe('the band of things called something', () => {
 	it('shows four of a kind and no more, whatever the word matched', async () => {
 		serving(people(9));
