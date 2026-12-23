@@ -3,7 +3,7 @@
  * and the clip's stream refused, so no real media is needed. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
-import { signInAsAdmin } from './admin';
+import { signInAsAdmin, tipsSeen } from './admin';
 
 const CLIP = {
 	id: 'a1',
@@ -31,7 +31,7 @@ const json = (body: unknown) => ({
 
 /** The account's interface answers, kept per test: every browser test shares one admin. */
 async function serve(page: Page): Promise<Record<string, string>> {
-	const state: Record<string, string> = {};
+	const state = await tipsSeen(page);
 	await page.route('**/api/assets?*', (route) =>
 		route.fulfill(json({ items: [CLIP], total: 1, limit: 50, offset: 0 }))
 	);

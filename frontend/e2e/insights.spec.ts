@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { agreed } from './settled';
 
 /*
  * Insights in a real browser: the Stats view, a chart read from the keyboard, and the deck's cards
@@ -272,18 +273,23 @@ test("the hours' skyline's End lands on the last hour", async ({ page: browser }
 
 test("a recap's cards are one size and Later never moves", async ({ page: browser }) => {
 	await browser.goto('/insights/recaps/r-one');
-	await expect(browser.getByRole('button', { name: 'Later' })).toBeVisible();
+	const later = browser.getByRole('button', { name: 'Later' });
+	await expect(later).toBeVisible();
+	const slide = browser.locator('.cards > li:not([hidden])');
 	const boxes: { w: number; h: number }[] = [];
 	const presses: { x: number; y: number }[] = [];
 	for (let at = 0; at < 4; at += 1) {
-		await browser.waitForTimeout(700);
-		const shown = browser.locator('.cards li:not([hidden]) article').first();
-		const box = await shown.boundingBox();
-		const later = await browser.getByRole('button', { name: 'Later' }).boundingBox();
-		if (!box || !later) throw new Error('card or press not drawn');
+		await expect(slide).toHaveAttribute('aria-label', new RegExp(`^${at + 1} of `));
+		// The card slides in, so both are read once neither is moving.
+		const [box, press] = await agreed(
+			browser,
+			() => Promise.all([slide.locator('article').first().boundingBox(), later.boundingBox()]),
+			300
+		);
+		if (!box || !press) throw new Error('card or press not drawn');
 		boxes.push({ w: Math.round(box.width), h: Math.round(box.height) });
-		presses.push({ x: Math.round(later.x), y: Math.round(later.y) });
-		if (at < 3) await browser.getByRole('button', { name: 'Later' }).click();
+		presses.push({ x: Math.round(press.x), y: Math.round(press.y) });
+		if (at < 3) await later.click();
 	}
 	for (const box of boxes) expect(box).toEqual(boxes[0]);
 	for (const press of presses) expect(press).toEqual(presses[0]);

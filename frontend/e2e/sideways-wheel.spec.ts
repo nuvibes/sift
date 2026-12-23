@@ -131,10 +131,10 @@ test('a strip already at its end hands the wheel back rather than swallowing it'
 	).toBeGreaterThan(0);
 
 	await page.mouse.wheel(0, -400);
-	await page.waitForTimeout(120);
 
+	// The sheet took the turn, and the strip none of it.
+	await expect
+		.poll(() => sheet(page).evaluate((el) => el.scrollTop), 'the sheet never took the turn')
+		.toBeLessThan(sheetBefore);
 	expect(await strip.evaluate((el) => el.scrollLeft)).toBe(0);
-	// The sheet took the turn instead.
-	const sheetAfter = await sheet(page).evaluate((el) => el.scrollTop);
-	expect(sheetAfter).toBeLessThan(sheetBefore);
 });

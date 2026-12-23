@@ -1,6 +1,7 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { csrfOf, removePhotos, seedPhotos } from './seed';
+import { settled } from './settled';
 import { tileSizeSlider } from './tile-size';
 
 /* The grid drawing real tiles: a unit test has no layout engine, so only here do the widths reach
@@ -340,8 +341,8 @@ test('a picked tile under the pointer draws one ring, not two', async ({ page })
 	await frame.click({ modifiers: ['Control'] });
 	await expect(frame.locator('.ring')).toHaveCount(1);
 
-	/* A fixed wait, not a poll: mid-transition the shadow matches nothing and a poll would pass. */
-	await page.waitForTimeout(600);
+	/* Read once, at the end: part way through its transition the shadow matches nothing. */
+	await settled(frame);
 	const shadow = await frame
 		.locator('.tile')
 		.evaluate((element) => getComputedStyle(element).boxShadow);
@@ -438,7 +439,7 @@ test('favouriting from the menu saves it, and the heart on the tile agrees', asy
 	await page.getByRole('menuitem', { name: 'Add to' }).hover();
 	await page.getByRole('menuitem', { name: 'Favorites', exact: true }).click();
 
-	expect(saved).toEqual({ asset_ids: ['wide'], favorite: true });
+	await expect.poll(() => saved).toEqual({ asset_ids: ['wide'], favorite: true });
 	const frame = page.locator('.tile-frame').first();
 	await frame.hover();
 	await expect(frame.locator('.controls-row button').first()).toHaveClass(/on/);

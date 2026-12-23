@@ -6,6 +6,8 @@ import {
 	type Cookie,
 	type Page
 } from '@playwright/test';
+import type { TourId } from '../src/lib/tips/tours';
+import { writeInterfaceState } from './seed';
 
 /* The one admin the tests share: the first run creates it and every later attempt is a 409, so
  * two names would leave one spec unable to sign in. */
@@ -48,7 +50,29 @@ export async function signInAsAdmin(page: Page): Promise<void> {
 	} else {
 		expect(setup.ok(), 'could not create the admin').toBeTruthy();
 	}
+	await writeInterfaceState(page, await tipsSeen(page));
 	lend(context, await context.cookies());
+}
+
+/** Every tour the app has, by the id it is marked seen under. */
+const TOURS: Record<TourId, true> = {
+	'tour.first_run': true,
+	'tour.guest': true,
+	'tour.first_swap': true,
+	'tour.theater': true
+};
+
+/**
+ * The interface state of somebody who has closed every tour and the Notice of this version, as
+ * `markSeen` writes it: a tip opening over the page takes the presses of the test under it. A spec
+ * that answers `/api/settings/interface` itself starts its answer from this.
+ */
+export async function tipsSeen(page: Page): Promise<Record<string, string>> {
+	const update = await page.request.get('/api/update/check');
+	expect(update.ok(), `could not read the running version: ${update.status()}`).toBeTruthy();
+	const { current_version } = (await update.json()) as { current_version: string };
+	const seen = Object.keys(TOURS).map((tour) => [`seen.${tour}`, 'seen']);
+	return { ...Object.fromEntries(seen), 'seen.notice.updated': current_version };
 }
 
 function lend(context: BrowserContext, session: Cookie[]): void {

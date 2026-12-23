@@ -149,7 +149,7 @@ test('adding a folder shows it, watched, and says what is inside it', async ({ p
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
 
-	await expect(rootRow(page, 'Added')).toBeVisible();
+	await reachRoot(page, 'Added');
 
 	// A folder of files with no subfolders says so, rather than an empty panel.
 	await rootRow(page, 'Added')
@@ -183,7 +183,7 @@ test('a folder is added by clicking, and there is nothing left to type a path in
 	await expect(pointed).toHaveAttribute('aria-pressed', 'true');
 	await page.getByRole('button', { name: 'Add folder' }).click();
 
-	await expect(rootRow(page, folder)).toBeVisible();
+	await reachRoot(page, folder);
 });
 
 test('a folder the picker will not show cannot be reached by asking for it', async ({ page }) => {
@@ -212,7 +212,7 @@ test('the path is on the row, and only an admin can ask for it', async ({ page }
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Private')).toBeVisible();
+	await reachRoot(page, 'Private');
 
 	// Compared as a field: JSON doubles the backslashes of a Windows path.
 	const roots = await (await page.request.get('/api/library/roots')).json();
@@ -226,7 +226,7 @@ test('a folder inside a folder Sift already reads is refused, in words', async (
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Outer')).toBeVisible();
+	await reachRoot(page, 'Outer');
 
 	await addFolder(page, join(directory, 'clips'));
 
@@ -238,19 +238,17 @@ test('a folder inside a folder Sift already reads is refused, in words', async (
 test('the jobs dashboard updates live while a folder is being read', async ({ page }) => {
 	// Only a scan enqueues a probe, so this is where the dashboard is watched doing real work.
 	await signInAsAdmin(page);
-	const directory = aFolderWith(['one.mp4', 'clips/two.mp4'], 'Scanned');
+	// Enough files that some are still being read once the dashboard is open: a finished step no
+	// longer says what it did.
+	const clips = Array.from({ length: 24 }, (_, at) => `clips/${at}.mp4`);
+	const directory = aFolderWith(clips, 'Scanned');
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Scanned')).toBeVisible();
 
+	// Adding scans, so the dashboard is opened on work already under way.
 	await page.goto('/settings/tasks?show=now');
 	await expect(page.getByRole('heading', { name: 'Tasks and Activity' })).toBeVisible();
-
-	// Adding did not scan, so the scan is asked for with the dashboard already open.
-	await page.goto('/settings/library');
-	await rowAction(page, 'Scanned', 'Scan now');
-	await page.goto('/settings/tasks?show=now');
 
 	// A probe is a step inside the scan's row; read on the list of everything, not the Done tab.
 	const opener = page.getByRole('button', { name: 'Show more: the steps of Scanned' }).first();
@@ -267,7 +265,7 @@ test('a guest is not shown the folders, and cannot ask for them either', async (
 	const directory = aFolderWith(['holiday.mp4'], 'Guarded');
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Guarded')).toBeVisible();
+	await reachRoot(page, 'Guarded');
 
 	const refused = await page.request.get('/api/library/roots', {
 		headers: { Cookie: 'sift_session=not-a-real-session' }
@@ -281,6 +279,17 @@ function rootRow(page: Page, name: string) {
 		.getByRole('list', { name: 'Library folders' })
 		.getByRole('listitem')
 		.filter({ has: page.getByRole('button', { name: new RegExp(`what is inside ${name}$`) }) });
+}
+
+/** A folder's row, on screen: the list draws a first few, and the rest behind a press. */
+async function reachRoot(page: Page, name: string): Promise<void> {
+	const more = page
+		.getByRole('region', { name: 'Your folders' })
+		.getByRole('button', { name: /^Show \d+ more$/ });
+	await expect(async () => {
+		if (await more.isVisible()) await more.click({ timeout: 1_000 });
+		await expect(rootRow(page, name)).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 10_000 });
 }
 
 /** One of a folder row's actions, behind its menu. */
@@ -360,7 +369,7 @@ test('a toast about a failure stays until it is dismissed', async ({ page }) => 
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Doomed')).toBeVisible();
+	await reachRoot(page, 'Doomed');
 
 	const { roots } = await (await page.request.get('/api/library/roots')).json();
 	const doomed = roots.find((root: { name: string }) => root.name === 'Doomed');
@@ -390,7 +399,7 @@ test('a destructive confirm keeps focus, and both ways out decline', async ({ pa
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Kept')).toBeVisible();
+	await reachRoot(page, 'Kept');
 
 	await rowAction(page, 'Kept', 'Remove');
 
@@ -431,7 +440,7 @@ test('removing a folder asks first: Cancel keeps it, Remove takes it', async ({ 
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Fragile')).toBeVisible();
+	await reachRoot(page, 'Fragile');
 
 	await rowAction(page, 'Fragile', 'Remove');
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
@@ -451,7 +460,7 @@ test('a library folder opens out to show the folders inside it', async ({ page }
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
-	await expect(rootRow(page, 'Shelf')).toBeVisible();
+	await reachRoot(page, 'Shelf');
 
 	// The scan turns the subdirectories into folders; the screen does not poll, so reload.
 	await rowAction(page, 'Shelf', 'Scan now');
@@ -473,6 +482,7 @@ test('a library folder opens out to show the folders inside it', async ({ page }
 
 	await expect(folderRow('left')).toHaveCount(0);
 
+	await reachRoot(page, 'Shelf');
 	await rootRow(page, 'Shelf')
 		.getByRole('button', { name: /what is inside Shelf/ })
 		.click();

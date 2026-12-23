@@ -2,8 +2,8 @@
  * before the first frame, which only a real page load can show. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
-import { signInAsAdmin } from './admin';
-import { settled } from './settled';
+import { signInAsAdmin, tipsSeen } from './admin';
+import { agreed, settled } from './settled';
 
 const ORDER = 'sift.rail.order';
 const HIDDEN = 'sift.rail.hidden';
@@ -48,7 +48,7 @@ async function remember(page: Page, order: string | null, hidden: string | null)
 /* Each test answers the account's arrangement itself: every spec shares one account, so a
  * real write leaks into the next test. Kept across requests for the reload tests. */
 async function ownRail(page: Page): Promise<void> {
-	const held: Record<string, string | null> = {};
+	const held: Record<string, string | null> = await tipsSeen(page);
 	accounts.set(page, held);
 
 	await page.route('**/api/settings/interface', async (route) => {
@@ -351,7 +351,10 @@ test('a row below the rule can be walked back above it, press after press', asyn
 	// Settings ships below the rule and cannot be put away.
 	await page.getByRole('link', { name: 'Settings', exact: true }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
+	// The closing menu hands focus back on its way out, so the row takes it after.
+	await arranging(page);
 	await page.getByRole('link', { name: 'Settings', exact: true }).focus();
+	await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeFocused();
 
 	const startedAt = (await shown(page)).indexOf('/settings');
 
@@ -411,16 +414,27 @@ async function startArranging(page: Page, row: string): Promise<void> {
 	await arranging(page);
 }
 
+/** Until every row and zone holds still. Only with a row in the air: until then the rows wiggle. */
+async function railAtRest(page: Page): Promise<void> {
+	await agreed(page, () =>
+		page.locator('nav.rail :is(.row, .zone)').evaluateAll((parts) =>
+			parts.map((part) => {
+				const { x, y, width, height } = part.getBoundingClientRect();
+				return [x, y, width, height];
+			})
+		)
+	);
+}
+
 /** Pick `row` up, carry it to a point, tremble, and let go. */
 async function dragTo(page: Page, row: string, to: { x: number; y: number }): Promise<void> {
 	const from = await centre(page, row);
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
 	await page.mouse.move(to.x, to.y, { steps: 12 });
-	// Long enough for the rail to finish reflowing.
-	await page.waitForTimeout(400);
+	await railAtRest(page);
 	await page.mouse.move(to.x, to.y + WOBBLE, { steps: 2 });
-	await page.waitForTimeout(200);
+	await railAtRest(page);
 	await page.mouse.up();
 }
 
