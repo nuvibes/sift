@@ -268,14 +268,13 @@ async def test_refreshing_tells_the_planner_how_big_a_table_really_is(tmp_path: 
 
 
 @pytest.mark.unit
-async def test_the_boot_refreshes_the_statistics_behind_the_start(tmp_path: Path) -> None:
+async def test_the_boot_refreshes_the_statistics_after_the_migrations(tmp_path: Path) -> None:
     """Proved by the debounce: the next ask inside the minute is turned away, which can only happen
     if the boot had already run one."""
     database = Database(tmp_path / "boot.sqlite3")
     await database.connect()
     try:
         await database.initialize_schema()
-        await database.refresh_owed_statistics()
         assert await database.refresh_statistics(reason="pass:scan") is False
     finally:
         await database.close()

@@ -502,8 +502,8 @@ async def start_up(app: FastAPI, teardown: AsyncExitStack) -> None:
         log.warning("config.retired", variable=name, why=RETIRED_VARIABLES[name])
     await listing
     log.info("boot.ready", port=settings.port)
-    # The planner's counts brought up to date behind the start; the counts the last run wrote
-    # serve until then (`refresh_owed_statistics`).
+    # The planner's counts brought up to date behind the start where no step ran; the counts the
+    # last run wrote serve until then (`refresh_owed_statistics`).
     counting = asyncio.create_task(
         store.database.refresh_owed_statistics(), name="db.statistics_owed"
     )

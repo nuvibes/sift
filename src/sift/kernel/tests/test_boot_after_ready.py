@@ -299,8 +299,8 @@ def test_the_process_age_is_none_where_the_operating_system_will_not_say(
 
 
 #: What the start-up never waits for before the socket listens: the file's check, the owed work,
-#: the workers, the first-screen hold, the second hardware probe and the statistics refresh all
-#: run after ready.
+#: the workers, the first-screen hold, the second hardware probe and the statistics refresh owed
+#: by a start with no schema step all run after ready.
 _AFTER_READY_ONLY = {
     "checked",
     "refresh_owed_statistics",
