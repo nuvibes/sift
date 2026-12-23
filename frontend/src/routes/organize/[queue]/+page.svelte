@@ -83,9 +83,9 @@
 
 <svelte:head><title>{here?.title ?? 'Organize'}</title></svelte:head>
 
-<!-- No pager under an empty page: there is nothing to step through. -->
+<!-- No pager under an empty page: there is nothing to step through. One still loading keeps its room. -->
 <PageFrame
-	footer={pager && pager.total > 0 ? pagerFooter : undefined}
+	footer={pager && (pager.total > 0 || pager.loading) ? pagerFooter : undefined}
 	crumbs={organizeCrumbs(found?.queues ?? [], name, undefined)}
 >
 	{#snippet header()}

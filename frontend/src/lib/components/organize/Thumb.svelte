@@ -5,6 +5,7 @@
 	import { cropUrl, blankOnRefusal } from '$lib/people/faces.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { whenNear } from '$lib/grid/near';
+	import { picture } from '$lib/grid/pictures.svelte';
 
 	interface Props {
 		kind: string;
@@ -77,11 +78,11 @@
 		{:else}
 			<img
 				class:whole={fit === 'whole'}
-				src={near ? src : undefined}
 				alt=""
 				decoding="async"
 				onerror={refused}
 				{@attach nearing}
+				{@attach picture(() => (near ? src : undefined))}
 			/>
 		{/if}
 	</a>
@@ -89,11 +90,11 @@
 	<!-- Decoration: the card's words say what the pile is. -->
 	<img
 		class:whole={fit === 'whole'}
-		src={near ? src : undefined}
 		alt=""
 		decoding="async"
 		onerror={refused}
 		{@attach nearing}
+		{@attach picture(() => (near ? src : undefined))}
 	/>
 {/if}
 

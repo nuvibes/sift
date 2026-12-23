@@ -6,7 +6,7 @@
 	import { onDestroy, untrack } from 'svelte';
 
 	import FaceGroups from '$lib/components/faces/FaceGroups.svelte';
-	import { Empty, Skeleton } from '$lib/components/common';
+	import { Empty, Problem, Skeleton } from '$lib/components/common';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import Chip from '$lib/components/common/Chip.svelte';
 	import type { OnTools } from '$lib/components/organize/OrganizeHeader.svelte';
@@ -38,6 +38,7 @@
 	let total = $state(0);
 	let underFloor = $state(0);
 	let loading = $state(true);
+	let failed = $state(false);
 	/** Files a running scan still has to look at: groups are piled as it runs, not before. */
 	let scanning = $state(0);
 
@@ -51,7 +52,22 @@
 	}
 	const paging = new CardPaging(PAGE, 'faces.unnamed');
 
+	/* The groups on screen are of another list or page than the one asked for: taken down until the
+	 * answer, or they would stand under its name. */
+	const turning = $derived(paging.turning(showing));
+	const drawn = $derived(turning ? [] : groups);
+
 	async function load() {
+		failed = false;
+		try {
+			await read();
+		} catch {
+			failed = true;
+			loading = false;
+		}
+	}
+
+	async function read() {
 		const asked = showing;
 		/*
 		 * Taken as the read starts: one instance draws both tabs, so the anchor lands on the right
@@ -116,14 +132,17 @@
 	reloadOnLibraryChange(() => void load());
 
 	$effect(() => {
-		onpaging?.(
-			paging.asPager(
-				groups.length,
-				total,
+		/* Another page of this list has the same total; another list's is not known yet. */
+		const unknown = turning === 'list' || (loading && groups.length === 0);
+		onpaging?.({
+			...paging.asPager(
+				unknown ? 0 : groups.length,
+				unknown ? 0 : total,
 				/* Nouns, as `PagerProps.noun` asks: without one an empty list reads "No to name". */
 				aside ? 'discarded groups' : small ? 'small groups' : 'unnamed groups'
-			)
-		);
+			),
+			loading: unknown
+		});
 	});
 	onDestroy(() => onpaging?.(null));
 
@@ -155,10 +174,12 @@
 {/snippet}
 
 <section class="panel">
-	<!-- Only while nothing is on screen yet. -->
-	{#if loading && groups.length === 0}
-		<Skeleton lines={3} />
-	{:else if groups.length === 0}
+	{#if failed && drawn.length === 0}
+		<Problem message="The groups couldn't be loaded. Reload the page to try again." />
+	{:else if turning || (loading && groups.length === 0)}
+		<div role="status" aria-busy="true" aria-label="Loading"><Skeleton lines={3} /></div>
+	{/if}
+	{#if groups.length === 0 && !loading && !failed && !turning}
 		<Empty
 			scope="page"
 			icon="group"
@@ -176,11 +197,12 @@
 				hundreds of times.
 			{/if}
 		</Empty>
-	{:else}
-		<!-- `tab` is this queue's name, so an opened group finds its way back here. -->
+	{:else if groups.length > 0}
+		<!-- Kept through a turn, so what it reads once is not read again for every page. `tab` is
+		     this queue's name, so an opened group finds its way back here. -->
 		<FaceGroups
 			status={aside ? 'ignored' : 'open'}
-			supplied={groups}
+			supplied={drawn}
 			onreload={load}
 			tab={queue}
 			measure={paging.cards}

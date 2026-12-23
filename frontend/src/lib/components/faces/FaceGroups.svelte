@@ -48,6 +48,7 @@
 	import { barShape, type PickChoice, type PickPage } from '$lib/components/common/verbs';
 	import { people } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
+	import { PickerStrengths } from '$lib/people/strengths.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { decided } from '$lib/organize/organize.svelte';
@@ -58,12 +59,10 @@
 		nameFaces,
 		pileTrackIds,
 		PILES_PER_PAGE,
-		referenceStrengths,
 		removeFaces,
 		restoreGroup,
 		type FaceGroup,
-		type PileStatus,
-		type ReferenceStrengths
+		type PileStatus
 	} from '$lib/people/faces.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
@@ -117,15 +116,16 @@
 	let confirmOpen = $state(false);
 	let removeOpen = $state(false);
 	let aimed = $state<string | null>(null);
-	/* Read once for the screen, not per keystroke. */
-	let strengths = $state<ReferenceStrengths | null>(null);
+	const strengths = new PickerStrengths();
 
 	/*
 	 * A page of the library's people from the server, with `total`, so a match past the wall is
 	 * found.
 	 */
 	async function askPeople(typed: string): Promise<PickPage> {
-		const asked = await people.choices(typed);
+		const asking = people.choices(typed);
+		void strengths.read();
+		const asked = await asking;
 		return {
 			choices: asked.items.map(personRow),
 			more: Math.max(0, asked.total - asked.items.length)
@@ -208,14 +208,6 @@
 		untrack(() => {
 			if (stale && !people.loading) void people.load();
 		});
-	});
-
-	$effect(() => {
-		if (!strengths) {
-			void referenceStrengths()
-				.then((found) => (strengths = found))
-				.catch(() => (strengths = null));
-		}
 	});
 
 	/*
@@ -594,7 +586,7 @@
 						oncreate={makePerson}
 					>
 						{#snippet hint(choice)}
-							<ReferenceCount personId={choice.id} {strengths} />
+							<ReferenceCount personId={choice.id} strengths={strengths.now} />
 						{/snippet}
 					</PickMenu>
 				{/snippet}

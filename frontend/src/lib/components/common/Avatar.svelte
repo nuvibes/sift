@@ -19,6 +19,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { whenNear } from '$lib/grid/near';
+	import { pictureTurn } from '$lib/grid/pictures.svelte';
 
 	interface Props {
 		/** Where the picture is. Absent, or failing to load, tries `instead` and then the letter. */
@@ -77,7 +78,17 @@
 	let seen = $state(false);
 	const near = $derived(!lazy || seen);
 	const nearing = whenNear(() => (seen = true));
-	const showing = $derived(near ? wanted : null);
+	/* And for its turn among a wall's pictures (`pictureTurn`), kept until the library has said how
+	 * the address went. */
+	let given = $state<string | null>(null);
+	let leaveTurn = () => {};
+	$effect(() => {
+		if (!lazy || !near || !wanted) return;
+		const address = wanted;
+		leaveTurn = pictureTurn(() => (given = address));
+		return leaveTurn;
+	});
+	const showing = $derived(near && (!lazy || given === wanted) ? wanted : null);
 
 	/* Blank ground while loading: the letter would claim nobody chose a picture. */
 	let heard = $state<{ at: string | null | undefined; status: string } | null>(null);
@@ -98,6 +109,7 @@ status (see `instead`), keyed on the address since the library never re-asks a l
 	<Avatar.Root
 		onLoadingStatusChange={(status) => {
 			heard = { at: showing, status };
+			if (showing && status !== 'loading') leaveTurn();
 			// Only the FIRST address gets a second chance. Without the guard a failure of `instead`
 			// would set the flag again on an element already showing it, leaving the component claiming
 			// a state it is not in.

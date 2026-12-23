@@ -34,6 +34,7 @@
 	import { cropUrl, blankOnRefusal } from '$lib/people/faces.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { whenNear } from '$lib/grid/near';
+	import { picture } from '$lib/grid/pictures.svelte';
 
 	/* The pictures asked for, by row or file: those that have come near the screen. */
 	const near = new SvelteSet<string>();
@@ -342,9 +343,11 @@
 									the crop may be kept.
 									-->
 									<img
-										src={near.has(row.id)
-											? cropUrl({ track_id: row.face_id, art: row.face_art })
-											: undefined}
+										{@attach picture(() =>
+											row.face_id && near.has(row.id)
+												? cropUrl({ track_id: row.face_id, art: row.face_art })
+												: undefined
+										)}
 										alt=""
 										decoding="async"
 										onerror={blankOnRefusal}
@@ -421,9 +424,11 @@
 													(`ProposalView.art`).
 													-->
 													<img
-														src={near.has(`${row.id}:${assetId}`)
-															? thumbUrl({ id: assetId, art: row.art?.[assetId] ?? null })
-															: undefined}
+														{@attach picture(() =>
+															near.has(`${row.id}:${assetId}`)
+																? thumbUrl({ id: assetId, art: row.art?.[assetId] ?? null })
+																: undefined
+														)}
 														alt=""
 														decoding="async"
 														{@attach whenNear(() => near.add(`${row.id}:${assetId}`))}

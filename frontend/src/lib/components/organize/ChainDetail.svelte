@@ -22,6 +22,7 @@
 	import { thumbUrl } from '$lib/entity/art';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { whenNear } from '$lib/grid/near';
+	import { picture } from '$lib/grid/pictures.svelte';
 
 	/* The pictures asked for: those that have come near the screen. */
 	const near = new SvelteSet<string>();
@@ -172,7 +173,7 @@
 							aria-label="Open {nameOf(file)}"
 						>
 							<img
-								src={near.has(file.id) ? thumbUrl(file) : undefined}
+								{@attach picture(() => (near.has(file.id) ? thumbUrl(file) : undefined))}
 								alt=""
 								decoding="async"
 								{@attach whenNear(() => near.add(file.id))}

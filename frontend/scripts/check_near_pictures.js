@@ -10,8 +10,8 @@
 // ## What counts
 //
 // Inside an `{#each}` block: an `<img>` whose address is one of the server's picture routes
-// (`cropUrl`, `thumbUrl`, `coverUrl`, `faceCoverUrl`) handed straight to `src`, and an `<Avatar>`
-// with an address and without `lazy`. A picture asked for through `whenNear` (`$lib/grid/near`,
+// (`cropUrl`, `thumbUrl`, `coverUrl`, `faceCoverUrl`) handed straight to `src` or `picture`, and an
+// `<Avatar>` with an address and without `lazy`. A picture asked for through `whenNear` (`$lib/grid/near`,
 // `NearCrop`, `Avatar lazy`) is not counted. The DESIGN GALLERY is left out: it draws one of
 // each thing.
 //
@@ -67,10 +67,11 @@ for (const path of await everySvelteFile(SOURCE)) {
 
 	for (const tag of tags(markup, 'img')) {
 		if (eachDepth(markup, tag.at) <= 0) continue;
-		const src = tag.text.match(/\bsrc=\{([^}]*)\}/);
+		const src = tag.text.match(/\bsrc=\{([^}]*)\}|\bpicture\(\(\) =>([\s\S]*?)\)\}/);
+		const address = src?.[1] ?? src?.[2] ?? '';
 		/* An address held until `near` is the asking-as-it-nears shape. */
-		if (!src || !PICTURE_ROUTE.test(src[1]) || /\bnear\b/.test(src[1])) continue;
-		offenders.push(`${where}:${lineOf(markup, tag.at)}  <img src={${src[1].trim()}}>`);
+		if (!PICTURE_ROUTE.test(address) || /\bnear\b/.test(address)) continue;
+		offenders.push(`${where}:${lineOf(markup, tag.at)}  <img> of ${address.trim()}`);
 	}
 	for (const tag of tags(markup, 'Avatar')) {
 		if (eachDepth(markup, tag.at) <= 0) continue;

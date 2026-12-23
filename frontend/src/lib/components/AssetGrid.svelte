@@ -724,6 +724,7 @@
 										width={placed.width}
 										height={placed.height}
 										thumbSrc={stillFor(item, source, fileOf)}
+										near
 										importing={fileArriving(item)}
 										placeholder={stillMissing(item)}
 										reason={item.verdict ?? undefined}

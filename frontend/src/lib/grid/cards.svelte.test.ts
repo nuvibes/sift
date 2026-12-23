@@ -589,3 +589,47 @@ describe('the box a wall scrolls in', () => {
 		box.remove();
 	});
 });
+
+describe('what was asked for and is not on screen yet', () => {
+	/** Fifty rows, answered from the offset asked for. */
+	async function shown(paging: CardPaging, question: string) {
+		const page = await paging.fill(
+			question,
+			() => [],
+			async (query) => query,
+			(query) => ({ rows: ['row'], total: 50, offset: 'offset' in query ? query.offset : 0 })
+		);
+		paging.land(page!.offset);
+	}
+
+	it('tells another list from another page, and neither from the same place read again', async () => {
+		const paging = new CardPaging(10);
+		expect(paging.turning('large'), 'nothing is on screen to be out of place').toBeNull();
+		await shown(paging, 'large');
+		expect(paging.turning('large')).toBeNull();
+
+		expect(paging.turning('small')).toBe('list');
+		paging.step(1, 50);
+		expect(paging.turning('large')).toBe('page');
+		await shown(paging, 'large');
+		expect(paging.turning('large')).toBeNull();
+
+		await shown(paging, 'small');
+		expect(paging.turning('small')).toBeNull();
+		expect(paging.turning('large')).toBe('list');
+	});
+
+	it('is settled by the rows, not by the answer they are read from', async () => {
+		const paging = new CardPaging(10);
+		await shown(paging, 'large');
+		const page = await paging.fill(
+			'small',
+			() => [],
+			async () => null,
+			() => ({ rows: [], total: 0, offset: 0 })
+		);
+		expect(paging.turning('small')).toBe('list');
+		paging.land(page!.offset);
+		expect(paging.turning('small')).toBeNull();
+	});
+});

@@ -280,6 +280,19 @@ it('draws no pager under a page with nothing on it, and one under a page with ro
 	delete document.body.dataset.probeTotal;
 });
 
+it('keeps the pager in its place while the list it counts is coming', async () => {
+	mocks.panel = (await import('./PagerProbe.test.svelte')).default;
+
+	document.body.dataset.probeTotal = '0';
+	document.body.dataset.probeLoading = '';
+	await render();
+	delete document.body.dataset.probeTotal;
+	delete document.body.dataset.probeLoading;
+	const foot = host.querySelector('.frame-footer');
+	expect(foot?.querySelector('[aria-label="Next page"]')).not.toBeNull();
+	expect(foot?.textContent).not.toContain('matches');
+});
+
 it('draws nothing there for a panel that never reports', async () => {
 	/* Most panels have no control for the whole tab, and they are not made to say so. */
 	await render();

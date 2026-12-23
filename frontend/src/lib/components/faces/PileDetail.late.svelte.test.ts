@@ -298,3 +298,10 @@ it('draws no face of the last group while the next is read', async () => {
 	await go('two');
 	expect(tiles()).toEqual([]);
 });
+
+it('does not read how well everybody is known until a picker asks', async () => {
+	await open();
+	expect(vi.mocked(api.get).mock.calls.map((call) => call[0])).not.toContain(
+		'/faces/references/strength'
+	);
+});

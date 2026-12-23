@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { whenNear } from '$lib/grid/near';
+	import { picture } from '$lib/grid/pictures.svelte';
 	import { api } from '$lib/api/client';
 	import * as facts from '$lib/library/facts';
 	import Icon from '$lib/components/Icon.svelte';
@@ -712,7 +713,7 @@
 				{#if nearTiles.has(folder.id) && covers.get(folder.id)}
 					<!-- A still that will not load falls back to the folder's glyph. -->
 					<img
-						src={covers.get(folder.id)}
+						{@attach picture(() => covers.get(folder.id))}
 						alt=""
 						decoding="async"
 						onerror={() => covers.set(folder.id, null)}

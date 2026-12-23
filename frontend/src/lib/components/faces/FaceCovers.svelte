@@ -6,6 +6,7 @@
 	import { TILE_ID } from '$lib/components/common';
 	import { cropUrl, type Sighting } from '$lib/people/faces.svelte';
 	import { whenNear } from '$lib/grid/near';
+	import { picture } from '$lib/grid/pictures.svelte';
 
 	interface Props {
 		faces: Sighting[];
@@ -87,7 +88,7 @@
 		{@attach nearing}
 	>
 		{#each shown as face (face.track_id)}
-			<img src={near ? cropUrl(face) : undefined} alt="" decoding="async" />
+			<img alt="" decoding="async" {@attach picture(() => (near ? cropUrl(face) : undefined))} />
 		{/each}
 		{#if hidden > 0}
 			<span class="more">+{hidden.toLocaleString()}</span>
@@ -106,7 +107,7 @@
 		{@attach nearing}
 	>
 		{#each shown as face (face.track_id)}
-			<img src={near ? cropUrl(face) : undefined} alt="" decoding="async" />
+			<img alt="" decoding="async" {@attach picture(() => (near ? cropUrl(face) : undefined))} />
 		{/each}
 		{#if hidden > 0}
 			<span class="more">+{hidden.toLocaleString()}</span>

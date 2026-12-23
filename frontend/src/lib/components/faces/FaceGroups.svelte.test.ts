@@ -192,6 +192,13 @@ function pick(one: HTMLElement) {
  * in `document` and not inside the card.
  */
 describe('naming a pile', () => {
+	it('reads how well everybody is known as the first picker opens, never with the wall', async () => {
+		const root = await render();
+		expect(referenceStrengths).not.toHaveBeenCalled();
+		await openTheList(root);
+		expect(referenceStrengths).toHaveBeenCalledOnce();
+	});
+
 	/** Open the picker behind a card's own "Add as person", and let its first page land. */
 	async function openTheList(root: HTMLElement): Promise<void> {
 		button(root, 'Add as person')?.click();

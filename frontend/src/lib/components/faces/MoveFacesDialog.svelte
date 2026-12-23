@@ -21,6 +21,7 @@
 	import { PILES_PER_PAGE, cropUrl, faceGroups, type FaceGroup } from '$lib/people/faces.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { whenNear } from '$lib/grid/near';
+	import { picture } from '$lib/grid/pictures.svelte';
 
 	/* The crops asked for: those that have come near the screen. */
 	const near = new SvelteSet<string>();
@@ -99,7 +100,9 @@
 									<span class="faces">
 										{#each group.faces.slice(0, 4) as face (face.track_id)}
 											<img
-												src={near.has(face.track_id) ? cropUrl(face) : undefined}
+												{@attach picture(() =>
+													near.has(face.track_id) ? cropUrl(face) : undefined
+												)}
 												alt=""
 												decoding="async"
 												{@attach whenNear(() => near.add(face.track_id))}

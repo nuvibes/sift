@@ -78,6 +78,7 @@
 	import NearCrop from '$lib/components/faces/NearCrop.svelte';
 	import { people } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
+	import { PickerStrengths } from '$lib/people/strengths.svelte';
 	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
@@ -88,11 +89,9 @@
 		moveFaces,
 		nameFaces,
 		pileTrackIds,
-		referenceStrengths,
 		removeFaces,
 		setAsideFaces,
 		type PileStatus,
-		type ReferenceStrengths,
 		type Sighting
 	} from '$lib/people/faces.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
@@ -118,8 +117,7 @@
 	let aimed = $state<string | null>(null);
 	/* The ids the chosen verb was handed: a right-click aims without picking. */
 	let acting = $state<string[]>([]);
-	/* Read once for the screen. */
-	let strengths = $state<ReferenceStrengths | null>(null);
+	const strengths = new PickerStrengths();
 	let busy = $state(false);
 	let confirmAside = $state(false);
 	let confirmRemove = $state(false);
@@ -232,7 +230,9 @@
 
 	/* A page of the library's people from the server, with `total`. */
 	async function askPeople(typed: string): Promise<PickPage> {
-		const asked = await people.choices(typed);
+		const asking = people.choices(typed);
+		void strengths.read();
+		const asked = await asking;
 		return {
 			choices: asked.items.map(personRow),
 			more: Math.max(0, asked.total - asked.items.length)
@@ -363,18 +363,6 @@
 		selection.clear();
 		/* UNTRACKED: tracked, `land` clearing the anchor would ask again. */
 		untrack(() => void load());
-	});
-
-	/*
-	 * Its own effect, or the answer landing would re-run the pile's read; a hint's failure is
-	 * swallowed.
-	 */
-	$effect(() => {
-		if (!strengths) {
-			void referenceStrengths()
-				.then((found) => (strengths = found))
-				.catch(() => (strengths = null));
-		}
 	});
 
 	/* ARRIVED HERE TO NAME THEM: `nameThese`, once, once the faces are on screen. */
@@ -686,7 +674,7 @@
 					oncreate={makePerson}
 				>
 					{#snippet hint(choice)}
-						<ReferenceCount personId={choice.id} {strengths} />
+						<ReferenceCount personId={choice.id} strengths={strengths.now} />
 					{/snippet}
 				</PickMenu>
 			</MenuButton>

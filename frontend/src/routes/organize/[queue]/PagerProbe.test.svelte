@@ -14,6 +14,7 @@
 			shown: Math.min(total, 24),
 			total,
 			noun: 'matches',
+			loading: document.body.dataset.probeLoading !== undefined,
 			onfirst: () => {},
 			onprevious: () => {},
 			onnext: () => {},

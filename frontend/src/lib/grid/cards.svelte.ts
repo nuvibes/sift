@@ -96,6 +96,19 @@ export class CardPaging {
 		this.showing = `${served.question}\n${served.offset}`;
 	}
 
+	/** The page whose rows are on screen, written with them. */
+	#drawn = $state<{ question: string; offset: number } | null>(null);
+
+	/**
+	 * What was asked for and is not on screen yet: another list, another page of this one, or
+	 * nothing. A re-read of the same place is neither, so its rows stay.
+	 */
+	turning(question: string): 'list' | 'page' | null {
+		if (this.#drawn === null) return null;
+		if (this.#drawn.question !== question) return 'list';
+		return this.#drawn.offset === this.place ? null : 'page';
+	}
+
 	#pending: Pending | null = null;
 
 	#ticket = 0;
@@ -290,6 +303,7 @@ export class CardPaging {
 		this.anchor = null;
 		this.near = null;
 		this.#landed = at;
+		if (this.#served) this.#drawn = { question: this.#served.question, offset: at };
 		if (at !== this.offset) {
 			this.offset = at;
 			return;

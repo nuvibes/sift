@@ -17,6 +17,7 @@
 	import { length } from '$lib/library/facts';
 	import { GREYED } from '$lib/tips/greyed';
 	import { letGo } from '$lib/player/let-go';
+	import { picture } from '$lib/grid/pictures.svelte';
 	import type { components } from '$lib/api/schema';
 	import { HIDDEN_HINT, HIDDEN_VERB, HIDDEN_WORDS, markFor } from '$lib/library/sharing-marks';
 	import {
@@ -66,6 +67,9 @@
 		/** A file no swap will send, in the danger colour (`PickMark`'s `refused`). */
 		swapRefused?: boolean;
 		importing?: boolean;
+		/** Drawn only while near the screen, so its picture takes turns (`picture`); absent, the
+		 * browser puts it off until it is seen. */
+		near?: boolean;
 		/** A still that will never arrive, said in words, not a shimmer forever. */
 		placeholder?: string;
 		reason?: string;
@@ -88,6 +92,7 @@
 		swapPicked = false,
 		swapRefused = false,
 		importing = false,
+		near = false,
 		placeholder,
 		reason,
 		pinnable = false,
@@ -216,11 +221,12 @@
 				</span>
 			{:else}
 				<img
-					src={thumbSrc}
+					src={near ? undefined : thumbSrc}
 					alt=""
-					loading="lazy"
+					loading={near ? undefined : 'lazy'}
 					decoding="async"
 					onerror={() => (broken = true)}
+					{@attach near ? picture(() => thumbSrc) : undefined}
 				/>
 
 				{#if playing && previewSrc}
