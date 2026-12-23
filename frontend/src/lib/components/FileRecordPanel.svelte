@@ -221,43 +221,45 @@
 							</Scroller>
 						{:else}
 							<Scroller>
-								<!-- Oldest first, newest at the bottom, through the one row every history uses.
+								<div class="thread">
+									<!-- Oldest first, newest at the bottom, through the one row every history uses.
 								     A stash-box disagreeing with this file sits at the top of its thread, as on
 								     every entity's History tab, an admin's to settle. -->
-								{#if session.isAdmin}
-									<Disagreements
-										subject="asset"
-										localId={shownId}
-										onwritten={() => void onreload()}
-									/>
-								{/if}
-								{#if thread.failed}
-									<Problem message="Sift couldn't read this file's history." />
-								{:else if thread.events === null}
-									<Empty scope="block" busy>Reading the history of {name}</Empty>
-								{:else}
-									{#if thread.mayGoFurther}
-										<!-- A word at the thread's cut end. -->
-										<Button
-											tone="link"
-											busy={thread.widening}
-											onclick={() => void thread.showEarlier(current)}
-										>
-											Show {counted(thread.nextEarlier)} earlier {thread.nextEarlier === 1
-												? 'event'
-												: 'events'}
-										</Button>
+									{#if session.isAdmin}
+										<Disagreements
+											subject="asset"
+											localId={shownId}
+											onwritten={() => void onreload()}
+										/>
 									{/if}
-									<HistoryList
-										events={thread.events}
-										undoing={thread.undoing}
-										onundo={(event) => {
-											if (event.undo) void thread.undo(event.undo, onreload);
-										}}
-										own={{ kind: 'asset', id: shownId }}
-										emptyText="Nothing has been recorded about {name} yet."
-									/>
-								{/if}
+									{#if thread.failed}
+										<Problem message="Sift couldn't read this file's history." />
+									{:else if thread.events === null}
+										<Empty scope="block" busy>Reading the history of {name}</Empty>
+									{:else}
+										{#if thread.mayGoFurther}
+											<!-- A word at the thread's cut end. -->
+											<Button
+												tone="link"
+												busy={thread.widening}
+												onclick={() => void thread.showEarlier(current)}
+											>
+												Show {counted(thread.nextEarlier)} earlier {thread.nextEarlier === 1
+													? 'event'
+													: 'events'}
+											</Button>
+										{/if}
+										<HistoryList
+											events={thread.events}
+											undoing={thread.undoing}
+											onundo={(event) => {
+												if (event.undo) void thread.undo(event.undo, onreload);
+											}}
+											own={{ kind: 'asset', id: shownId }}
+											emptyText="Nothing has been recorded about {name} yet."
+										/>
+									{/if}
+								</div>
 							</Scroller>
 						{/if}
 					{/snippet}
@@ -280,6 +282,11 @@
 		display: grid;
 		grid-template-rows: minmax(0, 1fr);
 		min-block-size: 0;
+	}
+
+	/* Room for the bar that floats over a scrolling pane, so no line ends under it. */
+	.thread {
+		padding-inline-end: var(--space-3);
 	}
 
 	/* The file's location over the record: the path wraps anywhere, and pressing it copies it. */

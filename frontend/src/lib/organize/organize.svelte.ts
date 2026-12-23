@@ -112,7 +112,8 @@ export async function undo(id: string): Promise<Undone> {
 }
 
 /** The toast for an undo answer: `whole` when every act went back, `none` when nothing did. */
-export function undoneLine(answer: Undone, whole: string, none: string): string {
+export function undoneLine(answer: Undone, whole: string, none: string): ToastWords {
+	if (answer.pieces?.length) return answer.pieces;
 	if (answer.said) return answer.said;
 	return answer.undone ? whole : none;
 }

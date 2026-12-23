@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
-import { Held, decided, undoneLine, type Board } from '$lib/organize/organize.svelte';
+import { Held, decided, undoneLine, type Board, type Undone } from '$lib/organize/organize.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 vi.mock('$lib/api/client', () => ({
@@ -278,6 +278,15 @@ describe('what an undo toast says', () => {
 		expect(undoneLine({ undone: true, put_back: 7, of: 10, said, pieces: [] }, whole, none)).toBe(
 			said
 		);
+	});
+
+	it('says the line as its pieces where the server sent them, so a name is a link', () => {
+		const pieces = [
+			{ text: 'Sift kept ' },
+			{ text: 'the garden', kind: 'photo_set', id: 's1' }
+		] as Undone['pieces'];
+		const answer = { undone: true, put_back: 1, of: 2, said: 'Sift kept the garden', pieces };
+		expect(undoneLine(answer, whole, none)).toBe(pieces);
 	});
 });
 

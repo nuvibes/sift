@@ -504,6 +504,27 @@ it('says how many went back when a batch was taken back only in part', async () 
 	expect(toasts.items.map((one) => one.message)).toContain(said);
 });
 
+it('says what an undo left as its pieces, so a name in the toast is a link', async () => {
+	const pieces = [{ text: 'Sift kept ' }, { text: 'the garden', kind: 'photo_set', id: 's1' }];
+	mocks.readLedger.mockResolvedValue(page([event('one', { receipt: receipt() })], 1));
+	mocks.undoDecision.mockResolvedValue({
+		undone: true,
+		put_back: 1,
+		of: 2,
+		said: 'Sift kept the garden',
+		pieces
+	});
+	await draw();
+
+	undoButton()?.click();
+	await tick();
+	await tick();
+	flushSync();
+
+	const linked = toasts.items.flatMap((one) => one.pieces).filter((piece) => piece.id === 's1');
+	expect(linked.map((piece) => piece.text)).toEqual(['the garden']);
+});
+
 it('offers no Undo on a line that was never a decision', async () => {
 	mocks.readLedger.mockResolvedValue(page([event('one')], 1));
 

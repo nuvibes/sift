@@ -213,7 +213,7 @@
 			const answer = await undoDecision(event.id);
 			/* The line redraws as undone either way; a batch that went back only in part also
 			   says how many, which the line itself cannot. */
-			if (answer?.said) toasts.show(answer.said);
+			if (answer?.said) toasts.show(answer.pieces?.length ? answer.pieces : answer.said);
 			await reload();
 		} catch {
 			toasts.show(COPY.notUndone, { tone: 'error' });
