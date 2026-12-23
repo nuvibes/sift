@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from sift.kernel.access.sentences_downloads import A_FILE, download_line
 from sift.kernel.access.sentences_edited import (
@@ -31,6 +31,7 @@ from sift.kernel.access.sentences_ledger import (
     A_THING,
     NOT_NAMED,
     FilledField,
+    Group,
     Said,
     _filled_in,
     filled_in_fold,
@@ -448,14 +449,51 @@ def feed_line(
     )
 
 
+#: The kind of a group of a run's files. Not "asset": the client steps every group of that kind
+#: together, as one press's paged files, and a run can have two.
+RAN_FILES = "files"
+
+
+@dataclass(frozen=True, slots=True)
+class RunListed(RunFiles):
+    """A run's files its reader may be told of, the newest first: those `new` to the library and the
+    rest, and whether there were more of each than were kept."""
+
+    new: tuple[Piece, ...] = ()
+    files: tuple[Piece, ...] = ()
+    more_new: bool = False
+    more_files: bool = False
+
+
+def _run_group(things: tuple[Piece, ...], more: bool, word: str) -> tuple[Group, ...]:
+    """One group, headed by how many it lists: a total would count files the reader may not see."""
+    if not things:
+        return ()
+    words = plural(len(things), word, f"{word}s")
+    if more:
+        words = f"The newest {word if len(things) == 1 else words}"
+    return (Group(kind=RAN_FILES, words=words, things=things),)
+
+
+def _run_groups(ran: RunFiles) -> tuple[Group, ...]:
+    """What a run's count of files opens to. "Other" is said only under new ones that are listed, so
+    it never tells of new files the reader may not be told of."""
+    if not isinstance(ran, RunListed):
+        return ()
+    return (
+        *_run_group(ran.new, ran.more_new, "new file"),
+        *_run_group(ran.files, ran.more_files, "other file" if ran.new else "file"),
+    )
+
+
 def _ran(by: str, pieces: Sequence[Piece], payload: Mapping[str, object], ran: RunFiles) -> Said:
-    """A run, whose count of failures always opens to something: `failed_groups` says so where the
-    reader handed over no reason."""
+    """A run, whose count opens to its files, and whose count of failures always opens to
+    something: `failed_groups` says so where the reader handed over no reason."""
     failed = ran.failed or Failures(int(str(payload.get("jobs_failed") or 0)))
     run = subject_line_of(pieces) or said("a task")
     return Said(
         _ran_line(by, run, payload, failed_said(failed, ran.only), ran.only),
-        groups=failed_groups(failed),
+        groups=(*_run_groups(ran), *failed_groups(failed)),
     )
 
 

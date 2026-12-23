@@ -1210,6 +1210,146 @@ def test_a_run_with_no_reason_on_record_says_so(client: TestClient) -> None:
     ]
 
 
+# --- the files a run finished -----------------------------------------------------------------
+
+
+def seed_run_over(
+    client: TestClient,
+    *,
+    new: list[str],
+    files: list[str],
+    more: tuple[bool, bool] = (False, False),
+    **payload: Any,
+) -> None:
+    each = {"new": {"ids": new, "more": more[0]}, "files": {"ids": files, "more": more[1]}}
+    counts = {"files": len(new) + len(files), "new": len(new)}
+    seed_run(client, {**counts, "each": each, **payload})
+
+
+def listed_under(line: dict[str, Any]) -> list[tuple[str, str, list[tuple[str, str, str]]]]:
+    return [
+        (
+            group["kind"],
+            group["words"],
+            [(one["kind"], one["id"], one["name"]) for one in group["entries"]],
+        )
+        for group in line["detail"]
+    ]
+
+
+def test_a_runs_count_opens_to_its_files_and_which_were_new(client: TestClient) -> None:
+    sign_in(client, "admin")
+    beach, dune, cove = (seed_named_file(client, f"{one}.mp4") for one in ("beach", "dune", "cove"))
+    seed_run_over(client, new=[beach, dune], files=[cove])
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: 3 files, 2 new"
+    assert listed_under(line) == [
+        ("files", "2 new files", [("asset", beach, "beach.mp4"), ("asset", dune, "dune.mp4")]),
+        ("files", "1 other file", [("asset", cove, "cove.mp4")]),
+    ]
+
+
+def test_a_run_with_nothing_new_lists_its_files_and_then_what_failed(client: TestClient) -> None:
+    sign_in(client, "admin")
+    beach, dune = (seed_named_file(client, one) for one in ("beach.mp4", "dune.mp4"))
+    why = {"why": "It couldn't be read.", "n": 1, "files": [[beach, "beach.mp4", []]]}
+    seed_run_over(
+        client,
+        new=[],
+        files=[dune, beach],
+        jobs_failed=1,
+        failed={"total": 1, "files": [why], "others": []},
+    )
+
+    line, _what = ran_line(client)
+
+    assert [(kind, words) for kind, words, _files in listed_under(line)] == [
+        ("files", "2 files"),
+        ("failed", "It couldn't be read."),
+    ]
+
+
+def test_a_hidden_file_is_neither_listed_nor_counted_while_hidden_is_locked(
+    client: TestClient,
+) -> None:
+    admin = sign_in(client, "admin")
+    give_pin(db_path(client), admin)
+    beach, dune = (seed_named_file(client, one) for one in ("beach.mp4", "dune.mp4"))
+    sealed, buried = (seed_named_file(client, one) for one in ("sealed.mp4", "buried.mp4"))
+    for one in (sealed, buried):
+        hide_for_caller(client, "asset", one)
+    seed_run_over(client, new=[sealed, beach], files=[buried, dune])
+
+    line, _what = ran_line(client)
+
+    assert listed_under(line) == [
+        ("files", "1 new file", [("asset", beach, "beach.mp4")]),
+        ("files", "1 other file", [("asset", dune, "dune.mp4")]),
+    ]
+    told = json.dumps(line)
+    assert not [one for one in (sealed, buried, "sealed", "buried") if one in told]
+
+    assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
+    line, _what = ran_line(client)
+    assert [words for _kind, words, _files in listed_under(line)] == [
+        "2 new files",
+        "2 other files",
+    ]
+
+
+def test_other_is_not_said_where_every_new_file_is_hidden(client: TestClient) -> None:
+    """ "1 other file" alone would say there is one the reader is not shown."""
+    sign_in(client, "admin")
+    beach, sealed = (seed_named_file(client, one) for one in ("beach.mp4", "sealed.mp4"))
+    hide_for_caller(client, "asset", sealed)
+    seed_run_over(client, new=[sealed], files=[beach])
+
+    line, _what = ran_line(client)
+
+    assert [words for _kind, words, _files in listed_under(line)] == ["1 file"]
+
+
+def test_a_run_whose_files_are_all_hidden_or_gone_opens_to_nothing(client: TestClient) -> None:
+    sign_in(client, "admin")
+    sealed = seed_named_file(client, "sealed.mp4")
+    hide_for_caller(client, "asset", sealed)
+    seed_run_over(client, new=[sealed], files=[NEVER_THERE])
+
+    line, _what = ran_line(client)
+
+    assert line["detail"] == []
+
+
+def test_a_list_that_is_part_of_a_run_says_it_is_the_newest(client: TestClient) -> None:
+    sign_in(client, "admin")
+    beach, dune, cove = (seed_named_file(client, f"{one}.mp4") for one in ("beach", "dune", "cove"))
+    seed_run_over(client, new=[beach, dune], files=[cove], more=(True, True))
+
+    line, _what = ran_line(client)
+
+    assert [words for _kind, words, _files in listed_under(line)] == [
+        "The newest 2 new files",
+        "The newest other file",
+    ]
+
+
+@pytest.mark.parametrize(
+    "each", [None, [], {"new": 1}, {"new": {"ids": "x"}, "files": {"ids": [7], "more": 1}}]
+)
+def test_a_run_from_before_its_files_were_kept_reads_as_it_did(
+    client: TestClient, each: object
+) -> None:
+    sign_in(client, "admin")
+    seed_run(client, {"new": 4} if each is None else {"new": 4, "each": each})
+
+    line, what = ran_line(client)
+
+    assert what == "Sift ran Generate in 2 min: 8 files, 4 new"
+    assert line["detail"] == []
+
+
 # --- the one file a line is about -------------------------------------------------------------
 
 

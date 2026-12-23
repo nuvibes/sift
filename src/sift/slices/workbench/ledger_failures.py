@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The files a page's runs name, read for one viewer: a file hidden from them is left out of the
 list of failures and of the count, and one deleted since is named with nowhere to go unless it was
-in their Hidden and Hidden is locked. The one file a run was about is named by the same rule."""
+in their Hidden and Hidden is locked. The one file a run was about is named by the same rule. The
+files a run finished are kept by id alone, so one hidden or deleted is neither listed nor counted."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_events import LedgerEvent, subjects_present
+from sift.kernel.access.history_names import names_now
+from sift.kernel.access.sentences_lines import RunListed
 from sift.kernel.db import Database
 
 
@@ -21,16 +24,20 @@ async def files_among(
     found: Sequence[LedgerEvent],
     reported: Mapping[str, Mapping[str, int]],
 ) -> dict[str, say.RunFiles]:
-    """Each "ran" line's failures by its event's id, and the one file each run over one file was
-    about. A run from before failures were kept says the reasons its own record holds (`reported`),
-    with no file under them."""
+    """Each "ran" line's failures by its event's id, the one file each run over one file was about
+    and the files each other run finished. A run from before failures were kept says the reasons
+    its own record holds (`reported`), with no file under them."""
     ran = {one.id: say.payload_of(one.payload) for one in found if one.verb == "ran"}
     kept = {key: say.failures_in(payload) for key, payload in ran.items()}
     only = {key: one for key, payload in ran.items() if (one := _only(payload)) is not None}
     ids = [one.id for _total, rows in kept.values() for row in rows for one in _files(row)]
     ids += [one.id for one in only.values()]
     there = {key for _kind, key in await subjects_present(database, {"asset": ids})}
-    seen = await access.visible_of(viewer, sorted(there)) if access is not None and there else set()
+    done = {key: _done(payload) for key, payload in ran.items()}
+    finished = {one for each in done.values() for one in (*each.new, *each.files)}
+    asked = sorted(there | finished)
+    seen = await access.visible_of(viewer, asked) if access is not None and asked else set()
+    called = await names_now(database, {"asset": sorted(finished & seen)})
     answered: dict[str, say.Failures] = {}
     for event in found:
         if event.id not in ran:
@@ -73,7 +80,51 @@ async def files_among(
         for key, one in only.items()
         if one.id in seen or (one.id not in there and one.sayable_gone(viewer))
     }
-    return {key: say.RunFiles(failed, about.get(key)) for key, failed in answered.items()}
+    return {
+        key: RunListed(
+            failed,
+            about.get(key),
+            new=_listed(done[key].new, seen, called),
+            files=_listed(done[key].files, seen, called),
+            more_new=done[key].more_new,
+            more_files=done[key].more_files,
+        )
+        for key, failed in answered.items()
+    }
+
+
+@dataclass(frozen=True)
+class _Done:
+    """The files a run finished, by id, as `FilesDone.kept` wrote them."""
+
+    new: tuple[str, ...] = ()
+    files: tuple[str, ...] = ()
+    more_new: bool = False
+    more_files: bool = False
+
+
+def _done(payload: Mapping[str, object]) -> _Done:
+    """Nothing for a run from before they were kept."""
+    each = payload.get("each")
+    if not isinstance(each, Mapping):
+        return _Done()
+    new, more_new = _ids(each.get("new"))
+    files, more_files = _ids(each.get("files"))
+    return _Done(new, files, more_new, more_files)
+
+
+def _ids(part: object) -> tuple[tuple[str, ...], bool]:
+    listed = part.get("ids") if isinstance(part, Mapping) else None
+    if not isinstance(part, Mapping) or not isinstance(listed, list):
+        return (), False
+    return tuple(one for one in listed if isinstance(one, str)), part.get("more") is True
+
+
+def _listed(
+    ids: Sequence[str], seen: Set[str], called: Mapping[tuple[str, str], str]
+) -> tuple[say.Piece, ...]:
+    """Those of these files the reader may be told of, by the names they have now."""
+    return tuple(_piece(one, called.get(("asset", one)), gone=False) for one in ids if one in seen)
 
 
 @dataclass(frozen=True)

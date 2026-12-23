@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files a run's History line keeps by name: those it gave up on and why, and the one it was
-about where it was about one.
+"""The files a run's History line keeps: by name those it gave up on and why, and the one it was
+about where it was about one; by id the newest it finished, and which of them were new.
 
 They are written into the run's own `ran` event as it ends, so "6 failed" opens to the six for as
 long as the line is there; the jobs themselves are cleared away long before.
@@ -16,6 +16,9 @@ from sift.kernel.ledger import NAME_NOW
 
 #: The most files, and the most reasons without a file, one line keeps by name.
 FAILED_KEPT = 100
+
+#: The most finished files one line keeps by id, new ones and the rest together.
+DONE_KEPT = 100
 
 
 #: Whose Hidden each file is in. A line keeps it beside the name, since a file deleted later has
@@ -74,6 +77,52 @@ class OnlyFile:
         names = await _named(connection, [self.asset_id])
         hidden = await _hidden_for(connection, [self.asset_id])
         return {"only": [self.asset_id, names.get(self.asset_id), hidden.get(self.asset_id, [])]}
+
+
+def _newest(kept: dict[str, None], asset_id: str) -> bool:
+    """Put a file last, and whether an older one was let go for it."""
+    kept.pop(asset_id, None)
+    kept[asset_id] = None
+    if len(kept) <= DONE_KEPT:
+        return False
+    del kept[next(iter(kept))]
+    return True
+
+
+@dataclass
+class FilesDone:
+    """The newest files a run finished, the newest last, those new to the library apart. Ids alone:
+    who may be told of a file, and its name, are asked when the line is read."""
+
+    new: dict[str, None] = field(default_factory=dict)
+    files: dict[str, None] = field(default_factory=dict)
+    more_new: bool = False
+    more_files: bool = False
+
+    def add(self, asset_id: str | None, units: int, *, new: bool) -> None:
+        """A job finished `units` files, as `OnlyFile.add` hears it."""
+        if units < 1:
+            return
+        if asset_id is None or units > 1:
+            self.more_files = True
+        elif new or asset_id in self.new:
+            self.files.pop(asset_id, None)
+            self.more_new |= _newest(self.new, asset_id)
+        else:
+            self.more_files |= _newest(self.files, asset_id)
+
+    def kept(self) -> dict[str, object]:
+        """What the line keeps: the new files first, then the others while there is room."""
+        if not self.new and not self.files:
+            return {}
+        others = [*reversed(self.files)][: DONE_KEPT - len(self.new)]
+        cut = len(others) < len(self.files)
+        return {
+            "each": {
+                "new": {"ids": [*reversed(self.new)], "more": self.more_new},
+                "files": {"ids": others, "more": self.more_files or cut},
+            }
+        }
 
 
 @dataclass

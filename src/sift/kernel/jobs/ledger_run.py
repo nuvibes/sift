@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_store import MINUTES_KEPT, STEPPED_BACK
-from sift.kernel.jobs.run_failures import OnlyFile, RunFailures
+from sift.kernel.jobs.run_failures import FilesDone, OnlyFile, RunFailures
 from sift.kernel.jobs.run_records import TOOK
 from sift.kernel.jobs.time_left import (
     ANY_KIND,
@@ -69,6 +69,8 @@ class Run:
     failures: RunFailures = field(default_factory=RunFailures)
     #: The one file it was about, for the same line.
     only: OnlyFile = field(default_factory=OnlyFile)
+    #: The newest files it finished, for the same line where it was about several.
+    done: FilesDone = field(default_factory=FilesDone)
     #: Files its jobs brought into the library for the first time (`JobContext.arrived`). Said on
     #: a scan's line in History and not kept on the row: the line is where it is read.
     arrived: int = 0
