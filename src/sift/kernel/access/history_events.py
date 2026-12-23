@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from sift.kernel.access.filter_parts import foreign_shelf
+from sift.kernel.access.held_places import FOLDER_HELD
 from sift.kernel.access.history_names import names_now as names_now
 from sift.kernel.access.history_names import objects_named
 from sift.kernel.access.viewer import Viewer
@@ -56,7 +57,7 @@ class LedgerEvent:
 
 
 #: The vault's answer, spliced into every read: no file the event names is one the viewer may not
-#: see. A deleted subject is cleared for an admin only. A press on many files (`touched` counted,
+#: see, and nothing it names is in the viewer's Hidden, a folder by `held_places`. A deleted subject is cleared for an admin only. A press on many files (`touched` counted,
 #: `ledger.record_press`) is shown where any file it names may be seen, and lists only those
 #: (`press_files`); every other act carrying a count names at most one subject, so the two rules
 #: answer alike for it.
@@ -135,7 +136,8 @@ NOTHING_HIDDEN = splice(
                           WHERE hs.song_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1)
               OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'song' AND hc.object_id = named.subject_id
-                            AND hc.permitted <= hc.concealed))))))
+                            AND hc.permitted <= hc.concealed)))
+              OR (named.kind = 'folder' AND ({{FOLDER_NAMED}})))))
    AND (:reveal = 1 OR d.object_kind IS NULL
         OR NOT ((d.object_kind = 'person' AND (
                  EXISTS (SELECT 1 FROM person_user_state hs
@@ -172,10 +174,13 @@ NOTHING_HIDDEN = splice(
                           WHERE hs.song_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1)
               OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'song' AND hc.object_id = d.object_id
-                            AND hc.permitted <= hc.concealed)))))
+                            AND hc.permitted <= hc.concealed)))
+              OR (d.object_kind = 'folder' AND ({{FOLDER_OBJECT}}))))
 """,
     FOREIGN_OBJECT=foreign_shelf("d.object_id"),
     FOREIGN_SUBJECT=foreign_shelf("gsn.subject_id"),
+    FOLDER_NAMED=splice(FOLDER_HELD, FOLDER="named.subject_id"),
+    FOLDER_OBJECT=splice(FOLDER_HELD, FOLDER="d.object_id"),
 )
 
 _EVENT_COLUMNS = """

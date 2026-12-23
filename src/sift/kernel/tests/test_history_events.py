@@ -257,6 +257,59 @@ async def test_the_whole_install_feed_filters_the_same_way_and_says_what_each_wa
     assert await events_recent(temp_db, actors.guest) == []
 
 
+@pytest.mark.parametrize(
+    ("hidden_kind", "hidden", "named_kind", "named", "as_object"),
+    [
+        ("folder", "mid", "folder", "mid", False),
+        ("folder", "top", "folder", "leaf", False),
+        ("root", "root", "folder", "mid", False),
+        ("folder", "mid", "folder", "mid", True),
+        ("root", "root", "folder", "leaf", True),
+    ],
+)
+async def test_an_event_naming_a_folder_in_hidden_is_gone_until_hidden_is_open(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    hidden_kind: str,
+    hidden: str,
+    named_kind: str,
+    named: str,
+    as_object: bool,
+) -> None:
+    """A folder is held by its own hide, by a folder above it and by its library folder."""
+    thing = str(getattr(world, named))
+    await _event(
+        temp_db,
+        actor=Actor.user(actors.admin.id),
+        verb="renamed",
+        subject=Subject(kind="person", id=world.person, name=_PERSON_NAME)
+        if as_object
+        else Subject(kind=named_kind, id=thing, name="Sandbar Runways"),  # type: ignore[arg-type]
+        object=Object(kind=named_kind, id=thing, name="Sandbar Runways") if as_object else None,  # type: ignore[arg-type]
+    )
+    assert len(await events_recent(temp_db, actors.admin)) == 1
+
+    await hide(temp_db, hidden_kind, str(getattr(world, hidden)), actors.admin.id)
+
+    assert await events_recent(temp_db, actors.admin) == []
+    assert len(await events_recent(temp_db, _unlocked(actors.admin))) == 1
+
+
+async def test_an_event_naming_a_folder_beside_one_in_hidden_stays(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    await _event(
+        temp_db,
+        actor=Actor.user(actors.admin.id),
+        verb="renamed",
+        subject=Subject(kind="folder", id=world.other, name="Sandbar Runways"),
+    )
+    await hide(temp_db, "folder", world.mid, actors.admin.id)
+
+    assert len(await events_recent(temp_db, actors.admin)) == 1
+
+
 async def test_a_deleted_file_s_events_stay_for_an_admin_and_for_nobody_else(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:

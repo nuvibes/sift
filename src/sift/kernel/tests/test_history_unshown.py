@@ -17,6 +17,8 @@ from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.sentences import Piece, said, thing
 from sift.kernel.db import Database
+from sift.kernel.ledger import Actor as LedgerActor
+from sift.kernel.ledger import record_event
 from sift.kernel.tests.history_helpers import (
     ADDED_AT,
     ASSET,
@@ -26,6 +28,7 @@ from sift.kernel.tests.history_helpers import (
     make_file,
     name_person,
 )
+from sift.kernel.vocabulary import Subject
 from sift.testing.fixtures import Actors, hide
 
 pytestmark = pytest.mark.anyio
@@ -165,6 +168,55 @@ async def test_a_library_s_hidden_top_folder_is_named_to_an_admin_only_with_hidd
         assert named[-1] == f"Sift named Neve Alder on {ASSET}.mp4 from {said_}"
         made = (await history_of_photo_set(temp_db, admin, "set-1", access=access))[0]
         assert made.what.endswith(said_.removesuffix(" name"))
+
+
+async def _folder_act(database: Database, actors: Actors) -> None:
+    """An act recorded about the person and a folder, as a receipt names its things."""
+    async with database.write() as connection:
+        await record_event(
+            connection,
+            actor=LedgerActor.user(actors.admin.id),
+            verb="renamed",
+            subject=[
+                Subject(kind="person", id=PERSON, name="Neve Alder"),
+                Subject(kind="folder", id=FOLDER, name="Sandbar Runways"),
+            ],
+        )
+
+
+def _told(events: list[Event]) -> str:
+    return " | ".join(one.what for one in events)
+
+
+async def test_an_act_naming_a_folder_in_hidden_is_not_on_a_page_while_hidden_is_shut(
+    temp_db: Database, access: Repository, actors: Actors, library: None
+) -> None:
+    opened = await _as(access, actors.admin, vault_open=True)
+    without = len(await history_of_person(temp_db, opened, PERSON, access=access))
+    await _folder_act(temp_db, actors)
+    shut = await _as(access, actors.admin)
+    assert len(await history_of_person(temp_db, shut, PERSON, access=access)) == without + 1
+
+    await hide(temp_db, "folder", FOLDER, actors.admin.id)
+
+    held = await history_of_person(temp_db, shut, PERSON, access=access)
+    assert len(held) == without
+    assert _leaks(held, {FOLDER}) == []
+    assert len(await history_of_person(temp_db, opened, PERSON, access=access)) == without + 1
+
+
+async def test_an_act_naming_a_folder_a_guest_is_not_given_says_a_folder(
+    temp_db: Database, access: Repository, actors: Actors, library: None
+) -> None:
+    await _folder_act(temp_db, actors)
+    await access.grant(ObjectType.PERSON, PERSON, actors.guest.id, Effect.SHARE)
+
+    events = await history_of_person(
+        temp_db, await _as(access, actors.guest), PERSON, access=access
+    )
+
+    assert _leaks(events, {FOLDER}) == []
+    assert "Sandbar Runways" not in _told(events)
 
 
 async def test_a_guest_is_told_the_site_username_and_folder_they_are_given(

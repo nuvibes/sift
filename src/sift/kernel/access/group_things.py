@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from sift.kernel.access import groups
+from sift.kernel.access.held_places import FOLDER_HELD, ROOT_HELD
 from sift.kernel.access.history_names import names_now
 from sift.kernel.access.viewer import Effect, ObjectType, Viewer
 from sift.kernel.db import Database, Row
@@ -60,7 +61,8 @@ SELECT r.id, r.name, f.id AS place FROM library_roots r
 
 #: Which of these the viewer hid, or can reach only through Hidden: `[kind, id]` pairs, a file as
 #: `item`. A folder is held by one above it too.
-_HELD = """
+_HELD = splice(
+    """
 WITH wanted AS (
   SELECT json_extract(value, '$[0]') AS kind, json_extract(value, '$[1]') AS id
     FROM json_each(:wanted)
@@ -71,8 +73,7 @@ SELECT w.kind, w.id FROM wanted w
          WHERE v.user_id = :viewer AND v.asset_id = w.id AND v.concealed = 1)
      OR EXISTS (SELECT 1 FROM asset_user_state s
          WHERE s.user_id = :viewer AND s.asset_id = w.id AND s.hidden = 1)
-   WHEN 'root' THEN EXISTS (SELECT 1 FROM root_user_state s
-         WHERE s.user_id = :viewer AND s.root_id = w.id AND s.hidden = 1)
+   WHEN 'root' THEN {{ROOT_HELD}}
    WHEN 'person' THEN EXISTS (SELECT 1 FROM person_user_state s
          WHERE s.user_id = :viewer AND s.person_id = w.id AND s.hidden = 1)
    WHEN 'tag' THEN EXISTS (SELECT 1 FROM tag_user_state s
@@ -85,16 +86,15 @@ SELECT w.kind, w.id FROM wanted w
          WHERE s.user_id = :viewer AND s.photo_set_id = w.id AND s.hidden = 1)
    WHEN 'song' THEN EXISTS (SELECT 1 FROM song_user_state s
          WHERE s.user_id = :viewer AND s.song_id = w.id AND s.hidden = 1)
-   WHEN 'folder' THEN EXISTS (SELECT 1 FROM folder_user_state s
-         JOIN folder_ancestry an ON an.ancestor_id = s.folder_id
-         WHERE s.user_id = :viewer AND s.hidden = 1 AND an.folder_id = w.id)
-     OR EXISTS (SELECT 1 FROM folders f JOIN root_user_state s ON s.root_id = f.root_id
-         WHERE f.id = w.id AND s.user_id = :viewer AND s.hidden = 1)
+   WHEN 'folder' THEN {{FOLDER_HELD}}
    ELSE 0 END
     OR EXISTS (SELECT 1 FROM viewer_entity_counts c
          WHERE c.user_id = :viewer AND c.kind = w.kind AND c.object_id = w.id
            AND c.permitted > 0 AND c.permitted <= c.concealed)
-"""
+""",
+    ROOT_HELD=splice(ROOT_HELD, ROOT="w.id"),
+    FOLDER_HELD=splice(FOLDER_HELD, FOLDER="w.id"),
+)
 
 
 @dataclass(frozen=True, slots=True)
