@@ -231,6 +231,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/faces/may-be/{person_id}/reject`: Refuse Groups
 - `POST /api/faces/move`: Move Faces
 - `POST /api/faces/name`: Name Faces
+- `POST /api/faces/naming`: Faces Naming
 - `GET /api/faces/packs`: Installed Packs
 - `POST /api/faces/packs/export`: Export Pack
 - `POST /api/faces/packs/import`: Import Pack

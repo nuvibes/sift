@@ -45,6 +45,7 @@
 	import MoveFacesDialog from '$lib/components/faces/MoveFacesDialog.svelte';
 	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { thing } from '$lib/components/common/toast-pieces';
 	import {
 		agreeingWith,
 		markedAsNot,
@@ -391,7 +392,11 @@
 			}
 			selection.clear();
 			decided(undoing.length === 1 ? 'Name cleared' : `${undoing.length} names cleared`, receipts, {
-				after: load
+				after: load,
+				back: (count) => [
+					count === 1 ? '1 name is back on ' : `${counted(count)} names are back on `,
+					thing('person', personId, personName ?? 'this person')
+				]
 			});
 			await load();
 		} catch {
@@ -713,8 +718,8 @@
 <ConfirmDialog
 	bind:open={confirmUndo}
 	title={clearing.length === 1 ? 'Clear this name?' : `Clear ${clearing.length} names?`}
-	consequence={"Sift won't suggest that person for these faces again. Nothing is deleted and " +
-		'no file is touched.'}
+	consequence={`Sift won't suggest ${personName || 'that person'} for ${clearing.length === 1 ? 'this face' : 'these faces'} again. ` +
+		'Nothing is deleted and no file is touched.'}
 	confirmLabel={personName ? `Clear the name ${personName}` : 'Clear the name'}
 	destructive={false}
 	onconfirm={() => void undo()}
@@ -765,8 +770,8 @@
 		? 'Clear the name from this face?'
 		: `Clear the name from ${(pendingNo?.count ?? 0).toLocaleString()} faces?`}
 	consequence={(pendingNo?.count === 1
-		? "The face loses the name, and Sift won't suggest it for this face again. "
-		: "Every one of them loses the name, and Sift won't suggest it for them again. ") +
+		? `The face loses the name, and Sift won't suggest ${personName || 'that person'} for this face again. `
+		: `Each face loses the name, and Sift won't suggest ${personName || 'that person'} for these faces again. `) +
 		'Nothing is deleted, no file is touched, and you can undo this from History.'}
 	confirmLabel={personName ? `Clear the name ${personName}` : 'Clear the name'}
 	destructive={false}

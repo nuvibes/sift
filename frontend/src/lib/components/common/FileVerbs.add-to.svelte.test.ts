@@ -22,6 +22,7 @@ import { session, type Viewer } from '$lib/shell/session.svelte';
 import { tags } from '$lib/entity/tags.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import type { Actionable } from '$lib/grid/actions.svelte';
+import { api } from '$lib/api/client';
 import Probe from './FileVerbsDoorsProbe.test.svelte';
 import { Selection } from './selection.svelte';
 import { barShape, type Verb } from './verbs';
@@ -214,4 +215,105 @@ describe('a pick from the selection bar acts on the whole selection', () => {
 			expect(vi.mocked(toasts.show)).toHaveBeenCalledTimes(2);
 		});
 	}
+});
+
+/* Unticking a person takes the name off the faces in the files too, so it is asked first. */
+describe('taking a person off a selection', () => {
+	const ADA = { id: 'p-ada', name: 'Ada Lovelace' };
+	const question = () => document.querySelector('[role="alertdialog"]');
+
+	/** The untick, over what the server says the faces are. */
+	function untick(ids: string[], found: object | Error) {
+		vi.mocked(api.post).mockReset();
+		if (found instanceof Error) vi.mocked(api.post).mockRejectedValue(found);
+		else vi.mocked(api.post).mockResolvedValue(found);
+		const wrote = vi
+			.spyOn(people, 'assign')
+			.mockResolvedValue({ ...WROTE, decision_ids: ['d1'], faces: 3 });
+		const row = barAddTo(doors())?.children?.find((one) => one.id === 'assign');
+		const landed = row?.pick?.unpick?.(ids, ADA);
+		if (!landed) throw new Error('a person cannot be unticked');
+		return { wrote, landed };
+	}
+
+	const naming = (...ids: string[]) => ({
+		faces: 3,
+		files: ids.map((id) => ({ kind: 'asset', id, name: `${id}.mp4`, href: null, gone: false }))
+	});
+
+	async function asked(): Promise<string> {
+		await vi.waitFor(() => {
+			flushSync();
+			expect(question()).not.toBeNull();
+		});
+		return question()?.textContent?.replace(/\s+/g, ' ') ?? '';
+	}
+
+	function press(label: string): void {
+		[...(question()?.querySelectorAll('button') ?? [])]
+			.find((one) => one.textContent?.trim() === label)
+			?.click();
+		flushSync();
+	}
+
+	it('says how many faces lose the name in how many files, from one request', async () => {
+		const { wrote, landed } = untick(PICKED, naming(...PICKED));
+
+		const said = await asked();
+		expect(said).toContain('Remove Ada Lovelace from 3 files?');
+		expect(said).toContain('Nothing is deleted and the files stay where they are.');
+		expect(said).toContain(
+			'This also clears the name from 3 faces of Ada Lovelace in these 3 files.'
+		);
+		expect(said).toContain('Show each');
+		expect(said).not.toContain("Don't ask again");
+		expect(vi.mocked(api.post).mock.calls).toEqual([
+			['/faces/naming', { body: { person_id: ADA.id, asset_ids: PICKED } }]
+		]);
+		expect(wrote).not.toHaveBeenCalled();
+
+		press('Remove');
+		expect(await landed).toBe('landed');
+		expect(wrote).toHaveBeenCalledWith(PICKED, [ADA.id], false);
+	});
+
+	it('counts the files that hold a face apart from the ones picked', async () => {
+		const { landed } = untick(PICKED, naming('f-otter', 'f-lark'));
+		expect(await asked()).toContain('3 faces of Ada Lovelace in 2 of these 3 files.');
+		press('Cancel');
+		expect(await landed).toBe('refused');
+	});
+
+	it('writes nothing and says nothing when it is answered no', async () => {
+		const { wrote, landed } = untick(PICKED, naming(...PICKED));
+		await asked();
+		press('Cancel');
+		expect(await landed).toBe('refused');
+		expect(wrote).not.toHaveBeenCalled();
+		expect(toasts.show).not.toHaveBeenCalled();
+	});
+
+	it('names the one file, and counts no files', async () => {
+		const { landed } = untick([ONE], naming(ONE));
+		const said = await asked();
+		expect(said).toContain('Remove Ada Lovelace from f-otter.mp4?');
+		expect(said).toContain('3 faces of Ada Lovelace in this file.');
+		expect(said).not.toContain('Show each');
+		press('Remove');
+		expect(await landed).toBe('landed');
+	});
+
+	it('asks nothing where no face carries the name', async () => {
+		const { wrote, landed } = untick(PICKED, { faces: 0, files: [] });
+		expect(await landed).toBe('landed');
+		expect(question()).toBeNull();
+		expect(wrote).toHaveBeenCalledTimes(1);
+	});
+
+	it('removes nothing where the count cannot be read', async () => {
+		const { wrote, landed } = untick(PICKED, new Error('down'));
+		expect(await landed).toBe('refused');
+		expect(wrote).not.toHaveBeenCalled();
+		expect(toasts.show).toHaveBeenCalledWith('Nothing was removed. Try again.', { tone: 'error' });
+	});
 });

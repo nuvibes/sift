@@ -50,6 +50,7 @@
 	}: Props = $props();
 
 	let sheet = $state<HTMLElement | null>(null);
+	let shield = $state<HTMLElement | null>(null);
 
 	/* A beside drawer comes from the bottom on a phone, or the page reflows to one word wide. */
 	const edge = $derived(beside && side === 'right' && phoneWidth.yes ? 'bottom' : side);
@@ -77,11 +78,13 @@
 		};
 	});
 
-	/* A press outside, heard on the way down so it is heard before the shield's own handling. */
+	/* A press outside is one on the sheet's own shield: a question or a menu opened from the sheet is
+	 * drawn on the body above it, so "not inside the sheet" would shut the sheet under it. Heard on
+	 * the way down, before the shield's own handling. */
 	$effect(() => {
 		if (!open || beside) return;
 		const press = (event: PointerEvent) => {
-			if (sheet && event.target instanceof Node && !sheet.contains(event.target)) close();
+			if (event.target instanceof Node && shield?.contains(event.target)) close();
 		};
 		const key = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -99,7 +102,7 @@
 </script>
 
 {#if !beside}
-	<PageShield up={open} />
+	<div class="under" bind:this={shield}><PageShield up={open} /></div>
 {/if}
 
 <aside
@@ -128,6 +131,11 @@
 </aside>
 
 <style>
+	/* Only a name for the shield, which places itself. */
+	.under {
+		display: contents;
+	}
+
 	/* Below the top bar, on the menu layer over its shield; beside, on the popover layer. */
 	.drawer {
 		--drawer-top: calc(var(--window-chrome) + var(--topbar-height) + var(--safe-top));

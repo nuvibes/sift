@@ -33,6 +33,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.jobs import (
     JobContext,
+    JobFailedPermanently,
     JobQueue,
 )
 from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY
@@ -1128,11 +1129,12 @@ async def test_a_file_whose_frames_will_not_decode_is_still_probed_and_told_abou
 
     monkeypatch.setattr(fingerprints, "_grey_frames", refuse)
 
-    await probe_and_fingerprint(
-        await context_for("probe", {"asset_id": ingested_video.asset.id}),
-        settings=settings,
-        hardware=hardware,
-    )
+    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+        await probe_and_fingerprint(
+            await context_for("probe", {"asset_id": ingested_video.asset.id}),
+            settings=settings,
+            hardware=hardware,
+        )
 
     asset = await content_store.get(ingested_video.asset.id)
     assert asset is not None
@@ -1161,11 +1163,12 @@ async def test_the_stash_box_grid_refusing_the_bytes_lands_the_same_way(
 
     monkeypatch.setattr(fingerprints, "moments_to_files", refuse)
 
-    await probe_and_fingerprint(
-        await context_for("probe", {"asset_id": ingested_video.asset.id}),
-        settings=settings,
-        hardware=hardware,
-    )
+    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+        await probe_and_fingerprint(
+            await context_for("probe", {"asset_id": ingested_video.asset.id}),
+            settings=settings,
+            hardware=hardware,
+        )
 
     asset = await content_store.get(ingested_video.asset.id)
     assert asset is not None and asset.probed_at is not None
@@ -1225,11 +1228,12 @@ async def test_a_file_that_cannot_be_fingerprinted_is_not_offered_to_the_pass_ag
 
     monkeypatch.setattr(fingerprints, "_grey_frames", refuse)
 
-    await probe_and_fingerprint(
-        await context_for("probe", {"asset_id": ingested_video.asset.id}),
-        settings=settings,
-        hardware=hardware,
-    )
+    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+        await probe_and_fingerprint(
+            await context_for("probe", {"asset_id": ingested_video.asset.id}),
+            settings=settings,
+            hardware=hardware,
+        )
 
     assert ingested_video.asset.id not in await content_store.unfingerprinted(10)
     assert await content_store.unfingerprinted_count() == 0
@@ -1331,9 +1335,10 @@ async def test_a_refused_fingerprint_keeps_the_numbers_the_file_already_had(
         for child in await probing.queue.children(probing.job.id)
         if child.type == jobs.FINGERPRINT_FILE
     ]
-    await jobs.fingerprint_arrival(
-        await context_for(jobs.FINGERPRINT_FILE, handed.payload), settings=settings
-    )
+    with pytest.raises(JobFailedPermanently, match="wouldn't open"):
+        await jobs.fingerprint_arrival(
+            await context_for(jobs.FINGERPRINT_FILE, handed.payload), settings=settings
+        )
 
     asset = await content_store.get(ingested_video.asset.id)
     assert asset is not None
@@ -1467,7 +1472,7 @@ async def test_a_fingerprint_job_for_a_file_that_has_gone_fails_as_missing(
         await jobs.fingerprint_arrival(context, settings=settings)
 
 
-async def test_a_file_out_of_reach_is_left_without_fingerprints_for_the_catch_up_to_find(
+async def test_a_file_that_is_gone_fails_its_own_job_and_is_left_for_the_catch_up_to_find(
     video: Path,
     content_store: ContentStore,
     library_root: LibraryRoot,
@@ -1488,7 +1493,8 @@ async def test_a_file_out_of_reach_is_left_without_fingerprints_for_the_catch_up
 
     context.queue.settle_into = noting  # type: ignore[method-assign]
 
-    await jobs.fingerprint_arrival(context, settings=settings, settles_into=("dedup_scan",))
+    with pytest.raises(jobs.NoReadableCopy):
+        await jobs.fingerprint_arrival(context, settings=settings, settles_into=("dedup_scan",))
 
     assert settled == []
     after = await content_store.get(taken.asset.id)

@@ -62,6 +62,7 @@
 		recallInterfaceState,
 		skipChipRemoveConfirm
 	} from '$lib/shell/interface-state.svelte';
+	import { shortName } from '$lib/entity/short-name';
 	import type { IconName } from '$lib/design/icons';
 
 	interface Props {
@@ -100,9 +101,10 @@
 		removeLabel?: string;
 		/**
 		 * Ask before removing, naming the thing; the sheet draws the chip itself. Absent removes
-		 * now. `also` is a sentence on what else goes.
+		 * now. `what` is said with its kind where the name alone would not tell ("the Collection
+		 * Keepers"), `file` is what the file is called, and `also` a sentence on what else goes.
 		 */
-		confirm?: { what: string; where?: string; also?: string };
+		confirm?: { what: string; file?: string | null; where?: string; also?: string };
 		/** Drawn as the drop target it currently is. Set by whoever owns the drag. */
 		dropping?: boolean;
 		disabled?: boolean;
@@ -257,11 +259,12 @@
 </span>
 
 {#if confirm}
-	<!-- Asked until somebody says stop, in the caller's `removeLabel`. -->
+	<!-- Asked until somebody says stop. -->
 	<ConfirmDialog
 		bind:open={asking}
-		title="Remove {confirm.what} from this file?"
-		consequence="{removeLabel}. Nothing is deleted and the file stays where it is."
+		title="Remove {confirm.what} from {confirm.file ? shortName(confirm.file) : 'this file'}?"
+		consequence="Nothing is deleted and the file stays where it is."
+		consequenceClass={confirm.also || confirm.where ? 'about-it' : undefined}
 		confirmLabel="Remove"
 		onconfirm={confirmed}
 	>
@@ -606,17 +609,24 @@
 		transition: none;
 	}
 
-	/* The thing the question is about, on its own line; this is only the room around it. */
+	/* What follows the consequence sits close under it, and the room is above the buttons. Written
+	   twice to outrank `.sheet .consequence` without naming `.sheet`. */
+	:global(.consequence.about-it.about-it) {
+		margin-block-end: var(--space-3);
+	}
+
 	/* What else goes, under the consequence and in its hand. */
 	.also {
 		margin: 0;
+		margin-block-end: var(--space-3);
 		font: var(--text-body);
 		color: var(--sift-ink-2);
 	}
 
+	/* The thing the question is about, on its own line. */
 	.subject {
 		display: flex;
-		margin-block-start: var(--space-3);
+		margin-block-end: var(--space-5);
 	}
 
 	/* The offer to stop being asked, under the buttons, the delete guard's shape. */

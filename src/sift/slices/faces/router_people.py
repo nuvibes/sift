@@ -19,10 +19,12 @@ from fastapi import (
 from sift.kernel import wiring
 from sift.kernel.access import AssetFilter, Repository, Viewer, Where
 from sift.kernel.access import sentences as say
+from sift.kernel.content.dashboard_names import names_for_assets
+from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.serving import face_version
-from sift.kernel.wire import pieces_of
+from sift.kernel.wire import HistoryLink, pieces_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.faces.jobs import (
     ask_for_rematching,
@@ -37,6 +39,8 @@ from sift.slices.faces.models_http import (
     DisagreeingPersonView,
     DisagreementsWrite,
     FacesDecided,
+    NamingAsk,
+    NamingFaces,
     RecognitionStrength,
     ReferenceStrengths,
     RunScope,
@@ -338,6 +342,27 @@ async def reference_strengths(
         target=found.target,
         floor=found.floor,
         strong=found.strong,
+    )
+
+
+@router.post("/faces/naming", dependencies=[Depends(csrf_protect)])
+async def faces_naming(
+    body: NamingAsk,
+    service: Annotated[FaceService, Depends(_service)],
+    database: Annotated[Database, Depends(wiring.database)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> NamingFaces:
+    """What taking a person off these files would clear, asked before it is done.
+
+    A read, sent as a POST because a selection's ids do not fit an address.
+    """
+    if not await service.may_see_person(viewer, body.person_id):
+        raise _missing()
+    found = await service.naming_in(viewer, body.person_id, body.asset_ids)
+    names = await names_for_assets(database, list(found))
+    return NamingFaces(
+        faces=sum(found.values()),
+        files=[HistoryLink(kind="asset", id=one, name=names.get(one, "")) for one in found],
     )
 
 

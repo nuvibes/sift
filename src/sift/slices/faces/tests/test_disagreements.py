@@ -373,6 +373,10 @@ async def test_the_undo_of_a_yes_names_the_face_as_who_it_was_named_before(
     written = WorkbenchStore(library)
     service._recorder = written
     asset, track = await _filed(library, service, WREN, None)
+    async with library.write() as connection:
+        await connection.execute("UPDATE face_tracks SET attributed_at = 1000")
+    before = (await store.tracks([track]))[track]
+    assert before.attributed_at == 1000
 
     run = await service.answer_disagreements(admin, WREN, yes=True, asset_ids=[asset])
     named = (await store.tracks([track]))[track]
@@ -387,6 +391,7 @@ async def test_the_undo_of_a_yes_names_the_face_as_who_it_was_named_before(
     back = (await store.tracks([track]))[track]
     assert (back.person_id, back.attribution) == (RASHA, Attribution.MATCHED)
     assert back.confidence == 0.8
+    assert back.attributed_at == before.attributed_at
     assert await store.rejections() == {}
 
 

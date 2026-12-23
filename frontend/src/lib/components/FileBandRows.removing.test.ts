@@ -11,6 +11,8 @@ vi.mock('$lib/shell/interface-state.svelte', async (original) => ({
 	recallInterfaceState: async () => undefined
 }));
 
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import chipSource from './common/Chip.svelte?raw';
 import FileBandRows from './FileBandRows.svelte';
 import { FileBand } from './file-band.svelte';
 import { session } from '$lib/shell/session.svelte';
@@ -32,13 +34,13 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function rows(faces: number): { band: FileBand; host: HTMLElement } {
+function rows(faces: number, name?: string): { band: FileBand; host: HTMLElement } {
 	const band = new FileBand(() => 'f1');
 	band.people = [{ id: 'p1', name: WHO, named_faces: faces }];
 	vi.spyOn(band, 'detach').mockResolvedValue();
 	const host = document.createElement('div');
 	document.body.append(host);
-	shown = mount(FileBandRows, { target: host, props: { band, fileId: 'f1' } });
+	shown = mount(FileBandRows, { target: host, props: { band, fileId: 'f1', name } });
 	flushSync();
 	return { band, host };
 }
@@ -64,6 +66,57 @@ it.each([
 	expect(question()).toContain(says);
 	expect(question().includes('clears the name')).toBe(faces > 0);
 	expect(band.detach).not.toHaveBeenCalled();
+});
+
+it('says what each kind of thing is, where its name alone would not', () => {
+	const { band, host } = rows(0, 'pier.mp4');
+	const one = { id: 'x1', name: 'Marram' };
+	band.partOf = (['collection', 'photo_set', 'song'] as const).map((kind) => ({ kind, ...one }));
+	band.tags = [one];
+	band.filings = [
+		{ username_id: 'u1', username: 'ada', site_id: 's1', site: 'Another Studio' } as never
+	];
+	flushSync();
+
+	const asked = [...host.querySelectorAll<HTMLButtonElement>('.remove')].slice(1).map((one) => {
+		one.click();
+		flushSync();
+		const sheets = document.querySelectorAll('[role="alertdialog"] .title');
+		return sheets[sheets.length - 1].textContent;
+	});
+
+	expect(asked).toEqual([
+		'Remove ada on Another Studio from pier.mp4?',
+		'Remove the Collection Marram from pier.mp4?',
+		'Remove the Photo Set Marram from pier.mp4?',
+		'Remove the tag Marram from pier.mp4?',
+		'Remove the song Marram from pier.mp4?'
+	]);
+});
+
+it('keeps what the question is about close under it, and the room above its buttons', () => {
+	cross(rows(3).host);
+	const sheet = document.querySelector('[role="alertdialog"]') as HTMLElement;
+	const subject = sheet.querySelector('.subject') as HTMLElement;
+	applyStyles(chipSource, subject);
+
+	expect(getComputedStyle(subject).marginBlockEnd).toBe('var(--space-5)');
+	for (const above of ['.consequence', '.also']) {
+		const room = getComputedStyle(sheet.querySelector(above) as HTMLElement);
+		expect(room.marginBlockEnd, above).toBe('var(--space-3)');
+	}
+	removeStyles();
+});
+
+it('names the file it comes off, a long name cut in its middle, and says the title once', () => {
+	const long = `harbor-${'b'.repeat(60)}-end.mp4`;
+	const { host } = rows(1, long);
+
+	cross(host);
+
+	const [title] = document.querySelectorAll('[role="alertdialog"] .title');
+	expect(title.textContent).toBe(`Remove ${WHO} from harbor-${'b'.repeat(14)}\u2026bb-end.mp4?`);
+	expect(question().split(`Remove ${WHO}`)).toHaveLength(2);
 });
 
 it.each([

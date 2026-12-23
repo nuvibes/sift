@@ -83,6 +83,7 @@
 	import { showFile } from '$lib/grid/show-file';
 	import type { Choice } from '$lib/components/common';
 	import MoveDialog from '$lib/components/MoveDialog.svelte';
+	import PersonOffFiles from '$lib/components/PersonOffFiles.svelte';
 	import BatchRename from '$lib/organize/BatchRename.svelte';
 	import CompressDialog from '$lib/components/CompressDialog.svelte';
 	import EditDialog from '$lib/components/EditDialog.svelte';
@@ -199,6 +200,8 @@
 	let renaming = $state<string[]>([]);
 	let compressOpen = $state(false);
 	let editOpen = $state(false);
+	/* What a person taken off a selection clears, asked first. */
+	let personOff = $state<PersonOffFiles>();
 	/* Which way the editor opens: Trim or a GIF. */
 	let editMode = $state<'trim' | 'gif'>('trim');
 	/* The file the editor is open on, fetched, since a tile lacks what the editor needs. */
@@ -366,12 +369,14 @@
 		ids: string[],
 		choice: PickChoice,
 		kind: string,
-		write: () => Promise<Done>,
+		write: () => Promise<Done | null>,
 		say: (done: Done) => void = (done) => cameOff(ids, choice, kind, done)
 	): Promise<PickLanded> {
 		if (ids.length === 0) return 'refused';
 		try {
 			const done = await write();
+			// The question before it was answered no, so nothing was tried and nothing is said.
+			if (done === null) return 'refused';
 			say(done);
 			return landedOf(done, ids.length);
 		} catch {
@@ -427,7 +432,10 @@
 						ids,
 						choice,
 						'person',
-						() => peopleStore.assign(ids, [choice.id], false),
+						async () =>
+							(await personOff?.ask(ids, choice, nameOfOne(ids)))
+								? peopleStore.assign(ids, [choice.id], false)
+								: null,
 						(done) => {
 							membershipsMoved();
 							saidOff(choice, done, membershipsMoved);
@@ -811,6 +819,8 @@
 			movable.folders.find((one) => one.id === folderId)?.name
 		)}
 />
+
+<PersonOffFiles bind:this={personOff} />
 
 <BatchRename bind:open={renameOpen} assetIds={renaming} />
 

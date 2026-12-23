@@ -72,6 +72,8 @@ class Run:
     #: Files its jobs brought into the library for the first time (`JobContext.arrived`). Said on
     #: a scan's line in History and not kept on the row: the line is where it is read.
     arrived: int = 0
+    #: Failed jobs whose file is gone, said once on the run's last line (`JobFailedPermanently.expected`).
+    gone: int = 0
     #: Which of them a PRESS asked for: the products of the jobs that carried somebody's press.
     #: What names a run made for several tasks' products after the one that was pressed. Not kept
     #: on the row: it is read once, when the run's line is written. See `Ledger.run_name`.

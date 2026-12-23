@@ -411,6 +411,39 @@ describe('a column that admits it is hiding values', () => {
 	});
 });
 
+describe('how many values a column says it has', () => {
+	async function count(values: number, extra: Record<string, unknown> = {}): Promise<string> {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path, options) => ({
+				facet: String(options?.query?.facet ?? ''),
+				values: Array.from({ length: values }, (_, at) => ({
+					value: `v${at}`,
+					count: 900 - at
+				}))
+			})) as never
+		);
+		draw(extra);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host?.querySelector('.show-more .count')).not.toBeNull();
+		});
+		return host?.querySelector('.show-more .count')?.textContent?.trim() ?? '';
+	}
+
+	it('is the count, where the server sent every one', async () => {
+		expect(await count(199)).toBe('5 of 199');
+	});
+
+	it('says which 200 it holds, where the server stopped there', async () => {
+		expect(await count(200)).toBe('5 of 200 with the most files');
+		if (drawn) unmount(drawn);
+		drawn = undefined;
+		host?.remove();
+		expect(await count(200, { subject: 'person' })).toBe('5 of 200 with the most people');
+	});
+});
+
 describe('the Folder column box, which asks the server', () => {
 	/* The list holds the folders with files of their own; a folder holding only folders is in no
 	   list the browser has, so typing must ask the server over every folder. */

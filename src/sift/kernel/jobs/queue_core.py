@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from contextlib import AbstractAsyncContextManager
@@ -15,7 +16,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database
 from sift.kernel.jobs.queue_rows import WorkSummary
-from sift.kernel.jobs.quiet_hours import AT_QUIET
+from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.kernel.jobs.switchboard import QuietHold, Switchboard
 from sift.kernel.log import get_logger
 
@@ -45,6 +46,19 @@ class Arrival(NamedTuple):
     family: str
     timing: str | None
     run_after: int | None
+    #: A walk the claim may run beside one at its type's cap: some named files, one folder, or a
+    #: whole root a person pressed.
+    beside_the_cap: bool = False
+
+
+def arrival_of(
+    job_type: str, family: str, timing: str | None, run_after: int | None, payload: str
+) -> Arrival:
+    """The row just queued, `payload` as it was written."""
+    named = json.loads(payload)
+    walk = "root_id" in named and "asset_id" not in named
+    beside = walk and (timing == AT_NOW or "paths" in named or "folder_id" in named)
+    return Arrival(job_type, family, timing, run_after, beside)
 
 
 @dataclass(slots=True)
@@ -103,6 +117,9 @@ class QueueCore:
         self._settled_listeners: dict[str, list[Callable[[str], Awaitable[None]]]] = {}
         #: Finished jobs whose settle waits on a busy database: never reclaimed meanwhile.
         self.settling: set[str] = set()
+        #: The jobs held by a worker of this process, each with its worker, and when the last
+        #: heartbeat of each landed.
+        self.in_hand: dict[tuple[str, str], int] = {}
 
     def _now(self) -> int:
         return int(self._clock())
@@ -152,6 +169,7 @@ class QueueCore:
                 return False
         if (
             self._full is not None
+            and not arrival.beside_the_cap
             and self._now() - self._full[0] < FULL_FRESH_FOR_SECONDS
             and arrival.job_type in self._full[1]
         ):

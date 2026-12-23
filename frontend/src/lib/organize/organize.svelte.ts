@@ -3,6 +3,7 @@
 import { api } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { type ToastWords } from '$lib/components/common/toast-pieces';
+import { counted } from '$lib/entity/entity-counts';
 import { recorded } from '$lib/library/changes.svelte';
 import type { components } from '$lib/api/schema';
 import { bandsOf, unsettledOf } from '$lib/organize/bands';
@@ -131,8 +132,9 @@ class Answered {
 
 export const answered = new Answered();
 
-/** Take back one press's decisions, the newest first. Every one is tried; one refused fails all. */
-async function undoAll(ids: readonly string[]): Promise<Undone> {
+/** Take back one press's decisions, the newest first. Every one is tried; one refused fails all.
+ * `back` is how many went back. */
+async function undoAll(ids: readonly string[]): Promise<{ answer: Undone; back: number }> {
 	const each: Undone[] = [];
 	const refused: unknown[] = [];
 	for (const id of [...ids].reverse()) {
@@ -142,14 +144,16 @@ async function undoAll(ids: readonly string[]): Promise<Undone> {
 		);
 	}
 	if (refused.length > 0) throw refused[0];
-	return each.find((one) => one.undone) ?? each[0];
+	const back = each.filter((one) => one.undone);
+	return { answer: back[0] ?? each[0], back: back.length };
 }
 
 /** Say what a decision did, and offer to take it back: one, or every one a press wrote. */
 export function decided(
 	message: ToastWords,
 	decision: string | readonly string[] | null,
-	options: { after?: () => void | Promise<void> } = {}
+	/* `back` words how many decisions the Undo took back; without it several are counted. */
+	options: { after?: () => void | Promise<void>; back?: (count: number) => ToastWords } = {}
 ): void {
 	const ids = (typeof decision === 'string' ? [decision] : (decision ?? [])).filter(Boolean);
 	answered.changed();
@@ -161,9 +165,17 @@ export function decided(
 					run: () => {
 						void (async () => {
 							try {
-								const put = await undoAll(ids);
+								const { answer, back } = await undoAll(ids);
 								toasts.show(
-									undoneLine(put, 'That decision is undone', 'There was nothing left to undo')
+									back > 0 && options.back
+										? options.back(back)
+										: back > 0 && ids.length > 1
+											? `${counted(back)} ${back === 1 ? 'decision is' : 'decisions are'} undone`
+											: undoneLine(
+													answer,
+													'That decision is undone',
+													'There was nothing left to undo'
+												)
 								);
 								answered.changed();
 								await options.after?.();

@@ -16,6 +16,7 @@ import {
 	stepForward
 } from './asset-view';
 import { heldOf, mini } from './mini.svelte';
+import { passBy } from './not-given';
 
 const POPOUT_CHANNEL = 'sift.popout-window';
 
@@ -42,7 +43,7 @@ type Asked = 'forward' | 'back' | 'on' | 'around';
 type Message =
 	| { kind: 'where'; asset: string }
 	| { kind: 'back'; asset: string; at: number; paused: boolean }
-	| { kind: 'ask'; ask: number; what: Asked; from: string; rule: EndRule }
+	| { kind: 'ask'; ask: number; what: Asked; from: string; rule: EndRule; gone?: string }
 	| { kind: 'answer'; ask: number; to: string | null; around: Around };
 
 const ASKS: readonly string[] = ['forward', 'back', 'on', 'around'];
@@ -61,7 +62,8 @@ function isMessage(data: unknown): data is Message {
 			ASKS.includes(m.what) &&
 			typeof m.from === 'string' &&
 			typeof m.rule === 'object' &&
-			m.rule !== null
+			m.rule !== null &&
+			(m.gone === undefined || typeof m.gone === 'string')
 		);
 	if (m.kind === 'answer') return typeof m.ask === 'number' && typeof m.around === 'object';
 	return false;
@@ -128,7 +130,8 @@ async function takeBack(asset: string, at: number, paused: boolean): Promise<voi
 }
 
 async function answer(asked: Extract<Message, { kind: 'ask' }>): Promise<Message> {
-	const { what, from, rule } = asked;
+	const { what, from, rule, gone } = asked;
+	if (gone !== undefined) passBy(gone);
 	let to: string | null = from;
 	if (what === 'forward') to = await stepForward(from);
 	else if (what === 'back') to = stepBack(from);
@@ -187,11 +190,13 @@ export class PageLink {
 		this.#line.postMessage({ kind: 'back', asset, at, paused } satisfies Message);
 	}
 
-	/** The page's answer, or null when no page answers in time. */
+	/** The page's answer, or null when no page answers in time. `gone` is a file the server would
+	 * not give, which the page takes out of the run first. */
 	ask(
 		what: Asked,
 		from: string,
-		rule: EndRule
+		rule: EndRule,
+		gone?: string
 	): Promise<{ to: string | null; around: Around } | null> {
 		const ask = (this.#next += 1);
 		return new Promise((settle) => {
@@ -203,7 +208,7 @@ export class PageLink {
 				clearTimeout(timer);
 				settle(answer);
 			});
-			this.#line.postMessage({ kind: 'ask', ask, what, from, rule } satisfies Message);
+			this.#line.postMessage({ kind: 'ask', ask, what, from, rule, gone } satisfies Message);
 		});
 	}
 

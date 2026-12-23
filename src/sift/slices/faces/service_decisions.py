@@ -59,13 +59,17 @@ class RunAnswered:
 class Taught:
     """What one press taught Sift, gathered while `confirm` runs, so its Undo need not guess.
 
-    `references` the rows the press created, `starters` those in use when it began, and
-    `named_before` who each face was named as before.
+    `references` the rows the press created, `starters` those in use when it began,
+    `named_before` who each face was named as before and when, and `named_at` when a face that
+    keeps its name was given it.
     """
 
     references: dict[str, list[str]] = field(default_factory=dict)
     starters: dict[str, list[str]] = field(default_factory=dict)
-    named_before: dict[str, tuple[str, str | None, float | None]] = field(default_factory=dict)
+    named_before: dict[str, tuple[str, str | None, float | None, int | None]] = field(
+        default_factory=dict
+    )
+    named_at: dict[str, int | None] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -101,6 +105,9 @@ class DecisionsMixin(PicturesMixin):
         }
         if named:
             out["named_before"] = named
+        when = {one: at for one, at in taught.named_at.items() if one in track_ids}
+        if when:
+            out["named_at"] = when
         return {**out, **await self._starters_payload(person_id, taught.starters.get(person_id))}
 
     async def _starters_payload(
@@ -231,6 +238,8 @@ class DecisionsMixin(PicturesMixin):
         gathered = taught if taught is not None else (Taught() if viewer is not None else None)
         if gathered is not None and person_id not in gathered.starters:
             gathered.starters[person_id] = await self._store.starters_in_use(person_id)
+        if gathered is not None and was.person_id == person_id:
+            gathered.named_at[track_id] = was.attributed_at
         # Remembered against the face's description, so a rescan puts the decision back.
         await self._store.remember_confirmation(track_id, person_id)
         await self._file_confirmed(track_id, person_id, track, scan, gathered)
@@ -497,6 +506,8 @@ class DecisionsMixin(PicturesMixin):
             and track.person_id is not None
             and track.attribution is not Attribution.CONFIRMED
         ]
+        if taught is not None:
+            taught.named_at.update({track.id: track.attributed_at for track in agreeing})
         landed = 0
         # A turn at the writer per batch, never per face, its files settled before the next.
         pacer = PagePacer(PRESS_FIRST_PAGE, most=_AGREED_PER_WRITE, target_ms=PRESS_HOLD_TARGET_MS)

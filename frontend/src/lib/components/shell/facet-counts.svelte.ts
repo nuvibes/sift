@@ -41,6 +41,9 @@ export interface FacetQuestion {
 /** Five columns at a time; five, not six, so a name still fits a column on a 1280 screen. */
 export const COLUMNS = 5;
 
+/** The most values a column holds, the server's cap: at this many there may be more. */
+export const MOST_VALUES = 200;
+
 /** Where the columns each noun shows are remembered between visits. */
 const COLUMNS_KEY = 'sift.filters.columns';
 
@@ -148,7 +151,7 @@ async function counted(
 	signal: AbortSignal
 ): Promise<(readonly [string, FacetValue[]])[]> {
 	try {
-		const query = { ...columnQuery(question, facets[0]), limit: 200 };
+		const query = { ...columnQuery(question, facets[0]), limit: MOST_VALUES };
 		const columns =
 			question.noun === 'asset'
 				? (
@@ -232,7 +235,7 @@ export async function matching(
 	const codes = coded?.(text) ?? [];
 	if (coded && codes.length === 0) return [];
 	const searched = coded ? { among: codes } : { match: text };
-	const query = { ...columnQuery(question, facet), limit: 200, facet, ...searched };
+	const query = { ...columnQuery(question, facet), limit: MOST_VALUES, facet, ...searched };
 	const { values } = await api.get<Counted>(facetRoute(question.noun), { query, signal });
 	rememberFacetNames(facet, values);
 	return values;

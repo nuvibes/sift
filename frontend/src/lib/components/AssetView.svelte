@@ -773,7 +773,11 @@
 						<!-- These follow the picture (`band.settled`). Faces FIRST, the one time-linked row
 						     (`AssetView.under.test.ts`); what looks like it SECOND; the same song THIRD. -->
 						{#if band.settled}
-							<FileBandRows {band} fileId={band.settled} />
+							<FileBandRows
+								{band}
+								fileId={band.settled}
+								name={band.settled === id ? label : null}
+							/>
 							<FacesInThis
 								id={band.settled}
 								seekable={file.media_type === 'video'}

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from sift.kernel.db_hooks import in_clause
@@ -426,7 +426,7 @@ class Settling(HandOffs):
         Attempts left: back to `queued`, not claimed for `retry_in` seconds where given; none, or
         `permanent`: `failed`; asked to pause: `paused`, its attempt handed back (`_FAIL` decides
         all three). The message is scrubbed on its way in (`_for_the_record`). An `expected` end
-        is said at info: the minute's line counts it with the rest.
+        is said at debug: its run's last line counts them (`gone`).
         """
         message = _for_the_record(error)
         now = self._now()
@@ -455,7 +455,7 @@ class Settling(HandOffs):
             log.info("job.paused", job_id=job_id, worker_id=worker_id)
             return state
 
-        said = log.info if expected else log.warning
+        said = log.debug if expected else log.warning
         said(
             "job.failed" if state is JobState.FAILED else "job.retrying",
             job_id=job_id,
@@ -623,6 +623,8 @@ class Settling(HandOffs):
             rows = await _fetch(connection, _HEARTBEAT, (now, now, job_id, worker_id))
         if not rows:
             return None
+        if (job_id, worker_id) in self.in_hand:
+            self.in_hand[job_id, worker_id] = now
         stop = rows[0]["stop_wanted"]
         # A withdrawn pause is not a request; the handler that never noticed it simply carries on.
         if stop is None or stop == PAUSE_WITHDRAWN:
@@ -722,25 +724,33 @@ class Settling(HandOffs):
             log.info("jobs.released", job_count=len(ids))
         return ids
 
-    async def reclaim(self, *, stale_after: int | None, error: str) -> tuple[list[str], list[str]]:
+    def quiet_in_hand(self, stale_after: int) -> frozenset[str]:
+        """The jobs a worker of this process holds whose heartbeat has been quiet that long."""
+        quiet_before = self._now() - stale_after
+        return frozenset(held[0] for held, at in self.in_hand.items() if at < quiet_before)
+
+    async def reclaim(
+        self, *, stale_after: int | None, error: str, spare: Collection[str] = ()
+    ) -> tuple[list[str], list[str]]:
         """Take running jobs back from workers that are not coming back.
 
         `stale_after` of None takes every running job (boot, where nothing can be running); a number
         takes those whose heartbeat has been quiet that long (the watchdog). Returns (requeued,
         failed): a job out of attempts is failed, since one that hangs its worker hangs the next.
+        The jobs in `spare` are left.
         """
         now = self._now()
         stale_before = None if stale_after is None else now - stale_after
-        settling = json.dumps(sorted(self.settling))
+        left = json.dumps(sorted(self.settling.union(spare)))
 
         async with self._writing() as connection:
             exhausted = await _fetch(
                 connection,
                 _RECLAIM_EXHAUSTED,
-                (_for_the_record(error), now, stale_before, stale_before, settling),
+                (_for_the_record(error), now, stale_before, stale_before, left),
             )
             requeued = await _fetch(
-                connection, _RECLAIM_REQUEUE, (now, stale_before, stale_before, settling)
+                connection, _RECLAIM_REQUEUE, (now, stale_before, stale_before, left)
             )
         if requeued:
             self._work_arrived_unknown()

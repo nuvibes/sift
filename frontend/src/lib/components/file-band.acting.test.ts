@@ -225,6 +225,11 @@ describe('taking a person off the file', () => {
 		);
 	});
 
+	it('cuts a long file name in its middle', async () => {
+		await pressed({ only: { id: 'f1', name: `harbor-${'b'.repeat(60)}-end.mp4` } });
+		expect(words()).toBe(`harbor-${'b'.repeat(14)}\u2026bb-end.mp4 was removed from Ada Byron`);
+	});
+
 	it('puts the chip back and offers no Undo when the server refuses', async () => {
 		const band = await pressed({ changed: 0, skipped: 1, reason: 'No.', only: null });
 		expect(ids(band.people)).toEqual(['p0', 'p1', 'p2']);

@@ -56,11 +56,11 @@ async def _failed_with(job_queue: JobQueue, error: Exception) -> list[MutableMap
         MissingAsset("asset 01 no longer exists"),
     ],
 )
-async def test_a_job_whose_file_is_gone_is_said_at_info(
+async def test_a_job_whose_file_is_gone_is_said_at_debug(
     job_queue: JobQueue, error: Exception
 ) -> None:
     (line,) = await _failed_with(job_queue, error)
-    assert line["log_level"] == "info"
+    assert line["log_level"] == "debug", "its run's last line counts them"
     assert line["error"] == str(error)
 
 

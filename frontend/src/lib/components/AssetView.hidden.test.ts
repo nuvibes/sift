@@ -164,7 +164,7 @@ describe('a hidden file reached by stepping', () => {
 		// The frame is still there, which is what keeps the dialog the size it was, and is also the
 		// element a browser holds fullscreen, so it must survive a step onto one of these.
 		expect(host.querySelector('.stage')).not.toBeNull();
-		expect(host.textContent).toContain('Unlock the vault with your PIN to see it');
+		expect(host.textContent).toContain('Unlock Hidden with your PIN to see the file');
 	});
 
 	it('keeps Previous and Next, so stepping past it works', async () => {

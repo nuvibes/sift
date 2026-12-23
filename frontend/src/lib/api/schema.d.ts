@@ -3900,6 +3900,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/faces/naming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Faces Naming
+         * @description What taking a person off these files would clear, asked before it is done.
+         *
+         *     A read, sent as a POST because a selection's ids do not fit an address.
+         */
+        post: operations["faces_naming_api_faces_naming_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/faces/packs": {
         parameters: {
             query?: never;
@@ -20234,6 +20256,26 @@ export interface components {
             name: string;
         };
         /**
+         * NamingAsk
+         * @description Whose name to look for on the faces of some files.
+         */
+        NamingAsk: {
+            /** Asset Ids */
+            asset_ids: string[];
+            /** Person Id */
+            person_id: string;
+        };
+        /**
+         * NamingFaces
+         * @description The faces naming one person in the files asked about, and the files they are in.
+         */
+        NamingFaces: {
+            /** Faces */
+            faces: number;
+            /** Files */
+            files: components["schemas"]["HistoryLink"][];
+        };
+        /**
          * NarrowedToUsername
          * @description The username a page was narrowed to, in the words its filter chip draws.
          */
@@ -33916,6 +33958,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacesDecided"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    faces_naming_api_faces_naming_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamingAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingFaces"];
                 };
             };
             /** @description Validation Error */

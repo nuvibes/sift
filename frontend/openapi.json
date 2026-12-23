@@ -18533,6 +18533,52 @@
         "title": "Namesake",
         "type": "object"
       },
+      "NamingAsk": {
+        "description": "Whose name to look for on the faces of some files.",
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "person_id": {
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "asset_ids"
+        ],
+        "title": "NamingAsk",
+        "type": "object"
+      },
+      "NamingFaces": {
+        "description": "The faces naming one person in the files asked about, and the files they are in.",
+        "properties": {
+          "faces": {
+            "title": "Faces",
+            "type": "integer"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryLink"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "faces",
+          "files"
+        ],
+        "title": "NamingFaces",
+        "type": "object"
+      },
       "NarrowedToUsername": {
         "description": "The username a page was narrowed to, in the words its filter chip draws.",
         "properties": {
@@ -46389,6 +46435,48 @@
           }
         },
         "summary": "Name Faces",
+        "tags": [
+          "faces"
+        ]
+      }
+    },
+    "/api/faces/naming": {
+      "post": {
+        "description": "What taking a person off these files would clear, asked before it is done.\n\nA read, sent as a POST because a selection's ids do not fit an address.",
+        "operationId": "faces_naming_api_faces_naming_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamingAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamingFaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Faces Naming",
         "tags": [
           "faces"
         ]

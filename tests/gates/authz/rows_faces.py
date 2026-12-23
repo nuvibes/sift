@@ -76,6 +76,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/faces/look-alikes/{person_id}/reject"): Case(
         Policy.ADMIN, params={"person_id": A_PERSON}
     ),
+    ("POST", "/api/faces/naming"): Case(
+        Policy.ADMIN, body={"person_id": A_PERSON, "asset_ids": ["no-such-file"]}
+    ),
     ("POST", "/api/faces/may-be/{person_id}/confirm"): Case(
         Policy.ADMIN,
         params={"person_id": A_PERSON},

@@ -4,6 +4,8 @@ it stood and every picture that went with it."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -67,6 +69,19 @@ async def _rows(temp_db: Database, person: str) -> list[dict[str, object]]:
         "SELECT * FROM face_references WHERE person_id = ? ORDER BY id", (person,)
     )
     return [dict(row) for row in found]
+
+
+async def _named_long_ago(temp_db: Database, *faces: str, at: int | None = 1_000) -> None:
+    async with temp_db.write() as connection:
+        for face in faces:
+            await connection.execute(
+                "UPDATE face_tracks SET attributed_at = ? WHERE id = ?", (at, face)
+            )
+
+
+async def _named_when(store: Store, *faces: str) -> list[int | None]:
+    held = await store.tracks(list(faces))
+    return [held[face].attributed_at for face in faces]
 
 
 async def _undo(
@@ -196,6 +211,85 @@ async def test_undo_makes_a_confirmed_face_confirmed_again(
     assert await _rows(temp_db, person) == before
     # The memory a rescan reads her name back from.
     assert [who for who, _vector in await store.confirmations_for(clip.asset.id)] == [person]
+
+
+@pytest.mark.parametrize("at", [1_000, None])
+async def test_undo_puts_back_when_the_face_was_named(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+    ledger: WorkbenchStore,
+    at: int | None,
+) -> None:
+    """Her wall is in the order the names were given, so a face put back keeps its place."""
+    person = await make_person(temp_db, SOMEBODY)
+    _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
+    await service.confirm(faces[0], person)
+    await _named_long_ago(temp_db, faces[0], at=at)
+
+    done = await service.refuse_face(admin, faces[0], person)
+    assert await _undo(service, ledger, admin, done.decision_id) is True
+
+    assert await _named_when(store, faces[0]) == [at]
+
+
+async def test_undo_of_a_run_or_an_agreement_puts_back_when_each_face_was_named(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+    ledger: WorkbenchStore,
+) -> None:
+    person = await make_person(temp_db, SOMEBODY)
+    _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
+    for face in faces:
+        await store.attribute(face, person, confidence=0.7, attribution=Attribution.MATCHED)
+    await _named_long_ago(temp_db, *faces)
+
+    refused = await service.reject_matches(admin, person)
+    assert await _undo(service, ledger, admin, refused.decision_id) is True
+    assert await _named_when(store, *faces) == [1_000, 1_000]
+
+    _agreed, _pictures, receipt = await service.confirm_matches(admin, person)
+    assert await _named_when(store, *faces) != [1_000, 1_000]
+    assert await _undo(service, ledger, admin, receipt) is True
+    assert await _named_when(store, *faces) == [1_000, 1_000]
+
+    # One face at a time gathers its own time.
+    await service.confirm(faces[0], person, viewer=admin)
+    [line], _total = await ledger.recent(limit=1, offset=0)
+    assert await _undo(service, ledger, admin, line.id) is True
+    assert await _named_when(store, *faces) == [1_000, 1_000]
+
+
+async def test_undo_of_a_receipt_without_the_time_names_the_face_now(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+    ledger: WorkbenchStore,
+) -> None:
+    """A receipt written before the time was kept still puts the name back."""
+    person = await make_person(temp_db, SOMEBODY)
+    _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
+    await service.confirm(faces[0], person)
+    await _named_long_ago(temp_db, faces[0])
+    done = await service.refuse_face(admin, faces[0], person)
+    receipt = await ledger.decision(done.decision_id)
+    assert receipt is not None
+    older = {key: value for key, value in json.loads(receipt.payload).items() if key != "named_at"}
+
+    assert await IdentifiedRecords(service).reverse(admin, receipt.id, json.dumps(older))
+
+    [when] = await _named_when(store, faces[0])
+    assert when is not None and when > 1_000
 
 
 async def test_undo_after_a_rescan_gives_the_picture_to_the_face_found_again(

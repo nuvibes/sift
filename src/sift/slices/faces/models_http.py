@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.reach import BulkWriteDone
-from sift.kernel.wire import HistoryPiece, Wire
+from sift.kernel.wire import HistoryLink, HistoryPiece, Wire
 from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind
 
 MAX_PILE_FACES = 12
@@ -168,6 +168,20 @@ class FacesWrite(Wire):
     """Some faces, named by their appearances, that one decision is about."""
 
     track_ids: list[str] = Field(default_factory=list, max_length=MAX_FACES_PER_DECISION)
+
+
+class NamingAsk(Wire):
+    """Whose name to look for on the faces of some files."""
+
+    person_id: str
+    asset_ids: list[str] = Field(min_length=1, max_length=MAX_FACES_PER_DECISION)
+
+
+class NamingFaces(Wire):
+    """The faces naming one person in the files asked about, and the files they are in."""
+
+    faces: int
+    files: list[HistoryLink]
 
 
 class RunScope(StrEnum):

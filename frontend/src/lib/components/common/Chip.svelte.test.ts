@@ -166,19 +166,19 @@ describe('a cross that asks first', () => {
 		expect(document.body.textContent).toContain(`Remove ${WHO} from this file?`);
 	});
 
-	it('says what the cross itself promises, rather than a second sentence written here', () => {
-		/* Two sentences for one act is two things free to disagree, and the one on the button is the
-		   one a screen reader already reads out. */
+	it('names the thing and the file once, in the title', () => {
 		remembered.skipped = false;
 		const chip = render({
 			onremove: () => {},
 			removeLabel: 'Remove from the Collection Keepers',
-			confirm: { what: 'Keepers' }
+			confirm: { what: 'the Collection Keepers', file: 'pier.mp4' }
 		});
 
 		press(cross(chip));
 
-		expect(document.body.textContent).toContain('Remove from the Collection Keepers');
+		const said = document.querySelector('[role="alertdialog"]')?.textContent ?? '';
+		expect(said).toContain('Remove the Collection Keepers from pier.mp4?');
+		expect(said.split('Keepers')).toHaveLength(2);
 	});
 
 	it('says what else goes, under its own sentence', () => {

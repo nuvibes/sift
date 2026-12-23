@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
+from enum import Enum
 from typing import Protocol
 
 from sift.kernel.db import Row
@@ -54,6 +55,12 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
+class Stamp(Enum):
+    """`NOW`, apart from None: a name given before times were kept has none to put back."""
+
+    NOW = "now"
+
+
 @dataclass(frozen=True, slots=True)
 class StoredTrack:
     """One appearance as it comes back out of the database."""
@@ -68,6 +75,8 @@ class StoredTrack:
     confidence: float | None
     attribution: Attribution | None
     pile_id: str | None
+    #: When the name was put on, which orders the person's faces.
+    attributed_at: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -388,6 +397,7 @@ def _track(row: Row) -> StoredTrack:
         confidence=float(row["confidence"]) if row["confidence"] is not None else None,
         attribution=Attribution(str(attribution)) if attribution else None,
         pile_id=str(row["pile_id"]) if row["pile_id"] else None,
+        attributed_at=_count(row["attributed_at"]),
     )
 
 

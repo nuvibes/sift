@@ -29,10 +29,12 @@ from sift.slices.faces.store_pictures import (
     PicturesStore,
 )
 from sift.slices.faces.store_records import (
+    _NAMES_THE_FILE,
     _PILES_PER_READ,
     SOURCE_STASH_BOX,
     Asked,
     Ruling,
+    Stamp,
     Standing,
     StoredFace,
     StoredTrack,
@@ -42,6 +44,14 @@ from sift.slices.faces.store_records import (
     _track,
     clearest,
     now_ms,
+)
+
+#: The faces a removal from files would un-name, counted by file; `+person_id` as in
+#: `names_on_files._FORGET_CONFIRMED`.
+_FACES_NAMING = (
+    "SELECT asset_id, COUNT(*) AS faces FROM face_tracks"
+    " WHERE asset_id IN (SELECT value FROM json_each(?)) AND +person_id = ?"
+    " AND attribution IN (?, ?) GROUP BY asset_id"
 )
 
 
@@ -238,6 +248,13 @@ class TracksStore(PicturesStore):
                 found[str(row["id"])] = _track(row)
         return found
 
+    async def faces_naming(self, person_id: str, asset_ids: Sequence[str]) -> dict[str, int]:
+        """How many faces in each of these files name one person; a file with none is absent."""
+        rows = await self._db.fetch_all(
+            _FACES_NAMING, (json.dumps(list(asset_ids)), person_id, *_NAMES_THE_FILE)
+        )
+        return {str(row["asset_id"]): int(row["faces"]) for row in rows}
+
     async def crop_of(self, track_id: str) -> tuple[str, str | None] | None:
         """An appearance's file and its clearest face's stored picture, or None for no such row.
 
@@ -401,13 +418,16 @@ class TracksStore(PicturesStore):
         confidence: float | None,
         attribution: Attribution | None,
         asked_by: AskedBy | None = None,
+        named_at: int | Stamp | None = Stamp.NOW,
     ) -> None:
         """Attach a person to an appearance, or take one off, which clears the confidence too.
 
         `asked_by` is who asks: `MATCH` for the arithmetic, `GROUP` for a group being named. A
         writer that PUTS a question back (an Undo) passes nothing and the face keeps its word,
-        which taking the person off does not clear (`schema._ADD_ASKED_BY`).
+        which taking the person off does not clear (`schema._ADD_ASKED_BY`). `named_at` is an
+        Undo's too: when the name it puts back was given.
         """
+        when = now_ms() if named_at is Stamp.NOW else named_at
         await self._db.execute(
             "UPDATE face_tracks SET person_id = ?, confidence = ?, attribution = ?, "
             "asked_by = COALESCE(?, asked_by), attributed_at = ? WHERE id = ?",
@@ -418,7 +438,7 @@ class TracksStore(PicturesStore):
                 _asker(asked_by, person_id, attribution),
                 # Cleared with the rest when the person comes off, so "recognized lately" cannot
                 # list an appearance nobody is attached to any more.
-                now_ms() if person_id else None,
+                when if person_id else None,
                 track_id,
             ),
         )

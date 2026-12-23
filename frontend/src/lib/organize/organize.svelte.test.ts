@@ -303,12 +303,24 @@ describe('Undo on a press that wrote several decisions', () => {
 		expect(show.mock.calls[0][1]?.action).toBeUndefined();
 	});
 
-	it('says it is put back when any of them went back', async () => {
+	it('counts the one that went back of several', async () => {
 		mocked.post
 			.mockResolvedValueOnce({ undone: false, put_back: 0, of: 1 })
 			.mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
 		decided('2 names cleared', ['a', 'b']);
-		expect(await press()).toBe('That decision is undone');
+		expect(await press()).toBe('1 decision is undone');
+	});
+
+	it.each([
+		[undefined, '2 decisions are undone'],
+		[(count: number) => `${count} names are back on Ada`, '2 names are back on Ada']
+	])('says how many went back, never "that decision"', async (back, says) => {
+		mocked.post
+			.mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 })
+			.mockResolvedValueOnce({ undone: false, put_back: 0, of: 1 })
+			.mockResolvedValueOnce({ undone: true, put_back: 1, of: 1 });
+		decided('3 names cleared', ['a', 'b', 'c'], { back });
+		expect(await press()).toBe(says);
 	});
 
 	it('tries every one, and says so when one was refused', async () => {

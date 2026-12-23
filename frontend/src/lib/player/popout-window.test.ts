@@ -21,13 +21,14 @@ vi.mock('./asset-view', () => ({
 	canStepForward: vi.fn(() => false),
 	runGoesOn: vi.fn(() => true),
 	playOn: vi.fn(async () => 'C'),
+	forgetAsset: vi.fn(),
 	stepBack: vi.fn(() => 'A'),
 	stepForward: vi.fn(async () => 'B')
 }));
 
 import { api } from '$lib/api/client';
 import { bridge } from '$lib/bridge';
-import { stepForward } from './asset-view';
+import { forgetAsset, stepForward } from './asset-view';
 import { mini } from './mini.svelte';
 import {
 	answerTheWindow,
@@ -127,6 +128,15 @@ describe('the run', () => {
 		const answer = await link.ask('forward', 'A', { pictures: false, wraps: true });
 		expect(stepForward).toHaveBeenCalledWith('A');
 		expect(answer).toEqual({ to: 'B', around: { back: true, forward: false, goesOn: true } });
+	});
+
+	it('takes a file the window was refused out of the run before it answers', async () => {
+		vi.mocked(stepForward).mockImplementationOnce(async () => {
+			expect(forgetAsset).toHaveBeenCalledWith('B');
+			return 'C';
+		});
+		const answer = await link.ask('forward', 'A', { pictures: false, wraps: true }, 'B');
+		expect(answer?.to).toBe('C');
 	});
 
 	it('answers nothing when no page is there, after a bounded wait', async () => {

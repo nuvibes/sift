@@ -148,6 +148,16 @@ class VisibilityMixin(FaceServiceBase):
             allowed=tuple(allowed), concealed=tuple(concealed), refused=tuple(refused)
         )
 
+    async def naming_in(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> dict[str, int]:
+        """How many faces name this person in each of these files the viewer may act on.
+
+        Asked with recognition switched off too: the names it gave still stand.
+        """
+        actionable = await self._repository.actionable_of(viewer, asset_ids)
+        return await self._store.faces_naming(person_id, actionable.allowed)
+
     async def _shown_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> dict[str, bool]:
         """Which of these files this viewer may be shown something about, and whether it is a
         locked placeholder (True: draw the lock, ask for no crop).

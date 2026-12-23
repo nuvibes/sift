@@ -82,7 +82,14 @@ from sift.kernel.jobs.registry import (
     unlisted_job_types,
     watched_job_types,
 )
-from sift.kernel.jobs.retrying import backoff, cannot_change, through_a_busy_database
+from sift.kernel.jobs.retrying import (
+    FIRST_WAIT,
+    backoff,
+    cannot_change,
+    is_database_busy,
+    is_disk_full,
+    through_a_busy_database,
+)
 from sift.kernel.jobs.rollup import FAILED, NOTHING, PAUSED, Minute
 from sift.kernel.jobs.rollup import Pace as _Pace
 from sift.kernel.jobs.rollup import settled_as as _settled_as
@@ -346,10 +353,8 @@ class WorkerPool:
             context.told_to_stop(STOP_TO_HAND_BACK)
         # A pause pressed a moment before the stop is kept for the next start.
         await self.holding.kept()
-        # Before the wait: a stop cut short by its grace or a watchdog still charges nothing. A
-        # damaged library takes no writes, and the workers are still stopped.
-        with contextlib.suppress(LibraryDamaged):
-            await self._queue.mark_stopping()
+        # Before the wait: a stop cut short by its grace or a watchdog still charges nothing.
+        await _unless_refused(self._queue.mark_stopping)
         tasks = [worker.task for worker in (*self._workers, *self._retiring)]
         if self._watching is not None:
             tasks.append(self._watching.task)
@@ -372,8 +377,7 @@ class WorkerPool:
         await asyncio.gather(*tasks, return_exceptions=True)
         self._stop_listening()
         # After the gather, so only what the shutdown interrupted is still running.
-        with contextlib.suppress(LibraryDamaged):
-            await self._queue.release_running()
+        await _unless_refused(self._queue.release_running)
         await self.minute.say(self._concurrency, self._queue)
         log.info("jobs.pool.stop")
 
@@ -501,7 +505,11 @@ class WorkerPool:
                     self._found_nothing_at = time.monotonic()
                     await self._idle(own_stop, PAUSED if paused else NOTHING)
                     continue
-                await self._run(job, worker_id)
+                self._queue.in_hand[job.id, worker_id] = self._queue.now()
+                try:
+                    await self._run(job, worker_id)
+                finally:
+                    del self._queue.in_hand[job.id, worker_id]
             except Exception:
                 log.exception("jobs.worker_failed", worker_id=worker_id)
                 await self._idle(own_stop, FAILED)
@@ -525,7 +533,14 @@ class WorkerPool:
         # What the claim was handed, for the job's record: the logged caps are only the start's.
         pace = _Pace(workers=self._concurrency, cap=self.holding.caps(self._limits).get(job.type))
         # Asked again: a switch turned off must stop rows already queued. Cancelled, not failed.
-        refused = await self._queue.switchboard.refusal(job.type, pressed=job.timing is not None)
+        try:
+            refused = await self._queue.switchboard.refusal(
+                job.type, pressed=job.timing is not None
+            )
+            pressed_by = await self._pressed_by(job)
+        except Exception as unasked:
+            await self._never_began(job, worker_id, unasked)
+            return
         if refused is not None:
             log.info("job.switched_off", job_id=job.id, job_type=job.type, worker_id=worker_id)
             await self._queue.cancel(job.id)
@@ -541,7 +556,7 @@ class WorkerPool:
             worker_id=worker_id,
             queue=self._queue,
             capabilities=self._capabilities,
-            pressed_by=await self._pressed_by(job),
+            pressed_by=pressed_by,
         )
         if self._ledger is not None:
             self._ledger.started(
@@ -572,7 +587,7 @@ class WorkerPool:
 
         if runner.cancelled():
             # The job was cancelled or taken back: write nothing.
-            log.info("job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id, why="taken")
+            await self._say_lost(job, worker_id, "taken")
             await self._said(job, cost, _summarized(job, cost, "lost", worker_id, pace=pace))
             await self._sweep_workspace(context)
             return
@@ -593,6 +608,26 @@ class WorkerPool:
         error = runner.exception()
         await self._said(job, cost, _summarized(job, cost, outcome, worker_id, error, pace=pace))
         await self._sweep_workspace(context)
+
+    async def _never_began(self, job: Job, worker_id: str, error: Exception) -> None:
+        """Settle a claimed job whose handler never ran, rather than leave the watchdog to say it
+        stopped responding. A busy database or a full disk is not the job's: nothing is charged."""
+        log.warning("job.never_began", job_id=job.id, job_type=job.type, error=stored(error))
+
+        async def settle() -> None:
+            if is_database_busy(error) or is_disk_full(error):
+                await self._queue.hold(job.id, worker_id, stored(error), retry_in=FIRST_WAIT)
+            else:
+                await self._queue.fail(job.id, worker_id, stored(error), retry_in=FIRST_WAIT)
+
+        await through_a_busy_database(job, settle, stopping=self._stop.is_set)
+
+    async def _say_lost(self, job: Job, worker_id: str, why: str) -> None:
+        """The claim went while the job ran: somebody canceled it, or `why`."""
+        row = await self._queue.get(job.id)
+        if row is not None and row.state is JobState.CANCELED:
+            why = "canceled"
+        log.info("job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id, why=why)
 
     async def _said(self, job: Job, cost: JobCost, summary: dict[str, Any]) -> None:
         """A job's summary, into the minute and its run's tally of files opened."""
@@ -642,9 +677,7 @@ class WorkerPool:
             if handed_back:
                 log.info("job.handed_back", job_id=job.id, job_type=job.type, worker_id=worker_id)
                 return "handed_back"
-            log.info(
-                "job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id, why="called_off"
-            )
+            await self._say_lost(job, worker_id, "called_off")
             return "lost"
 
         self._queue.settling.add(job.id)
@@ -660,9 +693,7 @@ class WorkerPool:
 
         if not landed:
             # The fence refused it: the job stopped being this worker's while it finished.
-            log.info(
-                "job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id, why="fenced"
-            )
+            await self._say_lost(job, worker_id, "fenced")
             return "lost"
         # Paused, blocked and held attempts would drag every estimate of what work costs.
         if (
@@ -679,6 +710,7 @@ class WorkerPool:
                 units=units,
                 arrived=arrived,
                 failed_with=stored(error) if state is JobState.FAILED and error else None,
+                gone=isinstance(error, JobFailedPermanently) and error.expected,
                 noted=noted,
                 made=made,
             )
@@ -745,6 +777,7 @@ class WorkerPool:
         units: int = 1,
         arrived: int = 0,
         failed_with: str | None = None,
+        gone: bool = False,
         noted: str | None = None,
         made: frozenset[str] = frozenset(),
     ) -> None:
@@ -770,6 +803,7 @@ class WorkerPool:
             units=units,
             arrived=arrived,
             failed_with=failed_with,
+            gone=gone,
             asset_id=asset_id if isinstance(asset_id, str) else None,
             noted=noted,
             made=made,
@@ -819,6 +853,19 @@ class WorkerPool:
                 context.told_to_stop(STOP_TO_CANCEL)
                 return
             context.told_to_stop(beat.stop)
+
+
+async def _unless_refused(write: Callable[[], Awaitable[object]]) -> None:
+    """A stop's own write, let go where the database takes none now (damaged, held or full): the
+    workers are stopped either way."""
+    try:
+        await write()
+    except LibraryDamaged:
+        return
+    except Exception as error:
+        if not (is_database_busy(error) or is_disk_full(error)):
+            raise
+        log.warning("jobs.pool.stop_unwritten", error=stored(error))
 
 
 def _summarized(*args: Any, **kwargs: Any) -> dict[str, Any]:

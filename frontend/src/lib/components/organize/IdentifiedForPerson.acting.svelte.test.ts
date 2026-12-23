@@ -320,6 +320,9 @@ describe('the menu on one face', () => {
 		await open();
 
 		await inMenuOf('f2', 'Clear the name');
+		expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+			"Sift won't suggest Wren Halloway for this face again. Nothing is deleted and no file is touched."
+		);
 		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
 
@@ -352,6 +355,10 @@ describe('the menu on one face', () => {
 			'/workbench/decisions/no-f1/undo'
 		]);
 		expect(server.reads).toBe(reads + 1);
+		expect(said.at(-1)).toEqual([
+			'2 names are back on ',
+			{ text: 'Wren Halloway', kind: 'person', id: 'person-1' }
+		]);
 	});
 
 	it('titles the question for the one face the menu was opened on', async () => {

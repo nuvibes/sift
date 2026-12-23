@@ -41,6 +41,7 @@
 		facetCounts,
 		isASpan as spanOf,
 		matching as matchingValues,
+		MOST_VALUES,
 		offeredFacets,
 		rememberedColumns,
 		searchedOnTheServer
@@ -316,6 +317,16 @@
 		return steps.of(facet, () => narrowed(facet).length);
 	}
 
+	/* A column cut at the cap says which of its values these are, or the cap would read as how many
+	   there are; the box finds the rest. */
+	const cards = $derived(cardsSaid(subject, 0).replace('0 ', ''));
+
+	function whichOf(facet: string): string | undefined {
+		return narrowed(facet).length + heads(facet).length >= MOST_VALUES
+			? `with the most ${cards}`
+			: undefined;
+	}
+
 	function shown(facet: string): Value[] {
 		return narrowed(facet).slice(0, stepsOf(facet).shown);
 	}
@@ -496,7 +507,7 @@
 				</div>
 
 				<!-- Expands IN PLACE and in steps, never a sheet over the results. -->
-				<ShowMore of={stepsOf(facet)} />
+				<ShowMore of={stepsOf(facet)} noun={whichOf(facet)} />
 
 				<!-- How many this column is filtered by: the invitation to pick more than one.
 				     Under the list, so the first pick never moves the rows beneath the pointer. -->

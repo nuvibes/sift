@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Collection, Mapping, Sequence
+from typing import TypedDict
 
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.jobs.families import Family
@@ -38,6 +39,10 @@ SELECT EXISTS (SELECT 1 FROM jobs
 # storage's lane is full (`:full`) its rows are passed over without being read, and once it has a
 # place they are sought per storage, kind and timing (`ix_jobs_given_way`), in the same order as the
 # rest. The storages are found by a seek each (`gave_way`), never a read of their rows.
+# A walk somebody pressed goes at a press's urgency (`:urgent`) and before older work of it, while no
+# pressed walk runs: one row that brings a folder in never waits out thousands of per-file rows. At
+# its type's cap it runs beside a walk nobody pressed (`:pressed`), unless that one walks its root.
+# The pass over every folder names no root, only `scan_only`: it hands the walks out.
 _CLAIM = """
 WITH RECURSIVE gave_way(storage) AS (
      SELECT MIN(storage) FROM jobs INDEXED BY ix_jobs_given_way
@@ -129,13 +134,51 @@ UPDATE jobs
                        ORDER BY asked.priority, asked.id
                        LIMIT 1)
                 FROM json_each(:beside) AS beside
+              UNION ALL
+              SELECT (SELECT walk.id FROM jobs AS walk INDEXED BY ix_jobs_by_type
+                       WHERE walk.state = 'queued' AND walk.run_after IS NULL
+                         AND walk.type = pressed.value AND walk.timing = 'now'
+                         AND (walk.storage IS NULL
+                              OR walk.storage NOT IN (SELECT value FROM json_each(:full)))
+                         AND json_type(walk.payload, '$.root_id') = 'text'
+                         AND json_type(walk.payload, '$.asset_id') IS NULL
+                         AND NOT EXISTS (
+                             SELECT 1 FROM jobs AS going INDEXED BY ix_jobs_by_type
+                              WHERE going.type = walk.type AND going.state = 'running'
+                                AND json_type(going.payload, '$.paths') IS NULL
+                                AND json_type(going.payload, '$.folder_id') IS NULL
+                                AND json_extract(going.payload, '$.root_id')
+                                    = json_extract(walk.payload, '$.root_id'))
+                       ORDER BY walk.priority, walk.id
+                       LIMIT 1)
+                FROM json_each(:pressed) AS pressed
         )
-        ORDER BY priority, run_after IS NULL, run_after,
+        ORDER BY CASE WHEN type IN (SELECT value FROM json_each(:walking)) AND timing IS 'now'
+                       AND (json_type(payload, '$.root_id') = 'text'
+                            OR json_type(payload, '$.scan_only') IS NOT NULL)
+                       AND json_type(payload, '$.asset_id') IS NULL
+                      THEN MIN(priority, :urgent) - 0.5 ELSE priority END,
+                 run_after IS NULL, run_after,
                  type NOT IN (SELECT value FROM json_each(:reading)), id
         LIMIT 1
  )
 RETURNING *
 """
+
+
+def reading_types() -> list[str]:
+    """The job types that read files or walk folders."""
+    from sift.kernel.jobs.worker_pool import registered_families
+
+    return sorted(kind for kind, family in registered_families().items() if family is Family.SCAN)
+
+
+class _Beside(TypedDict):
+    """The walks at their cap with a place beside it, as `claim_parameters` takes them."""
+
+    beside: list[str]
+    pressed: list[str]
+    walk_pressed: bool
 
 
 def claim_parameters(
@@ -146,15 +189,14 @@ def claim_parameters(
     products: str | None,
     beside: Collection[str] = (),
     full: Collection[str] = (),
+    pressed: Collection[str] = (),
+    walk_pressed: bool = False,
 ) -> dict[str, object]:
     """`_CLAIM`'s parameters: the types at their cap, quiet hours (open, types), the held products,
-    the walks at their cap whose one place beside it is free (`_ASKED_RUNNING`), and the storages
-    whose lane is full (`lanes.full_storages`)."""
-    from sift.kernel.jobs.worker_pool import registered_families
-
-    reading = sorted(
-        kind for kind, family in registered_families().items() if family is Family.SCAN
-    )
+    the walks at their cap whose one place beside it is free (`_ASKED_RUNNING`), the storages whose
+    lane is full (`lanes.full_storages`), the walks at their cap a pressed one may run beside, and
+    whether a pressed walk runs already, so the next waits its turn."""
+    reading = reading_types()
     return {
         "reading": json.dumps(reading),
         "worker": worker_id,
@@ -165,15 +207,48 @@ def claim_parameters(
         "products": products,
         "beside": json.dumps(sorted(beside)),
         "full": json.dumps(sorted(full)),
+        "pressed": json.dumps(sorted(pressed)),
+        "walking": json.dumps([] if walk_pressed else reading),
+        "urgent": WAITED_ON_PRIORITY,
     }
 
 
 # A walk somebody or the watcher asked for (some named files, or one folder) runs beside a whole
-# walk at its type's cap, in one place of its own: which types of these already fill that place.
+# walk at its type's cap, in one place of its own (`narrow`), and a whole one a person pressed in
+# another (`pressed`): what fills those places now, of these types.
 _ASKED_RUNNING = """
-SELECT DISTINCT type FROM jobs
+SELECT type,
+       json_type(payload, '$.paths') IS NOT NULL
+       OR json_type(payload, '$.folder_id') IS NOT NULL AS narrow,
+       timing IS 'now' AS pressed
+  FROM jobs INDEXED BY ix_jobs_by_type
  WHERE type IN (SELECT value FROM json_each(?)) AND state = 'running'
-   AND (json_type(payload, '$.paths') IS NOT NULL OR json_type(payload, '$.folder_id') IS NOT NULL)
+   AND json_type(payload, '$.asset_id') IS NULL
+   AND (json_type(payload, '$.root_id') = 'text' OR json_type(payload, '$.paths') IS NOT NULL
+        OR json_type(payload, '$.folder_id') IS NOT NULL)
+"""
+
+# The pressed walk the claim takes next, ahead of its place by urgency and age (`_CLAIM`): the head
+# of each of these types' pressed rows, where it is a walk, a seek each. None while one is running.
+_WALK_NEXT = """
+SELECT walk.id, walk.priority
+  FROM json_each(:reading) AS kind
+  JOIN jobs AS walk ON walk.id = (
+       SELECT head.id FROM jobs AS head INDEXED BY ix_jobs_claim_heads
+        WHERE head.state = 'queued' AND head.run_after IS NULL AND head.storage IS NULL
+          AND head.type = kind.value AND head.timing = 'now'
+        ORDER BY head.priority, head.id
+        LIMIT 1)
+ WHERE (json_type(walk.payload, '$.root_id') = 'text'
+        OR json_type(walk.payload, '$.scan_only') IS NOT NULL)
+   AND json_type(walk.payload, '$.asset_id') IS NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM jobs AS going INDEXED BY ix_jobs_by_type
+        WHERE going.type IN (SELECT value FROM json_each(:reading)) AND going.state = 'running'
+          AND going.timing = 'now' AND json_type(going.payload, '$.root_id') = 'text'
+          AND json_type(going.payload, '$.asset_id') IS NULL)
+ ORDER BY walk.priority, walk.id
+ LIMIT 1
 """
 
 # Which of those types wait as walks (a root and no file, as `_TO_READ` reads a walk): one seek of
@@ -369,14 +444,10 @@ class Claiming(SwitchboardReads):
                     return None
                 return await _claim_only(connection, worker_id, now, wanted, hold)
             beside = await self._beside_the_cap(connection, at_capacity - held_back, limits)
-            rows = list(
-                await connection.execute_fetchall(
-                    _CLAIM,
-                    claim_parameters(
-                        worker_id, now, at_capacity, hold, products, beside, full_storages()
-                    ),
-                )
+            asked = claim_parameters(
+                worker_id, now, at_capacity, hold, products, full=full_storages(), **beside
             )
+            rows = list(await connection.execute_fetchall(_CLAIM, asked))
 
         return _claimed(rows, worker_id)
 
@@ -403,22 +474,26 @@ class Claiming(SwitchboardReads):
     @staticmethod
     async def _beside_the_cap(
         connection: Connection, at_capacity: Collection[str], limits: Mapping[str, int] | None
-    ) -> list[str]:
-        """The walks at their cap, not paused, whose place for an asked-for walk is free."""
-        from sift.kernel.jobs.worker_pool import registered_families
-
-        walks = [
-            kind
-            for kind in at_capacity
-            if registered_families().get(kind) is Family.SCAN and (limits or {}).get(kind, 1) > 0
+    ) -> _Beside:
+        """Which walks at their cap, not paused, have a place free beside it."""
+        reading = reading_types()
+        if not reading:
+            return _Beside(beside=[], pressed=[], walk_pressed=False)
+        running = await _fetch(connection, _ASKED_RUNNING, (json.dumps(reading),))
+        walk_pressed = any(row["pressed"] for row in running)
+        capped = [
+            kind for kind in reading if kind in at_capacity and (limits or {}).get(kind, 1) > 0
         ]
-        if walks:
-            rows = await _fetch(connection, _WALKS_WAITING, (json.dumps(sorted(walks)),))
-            walks = [str(row["type"]) for row in rows]
-        if not walks:
-            return []
-        rows = await _fetch(connection, _ASKED_RUNNING, (json.dumps(sorted(walks)),))
-        return sorted(set(walks) - {str(row["type"]) for row in rows})
+        if not capped:
+            return _Beside(beside=[], pressed=[], walk_pressed=walk_pressed)
+        rows = await _fetch(connection, _WALKS_WAITING, (json.dumps(capped),))
+        walks = {str(row["type"]) for row in rows}
+        narrow = {str(row["type"]) for row in running if row["narrow"]}
+        return _Beside(
+            beside=sorted(walks - narrow),
+            pressed=[] if walk_pressed else sorted(walks),
+            walk_pressed=walk_pressed,
+        )
 
     @staticmethod
     async def _at_capacity(connection: Connection, limits: Mapping[str, int]) -> set[str]:

@@ -32,6 +32,7 @@ from sift.slices.faces.service_decisions import (
 )
 from sift.slices.faces.service_identified import IdentifiedMixin
 from sift.slices.faces.service_visibility import Sighting
+from sift.slices.faces.store import Stamp
 
 log = get_logger(__name__)
 
@@ -52,6 +53,7 @@ class _Refused(NamedTuple):
     asset_id: str
     confidence: float | None
     attribution: Attribution | None
+    named_at: int | None
 
 
 def _said_no(faces: int, name: str) -> str:
@@ -168,7 +170,9 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         await self.reject(track_id, person_id, taken=taken)
         if already and not hers:
             return RunAnswered(changed=0)
-        face = _Refused(track.id, track.asset_id, track.confidence, track.attribution)
+        face = _Refused(
+            track.id, track.asset_id, track.confidence, track.attribution, track.attributed_at
+        )
         if hers:
             stood = track.attribution or Attribution.SUGGESTED
             receipt = await self._record_refusal(viewer, person_id, [face], stood, taken)
@@ -219,10 +223,17 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         )
         # Asked again: a file that moved into the vault since is skipped.
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
+        standing = await self._store.tracks(list(actionable.allowed))
         refusing = [
-            _Refused(face.track_id, face.asset_id, face.confidence, face.attribution)
+            _Refused(
+                face.track_id,
+                face.asset_id,
+                face.confidence,
+                face.attribution,
+                standing[face.track_id].attributed_at,
+            )
             for face in theirs
-            if face.track_id in actionable.allowed
+            if face.track_id in standing
         ]
         refused = len(refusing)
         taken = Taken()
@@ -276,6 +287,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                     face.track_id: None if face.attribution is None else face.attribution.value
                     for face in refusing
                 },
+                "named_at": {face.track_id: face.named_at for face in refusing},
             },
             taken=taken,
         )
@@ -388,6 +400,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         *,
         back_to: Attribution = Attribution.MATCHED,
         made: Mapping[str, Sequence[str]] | None = None,
+        named_at: Mapping[str, int | None] | None = None,
     ) -> int:
         """Put agreed-with faces back to what they were (`back_to`). Returns how many went back.
 
@@ -410,6 +423,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 person_id,
                 confidence=confidence[track_id],
                 attribution=back_to,
+                named_at=(named_at or {}).get(track_id, Stamp.NOW),
             )
             if gone:
                 log.info("faces.reference.withdrawn", person_id=person_id, pictures=gone)
@@ -423,11 +437,12 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         person_id: str,
         confidence: Mapping[str, float | None],
         attribution: Mapping[str, str | None],
+        named_at: Mapping[str, int | None] | None = None,
     ) -> int:
         """Put a refused run of faces back where it was. Returns how many went back.
 
-        Each to its recorded state and confidence; the refusal is forgotten. The pictures it had
-        filed are `put_back_what_a_no_took`'s.
+        Each to its recorded state, confidence and time (now, where the receipt kept none); the
+        refusal is forgotten. The pictures it had filed are `put_back_what_a_no_took`'s.
         """
         await self._require_enabled()
         taken: list[str] = []
@@ -442,7 +457,11 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             if back is Attribution.CONFIRMED:
                 await self._store.remember_confirmation(track_id, person_id)
             await self._store.attribute(
-                track_id, person_id, confidence=confidence[track_id], attribution=back
+                track_id,
+                person_id,
+                confidence=confidence[track_id],
+                attribution=back,
+                named_at=(named_at or {}).get(track_id, Stamp.NOW),
             )
             taken.append(track.asset_id)
         await self._settle_all(taken)

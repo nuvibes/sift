@@ -115,6 +115,7 @@ import { run } from '$lib/player/run.svelte';
 import { dwell, PICTURE_SECONDS } from '$lib/player/dwell.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 import { beside } from '$lib/theater/beside.svelte';
 import { rememberTheaterAudioEnd, theaterAudioEnd } from '$lib/shell/interface-state.svelte';
 
@@ -700,7 +701,9 @@ describe('stepping onto a file that is hidden', () => {
 	it('says so where the picture would be, rather than pointing a picture at bytes it cannot have', async () => {
 		await stepToHidden();
 
-		expect(host.textContent).toContain('This file is hidden');
+		expect(host.textContent).toContain(
+			'This file is hidden. Unlock Hidden with your PIN to see the file.'
+		);
 		expect(host.querySelector('img')).toBeNull();
 		expect(host.querySelector('video')).toBeNull();
 	});
@@ -753,6 +756,140 @@ describe('stepping onto a file that is hidden', () => {
 		});
 		expect(host.querySelector('video')).toBeNull();
 	});
+});
+
+/* With "Show nothing" set the server answers 404 for a file hidden since the list was read, the
+ * answer it gives for one that never was: the run goes past it, and says nothing. */
+describe('stepping past a file the server will not give', () => {
+	const said = vi.spyOn(toasts, 'show');
+	const reads = () => vi.mocked(api.get).mock.calls.map(([path]) => path);
+
+	/** The list 0 to 4 open on 2, with these refused. */
+	async function among(status: number | undefined, ...refused: string[]): Promise<void> {
+		openAsset('asset-2', ['asset-0', 'asset-1', 'asset-2', 'asset-3', 'asset-4'].map(CLIP));
+		vi.mocked(api.get).mockImplementation(async (path: string) => {
+			const id = path.split('/').pop() ?? '';
+			if (refused.includes(id)) throw Object.assign(new Error('no'), { status });
+			return { id, media_type: 'video', concealed: false, added_at: 0 };
+		});
+		await show({ id: 'asset-2', mediaType: 'video' });
+		vi.mocked(api.get).mockClear();
+		said.mockClear();
+	}
+
+	afterEach(() => {
+		vi.mocked(api.get).mockImplementation(async () => served.detail);
+		run.shuffle = false;
+		run.reset();
+	});
+
+	it.each([
+		['Next', 'asset-3', 'asset-4', 404],
+		['Next', 'asset-3', 'asset-4', 403],
+		['Previous', 'asset-1', 'asset-0', 404]
+	])('%s goes past %s to %s on a %i, in silence', async (label, refused, to, status) => {
+		await among(status, refused);
+
+		button(label)?.click();
+
+		await vi.waitFor(() => expect(mini.asset?.id).toBe(to));
+		expect(said).not.toHaveBeenCalled();
+		// Out of the run for good: the way back does not ask for it again.
+		expect(label === 'Next' ? stepBack(to) : await stepForward(to)).toBe('asset-2');
+	});
+
+	it('stays on the file it has where nothing further is given, and takes the way on away', async () => {
+		await among(404, 'asset-3', 'asset-4');
+
+		button('Next')?.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(button('Next')).toBeNull();
+		});
+
+		expect(mini.asset?.id).toBe('asset-2');
+		expect(reads()).toEqual(['/assets/asset-3', '/assets/asset-4']);
+		expect(said).not.toHaveBeenCalled();
+	});
+
+	it('ends with Shuffle on too, once every file has been refused', async () => {
+		run.shuffle = true;
+		await among(404, 'asset-0', 'asset-1', 'asset-3', 'asset-4');
+
+		button('Next')?.click();
+
+		await vi.waitFor(() => expect(new Set(reads()).size).toBe(4));
+		for (let turn = 0; turn < 9; turn += 1) await Promise.resolve();
+		expect(reads()).toHaveLength(4);
+		expect(mini.asset?.id).toBe('asset-2');
+	});
+
+	it('goes past one in the Audio player, met after a picture', async () => {
+		await among(404, 'asset-3');
+		mini.toBar();
+		flushSync();
+
+		window.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, cancelable: true })
+		);
+
+		await vi.waitFor(() => expect(mini.asset?.id).toBe('asset-4'));
+		expect(said).not.toHaveBeenCalled();
+	});
+
+	it('passes the refused one alone, where a picture stood before it', async () => {
+		await among(404, 'asset-4');
+		const given = vi.mocked(api.get).getMockImplementation();
+		vi.mocked(api.get).mockImplementation(async (path: string) => ({
+			...((await given?.(path as never)) as object),
+			...(path === '/assets/asset-3' ? { media_type: 'image' } : {})
+		}));
+		mini.toBar();
+		flushSync();
+
+		window.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, cancelable: true })
+		);
+
+		await vi.waitFor(() => expect(reads()).toContain('/assets/asset-4'));
+		for (let turn = 0; turn < 9; turn += 1) await Promise.resolve();
+		expect(reads().filter((path) => path === '/assets/asset-4')).toHaveLength(1);
+		expect(await stepForward('asset-2')).toBe('asset-3');
+	});
+
+	it.each([
+		['Next', 'next'],
+		['Previous', 'previous']
+	])(
+		'says a failed %s without claiming the file is gone, and keeps it in the run',
+		async (label, which) => {
+			await among(undefined, 'asset-1', 'asset-3');
+
+			button(label)?.click();
+
+			await vi.waitFor(() =>
+				expect(said).toHaveBeenCalledWith(`Sift couldn't open the ${which} file. Try again.`, {
+					tone: 'error'
+				})
+			);
+			expect(mini.asset?.id).toBe('asset-2');
+			expect(await stepForward('asset-2')).toBe('asset-3');
+		}
+	);
+});
+
+/* The sentence is drawn under the arrows' layer, so its box keeps clear of them by their own size. */
+it('leaves the sentence on a hidden file clear of the arrows', () => {
+	const read = (name: string) =>
+		readFileSync(join(dirname(fileURLToPath(import.meta.url)), name), 'utf8');
+	const overlay = read('MiniOverlay.svelte');
+	const inset = overlay.match(/\.edge\.back\) \{\s*inset-inline-start: (var\(--[\w-]+\));/)?.[1];
+	const size = overlay.match(/\.small-tap\) \{\s*inline-size: (var\(--[\w-]+\));/)?.[1];
+	expect(inset && size).toBeTruthy();
+	for (const name of ['MiniPlayer.svelte', 'PopoutWindow.svelte']) {
+		const veiled = read(name).match(/\.veiled \{[^}]*\}/)?.[0];
+		expect(veiled, name).toContain(`calc(${inset} + ${size} + `);
+	}
 });
 
 /* The panel's player is compact and never steps, so the panel answers Ctrl itself, on any kind. */

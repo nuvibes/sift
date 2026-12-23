@@ -70,6 +70,10 @@ const line = vi.hoisted(() => ({
 	shown: [] as string[],
 	handedBack: [] as [string, number, boolean][],
 	asked: [] as [string, string][],
+	/** The files the page was told the server would not give. */
+	gone: [] as string[],
+	/** What it answers in turn, before `answer`. */
+	next: [] as (string | null)[],
 	answer: { to: null as string | null, around: { back: true, forward: true, goesOn: true } }
 }));
 vi.mock('$lib/player/popout-window', () => ({
@@ -80,15 +84,20 @@ vi.mock('$lib/player/popout-window', () => ({
 		handBack(asset: string, at: number, paused: boolean) {
 			line.handedBack.push([asset, at, paused]);
 		}
-		async ask(what: string, from: string) {
+		async ask(what: string, from: string, _rule: unknown, gone?: string) {
 			line.asked.push([what, from]);
+			if (gone) line.gone.push(gone);
+			const to = what === 'around' ? undefined : line.next.shift();
+			if (to !== undefined) return { ...line.answer, to };
 			return what === 'around' ? { to: from, around: line.answer.around } : line.answer;
 		}
 		close() {}
 	}
 }));
 
+import { api } from '$lib/api/client';
 import { bridge } from '$lib/bridge';
+import { toasts } from '$lib/shell/toasts.svelte';
 import PopoutWindow from './PopoutWindow.svelte';
 
 const FILE = '01J00000000000000000000000';
@@ -110,6 +119,8 @@ beforeEach(() => {
 	line.shown = [];
 	line.handedBack = [];
 	line.asked = [];
+	line.gone = [];
+	line.next = [];
 	line.answer = { to: null, around: { back: true, forward: true, goesOn: true } };
 });
 
@@ -132,6 +143,34 @@ describe('the window', () => {
 		(host.querySelector('[aria-label="Next"]')?.closest('button') as HTMLElement | null)?.click();
 		await vi.waitFor(() => expect(line.shown).toContain(NEXT));
 		expect(line.asked).toContainEqual(['forward', FILE]);
+	});
+
+	it.each([
+		['the one after it', ['b', 'c'], 'c', ['b']],
+		['nowhere, where that is the last', ['b', null], FILE, ['b']],
+		['nowhere, where the page has no other', ['b', 'b'], FILE, ['b']]
+	])('steps past a file it is refused, to %s', async (_to, answers, ends, gone) => {
+		const said = vi.spyOn(toasts, 'show');
+		await open();
+		vi.mocked(api.get).mockRejectedValueOnce({ status: 404 });
+		line.next = [...answers];
+
+		(host.querySelector('[aria-label="Next"]')?.closest('button') as HTMLElement | null)?.click();
+
+		await vi.waitFor(() => expect(line.gone).toEqual(gone));
+		await vi.waitFor(() => expect(line.shown.at(-1)).toBe(ends));
+		expect(line.next).toEqual([]);
+		expect(said).not.toHaveBeenCalled();
+	});
+
+	it('goes when the file it was opened on is refused', async () => {
+		vi.mocked(api.get).mockRejectedValueOnce({ status: 404 });
+		host = document.createElement('div');
+		mounted = mount(PopoutWindow, {
+			target: host,
+			props: { asset: FILE, at: 0, paused: false }
+		});
+		await vi.waitFor(() => expect(bridge.closePopout).toHaveBeenCalled());
 	});
 
 	it('hands its file back as it goes, at the second it had got to', async () => {

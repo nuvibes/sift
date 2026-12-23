@@ -62,12 +62,29 @@ describe('Drawer', () => {
 		flushSync();
 		expect(onclose).not.toHaveBeenCalled();
 
+		// What a press on the page lands on: the shield covers it.
 		document
-			.querySelector('.page-thing')!
+			.querySelector('.page-shield')!
 			.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		flushSync();
 		expect(onclose).toHaveBeenCalledTimes(1);
 		expect(sheet.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	it('stays under a question opened from it, whatever of the question is pressed', () => {
+		const onclose = vi.fn();
+		const sheet = draw({ open: true, onclose, asking: true });
+		const question = document.querySelector('[role="alertdialog"]')!;
+		expect(sheet.contains(question)).toBe(false);
+
+		const veil = document.querySelector('.veil')!;
+		for (const pressed of [...question.querySelectorAll('button'), question, veil]) {
+			pressed.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+			flushSync();
+		}
+
+		expect(onclose).not.toHaveBeenCalled();
+		expect(sheet.getAttribute('aria-hidden')).toBe('false');
 	});
 
 	it('closes on Escape over the page', () => {

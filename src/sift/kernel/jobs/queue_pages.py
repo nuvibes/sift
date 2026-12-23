@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sift.kernel.db import in_clause
+from sift.kernel.jobs.queue_claim import _WALK_NEXT, reading_types
 from sift.kernel.jobs.queue_core import QueueCore
 from sift.kernel.jobs.queue_rows import (
     _FOLDED,
@@ -21,6 +22,7 @@ from sift.kernel.jobs.queue_rows import (
     StepsPage,
     _to_job,
 )
+from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
 
 #: Where a family's step count per state stops and says "at least": an exact count of a library
 #: scan's family would walk it all on every refresh, while ANY step in a state stays exact.
@@ -86,6 +88,12 @@ WITH line AS NOT MATERIALIZED (
   FROM ordered o
 )
 SELECT id, SUM(ahead) OVER (ORDER BY priority, id) AS place FROM stretch
+"""
+
+#: The rows in line more urgent than this.
+_MORE_URGENT = """
+SELECT COUNT(*) AS n FROM jobs
+ WHERE state = 'queued' AND priority < ? AND (run_after IS NULL OR run_after <= ?)
 """
 
 _LIST_HEAD = "SELECT * FROM jobs"
@@ -347,10 +355,21 @@ class Pages(QueueCore):
         wanted = [one for one in dict.fromkeys(job_ids) if one]
         if not wanted:
             return {}
-        sql, params = in_clause(_POSITIONS, wanted)
         now = int(self._now())
+        # The pressed walk that goes next is taken ahead of its place by urgency and age.
+        walk = await self._db.fetch_one(_WALK_NEXT, {"reading": json.dumps(reading_types())})
+        asked = wanted if walk is None else [*dict.fromkeys((*wanted, str(walk["id"])))]
+        sql, params = in_clause(_POSITIONS, asked)
         rows = await self._db.fetch_all(sql, (now, *params, now))
-        return {str(row["id"]): int(row["place"]) for row in rows}
+        places = {str(row["id"]): int(row["place"]) for row in rows}
+        if walk is None or walk["id"] not in places:
+            return places
+        front = await self._db.fetch_one(
+            _MORE_URGENT, (min(int(walk["priority"]), WAITED_ON_PRIORITY), now)
+        )
+        first, was = 1 + (0 if front is None else int(front["n"])), places[walk["id"]]
+        moved = {one: at + (first <= at < was) for one, at in places.items()} | {walk["id"]: first}
+        return {one: moved[one] for one in wanted if one in moved}
 
     async def children(self, parent_id: str) -> list[Job]:
         rows = await self._db.fetch_all(

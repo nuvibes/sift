@@ -25,6 +25,7 @@
 	import StillView from './StillView.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { handover, heldOf, mini, shapedTo } from '$lib/player/mini.svelte';
+	import { notGiven, passBy } from '$lib/player/not-given';
 	import { panelDrag, within } from './mini-drag';
 	import {
 		canStepBack,
@@ -206,9 +207,8 @@
 			// disk.
 			await saveToDevice(file);
 		} catch {
-			toasts.show("Sift couldn't save the file. The file isn't in its folder any more.", {
-				tone: 'error'
-			});
+			// A file missing from its folder is said by `saveToDevice`; this is the record unread.
+			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error' });
 		}
 	}
 
@@ -254,18 +254,36 @@
 		return api.get<components['schemas']['AssetDetail']>(`/assets/${id}`);
 	}
 
-	/** Step the panel to a neighbour, from the beginning; on the Audio player, past every picture. */
-	async function step(id: string | null, onward: Onward = () => null, byRun = false) {
-		if (!id) return;
-		try {
-			const file = mini.bar ? await firstClip(id, onward, recordOf) : await recordOf(id);
-			if (!file) return;
-			mini.open(heldOf(file), { width: window.innerWidth, height: window.innerHeight });
-			byTheRun = byRun ? mini.asset : null;
-		} catch {
-			toasts.show("Sift couldn't open the file. The file isn't in its folder any more.", {
-				tone: 'error'
-			});
+	/** Step the panel to a neighbour, from the beginning; on the Audio player, past every picture.
+	 *  A file the server will not give is passed in silence, asked onward from the one showing. */
+	async function step(id: string | null, onward: Onward, byRun = false) {
+		const from = asset?.id;
+		const passed = new Set<string>();
+		let next = id;
+		while (next && next !== from && !passed.has(next)) {
+			let reading = next;
+			const read = (one: string) => recordOf((reading = one));
+			try {
+				const file = mini.bar ? await firstClip(next, onward, read) : await read(next);
+				if (!file || (passed.size > 0 && asset?.id !== from)) return;
+				mini.open(heldOf(file), { width: window.innerWidth, height: window.innerHeight });
+				byTheRun = byRun ? mini.asset : null;
+				return;
+			} catch (failure) {
+				if (!notGiven(failure)) {
+					toasts.show(
+						onward === stepBack
+							? "Sift couldn't open the previous file. Try again."
+							: "Sift couldn't open the next file. Try again.",
+						{ tone: 'error' }
+					);
+					return;
+				}
+				passed.add(reading);
+				passBy(reading);
+				if (from === undefined || asset?.id !== from) return;
+				next = await onward(from);
+			}
 		}
 	}
 
@@ -546,7 +564,7 @@
 				     panel. -->
 				<div class="veiled">
 					<Empty scope="block" icon="visibility_off">
-						This file is hidden. Unlock the vault with your PIN to see it.
+						This file is hidden. Unlock Hidden with your PIN to see the file.
 					</Empty>
 				</div>
 			{:else if asset && showsPicture}
@@ -769,7 +787,8 @@
 		display: grid;
 		place-items: center;
 		block-size: 100%;
-		padding: var(--space-4);
+		/* Clear of the arrows at the picture's edges: their inset, their size and a gap. */
+		padding: var(--space-4) calc(var(--space-2) + var(--space-6) + var(--space-2));
 	}
 
 	/* A wall here has to be told how tall it is: `flex: 1` is ignored in a block, and a feed's size

@@ -501,6 +501,9 @@ async def _fingerprint_one(
         try:
             source = await resolve_decodable(store, asset_id, settings=settings)
         except (MissingAsset, NoReadableCopy):
+            if arriving:
+                # The file's own job says so: held while its drive is away, failed where it is gone.
+                raise
             return None, None
 
     video = source.asset.media_type not in (_IMAGE, _GIF)
@@ -592,7 +595,8 @@ async def fingerprint_arrival(
     `FINGERPRINT_FILE`.
 
     A file that already has them is left alone. What reads the fingerprints is asked for once they
-    are written, a settle after the last file's fingerprints rather than its read.
+    are written, a settle after the last file's fingerprints rather than its read. A file no
+    decoder reads fails the job for good, its verdict written.
     """
     asset_id = _asset_id(context)
     asset = await context.content.get(asset_id)
@@ -602,15 +606,11 @@ async def fingerprint_arrival(
         log.info("probe.fingerprints_already_kept", asset_id=asset_id)
         return
     with timing_hook("fingerprint.file", asset_id=asset_id, media_type=asset.media_type):
-        written, refused = await _fingerprint_one(
+        _written, refused = await _fingerprint_one(
             context.content, asset_id, settings=settings, arriving=True, source=None
         )
-    if written is None:
-        # Not there to read just now. Left without them, so the catch-up pass finds it again.
-        log.info("fingerprint.file_unreachable", asset_id=asset_id)
-        return
     if refused is not None:
-        # Nothing to fingerprint: the run says why, in the words the file's page uses.
-        await context.set_note(why_left_out(refused.code, str(refused)))
+        # In the words the file's page uses.
+        raise Unusable(why_left_out(refused.code, str(refused)), reason=refused.reason) from refused
     await context.queue.settle_into(settles_into)
     await context.set_progress(1.0)

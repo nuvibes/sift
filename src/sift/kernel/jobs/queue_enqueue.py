@@ -9,7 +9,7 @@ from typing import Any
 
 from sift.kernel.db import Connection
 from sift.kernel.ids import new_id
-from sift.kernel.jobs.queue_core import ASKED_AT, Arrival, QueueCore
+from sift.kernel.jobs.queue_core import ASKED_AT, Arrival, QueueCore, arrival_of
 from sift.kernel.jobs.queue_rows import UnknownJobType, _check_payload, _fetch
 from sift.kernel.jobs.quiet_hours import AT_NOW, ATS
 from sift.kernel.jobs.switchboard import JobSwitchedOff
@@ -236,7 +236,7 @@ class Enqueuing(QueueCore):
                     await connection.execute(with_row[0], (job_id, *with_row[1]))
 
         log.info("job.enqueued", job_id=job_id, job_type=job_type, parent_id=parent_id)
-        self._work_arrived([Arrival(job_type, family, timing, run_after)])
+        self._work_arrived([arrival_of(job_type, family, timing, run_after, serialized)])
         return job_id
 
     async def enqueue_children(
@@ -565,7 +565,7 @@ class Enqueuing(QueueCore):
                 waiting[0]["timing"] != AT_NOW or waiting[0]["run_after"] is not None
             ):
                 await connection.execute(_RUN_NOW, (now, already))
-                self._work_arrived([Arrival(job_type, already, AT_NOW, None)])
+                self._work_arrived([arrival_of(job_type, already, AT_NOW, None, serialized)])
             # AND A SETTLE IS A MINUTE AFTER THE LAST FILE, NOT THE FIRST, so the pass runs once
             # the batch has landed.
             elif settle_at is not None:

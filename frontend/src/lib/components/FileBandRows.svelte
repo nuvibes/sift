@@ -11,10 +11,10 @@
 	import EntityPreview, { entityPicture } from '$lib/components/EntityPreview.svelte';
 	import { Chip, Empty, EntityRow, Fold } from '$lib/components/common';
 	import { pageOf } from '$lib/entity/related.svelte';
-	import { filingName, filingRemovalLabel, type Filing } from '$lib/library/filings';
+	import { filingLabel, filingName, filingRemovalLabel, type Filing } from '$lib/library/filings';
 	import { session } from '$lib/shell/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { facesNaming } from '$lib/people/off-files';
+	import { clearsNames } from '$lib/people/off-files';
 	import { nameOrigin } from '$lib/people/origin';
 	import type { FileBand, Membership } from './file-band.svelte';
 
@@ -22,9 +22,14 @@
 		band: FileBand;
 		/** The file showing, which the lists must have answered for before "nothing here" is said. */
 		fileId: string;
+		/** What the file is called, for the question before something comes off it. */
+		name?: string | null;
 	}
 
-	let { band, fileId }: Props = $props();
+	let { band, fileId, name = null }: Props = $props();
+
+	/* What each kind is called in the question: its name alone would not say. */
+	const THE = { collection: 'the Collection', photo_set: 'the Photo Set', song: 'the song' };
 
 	/* Each person's chip, so the menu asks the question the cross asks. */
 	const chips: Record<string, Chip | undefined> = $state({});
@@ -78,9 +83,10 @@
 											removeLabel="Remove {person.name} from this file"
 											confirm={{
 												what: person.name,
+												file: name,
 												where: pageOf('person', person.id),
 												also: person.named_faces
-													? `This also clears the name from ${facesNaming(person.named_faces, person.name)} in this file.`
+													? clearsNames(person.named_faces, person.name)
 													: undefined
 											}}
 											label={origin ? `${person.name}, ${origin.label}` : undefined}
@@ -116,7 +122,8 @@
 						onremove={session.isAdmin ? () => void band.unfile(filing.username_id) : undefined}
 						removeLabel={filingRemovalLabel(filing)}
 						confirm={{
-							what: filingName(filing),
+							what: filingLabel(filing),
+							file: name,
 							where: filing.site_id ? pageOf('site', filing.site_id) : undefined
 						}}
 					>
@@ -155,7 +162,11 @@
 								: one.kind === 'song'
 									? `Remove the song ${one.name}`
 									: `Remove from the Photo Set ${one.name}`}
-							confirm={{ what: one.name, where: pageOf(one.kind, one.id) }}
+							confirm={{
+								what: `${THE[one.kind]} ${one.name}`,
+								file: name,
+								where: pageOf(one.kind, one.id)
+							}}
 						>
 							{one.name}
 						</Chip>
@@ -193,7 +204,11 @@
 									picture={entityPicture('tag', tag.id, tag.name)}
 									onremove={session.isAdmin ? () => void band.untag(tag.id) : undefined}
 									removeLabel="Remove {tag.name} from this file"
-									confirm={{ what: tag.name, where: pageOf('tag', tag.id) }}
+									confirm={{
+										what: `the tag ${tag.name}`,
+										file: name,
+										where: pageOf('tag', tag.id)
+									}}
 								>
 									{tag.name}
 								</Chip>

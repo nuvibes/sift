@@ -11,6 +11,7 @@
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { dwell } from '$lib/player/dwell.svelte';
 	import { heldOf } from '$lib/player/mini.svelte';
+	import { notGiven } from '$lib/player/not-given';
 	import { PageLink, type Around } from '$lib/player/popout-window';
 	import { newSitting } from '$lib/player/sitting.svelte';
 	import { pressed, stepAsked } from '$lib/shell/shortcuts';
@@ -54,7 +55,12 @@
 	/* What the end of a file asks of the run, as the corner panel asks it. */
 	const endRule = () => ({ pictures: dwell.pictures, wraps: !dwell.stopsAtTheEnd });
 
-	async function show(id: string, from: { at?: number; paused?: boolean } = {}) {
+	/** Show a file: `not given` where the server refuses it, which the run then steps past. */
+	async function show(
+		id: string,
+		from: { at?: number; paused?: boolean } = {},
+		which: 'the file' | 'the next file' | 'the previous file' = 'the file'
+	): Promise<'not given' | undefined> {
 		try {
 			const file = await api.get<AssetDetail>(`/assets/${encodeURIComponent(id)}`);
 			held = { ...heldOf(file), ...from };
@@ -63,10 +69,9 @@
 			link.showing(file.id);
 			const answer = await link.ask('around', file.id, endRule());
 			if (answer !== null && held?.id === file.id) around = answer.around;
-		} catch {
-			toasts.show("Sift couldn't open the file. The file isn't in its folder any more.", {
-				tone: 'error'
-			});
+		} catch (failure) {
+			if (notGiven(failure)) return 'not given';
+			toasts.show(`Sift couldn't open ${which}. Try again.`, { tone: 'error' });
 		}
 	}
 
@@ -74,16 +79,29 @@
 		void show(
 			untrack(() => handed),
 			untrack(() => ({ at: at > 0 ? at : undefined, paused }))
-		);
+		).then((said) => {
+			if (said === 'not given') void bridge.closePopout();
+		});
 	});
 
 	/** Next, Back or the end of a file, asked of the page that keeps the run. */
 	async function walk(what: 'forward' | 'back' | 'on') {
 		const from = held?.id;
 		if (!from) return;
-		const answer = await link.ask(what, from, endRule());
-		if (answer === null || answer.to === null || answer.to === from || held?.id !== from) return;
-		await show(answer.to);
+		const which = what === 'back' ? 'the previous file' : 'the next file';
+		const passed = new Set<string>();
+		let gone: string | undefined;
+		for (;;) {
+			const answer = await link.ask(what, from, endRule(), gone);
+			if (answer === null || held?.id !== from) return;
+			if (answer.to === null || answer.to === from || passed.has(answer.to)) {
+				around = answer.around;
+				return;
+			}
+			if ((await show(answer.to, {}, which)) !== 'not given') return;
+			gone = answer.to;
+			passed.add(gone);
+		}
 	}
 
 	/* A file deleted elsewhere closes the window, as it leaves the corner panel. */
@@ -127,9 +145,8 @@
 		try {
 			await saveToDevice(await api.get<AssetDetail>(`/assets/${encodeURIComponent(id)}`));
 		} catch {
-			toasts.show("Sift couldn't save the file. The file isn't in its folder any more.", {
-				tone: 'error'
-			});
+			// A file missing from its folder is said by `saveToDevice`; this is the record unread.
+			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error' });
 		}
 	}
 
@@ -192,7 +209,7 @@
 	{#if held && concealed}
 		<div class="veiled">
 			<Empty scope="block" icon="visibility_off">
-				This file is hidden. Unlock the vault with your PIN to see it.
+				This file is hidden. Unlock Hidden with your PIN to see the file.
 			</Empty>
 		</div>
 	{:else if held && showsPicture}
@@ -271,7 +288,8 @@
 		display: grid;
 		place-items: center;
 		block-size: 100%;
-		padding: var(--space-4);
+		/* Clear of the arrows at the picture's edges: their inset, their size and a gap. */
+		padding: var(--space-4) calc(var(--space-2) + var(--space-6) + var(--space-2));
 	}
 
 	.key-echoes {

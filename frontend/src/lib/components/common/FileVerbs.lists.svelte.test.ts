@@ -222,6 +222,8 @@ describe('taking the files back off a list', () => {
 
 	for (const place of OFF) {
 		it(`takes the file off and says so, for ${place.id}`, async () => {
+			// No face in the file carries the name, so a person comes off with no question.
+			vi.mocked(api.post).mockResolvedValueOnce({ faces: 0, files: [] });
 			const store = place.wrote();
 			const pick = list(place.id);
 
