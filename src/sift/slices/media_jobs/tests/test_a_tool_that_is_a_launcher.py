@@ -11,7 +11,7 @@ from sift.kernel import subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, VerdictProduct
 from sift.kernel.hardware import HardwareReport
-from sift.kernel.jobs import JobContext, JobFailedPermanently
+from sift.kernel.jobs import JobContext, JobFailedPermanently, register_handler
 from sift.slices.media_jobs import jobs, registration
 
 pytestmark = pytest.mark.unit
@@ -101,7 +101,7 @@ async def test_a_file_s_own_task_fails_in_words_before_any_product_reads_the_fil
     found: dict[str, Callable[[JobContext], Awaitable[None]]] = {}
     built: list[str] = []
 
-    claim = file_jobs.register_handler
+    claim = register_handler
 
     def keep(job_type: str, handler: Callable[[JobContext], Awaitable[None]], **more: Any) -> None:
         found[job_type] = handler
