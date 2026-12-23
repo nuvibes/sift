@@ -114,11 +114,6 @@ async def test_two_walls_one_hidden_keep_their_own_time_and_hours(world: World) 
 
 def test_the_figures_nothing_hidden_moves() -> None:
     assert {
-        "decided",
-        "decided:queue",
-        "faces_named",
-        "faces_found",
-        "fingerprints_made",
         "work_ms:family",
         "session_ms:session",
         "session_ms:device",
@@ -135,7 +130,7 @@ async def test_a_moved_stamp_counts_only_what_hidden_can_move(world: World) -> N
         return await world.db.fetch_all(statement, params)
 
     kept = [
-        store.DayRow(DAY.isoformat(), "decided", "", 4, 0),
+        store.DayRow(DAY.isoformat(), "work_ms:family", "scan", 4, 0),
         store.DayRow(DAY.isoformat(), "viewed_ms", "", MINUTE, 0),
     ]
     await world.set_hidden(clip, True)
@@ -143,7 +138,7 @@ async def test_a_moved_stamp_counts_only_what_hidden_can_move(world: World) -> N
     assert asked == []
     split = await store.resplit(fetch, world.user, DAY, kept)
     assert [(row.whole, row.hidden) for row in split] == [(4, 0), (MINUTE, MINUTE)]
-    assert STATEMENTS["viewed_ms"] in asked and STATEMENTS["decided"] not in asked
+    assert STATEMENTS["viewed_ms"] in asked and STATEMENTS["work_ms:family"] not in asked
 
 
 async def test_a_wall_past_midnight_is_each_days_own_part(world: World) -> None:

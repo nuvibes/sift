@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What was rated, decided, filed, arrived, removed and done by Sift on a day: the statements and
-the access layer's readers, registered in `metrics.STATEMENTS`.
+the readers, registered in `metrics.STATEMENTS`.
 """
 
 from __future__ import annotations
@@ -10,7 +10,9 @@ from typing import Any
 
 from sift.kernel.access import arrivals
 from sift.kernel.access.arrivals import Fetch
+from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.db import Row
+from sift.kernel.sql_splice import splice
 
 # Files rated and starred, each file once a day however often its rating moved; only files, or a
 # month of rating people would read as files rated.
@@ -80,40 +82,103 @@ SELECT o.subject_id AS key, COUNT(*) AS whole,
 
 
 # A decision is a judgement on an Organize queue, undone ones left out, so a file renamed or moved is
-# none; a count names nothing, so none of it is hidden.
-DECIDED = """
-SELECT '' AS key, COUNT(*) AS whole, 0 AS hidden
+# none. It is hidden where History keeps its line from the User while Hidden is locked, or where a
+# file of it was in their Hidden as it was deleted.
+_DECIDED_HERE = splice(
+    """
+SELECT d.queue AS queue,
+       CASE WHEN 1 = 1 {{NOTHING_HIDDEN}}
+             AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects gone
+                               JOIN file_departure_viewers v
+                                 ON v.user_id = :viewer AND v.asset_id = gone.subject_id
+                              WHERE gone.decision_id = d.id AND gone.kind = 'asset'
+                                AND v.concealed = 1)
+            THEN 0 ELSE 1 END AS hid
   FROM workbench_decisions d
- WHERE d.actor_id = :user AND d.actor_kind = 'user'
+ WHERE d.actor_id = :viewer AND d.actor_kind = 'user'
    AND d.decided_at >= :start AND d.decided_at < :end
    AND d.queue NOT IN ('ledger', 'batch-rename', 'file-move') AND d.reversed_at IS NULL
-HAVING COUNT(*) > 0
-"""
+""",
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+
+DECIDED = splice(
+    "SELECT '' AS key, COUNT(*) AS whole, SUM(x.hid) AS hidden FROM ({{HERE}}) x"
+    " HAVING COUNT(*) > 0",
+    HERE=_DECIDED_HERE,
+)
+
+DECIDED_QUEUE = splice(
+    "SELECT x.queue AS key, COUNT(*) AS whole, SUM(x.hid) AS hidden FROM ({{HERE}}) x"
+    " GROUP BY x.queue",
+    HERE=_DECIDED_HERE,
+)
+
+_IS_ADMIN = "SELECT role = 'admin' AS admin FROM users WHERE id = :user"
 
 
-DECIDED_QUEUE = """
-SELECT d.queue AS key, COUNT(*) AS whole, 0 AS hidden
-  FROM workbench_decisions d
- WHERE d.actor_id = :user AND d.actor_kind = 'user'
-   AND d.decided_at >= :start AND d.decided_at < :end
-   AND d.queue NOT IN ('ledger', 'batch-rename', 'file-move') AND d.reversed_at IS NULL
- GROUP BY d.queue
-"""
+async def _as_history_reads(
+    statement: str, fetch: Fetch, params: Mapping[str, Any]
+) -> Sequence[Row]:
+    """The statement with what History's rule binds: this User, with Hidden locked."""
+    admin = any(row["admin"] for row in await fetch(_IS_ADMIN, {"user": params["user"]}))
+    return await fetch(
+        statement,
+        {
+            "viewer": params["user"],
+            "start": params["start"],
+            "end": params["end"],
+            "reveal": 0,
+            "admin": int(admin),
+        },
+    )
+
+
+async def decided(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:
+    return await _as_history_reads(DECIDED, fetch, params)
+
+
+async def decided_queue(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:
+    return await _as_history_reads(DECIDED_QUEUE, fetch, params)
 
 
 # Faces this User named, by face: the `track_ids` of the three naming acts' receipts
-# (`FACE_NAMING_ACTS`), read only where the payload is JSON so one bad receipt stops nothing.
+# (`FACE_NAMING_ACTS`), read only where the payload is JSON so one bad receipt stops nothing. A face
+# is hidden with its file, found through the face a rescan found it again as, or with the person it
+# was named as; one that is gone is hidden where any file of its press is, or was as it went.
 FACES_NAMED = """
-SELECT '' AS key,
-       SUM(json_array_length(d.payload, '$.track_ids')) AS whole,
-       0 AS hidden
-  FROM workbench_decisions d
- WHERE d.actor_id = :user AND d.actor_kind = 'user'
-   AND d.decided_at >= :start AND d.decided_at < :end
-   AND d.queue = 'identified' AND d.verb = 'decided' AND d.reversed_at IS NULL
-   AND CASE WHEN json_valid(d.payload) THEN json_extract(d.payload, '$.act') END
-       IN ('named-groups', 'agreed-with-matches', 'agreed-with-proposals')
-HAVING SUM(json_array_length(d.payload, '$.track_ids')) > 0
+SELECT '' AS key, COUNT(*) AS whole,
+       SUM(CASE
+           WHEN EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                          JOIN person_user_state h
+                            ON h.person_id = s.subject_id AND h.user_id = :user AND h.hidden = 1
+                         WHERE s.decision_id = x.id AND s.kind = 'person') THEN 1
+           WHEN x.file IS NOT NULL
+           THEN NOT EXISTS (SELECT 1 FROM viewer_assets va
+                             WHERE va.user_id = :user AND va.asset_id = x.file AND va.concealed = 0)
+           ELSE EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                         WHERE s.decision_id = x.id AND s.kind = 'asset'
+                           AND (EXISTS (SELECT 1 FROM viewer_assets va
+                                         WHERE va.user_id = :user AND va.asset_id = s.subject_id
+                                           AND va.concealed = 1)
+                                OR EXISTS (SELECT 1 FROM file_departure_viewers v
+                                            WHERE v.user_id = :user AND v.asset_id = s.subject_id
+                                              AND v.concealed = 1)))
+           END) AS hidden
+  FROM (SELECT d.id,
+               COALESCE((SELECT t.asset_id FROM face_tracks t WHERE t.id = f.value),
+                        (SELECT n.asset_id FROM face_successors n WHERE n.track_id = f.value))
+                 AS file
+          FROM workbench_decisions d,
+               json_each(CASE WHEN json_valid(d.payload)
+                               AND json_type(d.payload, '$.track_ids') = 'array'
+                              THEN d.payload ELSE '{}' END, '$.track_ids') f
+         WHERE d.actor_id = :user AND d.actor_kind = 'user'
+           AND d.decided_at >= :start AND d.decided_at < :end
+           AND d.queue = 'identified' AND d.verb = 'decided' AND d.reversed_at IS NULL
+           AND CASE WHEN json_valid(d.payload) THEN json_extract(d.payload, '$.act') END
+               IN ('named-groups', 'agreed-with-matches', 'agreed-with-proposals')) x
+HAVING COUNT(*) > 0
 """
 
 
@@ -173,7 +238,10 @@ SELECT r.family AS key, SUM(r.worker_ms) AS whole, 0 AS hidden
 
 # In milliseconds: the faces slice stamps a face with `now_ms()` and the day is bound in seconds.
 FACES_FOUND = """
-SELECT '' AS key, COUNT(*) AS whole, 0 AS hidden
+SELECT '' AS key, COUNT(*) AS whole,
+       SUM(NOT EXISTS (SELECT 1 FROM viewer_assets va
+                        WHERE va.user_id = :user AND va.asset_id = t.asset_id
+                          AND va.concealed = 0)) AS hidden
   FROM face_tracks t
  WHERE t.created_at >= :start * 1000 AND t.created_at < :end * 1000
 HAVING COUNT(*) > 0
@@ -181,12 +249,55 @@ HAVING COUNT(*) > 0
 
 
 # `work_runs.files` is JSON by kind; summed as a column it is text read as 0, so the `n`s are
-# added from the JSON, and a value that is not JSON counts nothing.
+# added from the JSON, and a value that is not JSON counts nothing. For a User with any file in
+# Hidden, or deleted while there, a run's files less those its History line (`FilesDone.kept`) says
+# they were not shown, a file it lists as it is now; all of a run whose line does not say.
 FINGERPRINTS_MADE = """
-SELECT '' AS key, SUM(COALESCE(json_extract(f.value, '$.n'), 0)) AS whole, 0 AS hidden
-  FROM work_runs r,
-       json_each(CASE WHEN json_valid(r.files) THEN r.files ELSE '{}' END) f
- WHERE r.started_at >= :start AND r.started_at < :end AND r.finished_at IS NOT NULL
-   AND r.family = 'fingerprint'
-HAVING SUM(COALESCE(json_extract(f.value, '$.n'), 0)) > 0
+WITH h AS MATERIALIZED (
+  SELECT EXISTS (SELECT 1 FROM viewer_assets va
+                  WHERE va.user_id = :user AND va.concealed = 1)
+      OR EXISTS (SELECT 1 FROM file_departure_viewers v
+                  WHERE v.user_id = :user AND v.concealed = 1) AS hides
+),
+r AS MATERIALIZED (
+  SELECT (SELECT SUM(COALESCE(json_extract(f.value, '$.n'), 0))
+            FROM json_each(CASE WHEN json_valid(w.files) THEN w.files ELSE '{}' END) f) AS n,
+         CASE WHEN h.hides THEN
+           (SELECT CASE WHEN json_valid(e.payload) THEN e.payload END
+              FROM workbench_decision_subjects s
+              JOIN workbench_decisions e ON e.id = s.decision_id AND e.verb = 'ran'
+             WHERE s.kind = 'run' AND s.subject_id = w.id LIMIT 1) END AS line
+    FROM h, work_runs w
+   WHERE w.started_at >= :start AND w.started_at < :end AND w.finished_at IS NOT NULL
+     AND w.family = 'fingerprint'
+)
+SELECT '' AS key, SUM(r.n) AS whole,
+       CASE WHEN h.hides THEN SUM(MIN(r.n, CASE
+           WHEN json_type(r.line, '$.only') = 'array'
+           THEN CASE WHEN EXISTS (SELECT 1 FROM viewer_assets va
+                                   WHERE va.user_id = :user AND va.concealed = 0
+                                     AND va.asset_id = json_extract(r.line, '$.only[0]')) THEN 0
+                     WHEN json_type(r.line, '$.only[2]') = 'array'
+                      AND NOT EXISTS (SELECT 1 FROM viewer_assets va
+                                       WHERE va.user_id = :user
+                                         AND va.asset_id = json_extract(r.line, '$.only[0]'))
+                      AND NOT EXISTS (SELECT 1 FROM json_each(r.line, '$.only[2]') u
+                                       WHERE u.value = :user) THEN 0
+                     ELSE r.n END
+           WHEN json_extract(r.line, '$.hidden.unnamed') = 0
+           THEN COALESCE(json_extract(r.line, '$.hidden.users."' || :user || '"[0]'), 0)
+                + (SELECT COALESCE(SUM(COALESCE(
+                            json_extract(r.line, '$.hidden.again."' || k.id || '"[0]'), 1)), 0)
+                     FROM (SELECT value AS id, key AS at FROM json_each(r.line, '$.each.new.ids')
+                           UNION ALL
+                           SELECT value, key + json_array_length(r.line, '$.each.new.ids')
+                             FROM json_each(r.line, '$.each.files.ids')) k
+                     LEFT JOIN viewer_assets va ON va.user_id = :user AND va.asset_id = k.id
+                    WHERE va.concealed = 1
+                       OR (va.asset_id IS NULL
+                           AND k.at IN (SELECT value FROM json_each(
+                                 r.line, '$.hidden.users."' || :user || '"[2]'))))
+           ELSE r.n END)) ELSE 0 END AS hidden
+  FROM h, r
+HAVING SUM(r.n) > 0
 """

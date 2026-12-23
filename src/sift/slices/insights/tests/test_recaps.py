@@ -21,7 +21,7 @@ from sift.kernel.wire import HistoryPiece
 from sift.slices.insights import path, recaps, recaps_recipes, store
 from sift.slices.insights.metrics import METRICS_VERSION
 from sift.slices.insights.recaps import PeriodKind, due, period_of
-from sift.slices.insights.recaps_models import NamedThing, Recap, RecapHead, Recipe
+from sift.slices.insights.recaps_models import NamedThing, Recap, RecapCard, RecapHead, Recipe
 from sift.slices.insights.tests.conftest import World, at
 
 pytestmark = pytest.mark.integration
@@ -890,3 +890,24 @@ async def test_alongside_in_a_recap_names_the_top_person_where_it_is_them(world:
         "Over 10 days, the days you viewed Elina Sorrel most were the days you added the most"
         " files to your favorites."
     )
+
+
+async def test_a_recap_leaves_out_the_faces_named_of_files_in_hidden(world: World) -> None:
+    """The month's 30 faces and 120 questions are recorded no more, so for a User who hides a file
+    they are not known to be shown: locked neither is said, and open both are."""
+    await september(world)
+    await world.run("DELETE FROM insight_days WHERE metric = 'files_added'")
+    kept = await made(world)
+
+    async def did(*, unlocked: bool) -> list[RecapCard]:
+        opened = await open_as(world, kept, reader(world, unlocked=unlocked))
+        return [one for one in opened.cards if one.kind == "sift_did"]
+
+    (before,) = await did(unlocked=False)
+    assert "30 faces" in words(before.statement) and before.figure is not None
+    assert (before.figure.label, before.figure.value) == ("Faces named", 30)
+    await world.add_file("image", hidden=True)
+    await world.bump_stamp()
+    assert await did(unlocked=False) == []
+    # The same card, no part of it said to be in Hidden.
+    assert await did(unlocked=True) == [before]

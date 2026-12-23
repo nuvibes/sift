@@ -52,7 +52,7 @@ from sift.kernel.db import Database
 from sift.kernel.log import get_logger
 from sift.kernel.wire import pieces_of
 from sift.slices.insights import statements, store
-from sift.slices.insights.metrics import split_file_key
+from sift.slices.insights.metrics import WORK, split_file_key
 from sift.slices.insights.models import Bar, BarPart, Chart, NamedRow, cover_of
 from sift.slices.insights.path import achievement_head
 from sift.slices.insights.recaps_cards import (
@@ -232,7 +232,9 @@ def _spoken(
 
 
 def _hidden_figures(drawn: RecapCard, words: Said, hidden: Mapping[str, int]) -> None:
-    """Each figure's hidden part, for an open vault: nothing while locked (`hidden` empty)."""
+    """Each figure's hidden part, for an open vault: nothing while locked (`hidden` empty),
+    and none of `WORK`, as `router_blocks.Book.figure` says."""
+    hidden = {name: part for name, part in hidden.items() if _parts(name)[1] not in WORK}
     if drawn.figure is not None:
         drawn.figure.hidden_part = sum(hidden.get(name, 0) for name in _figure_names(words))
     for figure, cell in zip(drawn.figures, words.cells, strict=True):

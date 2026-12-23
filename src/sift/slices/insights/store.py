@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from hashlib import blake2b
-from typing import Final
+from typing import Final, NamedTuple
 from weakref import WeakKeyDictionary
 
 from sift.kernel import when as machine
@@ -28,11 +28,12 @@ from sift.slices.insights.metrics import (
     DAY_PLAYS,
     DAY_RAN_ON_FILES,
     FROM_WALLS,
-    IMPORTED,
     METRICS,
     METRICS_VERSION,
     MINUTES,
     NEVER_HIDDEN,
+    NO_SITTING,
+    WORK,
     rows_of,
     walls_of,
 )
@@ -183,7 +184,7 @@ async def count_day(
         raise ValueError(f"not a metric: {', '.join(unknown)}")
     start, end = day_bounds(day)
     base = {"user": user_id, "start": start, "end": end}
-    if IMPORTED.issuperset(asked):
+    if NO_SITTING.issuperset(asked):
         return await _counted(fetch, day, asked, base)
     (anything,) = await fetch(ANYTHING, base)
     if not anything["anything"] and not await rows_of("files_added", fetch, base):
@@ -229,6 +230,10 @@ HIDDEN_MARK: Final = "hidden_mark"
 #: The mark of the files opened the next day, which only the latest finish reads.
 RAN_ON: Final = "ran_on"
 _RAN_ON_METRICS: Final = frozenset({"latest_finish"})
+#: Which rule a day's split was made by. Raised when a metric starts to have a hidden part; a day
+#: filed by an earlier one has its `WORK` counted again wherever it is read.
+RULE: Final = "rule"
+SPLIT_RULE: Final = 2
 
 #: Every file a span's figures ask the vault about and the User is not shown now. A download whose
 #: file has gone is named by its own id.
@@ -303,11 +308,12 @@ def moved(day: str, metrics: Iterable[str], kept: Marks, now: Marks) -> frozense
     if kept.get((day, "")) != now[(day, "")]:
         return asked
     ran_on = kept.get((day, RAN_ON)) != now[(day, RAN_ON)]
-    return asked & (IMPORTED | _RAN_ON_METRICS if ran_on else IMPORTED)
+    return asked & (NO_SITTING | _RAN_ON_METRICS if ran_on else NO_SITTING)
 
 
 def mark_rows(day: str, marks: Marks) -> list[DayRow]:
-    return [DayRow(day, HIDDEN_MARK, key, marks[(day, key)], 0) for key in ("", RAN_ON)]
+    kept = {"": marks[(day, "")], RAN_ON: marks[(day, RAN_ON)], RULE: SPLIT_RULE}
+    return [DayRow(day, HIDDEN_MARK, key, whole, 0) for key, whole in kept.items()]
 
 
 async def add_up(fetch: Fetch, user_id: str, day: date) -> list[DayRow]:
@@ -367,23 +373,43 @@ async def added_up_to(database: Database, user_id: str) -> date | None:
 #: A year of two periods for a household of Users, each a handful of numbers.
 READ_SPLITS_KEPT: Final = 4096
 
+
+class Fresh(NamedTuple):
+    """A day's hidden parts counted afresh."""
+
+    hidden: dict[tuple[str, str], int]
+    #: Each metric of `WORK`: what of it is still recorded and not hidden, by key, for a User with
+    #: a file in Hidden or deleted while there; None for any other.
+    shown: dict[str, dict[str, int] | None]
+
+
 #: Per database, so two never answer for each other and a dropped one takes its splits along.
-_READ_SPLITS: WeakKeyDictionary[Database, MarkedMemo[dict[tuple[str, str], int]]] = (
-    WeakKeyDictionary()
-)
+_READ_SPLITS: WeakKeyDictionary[Database, MarkedMemo[Fresh]] = WeakKeyDictionary()
+_READ_MARKS: WeakKeyDictionary[Database, MarkedMemo[Marks]] = WeakKeyDictionary()
+
+_HIDES_A_FILE = """
+SELECT EXISTS (SELECT 1 FROM viewer_assets va WHERE va.user_id = :user AND va.concealed = 1)
+    OR EXISTS (SELECT 1 FROM file_departure_viewers v
+                WHERE v.user_id = :user AND v.concealed = 1) AS hides
+"""
 
 
-async def fresh_hidden(
-    fetch: Fetch, user_id: str, day: date, metrics: Iterable[str]
-) -> dict[tuple[str, str], int]:
+async def fresh_hidden(fetch: Fetch, user_id: str, day: date, metrics: Iterable[str]) -> Fresh:
     """Which part of each of these metrics' rows of one day is hidden now, counted afresh; a
     metric in `NEVER_HIDDEN` is not counted."""
     moved = set(metrics) - NEVER_HIDDEN
     if not moved:
-        return {}
-    return {
-        (row.metric, row.key): row.hidden for row in await count_day(fetch, user_id, day, moved)
-    }
+        return Fresh({}, {})
+    counted = await count_day(fetch, user_id, day, moved)
+    shown: dict[str, dict[str, int] | None] = {}
+    if work := moved & WORK:
+        (one,) = await fetch(_HIDES_A_FILE, {"user": user_id})
+        shown = {metric: {} if one["hides"] else None for metric in work}
+    for row in counted:
+        left = shown.get(row.metric)
+        if left is not None:
+            left[row.key] = row.whole - row.hidden
+    return Fresh({(row.metric, row.key): row.hidden for row in counted}, shown)
 
 
 async def resplit(
@@ -400,10 +426,12 @@ async def resplit(
     return _split_with(stored, fresh)
 
 
-def _read_splits(database: Database) -> MarkedMemo[dict[tuple[str, str], int]]:
-    memo = _READ_SPLITS.get(database)
+def _memo_of[T](
+    memos: WeakKeyDictionary[Database, MarkedMemo[T]], database: Database
+) -> MarkedMemo[T]:
+    memo = memos.get(database)
     if memo is None:
-        memo = _READ_SPLITS[database] = MarkedMemo(kept=READ_SPLITS_KEPT)
+        memo = memos[database] = MarkedMemo(kept=READ_SPLITS_KEPT)
     return memo
 
 
@@ -412,8 +440,8 @@ async def _read_marks(database: Database, user_id: str, stale: set[str], stamp: 
     if not stale:
         return {}
     first, last = date.fromisoformat(min(stale)), date.fromisoformat(max(stale))
-    return await _read_splits(database).get(
-        (HIDDEN_MARK, user_id, first, last),
+    return await _memo_of(_READ_MARKS, database).get(
+        (user_id, first, last),
         str(stamp),
         lambda: hidden_marks(database.fetch_all, user_id, first, last),
     )
@@ -429,7 +457,7 @@ async def _read_split(
 ) -> list[DayRow]:
     """The stored rows with these metrics split again: worked out once per day and stamp, then
     answered from memory."""
-    fresh = await _read_splits(database).get(
+    fresh = await _memo_of(_READ_SPLITS, database).get(
         (user_id, day.isoformat(), metrics),
         str(stamp),
         lambda: fresh_hidden(database.fetch_all, user_id, day, metrics),
@@ -437,11 +465,18 @@ async def _read_split(
     return _split_with(stored, fresh)
 
 
-def _split_with(stored: Sequence[DayRow], fresh: dict[tuple[str, str], int]) -> list[DayRow]:
-    """The stored rows with the fresh hidden parts: see `resplit` for the rules."""
+def _split_with(stored: Sequence[DayRow], fresh: Fresh) -> list[DayRow]:
+    """The stored rows with the fresh hidden parts: see `resplit` for the rules. Work whose record
+    has gone since the day was filed cannot be asked about, so it is hidden from a User who hides."""
     out: list[DayRow] = []
     for row in stored:
-        hidden = fresh.get((row.metric, row.key), row.hidden)
+        where = (row.metric, row.key)
+        if row.metric not in fresh.shown:
+            hidden = fresh.hidden.get(where, row.hidden)
+        elif (left := fresh.shown[row.metric]) is None:
+            hidden = fresh.hidden.get(where, 0)
+        else:
+            hidden = max(0, row.whole - left.get(row.key, 0))
         out.append(DayRow(row.day, row.metric, row.key, row.whole, min(hidden, row.whole)))
     return out
 
@@ -458,8 +493,12 @@ async def _split_now(
     marks = await _read_marks(database, user_id, stale, stamp)
     out: list[DayRow] = []
     for day, rows_of_day in sorted(by_day.items()):
-        asked = (row.metric for row in rows_of_day)
-        again = moved(day, asked, kept, marks) if day in stale else None
+        asked = frozenset(row.metric for row in rows_of_day)
+        again: frozenset[str] = frozenset()
+        if day in stale:
+            again = moved(day, asked, kept, marks)
+        elif kept.get((day, RULE)) != SPLIT_RULE:
+            again = asked & WORK
         if again:
             when = date.fromisoformat(day)
             out.extend(await _read_split(database, user_id, when, stamp, rows_of_day, again))

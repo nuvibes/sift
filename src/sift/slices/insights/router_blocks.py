@@ -25,7 +25,7 @@ from sift.kernel.wire import HistoryPiece, pieces_of
 from sift.kernel.workbench import Card, Workbench
 from sift.slices.insights import statements as st
 from sift.slices.insights import store, together
-from sift.slices.insights.metrics import MINUTES, split_file_key
+from sift.slices.insights.metrics import MINUTES, WORK, split_file_key
 from sift.slices.insights.models import (
     Bar,
     BarPart,
@@ -88,6 +88,8 @@ class Book:
     daily: dict[str, dict[tuple[str, str], int]] = field(default_factory=dict)
     #: Whether anything this period counted came from hidden things.
     any_hidden: bool = False
+    #: The metrics some of which came from hidden things.
+    part_hidden: set[str] = field(default_factory=set)
 
     @classmethod
     def of(cls, rows: Iterable[store.DayRow], *, locked: bool) -> Book:
@@ -96,7 +98,9 @@ class Book:
             value = row.shown(locked=locked)
             where = (row.metric, row.key)
             book.daily.setdefault(row.day, {})[where] = value
-            book.any_hidden = book.any_hidden or row.hidden > 0
+            if row.hidden > 0:
+                book.any_hidden = True
+                book.part_hidden.add(row.metric)
             if row.metric in MINUTES:
                 continue
             book.shown[where] = book.shown.get(where, 0) + value
@@ -143,7 +147,8 @@ class Book:
             label=label,
             value=self.shown.get((metric, key), 0),
             unit=unit,
-            hidden_part=0 if self.locked else self.hidden_of(metric, key),
+            # Of `WORK`, the part is also what is not known to be shown, so it is never said.
+            hidden_part=0 if self.locked or metric in WORK else self.hidden_of(metric, key),
             caption=pieces_of(caption) if caption else [],
         )
 
@@ -888,6 +893,9 @@ def _machine(page: Page) -> InsightsBlock:
         )
         for words, value in sorted(families.items(), key=lambda one: (-one[1], one[0]))
     ]
+    fingerprinted = book.figure("Files fingerprinted", "fingerprints_made", "count")
+    # Locked, nothing says how many of a run's files are in Hidden, and 0 would be untrue.
+    unsaid = fingerprinted.value == 0 and "fingerprints_made" in book.part_hidden
     return _block(
         "machine",
         [
@@ -897,7 +905,7 @@ def _machine(page: Page) -> InsightsBlock:
         figures=[
             Figure(label="Tasks", value=sum(families.values()), unit="ms"),
             book.figure("Faces found", "faces_found", "count"),
-            book.figure("Files fingerprinted", "fingerprints_made", "count"),
+            *([] if unsaid else [fingerprinted]),
         ],
         lists=[NamedList(title="By task", rows=rows) if rows else None],
     )

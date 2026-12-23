@@ -14,7 +14,7 @@ from sift.kernel.db import Database
 from sift.kernel.log import get_logger
 from sift.kernel.when import day_of
 from sift.slices.insights import store
-from sift.slices.insights.metrics import IMPORTED, PICKUP_GAP_SECONDS
+from sift.slices.insights.metrics import NO_SITTING, PICKUP_GAP_SECONDS
 from sift.slices.insights.store import HIDDEN_MARK, DayRow, Marks, day_bounds, local_today
 
 log = get_logger(__name__)
@@ -72,12 +72,12 @@ _STALE_DAYS = """
 SELECT DISTINCT day FROM insight_days WHERE user_id = ? AND split_at < ? ORDER BY day
 """
 
-#: A day filed before days kept their marks.
+#: A day filed before days kept their marks, or whose split was made by an earlier rule.
 _UNMARKED = """
 SELECT d.user_id AS user_id, d.day AS day, u.cache_stamp AS stamp
   FROM insight_days d JOIN users u ON u.id = d.user_id
  GROUP BY d.user_id, d.day
-HAVING MAX(d.metric = 'hidden_mark') = 0
+HAVING MAX(d.metric = 'hidden_mark' AND d.key = 'rule' AND d.whole = ?) = 0
  LIMIT 1
 """
 
@@ -223,7 +223,7 @@ async def split_stale_days(database: Database) -> bool:
     for day in days:
         stored, kept = await _rows_and_marks(database, user_id, day)
         again = store.moved(day, (row.metric for row in stored), kept, now)
-        if again - IMPORTED:
+        if again - NO_SITTING:
             first_moved = first_moved or (day, stored, again)
             continue
         settled[day] = await _changed(database, user_id, day, stored, again)
@@ -251,9 +251,9 @@ async def _changed(
 
 
 async def mark_one_day(database: Database) -> bool:
-    """Work out the split of one day filed without its marks, and file them. False when every day
-    has them."""
-    found = await database.fetch_one(_UNMARKED)
+    """Work out the split of one day filed without its marks or by an earlier rule, and file them.
+    False when every day has them."""
+    found = await database.fetch_one(_UNMARKED, (store.SPLIT_RULE,))
     if found is None:
         return False
     user_id, day, stamp = str(found["user_id"]), str(found["day"]), int(found["stamp"])

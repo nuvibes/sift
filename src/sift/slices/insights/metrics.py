@@ -226,8 +226,8 @@ STATEMENTS: Final[Mapping[str, Counter]] = {
     "o": record.O_PRESSES,
     "o:file": record.O_FILE,
     "starred:file": record.STARRED_FILE,
-    "decided": record.DECIDED,
-    "decided:queue": record.DECIDED_QUEUE,
+    "decided": record.decided,
+    "decided:queue": record.decided_queue,
     "faces_named": record.FACES_NAMED,
     "files_filed": record.FILES_FILED,
     "files_added": record.files_added,
@@ -262,9 +262,14 @@ NEVER_HIDDEN: Final = frozenset(
     if isinstance(one, str) and one.count("AS hidden") == one.count(" 0 AS hidden")
 )
 
-#: The metrics about files imported that day, which no sitting names: `store.hidden_marks` leaves
-#: them out, so a stale day always counts them again.
-IMPORTED: Final = frozenset({"files_added", "files_added:site"})
+#: What the User answered and what Sift made of the files.
+WORK: Final = frozenset(
+    {"decided", "decided:queue", "faces_named", "faces_found", "fingerprints_made"}
+)
+
+#: The metrics no sitting names: `store.hidden_marks` leaves them out, so a stale day always counts
+#: them again, and none needs the day's views.
+NO_SITTING: Final = frozenset({"files_added", "files_added:site"}) | WORK
 
 
 async def walls_of(fetch: Fetch, params: Mapping[str, Any]) -> str:
