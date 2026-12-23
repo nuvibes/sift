@@ -24,8 +24,8 @@ DELETE_FIRST_PAGE = 50
 
 _DELETE = "DELETE FROM photo_sets WHERE id = ?"
 _STOP_FILLING = "DELETE FROM photo_set_filling WHERE photo_set_id = ?"
-#: Kept until the set goes, by cascade (`schema._CREATE_DELETING`); a delete taken up again keeps
-#: what was first asked.
+#: Kept until the set goes, by cascade (`kernel/access/photo_sets_deleting`); a delete taken up again
+#: keeps what was first asked.
 _KEEP_DELETING = (
     "INSERT INTO photo_set_deleting"
     " (photo_set_id, actor_kind, actor_id, recorded, under_floor, started_at)"
@@ -42,7 +42,6 @@ _LET_GO_OF_SOURCE = (
     " WHERE id = ?"
 )
 _BEING_DELETED = "SELECT 1 FROM photo_set_deleting WHERE photo_set_id = ?"
-_ANY_BEING_DELETED = "SELECT 1 FROM photo_set_deleting LIMIT 1"
 _PICTURES_IN = (
     "SELECT COUNT(*) AS n FROM photo_set_items"
     " WHERE photo_set_id IN (SELECT value FROM json_each(?))"
@@ -124,9 +123,6 @@ class DeletingMixin(PhotoSetServiceBase):
 
     async def being_deleted(self, photo_set_id: str) -> bool:
         return await self._db.fetch_one(_BEING_DELETED, (photo_set_id,)) is not None
-
-    async def any_being_deleted(self) -> bool:
-        return await self._db.fetch_one(_ANY_BEING_DELETED, ()) is not None
 
     async def pictures_in(self, photo_set_ids: Sequence[str]) -> int:
         """How many pictures these sets hold between them, unscoped."""

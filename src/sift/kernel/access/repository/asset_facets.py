@@ -19,6 +19,7 @@ from sift.kernel.access.constraints import (
 from sift.kernel.access.filter_parts import ASKED_BANDS, foreign_owner, guest_owner
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.loop_reach import loop_shown
+from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_link import SET_NAME, duration_band, release_year
 from sift.kernel.access.visibility_by_media import (
@@ -456,6 +457,7 @@ _CONCEALED_BY_FACET: dict[str, str] = {
     name: (_CONCEALED_SITE if name == "sites" else _CONCEALED_VALUE) for name in _NAMED_FACETS
 } | {
     "collections": _CONCEALED_VALUE + _FOREIGN_SHELF,
+    "photo_sets": _CONCEALED_VALUE + "\n   AND " + not_being_deleted("fx.id"),
     "usernames": _CONCEALED_USERNAME,
     "in": _CONCEALED_VALUE + _SHOWN_FOLDER,
 }

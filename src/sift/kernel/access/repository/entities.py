@@ -14,6 +14,7 @@ from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
 from sift.kernel.access.filter_parts import foreign_shelf
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.loop_reach import loop_id_shown
+from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.repository.wall_collections import _COLLECTIONS, _COLLECTIONS_STORED
 from sift.kernel.access.repository.wall_collections import (
     _VISIBLE_COLLECTIONS as _VISIBLE_COLLECTIONS,
@@ -460,7 +461,7 @@ own(id, kind, partner) AS (
   SELECT s.id, 'photo_set', ot.photo_set_id
     FROM page s
     CROSS JOIN photo_set_tags ot INDEXED BY ix_pst_tag ON ot.tag_id = s.id
-   WHERE :kind = 'tag' AND {{OWN_PHOTO_SET}}
+   WHERE :kind = 'tag' AND {{OWN_PHOTO_SET}} AND {{OWN_SET_STANDS}}
 ),
 -- A username partner stands for every site above it, which is what the Sites tab lists.
 --
@@ -490,7 +491,7 @@ resolved(id, kind, partner) AS (
 counted(id, kind, n) AS (
   SELECT r.id, r.kind, COUNT(DISTINCT r.partner)
     FROM resolved r
-   WHERE :reveal_named = 1 OR NOT (CASE r.kind
+   WHERE (:reveal_named = 1 OR NOT (CASE r.kind
      WHEN 'person' THEN EXISTS (SELECT 1 FROM person_user_state h
                                  WHERE h.person_id = r.partner AND h.user_id = :viewer
                                    AND h.hidden = 1)
@@ -508,11 +509,13 @@ counted(id, kind, n) AS (
      WHEN 'site' THEN {{SITE_CONCEALED_PARTNER}}
      -- A Loop has no hide of its own: its file's verdict, already applied above, is the whole rule.
      WHEN 'loop' THEN 0
-     ELSE 1 END)
+     ELSE 1 END))
      -- And whose Loop it is (`loop_reach`): another User's is never counted for this viewer.
      AND (r.kind != 'loop' OR {{REACHED_LOOP_SHOWN}})
      -- Nor another guest's own collection, which nobody else is told of.
      AND (r.kind != 'collection' OR NOT {{FOREIGN_REACHED}})
+     -- Nor a Photo Set being deleted.
+     AND (r.kind != 'photo_set' OR {{REACHED_SET_STANDS}})
    GROUP BY r.id, r.kind
 ),
 -- The partners READ OFF ONE ROW: every other cell of every card but a site's.
@@ -534,6 +537,14 @@ stored(id, kind, n) AS (
              WHEN 'song' THEN (SELECT COUNT(*) FROM song_user_state h
                                 WHERE h.user_id = :viewer AND h.hidden = 1 AND {{ALIVE_SONG}})
              ELSE 0 END) END
+         -- A Photo Set being deleted is counted by nobody; one this viewer hid is already off above.
+         - CASE x.partner_kind WHEN 'photo_set' THEN
+             (SELECT COUNT(*) FROM photo_set_deleting dx
+               WHERE {{ALIVE_DELETING_SET}}
+                 AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM photo_set_user_state h
+                       WHERE h.photo_set_id = dx.photo_set_id AND h.user_id = :viewer
+                         AND h.hidden = 1)))
+           ELSE 0 END
     FROM page s
     CROSS JOIN {{PARTNERS}} x
       ON x.user_id = :viewer AND x.kind = :kind AND x.object_id = s.id
@@ -672,6 +683,9 @@ SELECT id, kind, SUM(n) AS n
     ALIVE_TAG=_ALIVE_PAIR.format(partner_kind="'tag'", partner="h.tag_id"),
     ALIVE_COLLECTION=_ALIVE_PAIR.format(partner_kind="'collection'", partner="h.collection_id"),
     ALIVE_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="h.photo_set_id"),
+    ALIVE_DELETING_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="dx.photo_set_id"),
+    OWN_SET_STANDS=not_being_deleted("ot.photo_set_id"),
+    REACHED_SET_STANDS=not_being_deleted("r.partner"),
     ALIVE_SONG=_ALIVE_PAIR.format(partner_kind="'song'", partner="h.song_id"),
     ALIVE_TAG_LOOP=_ALIVE_PAIR.format(partner_kind="'loop'", partner="lt.loop_id"),
     PAIRED_LOOP_SHOWN=loop_id_shown("p.id_b"),

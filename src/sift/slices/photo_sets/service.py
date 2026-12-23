@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType
+from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling, whoever_sees, whoever_sees_once_named
@@ -34,6 +35,7 @@ from sift.kernel.ledger import (
     taken_back_sort,
 )
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import (
     LEDGER_QUEUE,
     VIA_ARCHIVE,
@@ -224,7 +226,8 @@ SELECT * FROM photo_sets
 """
 
 #: An unlinked set holding most of these pictures: a library taken out and added back.
-_ORPHAN_HOLDING = """
+_ORPHAN_HOLDING = splice(
+    """
 SELECT ps.*,
        COUNT(*) AS shared,
        (SELECT COUNT(*) FROM photo_set_items every WHERE every.photo_set_id = ps.id) AS held
@@ -233,27 +236,32 @@ SELECT ps.*,
  WHERE ps.origin = ?
    AND ps.folder_id IS NULL
    AND ps.archive_root_id IS NULL
-   AND NOT EXISTS (SELECT 1 FROM photo_set_deleting d WHERE d.photo_set_id = ps.id)
+   AND {{STANDS}}
    AND psi.asset_id IN (SELECT value FROM json_each(?))
  GROUP BY ps.id
  ORDER BY shared DESC, ps.id
  LIMIT 1
-"""
+""",
+    STANDS=not_being_deleted("ps.id"),
+)
 
 #: The set holding every one of these pictures where they are most of it, fullest then oldest.
-_HOLDING = """
+_HOLDING = splice(
+    """
 SELECT ps.id AS id,
        COUNT(*) AS shared,
        (SELECT COUNT(*) FROM photo_set_items every WHERE every.photo_set_id = ps.id) AS held
   FROM photo_sets ps
   JOIN photo_set_items psi ON psi.photo_set_id = ps.id
  WHERE psi.asset_id IN (SELECT value FROM json_each(?))
-   AND NOT EXISTS (SELECT 1 FROM photo_set_deleting d WHERE d.photo_set_id = ps.id)
+   AND {{STANDS}}
  GROUP BY ps.id
 HAVING shared = ? AND shared * 2 > held
  ORDER BY shared DESC, ps.id
  LIMIT 1
-"""
+""",
+    STANDS=not_being_deleted("ps.id"),
+)
 
 #: Guarded on still being an orphan, so a racing pass cannot move a set just tied.
 _TIE_TO_ARCHIVE = (

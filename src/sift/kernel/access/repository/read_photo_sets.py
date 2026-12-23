@@ -13,6 +13,7 @@ from sift.kernel.access.constraints import (
     EntityNarrowing,
 )
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.repository.entities import (
     ENTITY_SORT_SEEN,
@@ -42,11 +43,12 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 _KEPT_SET = kept_counts(
     CountsOf.THING, *FILES, reader=":viewer", kind="'photo_set'", object_id="ps.id"
 )
-#: These sets' names, less any this viewer may not be shown or keeps in a shut Hidden: a set hidden
-#: itself, or one whose every picture they may see is.
+#: These sets' names, less any being deleted, and any this viewer may not be shown or keeps in a
+#: shut Hidden: a set hidden itself, or one whose every picture they may see is.
 _NAMES_OF_SHOWN = (
     "SELECT ps.id AS id, ps.name AS name FROM photo_sets ps"  # noqa: S608
     " WHERE ps.id IN (SELECT value FROM json_each(:ids))"
+    f" AND {not_being_deleted('ps.id')}"
     f" AND {shown('photo_set', 'ps')}"
     " AND (:reveal_named = 1 OR ("
     f"ps.id NOT IN ({hidden_by('photo_set_user_state', 'photo_set_id')})"

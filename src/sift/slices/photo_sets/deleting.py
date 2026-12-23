@@ -3,9 +3,9 @@
 a stop cut short.
 
 A delete lets the set's pictures go a page per write before the set itself goes; its first write
-keeps who asked (`schema._CREATE_DELETING`), and the set's last write drops that row with it. The
-task reads what is left from those rows, never from its payload, and finishes each through the one
-delete, so a set deleted writes the line it owed, once."""
+keeps who asked (`kernel/access/photo_sets_deleting`), and the set's last write drops that row with
+it. The task reads what is left from those rows, never from its payload, and finishes each through
+the one delete, so a set deleted writes the line it owed, once."""
 
 from __future__ import annotations
 

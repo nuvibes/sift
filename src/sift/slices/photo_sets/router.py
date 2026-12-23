@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -168,25 +167,6 @@ async def _require_set(access: Repository, viewer: Viewer, photo_set_id: str) ->
     return photo_set
 
 
-@dataclass(frozen=True)
-class _NoneBeingDeleted(EntityNarrowing):
-    """The wall as filtered, less the sets being deleted."""
-
-    def predicate(self) -> tuple[str, dict[str, object]]:
-        said, bound = super().predicate()
-        return f"({said}) AND {_NOT_GOING}", bound
-
-
-_NOT_GOING = "ps.id NOT IN (SELECT photo_set_id FROM photo_set_deleting)"
-
-
-async def _standing(service: PhotoSetService, rows: EntityNarrowing) -> EntityNarrowing:
-    """The narrowing itself where nothing is being deleted, so a plain wall stays a plain read."""
-    if not await service.any_being_deleted():
-        return rows
-    return _NoneBeingDeleted(rows.subject, rows.picks, rows.refused, rows.impossible)
-
-
 class PhotoSetsNarrowing:
     """What the photo sets on the wall are: their tags, cover, maker, and what has been shared."""
 
@@ -220,7 +200,6 @@ class PhotoSetsNarrowing:
 async def list_photo_sets(
     access: Annotated[Repository, Depends(wiring.access)],
     filling: Annotated[SetsFilling, Depends(_filling)],
-    service: Annotated[PhotoSetService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     narrowed: Annotated[PhotoSetsNarrowing, Depends()],
     prefix: Annotated[str, Query(max_length=MAX_PHOTO_SET_NAME)] = "",
@@ -241,7 +220,7 @@ async def list_photo_sets(
     if sort not in ENTITY_SORT_KEYS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(person=person, tag=tag, site=site, asset=asset)
-    rows = await _standing(service, narrowed.of(viewer))
+    rows = narrowed.of(viewer)
     if start is not None:
         at = await access.position_of_photo_set(
             viewer,
@@ -294,7 +273,6 @@ async def list_photo_sets(
 @router.get("/photo-sets/facets")
 async def photo_set_facets(
     access: Annotated[Repository, Depends(wiring.access)],
-    service: Annotated[PhotoSetService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     narrowed: Annotated[PhotoSetsNarrowing, Depends()],
     facet: Annotated[str, Query()],
@@ -318,7 +296,7 @@ async def photo_set_facets(
         prefix=prefix,
         anywhere=anywhere,
         asset_filter=related_filter(person=person, tag=tag, site=site, asset=asset),
-        narrowing=await _standing(service, narrowed.of(viewer)),
+        narrowing=narrowed.of(viewer),
     )
     return FacetCounts(
         facet=facet,

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -175,6 +176,8 @@ SELECT ps.id, CASE WHEN {{LOCKED}} THEN '' ELSE ps.name END AS name,
   LEFT JOIN whole w ON w.photo_set_id = ps.id
   LEFT JOIN photo_set_user_state h ON h.photo_set_id = ps.id AND h.user_id = :viewer
  WHERE (:photo_set_id IS NULL OR ps.id = :photo_set_id)
+   -- A set being deleted is on no wall and behind no id from its delete's first write.
+   AND {{STANDS}}
    -- The name, where a picker or a box is narrowing the list to what somebody is typing.
    -- Plain prefix matching on the name alone: these two carry no other names to match against,
    -- unlike a tag or a person, so there is nothing here to report having matched INSTEAD.
@@ -240,6 +243,7 @@ SELECT ps.id, CASE WHEN {{LOCKED}} THEN '' ELSE ps.name END AS name,
     ),
     LOCKED=locked_tile("photo_set", "ps"),
     SHOWN=shown("photo_set", "ps"),
+    STANDS=not_being_deleted("ps.id"),
     OWN_TAG=carries_own_tag("photo_set_tags", "photo_set_id", "photo_set", "ps.id"),
 )
 
@@ -258,6 +262,21 @@ _PHOTO_SETS = _wall(_VISIBLE_PHOTO_SETS, "_VISIBLE_PHOTO_SETS")
 PHOTO_SETS_POSITION = _position(_PHOTO_SETS)
 _PHOTO_SETS_HEAD, _PHOTO_SETS_ACCESS = _cut(_VISIBLE_PHOTO_SETS, "_VISIBLE_PHOTO_SETS")
 _PHOTO_SETS_STORED = _with_stored_counts(_VISIBLE_PHOTO_SETS, "_VISIBLE_PHOTO_SETS")
+#: The sets being deleted that the stored total still counts, taken off it: none, nearly always.
+_LESS_DELETING = splice(
+    """
+     - (SELECT COUNT(*) FROM photo_set_deleting dx
+         WHERE (:list_empty = 1 OR EXISTS (SELECT 1 FROM {{KEPT}} dn
+                 WHERE dn.user_id = :viewer AND dn.kind = 'photo_set'
+                   AND dn.object_id = dx.photo_set_id
+                   AND dn.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE dn.concealed END > 0))
+           AND (:reveal_named = 1 OR dx.photo_set_id NOT IN ({{HIDDEN}})))""",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader=":viewer", kind="'photo_set'", object_id="dx.photo_set_id"
+    ),
+    HIDDEN=hidden_by("photo_set_user_state", "photo_set_id"),
+)
+
 #: The plain wall: its total off the stored totals (`plain_total`).
 _PHOTO_SETS_PLAIN = ordered(
     plain_total(
@@ -267,6 +286,7 @@ _PHOTO_SETS_PLAIN = ordered(
         "photo_sets",
         hidden_by("photo_set_user_state", "photo_set_id"),
         "photo_set_user_state",
+        adjust=_LESS_DELETING,
     ),
     "_PHOTO_SETS_PLAIN",
 )

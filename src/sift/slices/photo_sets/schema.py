@@ -7,6 +7,7 @@ set before an edit never reach a guest. A row goes with its act, its set, or its
 
 from __future__ import annotations
 
+from sift.kernel.access.photo_sets_deleting import CREATE_DELETING
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.ledger import place_under
 from sift.kernel.migrations import column_exists
@@ -77,19 +78,6 @@ CREATE TABLE IF NOT EXISTS photo_set_chosen (
 )
 """
 
-#: A set being deleted, kept from the first write until the last, so a stop part way is finished
-#: at the next start with the line its delete owes: who asked, and whether it writes one.
-_CREATE_DELETING = """
-CREATE TABLE IF NOT EXISTS photo_set_deleting (
-  photo_set_id TEXT PRIMARY KEY REFERENCES photo_sets(id) ON DELETE CASCADE,
-  actor_kind   TEXT NOT NULL,
-  actor_id     TEXT,
-  recorded     INTEGER NOT NULL,
-  under_floor  INTEGER,
-  started_at   INTEGER NOT NULL
-)
-"""
-
 #: A ZIP file no scan creates a set from again (`kept_out`). It goes with its folder.
 _CREATE_KEPT_OUT = """
 CREATE TABLE IF NOT EXISTS photo_set_kept_out (
@@ -119,7 +107,7 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
         await connection.execute(_CREATE_CHOSEN)
         await connection.execute(_FILLING_INDEX)
     if on_disk < 3:
-        await connection.execute(_CREATE_DELETING)
+        await connection.execute(CREATE_DELETING)
     if on_disk < 4 and not await column_exists(connection, "photo_set_filling", "receipt_id"):
         await connection.execute(_ADD_RECEIPT)
         await _presses_before_on(connection)

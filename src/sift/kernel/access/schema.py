@@ -5,7 +5,14 @@ from __future__ import annotations
 
 import json
 
-from sift.kernel.access import creator_studios, default_covers, edited, groups, merging
+from sift.kernel.access import (
+    creator_studios,
+    default_covers,
+    edited,
+    groups,
+    merging,
+    photo_sets_deleting,
+)
 from sift.kernel.access.schema_indexes import (
     _ACCESS_INDEXES,
     _CATALOG_82_INDEXES,
@@ -207,6 +214,7 @@ async def initialize_catalog(connection: Connection, on_disk: int) -> None:
         await connection.execute(creator_studios.CREATE_CREATOR_STUDIOS)
         await songs.start(connection)
         await merging.start(connection)
+        await connection.execute(photo_sets_deleting.CREATE_DELETING)
     await schema_steps.from_71(connection, on_disk)
     await schema_steps.from_76(connection, on_disk)
     await schema_steps.from_81(connection, on_disk)

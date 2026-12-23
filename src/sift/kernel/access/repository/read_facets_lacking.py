@@ -9,6 +9,7 @@ from typing import Any
 
 from sift.kernel.access.constraints import NO_FILTER, PRESENCE_LINKS, AssetFilter, Where
 from sift.kernel.access.kept_counts import CountsOf, kept_counts
+from sift.kernel.access.photo_sets_deleting import ANY_BEING_DELETED
 from sift.kernel.access.repository.asset_facets import PHOTO_SETS_BY_NAME
 from sift.kernel.access.repository.facet_column import (
     _EVERY_VALUE,
@@ -60,12 +61,15 @@ class LackingColumns(FacetSearch, FolderNameCounts):
 
     async def _sets_by_name(self, viewer: Viewer, column: _Column) -> str:
         """A column's own statement, or for the stored Photo Sets column its counts by name, once
-        they hold every file; behind placeholders only while the viewer hides no Photo Set, whose
-        name is left out."""
+        they hold every file and no set is being deleted; behind placeholders only while the viewer
+        hides no Photo Set, whose name is left out."""
         if column.facet != "photo_sets" or column.walks:
             return column.query
         hides = _HIDES_ONE["photo_sets"]
         if column.locked and await self._db.fetch_one(hides, (viewer.id,)) is not None:
+            return column.query
+        # A count by name cannot say which of a name's files a set being deleted holds.
+        if await self._db.fetch_one(ANY_BEING_DELETED) is not None:
             return column.query
         if not await self._whole(SET_NAME_WHOLE_NOW):
             return column.query
