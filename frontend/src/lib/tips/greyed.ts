@@ -101,7 +101,21 @@ export const GREYED = {
 	facesOff: 'Turn on face recognition first.',
 	acoustidOff: 'Turn on Name songs with AcoustID and save your AcoustID key first.',
 	startedByHand: "This copy of Sift was started by hand, so it can't open another library.",
-	pictureStands: 'A picture has no seconds to move through.'
+	pictureStands: 'A picture has no seconds to move through.',
+
+	/* Why Smart Search can't be used (`search/why-greyed.ts`); a guest's where a guest can't act. */
+	smartSearchOff: 'Turn on Smart Search in Settings first.',
+	smartSearchOffForGuests:
+		'Smart Search is turned off, and only an admin can turn on Smart Search.',
+	smartSearchHeld: 'Smart Search is off until Sift restarts.',
+	smartSearchNoModels: 'Download the Smart Search models in Settings first.',
+	smartSearchNoModelsForGuests: "An admin hasn't downloaded the Smart Search models yet.",
+	smartSearchDevice: 'Choose another device for Smart Search in Settings first.',
+	smartSearchDeviceForGuests: "Smart Search can't run until an admin chooses another device.",
+	smartSearchGpuStopped: 'The GPU stopped answering, so Sift tries Smart Search again in a minute.',
+	smartSearchRuntime: "Smart Search couldn't start and can't run until Sift restarts.",
+	smartSearchUnsupported: "The computer running Sift can't run Smart Search.",
+	smartSearchNoAnswer: "Reload the page first, because Sift couldn't check Smart Search."
 } as const;
 
 /** A setting that means something only while another is on, by that setting's name. */

@@ -4,12 +4,14 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
-import { flushSync, mount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import type { SettingSection } from '$lib/settings-ui/settings';
 import type { SemanticStatus } from '$lib/search/semantic.svelte';
 import Semantic from './Semantic.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
+import { revealSetting } from './settings-anchor.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 import { noServerAt } from '../../test-setup';
 
 /* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
@@ -209,6 +211,7 @@ function status(over: Partial<SemanticStatus> = {}): SemanticStatus {
 		running_jobs: 0,
 		described_by_another_model: 0,
 		problem: null,
+		why: over.ready ? null : 'no_models',
 		installed: [],
 		switch: null,
 		...over
@@ -216,6 +219,8 @@ function status(over: Partial<SemanticStatus> = {}): SemanticStatus {
 }
 
 let host: HTMLElement;
+/** Taken down after each test: a pane left mounted goes on answering for the rows it hides. */
+let drawn: Record<string, unknown>[] = [];
 
 /* The watchers wait on real timers, so the clock is this test's to move. */
 beforeEach(() => {
@@ -241,6 +246,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.useRealTimers();
+	for (const one of drawn) void unmount(one);
+	drawn = [];
 	host?.remove();
 	vi.clearAllMocks();
 	/* The open sub-page is MODULE state, so it outlives the host it was drawn in. */
@@ -262,7 +269,7 @@ async function render(state: SemanticStatus, enabled = false) {
 	semanticStatus.mockResolvedValue(state);
 	host = document.createElement('div');
 	document.body.append(host);
-	mount(Semantic, { target: host });
+	drawn.push(mount(Semantic, { target: host }));
 	// The page behind More settings is drawn by the settings frame, so it is mounted beside the
 	// pane exactly as the frame mounts it.
 	mount(DrilldownPage, { target: host, props: { behind: 'Smart Search' } });
@@ -813,4 +820,37 @@ it('says a canceled pass is on hold, and Describe again carries it on', async ()
 	button('Describe again')?.click();
 	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
 	expect(switchSemanticNow).not.toHaveBeenCalled();
+});
+
+it('offers no download where the models are not what is in the way', async () => {
+	await render(
+		status({ enabled: true, why: 'gpu_stopped', problem: 'An NVIDIA GPU stopped answering.' }),
+		true
+	);
+
+	expect(host.textContent).toContain('An NVIDIA GPU stopped answering.');
+	expect(host.querySelector('[id="semantic.download"]')).toBeNull();
+});
+
+/* The search box's greyed Smart Search leads to the Download row, which is drawn only while the
+ * models are missing: a press that lands late says so rather than "isn't on this page". */
+it.each([
+	['off', false, 'is hidden while'],
+	['ready', true, 'Sift already downloaded the Smart Search models.']
+])('explains the Download row where it is not drawn: %s', async (_when, on, says) => {
+	const show = vi.spyOn(toasts, 'show');
+	const scrolled = Element.prototype.scrollIntoView;
+	Element.prototype.scrollIntoView = vi.fn();
+	const pane = document.createElement('div');
+	pane.className = 'section-body';
+	document.body.append(pane);
+	try {
+		await render(status({ enabled: on, ready: on }), on);
+		void revealSetting('semantic.download');
+		await vi.advanceTimersByTimeAsync(200);
+		expect(show).toHaveBeenCalledWith(expect.stringContaining(says));
+	} finally {
+		Element.prototype.scrollIntoView = scrolled;
+		pane.remove();
+	}
 });

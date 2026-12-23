@@ -36,7 +36,7 @@ from sift.slices.semantic import store as semantic_store
 from sift.slices.semantic.embed import FRAME_SIZE
 from sift.slices.semantic.frames import Moment
 from sift.slices.semantic.records import Records
-from sift.slices.semantic.service import Coverage, SemanticService
+from sift.slices.semantic.service import Coverage, SemanticService, SmartSearchWhy
 from sift.slices.semantic.store import DIMENSION, VectorStore
 
 pytestmark = pytest.mark.integration
@@ -194,10 +194,10 @@ async def test_a_file_with_no_moments_costs_nothing(wired: Any) -> None:
     assert embedder.described == []
 
 
-# --- the four ways it cannot run -------------------------------------------------------------
+# --- the ways it cannot run ------------------------------------------------------------------
 
 
-async def test_a_machine_without_the_add_on_says_which_of_the_four_it_is(wired: Any) -> None:
+async def test_a_machine_without_the_add_on_says_which_of_them_it_is(wired: Any) -> None:
     service, preferences, _embedder, _reader = wired
     preferences.values[semantic_settings.ENABLED_KEY] = True
     service._store._database._extensions = frozenset()
@@ -208,6 +208,7 @@ async def test_a_machine_without_the_add_on_says_which_of_the_four_it_is(wired: 
     assert readiness.ready is False
     assert readiness.problem is not None
     assert "Everything else in Sift works without it" in readiness.problem
+    assert readiness.why is SmartSearchWhy.UNSUPPORTED
 
 
 async def test_switched_off_is_not_a_problem_to_report(wired: Any) -> None:
@@ -221,6 +222,21 @@ async def test_switched_off_is_not_a_problem_to_report(wired: Any) -> None:
     assert readiness.enabled is False
     assert readiness.ready is False
     assert readiness.problem is None
+    assert readiness.why is SmartSearchWhy.OFF
+
+
+async def test_held_off_for_one_start_is_not_said_as_turned_off(wired: Any) -> None:
+    """The switch in Settings still reads on, so sending somebody to turn it on is a dead end."""
+    service, _preferences, _embedder, _reader = wired
+    service._settings = service._settings.model_copy(update={"hold_optional_features": True})
+
+    readiness = await service.readiness()
+
+    assert readiness.ready is False
+    assert readiness.why is SmartSearchWhy.HELD_OFF
+    assert readiness.problem == (
+        "Smart Search is turned off for this start only. Restart Sift to use Smart Search again."
+    )
 
 
 async def test_switched_on_with_no_models_reads_as_fetch_them(wired: Any) -> None:
@@ -235,6 +251,7 @@ async def test_switched_on_with_no_models_reads_as_fetch_them(wired: Any) -> Non
     assert readiness.ready is False
     assert readiness.problem is not None
     assert "aren't downloaded yet" in readiness.problem
+    assert readiness.why is SmartSearchWhy.NO_MODELS
 
 
 async def test_a_device_that_is_not_there_is_named_rather_than_ignored(wired: Any) -> None:
@@ -249,6 +266,7 @@ async def test_a_device_that_is_not_there_is_named_rather_than_ignored(wired: An
     assert readiness.ready is False
     assert readiness.problem is not None
     assert "NVIDIA GPU" in readiness.problem
+    assert readiness.why is SmartSearchWhy.DEVICE
 
 
 async def test_a_card_that_died_underneath_a_session_is_named_until_a_restart(
@@ -264,6 +282,7 @@ async def test_a_card_that_died_underneath_a_session_is_named_until_a_restart(
 
     assert readiness.ready is False
     assert readiness.problem is not None and "Restart Sift" in readiness.problem
+    assert readiness.why is SmartSearchWhy.GPU_STOPPED
 
 
 async def test_everything_in_place_is_ready(wired: Any) -> None:
@@ -274,6 +293,7 @@ async def test_everything_in_place_is_ready(wired: Any) -> None:
 
     assert readiness.ready is True
     assert readiness.problem is None
+    assert readiness.why is None
 
 
 # --- describing one file ---------------------------------------------------------------------
@@ -1254,6 +1274,7 @@ async def test_a_runtime_that_cannot_start_is_said_in_words_rather_than_raised(
         "Smart Search can't run on this device: the model runtime couldn't start "
         "(it stopped with code 0xC0000005). Restart Sift to try again."
     )
+    assert readiness.why is SmartSearchWhy.RUNTIME
 
 
 async def test_a_vocabulary_that_cannot_load_is_said_and_the_search_takes_the_ordinary_order(
@@ -1278,6 +1299,7 @@ async def test_a_vocabulary_that_cannot_load_is_said_and_the_search_takes_the_or
     readiness = await service.readiness()
     assert readiness.ready is False
     assert readiness.problem == refused
+    assert readiness.why is SmartSearchWhy.RUNTIME
 
 
 async def test_a_lost_card_while_reading_words_is_raised_as_before(wired: Any) -> None:

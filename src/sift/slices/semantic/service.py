@@ -8,6 +8,7 @@ import contextvars
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
@@ -107,6 +108,28 @@ class Coverage:
     library: int
 
 
+class SmartSearchWhy(StrEnum):
+    """Every reason Smart Search cannot be used, the first in the way winning."""
+
+    #: The SQLite here cannot load the vector add-on; no setting changes that.
+    UNSUPPORTED = "unsupported"
+    OFF = "off"
+    #: On in Settings, and held off by the desktop app for this start only.
+    HELD_OFF = "held_off"
+    NO_MODELS = "no_models"
+    #: The card stopped answering; the runner tries it again by itself.
+    GPU_STOPPED = "gpu_stopped"
+    #: The model runtime or its vocabulary would not start; a restart tries again.
+    RUNTIME = "runtime"
+    #: The chosen device is not here, or its software is not.
+    DEVICE = "device"
+
+
+HELD_OFF_SAYS = (
+    "Smart Search is turned off for this start only. Restart Sift to use Smart Search again."
+)
+
+
 @dataclass(frozen=True, slots=True)
 class Readiness:
     """Whether the feature can do anything, and the sentence to show when it cannot."""
@@ -117,6 +140,8 @@ class Readiness:
     family: str
     device: str
     problem: str | None = None
+    #: None exactly when `ready`.
+    why: SmartSearchWhy | None = None
     #: Asked, not counted; the screen that says how many asks `described_by_others`.
     by_another_model: bool = False
 
@@ -240,58 +265,63 @@ class SemanticService:
     # --- whether it can do anything, and why not ----------------------------------------------
 
     async def readiness(self) -> Readiness:
-        """The four separate ways this cannot run, told apart."""
+        """Whether this can run, and what is in the way when it cannot; loads no model."""
         configured = await self.configured()
         supported = self._store.available
         # No count: readiness is asked constantly, and the settings screen asks `indexed_frames`.
 
         problem: str | None = None
-        ready = False
+        why: SmartSearchWhy | None
         by_another_model = False
         if not supported:
             try:
                 self._store.require()
             except VectorStoreUnavailable as failure:
                 problem = str(failure)
+            why = SmartSearchWhy.UNSUPPORTED
         elif not configured.enabled:
-            problem = None
+            held = self._settings.hold_optional_features
+            why = SmartSearchWhy.HELD_OFF if held else SmartSearchWhy.OFF
+            problem = HELD_OFF_SAYS if held else None
         else:
-            embedder = await self.embedder()
             by_another_model = await self._records.any_described_by_others(
                 (await self.library_set()).kept
             )
-            if not embedder.installed():
-                problem = (
-                    "The models aren't downloaded yet. Download them once, from their "
-                    "publisher, in Settings > Smart Search."
-                )
-            elif embedder.broken is not None:
-                # The card died under a running session; the runner says what to do.
-                problem = embedder.broken
-            elif embedder.words_refused is not None:
-                problem = embedder.words_refused
-            else:
-                try:
-                    await self._check_device(configured.device)
-                except DeviceUnavailable as failure:
-                    problem = str(failure)
-                else:
-                    ready = True
+            why, problem = await self._in_the_way(configured.device)
 
         return Readiness(
             supported=supported,
             enabled=configured.enabled,
-            ready=ready,
+            ready=why is None,
             family=configured.family,
             device=configured.device,
             problem=problem,
+            why=why,
             by_another_model=by_another_model,
         )
 
-    async def _check_device(self, device: str) -> None:
-        """Whether the chosen device is really there, asked before any work is queued against it."""
-        available = await asyncio.to_thread(devices_here, self._settings, FEATURE)
-        resolve_provider(device, self._hardware, available, feature=FEATURE)
+    async def _in_the_way(self, device: str) -> tuple[SmartSearchWhy | None, str | None]:
+        """What stops Smart Search while it is on, with its sentence; two Nones when nothing does."""
+        embedder = await self.embedder()
+        if not embedder.installed():
+            return SmartSearchWhy.NO_MODELS, (
+                "The models aren't downloaded yet. Download them once, from their "
+                "publisher, in Settings > Smart Search."
+            )
+        if embedder.broken is not None:
+            # The card died under a running session; the runner says what to do.
+            return SmartSearchWhy.GPU_STOPPED, embedder.broken
+        if embedder.words_refused is not None:
+            return SmartSearchWhy.RUNTIME, embedder.words_refused
+        try:
+            available = await asyncio.to_thread(devices_here, self._settings, FEATURE)
+        except DeviceUnavailable as failure:
+            return SmartSearchWhy.RUNTIME, str(failure)
+        try:
+            resolve_provider(device, self._hardware, available, feature=FEATURE)
+        except DeviceUnavailable as failure:
+            return SmartSearchWhy.DEVICE, str(failure)
+        return None, None
 
     # --- turning things into numbers -----------------------------------------------------------
 

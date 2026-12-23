@@ -6,6 +6,7 @@
 	 * Ctrl-F is taken because the search has no other key route; F3 still finds in the page. */
 	import { tick, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import SearchBox from '$lib/components/shell/SearchBox.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
 	import Veil from '$lib/components/common/Veil.svelte';
@@ -50,6 +51,12 @@
 			if (asked(from.url) === asked(to.url)) return;
 		}
 		open = false;
+	});
+
+	// Settings opens over the page without a navigation, and its Escape would be this sheet's.
+	const inSettings = $derived(page.state.settings !== undefined);
+	$effect(() => {
+		if (inSettings) open = false;
 	});
 
 	// Capture: the box keeps Escape for its always-open list, so one press closes the sheet.

@@ -19,6 +19,7 @@ function status(over: Partial<Status> = {}): Status {
 		unread_files: 0,
 		running_jobs: 0,
 		problem: null,
+		why: null,
 		described_by_another_model: 0,
 		installed: [],
 		switch: null,

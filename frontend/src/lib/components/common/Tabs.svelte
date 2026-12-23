@@ -15,6 +15,7 @@
 			'segmented as a filter of glyphs, the one answering lifted, its glyph wearing the wave',
 			'a tab with nothing in it, which shows no count',
 			"a tab that can't be opened",
+			'a glyph grayed, its Hint saying why',
 			'mid-travel between two panes, the rule passing the tab in between'
 		]
 	} satisfies DesignEntry;
@@ -50,6 +51,11 @@
 		 * The shortcut that chooses this tab, by its id in `$lib/shell/shortcuts`. Glyph tabs only.
 		 */
 		shortcut?: string;
+		/**
+		 * Greyed, the Hint saying why, and still reached by the keyboard. A press runs `onpress`,
+		 * which opens what answers the reason, or does nothing. Glyph tabs only.
+		 */
+		greyed?: { why: string; onpress?: () => void };
 		/**
 		 * This pane scrolls, so it is left out of the measured height and capped at it. Panes only.
 		 * If every pane says so, all of them are measured.
@@ -192,6 +198,11 @@
 
 	function choose(id: string) {
 		if (id !== current) onselect?.(id);
+	}
+
+	function press(tab: TabChoice) {
+		if (tab.greyed) tab.greyed.onpress?.();
+		else choose(tab.id);
 	}
 
 	/* Focus only: Enter or Space is the choice, and each is the button's own. */
@@ -477,9 +488,9 @@
 			{#each tabs as tab (tab.id)}
 				{#if tab.icon}
 					<Tooltip
-						label={tab.hint?.sentence ?? tab.label}
-						heading={tab.hint?.heading}
-						shortcut={tab.shortcut}
+						label={tab.greyed?.why ?? tab.hint?.sentence ?? tab.label}
+						heading={tab.greyed ? tab.label : tab.hint?.heading}
+						shortcut={tab.greyed ? undefined : tab.shortcut}
 						placement="bottom"
 					>
 						<Pressable
@@ -488,12 +499,19 @@
 							role="tab"
 							aria-label={tab.label}
 							aria-selected={tab.id === current}
+							aria-disabled={tab.greyed && !tab.greyed.onpress ? 'true' : undefined}
 							aria-controls={controls}
 							tabindex={tab.id === stop ? 0 : -1}
 							onmousedown={holdFocus}
-							onclick={() => choose(tab.id)}
+							onclick={() => press(tab)}
 						>
-							<span class="tab" class:here={tab.id === current} class:wave={tab.wave}>
+							<span
+								class="tab"
+								class:here={tab.id === current}
+								class:wave={tab.wave}
+								class:greyed={tab.greyed}
+								class:inert={tab.greyed && !tab.greyed.onpress}
+							>
 								<Icon name={tab.icon} size={18} />
 							</span>
 						</Pressable>
@@ -782,11 +800,11 @@
 			color var(--dur-instant) var(--ease);
 	}
 
-	.segmented .track .tab:hover:not([data-state='active']):not(.here):not(:disabled) {
+	.segmented .track .tab:hover:not([data-state='active']):not(.here, .inert):not(:disabled) {
 		background-color: color-mix(in srgb, currentColor var(--layer-hover), transparent);
 	}
 
-	.segmented .track .tab:active:not([data-state='active']):not(.here):not(:disabled) {
+	.segmented .track .tab:active:not([data-state='active']):not(.here, .inert):not(:disabled) {
 		background-color: color-mix(in srgb, currentColor var(--layer-pressed), transparent);
 	}
 
@@ -819,6 +837,15 @@
 		inline-size: calc(var(--control-height) - 3 * var(--space-1));
 		block-size: 100%;
 		padding: 0;
+	}
+
+	/* On the glyph, so the ground a press answers with is not dimmed with it. */
+	.segmented .tab.greyed > :global(.icon) {
+		opacity: var(--disabled-opacity);
+	}
+
+	.segmented .track .tab.inert {
+		cursor: default;
 	}
 
 	/* The wave slides through the glyph's own shape; a child combinator reaches this glyph only. */

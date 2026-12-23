@@ -6,6 +6,7 @@ from __future__ import annotations
 from pydantic import Field
 
 from sift.kernel.wire import Wire
+from sift.slices.semantic.service import SmartSearchWhy
 
 
 class HeldBackFile(Wire):
@@ -71,6 +72,7 @@ class SemanticStatus(Wire):
     unread_files: int = 0
     running_jobs: int = 0
     problem: str | None = None
+    why: SmartSearchWhy | None = None
     #: Files from a previous model: out of every search until Build describes them again.
     described_by_another_model: int = 0
     installed: list[str] = Field(default=[])
@@ -79,9 +81,10 @@ class SemanticStatus(Wire):
 
 
 class SemanticAvailable(Wire):
-    """Whether searching by meaning can answer anything right now."""
+    """If Smart Search can answer anything right now, and what is in the way when not."""
 
     available: bool
+    why: SmartSearchWhy | None
 
 
 class SemanticCoverage(Wire):

@@ -36,7 +36,7 @@ vi.mock('$app/state', () => ({
 }));
 vi.mock('$lib/search/semantic.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/search/semantic.svelte')>()),
-	semanticAvailable: async () => ({ available: false })
+	semanticAvailable: async () => ({ available: false, why: 'off' })
 }));
 
 let host: HTMLElement;

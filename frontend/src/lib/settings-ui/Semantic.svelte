@@ -196,7 +196,9 @@
 			describing.status ? { done: describing.done, left: describing.left } : undefined
 		)
 	);
-	const needsModels = $derived(enabled && status !== null && status.supported && !status.ready);
+	const cannotRun = $derived(status !== null && (!status.supported || (enabled && !status.ready)));
+	/* Only where the models are what is missing: a stopped GPU is not answered by a download. */
+	const needsModels = $derived(enabled && status?.why === 'no_models');
 
 	const morePage: SubPage = $derived({
 		title: COPY.more.label,
@@ -213,12 +215,20 @@
 				? { because: NOTHING_TO_DELETE, near: 'semantic.status' }
 				: key === 'semantic.switch' && status !== null && !status.switch
 					? { because: 'This library already uses the newest models.', near: 'semantic.status' }
-					: null
+					: key === 'semantic.download' && status?.ready && !modelFetch.running
+						? {
+								because: 'Sift already downloaded the Smart Search models.',
+								near: 'semantic.status'
+							}
+						: null
 		)
 	);
 
 	/* What is drawn only while it is on, for a link landing on it while it is off. */
-	const offRows = $derived(namesOf([...morePage.keys, 'semantic.more'], entries, SEARCHABLE));
+	const offRows = $derived({
+		...namesOf([...morePage.keys, 'semantic.more'], entries, SEARCHABLE),
+		'semantic.download': COPY.models.heading
+	});
 
 	/* What Automatic settled on, for the status line. */
 	void runsOn.read();
@@ -280,7 +290,7 @@
 		on={enabled && status?.supported !== false}
 		status={line}
 		statusReady={enabled && status?.ready === true}
-		statusCaution={needsModels || (status !== null && !status.supported)}
+		statusCaution={cannotRun}
 		task="smart-search"
 		{pages}
 	>

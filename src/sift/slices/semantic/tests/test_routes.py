@@ -17,10 +17,14 @@ from fastapi.testclient import TestClient
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs.worker_pool import registered_alone
+from sift.kernel.ml.child import ChildRunner
+from sift.kernel.ml.runtime import Runner
 from sift.main import create_app
+from sift.slices.semantic import service as service_module
 from sift.slices.semantic import settings as semantic_settings
+from sift.slices.semantic.embed import Embedder
 from sift.slices.semantic.jobs import SEMANTIC_FETCH_MODELS
-from sift.slices.semantic.service import Readiness, SemanticService
+from sift.slices.semantic.service import Readiness, SemanticService, SmartSearchWhy
 from sift.testing.auth import establish_session
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 from sift.testing.jobs import pressed_by
@@ -108,6 +112,7 @@ def test_status_says_the_models_are_missing_once_it_is_switched_on(client: TestC
     assert body["enabled"] is True
     assert body["ready"] is False
     assert "aren't downloaded yet" in body["problem"]
+    assert body["why"] == "no_models"
 
 
 def test_status_counts_the_files_not_read_yet_once_it_can_describe(
@@ -306,14 +311,61 @@ def test_the_answer_says_which_of_the_two_ways_found_it(client: TestClient) -> N
     assert body["tier"] in {"looks", "matches"}
 
 
-def test_anybody_signed_in_may_ask_whether_it_can_search_by_meaning(client: TestClient) -> None:
-    """What the search box needs to decide whether to offer a control. One boolean, never why."""
+def test_anybody_signed_in_is_told_what_is_in_the_way(client: TestClient) -> None:
     sign_in(client, "guest")
 
     answer = client.get("/api/semantic/available")
 
     assert answer.status_code == 200
-    assert answer.json() == {"available": False}
+    assert answer.json() == {"available": False, "why": "off"}
+
+    switch_on(client)
+    # Exactly these two: the sentence with this machine's hardware in it is an admin's.
+    assert client.get("/api/semantic/available").json() == {
+        "available": False,
+        "why": "no_models",
+    }
+
+
+def test_every_reason_crosses_as_its_own_word(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    why: SmartSearchWhy | None = None
+
+    async def answered(_self: SemanticService) -> Readiness:
+        return Readiness(
+            supported=True,
+            enabled=True,
+            ready=why is None,
+            family="stub",
+            device="cpu",
+            problem="An NVIDIA GPU stopped answering.",
+            why=why,
+        )
+
+    monkeypatch.setattr(SemanticService, "readiness", answered)
+    sign_in(client, "guest")
+
+    assert client.get("/api/semantic/available").json() == {"available": True, "why": None}
+    for why in SmartSearchWhy:
+        assert client.get("/api/semantic/available").json() == {
+            "available": False,
+            "why": why.value,
+        }
+
+
+def test_asking_why_starts_no_model(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    def loads(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("a model was loaded to answer")
+
+    monkeypatch.setattr(Runner, "load", loads)
+    monkeypatch.setattr(ChildRunner, "load", loads)
+    sign_in(client, "guest")
+    switch_on(client)
+    monkeypatch.setattr(Embedder, "installed", lambda _self: True)
+    monkeypatch.setattr(service_module, "devices_here", lambda *_a, **_k: ("CPUExecutionProvider",))
+
+    assert client.get("/api/semantic/available").json() == {"available": True, "why": None}
 
 
 def test_nobody_signed_in_is_not_told_whether_it_can(client: TestClient) -> None:

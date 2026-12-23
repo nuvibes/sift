@@ -4,6 +4,7 @@ import { ModelFetchWatch } from '$lib/jobs/model-fetch';
 import { stageTime } from '$lib/jobs/family';
 import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
 import { Queue } from '$lib/jobs/queue.svelte';
+import { settingChanges } from '$lib/library/changes.svelte';
 import {
 	FETCHING_MODELS,
 	semanticAvailable,
@@ -11,6 +12,7 @@ import {
 	semanticStatus,
 	type SemanticStatus
 } from '$lib/search/semantic.svelte';
+import type { SmartSearchGreyed } from '$lib/search/why-greyed';
 
 /** How often a run is asked how far it has got. The same pace the recognition pane uses: fast
  *  enough to look live, slow enough not to be a second load on a machine that is busy. */
@@ -140,10 +142,19 @@ class Describing {
 	}
 }
 
-/* Whether the search box should offer to search by meaning. */
+/* Whether Smart Search can be used, and why not. */
 class Availability {
-	available = $state(false);
+	/** Null when Smart Search can be used, undefined until the first answer. */
+	why = $state<SmartSearchGreyed | null | undefined>(undefined);
 	#asked = false;
+	#latest = 0;
+
+	constructor() {
+		// The switch may be turned in another window, or by another admin.
+		settingChanges.subscribe(() => {
+			if (this.#asked) void this.refresh();
+		});
+	}
 
 	/** Read it, once per page load. */
 	async load(): Promise<void> {
@@ -154,12 +165,20 @@ class Availability {
 
 	/** Read it again, now. Called by whatever just changed the answer. */
 	async refresh(): Promise<void> {
+		const mine = (this.#latest += 1);
+		let why: SmartSearchGreyed | null;
 		try {
-			this.available = (await semanticAvailable()).available;
+			why = (await semanticAvailable()).why;
 		} catch {
-			// Nobody signed in yet, or the install cannot answer. Either way: do not offer it.
-			this.available = false;
+			why = 'no_answer';
 		}
+		// An older ask landing last would put its answer over the newer one's.
+		if (mine === this.#latest) this.why = why;
+	}
+
+	/** Read it again where it said no: a stopped GPU comes back and a download ends unannounced. */
+	recheck(): void {
+		if (this.why) void this.refresh();
 	}
 }
 

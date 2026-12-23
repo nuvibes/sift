@@ -105,6 +105,7 @@ async def read_status(
             # Asked of the queue: a stopped run leaves as many files undone as a running one.
             running_jobs=await queue.outstanding(SEMANTIC_DESCRIBE) + await _building(queue),
             problem=readiness.problem,
+            why=readiness.why,
             described_by_another_model=(
                 await service.described_by_others() if readiness.by_another_model else 0
             ),
@@ -249,9 +250,11 @@ async def read_available(
     service: Annotated[SemanticService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> SemanticAvailable:
-    """Whether the search box should offer to search by meaning; yes or no, never why."""
+    """If Smart Search can be used, and why not as one word of a closed set.
+
+    The word alone, never `problem`: that sentence names this machine's hardware, an admin's."""
     readiness = await service.readiness()
-    return SemanticAvailable(available=readiness.ready)
+    return SemanticAvailable(available=readiness.ready, why=readiness.why)
 
 
 @router.post(

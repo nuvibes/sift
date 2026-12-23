@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { settingChanges } from '$lib/library/changes.svelte';
 import type { SemanticStatus } from '$lib/search/semantic.svelte';
 
 const semanticStatus = vi.hoisted(() => vi.fn());
@@ -54,6 +55,7 @@ function status(overrides: Partial<SemanticStatus> = {}): SemanticStatus {
 		running_jobs: 0,
 		described_by_another_model: 0,
 		problem: null,
+		why: null,
 		installed: [],
 		switch: null,
 		...overrides
@@ -309,19 +311,19 @@ describe('following a model download', () => {
 		   and being cancelled all ask the same question, and the status is where it is answered. */
 		apiGet.mockResolvedValue({ jobs: [] });
 		semanticStatus.mockResolvedValue(status({ ready: true }));
-		semanticAvailable.mockResolvedValue({ available: true });
+		semanticAvailable.mockResolvedValue({ available: true, why: null });
 		modelFetch.follow('job-1');
 		await vi.advanceTimersByTimeAsync(2100);
 
 		expect(modelFetch.running).toBe(false);
 		expect(modelFetch.outcome).toMatch(/you can use Smart Search now/i);
-		expect(availability.available).toBe(true);
+		expect(availability.why).toBeNull();
 	});
 
 	it("says a failed download's own reason, not that anything arrived", async () => {
 		theJobSays({ state: 'failed', progress: 0, error: 'WeightError: The reader model failed.' });
 		semanticStatus.mockResolvedValue(status({ ready: false }));
-		semanticAvailable.mockResolvedValue({ available: false });
+		semanticAvailable.mockResolvedValue({ available: false, why: 'no_models' });
 		modelFetch.follow('job-1');
 		await vi.advanceTimersByTimeAsync(2100);
 
@@ -376,38 +378,67 @@ describe('following a model download', () => {
 	});
 });
 
-/* --- whether the box offers to search that way ------------------------------------------- */
+/* --- whether Smart Search can be used, and why not --------------------------------------- */
 
-describe('whether the search box should offer it', () => {
+describe('whether Smart Search can be used', () => {
 	it('reads the answer again on demand, which is what a switch elsewhere does', async () => {
-		semanticAvailable.mockResolvedValue({ available: true });
+		semanticAvailable.mockResolvedValue({ available: true, why: null });
 		await availability.refresh();
-		expect(availability.available).toBe(true);
+		expect(availability.why).toBeNull();
 
-		semanticAvailable.mockResolvedValue({ available: false });
+		semanticAvailable.mockResolvedValue({ available: false, why: 'off' });
 		await availability.refresh();
-		expect(availability.available).toBe(false);
+		expect(availability.why).toBe('off');
 	});
 
-	it('TAKES the control away when the install stops being able to answer', async () => {
-		/* Nobody signed in yet, or the machine cannot say. */
-		semanticAvailable.mockResolvedValue({ available: true });
-		await availability.refresh();
-		expect(availability.available).toBe(true);
-
-		semanticAvailable.mockRejectedValue(new Error('401'));
+	it('says there was no answer rather than keeping the last one', async () => {
+		semanticAvailable.mockResolvedValue({ available: true, why: null });
 		await availability.refresh();
 
-		expect(availability.available).toBe(false);
+		semanticAvailable.mockRejectedValue(new Error('offline'));
+		await availability.refresh();
+
+		expect(availability.why).toBe('no_answer');
 	});
 
-	it('asks once per page load however many screens ask for it', async () => {
-		semanticAvailable.mockResolvedValue({ available: true });
+	it('keeps the newest answer when an older ask lands last', async () => {
+		let late: (answer: unknown) => void = () => undefined;
+		semanticAvailable.mockReturnValueOnce(new Promise((answer) => (late = answer)));
+		const older = availability.refresh();
+		semanticAvailable.mockResolvedValue({ available: true, why: null });
+		await availability.refresh();
+
+		late({ available: false, why: 'off' });
+		await older;
+
+		expect(availability.why).toBeNull();
+	});
+
+	it('asks once per page load, then again when a setting moves elsewhere', async () => {
+		semanticAvailable.mockResolvedValue({ available: true, why: null });
 
 		await availability.load();
 		await availability.load();
 		await availability.load();
+		expect(semanticAvailable).toHaveBeenCalledTimes(1);
 
+		semanticAvailable.mockResolvedValue({ available: false, why: 'off' });
+		settingChanges.changed();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(availability.why).toBe('off');
+	});
+
+	it('is asked again on the next use only where it said no', async () => {
+		semanticAvailable.mockResolvedValue({ available: true, why: null });
+		await availability.refresh();
+		semanticAvailable.mockClear();
+		availability.recheck();
+		expect(semanticAvailable).not.toHaveBeenCalled();
+
+		semanticAvailable.mockResolvedValue({ available: false, why: 'no_models' });
+		await availability.refresh();
+		semanticAvailable.mockClear();
+		availability.recheck();
 		expect(semanticAvailable).toHaveBeenCalledTimes(1);
 	});
 });

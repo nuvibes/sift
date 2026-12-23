@@ -19,6 +19,9 @@
 	// Shared, because the settings pane can switch Smart Search off under an open box.
 	import { availability } from '$lib/jobs/semantic-runs.svelte';
 	import { prepareByLook } from '$lib/search/semantic.svelte';
+	import { SMART_SEARCH_PANE, whyGreyed } from '$lib/search/why-greyed';
+	import { openSettings } from '$lib/settings-ui/settings-view';
+	import { session } from '$lib/shell/session.svelte';
 	import { screenBar } from './screen-bar.svelte';
 	import SearchSuggestions from '$lib/components/shell/SearchSuggestions.svelte';
 	import { leaves as leavesFor, pageFor, placeOf } from './search-places';
@@ -249,29 +252,51 @@
 		input?.setSelectionRange(end, end);
 	}
 
-	/* Smart Search, offered only where this install can. Its own address parameter, not the
+	/* Smart Search, greyed with its reason where this install can't. Its own address parameter, not the
 	   sort, or every order in the Sort panel would be dead; `sort=similarity` is still read for
 	   older links, never written. */
 	const MEANING = 'meaning';
 	const BY_MEANING_SORT = 'similarity';
 
+	/* Not greyed until the answer is in, so it never greys and clears on every load. */
+	const canAskByMeaning = $derived(!availability.why);
+	const greyed = $derived.by(() => {
+		if (!availability.why) return undefined;
+		const { why, setting } = whyGreyed(availability.why, session.isAdmin);
+		if (!setting) return { why };
+		return {
+			why,
+			onpress: () => {
+				searchBox.dismiss();
+				openSettings(SMART_SEARCH_PANE, setting);
+			}
+		};
+	});
+
 	/* The two ways of searching, as the positions of one switch; the sparkle's wave moves while the
 	   model is answering. */
-	const MODES: readonly TabChoice[] = [
+	const MODES: readonly TabChoice[] = $derived([
 		{
 			id: 'meaning',
 			label: 'Smart Search',
 			icon: 'auto_awesome',
 			wave: true,
 			hint: SMART_SEARCH_HINT,
-			shortcut: 'search.byMeaning'
+			shortcut: 'search.byMeaning',
+			greyed
 		},
-		{ id: 'words', label: 'Search for the words', icon: 'search', shortcut: 'search.forWords' }
-	];
-	const canAskByMeaning = $derived(availability.available);
+		{
+			id: 'words',
+			label: 'Search for the words',
+			icon: 'search',
+			shortcut: canAskByMeaning ? 'search.forWords' : undefined
+		}
+	]);
+	/* An address may ask for Smart Search where it can't be used: the words are what answers. */
 	const byMeaning = $derived(
-		page.url.searchParams.get(MEANING) === '1' ||
-			page.url.searchParams.get('sort') === BY_MEANING_SORT
+		canAskByMeaning &&
+			(page.url.searchParams.get(MEANING) === '1' ||
+				page.url.searchParams.get('sort') === BY_MEANING_SORT)
 	);
 
 	/* Read once per page load, and again by whoever changes the answer. */
@@ -571,7 +596,7 @@
 
 	function onKey(event: KeyboardEvent) {
 		/* Ctrl + Left and Right move the switch in front of the field, the way each arrow points,
-		 * where the switch is drawn; elsewhere they are the browser's word jumps. */
+		 * where Smart Search can be used; elsewhere they are the browser's word jumps. */
 		if (canAskByMeaning) {
 			const toMeaning = matches(event, 'search.byMeaning');
 			if (toMeaning || matches(event, 'search.forWords')) {
@@ -664,7 +689,10 @@
 		onsubmit={submit}
 		role="search"
 		data-tip="search"
-		onfocusin={() => (focused = true)}
+		onfocusin={() => {
+			if (!focused) availability.recheck();
+			focused = true;
+		}}
 		onfocusout={(event) => {
 			const to = event.relatedTarget as Node | null;
 			focused = to !== null && event.currentTarget.contains(to);
@@ -674,23 +702,19 @@
 			<div class="fields">
 				<!-- The two ways of searching, side by side at the head of the box, as one choice: whichever
 				     is lit is answering, and pressing the other comes back. -->
-				{#if canAskByMeaning}
-					<!-- The pair sits tight together and is spaced off what follows, so it reads as one
-					     choice with two states rather than as two unrelated controls. -->
-					<span class="modes">
-						<Tabs
-							look="segmented"
-							size="panel"
-							label="How to search"
-							keepFocus
-							tabs={MODES}
-							current={byMeaning ? 'meaning' : 'words'}
-							onselect={(id) => void setMeaning(id === 'meaning')}
-						/>
-					</span>
-				{:else}
-					<Icon name="search" size={18} />
-				{/if}
+				<!-- The pair sits tight together and is spaced off what follows, so it reads as one
+				     choice with two states rather than as two unrelated controls. -->
+				<span class="modes">
+					<Tabs
+						look="segmented"
+						size="panel"
+						label="How to search"
+						keepFocus
+						tabs={MODES}
+						current={byMeaning ? 'meaning' : 'words'}
+						onselect={(id) => void setMeaning(id === 'meaning')}
+					/>
+				</span>
 
 				<!-- The filters as things: each a button, named with what it takes away. Keyed by position as
 				     well as text, because a clause typed twice arrives twice. -->

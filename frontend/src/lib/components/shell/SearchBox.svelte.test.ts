@@ -11,7 +11,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import searchSuggestionsSource from '$lib/components/shell/SearchSuggestions.svelte?raw';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
+import { pushState } from '$app/navigation';
 import { availability } from '$lib/jobs/semantic-runs.svelte';
+import { session, type Viewer } from '$lib/shell/session.svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import SearchBox from './SearchBox.svelte';
 import source from './SearchBox.svelte?raw';
@@ -54,14 +56,19 @@ vi.mock('$lib/api/client', () => ({
  * already asks for a different order, which is a state it reads and never sets. */
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/browse') }));
 
-/* Whether this install can search by meaning is the server's answer, and the control is drawn only
- * when it is yes. Held out for the same reason. */
-const meaning = vi.hoisted(() => ({ available: false }));
+/* Whether this install can search by meaning is the server's answer, with the reason when it is no.
+ * Held out for the same reason. */
+const meaning = vi.hoisted(() => ({ available: false, why: 'off' }));
 
 /* `afterNavigate` as well as `goto`: the box restores the caret after a navigation, and a
    stand-in missing it is not a wrong answer on screen: it is the whole file failing to
    mount. */
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
+vi.mock('$app/navigation', () => ({
+	goto: vi.fn(),
+	afterNavigate: vi.fn(),
+	pushState: vi.fn(),
+	replaceState: vi.fn()
+}));
 vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false },
 	page: {
@@ -77,7 +84,10 @@ vi.mock('$app/state', () => ({
  * mock", which names the mock rather than the test. */
 vi.mock('$lib/search/semantic.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/search/semantic.svelte')>()),
-	semanticAvailable: async () => ({ available: meaning.available })
+	semanticAvailable: async () => {
+		if (meaning.why === 'refused') throw new Error('offline');
+		return { available: meaning.available, why: meaning.available ? null : meaning.why };
+	}
 }));
 
 let host: HTMLElement;
@@ -102,6 +112,8 @@ afterEach(async () => {
 	host?.remove();
 	at.url = new URL('http://localhost/browse');
 	meaning.available = false;
+	meaning.why = 'off';
+	session.viewer = undefined;
 	// The store keeps its answer for the life of the module, so a test that turned this on would
 	// otherwise leave the control drawn in every test after it.
 	await availability.refresh();
@@ -512,13 +524,23 @@ describe('the search-by-meaning control', () => {
 		await availability.refresh();
 		render();
 		flushSync();
-		if (meaning.available) {
-			await vi.waitFor(() => expect(control()).not.toBeNull());
-		} else {
-			await Promise.resolve();
-			await Promise.resolve();
-			flushSync();
-		}
+		await vi.waitFor(() => expect(control()).not.toBeNull());
+	}
+
+	function signedInAs(role: 'admin' | 'guest') {
+		session.viewer = { id: 'u1', username: 'kate', role } as Viewer;
+	}
+
+	/** The Hint a keyboard brings up on the sparkle. */
+	async function hintOnTheSparkle(): Promise<string> {
+		const matches = control()!.matches.bind(control()!);
+		control()!.matches = ((asked: string) =>
+			asked === ':focus-visible' || matches(asked)) as typeof matches;
+		control()!.focus();
+		await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).not.toBeNull());
+		const tip = document.querySelector('[role="tooltip"]')!;
+		const [heading, ...sentence] = [...tip.childNodes].map((one) => one.textContent!.trim());
+		return [heading, ...sentence].filter(Boolean).join(': ');
 	}
 
 	/** Where the last press asked to go. */
@@ -526,17 +548,118 @@ describe('the search-by-meaning control', () => {
 		return new URL(String(vi.mocked(goto).mock.calls.at(-1)?.[0]));
 	}
 
-	it('is not offered where pressing it would do nothing', async () => {
-		await box();
-
-		expect(control()).toBeNull();
-	});
-
-	it('appears once the install can answer that way', async () => {
+	it('is lit up for use where the install can answer that way', async () => {
 		meaning.available = true;
 		await box();
 
 		expect(control()?.getAttribute('aria-selected')).toBe('false');
+		expect(control()?.querySelector('.greyed')).toBeNull();
+	});
+
+	/* Every reason, the one sentence an admin and a guest read, and the row the admin's press opens. */
+	it.each([
+		[
+			'off',
+			'Turn on Smart Search in Settings first.',
+			'Smart Search is turned off, and only an admin can turn on Smart Search.',
+			'semantic.enabled'
+		],
+		[
+			'held_off',
+			'Smart Search is off until Sift restarts.',
+			'Smart Search is off until Sift restarts.',
+			'semantic.status'
+		],
+		[
+			'no_models',
+			'Download the Smart Search models in Settings first.',
+			"An admin hasn't downloaded the Smart Search models yet.",
+			'semantic.download'
+		],
+		[
+			'device',
+			'Choose another device for Smart Search in Settings first.',
+			"Smart Search can't run until an admin chooses another device.",
+			'semantic.device'
+		],
+		[
+			'gpu_stopped',
+			'The GPU stopped answering, so Sift tries Smart Search again in a minute.',
+			'The GPU stopped answering, so Sift tries Smart Search again in a minute.',
+			'semantic.status'
+		],
+		[
+			'runtime',
+			"Smart Search couldn't start and can't run until Sift restarts.",
+			"Smart Search couldn't start and can't run until Sift restarts.",
+			'semantic.status'
+		],
+		[
+			'unsupported',
+			"The computer running Sift can't run Smart Search.",
+			"The computer running Sift can't run Smart Search.",
+			'semantic.status'
+		],
+		[
+			'refused',
+			"Reload the page first, because Sift couldn't check Smart Search.",
+			"Reload the page first, because Sift couldn't check Smart Search.",
+			null
+		]
+	])('is greyed and says why: %s', async (why, admin, guest, row) => {
+		meaning.why = why;
+		signedInAs('admin');
+		await box();
+
+		expect(control()!.querySelector('.greyed')).not.toBeNull();
+		expect(wordsControl()!.getAttribute('aria-selected')).toBe('true');
+		// No key cap: the shortcut does nothing while Smart Search is greyed.
+		expect(await hintOnTheSparkle()).toBe(`Smart Search: ${admin}`);
+
+		vi.mocked(goto).mockClear();
+		vi.mocked(pushState).mockClear();
+		control()!.click();
+		flushSync();
+		expect(goto).not.toHaveBeenCalled();
+		if (row) {
+			expect(control()!.getAttribute('aria-disabled')).toBeNull();
+			expect(pushState).toHaveBeenCalledWith(`/settings/semantic#${row}`, {
+				settings: 'semantic'
+			});
+		} else {
+			expect(control()!.getAttribute('aria-disabled')).toBe('true');
+			expect(pushState).not.toHaveBeenCalled();
+		}
+
+		signedInAs('guest');
+		flushSync();
+		(document.activeElement as HTMLElement).blur();
+		await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull());
+		expect(await hintOnTheSparkle()).toBe(`Smart Search: ${guest}`);
+		vi.mocked(pushState).mockClear();
+		control()!.click();
+		expect(control()!.getAttribute('aria-disabled')).toBe('true');
+		expect(pushState).not.toHaveBeenCalled();
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('answers with the words where the address asks for Smart Search and it is greyed', async () => {
+		at.url = new URL('http://localhost/search?q=dog&meaning=1');
+		await box();
+
+		expect(control()!.getAttribute('aria-selected')).toBe('false');
+		expect(wordsControl()!.getAttribute('aria-selected')).toBe('true');
+	});
+
+	it('asks again when the box is next used, so a cleared reason does not stay on screen', async () => {
+		meaning.why = 'gpu_stopped';
+		await box();
+		expect(control()!.querySelector('.greyed')).not.toBeNull();
+
+		meaning.available = true;
+		field().focus();
+
+		await vi.waitFor(() => expect(control()!.querySelector('.greyed')).toBeNull());
 	});
 
 	/* The two glyphs are one choice with two settings, so they are drawn as one control: the
@@ -672,7 +795,7 @@ describe('the search-by-meaning control', () => {
 		expect(asked().searchParams.has('meaning')).toBe(false);
 	});
 
-	it('leaves Ctrl and the arrows to the field where there is no switch', async () => {
+	it('leaves Ctrl and the arrows to the field where Smart Search is greyed', async () => {
 		await box();
 		vi.mocked(goto).mockClear();
 

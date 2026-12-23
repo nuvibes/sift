@@ -30,10 +30,20 @@ vi.mock('$app/navigation', () => ({
 	},
 	goto: vi.fn()
 }));
-vi.mock('$app/state', () => ({
-	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false },
-	page: { url: new URL('http://localhost/browse') }
-}));
+vi.mock('$app/state', async () => {
+	const { reactiveProps } = await import('$lib/design/testing.svelte');
+	return {
+		navigating: {
+			to: null,
+			from: null,
+			type: null,
+			complete: null,
+			delta: null,
+			willUnload: false
+		},
+		page: reactiveProps({ url: new URL('http://localhost/browse'), state: {} })
+	};
+});
 vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async (path: string) =>
@@ -48,7 +58,7 @@ vi.mock('$lib/api/client', () => ({
 /* The real module with one answer replaced. See SearchBox.svelte.test.ts for why. */
 vi.mock('$lib/search/semantic.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/search/semantic.svelte')>()),
-	semanticAvailable: async () => ({ available: false })
+	semanticAvailable: async () => ({ available: false, why: 'off' })
 }));
 /* Instant, so "it closed" is a question about the component rather than about how long a fade
    takes. A sheet on its way out is still on the page for the length of its transition, and this is
@@ -59,6 +69,7 @@ vi.mock('$lib/shell/motion.svelte', () => ({
 	motion: { reduced: true, duration: (ms: number) => ms }
 }));
 
+import { page } from '$app/state';
 import SearchOverlay from './SearchOverlay.svelte';
 
 let host: HTMLElement;
@@ -78,6 +89,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (standing) unmount(standing);
 	standing = null;
+	page.state = {};
 	host?.remove();
 	document.body.innerHTML = '';
 });
@@ -168,6 +180,15 @@ describe('closing it', () => {
 	async function closed() {
 		await vi.waitFor(() => expect(sheet()).toBeNull());
 	}
+
+	it('shuts when Settings opens over it, so the next Escape is the one Settings hears', async () => {
+		await opened();
+
+		page.state = { settings: 'semantic' };
+		flushSync();
+
+		await closed();
+	});
 
 	/** Still here, and stays here: asserted after the same wait, so it is not merely early. */
 	async function stillOpen() {
