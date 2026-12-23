@@ -236,7 +236,7 @@ _EVERY_USER = "SELECT id FROM users"
 async def holders_of(
     database: Database, things: Iterable[tuple[str, str]]
 ) -> dict[tuple[str, str], list[str]]:
-    """Whose Hidden holds each of these, by `(kind, id)`: for a record that must outlive the thing
+    """For each of these, the Users whose Hidden holds it, by `(kind, id)`: for a record that must outlive the thing
     and still be withheld from the same readers."""
     wanted = json.dumps(sorted(set(things)))
     found: dict[tuple[str, str], list[str]] = {}

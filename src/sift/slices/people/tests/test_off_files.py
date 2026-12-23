@@ -17,9 +17,10 @@ from sift.kernel.attribution import FacesUnnamed
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
+from sift.kernel.vocabulary import OFF_FILES_QUEUE
 from sift.kernel.workbench import DOER, Named, Recorded
 from sift.slices.people import service_files
-from sift.slices.people.off_files import OFF_FILES_QUEUE, OffFiles
+from sift.slices.people.off_files import OffFiles
 from sift.slices.people.service import PeopleService
 from sift.slices.people.tests.conftest import (
     Library,

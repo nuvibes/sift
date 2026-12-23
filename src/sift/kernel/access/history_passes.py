@@ -6,7 +6,7 @@ from __future__ import annotations
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_actors import _names_of, _Who
 from sift.kernel.access.history_boxes import kept_events
-from sift.kernel.access.history_folds import EPISODE_GAP, episodes
+from sift.kernel.access.history_folds import EPISODE_GAP, episodes, removals_on_a_file
 from sift.kernel.access.history_line import Actor, Event, by_of
 from sift.kernel.access.history_presses import _LEFT_OUT, NOBODY_PRESSED, Pressers, by_pressed
 from sift.kernel.access.history_reads import _seconds
@@ -481,7 +481,13 @@ async def _faces_off_events(database: Database, file: Piece, here: set[str]) -> 
                     pieces=say.faces_set_aside(file, len(aside)),
                 )
             )
-    for row in await database.fetch_all(_RULED_OUT, (file.id,)):
+    refused = list(await database.fetch_all(_RULED_OUT, (file.id,)))
+    told_by = (
+        await removals_on_a_file(database, str(file.id))
+        if refused and {"workbench_decisions", "workbench_decision_subjects"} <= here
+        else {}
+    )
+    for row in refused:
         events.append(
             Event(
                 at=int(row["refused_at"]),
@@ -491,6 +497,7 @@ async def _faces_off_events(database: Database, file: Piece, here: set[str]) -> 
                 pieces=say.person_refused(
                     say.thing("person", str(row["person_id"]), str(row["name"])), file
                 ),
+                receipt=told_by.get((str(row["person_id"]), int(row["refused_at"]))),
             )
         )
     return events

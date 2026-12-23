@@ -116,6 +116,7 @@ class RemovalsStore(TracksStore):
         taken: list[FiledOff] | None = None,
         *,
         receipt: OnPage | None = None,
+        now: int | None = None,
     ) -> list[FiledOff]:
         """Take a person off files a PASS filed her under, and remember that somebody did.
 
@@ -128,7 +129,7 @@ class RemovalsStore(TracksStore):
         """
         wanted = list(dict.fromkeys(asset_ids))
         taken = [] if taken is None else taken
-        now = int(time.time())
+        now = int(time.time()) if now is None else now
         pacer = PagePacer(FILED_FIRST, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
         done = 0
         while done < len(wanted):

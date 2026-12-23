@@ -87,7 +87,7 @@ def lists_of(body: Mapping[str, Any], undo: Mapping[str, Any]) -> Lists:
 async def hidden_from(
     database: Database, made: Mapping[str, Sequence[str]]
 ) -> dict[str, dict[str, list[str]]]:
-    """Whose Hidden each of these People and Sites is in now, by kind and id: asked before the
+    """For each of these People and Sites, the Users whose Hidden it is in now, by kind and id: asked before the
     files go, since a thing with no files left is in nobody's."""
     things = [(kind, one) for kind in DELETED for one in made.get(kind, ())]
     found: dict[str, dict[str, list[str]]] = {}

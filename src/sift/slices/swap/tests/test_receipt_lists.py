@@ -257,7 +257,7 @@ async def test_a_list_is_capped_and_its_count_is_whole(
     admin: Viewer,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Five People deleted a page of two at a time, three kept by name: the count says five."""
+    """Deleting 5 People a page of two at a time, three kept by name: the count says five."""
     people = [f"p-{at}" for at in range(5)]
     async with temp_db.write() as connection:
         await connection.executemany(

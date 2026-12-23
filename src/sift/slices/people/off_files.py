@@ -34,7 +34,7 @@ from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import extend_receipt
 from sift.kernel.log import get_logger
 from sift.kernel.seams import FileFacesSeam
-from sift.kernel.vocabulary import FACE_SAID_NO, RECEIPT_FACES, Subject
+from sift.kernel.vocabulary import FACE_SAID_NO, OFF_FILES_QUEUE, RECEIPT_FACES, Subject
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import (
     ASSET,
@@ -50,9 +50,6 @@ from sift.kernel.workbench import (
 from sift.slices.people.service_files import _in_paced_pages
 
 log = get_logger(__name__)
-
-#: What its receipts are written under.
-OFF_FILES_QUEUE = "people_off_files"
 
 #: The pictures of files a decision draws.
 PREVIEW = 4

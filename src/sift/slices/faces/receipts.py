@@ -50,7 +50,6 @@ STARTERS_QUEUE = "starters"
 
 #: A name a pass filed that somebody took off because the face is not hers: the Disagreements tab's
 #: queue, which takes it back (`DisagreementsQueue.reverse`).
-DISAGREEMENTS_QUEUE = "disagreements"
 
 #: A stash-box asking whether a file's one face is somebody. Final: a question is taken back by
 #: answering it; `service_box.BoxQuestionRecords` answers for it.

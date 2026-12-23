@@ -25,7 +25,14 @@ import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer, history_person
-from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT, Actor, Event, Link
+from sift.kernel.access.history import (
+    DEFAULT_LIMIT,
+    MAX_LIMIT,
+    Actor,
+    Event,
+    Link,
+    history_of_asset,
+)
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.viewer import Effect, ObjectType
 from sift.kernel.db import Database
@@ -939,12 +946,19 @@ async def test_a_library_with_no_workbench_still_has_a_history(
     naming those tables is a hard error rather than an empty answer."""
     await make_person(temp_db)
     await name_on(temp_db, "01HX0000000000000000000691", source=None, at=NAMED_AT)
+    await make_file(temp_db, "01HX0000000000000000000692")
+    await temp_db.execute(
+        "INSERT INTO asset_person_refusals (asset_id, person_id, refused_at) VALUES (?, ?, ?)",
+        ("01HX0000000000000000000692", PERSON, NAMED_AT + 10),
+    )
     for table in ("workbench_decision_subjects", "workbench_decisions"):
         await temp_db.execute(f"DROP TABLE {table}")  # nosemgrep: sift-no-string-built-sql
 
     events = await history_of_person(temp_db, actors.admin, PERSON)
+    on_file = await history_of_asset(temp_db, access, actors.admin, "01HX0000000000000000000692")
 
-    assert [one.kind for one in events] == ["added", "named"]
+    assert [one.kind for one in events] == ["added", "named", "ruled_out"]
+    assert [one.kind for one in on_file if one.kind == "ruled_out"] == ["ruled_out"]
 
 
 # --- WHICH FOLDER, AND THE WAY TO WHAT A NUMBER COUNTS ------------------------------------------

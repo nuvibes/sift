@@ -489,6 +489,18 @@ def test_every_function_that_says_a_line_is_followed() -> None:
     assert not unread, "the gate cannot tell what these say:\n" + "\n".join(unread)
 
 
+def test_the_two_lines_of_a_person_taken_off_a_file_are_read() -> None:
+    """The receipt's line, and the refusal's where no receipt tells it, on either page."""
+    read = {(one.path, one.text) for one in _read().said}
+    for line in (
+        ("slices/people/off_files.py", " removed "),
+        ("slices/people/off_files.py", "You removed "),
+        ("kernel/access/sentences_people.py", " was marked as not in "),
+        ("kernel/access/sentences_sources.py", " was marked as not in "),
+    ):
+        assert line in read, line
+
+
 def _opens_on(
     module: Module, func: Func | None, value: ast.expr, seen: frozenset[str]
 ) -> list[str]:

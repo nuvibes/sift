@@ -42,7 +42,10 @@ from sift.kernel.access.history_folds import (
     NO_RECEIPT,
     NOTHING_TAKEN,
     RECEIPT_OF_A_NAMING,
+    RECEIPT_OF_A_REFUSAL,
+    REMOVAL_QUEUES,
     TAKEN_BY_A_NAMING,
+    TAKEN_BY_A_REMOVAL,
     counted_apart_from_receipts,
     drawn_bound,
     drawn_receipts,
@@ -245,17 +248,27 @@ SELECT unixepoch(link.created_at / 1000, 'unixepoch', 'localtime') / 86400 AS da
     SEEN=FILE_SEEN_BY_VIEWER,
 )
 
-_RULED_OUT = splice(
-    """
+#: Each refusal a drawn receipt tells carries that receipt, as `_NAMED_SQL` does.
+_RULED_OUT_SQL = """{{TAKEN}}
+SELECT NULL AS source, NULL AS box, day, receipt, COUNT(*) AS files,
+       MIN(asset_id) AS one_file, MAX(refused_at) AS at FROM (
 SELECT unixepoch(link.refused_at, 'unixepoch', 'localtime') / 86400 AS day,
-       COUNT(*) AS files,
-       MIN(link.asset_id) AS one_file,
-       MAX(link.refused_at) AS at
+       {{RECEIPT}} AS receipt,
+       link.refused_at AS refused_at,
+       link.asset_id AS asset_id
   FROM asset_person_refusals link
  WHERE link.person_id = :person AND {{SEEN}}
- GROUP BY day
-""",
+)
+ GROUP BY day, receipt
+"""
+_RULED_OUT = splice(
+    _RULED_OUT_SQL,
     SEEN=FILE_SEEN_BY_VIEWER,
+    RECEIPT=RECEIPT_OF_A_REFUSAL,
+    TAKEN=TAKEN_BY_A_REMOVAL,
+)
+_RULED_OUT_NO_LEDGER = splice(
+    _RULED_OUT_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT, TAKEN=NOTHING_TAKEN
 )
 
 
@@ -311,7 +324,7 @@ async def history_of_person(
     if {"person_stash_box_links", "stash_boxes"} <= here:
         for row in await database.fetch_all(_LINKED, (person_id,)):
             linked.append(await linked_line(database, own, row, viewer))
-    events.extend(await _person_runs(database, own, here, seen))
+    events.extend(await _person_runs(database, own, here, seen, cards))
     ledger = await _person_ledger(database, viewer, own, kept=kept, box_said=bool(linked))
     events.extend(runs_not_drawn(linked, ledger))
     events.extend(ledger)
@@ -461,9 +474,14 @@ async def _person_face_answers(
 
 
 async def _person_runs(
-    database: Database, own: Piece, here: set[str], seen: dict[str, object]
+    database: Database,
+    own: Piece,
+    here: set[str],
+    seen: dict[str, object],
+    cards: Sequence[Event],
 ) -> list[Event]:
-    """What a stash-box kept, the faces Sift was taught from, and the files ruled out."""
+    """What a stash-box kept, the faces Sift was taught from, and the files ruled out that no
+    card on the page tells."""
     events: list[Event] = []
     if {"stash_box_kept", "stash_boxes"} <= here:
         events.extend(await kept_events(database, own))
@@ -479,7 +497,15 @@ async def _person_runs(
                     via="faces",
                 )
             )
-    ruled_out = [dict(row) for row in await database.fetch_all(_RULED_OUT, seen)]
+    receipts_here = {"workbench_decisions", "workbench_decision_subjects"} <= here
+    drawn = drawn_receipts(cards)
+    ruled_out = counted_apart_from_receipts(
+        await database.fetch_all(
+            _RULED_OUT if receipts_here else _RULED_OUT_NO_LEDGER,
+            {**seen, **REMOVAL_QUEUES, "drawn": drawn_bound(drawn)},
+        ),
+        drawn,
+    )
     called = await the_one_files(database, ruled_out)
     for one in ruled_out:
         events.append(

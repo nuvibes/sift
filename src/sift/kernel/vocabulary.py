@@ -92,6 +92,12 @@ LEDGER_QUEUE = "ledger"
 RENAME_QUEUE = "batch-rename"
 MOVE_QUEUE = "file-move"
 
+#: The `queue` of a person taken off files, which History folds the refusal rows of that act into.
+#: Its payload's `at` is the moment on those rows; the receipt's own can be seconds later.
+OFF_FILES_QUEUE = "people_off_files"
+#: The `queue` of a No on a filing that disagrees with a face: the same act, the same fold.
+DISAGREEMENTS_QUEUE = "disagreements"
+
 #: Payload key for the answers a receipt kept over a stash-box's, so History draws them.
 RECEIPT_KEPT = "kept_answers"
 KEPT_BY_THE_PRESS = "kept"

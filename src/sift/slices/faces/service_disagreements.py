@@ -10,6 +10,7 @@ server, naming only folders this viewer may see.
 from __future__ import annotations
 
 import json
+import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -25,11 +26,10 @@ from sift.kernel.changes import About, announce
 from sift.kernel.covers import ChosenCover
 from sift.kernel.db import Connection
 from sift.kernel.ledger import extend_receipt
-from sift.kernel.vocabulary import Subject
+from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE, Subject
 from sift.kernel.where import folder_said, whereabouts_from
 from sift.kernel.workbench import Recorder
 from sift.slices.faces import matching
-from sift.slices.faces.receipts import DISAGREEMENTS_QUEUE
 from sift.slices.faces.service_decisions import RunAnswered, Taught
 from sift.slices.faces.service_may_be import ToCheckView
 from sift.slices.faces.service_review import FiledInReach, ReviewMixin
@@ -104,11 +104,13 @@ def filed_from(source: str, folders: Sequence[NamingFolder], boxes: Sequence[str
     return say.said(*parts)
 
 
-def _taken_off_payload(person_id: str, rows: Sequence[FiledOff]) -> str:
+def _taken_off_payload(person_id: str, at: int, rows: Sequence[FiledOff]) -> str:
     """What a No's receipt keeps: every row it took off, whole, for `put_filed_back`."""
     return json.dumps(
         {
             "person_id": person_id,
+            # The moment on the refusal rows, which History matches this receipt to.
+            "at": at,
             "files": [[row.asset_id, row.source, row.decided_at, row.box_id] for row in rows],
         }
     )
@@ -127,6 +129,7 @@ class _TakenOff:
         self._person_id = person_id
         self._name = name
         self._files = "the file" if asked == 1 else "the files"
+        self.at = int(time.time())
         self.id = ""
 
     async def on_page(
@@ -136,7 +139,7 @@ class _TakenOff:
             return
         counted = "1 file" if len(taken) == 1 else f"{len(taken):,} files"
         title = f"You removed {self._name} from {counted}"
-        payload = _taken_off_payload(self._person_id, taken)
+        payload = _taken_off_payload(self._person_id, self.at, taken)
         subjects = [Subject(kind="asset", id=row.asset_id) for row in page]
         if self.id and await extend_receipt(
             connection, self.id, title=title, payload=payload, subjects=subjects
@@ -310,7 +313,11 @@ class DisagreementsMixin(ReviewMixin):
         receipt = _TakenOff(self._recorder, viewer, person_id, reach.names[person_id], len(hers))
         try:
             await self._store.take_filed_off(
-                person_id, [one.track.asset_id for one in hers], taken, receipt=receipt.on_page
+                person_id,
+                [one.track.asset_id for one in hers],
+                taken,
+                receipt=receipt.on_page,
+                now=receipt.at,
             )
         finally:
             if taken:

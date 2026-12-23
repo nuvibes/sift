@@ -18,6 +18,7 @@ from sift.kernel.access.sentences import (
     faces_of_person,
 )
 from sift.kernel.jobs import JobQueue
+from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
 from sift.kernel.workbench import (
     FACE,
     Band,
@@ -29,7 +30,6 @@ from sift.kernel.workbench import (
 )
 from sift.slices.faces.jobs import ask_for_rematching
 from sift.slices.faces.models import Attribution, ToCheckKind, ToCheckShow
-from sift.slices.faces.receipts import DISAGREEMENTS_QUEUE
 from sift.slices.faces.service import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,

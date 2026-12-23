@@ -26,10 +26,11 @@ from sift.kernel.access.history_sources import (
 )
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
 from sift.slices.faces import recognize, service_identified, store_removals
 from sift.slices.faces.models import Attribution, StartersShow, ToCheckKind
 from sift.slices.faces.queue import DisagreementsQueue, IdentifiedRecords
-from sift.slices.faces.receipts import DISAGREEMENTS_QUEUE, IDENTIFIED_QUEUE
+from sift.slices.faces.receipts import IDENTIFIED_QUEUE
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.service_disagreements import (
     NamingFolder,
@@ -487,6 +488,11 @@ async def test_a_no_cut_short_keeps_a_receipt_for_the_files_it_reached(
         "SELECT id, payload FROM workbench_decisions WHERE queue = ?", (DISAGREEMENTS_QUEUE,)
     )
     assert len(receipts) == 1
+    # The receipt holds the moment on its refusal rows: History matches the two by it.
+    moments = await library.fetch_all(
+        "SELECT refused_at FROM asset_person_refusals WHERE person_id = ?", (WREN,)
+    )
+    assert json.loads(receipts[0]["payload"])["at"] == moments[0]["refused_at"]
     assert reindexer.bulk_calls == [(refused[0]["asset_id"],)]
     writes.fail_at = 0
     assert await DisagreementsQueue(service).reverse(

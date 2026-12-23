@@ -25,7 +25,13 @@ from sift.kernel.access.sentences import SIFT, Line, Piece
 from sift.kernel.access.sentences_things import counted
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
-from sift.kernel.vocabulary import KEPT_BY_THE_PRESS, LEDGER_QUEUE, VIA_DOWNLOAD
+from sift.kernel.vocabulary import (
+    DISAGREEMENTS_QUEUE,
+    KEPT_BY_THE_PRESS,
+    LEDGER_QUEUE,
+    OFF_FILES_QUEUE,
+    VIA_DOWNLOAD,
+)
 
 
 def one_line_per_kept(events: Sequence[Event]) -> list[Event]:
@@ -86,7 +92,7 @@ def one_line_per_face_answer(
 
 #: The kinds a receipt writes beside itself in one press; closed, because folding takes a line off
 #: the pane.
-_FOLDS_INTO_A_DECISION = ("filed", "named", "tagged", "matched")
+_FOLDS_INTO_A_DECISION = ("filed", "named", "tagged", "matched", "ruled_out")
 
 
 #: What an attribution's receipt was about, by its line's kind; `matched` and `named` share one
@@ -155,6 +161,26 @@ RECEIPT_OF_A_FILING = (
 
 NO_RECEIPT = "NULL"
 
+# A refusal is matched by person, file and moment, never by a receipt's object: an object would
+# fold a later naming of the same person into the removal. A removal is of one person, and a
+# person's page draws only the receipts naming that person, so the person is not asked again. The
+# payload is opened once per receipt, since it lists every file; CROSS JOIN keeps the read inside
+# those receipts, never a walk of every file on the record.
+TAKEN_BY_A_REMOVAL = """WITH removal(id, at) AS MATERIALIZED (
+  SELECT d.id, CASE WHEN json_valid(d.payload) THEN json_extract(d.payload, '$.at') END
+    FROM json_each(:drawn) j
+   CROSS JOIN workbench_decisions d ON d.id = j.value
+   WHERE d.queue IN (:off_files, :disagreements) AND d.reversed_at IS NULL
+), taken(asset_id, at, receipt) AS MATERIALIZED (
+  SELECT rs.subject_id, r.at, r.id
+    FROM removal r
+   CROSS JOIN workbench_decision_subjects rs ON rs.decision_id = r.id AND rs.kind = 'asset'
+)"""
+RECEIPT_OF_A_REFUSAL = (
+    "(SELECT t.receipt FROM taken t"
+    " WHERE t.asset_id = link.asset_id AND t.at = link.refused_at LIMIT 1)"
+)
+
 _RECEIPTS_ON_A_FILE = """
 SELECT d.id AS id, d.object_kind AS object_kind, d.object_id AS object_id
   FROM workbench_decision_subjects s
@@ -171,6 +197,31 @@ async def receipts_on_a_file(database: Database, asset_id: str) -> dict[tuple[st
         _RECEIPTS_ON_A_FILE, {"subject": asset_id, "ledger": LEDGER_QUEUE}
     )
     return _receipt_of_object(rows)
+
+
+#: The queues whose receipt is a person taken off files, as the two reads bind them.
+REMOVAL_QUEUES = {"off_files": OFF_FILES_QUEUE, "disagreements": DISAGREEMENTS_QUEUE}
+
+_REMOVALS_ON_A_FILE = """
+SELECT d.id AS id, who.subject_id AS person_id,
+       CASE WHEN json_valid(d.payload) THEN json_extract(d.payload, '$.at') END AS at
+  FROM workbench_decision_subjects s
+  CROSS JOIN workbench_decisions d ON d.id = s.decision_id
+  CROSS JOIN workbench_decision_subjects who ON who.decision_id = d.id AND who.kind = 'person'
+ WHERE s.kind = 'asset' AND s.subject_id = :subject
+   AND d.queue IN (:off_files, :disagreements)
+   AND d.reversed_at IS NULL
+"""
+
+
+async def removals_on_a_file(database: Database, asset_id: str) -> dict[tuple[str, int], str]:
+    """The file tab's half of `RECEIPT_OF_A_REFUSAL`: `(person, moment) -> receipt`."""
+    rows = await database.fetch_all(_REMOVALS_ON_A_FILE, {"subject": asset_id, **REMOVAL_QUEUES})
+    return {
+        (str(row["person_id"]), int(row["at"])): str(row["id"])
+        for row in rows
+        if row["at"] is not None
+    }
 
 
 def drawn_receipts(events: Sequence[Event]) -> set[str | None]:
@@ -215,7 +266,10 @@ def counted_apart_from_receipts(
 
 
 def _merged(decision: Event, absorbed: Event) -> Event:
-    """The decision's line, carrying the `via` mark and links of the line folded into it."""
+    """The decision's line, carrying the `via` mark and links of the line folded into it. A
+    removal's own line says more than its refusal's, so it stands as it is."""
+    if absorbed.kind == "ruled_out":
+        return decision
     return replace(
         decision,
         via=decision.via or absorbed.via,
