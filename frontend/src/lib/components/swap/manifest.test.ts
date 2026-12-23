@@ -178,7 +178,7 @@ describe('the manifest', () => {
 		expect(rejoinWords(1000 + 14 * 60 + 20, 1000, 'host')).toBe(
 			'The other person can rejoin for another 14 min.'
 		);
-		expect(rejoinWords(1030, 1000, 'guest')).toBe('Sift keeps trying for under a minute.');
+		expect(rejoinWords(1030, 1000, 'guest')).toBe('You can rejoin this swap for under a minute.');
 		expect(rejoinWords(900, 1000, 'guest')).toBeNull();
 	});
 

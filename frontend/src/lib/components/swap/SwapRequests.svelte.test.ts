@@ -43,6 +43,7 @@ vi.mock('$lib/components/organize/Thumb.svelte', async () => ({
 	default: (await import('./Blank.test.svelte')).default
 }));
 
+import { goto } from '$app/navigation';
 import { ApiError } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 import Page from './SwapRequests.svelte';
@@ -460,4 +461,36 @@ it('leaves out what the guest was already sent unless Send again is ticked', asy
 	press('Approve');
 	await settle();
 	expect(held.approve).toHaveBeenLastCalledWith('r1', '', true);
+});
+
+it('opens the swap an Approve started, and only offers that swap to an admin who has left', async () => {
+	const approve = (drawn: HTMLElement) =>
+		[...drawn.querySelectorAll<HTMLElement>('.head .finish button')]
+			.find((one) => one.textContent?.trim() === 'Approve')
+			?.click();
+	held.admin = true;
+	held.every.mockResolvedValue(page(row('waiting')));
+	held.approve.mockResolvedValue({ session_id: 'S1' });
+	approve(await draw());
+	await settle();
+	expect(goto).toHaveBeenCalledExactlyOnceWith('/swap?session=S1');
+	expect(toasts.items).toHaveLength(0);
+	unmount(shown!);
+	host.remove();
+	vi.mocked(goto).mockClear();
+
+	let land: (answer: object) => void = () => {};
+	held.approve.mockReturnValue(new Promise((done) => (land = done)));
+	approve(await draw());
+	await settle();
+	unmount(shown!);
+	shown = undefined;
+	land({ session_id: 'S2' });
+	await settle();
+	expect(goto).not.toHaveBeenCalled();
+	const [said] = toasts.items;
+	expect(JSON.stringify(said)).toContain('"text":"sam"');
+	expect(said.action?.label).toBe('Open the swap');
+	said.action?.run();
+	expect(goto).toHaveBeenCalledExactlyOnceWith('/swap?session=S2');
 });

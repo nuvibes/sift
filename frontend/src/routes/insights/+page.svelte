@@ -15,6 +15,7 @@
 	 * deck of cards, or says there is none.
 	 */
 	import { goto } from '$app/navigation';
+	import { stillHere } from '$lib/shell/still-here';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
 	import { Button, Problem, SectionHeading } from '$lib/components/common';
@@ -61,13 +62,19 @@
 	const deck = $derived(data.period === 'all' ? null : DECK_WORDS[data.period]);
 	const see = $derived(deck && (answer?.today_is_live && deck.today ? deck.today : deck.see));
 
+	const here = stillHere(() => addressOf(data, INSIGHTS_PATH));
+
 	/* The recap of the period answered, opened as its deck; where none was created, said why. */
 	async function openDeck(): Promise<void> {
 		if (answer === null || deck === null) return;
+		const asked = addressOf(data, INSIGHTS_PATH);
+		const { period, from } = answer;
 		await recapShelf.load();
-		const recap = recapShelf.of(periodKey(answer.period, answer.from) ?? '');
-		if (recap) await goto(`/insights/recaps/${encodeURIComponent(recap.id)}`);
-		else toasts.show(deck.none);
+		const recap = recapShelf.of(periodKey(period, from) ?? '');
+		if (here(asked)) {
+			if (recap) await goto(`/insights/recaps/${encodeURIComponent(recap.id)}`);
+			else toasts.show(deck.none);
+		}
 	}
 </script>
 

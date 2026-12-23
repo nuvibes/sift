@@ -1,5 +1,5 @@
 /* Several library folders told one thing together, the sheets a folder's own menu opens, and the
- * folders a scan brings in while a row stands open. */
+ * folders a scan imports while a row stands open. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

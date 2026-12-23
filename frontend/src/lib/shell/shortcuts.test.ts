@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MOST_CELLS } from '../theater/layouts';
+import { dialogs } from '../tips/dialogs.svelte';
 
 import {
 	AREAS,
@@ -205,6 +206,21 @@ describe('somebody typing is typing, not pressing a shortcut', () => {
 
 	it('is not confused by a target that is not an element at all', () => {
 		expect(typingInto(null)).toBe(false);
+		expect(matches(press('m'), 'player.mute')).toBe(true);
+	});
+});
+
+describe('a dialog is answered before the page behind it takes a key', () => {
+	it('holds a page shortcut off while a dialog is open, and the locks and a list go on', () => {
+		const closed = dialogs.opened(document.createElement('div'));
+		try {
+			expect(matches(press('m'), 'player.mute')).toBe(false);
+			expect(matches(press('r'), 'player.repeat')).toBe(false);
+			expect(matches(press('l', { ctrlKey: true }), 'app.lock')).toBe(true);
+			expect(matches(press('a', { ctrlKey: true }), 'select.all')).toBe(true);
+		} finally {
+			closed();
+		}
 		expect(matches(press('m'), 'player.mute')).toBe(true);
 	});
 });

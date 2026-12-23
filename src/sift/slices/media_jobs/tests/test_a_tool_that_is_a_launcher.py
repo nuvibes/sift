@@ -78,3 +78,55 @@ async def test_work_that_starts_no_tool_runs_without_one(
     monkeypatch.setattr(subprocess, "refuse_launchers", refused)
     for job_type in sorted(NO_TOOL):
         await bound[job_type](await context_for(job_type, {}))
+
+
+async def test_a_file_s_own_task_fails_in_words_before_any_product_reads_the_file(
+    monkeypatch: pytest.MonkeyPatch,
+    handlers: None,
+    settings: Settings,
+    ingested_video: Ingested,
+    context_for: Context,
+    content_store: ContentStore,
+) -> None:
+    """The per-file task of a pressed Generate or Identify builds its products itself."""
+    from functools import partial
+    from typing import TYPE_CHECKING, Any, cast
+
+    if TYPE_CHECKING:
+        from sift.slices.importing.products import ProductRegistry
+
+    from sift.slices.importing import jobs as file_jobs
+    from sift.slices.media_jobs.shared import with_tools_that_run
+
+    found: dict[str, Callable[[JobContext], Awaitable[None]]] = {}
+    built: list[str] = []
+
+    claim = file_jobs.register_handler
+
+    def keep(job_type: str, handler: Callable[[JobContext], Awaitable[None]], **more: Any) -> None:
+        found[job_type] = handler
+        claim(job_type, handler, **more)
+
+    async def build(context: JobContext, **_: object) -> None:
+        built.append(context.job.type)
+
+    async def refused(*programs: str) -> None:
+        raise subprocess._launcher("ffmpeg")
+
+    monkeypatch.setattr(file_jobs, "register_handler", keep)
+    monkeypatch.setattr(file_jobs, "build_file", build)
+    monkeypatch.setattr(subprocess, "refuse_launchers", refused)
+    file_jobs.register_handlers(
+        content=content_store,
+        products=cast("ProductRegistry", object()),
+        tools_that_run=partial(with_tools_that_run, settings=settings),
+    )
+
+    for _run_type, file_type in file_jobs.RUNS.values():
+        context = await context_for(file_type, {"asset_id": ingested_video.asset.id})
+        with pytest.raises(JobFailedPermanently) as failed:
+            await found[file_type](context)
+        assert "launcher" in str(failed.value)
+    assert built == []
+    for product in VerdictProduct:
+        assert await content_store.verdict_of(ingested_video.asset.id, product) is None

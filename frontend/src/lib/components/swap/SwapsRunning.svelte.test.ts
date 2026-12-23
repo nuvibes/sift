@@ -88,14 +88,17 @@ it('names a swap by its guest or its device, and says which way, since when and 
 	expect(rows[4]).toContain('You each send files.');
 });
 
-it('says a lost connection, and never that a guest which gave up is still trying', async () => {
+it('says a lost connection, and until when only for how long the swap can be joined again', async () => {
 	const rows = await draw(
 		{ role: 'guest', state: 'cut_off', device: 'A', retry_at: 5, rejoin_until: 9 },
-		{ role: 'guest', state: 'cut_off', device: 'A' }
+		{ role: 'guest', state: 'cut_off', device: 'A' },
+		{ role: 'host', state: 'cut_off', device: 'A', rejoin_until: 9 }
 	);
-	expect(rows[0]).toContain('Sift keeps trying to rejoin until');
+	expect(rows[0]).toContain('Sift is trying to reach the other person again.');
+	expect(rows[0]).not.toContain('until');
+	expect(rows[2]).toContain('The other person can rejoin until');
 	expect(rows[1]).toContain('Open the swap to try again.');
-	expect(rows[1]).not.toContain('keeps trying');
+	expect(rows[1]).not.toContain('is trying');
 });
 
 it('opens any of them, whichever browser it was opened in', async () => {

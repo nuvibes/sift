@@ -2,6 +2,7 @@
 	/* Somebody who does not exist yet. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import NewEntity from '$lib/components/entity/NewEntity.svelte';
 	import { recordFrom } from '$lib/components/entity/record-draft';
 	import { people } from '$lib/people/people.svelte';
@@ -14,6 +15,8 @@
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
 	const crumbs = [{ label: 'People', href: '/people' }, { label: 'New person' }];
+
+	const here = stillHere();
 
 	async function create(draft: Record<string, unknown>, cover: File | null): Promise<void> {
 		const name = String(draft.name);
@@ -57,7 +60,7 @@
 				}
 			);
 		}
-		await goto(`/people/${made.id}`);
+		if (here()) await goto(`/people/${made.id}`);
 	}
 </script>
 

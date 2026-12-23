@@ -2,6 +2,7 @@
 	/* A song that does not exist yet. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import { api } from '$lib/api/client';
 	import NewEntity from '$lib/components/entity/NewEntity.svelte';
 	import { songs, type Song } from '$lib/entity/songs.svelte';
@@ -12,6 +13,8 @@
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
 	const crumbs = [{ label: 'Music', href: '/songs' }, { label: 'New song' }];
+
+	const here = stillHere();
 
 	async function create(draft: Record<string, unknown>, cover: File | null): Promise<void> {
 		const name = String(draft.name);
@@ -36,7 +39,7 @@
 				}
 			);
 		}
-		await goto(`/songs/${made.id}`);
+		if (here()) await goto(`/songs/${made.id}`);
 	}
 </script>
 

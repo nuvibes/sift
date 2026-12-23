@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Sequence
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
@@ -94,13 +95,7 @@ async def stale_tables(connection: aiosqlite.Connection) -> list[str]:
     moved `STALE_FACTOR` times over, or a partial index counted empty that now holds a row, which
     the planner takes as free to walk whatever it holds."""
     told, hollow, analyzed = await _statistics_kept(connection)
-    stale = []
-    for (table,) in await connection.execute_fetchall(_TABLES):
-        if not _PLAIN_NAME.fullmatch(table) or table in analyzed:
-            continue
-        # nosemgrep: sift-no-string-built-sql (a plain name off sqlite_master)
-        if await connection.execute_fetchall(_ANY_ROW.format(table=table)):
-            stale.append(table)
+    stale = await _never_analyzed(connection, analyzed)
     for table in sorted(told.keys() | hollow.keys()):
         # nosemgrep: sift-no-string-built-sql (a plain name off sqlite_stat1)
         rows = next(iter(await connection.execute_fetchall(_ROWS_NOW.format(table=table))))[0]
@@ -114,6 +109,34 @@ async def stale_tables(connection: aiosqlite.Connection) -> list[str]:
                 break
     stale += await _with_an_uncounted_index(connection, analyzed, set(stale))
     return sorted(stale)
+
+
+async def _never_analyzed(connection: aiosqlite.Connection, analyzed: set[str]) -> list[str]:
+    """The tables holding a row that no analysis has counted."""
+    found = []
+    for (table,) in await connection.execute_fetchall(_TABLES):
+        if not _PLAIN_NAME.fullmatch(table) or table in analyzed:
+            continue
+        # nosemgrep: sift-no-string-built-sql (a plain name off sqlite_master)
+        if await connection.execute_fetchall(_ANY_ROW.format(table=table)):
+            found.append(table)
+    return found
+
+
+async def uncounted_tables(connection: aiosqlite.Connection) -> set[str]:
+    """The tables holding rows the planner has no count for, in the table or one of its indexes.
+    No table's rows are counted to tell, so it is asked while a start is waited for."""
+    _, _, analyzed = await _statistics_kept(connection)
+    never = set(await _never_analyzed(connection, analyzed))
+    return never | set(await _with_an_uncounted_index(connection, analyzed, never))
+
+
+async def analyze_tables(connection: aiosqlite.Connection, tables: Sequence[str]) -> None:
+    """Analyze these tables, each read to `_ANALYSIS_LIMIT`."""
+    await connection.execute(_ANALYSIS_LIMIT)
+    for table in tables:
+        # nosemgrep: sift-no-string-built-sql (a plain name off sqlite_master)
+        await connection.execute(_ANALYZE_ONE.format(table=table))
 
 
 async def _with_an_uncounted_index(

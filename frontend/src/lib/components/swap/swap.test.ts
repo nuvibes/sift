@@ -196,10 +196,9 @@ describe('a swap cut off by a tunnel', () => {
 		expect(stageOf(session({ state: 'cut_off' }), true)).toBe('cut-off');
 	});
 
-	it('says the connection was lost and how long the same token joins it again', () => {
-		const at = () => 'Oct 1, 2026, 3:04 AM';
-		expect(cutOffWords({ role: 'host', rejoin_until: 1790000000 }, at)).toBe(
-			"The connection was lost, and the other person's Sift keeps trying to rejoin until Oct 1, 2026, 3:04 AM. If the other person needs a new token, send the one below."
+	it('says the connection was lost and that the tries to rejoin end, with no time for them', () => {
+		expect(cutOffWords({ role: 'host' })).toBe(
+			"The connection was lost. The other person's Sift tries to rejoin a few times, then asks the other person for a new token. If the other person asks you for a new token, send the token below."
 		);
 		const trying = {
 			role: 'guest',
@@ -207,8 +206,8 @@ describe('a swap cut off by a tunnel', () => {
 			rejoin_until: 1790000000,
 			retry_at: 5
 		} as const;
-		expect(cutOffWords(trying, at)).toBe(
-			'The connection was lost. Sift keeps trying to reach the other person until Oct 1, 2026, 3:04 AM.'
+		expect(cutOffWords(trying)).toBe(
+			'The connection was lost. Sift tries to reach the other person a few times, then asks you for a new token.'
 		);
 		expect(gaveUp(trying)).toBe(false);
 	});

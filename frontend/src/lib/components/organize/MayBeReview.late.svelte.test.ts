@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* One group reviewed and left for another: a No still on its way is about the group it was pressed
- * in, and takes nothing off the one on screen. */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+ * in, and takes nothing off the one on screen; an answer for a whole group moves nobody who left. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 type Params = { person: string; pile: string };
@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
 	at: null as unknown as { params: { person: string; pile: string } },
 	faceGroup: vi.fn(),
 	rejectFace: vi.fn(),
+	confirmGroups: vi.fn(),
+	rejectGroups: vi.fn(),
+	goto: vi.fn(),
 	post: vi.fn(),
 	show: vi.fn()
 }));
@@ -29,7 +32,7 @@ vi.mock('$app/state', async () => {
 		}
 	};
 });
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn(), pushState: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: mocks.goto, replaceState: vi.fn(), pushState: vi.fn() }));
 vi.mock('$lib/api/client', async (original) => {
 	const actual = await original<{ api: object }>();
 	return { ...actual, api: { ...actual.api, post: mocks.post } };
@@ -37,7 +40,9 @@ vi.mock('$lib/api/client', async (original) => {
 vi.mock('$lib/people/faces.svelte', async (original) => ({
 	...(await original<Record<string, unknown>>()),
 	faceGroup: mocks.faceGroup,
-	rejectFace: mocks.rejectFace
+	rejectFace: mocks.rejectFace,
+	confirmGroups: mocks.confirmGroups,
+	rejectGroups: mocks.rejectGroups
 }));
 vi.mock('$lib/people/people.svelte', async (original) => ({
 	...(await original<Record<string, unknown>>()),
@@ -56,9 +61,13 @@ const { words } = await import('$lib/design/testing.svelte');
 const MayBeReview = (await import('./MayBeReview.svelte')).default;
 
 let host: HTMLElement;
-let drawn: Record<string, unknown>;
+let drawn: Record<string, unknown> | undefined;
 
 beforeEach(() => {
+	mocks.at.params = { person: 'ada', pile: 'one' };
+	mocks.goto.mockClear();
+	mocks.show.mockClear();
+	mocks.faceGroup.mockClear();
 	mocks.faceGroup.mockImplementation(async (pile: string) => ({
 		group: {
 			id: pile,
@@ -83,7 +92,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	void unmount(drawn);
+	if (drawn) void unmount(drawn);
 	document.body.innerHTML = '';
 });
 
@@ -123,4 +132,54 @@ it('counts a No that lands late against nothing in the group now open', async ()
 	expect(mocks.post).toHaveBeenCalledWith('/workbench/decisions/receipt-1/undo', {});
 	expect(mocks.show).toHaveBeenLastCalledWith('That decision is undone');
 	expect(mocks.faceGroup.mock.calls).toHaveLength(reads);
+});
+
+describe.each([
+	['a Yes on one face', 'confirmGroups', '/organize/known-people/ada?show=suggested&via=faces'],
+	['a No for the whole group', 'rejectGroups', '/organize/faces']
+] as const)('%s', (_what, door, next) => {
+	async function press(): Promise<() => Promise<void>> {
+		await settle();
+		let land: (answer: unknown) => void = () => {};
+		mocks[door].mockReturnValue(new Promise((done: (answer: unknown) => void) => (land = done)));
+		if (door === 'confirmGroups') {
+			host
+				.querySelector<HTMLButtonElement>('button[aria-label="Yes, this face is Ada Byron"]')!
+				.click();
+		} else {
+			host.querySelector<HTMLButtonElement>('.page-header button[aria-haspopup]')!.click();
+			await vi.waitFor(() => {
+				flushSync();
+				const no = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) =>
+					words(one).includes('No, none of this group')
+				);
+				expect(no).toBeTruthy();
+				no!.click();
+			});
+		}
+		await settle();
+		expect(mocks[door]).toHaveBeenCalled();
+		return async () => {
+			land({ changed: 1, offered: 2, decision_id: 'receipt-1' });
+			await settle();
+			expect(mocks.show).toHaveBeenCalledOnce();
+		};
+	}
+
+	it('moves on to the next screen from the group it was pressed in', async () => {
+		const land = await press();
+		await land();
+		expect(mocks.goto).toHaveBeenCalledExactlyOnceWith(next);
+	});
+
+	it.each(['the screen left', 'another group open'])('moves nobody with %s', async (how) => {
+		const land = await press();
+		if (how === 'the screen left') {
+			void unmount(drawn!);
+			drawn = undefined;
+		} else mocks.at.params = { person: 'bryn', pile: 'two' };
+		flushSync();
+		await land();
+		expect(mocks.goto).not.toHaveBeenCalled();
+	});
 });

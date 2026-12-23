@@ -3,6 +3,7 @@
 	 * so the create and the record are two writes to one table rather than writes to several. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import NewEntity from '$lib/components/entity/NewEntity.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { tags } from '$lib/entity/tags.svelte';
@@ -12,6 +13,8 @@
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
 	const crumbs = [{ label: 'Tags', href: '/tags' }, { label: 'New tag' }];
+
+	const here = stillHere();
 
 	async function create(draft: Record<string, unknown>, cover: File | null): Promise<void> {
 		const name = String(draft.name);
@@ -33,7 +36,7 @@
 				tone: 'error'
 			});
 		}
-		await goto(`/tags/${made.id}`);
+		if (here()) await goto(`/tags/${made.id}`);
 	}
 </script>
 

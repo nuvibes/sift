@@ -2,6 +2,7 @@
 	/* A Site that does not exist yet, drawn as the form its own page opens. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import NewEntity from '$lib/components/entity/NewEntity.svelte';
 	import { entityTags } from '$lib/entity/entity-tags.svelte';
 	import { sites } from '$lib/people/people.svelte';
@@ -12,6 +13,8 @@
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
 	const crumbs = [{ label: 'Sites', href: '/sites' }, { label: 'New Site' }];
+
+	const here = stillHere();
 
 	async function create(draft: Record<string, unknown>, cover: File | null): Promise<void> {
 		const name = String(draft.name);
@@ -38,7 +41,7 @@
 				}
 			);
 		}
-		await goto(`/sites/${made.id}`);
+		if (here()) await goto(`/sites/${made.id}`);
 	}
 </script>
 

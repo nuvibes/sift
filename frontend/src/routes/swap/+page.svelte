@@ -232,7 +232,7 @@
 	/* The guest cut off: dial now rather than at the next try. */
 	async function retry(): Promise<void> {
 		problem = null;
-		await wrote(retrySwap, "Sift couldn't reach the other person, and keeps trying.");
+		await wrote(retrySwap, "Sift couldn't try again. Press Try again now.");
 	}
 
 	/* The other device as the screens name it: its name where there is one, its id grouped. */

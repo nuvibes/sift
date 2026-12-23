@@ -3,6 +3,7 @@
 	   set, so a guest is not offered one. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import NewEntity from '$lib/components/entity/NewEntity.svelte';
 	import { collections } from '$lib/library/collections.svelte';
 	import { session } from '$lib/shell/session.svelte';
@@ -10,6 +11,8 @@
 	import { thing } from '$lib/components/common/toast-pieces';
 
 	const crumbs = [{ label: 'Collections', href: '/collections' }, { label: 'New Collection' }];
+
+	const here = stillHere();
 
 	async function create(draft: Record<string, unknown>, cover: File | null): Promise<void> {
 		const name = String(draft.name);
@@ -24,7 +27,7 @@
 				{ tone: 'error' }
 			);
 		}
-		await goto(`/collections/${made.id}`);
+		if (here()) await goto(`/collections/${made.id}`);
 	}
 </script>
 

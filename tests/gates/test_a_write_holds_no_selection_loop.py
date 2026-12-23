@@ -30,6 +30,9 @@ WRITES = frozenset({"write", "telling", "writing", "_writing"})
 
 #: Each loop allowed inside one write, keyed `path::function::iterable`, with what bounds it.
 BOUNDED: dict[str, str] = {
+    "slices/photo_sets/service.py::_made_once::filter(None, orphans)": (
+        "the one or two sets a ZIP file's name may be tied back to"
+    ),
     "slices/auth/second_step.py::confirm::backup": "the ten backup codes of one user",
     "slices/photo_sets/by_hand.py::_begin_page::page": (
         "one paced page of the Photo Sets an Undo takes off the walls"

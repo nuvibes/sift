@@ -14,6 +14,11 @@ class Dialogs {
 		};
 	}
 
+	/** Whether any dialog is open. */
+	get open(): boolean {
+		return this.#sheets.length > 0;
+	}
+
 	/** Whether an open dialog covers this control; one pointing at nothing is covered by any. */
 	cover(anchor: Element | null): boolean {
 		return this.#sheets.some((sheet) => !anchor || !sheet.contains(anchor));

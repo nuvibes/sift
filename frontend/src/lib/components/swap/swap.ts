@@ -8,7 +8,7 @@ import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { filesSaid } from '$lib/entity/entity-counts';
 import { size } from '$lib/library/facts';
-import { NOT_ENOUGH_TO_SAY, exactly, sayWindow } from '$lib/shell/when';
+import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 import { COPY as SITES } from '$lib/settings-ui/Sites.search';
 import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
 import { leftOutPieces, namedFile } from './left-out';
@@ -418,20 +418,18 @@ export function gaveUp(
 	return session.role === 'guest' && session.state === 'cut_off' && !session.retry_at;
 }
 
-/** A tunnel cut off: not ended, how long it can be joined again, and what to do when it can't. */
+/** A tunnel cut off: not ended, what the guest's Sift does about it, and what to do when it can't.
+ * No time is said: a dial is counted, and one can take longer than another. */
 export function cutOffWords(
-	session: Pick<SwapSession, 'role' | 'rejoin_until'> &
-		Partial<Pick<SwapSession, 'state' | 'retry_at'>>,
-	at: (when: number) => string = exactly
+	session: Pick<SwapSession, 'role'> & Partial<Pick<SwapSession, 'state' | 'retry_at'>>
 ): string {
-	const until = session.rejoin_until ? ` until ${at(session.rejoin_until)}` : '';
 	if (session.role === 'host') {
-		return `The connection was lost, and the other person's Sift keeps trying to rejoin${until}. If the other person needs a new token, send the one below.`;
+		return "The connection was lost. The other person's Sift tries to rejoin a few times, then asks the other person for a new token. If the other person asks you for a new token, send the token below.";
 	}
 	if (gaveUp(session)) {
 		return "The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here.";
 	}
-	return `The connection was lost. Sift keeps trying to reach the other person${until}.`;
+	return 'The connection was lost. Sift tries to reach the other person a few times, then asks you for a new token.';
 }
 
 /** In the reason's own words; an unknown reason is said as it came. */

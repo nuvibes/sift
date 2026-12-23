@@ -4,6 +4,8 @@
  * be read in this one place. A widget's own keys are not shortcuts; Escape is here once.
  */
 
+import { dialogs } from '../tips/dialogs.svelte';
+
 export type ShortcutId =
 	| 'app.dismiss'
 	| 'app.shutHidden'
@@ -534,6 +536,13 @@ export function shortcut(id: ShortcutId): Shortcut {
 	return found;
 }
 
+/** The areas that are a page, which an open dialog covers. */
+const BEHIND_A_DIALOG: ReadonlySet<Area> = new Set<Area>([
+	'Looking at a file',
+	'Watching something',
+	'Theater'
+]);
+
 /** The one rule for what counts as a text box. */
 export function typingInto(target: EventTarget | null): boolean {
 	const element = target as HTMLElement | null;
@@ -553,6 +562,8 @@ export function matches(event: KeyboardEvent, id: ShortcutId): boolean {
 	if (one.ctrl ? !held : held) return false;
 	if (one.shift !== undefined && one.shift !== event.shiftKey) return false;
 	if (!one.whileTyping && typingInto(event.target)) return false;
+	// A dialog is asking something: the page behind it takes no key until the dialog is answered.
+	if (BEHIND_A_DIALOG.has(one.area) && dialogs.open) return false;
 	return true;
 }
 

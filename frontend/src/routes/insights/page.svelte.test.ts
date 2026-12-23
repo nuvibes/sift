@@ -12,7 +12,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import { goto } from '$app/navigation';
 
-import { words } from '$lib/design/testing.svelte';
+import { reactiveProps, words } from '$lib/design/testing.svelte';
 import { calendarDay } from '$lib/shell/when';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { DECK_WORDS } from '$lib/components/insights/words';
@@ -99,10 +99,10 @@ function page(over: Partial<InsightsPage> = {}, { admin = false } = {}): Insight
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
 
-async function open(data: Place): Promise<HTMLElement> {
+async function open(data: Place, props: { data: Place } = { data }): Promise<HTMLElement> {
 	host = document.createElement('div');
 	document.body.append(host);
-	drawn = mount(Insights, { target: host, props: { data } });
+	drawn = mount(Insights, { target: host, props });
 	flushSync();
 	for (let turn = 0; turn < 5; turn += 1) await tick();
 	flushSync();
@@ -460,6 +460,35 @@ describe("the period's recap as cards", () => {
 		press?.click();
 		await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/insights/recaps/r-sep'));
 	});
+
+	it.each(['left', 'on another period'])(
+		'neither opens nor says anything to somebody %s when the answer comes',
+		async (how) => {
+			const shown = vi.spyOn(toasts, 'show');
+			mocks.insights.mockResolvedValue(
+				page({ period: 'week', from: '2026-09-14', to: '2026-09-20' })
+			);
+			const data = reactiveProps<{ data: Place }>({ data: { period: 'week', at: null } });
+			const screen = await open(data.data, data);
+			let land: (answer: object) => void = () => {};
+			mocks.recaps.mockReturnValue(new Promise((done) => (land = done)));
+			deckPress(screen, DECK_WORDS.week.see)?.click();
+			await tick();
+			if (how === 'left') {
+				unmount(drawn!);
+				drawn = undefined;
+			} else {
+				data.data = { period: 'month', at: null };
+				flushSync();
+			}
+			land(NO_RECAPS);
+			for (let turn = 0; turn < 8; turn += 1) await tick();
+			expect(mocks.recaps, 'the press asked nothing').toHaveBeenCalled();
+			expect(shown).not.toHaveBeenCalled();
+			expect(goto).not.toHaveBeenCalled();
+			shown.mockRestore();
+		}
+	);
 
 	it('says there is no recap of the period yet, and when one is created', async () => {
 		const shown = vi.spyOn(toasts, 'show');

@@ -39,6 +39,7 @@ from sift.slices import (
     watermarks,
 )
 from sift.slices.download.sources.net import guarded_session
+from sift.slices.media_jobs.shared import with_tools_that_run
 from sift.slices.watermarks.frames import frame_requests as marks_frame_requests
 from sift.wiring.built import Storage, Understanding
 from sift.wiring.imports import arriving_products
@@ -462,5 +463,6 @@ def build_products(
         products=products,
         pictures=OnePicture(store.content, settings=settings),
         arriving=partial(arriving_products, policy),
+        tools_that_run=partial(with_tools_that_run, settings=settings),
     )
     return products

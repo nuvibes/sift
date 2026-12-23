@@ -470,6 +470,10 @@ def _page_handler(
     return page
 
 
+#: Wraps a handler so it fails before it starts.
+Guard = Callable[[Callable[[JobContext], Awaitable[None]]], Callable[[JobContext], Awaitable[None]]]
+
+
 def _file_handler(
     products: ProductRegistry,
     pictures: OnePicture | None,
@@ -493,10 +497,13 @@ def register_handlers(
     products: ProductRegistry,
     pictures: OnePicture | None = None,
     arriving: Arriving | None = None,
+    tools_that_run: Guard | None = None,
 ) -> None:
     """Claim both runs' job types, each under its own family; neither waits on readiness.
 
-    `arriving` answers a file's task handed out as it landed (`ARRIVED`)."""
+    `arriving` answers a file's task handed out as it landed (`ARRIVED`). `tools_that_run` fails a
+    file's task in words before it starts where a media tool cannot be run, so no product marks
+    the file for its tool's fault."""
     for family, (run_type, file_type) in RUNS.items():
         register_handler(
             run_type,
@@ -517,14 +524,15 @@ def register_handlers(
             needs_ready=False,
             carries_products=True,
         )
+        one_file = _file_handler(
+            products,
+            pictures if family is Family.IDENTIFY else None,
+            arriving,
+            content if family is Family.IDENTIFY else None,
+        )
         register_handler(
             file_type,
-            _file_handler(
-                products,
-                pictures if family is Family.IDENTIFY else None,
-                arriving,
-                content if family is Family.IDENTIFY else None,
-            ),
+            tools_that_run(one_file) if tools_that_run else one_file,
             # Named per family, because the two carry different products.
             name=(
                 "Generating missing thumbnails and fingerprints"

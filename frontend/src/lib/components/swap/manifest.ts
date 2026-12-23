@@ -276,7 +276,7 @@ export function rejoinWords(
 	const time = left ? `another ${left}` : UNDER_A_MINUTE;
 	return role === 'host'
 		? `The other person can rejoin for ${time}.`
-		: `Sift keeps trying for ${time}.`;
+		: `You can rejoin this swap for ${time}.`;
 }
 
 export function swappedBeforeWords(count: number | null | undefined): string | null {

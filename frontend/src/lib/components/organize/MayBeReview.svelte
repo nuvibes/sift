@@ -46,6 +46,7 @@
 	import { organizeCrumbs } from '$lib/organize/bands';
 	import { decided, heldBoard } from '$lib/organize/organize.svelte';
 	import { people } from '$lib/people/people.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
@@ -56,6 +57,8 @@
 
 	const personId = $derived(page.params.person ?? '');
 	const pileId = $derived(page.params.pile ?? '');
+	const review = $derived(`${personId} ${pileId}`);
+	const here = stillHere(() => review);
 
 	let name = $state<string | null>(null);
 	let held = $state<Sighting[]>([]);
@@ -155,6 +158,7 @@
 	async function agree(ids: readonly string[], who: string) {
 		if (busy || ids.length === 0) return;
 		busy = who;
+		const asked = review;
 		try {
 			const answer = await confirmGroups(personId, [pileId], ids);
 			const named =
@@ -162,7 +166,7 @@
 			const more =
 				answer.offered > 0 ? `. ${counted(answer.offered)} more are waiting for your answer` : '';
 			decided(`${named}${more}`, answer.decision_id ?? null);
-			await goto(answer.offered > 0 ? herReview : `/organize/${FROM}`);
+			if (here(asked)) await goto(answer.offered > 0 ? herReview : `/organize/${FROM}`);
 		} catch {
 			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {
@@ -175,10 +179,10 @@
 	async function refuse(face: Sighting) {
 		if (busy) return;
 		busy = face.track_id;
-		const about = { personId, pileId, name };
+		const asked = review;
+		const about = { personId, name };
 		try {
 			const answer = await rejectFace(face.track_id, about.personId);
-			const here = () => about.personId === personId && about.pileId === pileId;
 			decided(
 				[
 					"That face won't be suggested for ",
@@ -187,9 +191,9 @@
 				],
 				answer.decision_id ?? null,
 				/* Read again rather than put back here: the server says where the face stands. */
-				{ after: () => (here() ? load() : undefined) }
+				{ after: () => (here.about(asked) ? load() : undefined) }
 			);
-			if (!here()) return;
+			if (!here.about(asked)) return;
 			refused.add(face.track_id);
 			if (faces.length === 0 && left > 0) loading = true;
 			if (left > 0) void load();
@@ -204,6 +208,7 @@
 	async function refuseAll() {
 		if (busy) return;
 		busy = 'page';
+		const asked = review;
 		try {
 			const answer = await rejectGroups(personId, [pileId]);
 			decided(
@@ -212,7 +217,7 @@
 					: `${counted(answer.changed)} faces won't be suggested for this person again`,
 				answer.decision_id ?? null
 			);
-			await goto(`/organize/${FROM}`);
+			if (here(asked)) await goto(`/organize/${FROM}`);
 		} catch {
 			toasts.show("Those suggestions couldn't be discarded", { tone: 'error' });
 		} finally {

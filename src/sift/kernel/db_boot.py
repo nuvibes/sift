@@ -28,7 +28,9 @@ from sift.kernel.db_statistics import (
     _ANALYZE_ONE,
     _ANALYZE_WHAT_MOVED,
     STATISTICS_MIN_INTERVAL_SECONDS,
+    analyze_tables,
     stale_tables,
+    uncounted_tables,
 )
 from sift.kernel.db_upkeep import LogUpkeep
 from sift.kernel.log import get_logger, timing_hook
@@ -103,6 +105,18 @@ async def _told_to_every_connection(connection: aiosqlite.Connection) -> None:
     await connection.execute(f"PRAGMA schema_version = {cookie + 1}")
 
 
+async def _analyzed_for_all(connection: aiosqlite.Connection, tables: Sequence[str]) -> None:
+    """Analyze these tables and have every connection read the new counts."""
+    if not tables:
+        return
+    try:
+        await analyze_tables(connection, tables)
+        await _told_to_every_connection(connection)
+    except sqlite3.OperationalError:
+        # Housekeeping does not get to stop a boot.
+        log.exception("db.statistics_refresh_failed")
+
+
 def _with_partners(stale: Sequence[str]) -> list[str]:
     """`stale` with every table analysed together with one of them."""
     tables = set(stale)
@@ -141,6 +155,8 @@ class SchemaAtStart(LogUpkeep):
     _after_boot: list[asyncio.Task[None]]
     #: Whether this start's statistics refresh waits for `refresh_owed_statistics`.
     _statistics_owed = False
+    #: Whether Sift answers requests already, so a schema brought forward now is a restore's.
+    _answering = False
 
     if TYPE_CHECKING:
 
@@ -212,7 +228,8 @@ class SchemaAtStart(LogUpkeep):
         return True
 
     async def refresh_owed_statistics(self) -> None:
-        """The start's statistics refresh where no step ran, once the server answers requests."""
+        """The start's statistics refresh, once the server answers requests."""
+        self._answering = True
         if not self._statistics_owed or self.damage.writing_stopped:
             return
         self._statistics_owed = False
@@ -231,9 +248,8 @@ class SchemaAtStart(LogUpkeep):
             raise DatabaseError(refused)
 
         due = [one for one in _ordered_components() if recorded.get(one.name, 0) != one.version]
-        if due:
-            await self._step(due, recorded)
-        await self._settle_after_steps(stepped=bool(due))
+        uncounted = await self._step(due, recorded) if due else None
+        await self._settle_after_steps(uncounted)
 
     async def _versions_as_they_stand(self) -> dict[str, int]:
         """Each component's recorded version. A damaged file is read as it stands: the start goes
@@ -247,10 +263,11 @@ class SchemaAtStart(LogUpkeep):
                 raise damaged from None
             return {str(row["component"]): int(row["version"]) for row in rows}
 
-    async def _step(self, due: Sequence[SchemaComponent], recorded: dict[str, int]) -> None:
+    async def _step(self, due: Sequence[SchemaComponent], recorded: dict[str, int]) -> set[str]:
         """Every due component brought to its version in one transaction, begun only once the
         first check of the file has found it sound: the writer is not held while the check reads
-        the whole file, and a damaged file is refused with no step begun."""
+        the whole file, and a damaged file is refused with no step begun. Returns the tables the
+        planner had no count for before it."""
         database = cast("Database", self)
         _CHECKING_AFTER_UPDATE.add(database)
         try:
@@ -260,6 +277,7 @@ class SchemaAtStart(LogUpkeep):
         # A damaged file is refused by the write itself, before the step's transaction begins.
         applied: list[tuple[SchemaComponent, int]] = []
         async with self.write() as connection:
+            uncounted = await uncounted_tables(connection)
             # Explicit, as the driver opens a transaction for row changes only: a step's CREATE or
             # DROP would otherwise be committed the moment it runs.
             await connection.execute(_BEGIN)
@@ -286,21 +304,26 @@ class SchemaAtStart(LogUpkeep):
                 from_version=on_disk,
                 to_version=component.version,
             )
+        return uncounted
 
-    async def _settle_after_steps(self, *, stepped: bool) -> None:
-        """The invariants, the statistics, the inline schema, then the work behind start-up."""
+    async def _settle_after_steps(self, uncounted: set[str] | None) -> None:
+        """The invariants, the statistics, the inline schema, then the work behind start-up.
+        `uncounted` is what `_step` returned, or None where no step ran."""
         try:
             for name in invariants_in_order():
                 with timing_hook("db.invariant", component=name):
                     async with self.write() as connection:
                         await _INVARIANTS[name](connection)
-            if stepped:
-                # Last, since a migration that rebuilds a table invalidates what the planner knew.
+            if uncounted is not None:
+                # A table a step rebuilt or gave an index has lost its counts, and a request
+                # would walk the wrong index of it. Every other table keeps the last run's.
+                async with self.write() as connection:
+                    lost = await uncounted_tables(connection) - uncounted
+                    await _analyzed_for_all(connection, _with_partners(sorted(lost)))
+            if uncounted is not None and self._answering:
+                # A restore: no start follows it to run the owed refresh.
                 await self.refresh_statistics(reason="boot", every_table=True)
             else:
-                # Nothing rebuilt: the counts the last run analysed are rows of `sqlite_stat1` in
-                # the file, read by each connection as it parses the schema, and the planner keeps
-                # choosing by them until `refresh_owed_statistics` runs behind the start.
                 self._statistics_owed = True
         except LibraryDamaged:
             log.error("db.schema_skipped", reason="damaged")

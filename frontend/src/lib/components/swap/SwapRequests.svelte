@@ -11,8 +11,10 @@
 	import { FIRST_FEW } from '$lib/components/common/first-few';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { jobChanges, messageChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { place } from '$lib/components/common/toast-pieces';
 	import { copyText } from '$lib/shell/clipboard';
 	import { session } from '$lib/shell/session.svelte';
+	import { stillHere } from '$lib/shell/still-here';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		approveRequest,
@@ -24,6 +26,7 @@
 		REQUEST_WORDS,
 		REQUESTS_A_PAGE,
 		undoDecline,
+		USERS_HREF,
 		withdrawRequest,
 		type MySwapRequest,
 		type RequestPage,
@@ -42,6 +45,7 @@
 	let { request = null }: Props = $props();
 
 	const admin = $derived(session.isAdmin);
+	const here = stillHere();
 
 	let mine = $state<RequestPage<MySwapRequest> | null>(null);
 	let every = $state<RequestPage<SwapRequestRow> | null>(null);
@@ -114,13 +118,21 @@
 		}
 	}
 
-	async function approve(id: string, sendAgain: boolean): Promise<void> {
+	/* The swap opened is shown, or only offered to an admin who has left the requests. */
+	async function approve({ id, guest_name }: SwapRequestRow, sendAgain: boolean): Promise<void> {
 		let opened: SwapRequestRow | null = null;
 		await press(id, async () => {
 			opened = await approveRequest(id, tunnelId, sendAgain);
 		});
 		const sessionId = (opened as SwapRequestRow | null)?.session_id;
-		if (sessionId) void goto(swapHref(sessionId));
+		if (!sessionId) return;
+		const swap = swapHref(sessionId);
+		if (here()) void goto(swap);
+		else
+			toasts.show(['Approved ', place(guest_name, USERS_HREF), "'s request"], {
+				tone: 'success',
+				action: { label: REQUEST_WORDS.openSwap, run: () => void goto(swap) }
+			});
 	}
 
 	/* Named from the row as it was pressed: the list is read again before the toast shows. */
@@ -177,7 +189,7 @@
 							{now}
 							busy={busy === row.id}
 							ondecline={() => void decline(row)}
-							onapprove={(sendAgain) => void approve(row.id, sendAgain)}
+							onapprove={(sendAgain) => void approve(row, sendAgain)}
 							onopenswap={(sessionId) => void goto(swapHref(sessionId))}
 						/>
 					</li>
