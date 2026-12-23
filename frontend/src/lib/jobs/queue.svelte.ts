@@ -264,13 +264,14 @@ export class Queue {
 		await this.refresh();
 	}
 
-	/* Every unfinished task of a pass or of one sub-task, called off. Answers how many. */
-	async cancelWork(which: Which): Promise<number> {
-		const { stopped } = await api.post<components['schemas']['Stopped']>('/jobs/cancel-work', {
-			body: which
-		});
+	/* Every unfinished task of a pass or of one sub-task, called off. */
+	async cancelWork(which: Which): Promise<Took> {
+		const { stopped, task } = await api.post<components['schemas']['Stopped']>(
+			'/jobs/cancel-work',
+			{ body: which }
+		);
 		await this.refresh();
-		return stopped;
+		return { count: stopped, task };
 	}
 
 	/** Whether somebody paused the whole queue. */

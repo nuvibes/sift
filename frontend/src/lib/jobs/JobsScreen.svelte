@@ -254,9 +254,9 @@
 		const asked = cancelingPass;
 		if (!asked) return;
 		try {
-			const count = await queue.cancelWork(asked.which);
+			const { count, task } = await queue.cancelWork(asked.which);
 			toasts.show(
-				count === 1 ? `Canceled ${asked.title}` : `${counted(count)} tasks were canceled`,
+				count === 1 ? [...oneTask(task), ' was canceled'] : `${counted(count)} tasks were canceled`,
 				{ tone: 'success' }
 			);
 		} catch {

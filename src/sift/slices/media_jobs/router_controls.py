@@ -23,12 +23,11 @@ from sift.kernel.jobs import (
     registered_families,
 )
 from sift.kernel.jobs.families import Family, products_of
-from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_or_none
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.media_jobs.activity_wire import JobView, KindOfWork, PartOfWork, RunPress, Stopped
+from sift.slices.media_jobs.activity_wire import JobView, KindOfWork, PartOfWork, RunPress
 
 controls = APIRouter()
 
@@ -149,7 +148,7 @@ class Held(Wire):
     types: list[str]
 
 
-def _types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
+def types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
     """The job types and products a press names, or None for the whole queue; a 404 for a name
     nobody runs. A pass's products reach its work run as another pass's per-file steps."""
     if which.type is not None:
@@ -179,7 +178,7 @@ async def pause_work(
 ) -> Held:
     """Pause a pass, a sub-task or the whole queue: nothing new of it starts, and what is running
     finishes the step in its hand. Held until Resume, across a restart."""
-    named = _types_of(which)
+    named = types_of(which)
     pool.holding.hold(*(named or (None,)))
     return Held(paused=pool.holding.held_all, types=sorted(pool.holding.held))
 
@@ -191,23 +190,6 @@ async def resume_work(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Held:
     """Start again what a pause held, for the same pass, sub-task or whole queue."""
-    named = _types_of(which)
+    named = types_of(which)
     pool.holding.release(*(named or (None,)))
     return Held(paused=pool.holding.held_all, types=sorted(pool.holding.held))
-
-
-@controls.post("/cancel-work", dependencies=[Depends(csrf_protect)])
-async def cancel_work(
-    which: WhichWork,
-    queue: Annotated[JobQueue, Depends(wiring.queue)],
-    ledger: Annotated[Ledger, Depends(wiring.ledger)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-) -> Stopped:
-    """Cancel every unfinished task of a pass or one of its sub-tasks; the whole queue is
-    `cancel-all`, so a press naming neither is refused."""
-    named = _types_of(which)
-    if named is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Name a task or one of its parts.")
-    # Only the runs of what was named: a pass beside it runs on, and is not a run stopped by hand.
-    ledger.stopped_by_hand(named[0])
-    return Stopped(stopped=await queue.cancel_types(*named))

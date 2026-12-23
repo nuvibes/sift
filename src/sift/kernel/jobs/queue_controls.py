@@ -374,18 +374,22 @@ class Controls(HandOffs):
         return await self._acted([str(row["id"]) for row in rows])
 
     async def cancel_types(self, job_types: Collection[str], products: Collection[str] = ()) -> int:
+        """`stop_types`, for a caller that wants only how many."""
+        return (await self.stop_types(job_types, products)).rows
+
+    async def stop_types(self, job_types: Collection[str], products: Collection[str] = ()) -> Acted:
         """Stop every unfinished job of these types, and every step making only these products:
-        a family's or a sub-task's Cancel. How many."""
+        a family's or a sub-task's Cancel. What was stopped, and the task where it was one."""
         reads: list[tuple[str, tuple[object, ...]]] = []
         if job_types:
             reads.append((_CANCEL_TYPES, (json.dumps(sorted(job_types)),)))
         if products:
             reads.append((_CANCEL_PRODUCTS, (json.dumps(sorted(products)),)))
         if not reads:
-            return 0
+            return Acted(0)
         rows = await self._stop(reads)
         log.info("job.canceled_types", job_types=sorted(job_types), job_count=len(rows))
-        return len(rows)
+        return await self._acted([str(row["id"]) for row in rows])
 
     async def retry(self, job_id: str) -> bool:
         """Put a failed or cancelled job back in the queue, with a fresh set of attempts."""

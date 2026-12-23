@@ -58,6 +58,9 @@ from sift.slices.media_jobs.one_pass import (
 )
 from sift.slices.media_jobs.repairs import UNPLAYED_COPY_DAYS
 from sift.slices.media_jobs.router import router
+from sift.slices.media_jobs.router_piles import piles
+
+router.include_router(piles)
 
 #: Upkeep nobody times, drawn on no pane: once a day at the opening of quiet hours, as deleting is.
 register_schedule(

@@ -163,6 +163,7 @@ const TASK = {
 
 const ANSWERS: Record<string, unknown> = {
 	'/api/jobs/cancel-all': { stopped: 1, task: TASK },
+	'/api/jobs/cancel-work': { stopped: 1, task: TASK },
 	'/api/jobs/retry-canceled': { retried: 12717 },
 	'/api/jobs/clear-canceled': { cleared: 1, task: TASK },
 	'/api/jobs/retry-failed': { retried: 101 },
@@ -255,6 +256,18 @@ it('names the pass that could not be paused', async () => {
 	expect(pause, 'no press on the pass').not.toBeNull();
 	pause!.click();
 	await vi.waitFor(() => expect(said()).toContain("Couldn't pause Identify"));
+});
+
+it('names the one task a canceled pass stopped, with its file', async () => {
+	await open();
+	const cancel = host.querySelector<HTMLButtonElement>('button[aria-label="Cancel: Identify"]');
+	expect(cancel, 'no Cancel on the pass').not.toBeNull();
+	cancel!.click();
+	flushSync();
+	await confirm('Cancel tasks');
+	await vi.waitFor(() =>
+		expect(said()).toContain('The task \u201cReading file\u201d on kestrel-vane.mp4 was canceled')
+	);
 });
 
 describe('the piles behind Options', () => {

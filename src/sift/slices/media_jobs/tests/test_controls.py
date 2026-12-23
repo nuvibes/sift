@@ -14,6 +14,11 @@ pytestmark = [pytest.mark.integration]
 __all__ = ["app", "client"]
 
 
+def _named(name: str) -> dict[str, str | None]:
+    """The one task a press took, where it is about no file."""
+    return {"name": name, "subject": None, "subject_kind": None, "subject_id": None}
+
+
 def test_every_run_now_on_a_pass_presses_a_task_and_a_part_it_has(client: TestClient) -> None:
     """Run now on a pass presses the tasks `FAMILY_RUNS` names: each id a task Tasks lists, each
     part one of that task's, and every pass has one."""
@@ -59,7 +64,7 @@ def test_a_pass_a_sub_task_or_the_whole_queue_pauses_and_resumes(client: TestCli
 
     assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {
         "stopped": 1,
-        "task": None,
+        "task": _named("Scanning for faces"),
     }
     assert client.post("/api/jobs/cancel-work", json={}).status_code == 400
 
@@ -153,7 +158,7 @@ def test_a_pass_paused_holds_its_products_run_as_another_passs_steps(client: Tes
 
     assert client.post("/api/jobs/cancel-work", json={"family": "fingerprint"}).json() == {
         "stopped": 1,
-        "task": None,
+        "task": _named("Generating missing thumbnails and fingerprints"),
     }
 
 
@@ -205,7 +210,7 @@ def test_a_cancel_of_one_pass_stops_its_own_run_and_no_pass_beside_it(
 
     assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {
         "stopped": 1,
-        "task": None,
+        "task": _named("Scanning for faces"),
     }
     client.post("/api/jobs/cancel-work", json={"family": "fingerprint"})
 
