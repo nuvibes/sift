@@ -81,7 +81,7 @@ async def moved(share: lanes.StorageLanes, scan: Scan, root_path: Path) -> Path:
         put(root_path / "old" / name, more=bytes([n]) * (n + 1))
     # Left behind, so the folder is still there and is not the one that moved.
     for n in range(4):
-        put(root_path / "old" / f"stays{n}.jpg", more=b"stays" * (n + 1))
+        put(root_path / "old" / f"{n}.jpg", more=b"stays" * (n + 1))
     await scan()
     (root_path / "new").mkdir()
     for name in NAMES:
@@ -158,8 +158,8 @@ async def test_two_files_of_one_name_size_and_age_are_told_apart_by_their_bytes(
     put(root_path / "one" / "page.jpg", more=b"a")
     put(root_path / "two" / "page.jpg", more=b"b")
     for n in range(2):
-        put(root_path / "one" / f"stays{n}.jpg", more=b"stays" * (n + 1))
-        put(root_path / "two" / f"stays{n}.jpg", more=b"other" * (n + 1))
+        put(root_path / "one" / f"{n}.jpg", more=b"stays" * (n + 1))
+        put(root_path / "two" / f"{n}.jpg", more=b"other" * (n + 1))
     await scan()
     before = await everywhere(temp_db)
     assert before["one/page.jpg"][0] != before["two/page.jpg"][0]

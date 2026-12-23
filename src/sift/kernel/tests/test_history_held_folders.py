@@ -135,12 +135,12 @@ CASES = {
         True,
     ),
     "a gone folder, another library folder's held": (
-        _copy("a.mp4", root_id=OTHER, rel_path="Gone Lane/a.mp4"),
+        _copy("a.mp4", root_id=OTHER, rel_path="Dell Quay/a.mp4"),
         ("folder", HELD),
         True,
     ),
     "a gone folder of the same library folder": (
-        _copy("a.mp4", root_id=LIBRARY, rel_path="Gone Lane/a.mp4"),
+        _copy("a.mp4", root_id=LIBRARY, rel_path="Dell Quay/a.mp4"),
         ("folder", HELD),
         False,
     ),
