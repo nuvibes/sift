@@ -16,7 +16,7 @@ import time
 from sift.kernel.access import ObjectType, Repository, merge_pages, merging, visibility_refill
 from sift.kernel.access.merge_pages import Moved, Paged, paced
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
+from sift.kernel.changes import About, announce, telling, who_may_see_this_thing, whoever_sees
 from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ledger import Actor
@@ -214,7 +214,9 @@ async def begin_people(
         merging.Going(one, ready.names[one], await rows_of(database, PERSON, one))
         for one in ready.going
     ]
-    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+    # Whoever is shown one going is offered it no more: their kept answers are read again.
+    told = whoever_sees(PERSON, keeping, *ready.going)
+    async with telling(database, told, About.LIBRARY) as connection:
         await merging.mark(connection, PERSON, going, keeping=keeping, now=int(time.time()))
         await merge.record_merged(connection, ready, keeping=keeping, actor=actor)
     log.info("people.merge_begun", people=len(going), files=ready.weighed.files)
@@ -232,7 +234,8 @@ async def begin_sites(
         merging.Going(one, ready.names[one], await rows_of(database, SITE, one))
         for one in ready.going
     ]
-    async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+    told = whoever_sees(SITE, keeping, *ready.going)
+    async with telling(database, told, About.LIBRARY) as connection:
         await merging.mark(connection, SITE, going, keeping=keeping, now=int(time.time()))
         await site_merge.record_merged(connection, ready, keeping=keeping, actor=actor)
     log.info("sites.merge_begun", sites=len(going), files=ready.weighed.files)

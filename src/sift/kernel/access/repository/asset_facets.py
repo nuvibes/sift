@@ -461,10 +461,29 @@ _CONCEALED_BY_FACET: dict[str, str] = {
 }
 
 
+def not_going(kind: str, column: str) -> str:
+    """The clause that leaves out a `kind` of thing being merged away, `column` its id: the walls'
+    rule, as a list read once, since a column asks it of every link it walks."""
+    return (
+        f"{column} NOT IN (SELECT mg.losing_id FROM merging mg"  # noqa: S608
+        f" WHERE mg.kind = '{kind}')"
+    )
+
+
+#: The columns naming a kind of thing that can be merged away. A network goes with its root Site.
+_NOT_GOING: dict[str, str] = {
+    "people": not_going("person", "fx.id"),
+    "sites": not_going("site", "fx.id"),
+    "network": not_going("site", "fx.root_id"),
+    "songs": not_going("song", "fx.id"),
+}
+
+
 def concealed_value(facet: str) -> str:
-    """The clause that keeps a name this viewer may not be told about out of the grouping, or the
-    empty string for a dimension nothing conceals."""
-    return _CONCEALED_BY_FACET.get(facet, "")
+    """The clause that keeps out of the grouping a name this viewer may not be told about, and one
+    being merged away; the empty string for a dimension with neither."""
+    going = _NOT_GOING.get(facet)
+    return _CONCEALED_BY_FACET.get(facet, "") + (f"\n   AND {going}" if going else "")
 
 
 # --- the columns read off the stored counts, for a question that narrows nothing ----------------
