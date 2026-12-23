@@ -835,7 +835,7 @@ async def test_a_check_walks_on_a_read_snapshot_with_the_writer_free(
     assert await kept.totals([term]) == [{"video": 1}]
     await walking.wait()
     try:
-        async with asyncio.timeout(5), temp_db.write():
+        async with asyncio.timeout(EVENTUALLY_SECONDS), temp_db.write():
             pass
     finally:
         go.set()

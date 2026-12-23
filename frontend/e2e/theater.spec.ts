@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
@@ -19,6 +21,12 @@ const CLIP = {
 	// Or the cell is drawn as still importing, and an absence would pass on an empty screen.
 	thumb: true
 };
+
+const STILL = readFileSync(
+	fileURLToPath(
+		new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.png', import.meta.url)
+	)
+);
 
 async function serveLibrary(page: Page) {
 	await page.route('**/api/assets?*', (route) =>
@@ -941,4 +949,49 @@ test('a file the window refuses is asked for again as a conversion, and the cell
 		cells(page).first().getByRole('button', { name: 'Why this file is being converted' })
 	).toBeAttached();
 	await expect(cells(page).first().locator('.notice .words')).toHaveText(SAID);
+});
+
+test('with the bars away, Tab from the last cell lands on the controls of the wall', async ({
+	page
+}) => {
+	/* Pictures, since a cell holding a clip has no stop of its own for the keyboard. */
+	const picture = { ...CLIP, media_type: 'image', duration_ms: null };
+	await page.route('**/api/assets?*', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ items: [picture], total: 1, limit: 50, offset: 0 })
+		})
+	);
+	await page.route('**/api/assets/t1', (route) =>
+		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(picture) })
+	);
+	await page.route('**/api/assets/t1/stream*', (route) =>
+		route.fulfill({ status: 200, contentType: 'image/png', body: STILL })
+	);
+	const bar = page.locator('.stage-bar');
+	const inTheBar = () =>
+		page.evaluate(() => document.activeElement?.closest('.stage-bar') !== null);
+
+	await page.goto('/theater');
+	await expect(cells(page)).toHaveCount(2);
+	const last = cells(page).last().getByRole('button', { name: 'Cell 2', exact: true });
+	await expect(last).toBeVisible();
+
+	for (const filled of [false, true]) {
+		if (filled) {
+			await page.keyboard.press('f');
+			await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+		}
+		const at = filled ? 'in full screen' : 'in the window';
+		const wall = (await page.locator('.wall').boundingBox())!;
+		await page.mouse.move(wall.x + wall.width / 2, wall.y + wall.height / 2);
+		await last.focus();
+		await expect(bar, `the bar stayed up ${at}`).toHaveClass(/quiet/);
+		expect(await inTheBar()).toBe(false);
+
+		await page.keyboard.press('Tab');
+		await expect.poll(inTheBar, `Tab went past the bar ${at}`).toBe(true);
+		await expect(bar).not.toHaveClass(/quiet/);
+	}
 });

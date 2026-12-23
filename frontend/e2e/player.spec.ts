@@ -310,18 +310,16 @@ test('the bar is out of the way until somebody looks at the picture', async ({ p
 	await expect(bar).toBeAttached();
 
 	await page.mouse.move(0, 0);
-	await page.waitForTimeout(400);
-	expect(
-		await bar.evaluate((el) => getComputedStyle(el).opacity),
-		'the bar is drawn over the video with nobody looking at it'
-	).toBe('0');
+	await expect(bar, 'the bar is drawn over the video with nobody looking at it').toHaveCSS(
+		'opacity',
+		'0'
+	);
 
 	await page.locator('.stage').hover({ position: { x: 40, y: 40 } });
-	await page.waitForTimeout(400);
-	expect(
-		await bar.evaluate((el) => getComputedStyle(el).opacity),
-		'the bar did not come back when the pointer entered the stage'
-	).toBe('1');
+	await expect(bar, 'the bar did not come back when the pointer entered the stage').toHaveCSS(
+		'opacity',
+		'1'
+	);
 });
 
 test('and it goes away after a control is clicked, not only after something else is', async ({
@@ -417,26 +415,21 @@ test('in a window the bar and cursor fade when the pointer goes idle, and return
 	await expect(bar).toBeAttached();
 
 	await stage.hover({ position: { x: 40, y: 40 } });
-	await page.waitForTimeout(400);
-	expect(await bar.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+	await expect(bar).toHaveCSS('opacity', '1');
 
-	await page.waitForTimeout(3000); // longer than the 2.5s idle plus the fade
-	expect(
-		await bar.evaluate((el) => getComputedStyle(el).opacity),
-		'the bar stayed lit over a picture nobody was touching'
-	).toBe('0');
-	expect(
-		await video.evaluate((el) => getComputedStyle(el).cursor),
-		'the cursor stayed drawn over an idle picture'
-	).toBe('none');
+	// Nobody moves: the idle clock takes both.
+	await expect(bar, 'the bar stayed lit over a picture nobody was touching').toHaveCSS(
+		'opacity',
+		'0'
+	);
+	await expect(video, 'the cursor stayed drawn over an idle picture').toHaveCSS('cursor', 'none');
 
 	await stage.hover({ position: { x: 80, y: 80 } });
-	await page.waitForTimeout(400);
-	expect(
-		await bar.evaluate((el) => getComputedStyle(el).opacity),
-		'the bar did not come back when the pointer moved'
-	).toBe('1');
-	expect(await video.evaluate((el) => getComputedStyle(el).cursor)).not.toBe('none');
+	await expect(video, 'the cursor did not come back when the pointer moved').not.toHaveCSS(
+		'cursor',
+		'none'
+	);
+	await expect(bar, 'the bar did not come back when the pointer moved').toHaveCSS('opacity', '1');
 });
 
 test('the control bar sits flush with the bottom of the frame', async ({ page }) => {
@@ -754,6 +747,97 @@ test('a run holds a photograph and then carries on, when the account asked for t
 	await page.locator('.stage').hover();
 	await page.locator('.stage').getByRole('button', { name: 'Play', exact: true }).click();
 	await expect(page).toHaveURL(/\/asset\/i2/, { timeout: 10_000 });
+});
+
+test('in the mini player a clip gives way to a photograph, and that to the next clip', async ({
+	page
+}) => {
+	const file = (over: object) => ({ ...CLIP, ...over });
+	const files = [
+		file({ duration_ms: 400 }),
+		file({ id: 'i1', media_type: 'image', duration_ms: null, original_filename: 'one.png' }),
+		file({ id: 'p2', duration_ms: 400, original_filename: 'two.mp4' })
+	];
+	await page.route('**/api/assets?*', (route) =>
+		route.fulfill({ json: { items: files, total: files.length, limit: 50, offset: 0 } })
+	);
+	// Held until the mini player is up, or the clip is over before it gets there.
+	let letGo = () => {};
+	const inTheCorner = new Promise<void>((resolve) => (letGo = resolve));
+	for (const one of files) {
+		await page.route(`**/api/assets/${one.id}`, (route) => route.fulfill({ json: one }));
+		await page.route(`**/api/assets/${one.id}/view`, (route) => route.fulfill({ status: 204 }));
+		await page.route(`**/api/assets/${one.id}/playback`, (route) =>
+			route.fulfill({
+				json: {
+					...TRANSCODE,
+					route: 'direct',
+					url: `/api/assets/${one.id}/stream`,
+					duration_ms: one.duration_ms
+				}
+			})
+		);
+	}
+	await page.route('**/api/assets/*/thumb', (route) => route.fulfill({ status: 404 }));
+	await page.route('**/api/assets/*/preview', (route) => route.fulfill({ status: 404 }));
+	await page.route('**/api/assets/i1/stream', (route) =>
+		route.fulfill({ contentType: 'image/png', body: STILL })
+	);
+	await page.route('**/api/assets/p1/stream', async (route) => {
+		await inTheCorner;
+		await route.fulfill({ contentType: 'video/mp4', body: REAL_MP4 }).catch(() => undefined);
+	});
+	// Never answered, so the run stays on the last file.
+	await page.route('**/api/assets/p2/stream', () => undefined);
+	await page.route('**/api/settings', (route) =>
+		route.fulfill({
+			json: {
+				sections: [
+					{
+						name: 'Playback',
+						settings: [
+							{ key: 'playback.loop_mode', value: 'loop_all' },
+							{ key: 'playback.dwell_pictures', value: true }
+						]
+					}
+				]
+			}
+		})
+	);
+
+	await page.goto('/browse');
+	await page.locator('.tile').first().click();
+	await page.locator('.stage').hover({ position: { x: 40, y: 40 } });
+	await openControls(page);
+	await page.getByRole('button', { name: 'Open mini player' }).click();
+	const panel = page.getByRole('region', { name: 'Mini player' });
+	await expect(panel).toBeVisible();
+	await expect(page.locator('.sheet')).toHaveCount(0);
+
+	/* Timed in the page as each file is drawn: a slow runner looks late, the page does not. */
+	await page.evaluate(() => {
+		const drawn: Record<string, number> = {};
+		(window as unknown as { __drawn: typeof drawn }).__drawn = drawn;
+		const look = () => {
+			for (const id of ['i1', 'p2']) {
+				if (document.querySelector(`.mini [src*="/${id}/stream"]`)) drawn[id] ??= performance.now();
+			}
+		};
+		new MutationObserver(look).observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['src']
+		});
+	});
+	letGo();
+
+	await expect(panel.locator('video')).toHaveAttribute('src', /p2/, { timeout: 20_000 });
+	const drawn = await page.evaluate(
+		() => (window as unknown as { __drawn: Record<string, number> }).__drawn
+	);
+	expect(drawn, 'the run went past the photograph').toHaveProperty('i1');
+	expect(drawn.p2 - drawn.i1, 'the photograph was not held').toBeGreaterThan(1900);
 });
 
 test('back to full size opens the file again, rather than closing what was playing', async ({

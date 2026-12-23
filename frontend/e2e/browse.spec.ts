@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { csrfOf, removePhotos, seedPhotos } from './seed';
 import { tileSizeSlider } from './tile-size';
 
 /* The grid drawing real tiles: a unit test has no layout engine, so only here do the widths reach
@@ -834,5 +835,36 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 		const big = roomy[what as keyof typeof roomy] as { height: number; size: string };
 		expect(piece.height, `${what} is a different height on a small tile`).toBe(big.height);
 		expect(piece.size, `${what} is a different type size on a small tile`).toBe(big.size);
+	}
+});
+
+test('a file viewed elsewhere moves up behind a line that says so, not under the hand', async ({
+	page
+}) => {
+	const seeded = await seedPhotos(page, `moved-${Date.now()}`, 6);
+	try {
+		const tree = await page.request.get(`/api/library/folders?root=${seeded.rootId}`);
+		const folders = (await tree.json()).folders as { id: string; parent_id: string | null }[];
+		const inside = folders.find((one) => one.parent_id === null)!.id;
+		await page.goto(`/browse?in=${inside}&sort=viewed`);
+		const tiles = page.locator('.frame-body [data-tile-id]');
+		await expect(tiles).toHaveCount(6);
+		const first = (await tiles.first().getAttribute('data-tile-id'))!;
+		const fifth = (await tiles.nth(4).getAttribute('data-tile-id'))!;
+
+		const viewed = await page.request.post(`/api/assets/${fifth}/view`, {
+			data: { watch_ms: 1000 },
+			headers: { 'x-csrf-token': await csrfOf(page) }
+		});
+		expect(viewed.ok(), await viewed.text()).toBeTruthy();
+
+		const line = page.getByRole('button', { name: '1 moved', exact: true });
+		await expect(line).toBeVisible({ timeout: 20_000 });
+		await expect(tiles.first()).toHaveAttribute('data-tile-id', first);
+		await line.click();
+		await expect(tiles.first()).toHaveAttribute('data-tile-id', fifth);
+		await expect(line).toHaveCount(0);
+	} finally {
+		await removePhotos(page, seeded);
 	}
 });

@@ -28,12 +28,25 @@ _FRAMES_BATCH = (
     " WHERE frame > ? AND revision = ? ORDER BY frame LIMIT ?"
 )
 
+# The rows a small copy found nearest, read again by key in the order given.
+_FILES_AGAIN = (
+    "SELECT fk.file AS key, fk.asset_id AS owner, p.pooled AS vector FROM json_each(?) j"
+    " CROSS JOIN semantic_file_keys fk ON fk.file = j.value"
+    " CROSS JOIN semantic_pooled p ON p.asset_id = fk.asset_id AND p.revision = fk.revision"
+    " WHERE fk.revision = ?"
+)
+_FRAMES_AGAIN = (
+    "SELECT v.frame AS key, v.asset_id AS owner, v.vector AS vector FROM json_each(?) j"
+    " CROSS JOIN semantic_frame_vectors v ON v.frame = j.value WHERE v.revision = ?"
+)
+
 
 class KeptFiles(Kept):
     """One row per file: its whole description, keyed as the files' index keys it."""
 
     kind = "files"
     batch = _FILES_BATCH
+    again = _FILES_AGAIN
 
     def noted(self, asset_id: str, revision: str, file: int, pooled: bytes) -> None:
         """One file's description under `revision`, written under `file`; none, empty."""
@@ -69,6 +82,7 @@ class KeptFrames(Kept):
 
     kind = "frames"
     batch = _FRAMES_BATCH
+    again = _FRAMES_AGAIN
 
     def __init__(self, allowance: Allowance) -> None:
         super().__init__(allowance)

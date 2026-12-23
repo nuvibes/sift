@@ -50,13 +50,15 @@ from sift.slices.performance.selftest import Measurement
 from sift.slices.performance.selftest_advice import Recommendation
 from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
 from sift.slices.settings_hub.service import SettingsService
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 
 pytestmark = pytest.mark.integration
 
 WORK = "stand_in_picture"
 
-SLEEP = "import time; time.sleep(1)"
+#: A tool that ends by itself, and one only a kill ends while the test looks.
+ENDS = "pass"
+STAYS = f"import time; time.sleep({HELD_SECONDS})"
 
 activity = importlib.import_module("sift.slices.media_jobs.router")
 
@@ -240,8 +242,8 @@ async def test_a_canceled_run_stops_measuring_ends_its_tools_and_keeps_the_last_
     await runner.run()
     kept = await runner.rates()
 
-    steps: list[float] = []
-    ends: list[float] = []
+    steps: list[int] = []
+    ended = 0
     spawned: list[Any] = []
     spawn = tools._spawn
 
@@ -250,17 +252,19 @@ async def test_a_canceled_run_stops_measuring_ends_its_tools_and_keeps_the_last_
         spawned.append(process)
         return process
 
-    async def tool() -> None:
+    async def tool(code: str) -> None:
+        nonlocal ended
         try:
-            await tools.run([sys.executable, "-c", SLEEP], time_limit=30)
+            await tools.run([sys.executable, "-c", code], time_limit=HELD_SECONDS)
         finally:
-            ends.append(time.monotonic())
+            ended += 1
 
     async def ladder(**kwargs: Any) -> Measurement:
         done: list[selftest.Level] = []
         for at_once in (1, 2, 4, 8):
-            steps.append(time.monotonic())
-            await asyncio.gather(tool(), tool())
+            steps.append(at_once)
+            code = ENDS if at_once == 1 else STAYS
+            await asyncio.gather(tool(code), tool(code))
             done.append(selftest.Level(at_once, 1.0, at_once, 0.0, 0.0))
             kwargs["report"](Measurement(cores=8, levels=tuple(done)))
         return Measurement(cores=8, levels=tuple(done))
@@ -297,12 +301,12 @@ async def test_a_canceled_run_stops_measuring_ends_its_tools_and_keeps_the_last_
     try:
         bench = await ask_for_run(job_queue, requested_by="admin-1")
         assert bench is not None
-        await _until(lambda: len(steps) == 2 and len(spawned) == 4)
+        await _until(lambda: steps == [1, 2] and len(spawned) == 4)
         assert runner.state.measurement == a_measurement(), "the last result stays on screen"
         assert runner.progress is not None and len(runner.progress.levels) == 1
-        canceled = time.monotonic()
+        assert ended == 2, "the second step's tools are running"
         await job_queue.cancel(bench)
-        await asyncio.sleep(3.5)
+        await _until(lambda: ended == 4 and not runner.state.running)
     finally:
         await pool.stop()
 
@@ -310,8 +314,7 @@ async def test_a_canceled_run_stops_measuring_ends_its_tools_and_keeps_the_last_
     for one in left:
         one.kill()
     assert left == [], "every tool the run started has ended"
-    assert max(ends) - canceled < 2 and steps[-1] < canceled, (max(ends), steps[-1], canceled)
-    assert len(steps) == 2 and len(spawned) == 4, "nothing more was measured"
+    assert steps == [1, 2] and len(spawned) == 4, "nothing more was measured"
     assert await runner.rates() == kept, "a canceled run keeps nothing"
     assert runner.state.measurement == a_measurement() and not runner.state.running
     assert runner.progress is None
@@ -401,11 +404,25 @@ def _ladders_played(
     monkeypatch.setattr(device_load.READER, "latest", Quiet())
 
 
-def _scaled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The run's fixed time and its grace, played as fast as the stages."""
+def _scaled(monkeypatch: pytest.MonkeyPatch) -> list[budget_module.Budget]:
+    """The run's fixed time and its grace, played as fast as the stages; the runs' clocks."""
+    clocks: list[budget_module.Budget] = []
+
+    def kept(*args: Any, **kwargs: Any) -> budget_module.Budget:
+        clocks.append(budget_module.Budget(*args, **kwargs))
+        return clocks[-1]
+
+    monkeypatch.setattr(runner_module, "Budget", kept)
     monkeypatch.setattr(runner_module, "WHOLE_SECONDS", budget_module.WHOLE_SECONDS * SCALE)
     for module in (budget_module, runner_module, selftest):
         monkeypatch.setattr(module, "GRACE_SECONDS", budget_module.GRACE_SECONDS * SCALE)
+    return clocks
+
+
+def _every_stage_ends_inside(clock: budget_module.Budget) -> bool:
+    """Each stage's own end, its grace included, is inside the run's fixed time."""
+    assert clock.seconds == budget_module.WHOLE_SECONDS * SCALE and clock.stages
+    return all(one.at + budget_module.GRACE_SECONDS <= clock.end() + 1e-6 for one in clock.stages)
 
 
 @pytest.mark.usefixtures("first_folder_benchmarks")
@@ -418,12 +435,12 @@ async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_af
     """The whole run, played faster, holds the folder no longer than its fixed time; the files
     come in right after, and no second run follows at a quiet moment."""
     _ladders_played(monkeypatch, rest=False)
-    _scaled(monkeypatch)
+    clocks = _scaled(monkeypatch)
     store = await a_store(tmp_path)
     runner = a_runner(tmp_path, store, machine=a_machine(24), on=(SHARE,))
     first = FirstBenchmark()
     hub = SettingsService(temp_db)
-    released: list[float] = []
+    released: list[JobState] = []
 
     async def storage(_root_id: str) -> selftest.StorageToMeasure:
         return SHARE
@@ -443,7 +460,8 @@ async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_af
         )
 
     async def scan(_root_id: str, _by: str | None) -> None:
-        released.append(time.monotonic())
+        (run,) = await job_queue.newest_of(BENCHMARK, limit=1)
+        released.append(run.state)
         await job_queue.enqueue(WORK, {"scan": True})
 
     register_handler(
@@ -466,7 +484,6 @@ async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_af
     pool = WorkerPool(job_queue, concurrency=4, poll_interval=0.02, watchdog=False)
     await pool.start()
     try:
-        added = time.monotonic()
         trigger = FirstFolder(
             runner=runner, queue=job_queue, roots=one_folder, first=first, storage=storage
         )
@@ -474,10 +491,10 @@ async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_af
         await _until(lambda: runner.state.running)
         whole = (await job_queue.newest_of(BENCHMARK, limit=1))[0]
         held = whole.note
-        await _until(lambda: bool(released), seconds=30)
-        # The run's time played faster, and the queue's own real work, seconds on a hosted runner.
-        waited = released[0] - added
-        assert waited <= budget_module.WHOLE_SECONDS * SCALE + 3.0, f"{waited / SCALE:.0f} s"
+        await _until(lambda: bool(released))
+        assert released == [JobState.DONE], "the run itself was over when the files came in"
+        (clock,) = clocks
+        assert _every_stage_ends_inside(clock)
         assert held == f"{benchmark.MEASURING_FIRST} {benchmark.HELD}"
         ended = await job_queue.get(whole.id)
         assert ended is not None and ended.state is JobState.DONE
@@ -494,7 +511,7 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     holds, first = Holds(), FirstBenchmark()
-    pressed: list[float] = []
+    pressed: list[bool] = []
 
     async def measure(context: JobContext) -> None:
         async def nothing(*_args: object, **_kwargs: object) -> None:
@@ -514,7 +531,7 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
         )
 
     async def scan(_context: JobContext) -> None:
-        pressed.append(time.monotonic())
+        pressed.append(holds.state.measurement is None)
 
     register_handler(
         BENCHMARK,
@@ -533,10 +550,10 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
     looking = asyncio.create_task(quiet.keep_looking(stop, every=0.05))
     try:
         await asyncio.wait_for(holds.measuring.wait(), EVENTUALLY_SECONDS)
-        asked = time.monotonic()
         await job_queue.enqueue(WORK, requested_by="admin-1")
+        # Nothing lets the full run end before the last line, so the press did not wait for it.
         await _until(lambda: bool(pressed))
-        assert pressed[0] - asked < 2, pressed[0] - asked
+        assert pressed == [True]
         assert _run(first).said == f"{benchmark.ASKED_FOR} {benchmark.AGAIN}"
     finally:
         stop.set()
@@ -559,8 +576,14 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
     encodes read a played clock: how wide a batch is worth is then the same on every machine."""
     played = Played()
     _ladders_played(monkeypatch, slower, rest=False, played=played)
-    models_ended: list[float] = []
-    _scaled(monkeypatch)
+    whole: list[float] = []
+    clocks = _scaled(monkeypatch)
+
+    async def deaf(seconds: float) -> None:
+        """A stage that never looks at its deadline: the backstop ends it."""
+        await _played(seconds * slower)
+        whole.append(seconds * slower)
+
     measure_on_the_wall = selftest.measure
 
     async def measure_played(**kwargs: Any) -> Measurement:
@@ -574,16 +597,15 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
         return into / "source.mp4"
 
     async def card(**_kwargs: object) -> measure_encoder.CardCurve:
-        await _played(GPU * slower)
+        await deaf(GPU)
         return measure_encoder.CardCurve(encoder="h264_nvenc", decodes_on_card=True)
 
     async def model(one: Any, **_kwargs: object) -> measure_models.ModelCurve:
-        await _played(MODEL_STAGES[one.name] * slower)
-        models_ended.append(time.monotonic())
+        await deaf(MODEL_STAGES[one.name])
         return measure_models.ModelCurve(one.name, one.family, one.device)
 
     async def together(*_args: object, **_kwargs: object) -> measure_together.Together:
-        await _played(COMBINED * slower)  # deaf to its deadline: the backstop ends it
+        await deaf(COMBINED)
         return measure_together.Together()
 
     async def passes() -> list[Any]:
@@ -633,7 +655,6 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
     pool = WorkerPool(job_queue, concurrency=2, poll_interval=0.02, watchdog=False)
     await pool.start()
     try:
-        asked = time.monotonic()
         bench = await ask_for_run(job_queue, requested_by="admin-1")
         assert bench is not None
 
@@ -641,15 +662,13 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
             job = await job_queue.get(bench)
             return job is not None and job.state is JobState.DONE
 
-        while not await ended():
-            assert time.monotonic() - asked < 30
-            await asyncio.sleep(0.01)
-        took = time.monotonic() - asked
+        await until(ended, "the run ending")
     finally:
         await pool.stop()
 
-    # The queue's own work is real time, not played faster: a second of it at most.
-    assert took <= budget_module.WHOLE_SECONDS * SCALE + 1.0, f"{took / SCALE:.0f} s played"
+    (clock,) = clocks
+    assert _every_stage_ends_inside(clock)
+    assert max(whole, default=0.0) <= budget_module.WHOLE_SECONDS, "a stage outlasted the run"
     measured = runner.state.measurement
     assert measured is not None and measured.chosen is not None, "the encodes end on an answer"
     assert measured.sure == (measured.why != OUT_OF_TIME), "and say how sure"

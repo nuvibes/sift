@@ -13,7 +13,7 @@ import pytest
 from sift.kernel import foreground
 from sift.kernel.db import Database
 from sift.kernel.log import JobCost, costing
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 from sift.testing.recorded_asyncio import RecordedAsyncio
 
 
@@ -35,17 +35,24 @@ def waits(monkeypatch: pytest.MonkeyPatch) -> RecordedAsyncio:
 
 
 @pytest.mark.usefixtures("one_request")
-async def test_a_jobs_statement_waits_while_a_requests_statement_runs() -> None:
+async def test_a_jobs_statement_waits_while_a_requests_statement_runs(
+    waits: RecordedAsyncio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Longer than any stall, so only the statement's end ends the wait.
+    monkeypatch.setattr(foreground, "YIELD_LONGEST_SECONDS", HELD_SECONDS)
     cost = JobCost()
     with foreground.a_requests_statement(), costing(cost):
         assert foreground.statements_answering() == 1
         waiting = asyncio.create_task(foreground.screens_first(False))
+        await until(lambda: waits.bounds, "the job's statement waiting")
+        began = time.perf_counter()
         await asyncio.sleep(0.02)
         assert not waiting.done(), "a request's statement is running"
+        waited_ms = (time.perf_counter() - began) * 1000
     await asyncio.wait_for(waiting, EVENTUALLY_SECONDS)
     assert foreground.statements_answering() == 0
     assert cost.summary()["screens_waits"] == 1, "the wait is on the job's record"
-    assert cost.summary()["screens_wait_ms"] >= 15
+    assert cost.summary()["screens_wait_ms"] >= int(waited_ms)
 
 
 @pytest.mark.usefixtures("one_request")

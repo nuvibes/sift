@@ -21,7 +21,7 @@ import pytest
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.slices.semantic import kept as machinery
 from sift.slices.semantic import store as store_module
-from sift.slices.semantic.kept import Allowance, Rows
+from sift.slices.semantic.kept import Allowance, Ranking, Rows
 from sift.slices.semantic.kept_files import KeptFiles, kept_for
 from sift.slices.semantic.store import DIMENSION, VectorStore
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
@@ -337,7 +337,7 @@ def test_a_reset_never_waits_for_a_ranking_and_a_change_meanwhile_is_kept() -> N
     release.set()
     ranking.join(EVENTUALLY_SECONDS)
 
-    assert answer == [[("a", 0, 0.0)]]
+    assert answer == [Ranking([("a", 0, 0.0)])]
     assert kept._rank(np.array([1.0], np.float32), REVISION, 1, None) is None
 
 

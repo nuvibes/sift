@@ -294,3 +294,91 @@ test('three tabs pressed on a person are one history entry: Back leaves the page
 	// One Back for three tab presses; a loaded runner is given its time to leave.
 	await expect(page).toHaveURL(/\/organize\/known-people(\?|$)/, { timeout: 20000 });
 });
+
+/** `count` faces of nobody yet. */
+function unnamed(stem: string, count: number) {
+	return Array.from({ length: count }, (_, at) => ({
+		...FACE,
+		track_id: `${stem}-${at}`,
+		person_id: null,
+		person_name: null
+	}));
+}
+
+/** Two people with faces to confirm, and one with five groups that may be them. */
+async function facesToConfirm(page: Page) {
+	const card = (over: object) => ({
+		kind: 'person',
+		id: '',
+		person_id: null,
+		person_name: null,
+		size: 0,
+		best: 0.8,
+		source: null,
+		status: null,
+		faces: [],
+		groups: [],
+		...over
+	});
+	const items = [
+		card({ id: 'ask1', person_name: 'Wren Halloway', size: 30, faces: unnamed('w', 12) }),
+		card({ id: 'ask2', person_name: 'Tobin Aske', size: 3, faces: unnamed('t', 3) }),
+		card({
+			kind: 'may_be',
+			id: 'ask3',
+			person_name: 'Orrin Blythe',
+			size: 40,
+			groups: Array.from({ length: 5 }, (_, at) => ({
+				pile_id: `g${at}`,
+				size: 8,
+				ticked: at === 0,
+				likeness: 0.7,
+				reasons: [],
+				faces: unnamed(`g${at}`, 8)
+			}))
+		})
+	];
+	await page.route('**/api/faces/to-check?*', (route) =>
+		route.fulfill({ json: { items, total: items.length, offset: 0, small_groups: 0 } })
+	);
+	await page.route('**/api/faces/*/crop*', (route) => route.fulfill({ status: 404 }));
+	await page.goto('/organize/faces');
+	const cards = page.locator('.panel li');
+	await expect(cards).toHaveCount(items.length);
+	return cards;
+}
+
+test('a card of faces to confirm is two rows of six, and its ground opens the review', async ({
+	page
+}) => {
+	await setFaces(page, true);
+	const cards = await facesToConfirm(page);
+
+	const many = cards.nth(0);
+	await expect(many.locator('.faces > *')).toHaveCount(12);
+	// Eleven faces and the count of the other nineteen.
+	await expect(many.locator('.faces > *').last()).toHaveText('+19');
+	await expect(cards.nth(1).locator('.faces > *')).toHaveCount(12);
+	await expect(cards.nth(1).locator('.faces img')).toHaveCount(3);
+
+	const [one, other] = [(await many.boundingBox())!, (await cards.nth(1).boundingBox())!];
+	expect(Math.abs(one.height - other.height), 'the cards are two heights').toBeLessThanOrEqual(1);
+
+	await many.locator('.detail').click();
+	await expect(page).toHaveURL(/\/organize\/known-people\/ask1\?show=suggested&via=faces$/);
+});
+
+test('a card of more than three groups draws three and links to the others', async ({ page }) => {
+	await setFaces(page, true);
+	const groups = (await facesToConfirm(page)).nth(2);
+
+	await expect(groups.locator('.strips .faces')).toHaveCount(3);
+	await expect(groups.getByText('These 3 groups may be Orrin Blythe')).toBeVisible();
+	const others = groups.getByRole('link', { name: 'and 2 more', exact: true });
+	await expect(others).toHaveAttribute(
+		'href',
+		'/organize/known-people/ask3?show=suggested&via=faces'
+	);
+	await others.click();
+	await expect(page).toHaveURL(/\/organize\/known-people\/ask3\?show=suggested&via=faces$/);
+});

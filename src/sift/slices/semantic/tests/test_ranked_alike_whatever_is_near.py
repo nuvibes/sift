@@ -7,11 +7,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numpy as np
 import pytest
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.slices.semantic.kept import MEMORY_SHARE, small_row_bytes
 from sift.slices.semantic.kept_files import frames_kept_for, kept_for
 from sift.slices.semantic.store import DIMENSION, VectorStore
 from sift.testing.fixtures import create_user
@@ -36,7 +38,9 @@ def _toward(axis: int) -> list[float]:
     return values
 
 
-async def _library(database: Database) -> tuple[VectorStore, Viewer, Viewer, set[str]]:
+async def _library(
+    database: Database, *, small: bool = False
+) -> tuple[VectorStore, Viewer, Viewer, set[str]]:
     """Half the files shared with the guest near one axis, the other half near another."""
     await database.initialize_schema()
     guest = await create_user(database, Role.GUEST)
@@ -68,11 +72,17 @@ async def _library(database: Database) -> tuple[VectorStore, Viewer, Viewer, set
     for axis, root in enumerate(("mine", "theirs")):
         for n, asset_id in enumerate(placed[root]):
             await store.put(asset_id, [(0, _near(axis, n))], revision=REVISION)
+    if small:
+        # Room for both copies a quarter the size, and for neither whole.
+        async with database.write() as c:
+            await c.execute("UPDATE semantic_counts SET files = ?", (2 * EACH,))
+        store.keep_within((4 * EACH + 1) * small_row_bytes(DIMENSION) * MEMORY_SHARE)
     await store.nearest(_toward(0), revision=REVISION, limit=1)
     await store.nearest_files(_toward(0), revision=REVISION, limit=1)
     for kept in (frames_kept_for(database), kept_for(database)):
         if kept._loading is not None:
             await kept._loading
+        assert kept._held is not None and (kept._held.number is np.int8) is small
     return store, guest, admin, set(placed["mine"])
 
 
@@ -95,11 +105,12 @@ async def _asked(
     return asked, [one.asset_id if hasattr(one, "asset_id") else one[0] for one in found]
 
 
+@pytest.mark.parametrize("small", [False, True])
 @pytest.mark.parametrize("by_file", [False, True])
 async def test_a_guest_asks_the_same_whether_the_nearest_are_theirs(
-    temp_db: Database, monkeypatch: pytest.MonkeyPatch, by_file: bool
+    temp_db: Database, monkeypatch: pytest.MonkeyPatch, by_file: bool, small: bool
 ) -> None:
-    store, guest, admin, mine = await _library(temp_db)
+    store, guest, admin, mine = await _library(temp_db, small=small)
 
     def rank(axis: int, viewer: Viewer) -> Any:
         if by_file:

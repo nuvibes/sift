@@ -25,7 +25,6 @@ from __future__ import annotations
 import gzip
 import json
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
-import time
 from pathlib import Path
 from typing import Any
 
@@ -275,28 +274,23 @@ async def test_bringing_the_last_release_forward_reads_the_versions_without_a_re
 ) -> None:
     """Every step's DDL moves the schema cookie, and a reader asked anything next parses the whole
     schema again first: this library's trigger text, once per component. The versions are read on
-    the writer, which made the change, so what the bring-up spends reading them stays under a bound
-    a single parse of this schema is over."""
+    the writer, which made the change."""
     path = tmp_path / "library.sqlite3"
     _the_last_release(path)
     database = Database(path)
     await database.connect()
-    spent: list[float] = []
+    asked: list[str] = []
     fetch_one, fetch_all = database.fetch_one, database.fetch_all
 
-    async def timed(read: Any, statement: Any, params: Any = ()) -> Any:
-        started = time.perf_counter()
-        try:
-            return await read(statement, params)
-        finally:
-            if "schema_version" in str(getattr(statement, "sql", statement)):
-                spent.append(time.perf_counter() - started)
+    async def noted(read: Any, statement: Any, params: Any = ()) -> Any:
+        asked.append(str(getattr(statement, "sql", statement)))
+        return await read(statement, params)
 
-    monkeypatch.setattr(database, "fetch_one", lambda s, p=(): timed(fetch_one, s, p))
-    monkeypatch.setattr(database, "fetch_all", lambda s, p=(): timed(fetch_all, s, p))
+    monkeypatch.setattr(database, "fetch_one", lambda s, p=(): noted(fetch_one, s, p))
+    monkeypatch.setattr(database, "fetch_all", lambda s, p=(): noted(fetch_all, s, p))
     try:
         await database.initialize_schema()
     finally:
         await database.close()
 
-    assert sum(spent) < 0.05, f"{len(spent)} reads of the versions took {sum(spent):.3f} s"
+    assert [one for one in asked if "schema_version" in one] == []

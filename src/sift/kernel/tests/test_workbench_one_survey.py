@@ -10,7 +10,8 @@ import pytest
 from sift.kernel.access import Role, Viewer
 from sift.kernel.changes import About, ChangeBus
 from sift.kernel.tests.test_workbench import Gated, Narrow, _told, admin, bus, summary
-from sift.kernel.workbench import Summary, Workbench
+from sift.kernel.workbench import Queue, Summary, Workbench
+from sift.testing.eventually import until
 
 pytestmark = pytest.mark.unit
 
@@ -97,7 +98,7 @@ async def test_a_marked_read_at_the_running_mark_shares_its_survey(
 
 
 async def test_an_unmarked_read_sees_a_change_made_during_the_running_survey(
-    admin: Viewer, bus: ChangeBus
+    admin: Viewer, bus: ChangeBus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The running survey read the pile before the change; a read after the change waits for a
     survey begun after it, and every read arriving meanwhile shares that one."""
@@ -105,11 +106,19 @@ async def test_an_unmarked_read_sees_a_change_made_during_the_running_survey(
     bench = Workbench()
     quarantine = ReadsFirst("quarantine", count=1)
     bench.register(quarantine)
+    asking, reads = bench._asked, 0
+
+    def asked(queue: Queue, viewer: Viewer) -> Summary | asyncio.Future[Summary]:
+        nonlocal reads
+        reads += 1
+        return asking(queue, viewer)
+
+    monkeypatch.setattr(bench, "_asked", asked)
     before = asyncio.ensure_future(bench.board(admin))
-    await asyncio.sleep(0.01)
+    await until(lambda: quarantine.surveys, "the first survey reading its pile")
     quarantine._count = 4
     after = [asyncio.ensure_future(bench.board(admin)) for _ in range(3)]
-    await asyncio.sleep(0.01)
+    await until(lambda: reads == 4, "every read asked")
     assert quarantine.surveys == 1
     quarantine.gate.set()
     assert [one.count for one in await before] == [1]

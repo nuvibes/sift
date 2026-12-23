@@ -234,7 +234,7 @@
 	async function useChoice(event: SubmitEvent) {
 		event.preventDefault();
 		const database = pickingFor === 'database';
-		const chosen = database ? picker.file : picker.atTopLevel ? null : picker.selected;
+		const chosen = database ? picker.file : picker.target;
 		if (!chosen) {
 			pressedAtTop = true;
 			return;
@@ -450,7 +450,7 @@
 			<p class="note" id="stash-folders-help">
 				{pickingFor === 'blobs' ? MORE.blobsPickerHelp : COPY.pickerHelp}
 			</p>
-			{#if pressedAtTop && (pickingFor === 'blobs' ? picker.atTopLevel : picker.file === null)}
+			{#if pressedAtTop && (pickingFor === 'blobs' ? picker.target === null : picker.file === null)}
 				<p class="note" role="alert">
 					{pickingFor === 'blobs' ? COPY.pickerAtTop : COPY.pickerNoFile}
 				</p>

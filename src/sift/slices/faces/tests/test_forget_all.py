@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import itertools
-import statistics
-import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -26,6 +24,7 @@ from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.store_left_out import LeftOutStore
 from sift.slices.faces.tests.conftest import make_person
+from sift.testing.eventually import until
 from sift.testing.fixtures import Actors
 
 pytestmark = pytest.mark.integration
@@ -193,13 +192,11 @@ async def test_the_search_index_write_counts_against_its_batch(
     assert max(told) * 0.01 <= TURN_SECONDS + 1e-9
 
 
-async def test_a_sign_in_beside_the_job_answers_within_a_second(
+async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each row deleted holds the writer 3 ms for real; the job never holds it a second, so a
-    sign-in taken while it runs waits less than that for its turn to write. Judged by the holds
-    themselves and the sign-ins' middle: one sign-in a busy machine kept waiting says nothing
-    about the job."""
+    """On a clock where each change to a row costs 1 ms, no turn of the job holds the writer past
+    `TURN_SECONDS`, and a sign-in queued behind a turn writes before the job's next one."""
     await _seed_piles(temp_db, 1500)
     auth = AuthService(
         temp_db,
@@ -210,31 +207,46 @@ async def test_a_sign_in_beside_the_job_answers_within_a_second(
     )
     await auth.create_first_admin("orrin", PASSWORD)
     real = temp_db.write
+    now = 0.0
     holds: list[float] = []
+    queued = overtaken = 0
+    signing_in = True
 
     @asynccontextmanager
-    async def dear() -> AsyncIterator[Connection]:
+    async def turns() -> AsyncIterator[Connection]:
+        nonlocal now, queued, overtaken
+        if asyncio.current_task() is not job:
+            queued += 1
+            async with real() as connection:
+                queued -= 1
+                yield connection
+            return
+        behind = queued
         async with real() as connection:
-            taken = time.perf_counter()
+            # Asked first and still waiting: the job went ahead of it.
+            overtaken += min(behind, queued)
             before = connection.total_changes
             yield connection
-            await asyncio.sleep((connection.total_changes - before) * 0.003)
-            holds.append(time.perf_counter() - taken)
+            held = (connection.total_changes - before) * 0.001
+            now += held
+            holds.append(held)
+            await until(lambda: queued or not signing_in, "a sign-in queued behind the job")
 
-    monkeypatch.setattr(temp_db, "write", dear)
-    job = asyncio.create_task(forget_all(temp_db, actor=Actor.sift("faces"), roots=()))
-    waits: list[float] = []
-    while not job.done():
-        started = time.perf_counter()
-        await auth.login("orrin", PASSWORD)
-        waits.append(time.perf_counter() - started)
-        await asyncio.sleep(0.2)
-    await job
+    monkeypatch.setattr(temp_db, "write", turns)
+    job = asyncio.create_task(
+        forget_all(temp_db, actor=Actor.sift("faces"), roots=(), clock=lambda: now)
+    )
+    try:
+        for _ in range(3):
+            await auth.login("orrin", PASSWORD)
+        assert not job.done(), "every sign-in was answered with the job still running"
+    finally:
+        signing_in = False
+        await job
 
     assert await _piles(temp_db) == 0
-    assert len(waits) >= 3
-    assert max(holds) < 1.0, "the job held the writer a second or more in one turn"
-    assert statistics.median(waits) < 1.0
+    assert overtaken == 0, "a turn of the job went ahead of a sign-in already waiting"
+    assert max(holds) <= TURN_SECONDS + 1e-9
 
 
 async def test_the_job_deletes_in_the_name_of_whoever_pressed(

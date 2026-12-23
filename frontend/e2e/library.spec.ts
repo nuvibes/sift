@@ -327,14 +327,27 @@ test('a toast says the folder was taken, and then takes itself away', async ({ p
 	const directory = aFolderWith(['holiday.mp4'], 'Announced');
 
 	await page.goto('/settings/library');
+	/* Written down by the page as it is drawn: a runner that looks after its four seconds would
+	   find it gone. */
+	await page.evaluate(() => {
+		const said: string[] = [];
+		(window as unknown as { __said: string[] }).__said = said;
+		new MutationObserver(() => {
+			for (const toast of document.querySelectorAll('.toast.success')) {
+				said.push(toast.textContent ?? '');
+			}
+		}).observe(document.body, { childList: true, subtree: true, characterData: true });
+	});
 	await addFolder(page, directory);
 
 	// The first folder on a device never benchmarked says what it waits for instead.
-	const toast = page
-		.locator('.toast.success', { hasText: /Sift is reading Announced|benchmark/ })
-		.first();
-	await expect(toast).toBeVisible();
-	await expect(toast).toBeHidden({ timeout: A_TOAST_LEAVES_WITHIN_MS });
+	const words = /Sift is reading Announced|benchmark/;
+	await expect
+		.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join('|')))
+		.toMatch(words);
+	await expect(page.locator('.toast.success', { hasText: words })).toHaveCount(0, {
+		timeout: A_TOAST_LEAVES_WITHIN_MS
+	});
 });
 
 test('a toast about a failure stays until it is dismissed', async ({ page }) => {
