@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 	fetchBuildSheet: vi.fn(),
 	retryBuild: vi.fn(),
 	fetchFolderAnswers: vi.fn(),
+	foldersOutOfReach: vi.fn(),
 	get: vi.fn(),
 	post: vi.fn(),
 	show: vi.fn(),
@@ -42,7 +43,8 @@ vi.mock('$lib/library/importing', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/library/importing')>()),
 	fetchBuildSheet: mocks.fetchBuildSheet,
 	retryBuild: mocks.retryBuild,
-	fetchFolderAnswers: mocks.fetchFolderAnswers
+	fetchFolderAnswers: mocks.fetchFolderAnswers,
+	foldersOutOfReach: mocks.foldersOutOfReach
 }));
 
 /* The task list the stages' rows are drawn from. */
@@ -153,6 +155,7 @@ beforeEach(() => {
 	mocks.fetchBuildSheet.mockResolvedValue(sheet());
 	mocks.retryBuild.mockResolvedValue({ forgotten: 0 });
 	mocks.fetchFolderAnswers.mockResolvedValue({ folders: [] });
+	mocks.foldersOutOfReach.mockResolvedValue([]);
 	mocks.get.mockResolvedValue({
 		quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
 		keep_awake: true,
@@ -386,6 +389,49 @@ it('says so plainly when a stage has nothing left to do', async () => {
 	await draw();
 
 	expect(await noteOf(IDENTIFY)).toContain('Up to date');
+});
+
+const SCAN = 'scan';
+
+it('says Scan is up to date only where every library folder could be read', async () => {
+	await draw();
+
+	expect(await noteOf(SCAN)).toBe('Up to date');
+});
+
+it('names the library folder a scan cannot reach, as a way to Folders', async () => {
+	mocks.foldersOutOfReach.mockResolvedValue([{ id: 'r1', name: 'Holidays' }]);
+
+	await draw();
+
+	const note = host.querySelector('[data-count="scan"]')!;
+	await vi.waitFor(() =>
+		expect(wordsOn(note)).toBe("Up to date, except Holidays, which Sift can't reach.")
+	);
+	expect(note.querySelector('a')?.getAttribute('href')).toBe('/settings/library');
+});
+
+it('says both what is queued and the folders a scan cannot reach', async () => {
+	mocks.fetchBuildSheet.mockResolvedValue(sheet({ unread: 12 }));
+	mocks.foldersOutOfReach.mockResolvedValue([
+		{ id: 'r1', name: 'Holidays' },
+		{ id: 'r2', name: 'Archive' }
+	]);
+
+	await draw();
+
+	const note = host.querySelector('[data-count="scan"]')!;
+	await vi.waitFor(() =>
+		expect(wordsOn(note)).toBe("12 files queued. Sift can't reach Holidays and Archive.")
+	);
+});
+
+it('keeps the Scan note it had when the folders cannot be asked', async () => {
+	mocks.foldersOutOfReach.mockRejectedValue(new Error('gone'));
+
+	await draw();
+
+	expect(await noteOf(SCAN)).toBe('Up to date');
 });
 
 it("draws each stage as its task's row, its Edit before Run now and the When said on the foot", async () => {

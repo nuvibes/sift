@@ -24,11 +24,14 @@
 		IDENTIFY_PRODUCTS,
 		SCAN_KEYS,
 		fetchBuildSheet,
+		foldersOutOfReach,
 		retryBuild,
 		type BuildRow,
 		type BuildSheet as Sheet
 	} from '$lib/library/importing';
-	import { Button, Note, SettingLink } from '$lib/components/common';
+	import { Button, HistorySentence, Note, SettingLink } from '$lib/components/common';
+	import { pieceOf, place, type ToastPiece } from '$lib/components/common/toast-pieces';
+	import { resolveAddress, settingsPath } from './sections';
 	import { stageTime } from '$lib/jobs/family';
 	import { Queue } from '$lib/jobs/queue.svelte';
 	import { STAGES, taskList, type TaskView } from '$lib/jobs/tasks.svelte';
@@ -62,6 +65,9 @@
 	/* The counts under each stage. Re-read after every switch, because what is missing changes with
 	   what is switched on: turning previews on makes every file without one part of Generate. */
 	let sheet = $state<Sheet | null>(null);
+	/* The library folders a scan can't read now, each by name and a way to Folders. */
+	let outOfReach = $state<ToastPiece[]>([]);
+	const FOLDERS = settingsPath(resolveAddress('library'));
 	let retrying = $state<string | null>(null);
 	let generation = 0;
 	/* Activity's rows: a stage's time is the one Activity's Time left states. */
@@ -85,8 +91,13 @@
 		try {
 			const sections = await fetchSettings();
 			const all = sections.flatMap((section) => section.settings ?? []);
-			const read = await fetchBuildSheet();
+			// Without the folders the note keeps what it last knew.
+			const [read, away] = await Promise.all([
+				fetchBuildSheet(),
+				foldersOutOfReach().catch(() => null)
+			]);
 			if (mine !== generation) return;
+			if (away) outOfReach = away.map((folder) => place(folder.name, FOLDERS));
 			entries = new Map(all.map((entry) => [entry.key, entry]));
 			sheet = read;
 		} catch {
@@ -174,6 +185,7 @@
 	   is the scan's own backlog, so it is said as one rather than as a fault that is growing. */
 	const scanNote = $derived.by(() => {
 		if (sheet === null) return undefined;
+		if (outOfReach.length > 0) return COPY.scan.outOfReach(sheet.unread, outOfReach);
 		if (sheet.unread === 0) return COPY.scan.nothingWaiting;
 		return COPY.scan.waiting(sheet.unread);
 	});
@@ -253,7 +265,13 @@
 
 <!-- What each stage still has to do, on its row's foot line after the task's own facts. -->
 {#snippet scanFacts()}
-	{#if scanNote}<span class="count sentence" data-count="scan">{scanNote}</span>{/if}
+	{#if typeof scanNote === 'string'}
+		<span class="count sentence" data-count="scan">{scanNote}</span>
+	{:else if scanNote}
+		<span class="count sentence" data-count="scan">
+			<HistorySentence pieces={scanNote.map(pieceOf)} />
+		</span>
+	{/if}
 {/snippet}
 {#snippet generateFacts()}
 	{#if countNote(GENERATE_PRODUCTS)}

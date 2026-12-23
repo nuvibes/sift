@@ -68,6 +68,14 @@ export function fetchBuildSheet(): Promise<BuildSheet> {
 	return api.get<BuildSheet>('/importing/build');
 }
 
+/** The library folders Sift can't read now: the drive isn't answering, or the folder is gone. */
+export async function foldersOutOfReach(): Promise<{ id: string; name: string }[]> {
+	const listed = await api.get<components['schemas']['RootsView']>('/library/roots');
+	return listed.roots
+		.filter((root) => root.reachable === false)
+		.map((root) => ({ id: root.id, name: root.name }));
+}
+
 export type RetryResult = components['schemas']['RetryResult'];
 
 /** Forget what these products have given up on, so the next Build offers those files again. */

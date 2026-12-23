@@ -10,6 +10,7 @@ import {
 	SCAN_KEYS,
 	fetchBuildSheet,
 	fetchFolderAnswers,
+	foldersOutOfReach,
 	setFolderAnswers,
 	startBuild
 } from './importing';
@@ -27,6 +28,19 @@ beforeEach(() => {
 /* The Importing screen's own request layer. */
 
 describe('the Importing screen asks the server', () => {
+	it('for the library folders it cannot read now, and no others', async () => {
+		mocked.get.mockResolvedValue({
+			roots: [
+				{ id: 'r1', name: 'Holidays', reachable: false },
+				{ id: 'r2', name: 'Archive', reachable: true },
+				{ id: 'r3', name: 'Scans', reachable: null }
+			]
+		});
+
+		expect(await foldersOutOfReach()).toEqual([{ id: 'r1', name: 'Holidays' }]);
+		expect(mocked.get).toHaveBeenCalledWith('/library/roots');
+	});
+
 	it('for every folder and what it answers differently', async () => {
 		mocked.get.mockResolvedValue({ folders: [], keys: [] });
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* Import tasks' words, and what somebody can type to find them. */
 import { counted, filesSaid } from '$lib/entity/entity-counts';
+import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { COPY as PERFORMANCE, MEASURE_ANCHOR } from './Performance.search';
 import type { Searchable } from './search';
 
@@ -20,7 +21,20 @@ export const COPY = {
 		heading: 'Scan',
 		pageTitle: 'Scan settings',
 		nothingWaiting: 'Up to date',
-		waiting: (n: number) => `${filesSaid(n)} queued`
+		waiting: (n: number) => `${filesSaid(n)} queued`,
+		/** The same, where a scan can't read some library folders: no file in them was looked at. */
+		outOfReach: (n: number, folders: readonly ToastPiece[]): ToastPiece[] =>
+			n === 0
+				? [
+						{ text: 'Up to date, except ' },
+						...allNamed(folders),
+						{ text: ", which Sift can't reach." }
+					]
+				: [
+						{ text: `${filesSaid(n)} queued. Sift can't reach ` },
+						...allNamed(folders),
+						{ text: '.' }
+					]
 	},
 	/** The head of a line of files a product gave up on: "24 files failed", the press that lists
 	 * them, each with why. */
