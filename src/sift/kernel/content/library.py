@@ -5,16 +5,17 @@ Roots never overlap and never hold Sift's own directories; Sift never writes int
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sift.kernel import lanes
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import (
@@ -73,6 +74,10 @@ class ReservedPath(LibraryError):
 
 class NotAFolder(LibraryError):
     """The path is not a directory Sift can read."""
+
+
+class FolderNotAnswering(LibraryError):
+    """The storage under a folder left a question unanswered, so nothing was changed."""
 
 
 class NotWritable(LibraryError):
@@ -191,16 +196,51 @@ def resolve_directory(candidate: Path) -> Path:
 def check_not_reserved(candidate: Path, settings: Settings) -> None:
     """Refuse a root that is, holds, or sits inside a directory Sift writes to."""
     for owned in settings.managed_dirs:
-        try:
-            resolved = owned.resolve()
-        except OSError:
-            # Unreachable is a startup problem; a missing directory overlaps nothing.
-            continue
-        if overlaps(candidate, resolved):
-            raise ReservedPath(
-                "Sift keeps its own files in that folder, so it can't also be a library folder. "
-                "Pick a folder that holds only your media."
-            )
+        _check_apart(candidate, owned)
+
+
+def _check_apart(candidate: Path, owned: Path) -> None:
+    try:
+        resolved = owned.resolve()
+    except OSError:
+        # Unreachable is a startup problem; a missing directory overlaps nothing.
+        return
+    if overlaps(candidate, resolved):
+        raise ReservedPath(
+            "Sift keeps its own files in that folder, so it can't also be a library folder. "
+            "Pick a folder that holds only your media."
+        )
+
+
+#: Said where the folder that did not answer is one Sift keeps its own files in.
+OWN_FOLDER_SILENT = (
+    "One of Sift's own folders isn't answering right now, so nothing was changed. Check that the "
+    "folder's drive is connected, then try again."
+)
+
+
+async def ask_folder[T](folder: Path, question: Callable[[], T], *, silent: str = "") -> T:
+    """One blocking question of the storage under `folder`, given up as a read is and refused as
+    `FolderNotAnswering`, saying `silent` or that the library folder isn't answering."""
+    # Imported here: `storage_waits` needs `lanes` whole, and `lanes` imports this package.
+    from sift.kernel.storage_waits import NOT_ANSWERING
+
+    if "\x00" in str(folder):  # no storage can be asked about it
+        raise NotAFolder("Sift can't find that folder. Its path holds a character no folder has.")
+    try:
+        return await lanes.ask(folder / "any", question)
+    except lanes.StoppedAnswering as stopped:
+        raise FolderNotAnswering(silent or NOT_ANSWERING) from stopped
+
+
+async def usable_directory(candidate: Path, settings: Settings) -> Path:
+    """`resolve_directory` and `check_not_reserved`, each folder asked of its own storage, so one
+    of Sift's own that is silent holds nothing against the candidate's."""
+    resolved = await ask_folder(candidate, partial(resolve_directory, candidate))
+    for owned in settings.managed_dirs:
+        apart = partial(_check_apart, resolved, owned)
+        await ask_folder(owned, apart, silent=OWN_FOLDER_SILENT)
+    return resolved
 
 
 #: What a refusal to write costs a library folder, said after "so"; a download folder says its own.
@@ -398,8 +438,7 @@ class LibraryStore:
 
     async def grant(self, abs_path: Path) -> Grant:
         """Record a folder given through the system's dialog; overlaps are refused, never merged."""
-        resolved = await asyncio.to_thread(resolve_directory, abs_path)
-        await asyncio.to_thread(check_not_reserved, resolved, self._settings)
+        resolved = await usable_directory(abs_path, self._settings)
 
         for existing in await self.grants():
             here = Path(existing.abs_path)
@@ -437,7 +476,7 @@ class LibraryStore:
 
     async def ensure_grant(self, abs_path: Path) -> Grant:
         """The grant covering this folder, made when there is none, with `grant`'s refusals."""
-        resolved = await asyncio.to_thread(resolve_directory, abs_path)
+        resolved = await ask_folder(abs_path, partial(resolve_directory, abs_path))
         for existing in await self.grants():
             here = Path(existing.abs_path)
             if here == resolved or here in resolved.parents:
@@ -481,8 +520,7 @@ class LibraryStore:
     ) -> Root:
         """Point Sift at a directory, with its folder row; overlaps are checked inside the write."""
         name = check_name(name)
-        resolved = await asyncio.to_thread(resolve_directory, abs_path)
-        await asyncio.to_thread(check_not_reserved, resolved, self._settings)
+        resolved = await usable_directory(abs_path, self._settings)
 
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             for row in await connection.execute_fetchall(_ROOTS):
@@ -543,8 +581,7 @@ class LibraryStore:
         """The same library at a new place on disk, with every check adding one makes."""
         if not is_id(root_id):
             return None
-        resolved = await asyncio.to_thread(resolve_directory, abs_path)
-        await asyncio.to_thread(check_not_reserved, resolved, self._settings)
+        resolved = await usable_directory(abs_path, self._settings)
 
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             existing = list(await connection.execute_fetchall(_ROOT_BY_ID, (root_id,)))

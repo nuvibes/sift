@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -21,6 +22,7 @@ from sift.kernel.content import (
     Root,
     RootKind,
 )
+from sift.kernel.content.library import ask_folder
 from sift.kernel.content.mounts import is_remote
 from sift.kernel.db import Database, IntegrityError, Params, in_clause
 from sift.kernel.filenames import InvalidFilename, check_folder_name
@@ -301,10 +303,11 @@ class LibraryService:
     ) -> Root:
         """Point Sift at a directory, or refuse with a `LibraryError` written for the person
         choosing it."""
+        remote = await ask_folder(abs_path, partial(is_remote, abs_path))
         root = await self._library.create_root(
             name=abs_path.name or str(abs_path),
             abs_path=abs_path,
-            kind=RootKind.NAS if is_remote(abs_path) else RootKind.LOCAL,
+            kind=RootKind.NAS if remote else RootKind.LOCAL,
         )
         # Moves every admin's library list without touching a permission, so it is announced here.
         announce_now(EVERY_ADMIN, About.LIBRARY)

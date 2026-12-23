@@ -25,6 +25,7 @@ def _known(monkeypatch: pytest.MonkeyPatch) -> Iterator[lanes.StorageLanes]:
 
     monkeypatch.setattr(lanes, "storage_for", lambda path: NAS if "nas" in path.parts else DISK)
     monkeypatch.setattr(storage_memory, "learn", learn)
+    monkeypatch.setattr(storage_memory, "known", lambda folder: True)
     monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", 0.2)
     installed = lanes.StorageLanes(network_reads_at_once=2)
     lanes.install(installed)

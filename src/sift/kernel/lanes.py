@@ -837,7 +837,7 @@ async def reading(path: Path) -> AsyncIterator[None]:
     A storage that stopped answering is refused at once (`StoppedAnswering`), and so is whatever
     a tool killed in here and still not gone was reading (`outlasting`).
     """
-    _refuse_if_stuck(path)
+    await _refuse_if_stuck(path)
     if path not in _OWN_COPIES:
         note_opened(path)
     here = _Reading(path)
@@ -912,10 +912,12 @@ def stopped_answering(folder: Path) -> bool:
     return _asked_key(folder) in held or storage_for(folder / "any").key in held
 
 
-def _refuse_if_stuck(path: Path) -> None:
+async def _refuse_if_stuck(path: Path) -> None:
     if _STUCK:
         if _asked_key(path.parent) in _STUCK:
             raise StoppedAnswering(path, _asked_key(path.parent))
+        # On a thread: `storage_for` would ask a storage never seen on the loop.
+        await _know_storage(path)
         key = storage_for(path).key
         if key in _STUCK:
             raise StoppedAnswering(path, key)
@@ -935,7 +937,7 @@ async def read_moving[T](path: Path, work: Callable[[Moved], T], *, gap: float =
     A thread blocked on a share cannot be stopped, so one given up keeps its place until it
     returns, and its storage refuses new reads at once meanwhile: a hung share costs one wait, and
     reads of every other storage go on. A read already holding a place there takes no second."""
-    _refuse_if_stuck(path)
+    await _refuse_if_stuck(path)
     moved = Moved(gap or NO_PROGRESS_SECONDS)
     out = _OUT.get()
     within = out is not None and storage_for(out.path) == storage_for(path)
@@ -946,7 +948,7 @@ async def read_moving[T](path: Path, work: Callable[[Moved], T], *, gap: float =
 async def answer[T](path: Path, start: Callable[[], Awaitable[T]], moved: Moved | None = None) -> T:
     """What `start` answers, a blocking read of `path` it starts on a thread, waited for as
     `read_moving` waits but outside the lane: a stream's reads, which never take a place."""
-    _refuse_if_stuck(path)
+    await _refuse_if_stuck(path)
     await _know_storage(path)
     if moved is None:
         moved = Moved(NO_PROGRESS_SECONDS)

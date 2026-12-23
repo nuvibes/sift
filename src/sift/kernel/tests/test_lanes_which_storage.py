@@ -100,3 +100,24 @@ async def test_a_stream_from_a_share_that_never_says_is_not_kept_waiting(
     assert silent.questions == [str(ASKED.parent)]
     silent.set()
     await _until(lambda: not lanes.stuck())
+
+
+async def test_a_silent_share_never_seen_holds_only_its_asker_while_another_is_stuck(
+    silent: _Silent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def storage_for(path: Path) -> Storage:
+        assert storage_memory.known(str(path.parent)), "asked of the system on the loop"
+        return Storage(key=path.parts[0], remote=True)
+
+    monkeypatch.setattr(lanes, "storage_for", storage_for)
+    monkeypatch.setitem(lanes._STUCK, "another", 1)
+
+    with pytest.raises(lanes.StoppedAnswering):
+        await lanes.ask(ASKED, lambda: pytest.fail("asked before its storage was known"))
+    assert lanes.stopped_answering(ASKED.parent)
+    assert await lanes.ask(Path("//other/photos/one.png"), lambda: "answers") == "answers"
+    monkeypatch.setattr(storage_memory, "known", lambda folder: True)
+    with pytest.raises(lanes.StoppedAnswering):
+        await lanes.ask(ASKED, lambda: pytest.fail("a folder known before is asked meanwhile"))
+    silent.set()
+    await _until(lambda: not lanes.stopped_answering(ASKED.parent))

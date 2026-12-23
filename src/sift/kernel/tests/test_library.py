@@ -18,6 +18,7 @@ import asyncio
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,7 @@ import pytest
 # For its side effect: registering the table the ledger is written to, so this test's database
 # has it. A kernel process that has never imported the workbench slice genuinely does not.
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel import lanes
 from sift.kernel.access import Role
 from sift.kernel.access.history_events import events_of_entity, events_recent
 from sift.kernel.config import Settings
@@ -46,6 +48,8 @@ from sift.kernel.content.dashboard_names import names_for_assets, names_for_root
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
+from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.tests.silent_disk import SilentDisk
 from sift.testing.fixtures import Actors, create_user, hide
 
 pytestmark = pytest.mark.usefixtures("library_store")
@@ -727,6 +731,42 @@ def test_a_managed_directory_that_cannot_be_resolved_is_stepped_over(
     candidate = tmp_path / "media"
     candidate.mkdir()
     check_not_reserved(candidate, settings)  # steps over the unresolvable dir, does not raise
+
+
+async def test_a_path_no_system_can_read_is_refused_in_a_sentence(
+    library_store: LibraryStore, tmp_path: Path
+) -> None:
+    with pytest.raises(NotAFolder):
+        await library_store.create_root(name="Videos", abs_path=tmp_path / "a\x00b")
+
+
+async def test_a_silent_folder_is_refused_and_a_silent_own_folder_holds_nothing_against_it(
+    library_store: LibraryStore,
+    library: Path,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The refusal names whose folder is silent, and only that folder's storage is held stuck."""
+    settings.cache_dir.mkdir(parents=True, exist_ok=True)
+    disks = SilentDisk(monkeypatch, media=library, cache=settings.cache_dir)
+    disks.hangs(Path, "resolve", about=settings.cache_dir)
+    try:
+        with pytest.raises(library_module.FolderNotAnswering) as refused:
+            await library_store.create_root(name="Videos", abs_path=library)
+        assert str(refused.value) == library_module.OWN_FOLDER_SILENT
+        assert lanes.stuck() == {"cache": 1}
+        await disks.answers()
+
+        disks._released.clear()
+        disks.hangs(Path, "is_dir", about=library)
+        began = time.monotonic()
+        with pytest.raises(library_module.FolderNotAnswering) as refused:
+            await library_store.ensure_grant(library)
+        assert time.monotonic() - began < 4, "waited for the folder instead of giving up"
+        assert (str(refused.value), lanes.stuck()) == (NOT_ANSWERING, {"media": 1})
+    finally:
+        await disks.answers()
+    assert await library_store.roots() == []
 
 
 # --- a folder Sift cannot write in is still a library ------------------------------------------

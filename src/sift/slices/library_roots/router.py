@@ -25,6 +25,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.config import Settings
 from sift.kernel.content import FolderRow, LibraryError, LibraryStore, Root, RootKind
+from sift.kernel.content.library import FolderNotAnswering
 from sift.kernel.db import Database
 from sift.kernel.front_door import came_from_outside
 from sift.kernel.hardware import machine_name
@@ -102,6 +103,13 @@ async def _presence_elsewhere(path: Path) -> Presence:
         return await asyncio.wait_for(asyncio.to_thread(presence, path), _REACHABLE_TIMEOUT)
     except (TimeoutError, OSError):
         return "silent"
+
+
+def _refused(refusal: LibraryError) -> HTTPException:
+    """A folder that can't be used is a 400; one whose storage didn't answer, a 409 to try again."""
+    silent = isinstance(refusal, FolderNotAnswering)
+    code = status.HTTP_409_CONFLICT if silent else status.HTTP_400_BAD_REQUEST
+    return HTTPException(code, str(refusal))
 
 
 def _root_view(
@@ -202,7 +210,7 @@ async def add_grant(
     try:
         grant = await library.grant(Path(body.path))
     except LibraryError as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+        raise _refused(refusal) from refusal
     return GrantView(id=grant.id, path=grant.abs_path, granted_at=grant.granted_at)
 
 
@@ -325,7 +333,7 @@ async def add_root(
     try:
         root = await service.add_root(abs_path=Path(body.abs_path))
     except LibraryError as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+        raise _refused(refusal) from refusal
     await _rewatch(request)
     # Read it now, since watching only reports later changes; the first-run flow says not to.
     # The folder-added reaction goes first and may hold the scan behind a benchmark.
@@ -856,7 +864,7 @@ async def root_moved(
         # Through the service, which tells every admin's library list.
         root = await service.repoint_root(root_id, Path(body.abs_path))
     except LibraryError as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+        raise _refused(refusal) from refusal
     if root is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
