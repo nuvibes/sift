@@ -812,7 +812,7 @@ class WorkerPool:
     async def _invoke(self, handler: Handler, context: JobContext) -> None:
         # So the timing hook files each stage against its run, unknown to the handler.
         token = CURRENT_FAMILY.set(family_of(context.job.type))
-        asked_at = ASKED_AT.set(context.job.priority)
+        asked_at = ASKED_AT.set(context.hands_out_at)
         made = MADE_WITH.set(context.made)
         try:
             # Every record the handler writes names its job, so a stage joins to it.

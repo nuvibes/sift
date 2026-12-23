@@ -167,6 +167,14 @@ _LOCATIONS_OF_ASSET = "SELECT * FROM asset_locations WHERE asset_id = ? ORDER BY
 
 _LOCATION_AT = "SELECT * FROM asset_locations WHERE root_id = ? AND rel_path = ?"
 
+#: Every place a file of this name, size and age is recorded, a seek on the folded-name index; an
+#: archive's pictures carry its age, not their own.
+_SAME_NAME_SIZE_AND_AGE = """
+SELECT * FROM asset_locations
+ WHERE lower(filename) = lower(:name) AND filename = :name
+   AND size_bytes = :size AND mtime = :mtime AND archive_rel_path IS NULL
+"""
+
 #: What a scan needs of every file one folder row holds, to leave an unchanged one alone.
 _KNOWN_IN_FOLDER = """
 SELECT l.rel_path, l.size_bytes, l.mtime, l.status, a.probed_at IS NOT NULL AS probed,
@@ -483,6 +491,13 @@ class Places(LocalCopies):
     async def location_at(self, root_id: str, rel_path: str) -> Location | None:
         row = await self._db.fetch_one(_LOCATION_AT, (root_id, rel_path))
         return None if row is None else location_from_row(row)
+
+    async def recorded_like(self, name: str, *, size_bytes: int, mtime: int) -> list[Location]:
+        """Every place a file of this name, size and age is recorded, in any library folder."""
+        rows = await self._db.fetch_all(
+            _SAME_NAME_SIZE_AND_AGE, {"name": name, "size": size_bytes, "mtime": mtime}
+        )
+        return [location_from_row(row) for row in rows]
 
     async def moving_at(self, root_id: str, rel_path: str) -> bool:
         """Whether this path is one end of a move between disks in progress (`transfers`)."""

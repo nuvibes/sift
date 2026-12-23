@@ -22,7 +22,7 @@ from sift.kernel.jobs.queue_rows import (
     StepsPage,
     _to_job,
 )
-from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
+from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY
 
 #: Where a family's step count per state stops and says "at least": an exact count of a library
 #: scan's family would walk it all on every refresh, while ANY step in a state stays exact.
@@ -365,7 +365,7 @@ class Pages(QueueCore):
         if walk is None or walk["id"] not in places:
             return places
         front = await self._db.fetch_one(
-            _MORE_URGENT, (min(int(walk["priority"]), WAITED_ON_PRIORITY), now)
+            _MORE_URGENT, (min(int(walk["priority"]), JUST_CHANGED_PRIORITY), now)
         )
         first, was = 1 + (0 if front is None else int(front["n"])), places[walk["id"]]
         moved = {one: at + (first <= at < was) for one, at in places.items()} | {walk["id"]: first}

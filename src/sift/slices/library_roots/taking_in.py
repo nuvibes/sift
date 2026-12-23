@@ -57,6 +57,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger, timing_hook
+from sift.slices.library_roots.moved_files import placed_by_its_move
 from sift.slices.library_roots.service import LibraryService, TakenWhole
 from sift.slices.library_roots.sweeping import _folder_for
 from sift.slices.library_roots.walking import _STILL_EXTENSIONS, NO_MOVES, Walked, _root_answer
@@ -216,10 +217,7 @@ async def _take_in(
             context, rel_path=rel_path, root_id=root_id, archive_settled=archive_settled
         )
     if verdict is Verdict.ARCHIVE:
-        if whole is not None and whole.pop(rel_path, None) is not None:
-            # Remembered whole, and opened anyway: until this take-in is whole again, a pass cut
-            # short must not leave the archive walked past.
-            await service.forget_taken_whole(root_id=root_id, rel_path=rel_path)
+        await _no_longer_whole(service, whole, root_id=root_id, rel_path=rel_path)
         async with _archive_in_hand(root_id, rel_path):
             return await _take_in_archive(
                 context,
@@ -234,6 +232,12 @@ async def _take_in(
             )
     if verdict is not Verdict.READ:
         await _left_as_recorded(context, verdict, root_id=root_id, rel_path=rel_path)
+        return {rel_path}
+    folder_id = await _folder_for(context, root_id, rel_path, folders)
+    if await placed_by_its_move(
+        context, item, rel_path=rel_path, root_id=root_id, folder_id=folder_id, service=service
+    ):
+        await _forget_refusal(service, refused, root_id=root_id, rel_path=rel_path)
         return {rel_path}
     async with _read_once(context, item, settings=settings) as copy:
         if copy is _NOT_READ:
@@ -252,19 +256,38 @@ async def _take_in(
             checked,
             rel_path=rel_path,
             root_id=root_id,
-            folder_id=await _folder_for(context, root_id, rel_path, folders),
+            folder_id=folder_id,
             copied=copy is not None,
         )
         if ingested is None:
             return {rel_path}
         if copy is not None and _passes_will_read(ingested):
             await context.content.keep_local_copy(ingested.asset.id, copy)
-    # It passed, so a refusal kept against this path describes bytes that are gone, and could keep
-    # a later file out. Only where one exists: deleting no row is a write for nothing.
-    if refused is None or refused.pop(rel_path, None) is not None:
-        await service.forget_rejection(root_id=root_id, rel_path=rel_path)
+    await _forget_refusal(service, refused, root_id=root_id, rel_path=rel_path)
     _collect_probe(ingested, taken_in=taken_in, to_probe=to_probe, to_check=to_check)
     return {rel_path}
+
+
+async def _no_longer_whole(
+    service: LibraryService, whole: dict[str, TakenWhole] | None, *, root_id: str, rel_path: str
+) -> None:
+    """An archive remembered whole and opened anyway: until its take-in is whole again, a pass cut
+    short must not leave the archive walked past."""
+    if whole is not None and whole.pop(rel_path, None) is not None:
+        await service.forget_taken_whole(root_id=root_id, rel_path=rel_path)
+
+
+async def _forget_refusal(
+    service: LibraryService,
+    refused: dict[str, tuple[int, int]],
+    *,
+    root_id: str,
+    rel_path: str,
+) -> None:
+    """The file here came in, so a refusal kept against its path describes bytes that are gone,
+    and could keep a later file out. Only where one exists: deleting no row is a write."""
+    if refused.pop(rel_path, None) is not None:
+        await service.forget_rejection(root_id=root_id, rel_path=rel_path)
 
 
 async def _ingest_checked(
@@ -846,7 +869,7 @@ async def _member_taken_in(context: JobContext, ingested: Ingested, taken_in: li
         await context.enqueue_child(
             PROBE,
             _probe_payload(context, ingested.asset.id, new=True),
-            priority=context.job.priority,
+            priority=context.hands_out_at,
         )
         taken_in.append(ingested.asset.id)
     elif ingested.asset.probed_at is None:
@@ -1008,5 +1031,5 @@ async def _probe_unless_already_coming(context: JobContext, asset_id: str) -> No
         if await context.queue.is_live(PROBE, shape):
             return
     await context.enqueue_child(
-        PROBE, _probe_payload(context, asset_id), dedupe=True, priority=context.job.priority
+        PROBE, _probe_payload(context, asset_id), dedupe=True, priority=context.hands_out_at
     )

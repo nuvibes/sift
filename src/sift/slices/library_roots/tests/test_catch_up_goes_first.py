@@ -1,19 +1,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What changed while Sift was off is read ahead of the passes' waiting per-file work, and behind
-anything a person waits on."""
+anything a person waits on; what changed just now goes ahead of a press's per-file work too."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from sift.kernel.config import Settings
-from sift.kernel.content import Root
+from sift.kernel.content import LibraryStore, Root
 from sift.kernel.jobs import JobQueue, JobState
-from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY, DEFAULT_PRIORITY, WAITED_ON_PRIORITY
+from sift.kernel.jobs.tuning import (
+    CATCH_UP_PRIORITY,
+    DEFAULT_PRIORITY,
+    JUST_CHANGED_PRIORITY,
+    WAITED_ON_PRIORITY,
+)
 from sift.slices.library_roots import jobs
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import VIDEO_SECONDS, RecordingReindexer, draw
 from sift.slices.library_roots.tests.test_jobs import Context, finished
+from sift.slices.library_roots.watcher import LibraryWatcher
 
 
 async def test_the_catch_ups_named_scans_and_walks_wait_ahead_of_the_passes_per_file_work(
@@ -40,3 +46,29 @@ async def test_the_catch_ups_named_scans_and_walks_wait_ahead_of_the_passes_per_
     assert {"paths" in scan.payload for scan in scans} == {True, False}
     assert all(scan.priority == CATCH_UP_PRIORITY for scan in scans)
     assert WAITED_ON_PRIORITY < CATCH_UP_PRIORITY < DEFAULT_PRIORITY
+
+
+async def test_a_change_just_seen_is_scanned_first_and_its_files_are_read_in_turn(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    job_queue: JobQueue,
+    library_store: LibraryStore,
+    reindexer: RecordingReindexer,
+) -> None:
+    draw(root_path / "new" / "clip.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
+    watcher = LibraryWatcher(library_store, job_queue)
+    await watcher._scan(root.id, "new", {"new/clip.mp4"})
+    await watcher._scan(root.id, "", None)
+
+    scans = (await job_queue.list(job_type=jobs.SCAN, limit=10, state=JobState.QUEUED)).jobs
+    assert [scan.priority for scan in scans] == [JUST_CHANGED_PRIORITY] * 2
+    assert JUST_CHANGED_PRIORITY < WAITED_ON_PRIORITY
+
+    asked = await context_for(jobs.SCAN, scans[0].payload, priority=JUST_CHANGED_PRIORITY)
+    await jobs.scan(asked, settings=settings, service=service, reindexer=reindexer)
+
+    probes = (await job_queue.list(job_type="probe", limit=10, state=JobState.QUEUED)).jobs
+    assert [probe.priority for probe in probes] == [DEFAULT_PRIORITY]

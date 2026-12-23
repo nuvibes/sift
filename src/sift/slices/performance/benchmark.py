@@ -28,6 +28,7 @@ from sift.kernel.jobs import (
     job_name,
 )
 from sift.kernel.jobs.quiet_hours import AT_QUIET
+from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.vocabulary import VIA_BENCHMARK
@@ -343,7 +344,8 @@ def _pressed(job: Job, now: float) -> bool:
     """Work a person is waiting for now: their press, or the priority given to one."""
     if job.timing == AT_QUIET or (job.run_after is not None and job.run_after > now):
         return False
-    return job.requested_by is not None or job.priority <= WAITED_ON_PRIORITY
+    waited_on = job.priority <= WAITED_ON_PRIORITY and job.priority != JUST_CHANGED_PRIORITY
+    return job.requested_by is not None or waited_on
 
 
 class WhenQuiet:

@@ -22,7 +22,10 @@ from sift.kernel.jobs.registry import (
     family_of,
 )
 from sift.kernel.jobs.tuning import (
+    DEFAULT_PRIORITY,
+    JUST_CHANGED_PRIORITY,
     PROGRESS_INTERVAL_SECONDS,
+    WAITED_ON_PRIORITY,
 )
 from sift.kernel.jobs.workspaces import Workspaces
 
@@ -147,6 +150,14 @@ class JobContext:
         if not isinstance(value, str) or not value:
             raise ValueError(message)
         return value
+
+    @property
+    def hands_out_at(self) -> int:
+        """The urgency of the work this job asks for: its own, but for a scan of what just
+        changed, whose urgency is its one row's."""
+        if self.job.priority != JUST_CHANGED_PRIORITY:
+            return self.job.priority
+        return DEFAULT_PRIORITY if self.job.requested_by is None else WAITED_ON_PRIORITY
 
     @property
     def attempt(self) -> int:

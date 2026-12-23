@@ -36,6 +36,10 @@ DEFAULT_PRIORITY = 100
 #: Ahead of whole-library passes, so a person waits for at most one job.
 WAITED_ON_PRIORITY = 50
 
+#: The scan of what just changed on the disk: one row brings a whole folder in, so it never waits out
+#: the per-file work of a press. What it hands out waits as Sift's own (`JobContext.hands_out_at`).
+JUST_CHANGED_PRIORITY = WAITED_ON_PRIORITY - 2
+
 #: What changed while Sift was off: ahead of the passes' per-file work, behind a person's.
 CATCH_UP_PRIORITY = 75
 

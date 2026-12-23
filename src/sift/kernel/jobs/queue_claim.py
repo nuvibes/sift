@@ -13,7 +13,7 @@ from sift.kernel.jobs.queue_rows import Job, _fetch, _to_job
 from sift.kernel.jobs.queue_settle import PAUSE_CHUNK, PAUSED_FOR_BENCHMARK
 from sift.kernel.jobs.queue_switchboard import SwitchboardReads
 from sift.kernel.jobs.switchboard import QuietHold
-from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
+from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.lanes import full_storages
 from sift.kernel.log import get_logger
 
@@ -39,9 +39,10 @@ SELECT EXISTS (SELECT 1 FROM jobs
 # storage's lane is full (`:full`) its rows are passed over without being read, and once it has a
 # place they are sought per storage, kind and timing (`ix_jobs_given_way`), in the same order as the
 # rest. The storages are found by a seek each (`gave_way`), never a read of their rows.
-# A walk somebody pressed goes at a press's urgency (`:urgent`) and before older work of it, while no
-# pressed walk runs: one row that brings a folder in never waits out thousands of per-file rows. At
-# its type's cap it runs beside a walk nobody pressed (`:pressed`), unless that one walks its root.
+# A walk somebody pressed goes before older pressed work and a scan of what just changed (`:urgent`),
+# while no pressed walk runs: one row that brings a folder in never waits out thousands of per-file
+# rows. At its type's cap it runs beside a walk nobody pressed (`:pressed`), unless that one walks
+# its root.
 # The pass over every folder names no root, only `scan_only`: it hands the walks out.
 _CLAIM = """
 WITH RECURSIVE gave_way(storage) AS (
@@ -209,13 +210,13 @@ def claim_parameters(
         "full": json.dumps(sorted(full)),
         "pressed": json.dumps(sorted(pressed)),
         "walking": json.dumps([] if walk_pressed else reading),
-        "urgent": WAITED_ON_PRIORITY,
+        "urgent": JUST_CHANGED_PRIORITY,
     }
 
 
 # A walk somebody or the watcher asked for (some named files, or one folder) runs beside a whole
 # walk at its type's cap, in one place of its own (`narrow`), and a whole one a person pressed in
-# another (`pressed`): what fills those places now, of these types.
+# another (`pressed`), a folder pressed included: what fills those places now, of these types.
 _ASKED_RUNNING = """
 SELECT type,
        json_type(payload, '$.paths') IS NOT NULL
@@ -488,7 +489,7 @@ class Claiming(SwitchboardReads):
             return _Beside(beside=[], pressed=[], walk_pressed=walk_pressed)
         rows = await _fetch(connection, _WALKS_WAITING, (json.dumps(capped),))
         walks = {str(row["type"]) for row in rows}
-        narrow = {str(row["type"]) for row in running if row["narrow"]}
+        narrow = {str(row["type"]) for row in running if row["narrow"] and not row["pressed"]}
         return _Beside(
             beside=sorted(walks - narrow),
             pressed=[] if walk_pressed else sorted(walks),

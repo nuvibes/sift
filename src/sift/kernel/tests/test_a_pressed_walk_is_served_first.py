@@ -13,7 +13,7 @@ import pytest
 from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_claim import _CLAIM, claim_parameters
-from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
+from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, JUST_CHANGED_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.tests.jobs_helpers import OTHER_WORKER, WORKER, drain, wait_for_state
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
@@ -151,6 +151,73 @@ async def test_the_place_in_line_is_the_order_the_claim_takes_them_in(
     assert [await _claimed(job_queue), await _claimed(job_queue)] == [urgent, walk]
     # One at a time: the next keeps its place by urgency and age while this one runs.
     assert await job_queue.positions_of([files[0], after]) == {files[0]: 1, after: 4}
+
+
+async def _changed(queue: JobQueue, folder: str, **options: Any) -> str:
+    """A scan of a folder that changed on the disk, as the watcher asks for one."""
+    shape = {"root_id": "harbor", "folder_id": folder}
+    return await queue.enqueue("walk", shape, priority=JUST_CHANGED_PRIORITY, **options)
+
+
+async def test_a_scan_of_what_changed_goes_before_pressed_files_and_after_a_pressed_walk(
+    job_queue: JobQueue,
+) -> None:
+    files = [
+        await job_queue.enqueue(
+            "read", {"asset_id": str(n)}, priority=WAITED_ON_PRIORITY, requested_by=PRESSER
+        )
+        for n in range(3)
+    ]
+    changed = await _changed(job_queue, "new")
+    walk = await _walk(job_queue, "meadow")
+    line = [walk, changed, *files]
+
+    assert await job_queue.positions_of(line) == {one: n for n, one in enumerate(line, 1)}
+    assert [await _claimed(job_queue) for _ in line] == line
+
+
+async def test_a_pressed_folder_leaves_a_scan_of_what_changed_its_place(
+    job_queue: JobQueue,
+) -> None:
+    pressed = await job_queue.enqueue(
+        "walk", {"root_id": "harbor", "folder_id": "big"}, requested_by=PRESSER
+    )
+    assert await _claimed(job_queue, limits=ONE_PLACE) == pressed
+    left, landed = await _changed(job_queue, "old"), await _changed(job_queue, "new")
+
+    assert await _claimed(job_queue, OTHER_WORKER, limits=ONE_PLACE) == left
+    assert await _claimed(job_queue, "third", limits=ONE_PLACE) is None, "one place, not two"
+    await job_queue.complete(left, OTHER_WORKER)
+    assert await _claimed(job_queue, "third", limits=ONE_PLACE) == landed
+
+
+@pytest.mark.parametrize(
+    ("asked", "handed"),
+    [
+        ({"priority": JUST_CHANGED_PRIORITY}, DEFAULT_PRIORITY),
+        ({"priority": JUST_CHANGED_PRIORITY, "requested_by": PRESSER}, WAITED_ON_PRIORITY),
+        ({"priority": WAITED_ON_PRIORITY + 1}, WAITED_ON_PRIORITY + 1),
+    ],
+    ids=["a change", "a change pressed", "its own"],
+)
+async def test_what_a_scan_of_a_change_asks_for_waits_as_sifts_own(
+    job_queue: JobQueue, asked: dict[str, Any], handed: int
+) -> None:
+    async def settles(context: JobContext) -> None:
+        await context.queue.enqueue_when_settled("later")
+        await context.enqueue_child("read", {}, priority=context.hands_out_at)
+
+    register_handler("changed_walk", settles, name="Test changed walk", family=Family.SCAN)
+    walk = await job_queue.enqueue("changed_walk", {"root_id": "harbor"}, **asked)
+    pool = WorkerPool(job_queue, concurrency=1, limits={"read": 0}, poll_interval=600)
+    await pool.start()
+    try:
+        await wait_for_state(job_queue, walk, JobState.DONE)
+    finally:
+        await pool.stop()
+
+    waiting = (await job_queue.list(state=JobState.QUEUED, limit=10)).jobs
+    assert {job.type: job.priority for job in waiting} == {"later": handed, "read": handed}
 
 
 async def test_a_walk_nobody_pressed_waits_its_turn_behind_pressed_files(

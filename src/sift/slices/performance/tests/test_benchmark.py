@@ -31,6 +31,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.quiet_hours import AT_QUIET
 from sift.kernel.jobs.recovery import recover
+from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.kernel.vocabulary import VIA_BENCHMARK
 from sift.kernel.wiring import part_of_app
@@ -1626,11 +1627,21 @@ def test_the_quiet_check_is_wired_to_the_players_clock(idle_app: TestClient) -> 
     [
         ({"requested_by": "admin-1"}, True),
         ({"priority": WAITED_ON_PRIORITY}, True),
+        ({"priority": JUST_CHANGED_PRIORITY}, False),
+        ({"priority": JUST_CHANGED_PRIORITY, "requested_by": "admin-1"}, True),
         ({"requested_by": "admin-1", "at": AT_QUIET}, False),
         ({"requested_by": "admin-1", "run_after": 4_000_000_000}, False),
         ({}, False),
     ],
-    ids=["a press", "waited on", "for quiet hours", "for later", "Sift's own"],
+    ids=[
+        "a press",
+        "waited on",
+        "a change",
+        "a change pressed",
+        "for quiet hours",
+        "for later",
+        "Sift's own",
+    ],
 )
 async def test_work_a_person_asks_for_stops_the_full_run_and_sifts_own_does_not(
     tmp_path: Path, job_queue: JobQueue, asked: dict[str, Any], stops: bool

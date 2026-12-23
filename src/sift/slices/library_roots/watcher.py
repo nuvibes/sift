@@ -32,6 +32,7 @@ from watchdog.observers.polling import PollingEmitter, PollingObserver
 from sift.kernel import lanes
 from sift.kernel.content import LibraryStore, Root, RootKind, check_rel_path
 from sift.kernel.jobs import JobQueue, JobSwitchedOff
+from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_absence
 from sift.kernel.wiring import Part
@@ -615,7 +616,7 @@ class LibraryWatcher:
         if paths:
             payload["paths"] = sorted(paths)
         try:
-            await self._queue.enqueue(SCAN, payload, dedupe=True)
+            await self._queue.enqueue(SCAN, payload, dedupe=True, priority=JUST_CHANGED_PRIORITY)
         # Caught here so the other folders ready this tick still go.
         except JobSwitchedOff:
             return
