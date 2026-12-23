@@ -147,7 +147,7 @@ describe('long tasks and frames', () => {
 
 describe('the device', () => {
 	afterEach(() => {
-		for (const name of ['connection', 'deviceMemory', 'hardwareConcurrency']) {
+		for (const name of ['deviceMemory', 'hardwareConcurrency']) {
 			Reflect.deleteProperty(navigator, name);
 		}
 	});
@@ -158,12 +158,10 @@ describe('the device', () => {
 	it('is what the browser says, and nothing where it says nothing it can be held to', () => {
 		says('hardwareConcurrency', 8);
 		says('deviceMemory', 16);
-		says('connection', { effectiveType: '3g' });
-		expect(deviceSaid()).toEqual({ cores: 8, memory_gb: 16, connection: '3g' });
+		expect(deviceSaid()).toEqual({ cores: 8, memory_gb: 16 });
 
 		says('hardwareConcurrency', 0);
 		says('deviceMemory', undefined);
-		says('connection', { effectiveType: 'carrier pigeon' });
-		expect(deviceSaid()).toEqual({ cores: null, memory_gb: null, connection: null });
+		expect(deviceSaid()).toEqual({ cores: null, memory_gb: null });
 	});
 });

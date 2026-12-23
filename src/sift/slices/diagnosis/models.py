@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field
 
@@ -54,12 +54,20 @@ class RecordedVideo(Wire):
     bitrate_bps: Annotated[float | None, Field(ge=0, le=10_000_000_000)] = None
 
 
-class RecordedDevice(Wire):
+class DeviceSaid(Wire):
     """What the browser says of its device, where it says anything."""
 
     cores: Annotated[int | None, Field(ge=1, le=1024)] = None
     memory_gb: Annotated[float | None, Field(ge=0, le=4096)] = None
-    connection: Literal["slow-2g", "2g", "3g", "4g"] | None = None
+
+
+class RecordedDevice(Wire):
+    """The device a recording was made on: Sift's own hardware report where it runs Sift, else what
+    its browser said."""
+
+    cores: int | None = None
+    memory_gb: float | None = None
+    runs_sift: bool = False
 
 
 class NetworkProbe(Wire):
@@ -74,7 +82,7 @@ class BrowserHalf(Wire):
     long_tasks: list[RecordedLongTask] = Field(default=[], max_length=MOST_LONG_TASKS)
     frames: ScrollFrames = ScrollFrames()
     videos: list[RecordedVideo] = Field(default=[], max_length=MOST_VIDEOS)
-    device: RecordedDevice = RecordedDevice()
+    device: DeviceSaid = DeviceSaid()
     probe: NetworkProbe = NetworkProbe()
 
 

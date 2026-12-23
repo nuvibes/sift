@@ -16,13 +16,16 @@ from starlette.routing import BaseRoute
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
+from sift.kernel.front_door import on_sifts_own_device
+from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger
-from sift.kernel.wiring import SETTINGS, part_of, part_or_none
+from sift.kernel.wiring import HARDWARE, SETTINGS, part_of, part_or_none
 from sift.slices.auth import require_admin
 from sift.slices.diagnosis import kept
 from sift.slices.diagnosis.models import (
     BrowserHalf,
     KeptRecording,
+    RecordedDevice,
     RecorderState,
     Recording,
     RecordingRunning,
@@ -71,6 +74,16 @@ def by_template(browser: BrowserHalf, known: set[str]) -> dict[str, Any]:
         if one["route"] not in known:
             one["route"], one["correlation_id"] = OTHER_ROUTE, None
     return kept_half
+
+
+def sifts_own_device(report: HardwareReport) -> RecordedDevice:
+    """The device running Sift, its memory as Settings > Performance says it."""
+    memory = report.installed_ram_bytes or report.total_ram_bytes
+    return RecordedDevice(
+        cores=report.cpu_count,
+        memory_gb=round(memory / 1024**3) if memory else None,
+        runs_sift=True,
+    )
 
 
 def _finisher(data_dir: Path) -> Any:
@@ -160,6 +173,8 @@ async def stop(
     browser = None
     if body.browser is not None:
         browser = by_template(body.browser, set(route_templates(request.app.routes)))
+        if on_sifts_own_device(request):
+            browser["device"] = sifts_own_device(part_of(request, HARDWARE)).model_dump()
     data_dir = Path(part_of(request, SETTINGS).data_dir)
     try:
         shown: dict[str, Any] = await RECORDER.stop(recording_id, browser, _finisher(data_dir))

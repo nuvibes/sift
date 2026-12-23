@@ -30,7 +30,7 @@ class Scene:
             "long_tasks": [],
             "frames": {"frames": 0, "slow_frames": 0, "slow_frames_ms": 0.0, "worst_ms": 0.0},
             "videos": [],
-            "device": {"cores": 8, "memory_gb": 8.0, "connection": "4g"},
+            "device": {"cores": 8, "memory_gb": 8.0},
             "probe": {"latency_ms": [], "megabytes_per_second": None},
         }
         self.with_browser = True

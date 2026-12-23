@@ -84,6 +84,24 @@ class Facts:
         return taken
 
 
+def connection_measured(facts: Facts) -> str | None:
+    """The way to Sift as the recorder timed it: a browser's own word for it is a coarse class."""
+    probe = facts.browser.get("probe") or {}
+    latency = probe.get("latency_ms") or []
+    rate = probe.get("megabytes_per_second")
+    measured = []
+    if latency:
+        middle = sorted(latency)[len(latency) // 2]
+        trip = "under 1 ms" if middle < 1 else took(middle)
+        measured.append(f"a round trip to Sift took {trip}")
+    if rate is not None:
+        measured.append(f"a download ran at {rate:.1f} MB/s")
+    if not measured:
+        return None
+    said = " and ".join(measured)
+    return f"{said[0].upper()}{said[1:]}."
+
+
 def network(facts: Facts) -> Finding | None:
     hit = [
         one
@@ -96,21 +114,13 @@ def network(facts: Facts) -> Finding | None:
         return None
     outside = sum(one.network_ms or 0.0 for one in hit)
     inside = sum(one.server_ms or 0.0 for one in hit)
-    probe = facts.browser.get("probe") or {}
-    latency = probe.get("latency_ms") or []
-    rate = probe.get("megabytes_per_second")
-    measured = []
-    if latency:
-        measured.append(f"A round trip took {took(sorted(latency)[len(latency) // 2])}")
-    if rate is not None:
-        measured.append(f"a download ran at {rate:.1f} MB/s")
     return Finding(
         name="network",
         claimed_ms=outside,
         headline="The connection between this device and Sift was slow, not Sift itself.",
         figure=f"{took(outside)} on the way, against {took(inside)} for Sift to answer "
         f"{counted(len(hit), 'request', 'requests')}.",
-        context=(", ".join(measured) + ".") if measured else "Sift answered quickly.",
+        context=connection_measured(facts) or "Sift answered quickly.",
     )
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,10 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.wiring import HARDWARE, part_of_app, provide
 from sift.main import create_app
 from sift.slices.diagnosis import RECORDER, kept
-from sift.slices.diagnosis.router import PROBE_BYTES
+from sift.slices.diagnosis.router import PROBE_BYTES, sifts_own_device
 from sift.testing.auth import establish_session
 
 pytestmark = pytest.mark.integration
@@ -97,3 +99,63 @@ def test_start_stop_joins_the_browsers_request_to_its_server_line(client: TestCl
     again_id = client.post("/api/diagnosis/start").json()["id"]
     alone = client.post(f"/api/diagnosis/{again_id}/stop", json={"browser": None}).json()
     assert any("browser's side wasn't recorded" in note for note in alone["notes"])
+
+
+@pytest.mark.parametrize(
+    ("caller", "line"),
+    [
+        (
+            "127.0.0.1",
+            "This device is the computer running Sift, with 24 CPU threads and 64 GB of memory.",
+        ),
+        (
+            "192.168.1.20",
+            "This device's browser reports at least 8 CPU threads and about 16 GB of memory.",
+        ),
+    ],
+    ids=["on_sifts_own_device", "on_another_device"],
+)
+def test_sifts_own_device_is_described_by_its_hardware_report(
+    client: TestClient, caller: str, line: str
+) -> None:
+    app: FastAPI = client.app  # type: ignore[assignment]
+    found = part_of_app(app, HARDWARE)
+    # What Windows can address of 64 GB is a little less: the line says what is installed.
+    provide(
+        app,
+        HARDWARE,
+        replace(
+            found, cpu_count=24, installed_ram_bytes=64 * 1024**3, total_ram_bytes=62 * 1024**3
+        ),
+    )
+    sign_in(client, "admin")
+    started = client.post("/api/diagnosis/start").json()
+    browser = {
+        "long_tasks": [{"started_ms": 1.0, "duration_ms": 900.0}],
+        "device": {"cores": 8, "memory_gb": 16},
+    }
+    there = TestClient(app, client=(caller, 50000), cookies=client.cookies, headers=client.headers)
+    stopped = there.post(f"/api/diagnosis/{started['id']}/stop", json={"browser": browser})
+    assert stopped.status_code == 200, stopped.text
+    (said,) = stopped.json()["findings"]
+    assert said["context"] == line
+    # The kept copy says the same, read later from anywhere.
+    kept_copy = client.get(f"/api/diagnosis/{started['id']}").json()
+    assert kept_copy["findings"][0]["context"] == line
+    assert kept_copy["device"] == stopped.json()["device"]
+
+
+def test_a_device_whose_installed_memory_is_unknown_says_what_it_can_use() -> None:
+    from sift.kernel.hardware import HardwareReport
+
+    report = HardwareReport(
+        cpu_count=4,
+        total_ram_bytes=int(15.6 * 1024**3),
+        worker_concurrency=3,
+        cuda=False,
+        rocm=False,
+        transcode_encoders=(),
+        warnings=(),
+    )
+    assert sifts_own_device(report).memory_gb == 16
+    assert sifts_own_device(replace(report, total_ram_bytes=None)).memory_gb is None

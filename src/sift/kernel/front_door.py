@@ -28,6 +28,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from sift.kernel.http import (
     FORWARDING_HEADERS,
     is_https,
+    is_local_request,
     origin_is_allowed,
     reached_over_the_local_network,
 )
@@ -113,6 +114,12 @@ def came_from_outside(connection: HTTPConnection) -> bool:
     if client is None or not _is_an_address(client):
         return False
     return not (reached_over_the_local_network(client, names) or _on_an_overlay(client))
+
+
+def on_sifts_own_device(connection: HTTPConnection) -> bool:
+    """Whether the caller is on the device running Sift, with nothing in between."""
+    client = connection.client.host if connection.client is not None else None
+    return not came_from_outside(connection) and is_local_request(client, connection.headers.keys())
 
 
 #: Endings no public name has, and so names a home network may give a computer.

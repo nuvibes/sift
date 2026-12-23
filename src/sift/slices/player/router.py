@@ -24,8 +24,7 @@ from sift.kernel import lanes, places, places_kept, places_served, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.attention import PLAYED
 from sift.kernel.content import Asset, ContentStore, DerivativeKind, UserStateStore, VerdictProduct
-from sift.kernel.front_door import came_from_outside
-from sift.kernel.http import is_local_request
+from sift.kernel.front_door import on_sifts_own_device
 from sift.kernel.ingress import media_name
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, registered_families
 from sift.kernel.jobs.failure_words import why_left_out
@@ -440,11 +439,8 @@ async def local_file(
             holds_a_place=True,
         )
 
-    local = not came_from_outside(request) and is_local_request(
-        request.client.host if request.client else None, request.headers.keys()
-    )
     return LocalFile(
-        path=str(located) if local and viewer.is_admin else None,
+        path=str(located) if viewer.is_admin and on_sifts_own_device(request) else None,
         # A network share reachable from both machines saves copying the file across.
         shared_path=_machine_independent(located) if viewer.is_admin else None,
         filename=filename,

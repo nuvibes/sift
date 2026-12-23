@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sift.kernel.db_writer import WRITE_HELD_BUDGET_MS
 from sift.kernel.jobs.registry import job_name
 from sift.slices.diagnosis.judge import NOT_EXPLAINED, SETTLE_AGAIN, SETTLE_BROWSER, judge
@@ -177,10 +179,9 @@ def test_a_busy_browser_with_quick_answers_is_this_device() -> None:
     scene.browser["long_tasks"] = [{"started_ms": 100.0, "duration_ms": 900.0}]
     said = judge(scene.document())["findings"]
     assert [one["name"] for one in said] == ["browser_busy"]
-    assert "8 CPU threads" in said[0]["context"]
-    # The browser's top classes are not measurements: said as a floor, and not at all.
-    assert "8 GB of memory or more" in said[0]["context"]
-    assert "4g" not in said[0]["context"]
+    assert said[0]["context"] == (
+        "This device's browser reports at least 8 CPU threads and at least 8 GB of memory."
+    )
 
 
 def test_a_busy_browser_is_not_blamed_while_the_answers_themselves_were_slow() -> None:
@@ -328,12 +329,75 @@ def test_findings_are_ranked_by_the_share_of_the_wait_each_explains() -> None:
     assert shares == sorted(shares, reverse=True)
 
 
-def test_a_browser_s_figures_are_said_only_as_far_as_they_are_true() -> None:
-    from sift.slices.diagnosis.verdict import _connection_said, _memory_said
+def device_line(device: dict[str, object], probe: dict[str, object] | None = None) -> str:
+    scene = Scene()
+    scene.request(1, at_ms=0.0, server_ms=20.0, browser_ms=40.0)
+    scene.browser["long_tasks"] = [{"started_ms": 100.0, "duration_ms": 900.0}]
+    scene.browser["device"] = device
+    if probe is not None:
+        scene.browser["probe"] = probe
+    (said,) = judge(scene.document())["findings"]
+    assert said["name"] == "browser_busy"
+    return str(said["context"])
 
-    assert _memory_said(4) == "about 4 GB of memory"
-    assert _memory_said(32) == "32 GB of memory or more"
-    assert _memory_said(None) is None
-    assert _connection_said("3g") == "a slow connection (3g)"
-    assert _connection_said("4g") is None
-    assert _connection_said(None) is None
+
+@pytest.mark.parametrize(
+    ("device", "line"),
+    [
+        (
+            {"cores": 24, "memory_gb": 32.0},
+            "This device's browser reports at least 24 CPU threads and at least 32 GB of memory.",
+        ),
+        (
+            {"cores": 8, "memory_gb": 64.0},
+            "This device's browser reports at least 8 CPU threads and at least 64 GB of memory.",
+        ),
+        (
+            {"cores": 12, "memory_gb": 16.0},
+            "This device's browser reports at least 12 CPU threads and about 16 GB of memory.",
+        ),
+        ({"cores": 1, "memory_gb": None}, "This device's browser reports at least 1 CPU thread."),
+        (
+            {"cores": None, "memory_gb": 0.5},
+            "This device's browser reports about 0.5 GB of memory.",
+        ),
+        ({"cores": None, "memory_gb": None}, "This browser doesn't describe its device."),
+        ({}, "This browser doesn't describe its device."),
+        (
+            {"cores": 24, "memory_gb": 64, "runs_sift": True},
+            "This device is the computer running Sift, with 24 CPU threads and 64 GB of memory.",
+        ),
+        (
+            {"cores": 24, "memory_gb": None, "runs_sift": True},
+            "This device is the computer running Sift, with 24 CPU threads.",
+        ),
+        # A recording kept from when the browser's own word for its connection was kept too.
+        (
+            {"cores": 24, "memory_gb": 32.0, "connection": "4g"},
+            "This device's browser reports at least 24 CPU threads and at least 32 GB of memory.",
+        ),
+    ],
+)
+def test_the_device_is_said_only_as_far_as_it_is_known(
+    device: dict[str, object], line: str
+) -> None:
+    assert device_line(device) == line
+
+
+@pytest.mark.parametrize(
+    ("latency", "rate", "line"),
+    [
+        (
+            [3.1, 2.2, 9.0],
+            84.0,
+            "A round trip to Sift took 3 ms and a download ran at 84.0 MB/s.",
+        ),
+        ([0.3, 0.4, 0.2], None, "A round trip to Sift took under 1 ms."),
+        ([], 84.0, "A download ran at 84.0 MB/s."),
+    ],
+)
+def test_the_connection_is_said_as_the_recorder_timed_it(
+    latency: list[float], rate: float | None, line: str
+) -> None:
+    said = device_line({"cores": 8}, {"latency_ms": latency, "megabytes_per_second": rate})
+    assert said == f"This device's browser reports at least 8 CPU threads. {line}"

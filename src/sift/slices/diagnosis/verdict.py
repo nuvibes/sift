@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from statistics import median
+from typing import Any
 
 from sift.kernel.lanes import WAIT_WARN_SECONDS
 from sift.slices.diagnosis.evidence import FRAME_MS, SCREEN_BAR_MS, overlaps
@@ -13,6 +14,7 @@ from sift.slices.diagnosis.findings import (
     Finding,
     Rule,
     background_whole_device,
+    connection_measured,
     counted,
     loop_behind,
     network,
@@ -85,24 +87,29 @@ def storage_stopped(facts: Facts) -> Finding | None:
     )
 
 
-#: A browser says its memory as a class, never more than its top one, and its connection as a
-#: class whose best is "4g": neither top class is a measurement.
-_TOP_MEMORY_CLASS_GB = 8
-_TOP_CONNECTION_CLASS = "4g"
+#: The most a browser says of its memory, whatever the device has: 32 in Chromium on a computer, 8
+#: on Android and in every older Chromium. At either, the figure is only a floor.
+_MEMORY_CEILINGS_GB = (8, 32)
 
 
-def _memory_said(reported: object) -> str | None:
-    if not isinstance(reported, int | float) or not reported:
-        return None
-    said = f"{reported:g} GB of memory"
-    return f"{said} or more" if reported >= _TOP_MEMORY_CLASS_GB else f"about {said}"
+def _memory_said(gigabytes: float) -> str:
+    floor = gigabytes in _MEMORY_CEILINGS_GB or gigabytes > max(_MEMORY_CEILINGS_GB)
+    return f"{'at least' if floor else 'about'} {gigabytes:g} GB of memory"
 
 
-def _connection_said(kind: object) -> str | None:
-    """A slow class is worth saying; the top one says only that the connection is not slow."""
-    if not kind or kind == _TOP_CONNECTION_CLASS:
-        return None
-    return f"a slow connection ({kind})"
+def _device_said(device: dict[str, Any]) -> str | None:
+    """The device in one sentence; a browser may count fewer threads than there are, never more."""
+    threads, memory = device.get("cores"), device.get("memory_gb")
+    if device.get("runs_sift"):
+        lead = "This device is the computer running Sift, with"
+        parts = [counted(threads, "CPU thread", "CPU threads") if threads else None]
+        parts.append(f"{memory:g} GB of memory" if memory else None)
+    else:
+        lead = "This device's browser reports"
+        parts = [f"at least {counted(threads, 'CPU thread', 'CPU threads')}" if threads else None]
+        parts.append(_memory_said(memory) if memory else None)
+    said = [part for part in parts if part]
+    return f"{lead} {' and '.join(said)}." if said else None
 
 
 def browser_busy(facts: Facts) -> Finding | None:
@@ -115,13 +122,8 @@ def browser_busy(facts: Facts) -> Finding | None:
     totals = [one.browser_ms for one in facts.requests if one.browser_ms is not None]
     if totals and median(totals) >= SCREEN_BAR_MS:
         return None
-    device = browser.get("device") or {}
-    described = [
-        f"{device['cores']} CPU threads" if device.get("cores") else None,
-        _memory_said(device.get("memory_gb")),
-        _connection_said(device.get("connection")),
-    ]
-    said = [part for part in described if part]
+    device = _device_said(browser.get("device") or {})
+    connection = connection_measured(facts)
     held = sum(one["duration_ms"] for one in tasks)
     return Finding(
         name="browser_busy",
@@ -129,9 +131,11 @@ def browser_busy(facts: Facts) -> Finding | None:
         headline="The browser on this device was busy, while Sift answered quickly.",
         figure=f"The page was held for {took(held)} by {counted(len(tasks), 'long task', 'long tasks')}"
         f", and {counted(slow_frames, 'frame', 'frames')} took over 50 ms while scrolling.",
-        context=("This device reports " + ", ".join(said) + ".")
-        if said
-        else "This browser doesn't describe its device.",
+        context=" ".join(
+            part
+            for part in (device or "This browser doesn't describe its device.", connection)
+            if part
+        ),
     )
 
 

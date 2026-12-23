@@ -103,6 +103,29 @@ def test_a_browser_outside_still_keeps_the_programs_files(
     assert answer.headers["cache-control"] == "public, max-age=31536000"
 
 
+@pytest.mark.parametrize(
+    ("caller", "headers", "expected"),
+    [
+        ("127.0.0.1", {"host": "localhost"}, True),
+        ("::1", {"host": "localhost"}, True),
+        ("192.168.1.20", {"host": "sift.lan"}, False),
+        ("127.0.0.1", {"host": "localhost", "x-forwarded-for": "192.168.1.20"}, False),
+        # A tunnel on this device that names nobody still names the public address.
+        ("127.0.0.1", {"host": HOST}, False),
+    ],
+)
+def test_only_a_caller_with_nothing_in_between_is_on_sifts_own_device(
+    app: FastAPI, door: FrontDoor, caller: str, headers: dict[str, str], expected: bool
+) -> None:
+    scope = {
+        "type": "http",
+        "app": app,
+        "client": (caller, 50000),
+        "headers": [(name.encode(), value.encode()) for name, value in headers.items()],
+    }
+    assert front_door.on_sifts_own_device(Request(scope)) is expected
+
+
 # --- which address ---------------------------------------------------------------------------
 
 

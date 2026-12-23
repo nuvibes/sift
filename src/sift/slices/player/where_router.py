@@ -13,8 +13,7 @@ from fastapi import APIRouter, Depends, Request
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
-from sift.kernel.front_door import came_from_outside
-from sift.kernel.http import is_local_request
+from sift.kernel.front_door import on_sifts_own_device
 from sift.kernel.reach import refuse_one
 from sift.kernel.wire import Wire
 from sift.slices.auth import require_admin
@@ -49,10 +48,7 @@ async def where_the_file_is(
     located = await access.locate(viewer, asset.id)
     if located is None:
         raise _missing()
-    local = not came_from_outside(request) and is_local_request(
-        request.client.host if request.client else None, request.headers.keys()
-    )
     return FileWhere(
-        path=str(located) if local else None,
+        path=str(located) if on_sifts_own_device(request) else None,
         shared_path=_machine_independent(located),
     )

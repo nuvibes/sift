@@ -290,17 +290,11 @@ export class Collector {
 	}
 }
 
-/** What the browser says of its device, where it says anything. */
-export function deviceSaid(): components['schemas']['RecordedDevice-Input'] {
-	const nav = navigator as Navigator & {
-		deviceMemory?: number;
-		connection?: { effectiveType?: string };
-	};
-	const kinds = ['slow-2g', '2g', '3g', '4g'] as const;
-	const kind = nav.connection?.effectiveType;
+/** What the browser says of its device. Its connection is left out: the probe times it. */
+export function deviceSaid(): components['schemas']['DeviceSaid'] {
+	const nav = navigator as Navigator & { deviceMemory?: number };
 	return {
 		cores: nav.hardwareConcurrency || null,
-		memory_gb: nav.deviceMemory ?? null,
-		connection: kinds.find((one) => one === kind) ?? null
+		memory_gb: nav.deviceMemory ?? null
 	};
 }
