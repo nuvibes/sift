@@ -91,7 +91,7 @@ NOT_FOLLOWED: Mapping[str, str] = {
     ),
     "visibility_filing": (
         "a share's files still being decided, a page at a time from the facts as they stand; the "
-        "grant it names is forgotten with the thing going, so its pages then decide nothing"
+        "write that takes files from its thing turns it into a filing of that User's whole library"
     ),
     "workbench_press_objects": (
         "a total of the record per press, kept by the record's own triggers as a merge rewrites "

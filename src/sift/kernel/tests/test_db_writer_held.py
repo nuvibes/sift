@@ -290,3 +290,31 @@ def test_waits_over_budget_are_said_once_a_window_with_the_count_and_the_worst(
         (900, 900, 1),
         (300, 1200, 3),
     ]
+
+
+def _steady(pacer: db_writer.PagePacer, apart_ms: float, each_ms: float, pages: int) -> list[int]:
+    sizes = []
+    for _page in range(pages):
+        sizes.append(pacer.size)
+        pacer.held(apart_ms + each_ms * pacer.size)
+    return sizes
+
+
+def test_a_page_whose_cost_does_not_fall_with_it_is_not_cut_away() -> None:
+    """34 ms a page whatever it holds: cut once to learn it, then kept."""
+    plain = _steady(db_writer.PagePacer(100, most=1_000), 34.0, 0.0, 40)
+    assert plain[-1] == 1, "without `apart`, down to one item a page"
+    kept = _steady(db_writer.PagePacer(100, most=1_000, apart=True), 34.0, 0.0, 40)
+    assert kept[1] < 100 and set(kept[2:]) == {100}
+
+
+def test_a_page_with_a_cost_apart_is_sized_by_what_its_items_add() -> None:
+    sizes = _steady(db_writer.PagePacer(100, most=1_000, apart=True), 30.0, 0.5, 40)
+    assert sizes[-1] == 50, "50 items add the 25 ms aimed at"
+
+
+def test_a_page_whose_cost_falls_with_it_is_sized_the_same_either_way() -> None:
+    for apart_ms, each_ms in ((0.0, 1.0), (5.0, 0.1), (20.0, 0.7), (0.0, 40.0)):
+        plain = _steady(db_writer.PagePacer(50, most=1_000), apart_ms, each_ms, 30)
+        told = _steady(db_writer.PagePacer(50, most=1_000, apart=True), apart_ms, each_ms, 30)
+        assert told == plain

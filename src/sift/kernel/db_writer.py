@@ -99,22 +99,50 @@ class PagePacer:
     """The size of a background fill's next page, steered by what the last page held the writer
     for: cut in proportion after a page over `target_ms`, grown at most twofold after one under it,
     and kept between `least` and `most`. A page's cost per item differs by library and by machine,
-    so no fixed size holds it under the target everywhere."""
+    so no fixed size holds it under the target everywhere. With `apart`, a page whose cost apart
+    from its items is over the target by itself is not cut for it: no size would meet the target."""
 
     def __init__(
-        self, first: int, *, most: int, least: int = 1, target_ms: float = PAGE_HOLD_TARGET_MS
+        self,
+        first: int,
+        *,
+        most: int,
+        least: int = 1,
+        target_ms: float = PAGE_HOLD_TARGET_MS,
+        apart: bool = False,
     ) -> None:
         self.size = max(least, min(most, first))
         self.pause = 0.0
         self._least = least
         self._most = most
         self._target_ms = target_ms
+        self._apart = apart
+        # The latest page, and the latest of another size: `(size, held_ms)`.
+        self._latest: tuple[int, float] | None = None
+        self._other: tuple[int, float] | None = None
 
     def held(self, held_ms: float) -> None:
         """The page just written held the writer `held_ms`: the next one sized and paused by it."""
         wanted = self.size * self._target_ms / max(held_ms, 1.0)
+        if self._apart:
+            wanted = max(wanted, self._uncut(held_ms))
         self.size = int(max(self._least, min(self._most, 2 * self.size, wanted)))
         self.pause = held_ms * PAGE_PAUSE_SHARE / 1000
+
+    def _uncut(self, held_ms: float) -> float:
+        """The size to keep where two sizes show a cost apart from the items over the target: at
+        most the larger of the two, and 0 where a smaller page still costs less."""
+        if self._latest is not None and self._latest[0] != self.size:
+            self._other = self._latest
+        self._latest = (self.size, held_ms)
+        if self._other is None:
+            return 0.0
+        size, other_ms = self._other
+        each_ms = (held_ms - other_ms) / (self.size - size)
+        if held_ms - each_ms * self.size <= self._target_ms:
+            return 0.0
+        larger = float(max(self.size, size))
+        return larger if each_ms <= 0 else min(larger, self._target_ms / each_ms)
 
 
 def _writer_still_held(

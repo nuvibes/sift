@@ -29,10 +29,14 @@ from sift.kernel.access.visibility_deferred import (
     CREATE_FILING,
     CREATE_MAY_DEFER,
     DEFER_FROM,
+    FILE_THE_REST,
+    FILES_DONE,
     FILING_PAGE,
+    MAY_HAVE_LEFT,
     NEXT_FILING,
     NO_DEFER,
     file_page,
+    filed,
     filing_page,
 )
 from sift.kernel.audience import Audience
@@ -816,8 +820,14 @@ async def file_what_is_deferred(connection: Connection) -> None:
     """At boot: a widening a stop left part filed, filed to the end, and nobody left deferring."""
     if not await connection.execute_fetchall(_HOLDS_FILING):
         return
+    from sift.kernel.access import default_covers
+
     await connection.execute(NO_DEFER)
     while filing := next(iter(await connection.execute_fetchall(NEXT_FILING)), None):
+        if filing["after"] == FILES_DONE:
+            await default_covers.pick_every_due(connection)
+            await filed(connection, filing)
+            continue
         sql, values = filing_page(filing, FILING_PAGE)
         files = [str(row[0]) for row in await connection.execute_fetchall(sql, values)]
         await file_page(connection, filing, files, FILING_PAGE)
@@ -861,9 +871,26 @@ async def decide_once(connection: Connection) -> bool:
     return True
 
 
+#: The same, of the tables a filing's thing is checked against.
+_FILING: weakref.WeakSet[Connection] = weakref.WeakSet()
+_HOLDS_MOVE = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_move'"
+
+
+async def _keep_filings_whole(connection: Connection) -> None:
+    """A filing whose thing this write may have taken files from is made one of the whole library
+    (`FILE_THE_REST`). One read when none is under way."""
+    if connection not in _FILING:
+        if not await connection.execute_fetchall(_HOLDS_MOVE):
+            return
+        _FILING.add(connection)
+    if await connection.execute_fetchall(MAY_HAVE_LEFT):
+        for statement in FILE_THE_REST:
+            await connection.execute(statement)
+
+
 async def move_counts_once(connection: Connection) -> None:
     """Before a write commits: the answers it left undecided decided, then the counts of every file
-    it touched moved once (`visibility_settled`). Two reads when it touched none. The users whose
+    it touched moved once (`visibility_settled`). Three reads when it touched none. The users whose
     own files it touched are named to the change bus, read before the fold lets the pairs go."""
     view_moved(await _settled(connection))
 
@@ -873,6 +900,8 @@ async def _settled(connection: Connection) -> frozenset[str]:
         if not await connection.execute_fetchall(_HOLDS):
             return frozenset()
         _HOLDING.add(connection)
+    # First: the fold below lets go of the members this reads.
+    await _keep_filings_whole(connection)
     await decide_once(connection)
     if not await connection.execute_fetchall(ANY_TOUCHED):
         return frozenset()

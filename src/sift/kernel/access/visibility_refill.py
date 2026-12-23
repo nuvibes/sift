@@ -17,14 +17,16 @@ import asyncio
 import json
 import time
 import weakref
+from bisect import bisect_right
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import visibility_deferred as vd
 from sift.kernel.access import visibility_moving as vm
 from sift.kernel.access import visibility_settled as vs
 from sift.kernel.audience import Audience
-from sift.kernel.db import Connection, after_commit, before_commit
+from sift.kernel.db import Connection, Row, after_commit, before_commit
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.log import get_logger
 
@@ -109,6 +111,9 @@ async def refill_page(connection: Connection, limit: int = vs.OWED_FOLD_PAGE) ->
 
 #: The first page of each kind in a run of pages: grown from there by what each one held.
 FIRST_PAGE = 50
+#: Things whose default cover the first page after a filing picks again: each pick reads down the
+#: thing's files to the first nobody hides.
+FIRST_COVERS = 5
 
 
 class Paced:
@@ -116,9 +121,10 @@ class Paced:
     (`db_writer.PagePacer`), and the pause after the latest."""
 
     def __init__(self) -> None:
-        self.filing = PagePacer(FIRST_PAGE, most=vd.FILING_PAGE)
-        self.refill = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE)
-        self.fold = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE)
+        self.filing = PagePacer(FIRST_PAGE, most=vd.FILING_PAGE, apart=True)
+        self.covers = PagePacer(FIRST_COVERS, most=vd.FILING_PAGE, apart=True)
+        self.refill = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
+        self.fold = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
         self.pause = 0.0
 
     @classmethod
@@ -127,6 +133,7 @@ class Paced:
         paced = cls()
         filing, owed = vd.FILING_PAGE, vs.OWED_FOLD_PAGE
         paced.filing = PagePacer(filing, most=filing, least=filing)
+        paced.covers = PagePacer(filing, most=filing, least=filing)
         paced.refill = PagePacer(owed, most=owed, least=owed)
         paced.fold = PagePacer(owed, most=owed, least=owed)
         return paced
@@ -136,40 +143,103 @@ class Paced:
         self.pause = pacer.pause
 
 
+#: The files a filing reads ahead of its pages: a page read by itself sorts every file of a library
+#: folder to find its own few.
+READ_AHEAD = 50_000
+
+
+@dataclass(frozen=True)
+class _Ahead:
+    """A filing's files past `after`, in order; `whole` where they are the rest of them."""
+
+    of: tuple[str, str, str]
+    after: str
+    files: list[str]
+    whole: bool
+
+
+_AHEAD: weakref.WeakKeyDictionary[Database, _Ahead] = weakref.WeakKeyDictionary()
+
+
+async def _files_past(database: Database, filing: Row, limit: int) -> list[str]:
+    sql, values = vd.filing_page(filing, limit)
+    return [str(row["asset_id"]) for row in await database.fetch_all(sql, values)]
+
+
+async def _page_of(database: Database, filing: Row, limit: int) -> list[str]:
+    """The filing's next `limit` files, off the files read ahead. A filing at its start, which a
+    press may have started again, is read by itself, and what was read ahead let go."""
+    after = str(filing["after"])
+    if after == "":
+        _AHEAD.pop(database, None)
+        return await _files_past(database, filing, limit)
+    of = (str(filing["user_id"]), str(filing["object_type"]), str(filing["object_id"]))
+    held = _AHEAD.get(database)
+    if held is not None and held.of == of and held.after <= after:
+        at = bisect_right(held.files, after)
+        page = held.files[at : at + limit]
+        if held.whole or len(page) == limit:
+            return page
+    files = await _files_past(database, filing, READ_AHEAD)
+    _AHEAD[database] = _Ahead(of, after, files, whole=len(files) < READ_AHEAD)
+    return files[:limit]
+
+
+async def _filing_page(database: Database, filing: Row, paced: Paced) -> None:
+    """One page of a filing: its next files decided, or, past the last, the covers they moved."""
+    from sift.kernel.access import default_covers
+    from sift.kernel.changes import About, announce
+
+    if filing["after"] == vd.FILES_DONE:
+        _AHEAD.pop(database, None)
+        due, limit = await default_covers.due(database), paced.covers.size
+        async with database.write() as connection:
+            began = time.monotonic()
+            await default_covers.pick_these(connection, due[:limit])
+            if len(due) <= limit:
+                await vd.filed(connection, filing)
+            announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
+        paced.held(paced.covers, began)
+        return
+    limit = paced.filing.size
+    files = await _page_of(database, filing, limit)
+    async with database.write() as connection:
+        began = time.monotonic()
+        await vd.file_page(connection, filing, files, limit)
+        announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
+    paced.held(paced.filing, began)
+
+
+_ONE_PAGE_AT_A_TIME: weakref.WeakKeyDictionary[Database, asyncio.Lock] = weakref.WeakKeyDictionary()
+
+
 async def next_page(database: Database, paced: Paced | None = None) -> bool:
     """One page of what a press left owed, in its own write: a filing first, so a refill reads
     rows already decided, then a refill, then a fold. False when nothing is owed. Without `paced`
-    each page is the largest of its kind."""
+    each page is the largest of its kind. A press's own run and the background's take turns, so
+    the files read ahead are one filing's."""
+    async with _ONE_PAGE_AT_A_TIME.setdefault(database, asyncio.Lock()):
+        return await _next_page(database, paced or Paced.largest())
+
+
+async def _next_page(database: Database, paced: Paced) -> bool:
     from sift.kernel.changes import About, announce
 
     filing = await database.fetch_one(vd.NEXT_FILING)
     if filing is not None:
-        limit = vd.FILING_PAGE if paced is None else paced.filing.size
-        sql, values = vd.filing_page(filing, limit)
-        files = [str(row["asset_id"]) for row in await database.fetch_all(sql, values)]
-        async with database.write() as connection:
-            began = time.monotonic()
-            await vd.file_page(connection, filing, files, limit)
-            announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
-        if paced is not None:
-            paced.held(paced.filing, began)
+        await _filing_page(database, filing, paced)
         return True
     moved: Audience | None = None
     async with database.write() as connection:
         began = time.monotonic()
-        user = await refill_page(
-            connection, vs.OWED_FOLD_PAGE if paced is None else paced.refill.size
-        )
+        user = await refill_page(connection, paced.refill.size)
         if user is not None:
             announce(Audience.of_user(user), About.LIBRARY)
         else:
-            moved = await vs.fold_owed(
-                connection, vs.OWED_FOLD_PAGE if paced is None else paced.fold.size
-            )
+            moved = await vs.fold_owed(connection, paced.fold.size)
             if moved:
                 announce(moved, About.LIBRARY)
-    if paced is not None:
-        paced.held(paced.refill if user is not None else paced.fold, began)
+    paced.held(paced.refill if user is not None else paced.fold, began)
     return user is not None or bool(moved)
 
 

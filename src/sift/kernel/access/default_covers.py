@@ -7,6 +7,7 @@ from __future__ import annotations
 import functools
 import json
 import weakref
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sift.kernel.content.presence import HAS_A_PRESENT_COPY
@@ -736,13 +737,19 @@ def _picks_owed() -> tuple[str, ...]:
 _HOLDING: weakref.WeakSet[Connection] = weakref.WeakSet()
 
 
+async def _holds_owed(connection: Connection) -> bool:
+    if connection not in _HOLDING:
+        if not await connection.execute_fetchall(_HOLDS_OWED):
+            return False
+        _HOLDING.add(connection)
+    return True
+
+
 async def pick_again_once(connection: Connection) -> None:
     """Before a write commits: the pick of everything filed with a file whose place in Hidden
     moved in it, made again once however many of its files moved. One read when none moved."""
-    if connection not in _HOLDING:
-        if not await connection.execute_fetchall(_HOLDS_OWED):
-            return
-        _HOLDING.add(connection)
+    if not await _holds_owed(connection):
+        return
     # First: an answer decided now records the file it moved in or out of Hidden.
     await _answers_decided(connection)
     if not await connection.execute_fetchall(_ANY_OWED):
@@ -753,6 +760,85 @@ async def pick_again_once(connection: Connection) -> None:
 
 
 before_commit(pick_again_once)
+
+
+# --- the picks a filing moves (`visibility_deferred`), made when it ends
+
+#: Whether the file is the cover of something of this kind.
+_COVERS_ONE = (
+    "EXISTS (SELECT 1 FROM {{FILED_ON}} f CROSS JOIN {{TABLE}} e ON e.id = f.{{COLUMN}}"
+    " WHERE f.asset_id = default_cover_owed.asset_id AND e.cover_asset_id = f.asset_id)"
+)
+
+
+def _covers_any() -> str:
+    """Whether the file is the cover of anything."""
+    return " OR ".join(
+        splice(
+            _COVERS_ONE,
+            FILED_ON=kind.filed_on,
+            TABLE=kind.table,
+            COLUMN=kind.entity_of_new.removeprefix("NEW."),
+        )
+        for kind in _KINDS
+    )
+
+
+#: Of the files a page recorded, all but a cover now in Hidden: that one is picked again by the
+#: page's own write, so no cover stays on a file somebody has just hidden.
+_LEAVE_TO_THE_END = splice(
+    "DELETE FROM default_cover_owed WHERE NOT ({{HIDDEN}} AND ({{COVERS}}))",
+    HIDDEN=splice(_IN_HIDDEN, FILE="default_cover_owed.asset_id"),
+    COVERS=_covers_any(),
+)
+
+#: Each kind's things whose pick is a file in Hidden while a file nobody hides is filed there.
+_DUE: dict[str, str] = {
+    kind.word: splice(
+        "SELECT id FROM {{TABLE}} WHERE {{IS_DEFAULT}} AND {{HIDDEN}}"
+        " AND ({{FIRST}}) IS NOT {{TABLE}}.cover_asset_id",
+        TABLE=kind.table,
+        IS_DEFAULT=_is_default(kind.covered, kind.table),
+        HIDDEN=splice(_IN_HIDDEN, FILE=kind.table + ".cover_asset_id"),
+        FIRST=_first(kind),
+    )
+    for kind in _KINDS
+}
+_PICK_THESE: dict[str, str] = {
+    kind.word: _pick_again(
+        kind, splice("{{TABLE}}.id IN (SELECT value FROM json_each(?))", TABLE=kind.table)
+    )
+    for kind in _KINDS
+}
+
+
+async def leave_to_the_end(connection: Connection) -> None:
+    """In a filing's page: the picks its files could move left to the filing's end, so a thing of
+    thousands of files is walked once and not for every page."""
+    if await _holds_owed(connection):
+        await connection.execute(_LEAVE_TO_THE_END)
+
+
+async def due(database: Database) -> list[tuple[str, str]]:
+    """The kind and id of everything whose pick a filing's end makes again, read off the writer."""
+    return [
+        (kind, str(row["id"])) for kind in KINDS for row in await database.fetch_all(_DUE[kind])
+    ]
+
+
+async def pick_these(connection: Connection, things: Sequence[tuple[str, str]]) -> None:
+    """The pick of each of these things made again."""
+    for kind in KINDS:
+        ids = [thing for word, thing in things if word == kind]
+        if ids:
+            await connection.execute(_PICK_THESE[kind], (json.dumps(ids),))
+
+
+async def pick_every_due(connection: Connection) -> None:
+    """The same of everything due, in the caller's write: a filing the start ends."""
+    for kind in KINDS:
+        rows = await connection.execute_fetchall(_DUE[kind])
+        await pick_these(connection, [(kind, str(row[0])) for row in rows])
 
 
 async def picked_once_per_write(connection: Connection) -> None:
