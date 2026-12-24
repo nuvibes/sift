@@ -222,14 +222,17 @@ async def test_every_reader_is_told_what_their_files_say(
     await _agree(access, actors, "wordless")
 
 
-async def test_a_guest_asking_of_files_without_people_reads_no_list_of_the_librarys(
+async def test_nobody_asking_of_files_without_people_reads_a_list_of_the_librarys(
     actors: Actors, temp_db: Database, library: _Library
 ) -> None:
-    """Few of their files carry a person, so an admin's column is the kept one less those files'."""
+    """Few files carry a person, so an admin's column is the kept one less those files', listed
+    from those files alone; a guest's is their own files'."""
     lacking = AssetFilter(where=Not(Where("has_people")))
     whole = "FROM asset_people ep2 WHERE ep2.source"
-    assert [one for one in await _sent(temp_db, actors.admin, lacking) if whole in one]
-    assert not [one for one in await _sent(temp_db, actors.guest, lacking) if whole in one]
+    for viewer, listed in ((actors.admin, "ep2.asset_id = fk.id"), (actors.guest, "ep2.asset_id")):
+        sent = await _sent(temp_db, viewer, lacking)
+        assert [one for one in sent if listed in one], viewer.role
+        assert not [one for one in sent if whole in one], viewer.role
 
 
 async def test_the_counts_follow_every_write_a_stash_box_makes(

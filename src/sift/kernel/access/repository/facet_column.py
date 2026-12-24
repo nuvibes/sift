@@ -79,9 +79,12 @@ def _absent_term(asset_filter: AssetFilter) -> Where | None:
     return part if part.key.removeprefix("has_") in PRESENCE_LINKS else None
 
 
-def _carrying(less: Where) -> tuple[str, dict[str, object]]:
-    """The files carrying a presence dimension, read from its links: its condition, a test of one
-    file, under a list of the files linked at all, so the read costs the links, not the library."""
+def _carrying(less: Where, *, theirs: bool) -> tuple[str, dict[str, object]]:
+    """The files a column is read less: those of some kinds, or those carrying a presence
+    dimension, read from its links: its condition, a test of one file, under a list of the files
+    linked at all, so the read costs the links, not the library."""
+    if less.key == "media_type":
+        return AssetFilter(where=less).predicate(whole=not theirs)
     where, bound = AssetFilter(where=less).predicate(whole=True)
     link, _ = PRESENCE_LINKS[less.key.removeprefix("has_")]
     return f"a.id IN (SELECT pl.asset_id FROM {link}) AND {where}", bound  # noqa: S608
@@ -128,7 +131,6 @@ class _Column:
     query: str
     params: dict[str, object]
     size: int
-    others: tuple[str, ...] | None
     cut: frozenset[str] | None
     #: Grouped from the files the filter keeps, which columns of one filter read together.
     walks: bool
@@ -151,8 +153,8 @@ class _Column:
     #: Read from its own links, not the files the filter keeps (`_links_first`): walked only
     #: beside columns that walk the same files.
     links_first: bool = False
-    #: Under the absence of a dimension, read as the stored column less the files that carry it
-    #: (`_absent`), or None.
+    #: Read as the stored column less these files: under the absence of a dimension those that
+    #: carry it (`_absent`), under some kinds those of the others (`_others`); or None.
     less: Where | None = None
     #: Where what `less` takes away is read (`LESS_WALKED` and beside it).
     less_from: str = LESS_WALKED
@@ -189,7 +191,6 @@ class _Kept:
     by_viewed: bool = False
     by_thing: tuple[str, str] | None = None
     has_by_thing: bool = False
-    others: tuple[str, ...] | None = None
     less: Where | None = None
     less_from: str = LESS_WALKED
 
@@ -200,7 +201,6 @@ def _asks_presence(column: _Column) -> bool:
         column.facet in FACET_PRESENCE
         and not column.empty
         and not column.bare
-        and column.others is None
         and column.less is None
         and not column.has_by_thing
         and not column.has_kept

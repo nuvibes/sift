@@ -21,7 +21,35 @@ from sift.kernel.access.sites import NETWORK_OF, SITE_REACH, concealed_from_abov
 #: When a box was last asked about one file, read from the file.
 _LAST_ASKED_OF = "(SELECT MAX(fxs.scanned_at) FROM stash_box_scans fxs WHERE fxs.asset_id = a.id)"
 
-_OF_THEIRS = " FROM " + THEIR_FILES + " CROSS JOIN "
+
+def _enriched_among(files: str, file: str, whose: str) -> tuple[str, str]:
+    """The column of the ways a file was enriched, each listed from `files`, whose id is `file`."""
+    return (
+        "\n  LEFT JOIN ("  # noqa: S608 (module constants only)
+        f"SELECT sb.asset_id, b.slug AS via FROM {files}"
+        f" CROSS JOIN asset_stash_box_matches sb ON sb.asset_id = {file}"
+        " CROSS JOIN stash_boxes b ON b.id = sb.box_id"
+        f" WHERE {whose}+sb.state = 'applied' AND b.slug IS NOT NULL"
+        f" UNION SELECT ft.asset_id, 'faces' FROM {files}"
+        f" CROSS JOIN face_tracks ft ON ft.asset_id = {file}"
+        f" WHERE {whose}+ft.person_id IS NOT NULL AND +ft.attribution IN ('matched', 'confirmed')"
+        f" UNION SELECT ep2.asset_id, 'folder' FROM {files}"
+        f" CROSS JOIN asset_people ep2 ON ep2.asset_id = {file}"
+        f" WHERE {whose}+ep2.source = 'folder'"
+        f" UNION SELECT ea.asset_id, ea.source FROM {files}"
+        f" CROSS JOIN asset_usernames ea ON ea.asset_id = {file}"
+        f" WHERE {whose}+ea.source IN ('folder', 'filename', 'watermark', 'metadata')"
+        f" UNION SELECT es.asset_id, 'acoustid' FROM {files}"
+        f" CROSS JOIN song_files es ON es.asset_id = {file}"
+        f" WHERE {whose}+es.source = 'acoustid'"
+        ") fx ON fx.asset_id = a.id",
+        "COALESCE(fx.via, 'none')",
+    )
+
+
+#: The columns that read a list, each list built from the files a panel's walk kept (`kept`): it
+#: costs those files, and names none the viewer is not shown.
+WALKED_FACETS: dict[str, tuple[str, str]] = {"enriched": _enriched_among("kept fk", "fk.id", "")}
 
 #: The columns that read a list, for anybody but an admin: the same values, each list built from
 #: the viewer's own files (`fv`) or asked of the file, so no read follows a file they are not
@@ -29,34 +57,7 @@ _OF_THEIRS = " FROM " + THEIR_FILES + " CROSS JOIN "
 #: on that term may be read through instead, past every file's rows.
 #: `test_access_column_scope` holds each to the column an admin reads over the same files.
 THEIR_FACETS: dict[str, tuple[str, str]] = {
-    "enriched": (
-        "\n  LEFT JOIN ("
-        "SELECT sb.asset_id, b.slug AS via"
-        + _OF_THEIRS
-        + "asset_stash_box_matches sb ON sb.asset_id = fv.asset_id"
-        " CROSS JOIN stash_boxes b ON b.id = sb.box_id"
-        " WHERE fv.user_id = :viewer AND +sb.state = 'applied' AND b.slug IS NOT NULL"
-        " UNION SELECT ft.asset_id, 'faces'"
-        + _OF_THEIRS
-        + "face_tracks ft ON ft.asset_id = fv.asset_id"
-        " WHERE fv.user_id = :viewer AND +ft.person_id IS NOT NULL"
-        " AND +ft.attribution IN ('matched', 'confirmed')"
-        " UNION SELECT ep2.asset_id, 'folder'"
-        + _OF_THEIRS
-        + "asset_people ep2 ON ep2.asset_id = fv.asset_id"
-        " WHERE fv.user_id = :viewer AND +ep2.source = 'folder'"
-        " UNION SELECT ea.asset_id, ea.source"
-        + _OF_THEIRS
-        + "asset_usernames ea ON ea.asset_id = fv.asset_id"
-        " WHERE fv.user_id = :viewer"
-        " AND +ea.source IN ('folder', 'filename', 'watermark', 'metadata')"
-        " UNION SELECT es.asset_id, 'acoustid'"
-        + _OF_THEIRS
-        + "song_files es ON es.asset_id = fv.asset_id"
-        " WHERE fv.user_id = :viewer AND +es.source = 'acoustid'"
-        ") fx ON fx.asset_id = a.id",
-        "COALESCE(fx.via, 'none')",
-    ),
+    "enriched": _enriched_among(THEIR_FILES, "fv.asset_id", "fv.user_id = :viewer AND "),
     "enrichment": (
         "",
         "CASE WHEN " + THEIR_KEPT_LOCAL_HERE + " THEN 'local'"
@@ -150,6 +151,11 @@ def counts_first(statement: str) -> str:
     if _SHARED_NAMES in led:
         led = _shared_from_theirs(led)
     return concealed_from_above(from_theirs(led))
+
+
+def walked_facet(facet: str, *, theirs: bool) -> tuple[str, str]:
+    """What a column joins and groups by as an arm over the files a walk kept."""
+    return WALKED_FACETS.get(facet) or facet_of(facet, theirs=theirs)
 
 
 def stored_for(statement: str, *, theirs: bool) -> str:
