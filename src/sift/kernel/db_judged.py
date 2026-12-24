@@ -187,6 +187,12 @@ class _JudgedWriter(aiosqlite.Connection):
     which of its statements held it longest (`costliest`)."""
 
     statements = 0
+    #: What the block's ended statements took together, each as the loop saw it.
+    statements_ms = 0.0
+    #: When the block's commit began, while it runs, and what its commit and rollback took.
+    committing: float | None = None
+    commit_ms = 0.0
+    rollback_ms = 0.0
     last_statement: str | None = None
     # Not `_running`: aiosqlite's connection keeps its own flag under that name.
     _block_longest: tuple[str | None, float] = (None, 0.0)
@@ -194,6 +200,8 @@ class _JudgedWriter(aiosqlite.Connection):
 
     def began_block(self) -> None:
         self.statements = 0
+        self.statements_ms = self.commit_ms = self.rollback_ms = 0.0
+        self.committing = None
         self.last_statement = None
         self._block_longest = (None, 0.0)
         self._block_on = None
@@ -203,8 +211,18 @@ class _JudgedWriter(aiosqlite.Connection):
         self.last_statement = statement_name(sql)
         self._block_on = (self.last_statement, time.monotonic())
 
+    def _count_running(self) -> None:
+        """The statement running, added to the block's sum and held against its longest."""
+        on = self._block_on
+        if on is None:
+            return
+        ms = (time.monotonic() - on[1]) * 1000
+        self.statements_ms += ms
+        if ms > self._block_longest[1]:
+            self._block_longest = (on[0], ms)
+
     def _ended(self) -> None:
-        self._block_longest = self.costliest()
+        self._count_running()
         self._block_on = None
 
     def costliest(self) -> tuple[str | None, float]:
@@ -216,6 +234,21 @@ class _JudgedWriter(aiosqlite.Connection):
             if ms > self._block_longest[1]:
                 return name, ms
         return self._block_longest
+
+    async def commit(self) -> None:
+        self.committing = began = time.monotonic()
+        try:
+            await super().commit()
+        finally:
+            self.committing = None
+            self.commit_ms += (time.monotonic() - began) * 1000
+
+    async def rollback(self) -> None:
+        began = time.monotonic()
+        try:
+            await super().rollback()
+        finally:
+            self.rollback_ms += (time.monotonic() - began) * 1000
 
     @_a_result
     async def execute(self, sql: str, parameters: Iterable[Any] | None = None) -> aiosqlite.Cursor:
@@ -252,7 +285,7 @@ class _JudgedWriter(aiosqlite.Connection):
     def run_here(self, sql: str, parameters: Params = ()) -> list[sqlite3.Row]:
         """One statement of `in_one_trip`, on the writer's own thread, its rows read to the end."""
         # The one before ends as this begins: never None between, as the loop may be reading it.
-        self._block_longest = self.costliest()
+        self._count_running()
         self._on_statement(sql)
         with _judged("db.write", sql, sql, parameters) as timing:
             _ran_on(timing, self)

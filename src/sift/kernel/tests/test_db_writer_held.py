@@ -19,6 +19,8 @@ import pytest
 from sift.kernel import db as db_module
 from sift.kernel import db_writer
 from sift.kernel.db import Database
+from sift.kernel.db_base import Connection
+from sift.kernel.db_judged import Run, in_one_trip
 from sift.testing.eventually import until
 
 pytestmark = pytest.mark.integration
@@ -106,6 +108,159 @@ async def test_a_held_block_names_its_longest_statement_not_its_last(
     # While the slow statement ran, the line named it at its time so far.
     held = [fields for event, fields in lines if event == "db.writer_held"]
     assert held and all(one["statement"].startswith("with:") for one in held)
+
+
+def _ended(lines: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    return [fields for event, fields in lines if event == "db.write_held"]
+
+
+def _adds_up(one: dict[str, Any]) -> bool:
+    """The parts make the hold, to the rounding of each."""
+    parts = one["statements_ms"] + one["commit_ms"] + one["rollback_ms"] + one["other_ms"]
+    return bool(abs(parts - one["held_ms"]) <= 3)
+
+
+def _slowed(real: Any) -> Any:
+    """The driver's own commit or rollback, a third of a second later."""
+
+    async def slow(connection: Any) -> None:
+        await asyncio.sleep(0.3)
+        await real(connection)
+
+    return slow
+
+
+async def test_a_hold_that_is_all_commit_is_told_as_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    """Fast statements and a block held for seconds read the same as a slow statement did, until
+    the line said which part held it."""
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
+    monkeypatch.setattr(db_module, "WRITER_HELD_SECONDS", 0.05)
+    database = Database(tmp_path / "commit.sqlite3")
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE slow (n INTEGER)")
+        lines.clear()
+        monkeypatch.setattr(Connection, "commit", _slowed(Connection.commit))
+        async with database.write() as connection:
+            await connection.execute("INSERT INTO slow VALUES (1)")
+    finally:
+        await database.close()
+
+    (one,) = _ended(lines)
+    assert one["commit_ms"] >= 280 and one["rollback_ms"] == 0
+    assert one["statements_ms"] + 280 <= one["held_ms"], "the commit's time is no statement's"
+    assert _adds_up(one)
+    # While the commit ran, the line said so.
+    assert [held for held in _held(lines) if held["commit_ms"] > 0]
+
+
+async def test_a_hold_that_is_all_rollback_is_told_as_rollback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
+    database = Database(tmp_path / "rollback.sqlite3")
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE undone (n INTEGER)")
+        lines.clear()
+        monkeypatch.setattr(Connection, "rollback", _slowed(Connection.rollback))
+        with pytest.raises(ZeroDivisionError):
+            async with database.write() as connection:
+                await connection.execute("INSERT INTO undone VALUES (1)")
+                raise ZeroDivisionError
+    finally:
+        await database.close()
+
+    (one,) = _ended(lines)
+    assert one["rollback_ms"] >= 280 and one["commit_ms"] == 0
+    assert _adds_up(one)
+
+
+async def test_a_block_s_own_work_between_statements_is_told_apart_from_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
+    database = Database(tmp_path / "between.sqlite3")
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE apart (n INTEGER)")
+        lines.clear()
+        async with database.write() as connection:
+            await connection.execute("INSERT INTO apart VALUES (1)")
+            await asyncio.sleep(0.3)
+            await connection.execute("INSERT INTO apart VALUES (2)")
+    finally:
+        await database.close()
+
+    (one,) = _ended(lines)
+    assert one["other_ms"] >= 280
+    assert _adds_up(one)
+
+
+async def test_the_statements_of_a_held_block_are_summed_one_trip_or_many(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
+    database = Database(tmp_path / "summed.sqlite3")
+    await database.connect()
+
+    def trip(run: Run) -> None:
+        run(_SLOW, ())
+        run("SELECT 1", ())
+
+    try:
+        async with database.write() as connection:
+            await connection.execute_fetchall(_SLOW)
+            await connection.execute_fetchall("SELECT 1")
+        async with database.write() as connection:
+            await in_one_trip(connection, trip)
+    finally:
+        await database.close()
+
+    for one in _ended(lines):
+        # The block's own two, then whatever the before-commit hooks ran.
+        assert one["statements"] >= 2 and one["statement"].startswith("with:")
+        assert one["statements_ms"] >= one["statement_ms"] > 0
+        assert _adds_up(one)
+
+
+async def test_the_wait_for_the_writer_is_on_the_held_line_and_not_in_the_hold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
+    database = Database(tmp_path / "behind.sqlite3")
+    await database.connect()
+    holding = asyncio.Event()
+
+    async def hold() -> None:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE behind (n INTEGER)")
+            holding.set()
+            await asyncio.sleep(0.3)
+
+    try:
+        holder = asyncio.create_task(hold())
+        await holding.wait()
+        async with database.write() as connection:
+            await connection.execute("INSERT INTO behind VALUES (1)")
+        await holder
+    finally:
+        await database.close()
+
+    first, behind = _ended(lines)
+    assert first["waited_ms"] < 200, "the first block waited for nobody"
+    assert behind["waited_ms"] >= 250
+    assert _adds_up(behind), "the wait is before the hold, never one of its parts"
 
 
 async def test_the_next_block_forgets_the_last_one_s_longest(

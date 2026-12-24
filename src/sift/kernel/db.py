@@ -222,6 +222,7 @@ from sift.kernel.db_writer import (
     WRITE_HELD_BUDGET_MS,
     WRITE_HELD_SAY_SECONDS,
     WRITER_HELD_SECONDS,
+    _HeldSaid,
     _log_bytes,
     _WaitsSaid,
     _writer_still_held,
@@ -382,8 +383,7 @@ class Database(InlinePointReads, SchemaAtStart):
         self.path = path
         self._readers = readers
         self._writer: aiosqlite.Connection | None = None
-        self._held_said = 0.0
-        self._held_quietly = 0
+        self._holds_said = _HeldSaid()
         self._waits_said = _WaitsSaid()
         self._write_lock = asyncio.Lock()
         self._read_pool: asyncio.Queue[aiosqlite.Connection] = asyncio.Queue()
@@ -777,7 +777,8 @@ class Database(InlinePointReads, SchemaAtStart):
                 _AFTER_COMMIT.reset(carried)
                 held_ms = (time.monotonic() - began) * 1000
                 if held_ms >= WRITE_HELD_BUDGET_MS:
-                    self._say_held(held_ms, counting)
+                    waited_ms = (got - asked) * 1000
+                    self._holds_said.held(held_ms, counting, waited_ms, WRITE_HELD_SAY_SECONDS)
                 # The wait behind other writers, which no statement's record can see.
                 cost = job_cost()
                 if cost is not None:
@@ -792,23 +793,6 @@ class Database(InlinePointReads, SchemaAtStart):
                 work()
             except Exception:
                 log.exception("db.after_commit_failed")
-
-    def _say_held(self, held_ms: float, counting: _JudgedWriter) -> None:
-        """One line per `WRITE_HELD_SAY_SECONDS` under load, the blocks it stood for counted."""
-        now = time.monotonic()
-        self._held_quietly += 1
-        if now - self._held_said < WRITE_HELD_SAY_SECONDS:
-            return
-        statement, statement_ms = counting.costliest()
-        log.debug(
-            "db.write_held",
-            held_ms=round(held_ms),
-            statements=counting.statements,
-            statement=statement,
-            statement_ms=round(statement_ms),
-            blocks=self._held_quietly,
-        )
-        self._held_said, self._held_quietly = now, 0
 
     async def _borrow(self) -> aiosqlite.Connection:
         """An idle read connection, or a new one while under the ceiling. New ones open one at a

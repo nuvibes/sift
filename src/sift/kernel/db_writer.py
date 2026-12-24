@@ -79,6 +79,39 @@ class _WaitsSaid:
         self._said, self._quietly, self._worst_ms = now, 0, 0.0
 
 
+class _HeldSaid:
+    """Write blocks held over the budget, said as one line per `every` seconds that carries the
+    count of the rest. The hold is told in its parts: the statements together, the commit, the
+    rollback, and `other_ms`, held with none of them running (the block's own work, or a wait for
+    a turn of the loop). `waited_ms` is the wait for the writer before the hold began."""
+
+    def __init__(self) -> None:
+        self._said = 0.0
+        self._quietly = 0
+
+    def held(self, held_ms: float, block: _JudgedWriter, waited_ms: float, every: float) -> None:
+        now = time.monotonic()
+        self._quietly += 1
+        if now - self._said < every:
+            return
+        statement, statement_ms = block.costliest()
+        told = block.statements_ms + block.commit_ms + block.rollback_ms
+        log.debug(
+            "db.write_held",
+            held_ms=round(held_ms),
+            statements=block.statements,
+            statement=statement,
+            statement_ms=round(statement_ms),
+            statements_ms=round(block.statements_ms),
+            commit_ms=round(block.commit_ms),
+            rollback_ms=round(block.rollback_ms),
+            other_ms=round(max(0.0, held_ms - told)),
+            waited_ms=round(waited_ms),
+            blocks=self._quietly,
+        )
+        self._said, self._quietly = now, 0
+
+
 #: What one page of background work aims to hold the writer for: a press queued behind it waits
 #: at most about twice this, since a page's cost moves with the files in it.
 PAGE_HOLD_TARGET_MS = 25.0
@@ -156,14 +189,19 @@ def _writer_still_held(
 ) -> None:
     """Said once, then again every `every` seconds until the block's end cancels `next_one`, which
     always holds the next: a line cancelled at its first would go on for ever, every few seconds.
-    It names the block's longest statement so far, the one running counted at its time so far."""
+    It names the block's longest statement so far, the one running counted at its time so far,
+    and what its ended statements and its commit have taken."""
     statement, statement_ms = connection.costliest()
+    committing = connection.committing
+    running_ms = 0.0 if committing is None else (time.monotonic() - committing) * 1000
     log.debug(
         "db.writer_held",
         seconds=round(time.monotonic() - began, 1),
         statements=connection.statements,
         statement=statement,
         statement_ms=round(statement_ms),
+        statements_ms=round(connection.statements_ms),
+        commit_ms=round(connection.commit_ms + running_ms),
     )
     next_one[:] = [
         asyncio.get_running_loop().call_later(
