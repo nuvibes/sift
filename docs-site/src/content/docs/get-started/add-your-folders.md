@@ -7,7 +7,7 @@ sidebar:
 
 Sift shows the files in the folders you add, and reads each folder where it is. To add one, open [Settings > Folders](/settings/library) and click **Add a folder**.
 
-![The Folders section of Settings, with Add a folder at the top and the list of folders below](../../../assets/screens/get-started-add-your-folders.jpg)
+![The Folders section of Settings, with Add a folder at the top and one folder below](../../../assets/screens/get-started-add-your-folders.jpg)
 
 A folder can be on the computer running Sift, on another drive, or on a network share Windows can already open. Sift never moves, renames or deletes a file there unless you ask it to.
 
