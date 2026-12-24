@@ -8,7 +8,8 @@ every way a file leaves or lands to it.
 
 ## What is checked
 
-1. **Every route that hands a file out** (a `FileResponse`, a `StreamingResponse`, `serve_file`)
+1. **Every route that hands a file out** (a `FileResponse`, a `StreamingResponse`, a subclass of
+   either, `serve_file`)
    is in `HANDED_OUT`, and says either `DOOR` (and then its function really calls the door) or why
    what it serves cannot carry a place. A new one fails here until somebody has said which.
 2. **Every copy into a place a file lands** (`shutil.copyfile`, `copy2`, `copyfileobj`, `move`) is
@@ -62,7 +63,7 @@ HANDED_OUT: dict[str, str] = {
     # The drag out of the window (the desktop shell fetches it) and Copy image (the clipboard).
     "slices/player/router.py::outgoing": DOOR,
     # THE ONE ORIGINAL SERVED AS IT IS, and to an admin alone: anybody else is sent it blanked.
-    "slices/player/router.py::stream": (
+    "slices/player/router.py::_streamed": (
         "the original to an admin; to anybody else blanked where it lies (`places_served`) or the"
         " door's copy (`_the_copy`), and refused where neither can be sure"
     ),
@@ -181,6 +182,46 @@ def _functions() -> dict[str, ast.AST]:
     return found
 
 
+def _base(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else None
+
+
+def _own_responses() -> dict[str, set[str]]:
+    """By file, the names that are a response class of Sift's own: a subclass of one in
+    `_SERVES`, where it is defined and where it is imported from there."""
+    trees = {
+        path.relative_to(SOURCE).as_posix(): ast.parse(path.read_text(encoding="utf-8"))
+        for path in sorted(SOURCE.rglob("*.py"))
+        if "tests" not in path.parts and "testing" not in path.parts
+    }
+    module = {rel: "sift." + rel.removesuffix(".py").replace("/", ".") for rel in trees}
+    defined: set[tuple[str | None, str]] = set()
+    names: dict[str, set[str]] = {rel: set() for rel in trees}
+    grew = True
+    while grew:
+        grew = False
+        for rel, tree in trees.items():
+            for node in ast.walk(tree):
+                found: list[str] = []
+                if isinstance(node, ast.ClassDef):
+                    if {_base(base) for base in node.bases} & (_SERVES | names[rel]):
+                        found.append(node.name)
+                        defined.add((module[rel], node.name))
+                elif isinstance(node, ast.ImportFrom):
+                    found += [
+                        alias.asname or alias.name
+                        for alias in node.names
+                        if (node.module, alias.name) in defined
+                    ]
+                for name in found:
+                    if name not in names[rel]:
+                        names[rel].add(name)
+                        grew = True
+    return names
+
+
 def _own_calls(function: ast.AST) -> list[ast.Call]:
     """The calls made in a function's own body, not in a function defined inside it."""
     calls: list[ast.Call] = []
@@ -207,10 +248,14 @@ def _mentions(function: ast.AST, attribute: str) -> bool:
 
 def test_every_route_that_hands_a_file_out_goes_through_the_door_or_says_why_not() -> None:
     functions = _functions()
+    own = _own_responses()
     serving = {
         key
         for key, function in functions.items()
-        if any(_name(call) in _SERVES for call in _own_calls(function))
+        if any(
+            _name(call) in _SERVES or _name(call) in own[key.split("::")[0]]
+            for call in _own_calls(function)
+        )
     }
 
     unlisted = sorted(serving - set(HANDED_OUT))
