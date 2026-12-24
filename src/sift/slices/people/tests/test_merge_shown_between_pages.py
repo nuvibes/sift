@@ -14,6 +14,7 @@ import pytest
 
 from sift.kernel.access import Repository, Viewer, visibility, visibility_refill
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
+from sift.kernel.access.granted import granted_to
 from sift.kernel.access.viewer import Role
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PagePacer
@@ -29,6 +30,8 @@ pytestmark = [pytest.mark.integration]
 #: Files of one Username: with the Users here, enough that its move is settled in pages.
 MANY = 260
 FEW = 6
+#: Files of a move one page settles.
+SETTLED = 60
 
 _GRANT = (
     "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
@@ -52,6 +55,9 @@ _GIVEN = {
 }
 #: Files of this User whose counts a page has still to move.
 _OWED_TO = "SELECT COUNT(*) AS n FROM visibility_owed WHERE owed = 1 AND user_id = ?"
+#: Files of a moved Username whose counts a page has still to settle.
+_WAITING = "SELECT COUNT(*) AS n FROM visibility_move_files"
+_NATIONALITY = "UPDATE people SET country = ? WHERE id = ?"
 _FILTERED = {PERSON: "people", SITE: "sites"}
 
 
@@ -209,17 +215,23 @@ def _falls(totals: Iterable[int]) -> bool:
     return all(after <= before for before, after in itertools.pairwise(said))
 
 
+def _pages_by_hand(monkeypatch: pytest.MonkeyPatch) -> visibility_refill.Paced:
+    """Every page run by the merge or the test, none behind them, and each of one size."""
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    paced = visibility_refill.Paced()
+    for name in ("filing", "refill", "fold"):
+        setattr(paced, name, PagePacer(SETTLED, most=SETTLED, least=SETTLED))
+    monkeypatch.setattr(visibility_refill, "PACED", lambda: paced)
+    monkeypatch.setattr(merge_paged, "PAGE_FIRST", 10)
+    monkeypatch.setattr(merge_paged, "PAGE_MOST", 10)
+    return paced
+
+
 @pytest.mark.parametrize("kind", [PERSON, SITE])
 async def test_a_guest_is_shown_what_they_can_open_at_every_moment_of_a_merge(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    paced = visibility_refill.Paced()
-    for name in ("filing", "refill", "fold"):
-        setattr(paced, name, PagePacer(60, most=60, least=60))
-    monkeypatch.setattr(visibility_refill, "PACED", lambda: paced)
-    monkeypatch.setattr(merge_paged, "PAGE_FIRST", 10)
-    monkeypatch.setattr(merge_paged, "PAGE_MOST", 10)
+    paced = _pages_by_hand(monkeypatch)
     merge = await _Merge(temp_db, access, kind).build()
     assert await merge.walls() == {
         "the one going": merge.of_going,
@@ -250,5 +262,63 @@ async def test_a_guest_is_shown_what_they_can_open_at_every_moment_of_a_merge(
     if kind == PERSON:
         # A person's file is on one of the two at every moment, so nothing is out of sight.
         assert set(merge.totals["both"]) == {len(every)}
+    # What an admin reads of each guest's shares counts none of the one that went.
+    shared = {}
+    for name, guest in merge.guests.items():
+        granted = await granted_to(temp_db, guest.id)
+        assert granted is not None
+        shared[name] = sum(one.shared for one in granted.kinds)
+    assert shared == {"the one going": 0, "the one kept": 1, "both": 1, "neither": 0}
     async with temp_db.write() as connection:
         assert await visibility.differences(connection) == []
+
+
+async def _another_moves(merge: _Merge) -> None:
+    """Somebody else on many files is given another nationality, and the one going has one the one
+    kept takes in the last write: a move of its own, which first settles any that waits."""
+    another, files = new_id(), await some_files(merge.db, MANY)
+    async with merge.db.write() as connection:
+        await connection.execute(
+            "INSERT INTO people (id, name, created_at) VALUES (?, 'Wren Halloway', 0)", (another,)
+        )
+        await connection.executemany(
+            "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)",
+            [(file, another) for file in files],
+        )
+        await connection.execute(_NATIONALITY, ("SE", merge.going))
+    while await visibility_refill.next_page(merge.db):
+        pass
+    await merge.db.execute(_NATIONALITY, ("NO", another))
+
+
+@pytest.mark.parametrize("kind", [PERSON, SITE])
+async def test_no_write_of_a_merge_settles_more_files_of_a_move_than_a_page(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """Every other save waits for the write that settles them, the last one too."""
+    _pages_by_hand(monkeypatch)
+    merge = await _Merge(temp_db, access, kind).build()
+    if kind == PERSON:
+        await _another_moves(merge)
+        assert await count_of(temp_db, _WAITING) == MANY
+    settled: list[int] = []
+    real = temp_db.write
+
+    async def waiting(connection: Connection) -> int:
+        (row,) = await connection.execute_fetchall(_WAITING)
+        return int(row["n"])
+
+    @contextlib.asynccontextmanager
+    async def counted(*args: Any, **kwargs: Any) -> AsyncIterator[Connection]:
+        async with real(*args, **kwargs) as connection:
+            before = await waiting(connection)
+            yield connection
+            settled.append(before - await waiting(connection))
+
+    monkeypatch.setattr(temp_db, "write", counted)
+    begin = merge_paged.begin_people if kind == PERSON else merge_paged.begin_sites
+    await begin(temp_db, losing=[merge.going], keeping=merge.kept, actor=Actor.user(merge.admin.id))
+    assert await merge_paged.carry_out(temp_db, access, kind, merge.kept, moved=_nothing) == 1
+
+    assert sum(one for one in settled if one > 0) == MANY
+    assert max(settled) == SETTLED, f"one write settled {max(settled)} files"

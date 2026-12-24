@@ -261,6 +261,51 @@ async def test_the_last_write_costs_the_same_whatever_the_one_going_had(
 
 
 @pytest.mark.integration
+async def test_the_last_write_costs_the_same_however_many_files_the_one_kept_has(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+    steps = []
+    for files, going, kept in ((5, "Ada", "Neve"), (20, "Tam", "Wren"), (800, "Dax", "Bryn")):
+        pair = await Pair(temp_db, PERSON, admin).build(
+            5, await some_files(temp_db, 5), (going, kept)
+        )
+        own = await some_files(temp_db, files)
+        async with temp_db.write() as connection:
+            await connection.executemany(
+                "INSERT INTO asset_people (asset_id, person_id, source) VALUES (?, ?, 'filename')",
+                [(file, pair.kept) for file in own],
+            )
+        steps.append(await _last_write_steps(temp_db, access, pair, monkeypatch))
+
+    assert max(steps) < min(steps) * 1.02, f"{steps} steps with 5, 20 and 800 files on the one kept"
+
+
+@pytest.mark.integration
+async def test_the_last_write_costs_the_same_however_many_usernames_two_sites_share(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+    steps = []
+    for shared, going, kept in ((1, "Ada", "Neve"), (5, "Tam", "Wren"), (40, "Dax", "Bryn")):
+        pair = await Pair(temp_db, SITE, admin).build(
+            5, await some_files(temp_db, 5), (going, kept)
+        )
+        async with temp_db.write() as connection:
+            await connection.executemany(
+                "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, ?, 0)",
+                [
+                    (new_id(), site, f"wren{at}")
+                    for at in range(shared)
+                    for site in (pair.going, pair.kept)
+                ],
+            )
+        steps.append(await _last_write_steps(temp_db, access, pair, monkeypatch))
+
+    assert max(steps) < min(steps) * 1.02, f"{steps} steps with 1, 5 and 40 Usernames on both"
+
+
+@pytest.mark.integration
 @BOTH
 async def test_a_merge_stopped_after_any_page_ends_as_one_never_stopped(
     temp_db: Database,

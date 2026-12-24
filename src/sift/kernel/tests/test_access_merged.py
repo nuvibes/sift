@@ -9,6 +9,7 @@ is kept as it is re-pointed, and read once off History for the merges done befor
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -17,7 +18,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.access.history_events import events_of_entity, events_recent
 from sift.kernel.access.history_feed import presses_recent
-from sift.kernel.access.merged import FOLLOWS, follow
+from sift.kernel.access.merged import FOLLOWS, follow, follow_page
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -244,3 +245,52 @@ async def test_a_page_costs_no_more_for_the_acts_of_merges_nobody_hid(record: Re
         (act,),
     )
     assert await steps() < few + 200
+
+
+#: Acts done with one thing, each far enough from the last to be a press of its own.
+DONE_WITH = """
+WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < :acts)
+INSERT INTO workbench_decisions
+    (id, queue, title, detail, payload, decided_at, verb, object_kind, object_id)
+SELECT :thing || '-' || i, 'ledger', 't', '', '{}', :at + i * 1000000, 'linked', :kind, :thing
+  FROM n
+"""
+
+
+async def test_a_page_of_a_merge_costs_the_same_however_many_acts_are_left(record: Record) -> None:
+    """A page that walks every act of the one going to find its own holds each save longer the
+    longer its History is."""
+    kept, page = await record.create("Neve Arbor"), 20
+    steps = 0
+
+    def step() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    async def cost(going: str) -> int:
+        nonlocal steps
+        async with record.db.write() as connection:
+            writer: Any = connection
+            steps = 0
+            await writer.set_progress_handler(step, 1)
+            try:
+                moved = await follow_page(
+                    connection, kind=record.kind, losing=going, keeping=kept, name=None, most=page
+                )
+            finally:
+                await writer.set_progress_handler(None, 1)
+        assert moved == page
+        return steps
+
+    going = {}
+    for at, acts in enumerate((200, 2000)):
+        going[acts] = await record.create(f"Nadia Vance {at}")
+        bound = {"acts": acts + page, "thing": going[acts], "kind": record.kind, "at": at * 10**10}
+        await record.db.execute(DONE_WITH, bound)
+    # A statement prepared on the way is counted too, so a page of each comes first.
+    for thing in going.values():
+        await cost(thing)
+    few, many = await cost(going[200]), await cost(going[2000])
+
+    assert many < few * 1.02, f"{few} steps with 200 acts left, {many} with 2,000"
