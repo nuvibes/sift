@@ -506,12 +506,16 @@ class PeopleBase:
         """`remove_alias`, on the caller's connection, with its event in the caller's transaction."""
         rows = list(await connection.execute_fetchall(_DELETE_ALIAS, (alias_id, person_id)))
         if rows:
+            # A name a merge left was somebody else's, and may be in a User's Hidden: not repeated.
+            written = rows[0]["merged_from"] is None
             await record_event(
                 connection,
                 actor=actor,
-                verb="removed",
+                verb="removed" if written else "edited",
                 subject=Subject(kind="person", id=person_id, name=name or None),
-                payload=json.dumps({"alias": str(rows[0]["alias"])}),
+                payload=json.dumps(
+                    {"alias": str(rows[0]["alias"])} if written else {"field": "aliases"}
+                ),
             )
         return bool(rows)
 

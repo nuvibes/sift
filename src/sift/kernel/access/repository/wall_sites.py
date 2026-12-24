@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.alias_sources import alias_held
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.merging import not_going
 from sift.kernel.access.repository.walls import (
@@ -196,7 +197,7 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
        -- tag queries; a site linked to a stash-box usually carries three or four other names.
        CASE WHEN :prefix = '' OR pl.name LIKE :like ESCAPE '\\' THEN NULL ELSE
          (SELECT pa.alias FROM site_aliases pa
-           WHERE pa.site_id = pl.id AND pa.alias LIKE :like ESCAPE '\\'
+           WHERE pa.site_id = pl.id AND pa.alias LIKE :like ESCAPE '\\' AND NOT {{HELD}}
            ORDER BY pa.alias COLLATE NOCASE LIMIT 1) END AS matched_alias,
        -- The scoped total, over the whole result rather than over the page. See the tag query.
        COUNT(*) OVER () AS total_count
@@ -225,7 +226,8 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
    -- promises ("any of them finds it").
    AND (:prefix = '' OR (CASE WHEN {{SHOWN}} THEN (pl.name LIKE :like ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM site_aliases pa
-                    WHERE pa.site_id = pl.id AND pa.alias LIKE :like ESCAPE '\\')) ELSE 0 END))
+                    WHERE pa.site_id = pl.id AND pa.alias LIKE :like ESCAPE '\\'
+                      AND NOT {{HELD}})) ELSE 0 END))
    -- CONCEALED BY ITSELF **OR BY ANY SITE ABOVE IT**. Stopping at the row's own flag would take a
    -- hidden network's labels' FILES off every screen and leave the labels themselves on this wall:
    -- named, counted, and with pages that still answer 200: the disclosure concealment exists to
@@ -301,6 +303,7 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
     SITE_CONCEALED_SITE=SITE_CONCEALED.format(site="pl.id"),
     SITE_ADDRESS=site_address("pl"),
     LOCKED=locked_tile("site", "pl"),
+    HELD=alias_held("site", "pa"),
     SHOWN=shown("site", "pl"),
     NOT_GOING=not_going("'site'", "pl.id"),
     OWN_TAG=carries_own_tag("site_tags", "site_id", "site", "pl.id"),

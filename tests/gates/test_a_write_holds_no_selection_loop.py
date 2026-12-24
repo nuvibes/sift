@@ -197,9 +197,6 @@ BOUNDED: dict[str, str] = {
     ),
     "slices/loops/service.py::supersede::marks": "the Loops of one stretch",
     "slices/music/store.py::write_pairs::pairs": "one file's same-music pairs",
-    "slices/people/service_sites.py::set_site_record::dict.fromkeys((one.strip() for one in aliases))": (
-        "50 aliases, the route's cap"
-    ),
     "slices/search/service.py::forget_gone::rows": "one User's saved filters, at most 200",
     "slices/semantic/store.py::clear_revision::executemany keyed": (
         "one batch of a set's frames, `CLEAR_SET_BATCH`"

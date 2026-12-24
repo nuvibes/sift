@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from sift.kernel import wiring
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import Repository, Viewer, alias_sources
 from sift.kernel.access.catalog import refusers_of_file
 from sift.kernel.db import Database
 from sift.kernel.enrichment import (
@@ -316,7 +316,13 @@ async def record_held(
     kind = _subject(subject)
     if not await _may_see(access, viewer, kind, local_id):
         raise _missing()
-    return RecordHeld(values=dict(await _writer_for(request, kind).current(local_id)))
+    values = dict(await _writer_for(request, kind).current(local_id))
+    database = wiring.part_of(request, wiring.DATABASE)
+    if held := await alias_sources.held_from(database, viewer, kind.value, local_id):
+        aliases = values.get("aliases")
+        if isinstance(aliases, list):
+            values["aliases"] = [one for one in aliases if one not in held]
+    return RecordHeld(values=values)
 
 
 #: The usernames field, taken address by address rather than by its key (`TakeFields.accounts`).

@@ -1,0 +1,268 @@
+{
+	"_note": "Kernel files whose statements name a table a slice creates (tests/gates/test_kernel_statements_name_no_slice_table.py). A pair may only be REMOVED. Record a removal with: python -m tests.gates.test_kernel_statements_name_no_slice_table --record",
+	"pairs": {
+		"src/sift/kernel/access/arrivals.py": [
+			"downloads",
+			"file_departure_viewers",
+			"file_departures"
+		],
+		"src/sift/kernel/access/catalog/filed_from.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/catalog/holding.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/catalog/makers.py": [
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/catalog/take_back.py": [
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/catalog/unread.py": [
+			"watermark_reads",
+			"watermark_refusals",
+			"watermark_scans"
+		],
+		"src/sift/kernel/access/constraints.py": [
+			"asset_stash_box_matches",
+			"face_piles",
+			"face_tracks",
+			"music_pairs",
+			"stash_box_scans",
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/creator_studios.py": [
+			"asset_stash_box_matches",
+			"download_sites",
+			"downloads",
+			"site_connections",
+			"site_stash_box_links",
+			"watermark_reads"
+		],
+		"src/sift/kernel/access/edited.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/entity_facets.py": [
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/filter_parts.py": [
+			"downloads",
+			"produced_files",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/gone_from_hidden.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/held_places.py": [
+			"workbench_decision_subjects"
+		],
+		"src/sift/kernel/access/history_actors.py": [
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/history_boxes.py": [
+			"asset_stash_box_matches",
+			"person_stash_box_links",
+			"site_stash_box_links",
+			"stash_box_kept",
+			"stash_boxes",
+			"tag_stash_box_links",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_deletes.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_entity.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_events.py": [
+			"downloads",
+			"face_piles",
+			"stash_boxes",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_faces.py": [
+			"face_tracks",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_feed.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_filings.py": [
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/history_folds.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_hands.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_held.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_ledger.py": [
+			"produced_files",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_members.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_passes.py": [
+			"asset_stash_box_matches",
+			"audio_fingerprints",
+			"downloads",
+			"face_ignored",
+			"face_removals",
+			"music_lookups",
+			"semantic_indexed",
+			"stash_boxes",
+			"watermark_reads",
+			"watermark_refusals",
+			"watermark_scans",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_person.py": [
+			"asset_stash_box_matches",
+			"face_confirmations",
+			"face_references",
+			"face_rejections",
+			"face_tracks",
+			"folder_people",
+			"person_stash_box_links",
+			"stash_boxes",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_press_totals.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_presses.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_receipts.py": [
+			"workbench_decision_subjects"
+		],
+		"src/sift/kernel/access/history_removals.py": [
+			"asset_stash_box_matches",
+			"stash_boxes",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_sources.py": [
+			"asset_stash_box_matches",
+			"face_confirmations",
+			"face_rejections",
+			"face_scans",
+			"face_tracks",
+			"file_moves",
+			"folder_people",
+			"produced_files",
+			"stash_box_scans",
+			"stash_boxes",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_thing_acts.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_usernames.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/job_lines.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/merged.py": [
+			"saved_searches",
+			"stash_box_kept",
+			"stash_box_undecided",
+			"theater_cells",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/repository/asset_facets.py": [
+			"asset_stash_box_matches",
+			"face_tracks",
+			"stash_box_scans",
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/repository/assets.py": [
+			"face_piles"
+		],
+		"src/sift/kernel/access/repository/read_one_file.py": [
+			"asset_stash_box_matches",
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/repository/read_people.py": [
+			"face_reference_counts"
+		],
+		"src/sift/kernel/access/repository/read_waiting.py": [
+			"face_piles"
+		],
+		"src/sift/kernel/access/repository/their_facets.py": [
+			"asset_stash_box_matches",
+			"face_tracks",
+			"stash_box_scans",
+			"stash_boxes"
+		],
+		"src/sift/kernel/access/schema_steps.py": [
+			"produced_files",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/sites.py": [
+			"download_sites"
+		],
+		"src/sift/kernel/access/worded.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/content/folder_given.py": [
+			"face_tracks"
+		],
+		"src/sift/kernel/content/identity_fields.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/content/schema.py": [
+			"downloads",
+			"plays"
+		],
+		"src/sift/kernel/content/tree.py": [
+			"folder_people"
+		],
+		"src/sift/kernel/ledger.py": [
+			"downloads",
+			"swap_requests",
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/messages.py": [
+			"swap_requests",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/presses.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		]
+	}
+}

@@ -7,6 +7,7 @@ import re
 
 from sift.kernel import presses
 from sift.kernel.access import (
+    alias_sources,
     creator_studios,
     default_covers,
     edited,
@@ -161,6 +162,7 @@ _LATER_STEPS = (
     (98, username_filings_by_moment),
     (99, default_covers.filed_by_a_picture),
     (100, merging.start),
+    (101, alias_sources.start),
 )
 
 

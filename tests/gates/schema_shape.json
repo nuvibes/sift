@@ -7,7 +7,7 @@
     "benchmarks": 3,
     "library": 7,
     "content": 41,
-    "catalog": 100,
+    "catalog": 101,
     "dedup": 9,
     "jobs": 23,
     "download": 41,
@@ -1861,7 +1861,8 @@
         "person_id": "text not null references people ( id ) on delete cascade",
         "alias": "text not null",
         "alias_sort": "text",
-        "added_at": "integer"
+        "added_at": "integer",
+        "merged_from": "text"
       },
       "constraints": [
         "unique ( person_id , alias collate nocase )"
@@ -2431,7 +2432,8 @@
         "site_id": "text not null references sites ( id ) on delete cascade",
         "alias": "text not null",
         "alias_sort": "text",
-        "added_at": "integer"
+        "added_at": "integer",
+        "merged_from": "text"
       },
       "constraints": [
         "unique ( site_id , alias collate nocase )"
@@ -3955,6 +3957,7 @@
     "ix_page_visits_sitting": "create index ix_page_visits_sitting on page_visits ( app_session_id , opened_at_ms )",
     "ix_page_visits_user": "create index ix_page_visits_user on page_visits ( user_id , opened_at_ms )",
     "ix_people_aliases_alias": "create index ix_people_aliases_alias on people_aliases ( alias collate nocase )",
+    "ix_people_aliases_merged": "create index ix_people_aliases_merged on people_aliases ( id ) where merged_from is not null",
     "ix_people_aliases_person": "create index ix_people_aliases_person on people_aliases ( person_id )",
     "ix_people_kept_from_swaps": "create index ix_people_kept_from_swaps on people ( id ) where keep_from_swaps = 1",
     "ix_people_kept_local": "create index ix_people_kept_local on people ( id ) where keep_local = 1",
@@ -4006,6 +4009,7 @@
     "ix_similar_prints_mark": "create index ix_similar_prints_mark on similar_prints ( mark ) where mark > 0",
     "ix_similar_prints_wide": "create index ix_similar_prints_wide on similar_prints ( length ( videohash ) ) where videohash <> ''",
     "ix_site_aliases_alias": "create index ix_site_aliases_alias on site_aliases ( alias collate nocase )",
+    "ix_site_aliases_merged": "create index ix_site_aliases_merged on site_aliases ( id ) where merged_from is not null",
     "ix_site_aliases_site": "create index ix_site_aliases_site on site_aliases ( site_id )",
     "ix_site_art_username": "create index ix_site_art_username on site_art ( username_id )",
     "ix_site_connections_site": "create index ix_site_connections_site on site_connections ( site_id )",

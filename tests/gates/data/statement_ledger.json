@@ -509,13 +509,22 @@
    },
    "count": 1
   },
-  "delete:gone_from_hidden#1a0cc70e": {
+  "delete:gone_from_hidden#02c40577": {
    "stage": "db.write",
    "steps": {
     "20000": 64,
     "80000": 64
    },
    "count": 1,
+   "why": "The same read as delete:gone_from_hidden#1a0cc70e on the record (64 and 64 steps there, 64 and 64 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a merge taking back a person's 'shown as it went' row"
+  },
+  "delete:gone_from_hidden#1a0cc70e": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "count": 2,
    "why": "a merge takes back the 'shown as it went' row of a person who is still shown to that User through the one kept: by the person's key, 64 steps at both sizes"
   },
   "delete:messages#0d2bbe35": {
@@ -785,7 +794,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 578
+   "count": 595
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -793,7 +802,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 578
+   "count": 595
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -812,13 +821,22 @@
    "count": 1,
    "why": "the near-duplicate groups kept under their key: one row"
   },
+  "insert:gone_from_hidden#0af8979f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 128,
+    "80000": 256
+   },
+   "count": 1,
+   "why": "a merge writes down each guest who was never shown the person going, so its name as an other name is kept from them: one row a guest (128 and 256 steps on the two libraries)"
+  },
   "insert:gone_from_hidden#2e2c7932": {
    "stage": "db.write",
    "steps": {
     "20000": 208,
     "80000": 192
    },
-   "count": 1,
+   "count": 2,
    "why": "a merge writes down, for each User, that the person going was shown to them as it went, so History may still name it: one row a User, about 200 steps at both sizes"
   },
   "insert:jobs#8f3415eb": {
@@ -875,13 +893,14 @@
    },
    "count": 20
   },
-  "insert:people_aliases#81f9b390": {
+  "insert:people_aliases#45a6bd80": {
    "stage": "db.write",
    "steps": {
     "20000": 96,
     "80000": 96
    },
-   "count": 1
+   "count": 1,
+   "why": "The same read as insert:people_aliases#81f9b390 on the record (96 and 96 steps there, 96 and 96 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a merge keeping the name going as an other name, now with the one it came from"
   },
   "insert:recaps#621d78b0": {
    "stage": "db.write",
@@ -1139,7 +1158,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 112
+   "count": 114
   },
   "select:asset_locations#18b701b0": {
    "stage": "db.read",
@@ -1155,7 +1174,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 137,
+   "count": 136,
    "why": "The same read as select:asset_locations#0dfe7fa6 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#0dfe7fa6 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for scrub strips (a video or sound with a length): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 141 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#254628e3": {
@@ -1164,7 +1183,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 152,
+   "count": 151,
    "why": "The same read as select:asset_locations#89742260 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#89742260 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for previews (everything but a still picture): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 156 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#4bb546f6": {
@@ -1173,7 +1192,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 42,
+   "count": 44,
    "why": "the files the new Smart Search models could not describe, counted on the pane while a library moves to them"
   },
   "select:asset_locations#4cef1b74": {
@@ -1182,7 +1201,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 43,
+   "count": 44,
    "why": "the Smart Search pane's waiting count builds its kept term a page at a time, the files given up on left out by a seek each: priced by the page"
   },
   "select:asset_locations#63c0aa2f": {
@@ -1226,7 +1245,7 @@
     "20000": 29328,
     "80000": 29280
    },
-   "count": 97,
+   "count": 100,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
@@ -1252,7 +1271,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 89
+   "count": 93
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1268,7 +1287,7 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 91,
+   "count": 94,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#bdb2e859": {
@@ -1286,7 +1305,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 126
+   "count": 127
   },
   "select:asset_locations#d68a36fe": {
    "stage": "db.write",
@@ -1294,7 +1313,7 @@
     "20000": 26080,
     "80000": 26016
    },
-   "count": 100,
+   "count": 102,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1312,7 +1331,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 201,
+   "count": 206,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -1692,7 +1711,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1266
+   "count": 1284
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1751,7 +1770,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1278,
+   "count": 1296,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -2696,13 +2715,32 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "select:people_aliases#09b26172": {
+  "select:people_aliases#2640091f": {
    "stage": "db.read",
    "steps": {
     "20000": 16,
     "80000": 16
    },
-   "count": 2
+   "count": 2,
+   "why": "the other names of one person this User may be told, read as a merge is weighed: by the person's key, 16 steps"
+  },
+  "select:people_aliases#8629b42b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "the other names a person holds that came from no merge, the first few for the merge's own History line: by the person's key"
+  },
+  "select:people_aliases#9387db21": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "count": 2,
+   "why": "how many other names of one person this User may be told, counted as a merge is weighed: by the person's key, 16 steps"
   },
   "select:people_aliases#a52d4e3a": {
    "stage": "db.write",
@@ -2711,14 +2749,6 @@
     "80000": 0
    },
    "count": 1
-  },
-  "select:people_aliases#be307cc2": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 16,
-    "80000": 16
-   },
-   "count": 2
   },
   "select:people_links#9bf154b5": {
    "stage": "db.read",
@@ -3945,7 +3975,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1278,
+   "count": 1296,
    "why": "whether any kept count is waiting to be built, the same read as before asking one set more (Enriched by): 32 steps at both sizes"
   },
   "select:visibility_by_column#fc1f621a": {
@@ -4092,7 +4122,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2556,
+   "count": 2592,
    "why": "whether a share is still being filed, asked with who is signed in: one row by its key"
   },
   "select:visibility_owed#84436425": {
@@ -4128,7 +4158,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1278,
+   "count": 1296,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#ded483bc": {
@@ -4155,7 +4185,7 @@
     "20000": 64,
     "80000": 64
    },
-   "count": 1278,
+   "count": 1296,
    "why": "whether any background page is owed, now also asking whether a folder's newest file is still to be found: a seek on each of two partial indexes more"
   },
   "select:visibility_undecided#4dc2c78d": {
@@ -4164,7 +4194,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2556,
+   "count": 2592,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
   },
   "select:visibility_was_list#b43a310c": {
@@ -4289,7 +4319,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1278,
+   "count": 1296,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -4621,6 +4651,15 @@
    },
    "count": 1
   },
+  "update:people_aliases#f9a83f00": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "The same read as update:people_aliases#e0736c0b on the record (0 and 0 steps there, 0 and 0 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a merge moving the other names of the one going to the one kept, now with where each came from"
+  },
   "update:people_links#273161e2": {
    "stage": "db.write",
    "steps": {
@@ -4876,16 +4915,6 @@
    "count": 1,
    "why": "the songs of one file: a person, Site, network or song being merged away is left out"
   },
-  "with:json_each#05a36c9f": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 353568,
-    "80000": 887824
-   },
-   "count": 1,
-   "why": "the people on one person's files: a person, Site, network or song being merged away is left out; each of that person's files is read to count who else is on it",
-   "per": "person"
-  },
   "with:json_each#05f9a628": {
    "stage": "db.read",
    "steps": {
@@ -4952,6 +4981,15 @@
    "why": "a named column searched by name under one person, for anybody but an admin: a person, Site, network or song being merged away is left out of the column; read from their own count rows; whether anything is being merged is asked once a statement",
    "per": "library"
   },
+  "with:json_each#16ad21da": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 14528,
+    "80000": 14528
+   },
+   "count": 1,
+   "why": "The same read as with:json_each#3fbdd82e on the record (14,448 and 14,448 steps there, 14,528 and 14,528 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the Sites wall by largest"
+  },
   "with:json_each#1d0486f2": {
    "stage": "db.read",
    "steps": {
@@ -4999,26 +5037,17 @@
    "why": "the Favorites column on a stored total: only the files this viewer hearted are grouped, every other file is the total less them",
    "per": "viewer"
   },
-  "with:json_each#22f75bea": {
+  "with:json_each#290c4b6e": {
    "stage": "db.read",
    "steps": {
-    "20000": 672,
-    "80000": 672
-   },
-   "count": 1,
-   "why": "the people named by id on a page: a person, Site, network or song being merged away is left out"
-  },
-  "with:json_each#2447c276": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 93088,
-    "80000": 200976
+    "20000": 73904,
+    "80000": 278688
    },
    "count": 1,
    "scans": [
-    "asset_tags"
+    "asset_usernames"
    ],
-   "why": "the People wall of one tag: a person, Site, network or song being merged away is left out; the people on the tag's files and the people carrying the tag themselves, as its earlier name was",
+   "why": "The same read as with:json_each#541860c4 on the record (75,648 and 286,128 steps there, 73,904 and 278,688 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a debt on the record, not a decision",
    "per": "library"
   },
   "with:json_each#299cc9d7": {
@@ -5029,6 +5058,15 @@
    },
    "count": 1,
    "why": "the Tags column for a guest: a name two things share is counted by one walk of the guest's own files, not one for each thing, and reads no file they are not shown"
+  },
+  "with:json_each#2e1b49e6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 9072,
+    "80000": 8688
+   },
+   "count": 1,
+   "why": "The same read as with:json_each#b59268b2 on the record (9,056 and 8,656 steps there, 9,072 and 8,688 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the covers of the people a History page names"
   },
   "with:json_each#2f1829f3": {
    "stage": "db.read",
@@ -5116,15 +5154,6 @@
    "count": 1,
    "why": "the O count column for anybody but an admin: only the files this viewer counted grouped, read from their own rows and their own files; flat with the library"
   },
-  "with:json_each#3fbdd82e": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 14448,
-    "80000": 14448
-   },
-   "count": 1,
-   "why": "the Sites wall by largest: a person, Site, network or song being merged away is left out and comes off the wall's total"
-  },
   "with:json_each#4087095a": {
    "stage": "db.read",
    "steps": {
@@ -5133,6 +5162,19 @@
    },
    "count": 3,
    "why": "the near-duplicate pairs' files read by id for a page of groups: flat with the library"
+  },
+  "with:json_each#41e5580b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 84800,
+    "80000": 155248
+   },
+   "count": 1,
+   "scans": [
+    "asset_tags"
+   ],
+   "why": "The same read as with:json_each#c75e63f9 on the record (84,752 and 155,200 steps there, 84,800 and 155,248 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the Sites wall of one tag",
+   "per": "library"
   },
   "with:json_each#43c832c8": {
    "stage": "db.read",
@@ -5192,19 +5234,6 @@
    "count": 1,
    "why": "the Tags column searched by name for a guest: a name two things share is counted by one walk of the guest's own files, not one for each thing, and reads no file they are not shown"
   },
-  "with:json_each#541860c4": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 75648,
-    "80000": 286128
-   },
-   "count": 1,
-   "scans": [
-    "asset_usernames"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
   "with:json_each#566836d3": {
    "stage": "db.read",
    "steps": {
@@ -5235,16 +5264,6 @@
    },
    "count": 3,
    "why": "the count beside a wall's page, the same count as before with the join to the viewer's own state left out, since this count reads nothing from it; a wall of a given list of files: as many as the list"
-  },
-  "with:json_each#5e48d6b5": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 24544,
-    "80000": 63856
-   },
-   "count": 1,
-   "why": "the People wall ordered by size: a person, Site, network or song being merged away is left out and comes off the wall's total; every person this viewer may be shown is read to put them in order, as its earlier name did",
-   "per": "library"
   },
   "with:json_each#5eaaa3f9": {
    "stage": "db.read",
@@ -5366,6 +5385,15 @@
    "why": "a guest's page of one collection reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
+  "with:json_each#7d8f0c9c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 17200,
+    "80000": 17184
+   },
+   "count": 1,
+   "why": "The same read as with:json_each#c147a84f on the record (17,072 and 17,072 steps there, 17,184 and 17,184 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a page of usernames for the Organize board, with how many people each one's name is the name of"
+  },
   "with:json_each#80459ced": {
    "stage": "db.read",
    "steps": {
@@ -5394,6 +5422,16 @@
    },
    "count": 1,
    "why": "a guest's People column searched by name under one kind of file: a person, Site, network or song being merged away is left out of the column; whether anything is being merged is asked once a statement"
+  },
+  "with:json_each#8e9509d5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21536,
+    "80000": 78240
+   },
+   "count": 1,
+   "why": "The same read as with:json_each#a8c70481 on the record (21,520 and 78,224 steps there, 21,536 and 78,352 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the tags column of the People wall's panel searched by name",
+   "per": "library"
   },
   "with:json_each#9071ecf6": {
    "stage": "db.read",
@@ -5503,6 +5541,19 @@
    "count": 1,
    "why": "History's folded lines name their things from the stored per-press totals, sought by press"
   },
+  "with:json_each#a33abf73": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 93136,
+    "80000": 200848
+   },
+   "count": 1,
+   "scans": [
+    "asset_tags"
+   ],
+   "why": "The same read as with:json_each#2447c276 on the record (93,088 and 200,976 steps there, 93,136 and 200,848 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the People wall of one tag",
+   "per": "library"
+  },
   "with:json_each#a3c836b6": {
    "stage": "db.read",
    "steps": {
@@ -5513,6 +5564,15 @@
    "why": "the folder column searched by name under another filter: walked from the matched folders to the files under them, each tested against the filter, so it costs the files under those folders and not the library",
    "per": "folder"
   },
+  "with:json_each#a541a7e3": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 720,
+    "80000": 736
+   },
+   "count": 1,
+   "why": "the people a page of Browse names by id, each with its other names read through the rule that keeps one from a User whose Hidden holds where it came from: 720 steps at both sizes"
+  },
   "with:json_each#a7a01388": {
    "stage": "db.read",
    "steps": {
@@ -5521,16 +5581,6 @@
    },
    "count": 1,
    "why": "the Filter panel's opening columns on a Username's wall, now narrowed to that Username as the wall is: one walk of the Username's files, which the synthetic library grows with its size",
-   "per": "library"
-  },
-  "with:json_each#a8c70481": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 21520,
-    "80000": 78224
-   },
-   "count": 1,
-   "why": "the tags column of the People wall's panel searched by name: a person, Site, network or song being merged away is left out; every person this viewer may be shown is read with their tags",
    "per": "library"
   },
   "with:json_each#aa932273": {
@@ -5569,15 +5619,6 @@
    "count": 1,
    "why": "a guest's Photo Sets column searched by name under a filter of kinds: a Photo Set being deleted is left out; walked from the files the guest is shown, as its earlier name was",
    "per": "library"
-  },
-  "with:json_each#b59268b2": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 9056,
-    "80000": 8656
-   },
-   "count": 1,
-   "why": "the covers of the people a History page names: a person, Site, network or song being merged away is left out"
   },
   "with:json_each#b7bb8f31": {
    "stage": "db.read",
@@ -5619,13 +5660,15 @@
    "why": "the Photo Sets wall of one tag: a Photo Set being deleted is left out; the sets holding the tag's files, as its earlier name was",
    "per": "library"
   },
-  "with:json_each#c147a84f": {
+  "with:json_each#c27d15ef": {
    "stage": "db.read",
    "steps": {
-    "20000": 17072,
-    "80000": 17072
+    "20000": 353616,
+    "80000": 887872
    },
-   "count": 1
+   "count": 1,
+   "why": "The same read as with:json_each#05a36c9f on the record (353,568 and 887,824 steps there, 353,616 and 887,872 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the people on one person's files",
+   "per": "person"
   },
   "with:json_each#c406cd71": {
    "stage": "db.read",
@@ -5644,19 +5687,6 @@
    "count": 1,
    "why": "the count beside a wall's page, the same count as before with the join to the viewer's own state left out, since this count reads nothing from it; the Favorites wall: as many as the viewer's favorites",
    "per": "viewer"
-  },
-  "with:json_each#c75e63f9": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 84752,
-    "80000": 155200
-   },
-   "count": 1,
-   "scans": [
-    "asset_tags"
-   ],
-   "why": "the Sites wall of one tag: a person, Site, network or song being merged away is left out; the Sites on the tag's files and the Sites carrying the tag themselves, as its earlier name was",
-   "per": "library"
   },
   "with:json_each#ca58fea4": {
    "stage": "db.read",
@@ -5721,6 +5751,16 @@
    "count": 1,
    "why": "a delete reads what the files going were on, each link sought by the file"
   },
+  "with:json_each#d2cb7c8b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21200,
+    "80000": 57344
+   },
+   "count": 1,
+   "why": "The same read as with:json_each#fff98bff on the record (21,120 and 57,264 steps there, 21,200 and 57,344 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the People wall as the scale probe asks it",
+   "per": "library"
+  },
   "with:json_each#d33ae3b7": {
    "stage": "db.read",
    "steps": {
@@ -5778,6 +5818,16 @@
    "count": 1,
    "why": "a page's total and positions read for the files it shows: flat with the library"
   },
+  "with:json_each#df2c4072": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 24624,
+    "80000": 63936
+   },
+   "count": 1,
+   "why": "The same read as with:json_each#5e48d6b5 on the record (24,544 and 63,856 steps there, 24,624 and 63,936 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the People wall ordered by size",
+   "per": "library"
+  },
   "with:json_each#f69cd69b": {
    "stage": "db.read",
    "steps": {
@@ -5818,16 +5868,6 @@
    "why": "a guest's page of one Username reads the files the guest is shown, never a list built over files hidden from them; the walk is chosen by how many those are, so this text is the larger library's, where the guest is shown more files",
    "per": "library"
   },
-  "with:json_each#fff98bff": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 21120,
-    "80000": 57264
-   },
-   "count": 1,
-   "why": "the People wall as the scale probe asks it: a person, Site, network or song being merged away is left out; every person this viewer may be shown is read to put them in order",
-   "per": "library"
-  },
   "with:music_pairs#78d4552b": {
    "stage": "db.read",
    "steps": {
@@ -5836,14 +5876,14 @@
    },
    "count": 1
   },
-  "with:people#aee37128": {
+  "with:people#adce446a": {
    "stage": "db.read",
    "steps": {
-    "20000": 6512,
-    "80000": 15232
+    "20000": 6704,
+    "80000": 15536
    },
    "count": 1,
-   "why": "costs this before the ledger: a debt on the record, not a decision",
+   "why": "The same read as with:people#aee37128 on the record (6,512 and 15,232 steps there, 6,704 and 15,536 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a debt on the record, not a decision",
    "per": "library"
   },
   "with:sites#32be2066": {

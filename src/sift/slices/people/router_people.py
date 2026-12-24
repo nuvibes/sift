@@ -355,13 +355,13 @@ async def _replace_aliases(
     service: PeopleService, viewer: Viewer, person_id: str, wanted: list[str]
 ) -> None:
     """Make this person's other names exactly `wanted`: the ones gone removed, the new ones added."""
-    held = await service.aliases_of(person_id)
+    held = await service.aliases_of(person_id, viewer)
     for gone in [one for one in held if one.alias not in wanted]:
         await service.remove_alias(person_id, gone.id, actor=Actor.user(viewer.id))
     kept = {one.alias for one in held}
     for added in dict.fromkeys(one for one in wanted if one not in kept):
         with contextlib.suppress(DuplicateAlias):
-            await service.add_alias(person_id, added)
+            await service.add_alias(person_id, added, by=viewer)
 
 
 async def _replace_links(

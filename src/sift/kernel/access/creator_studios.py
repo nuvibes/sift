@@ -329,14 +329,17 @@ _PUT_SITE_BACK = (
     "cover_cleared_at, cover_by_default, drawn_by_pack, edited_at) VALUES (?, ?, ?, ?, ?, "
     "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING"
 )
-_ALIAS_ROWS = "SELECT id, alias, alias_sort, added_at FROM site_aliases WHERE site_id = ?"
+_ALIAS_ROWS = (
+    "SELECT id, alias, alias_sort, added_at, merged_from FROM site_aliases WHERE site_id = ?"
+)
 _LINK_ROWS = "SELECT id, url, label, created_at FROM site_links WHERE site_id = ?"
 _BOX_LINK_ROWS = (
     "SELECT box_id, remote_id, payload, fetched_at FROM site_stash_box_links WHERE site_id = ?"
 )
 _NAMELESS_ROW = "SELECT id, created_at FROM usernames WHERE id = ?"
 _PUT_ALIAS_BACK = (
-    "INSERT INTO site_aliases (id, site_id, alias, alias_sort, added_at) VALUES (?, ?, ?, ?, ?)"
+    "INSERT INTO site_aliases (id, site_id, alias, alias_sort, added_at, merged_from)"
+    " VALUES (?, ?, ?, ?, ?, ?)"
     " ON CONFLICT DO NOTHING"
 )
 _PUT_LINK_BACK = (
@@ -656,7 +659,11 @@ async def _site_put_back(
     connection: Connection, recorded: dict[str, Any], site: object, site_id: str
 ) -> None:
     for row in recorded.get("aliases") or []:
-        await connection.execute(_PUT_ALIAS_BACK, (row[0], site_id, row[1], row[2], row[3]))
+        # A record from before aliases said where they came from holds four.
+        came_from = row[4] if len(row) > 4 else None
+        await connection.execute(
+            _PUT_ALIAS_BACK, (row[0], site_id, row[1], row[2], row[3], came_from)
+        )
     for row in recorded.get("links") or []:
         await connection.execute(_PUT_LINK_BACK, (row[0], site_id, row[1], row[2], row[3]))
     for row in recorded.get("box_links") or []:

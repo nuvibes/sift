@@ -51,6 +51,9 @@ class Read:
         self._allowed = allowed
         self.filters: list[Any] = []
 
+    async def not_found_by(self, viewer: Any, text: Any) -> tuple[()]:
+        return ()
+
     async def can_view(self, viewer: Any, asset_id: str) -> bool:
         return asset_id in self._visible
 

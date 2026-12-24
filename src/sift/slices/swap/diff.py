@@ -426,12 +426,13 @@ async def _match_one(
     decided = await _decide(access, viewer, boxed, "box")
     if decided is not None:
         return decided
-    decided = await _decide(access, viewer, set(await people_named(database, person.name)), "name")
+    named = set(await people_named(database, person.name, viewer))
+    decided = await _decide(access, viewer, named, "name")
     if decided is not None:
         return decided
     aliased: set[str] = set()
     for alias in person.aliases:
-        aliased.update(await people_named(database, alias))
+        aliased.update(await people_named(database, alias, viewer))
     return await _decide(access, viewer, aliased, "alias") or PersonMatch()
 
 

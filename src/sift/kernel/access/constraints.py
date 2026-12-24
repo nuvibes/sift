@@ -145,6 +145,29 @@ def _words_in(admin_arm: str, asked: str, *tests: tuple[str, str]) -> str:
     )
 
 
+def _holds(*columns: str) -> str:
+    """Whether one of these passes the pattern in `trm`: `L` and a LIKE body, or `G` and a GLOB."""
+    return (
+        "("
+        + " OR ".join(
+            f"CASE substr(trm.value, 1, 1) WHEN 'L' THEN COALESCE({one}, '') LIKE"
+            " '%' || substr(trm.value, 2) || '%' ESCAPE '\\'"
+            f" ELSE COALESCE({one}, '') GLOB substr(trm.value, 2) END"
+            for one in columns
+        )
+        + ")"
+    )
+
+
+# What a file is found by apart from the names of who is on it and of the Sites it is from.
+_HOLDS_BESIDES_NAMES = _holds(
+    *(f"f.{column}" for column in _TOLD_COLUMNS if column not in ("people", "sites"))
+)
+_NOT_AN_ALIAS_HELD = (
+    "NOT EXISTS (SELECT 1 FROM json_each({0}) held WHERE held.value = 'A' || al.id)"
+)
+
+
 def _seen(link: str, test: str, *joins: str, admin_from: str = "", theirs: str = "") -> str:
     """Files whose `link` row passes `test`: any for an admin, else only the viewer's own, the test
     tied to each row so no list is built from it over hidden files. `admin_from` is the admin's
@@ -578,6 +601,22 @@ PREDICATES: dict[str, str] = {
         ":text_match",
         (":text_likes", _LIKE_TERM),
         (":text_globs", "GLOB trm.value"),
+    ),
+    # Each of these words is on the file somewhere besides the aliases named (`alias_sources`).
+    "not_by_held_alias": (
+        "NOT EXISTS (SELECT 1 FROM json_each({0}) trm WHERE substr(trm.value, 1, 1) <> 'A'"  # noqa: S608
+        " AND NOT EXISTS (SELECT 1 FROM assets_fts_rows r CROSS JOIN assets_fts f"
+        f" ON f.rowid = r.fts_rowid WHERE r.asset_id = a.id AND ({_HOLDS_BESIDES_NAMES}"
+        f" OR ({_holds('f.path')} AND EXISTS (SELECT 1 FROM users u WHERE {SEES_EVERY_FILE}))))"
+        " AND NOT EXISTS (SELECT 1 FROM asset_people ap JOIN people p ON p.id = ap.person_id"
+        f" WHERE ap.asset_id = a.id AND ({_holds('p.name')} OR EXISTS (SELECT 1"
+        f" FROM people_aliases al WHERE al.person_id = p.id AND {_holds('al.alias')}"
+        f" AND {_NOT_AN_ALIAS_HELD})))"
+        " AND NOT EXISTS (SELECT 1 FROM asset_usernames au JOIN usernames n ON n.id = au.username_id"
+        " JOIN sites s ON s.id = n.site_id"
+        f" WHERE au.asset_id = a.id AND ({_holds('s.name')} OR EXISTS (SELECT 1"
+        f" FROM site_aliases al WHERE al.site_id = s.id AND {_holds('al.alias')}"
+        f" AND {_NOT_AN_ALIAS_HELD}))))"
     ),
     # Terms too short for the trigram index: no index answers them, so each file the rest of the
     # filter keeps is tested by its own indexed row. Asked alone, every file is tested anyway, and

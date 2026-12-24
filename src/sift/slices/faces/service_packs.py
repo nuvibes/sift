@@ -10,6 +10,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from sift.kernel.access import Viewer
 from sift.kernel.log import get_logger
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import packs, recognize, weights
@@ -93,11 +94,12 @@ class PacksMixin(WeightsMixin):
         person_ids: Sequence[str],
         include_pictures: bool,
         entry_ids: Sequence[str] = (),
+        viewer: Viewer | None = None,
     ) -> bytes:
         """Make a pack from People here and from the people waiting for a matching face.
 
         Neither list named means everybody Sift can recognize and everybody waiting. A person and
-        an entry of one name are one person in the file.
+        an entry of one name are one person in the file. An alias held from `viewer` stays out.
         """
         await self._require_enabled()
         model = await self._catalog_model()
@@ -138,7 +140,7 @@ class PacksMixin(WeightsMixin):
                     # here and read back somewhere else would quietly lose them, and the import
                     # side has to merge aliases anyway, so leaving them out would mean the only
                     # packs that ever carried any were the ones written by hand.
-                    aliases=tuple(await self._store.aliases_of(person_id)),
+                    aliases=tuple(await self._store.aliases_of(person_id, viewer)),
                     links=(),
                     faces=tuple(faces),
                     # Her confirmed count here, the number her page bands, for the taking side.

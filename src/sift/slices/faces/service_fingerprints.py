@@ -353,6 +353,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         entry_id: str,
         *,
         by: str,
+        viewer: Viewer | None = None,
         join: str | None = None,
         beside: Collection[str] | None = (),
     ) -> str | None:
@@ -363,7 +364,8 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
 
         `join` gives all of that to a person already here instead. Otherwise anybody answering to
         the name raises `NameTaken`, except the people in `beside`; None is everybody, for a press
-        that asked for another person of the name.
+        that asked for another person of the name. An alias held from `viewer`, who is told of
+        whoever has it, is nobody's here.
         """
         await self._require_enabled()
         entry = await self._store.entry(entry_id)
@@ -372,7 +374,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         name = str(entry["name"])
         if join is None and beside is not None:
             # Asked before the slow comparison, and again inside the write that makes the person.
-            _refuse_a_namesake(name, await people_named(self._store.database, name), beside)
+            _refuse_a_namesake(name, await people_named(self._store.database, name, viewer), beside)
         configured = await self.configuration()
         faces: Sequence[tuple[str, str, float]] = ()
         for placement in await self._placements(configured.recognizer):
@@ -382,7 +384,14 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
             faces = _not_refused(faces, join, await self._store.rejections())
             return await self._give_entry(entry, join, act=JOINED, by=by, faces=faces, made=None)
         return await self._give_entry(
-            entry, None, act=MADE, by=by, faces=faces, made=by_user(by), beside=beside
+            entry,
+            None,
+            act=MADE,
+            by=by,
+            faces=faces,
+            made=by_user(by),
+            beside=beside,
+            viewer=viewer,
         )
 
     async def _give_entry(
@@ -395,6 +404,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         faces: Sequence[tuple[str, str, float]],
         made: Made | None,
         beside: Collection[str] | None = None,
+        viewer: Viewer | None = None,
     ) -> str | None:
         """Give one entry to a person, made here from `made` where `person_id` is None, in ONE
         write with everything that follows: its faces as her references, the names she also
@@ -422,7 +432,8 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                         raise ValueError("a person made here needs a maker")
                     if beside is not None:
                         name = str(entry["name"])
-                        _refuse_a_namesake(name, await people_named_on(connection, name), beside)
+                        named_so = await people_named_on(connection, name, viewer)
+                        _refuse_a_namesake(name, named_so, beside)
                     person_id = await self._store.create_person_on(
                         connection, str(entry["name"]), made
                     )

@@ -10,6 +10,8 @@ from collections.abc import Iterable, Sequence
 
 from sift.kernel.access import (
     Made,
+    Viewer,
+    alias_sources,
 )
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
@@ -17,6 +19,7 @@ from sift.kernel.content.tree import people_answered_for
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.slices.faces.models import (
     Attribution,
     Reference,
@@ -27,6 +30,18 @@ from sift.slices.faces.store_pictures import (
 from sift.slices.faces.store_records import (
     _NAMES_THE_FILE,
     _reference,
+)
+
+_ALIASES_OF = splice(
+    "SELECT al.alias FROM people_aliases al WHERE al.person_id = :person AND NOT {{HELD}}"
+    " ORDER BY COALESCE(al.alias_sort, al.alias), al.id",
+    HELD=alias_sources.alias_held("person", "al"),
+)
+_PEOPLE_CALLED = splice(
+    "SELECT p.id FROM people p WHERE p.name LIKE :like ESCAPE '\\'"
+    " UNION SELECT al.person_id FROM people_aliases al"
+    " WHERE al.alias LIKE :like ESCAPE '\\' AND NOT {{HELD}}",
+    HELD=alias_sources.alias_held("person", "al"),
 )
 
 #: How many files `answered_by_folders` reads in one turn of the event loop.
@@ -216,26 +231,24 @@ class PeopleStore(PicturesStore):
         )
         return person_id
 
-    async def aliases_of(self, person_id: str) -> list[str]:
+    async def aliases_of(self, person_id: str, viewer: Viewer | None = None) -> list[str]:
+        """This person's aliases, without any held from `viewer`."""
         rows = await self._db.fetch_all(
-            "SELECT alias FROM people_aliases WHERE person_id = ?"
-            " ORDER BY COALESCE(alias_sort, alias), id",
-            (person_id,),
+            _ALIASES_OF, {**alias_sources.reader(viewer), "person": person_id}
         )
         return [str(row["alias"]) for row in rows]
 
-    async def people_called(self, words: str) -> frozenset[str]:
+    async def people_called(self, words: str, viewer: Viewer | None = None) -> frozenset[str]:
         """Everybody whose name or one of whose aliases holds these words, anywhere and any case.
 
         The narrowing behind the search boxes on the two Faces tabs. Anywhere rather than a prefix,
         as every wall's box matches: somebody known by a surname is found by it. The wildcards are
-        taken out first, so an underscore typed is an underscore looked for.
+        taken out first, so an underscore typed is an underscore looked for. An alias held from
+        `viewer` finds nobody.
         """
         like = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         rows = await self._db.fetch_all(
-            "SELECT p.id FROM people p WHERE p.name LIKE ? ESCAPE '\\'"
-            " UNION SELECT al.person_id FROM people_aliases al WHERE al.alias LIKE ? ESCAPE '\\'",
-            (like, like),
+            _PEOPLE_CALLED, {**alias_sources.reader(viewer), "like": like}
         )
         return frozenset(str(row["id"]) for row in rows)
 

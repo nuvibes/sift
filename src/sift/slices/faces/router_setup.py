@@ -461,7 +461,7 @@ async def make_person_from_fingerprints(
     while True:
         try:
             person_id = await service.make_person_from_entry(
-                entry_id, by=viewer.id, join=answer.join, beside=beside
+                entry_id, by=viewer.id, viewer=viewer, join=answer.join, beside=beside
             )
             break
         except NameTaken as taken:
@@ -541,6 +541,7 @@ async def export_pack(
         person_ids=people,
         entry_ids=entries,
         include_pictures=body.include_pictures,
+        viewer=viewer,
     )
     log.info("faces.pack.exported", people=len(people), waiting=len(entries), bytes=len(raw))
     return Response(

@@ -75,11 +75,13 @@ class Narrowed:
 
 
 def _with_neighbours(
-    described: AssetFilter, neighbours: tuple[tuple[str, float], ...]
+    described: AssetFilter,
+    neighbours: tuple[tuple[str, float], ...],
+    held: tuple[Where, ...] = (),
 ) -> AssetFilter:
     """A query whose WORDS are answered two ways together: the index, or the model, or both."""
     named = Where("assets", tuple(asset_id for asset_id, _ in neighbours))
-    words = AnyOf((named, AllOf(_text(described.text))))
+    words = AnyOf((named, AllOf(_text(described.text) + held)))
     return replace(described, where=AllOf((described.where, words)), neighbours=neighbours)
 
 
@@ -208,12 +210,13 @@ class FilterCompiler:
             return await self._by_file(viewer, parse(raw), need=need)
 
         described = await self.constrain(viewer, raw, match_text=False)
+        held = await self._access.not_found_by(viewer, words)
 
         async def ask(reach: int) -> tuple[AssetFilter, int] | None:
             neighbours = await semantic.neighbours(words, limit=reach, asker=viewer)
             if neighbours is None:
                 return None
-            return _with_neighbours(described, neighbours), len(neighbours)
+            return _with_neighbours(described, neighbours, held), len(neighbours)
 
         widened = await self._widen(viewer, ask, need=need)
         return Narrowed(plain) if widened is None else widened
@@ -246,9 +249,13 @@ class FilterCompiler:
         if query.screen_media:
             where = _and(where, (Where("media_type", query.screen_media),))
 
+        typed: tuple[Constraint, ...] = ()
+        if match_text and query.text is not None:
+            typed = _text(query.text) + await self._access.not_found_by(viewer, query.text)
+
         try:
             return AssetFilter(
-                where=_and(where, _text(query.text) if match_text else ()),
+                where=_and(where, typed),
                 text=query.text,
                 folder_scope=tuple(folders),
                 # How far each of those folders reaches. Carried on every filter rather than only

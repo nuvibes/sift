@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.alias_sources import alias_held
 from sift.kernel.access.entity_facets import tag_seen
 from sift.kernel.access.sites import site_address
 from sift.kernel.sql_splice import splice
@@ -127,12 +128,19 @@ RETURNING *
 #: The alias comes back with the id, so the event's payload can say WHICH name went. Read out of
 #: the delete itself rather than by a second statement: a name looked up afterwards is nothing at
 #: all, and one looked up before is a second read of a row this one already has in hand.
-_DELETE_ALIAS = "DELETE FROM people_aliases WHERE id = ? AND person_id = ? RETURNING id, alias"
+_DELETE_ALIAS = (
+    "DELETE FROM people_aliases WHERE id = ? AND person_id = ? RETURNING id, alias, merged_from"
+)
 
 
-_ALIASES_OF_PERSON = """
-SELECT * FROM people_aliases WHERE person_id = ? ORDER BY COALESCE(alias_sort, alias) ASC, id ASC
-"""
+_ALIASES_OF_PERSON = splice(
+    """
+SELECT al.id, al.person_id, al.alias FROM people_aliases al
+ WHERE al.person_id = :person AND NOT {{HELD}}
+ ORDER BY COALESCE(al.alias_sort, al.alias) ASC, al.id ASC
+""",
+    HELD=alias_held("person", "al"),
+)
 
 
 # Where somebody can be found.
@@ -317,20 +325,27 @@ UPDATE sites SET notes = ? WHERE id = ? RETURNING *
 
 # --- A site's record -------------------------------------------------------------------------
 _INSERT_SITE_ALIAS = (
-    "INSERT OR IGNORE INTO site_aliases (id, site_id, alias, alias_sort, added_at)"
-    " VALUES (?, ?, ?, ?, ?)"
+    "INSERT OR IGNORE INTO site_aliases (id, site_id, alias, alias_sort, added_at, merged_from)"
+    " VALUES (?, ?, ?, ?, ?, ?)"
 )
 
 
-#: What this site's aliases arrived at, before the record form rewrites the list.
-_SITE_ALIAS_MOMENTS = "SELECT alias, added_at FROM site_aliases WHERE site_id = ?"
+#: What the record form is about to rewrite: when each alias came, what it came from, and whether it
+#: is held from the one saving.
+_SITE_ALIAS_MOMENTS = splice(
+    "SELECT sa.alias, sa.added_at, sa.merged_from, {{HELD}} AS held"
+    " FROM site_aliases sa WHERE sa.site_id = :site",
+    HELD=alias_held("site", "sa"),
+)
 
 
 _CLEAR_SITE_ALIASES = "DELETE FROM site_aliases WHERE site_id = ?"
 
 
-_SITE_ALIASES = (
-    "SELECT alias FROM site_aliases WHERE site_id = ? ORDER BY COALESCE(alias_sort, alias), id"
+_SITE_ALIASES = splice(
+    "SELECT sa.alias FROM site_aliases sa WHERE sa.site_id = :site AND NOT {{HELD}}"
+    " ORDER BY COALESCE(sa.alias_sort, sa.alias), sa.id",
+    HELD=alias_held("site", "sa"),
 )
 
 

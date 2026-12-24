@@ -56,6 +56,9 @@ class Watching:
         self.filters: list[AssetFilter] = []
         self.sorts: list[str] = []
 
+    async def not_found_by(self, viewer: Any, text: Any) -> tuple[()]:
+        return ()
+
     async def visible_assets(self, viewer: Any, **kwargs: Any) -> Any:
         self.filters.append(kwargs["asset_filter"])
         self.sorts.append(kwargs["sort"])
@@ -329,6 +332,9 @@ class Selective:
         self._allowed = allowed
         self.totals: list[int] = []
         self.reached: list[int] = []
+
+    async def not_found_by(self, viewer: Any, text: Any) -> tuple[()]:
+        return ()
 
     async def visible_assets(self, viewer: Any, **kwargs: Any) -> Any:
         kept = [name for name in _named(kwargs["asset_filter"].where) if name in self._allowed]

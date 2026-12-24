@@ -50,11 +50,12 @@ router = APIRouter(tags=["faces"])
 
 async def _searched(
     service: Annotated[FaceService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
     q: Annotated[str, Query(max_length=120)] = "",
 ) -> frozenset[str] | None:
     """The People a tab's search box found: whose name or an alias holds the words, or None for
     no words. A list narrows to them on the server, so the count and the pages follow it."""
-    return await service.people_called(q)
+    return await service.people_called(viewer, q)
 
 
 # --- reading ----------------------------------------------------------------------------------

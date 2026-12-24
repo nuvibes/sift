@@ -33,6 +33,14 @@ _CATALOG_82_INDEXES = (
 )
 
 
+#: The aliases a merge left, partial: a search by words asks which of them its reader is not told.
+ALIASES_MERGED_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_people_aliases_merged"
+    " ON people_aliases(id) WHERE merged_from IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS ix_site_aliases_merged"
+    " ON site_aliases(id) WHERE merged_from IS NOT NULL",
+)
+
 #: A username's filings newest first, so the newest one a viewer may see is a seek that stops early.
 USERNAME_FILINGS_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_asset_usernames_username"
@@ -68,6 +76,7 @@ _CATALOG_INDEXES = (
     schema_columns.INDEX_PEOPLE_KEPT_FROM_SWAPS,
     "CREATE INDEX IF NOT EXISTS ix_people_aliases_alias ON people_aliases(alias COLLATE NOCASE)",
     "CREATE INDEX IF NOT EXISTS ix_people_aliases_person ON people_aliases(person_id)",
+    *ALIASES_MERGED_INDEXES,
     "CREATE INDEX IF NOT EXISTS ix_people_links_person ON people_links(person_id)",
     "CREATE INDEX IF NOT EXISTS ix_people_links_site ON people_links(site_id)",
     "CREATE INDEX IF NOT EXISTS ix_people_links_url ON people_links(url)",

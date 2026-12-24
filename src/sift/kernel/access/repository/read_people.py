@@ -7,11 +7,13 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access import alias_sources
 from sift.kernel.access.constraints import (
     NO_FILTER,
     NO_NARROWING,
     AssetFilter,
     EntityNarrowing,
+    Where,
 )
 from sift.kernel.access.repository.core import _POINT_WHERE, RepositoryCore
 from sift.kernel.access.repository.entities import (
@@ -312,6 +314,10 @@ class PeopleReads(RepositoryCore):
             self._unfiltered() | self._person_params(viewer, person_id=person_id, limit=1),
         )
         return _suggested(rows[0]) if rows else None
+
+    async def not_found_by(self, viewer: Viewer, text: str | None) -> tuple[Where, ...]:
+        """See `alias_sources.not_found_by`."""
+        return await alias_sources.not_found_by(self._db, viewer, text)
 
     async def visible_people(
         self, viewer: Viewer, person_ids: Sequence[str]

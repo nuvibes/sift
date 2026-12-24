@@ -16,6 +16,7 @@ from sift.kernel.access import (
     ObjectType,
     PeoplePage,
     Viewer,
+    alias_sources,
 )
 from sift.kernel.access.entity_facets import tag_seen_binds
 from sift.kernel.access.history_events import FEED_FOLD_SHOWN
@@ -249,8 +250,9 @@ class PersonRecordMixin(PeopleBase):
 
     # --- aliases ------------------------------------------------------------------------
 
-    async def add_alias(self, person_id: str, alias: str) -> Alias:
-        """Add an explicit "also known as"."""
+    async def add_alias(self, person_id: str, alias: str, *, by: Viewer | None = None) -> Alias:
+        """Add an explicit "also known as". One this person already has, held from `by`, is added as
+        any other is: `by` cannot be told of it."""
         async with telling(
             self._db, whoever_sees("person", person_id), About.LIBRARY
         ) as connection:
@@ -259,9 +261,13 @@ class PersonRecordMixin(PeopleBase):
                     _INSERT_ALIAS, (new_id(), person_id, alias, sort_key(alias), self._now())
                 )
             )
-        if not rows:
+            row = (
+                rows[0]
+                if rows
+                else await alias_sources.written_again(connection, by, on=person_id, alias=alias)
+            )
+        if row is None:
             raise DuplicateAlias(person_id)
-        row = rows[0]
         return Alias(id=row["id"], person_id=row["person_id"], alias=row["alias"])
 
     async def ensure_alias(self, person_id: str, alias: str) -> Alias | None:
@@ -329,8 +335,10 @@ class PersonRecordMixin(PeopleBase):
         )
         return None if row is None else _link_from_row(row)
 
-    async def aliases_of(self, person_id: str) -> list[Alias]:
-        rows = await self._db.fetch_all(_ALIASES_OF_PERSON, (person_id,))
+    async def aliases_of(self, person_id: str, viewer: Viewer | None = None) -> list[Alias]:
+        """This person's aliases, without any held from `viewer`."""
+        bound = {**alias_sources.reader(viewer), "person": person_id}
+        rows = await self._db.fetch_all(_ALIASES_OF_PERSON, bound)
         return [Alias(id=row["id"], person_id=row["person_id"], alias=row["alias"]) for row in rows]
 
     # --- what a viewer thinks of a person or a site ---------------------------------

@@ -12,6 +12,9 @@ A trigger on each table writes them, whoever deletes. A write that takes the fil
 before the thing itself calls `keep` first, while they still say what its counts were: its rows are
 not `held` until the delete itself makes them so. An Undo that puts a thing back under its own id,
 and a merge that lets one go, call `forget`.
+
+A merge leaves names behind (`alias_sources`), so `keep_never_shown` keeps, as `held` 2, each guest
+no file of the one going is shared with. History, which asks for 1, is not told of it.
 """
 
 from __future__ import annotations
@@ -327,6 +330,45 @@ async def keep(connection: Connection, kind: str, *things: str) -> None:
         await connection.execute(_KEEP[kind], {"thing": thing})
 
 
+# Whoever could open none of its files, hidden from them or not: they never knew of it.
+_NEVER_SHOWN: Final = {
+    kind: splice(
+        """
+INSERT INTO gone_from_hidden (user_id, kind, thing_id, held)
+SELECT u.id, '{{KIND}}', :thing, 2 FROM users u
+ WHERE u.role <> 'admin'
+   AND NOT EXISTS (SELECT 1 FROM {{COUNTS}} c
+                    WHERE c.user_id = u.id AND c.kind = '{{KIND}}' AND c.object_id = :thing
+                      AND c.permitted > 0)
+   AND {{NOT_KEPT}}""",
+        KIND=kind,
+        COUNTS=kept_counts(
+            CountsOf.THING, *FILES, reader="u.id", kind=f"'{kind}'", object_id=":thing"
+        ),
+        NOT_KEPT=splice(_NOT_KEPT, KIND=kind, THING=":thing"),
+    )
+    for kind in ("person", "site")
+}
+
+
+_SHOWN_AFTER_ALL = """
+DELETE FROM gone_from_hidden
+ WHERE user_id IN (SELECT id FROM users) AND kind = ? AND thing_id = ? AND held = 2
+"""
+
+
+async def keep_never_shown(connection: Connection, kind: str, *things: str) -> None:
+    """After `keep`, the guests each of these about to be merged away was never shown to: at the
+    press, before a grant naming one is forgotten or a file of it moves. A kind whose merge leaves
+    no name behind has none to keep."""
+    if kind not in _NEVER_SHOWN:
+        return
+    for thing in things:
+        # What an earlier press that was not carried out wrote.
+        await connection.execute(_SHOWN_AFTER_ALL, (kind, thing))
+        await connection.execute(_NEVER_SHOWN[kind], {"thing": thing})
+
+
 async def forget(connection: Connection, kind: str, *things: str) -> None:
     """These stay after all, or an Undo puts them back under their own ids."""
     for thing in things:
@@ -386,6 +428,40 @@ SELECT u.id, g.kind, g.id, 0, u.pin_hash IS NOT NULL FROM gone g CROSS JOIN user
         ]
     ),
 )
+
+# Each alias a merge left, by the merges History has into the one it is on: the name that went, a
+# name the line says it brought, or, where the line names fewer than it counts, any there by then.
+_ALIASES_MERGED = """
+SELECT al.id AS id, json_group_array(DISTINCT s.subject_id) AS sources
+  FROM workbench_decisions d
+  JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = '{{KIND}}'
+  JOIN {{TABLE}} al ON al.{{OWNER}} = d.object_id
+ WHERE d.verb = 'merged' AND d.object_kind = '{{KIND}}'
+   AND (al.alias = s.name COLLATE NOCASE
+        OR EXISTS (SELECT 1 FROM json_each({{SAID}}, '$.named.aliases') n
+                    WHERE json_extract(n.value, '$.name') = al.alias COLLATE NOCASE)
+        OR (COALESCE(json_extract({{SAID}}, '$.aliases'), 1)
+              > COALESCE(json_array_length({{SAID}}, '$.named.aliases'), 0)
+            AND COALESCE(al.added_at, 0) <= d.decided_at))
+ GROUP BY al.id
+"""
+_SAID_AS_JSON = "CASE WHEN json_valid(d.payload) THEN d.payload ELSE '{}' END"
+_ALIASES_MERGED_OF: Final = {
+    kind: splice(_ALIASES_MERGED, KIND=kind, TABLE=table, OWNER=owner, SAID=_SAID_AS_JSON)
+    for kind, table, owner in (
+        ("person", "people_aliases", "person_id"),
+        ("site", "site_aliases", "site_id"),
+    )
+}
+
+
+async def aliases_merged(connection: Connection, kind: str) -> list[tuple[str, str]]:
+    """Each alias of this kind that History says a merge left, with the ids it came from as JSON."""
+    if not await table_exists(connection, "workbench_decision_subjects"):
+        return []
+    rows = await connection.execute_fetchall(_ALIASES_MERGED_OF[kind])
+    return [(str(row[0]), str(row[1])) for row in rows]
+
 
 _NOT_KNOWN = """
 SELECT COUNT(DISTINCT user_id) AS users,

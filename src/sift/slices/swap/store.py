@@ -13,10 +13,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from sift.kernel.access.alias_sources import alias_held, reader
+from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About, announce, announce_now, telling
 from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.ledger import Actor, record_event
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import VIA_SWAP, Subject
 from sift.slices.swap.transfer import chunk_count
 
@@ -800,10 +803,11 @@ async def peer_of(database: Database, short_id: str) -> str | None:
 # stash-box ids an offer carries, and, on the guest, which of its people a stash-box id names.
 
 #: A person's other names, in the order their page lists them.
-_ALIASES_OF_PEOPLE = (
-    "SELECT person_id, alias FROM people_aliases"
-    " WHERE person_id IN (SELECT value FROM json_each(?))"
-    " ORDER BY person_id, COALESCE(alias_sort, alias), id"
+_ALIASES_OF_PEOPLE = splice(
+    "SELECT al.person_id, al.alias FROM people_aliases al"
+    " WHERE al.person_id IN (SELECT value FROM json_each(:people)) AND NOT {{HELD}}"
+    " ORDER BY al.person_id, COALESCE(al.alias_sort, al.alias), al.id",
+    HELD=alias_held("person", "al"),
 )
 
 #: The stash-box ids held for each of these people, one per box they are linked on.
@@ -821,12 +825,16 @@ _PEOPLE_BY_BOX = (
 )
 
 
-async def aliases_of_people(database: Database, person_ids: list[str]) -> dict[str, list[str]]:
-    """Each of these people's aliases, keyed by person. A person with none is absent."""
+async def aliases_of_people(
+    database: Database, person_ids: list[str], viewer: Viewer | None = None
+) -> dict[str, list[str]]:
+    """Each of these people's aliases, keyed by person, without any held from `viewer`. A person
+    with none is absent."""
     found: dict[str, list[str]] = {}
     if not person_ids:
         return found
-    for row in await database.fetch_all(_ALIASES_OF_PEOPLE, (json.dumps(person_ids),)):
+    bound = {**reader(viewer), "people": json.dumps(person_ids)}
+    for row in await database.fetch_all(_ALIASES_OF_PEOPLE, bound):
         found.setdefault(str(row["person_id"]), []).append(str(row["alias"]))
     return found
 

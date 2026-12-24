@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from sift.kernel.access.alias_sources import alias_held
 from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
 from sift.kernel.access.filter_parts import foreign_shelf
 from sift.kernel.access.kept_counts import FILES, CountsOf, any_shown, kept_counts, owed_to_cards
@@ -254,7 +255,8 @@ WITH
 matched(person_id) AS (
   SELECT id FROM people WHERE :is_admin = 1 AND name = :term COLLATE NOCASE
   UNION
-  SELECT person_id FROM people_aliases WHERE :is_admin = 1 AND alias = :term COLLATE NOCASE
+  SELECT al.person_id FROM people_aliases al
+   WHERE :is_admin = 1 AND al.alias = :term COLLATE NOCASE AND NOT {{HELD}}
   UNION
   SELECT person_id FROM usernames
    WHERE :is_admin = 1 AND person_id IS NOT NULL AND name = :term COLLATE NOCASE
@@ -263,7 +265,8 @@ matched(person_id) AS (
    WHERE :is_admin = 0 AND {{SHOWN}}
      AND (p.name = :term COLLATE NOCASE
           OR EXISTS (SELECT 1 FROM people_aliases al
-                      WHERE al.person_id = p.id AND al.alias = :term COLLATE NOCASE)
+                      WHERE al.person_id = p.id AND al.alias = :term COLLATE NOCASE
+                        AND NOT {{HELD}})
           OR EXISTS (SELECT 1 FROM usernames un
                       WHERE un.person_id = p.id AND un.name = :term COLLATE NOCASE
                         AND {{USERNAME_SHOWN}}))
@@ -286,6 +289,7 @@ SELECT p.id
  LIMIT :limit
 """,
     KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'person'", object_id="p.id"),
+    HELD=alias_held("person", "al"),
     SHOWN=shown("person", "p"),
     USERNAME_SHOWN=_A_USERNAME_SHOWS_ITS_PERSON.format(u="un"),
 )

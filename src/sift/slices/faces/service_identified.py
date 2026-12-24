@@ -160,10 +160,10 @@ class IdentifiedMixin(VisibilityMixin):
             )
         return out, len(cards)
 
-    async def people_called(self, words: str) -> frozenset[str] | None:
+    async def people_called(self, viewer: Viewer, words: str) -> frozenset[str] | None:
         """Who a tab's search box narrows to, or None for no words (`Store.people_called`)."""
         wanted = words.strip()
-        return None if not wanted else await self._store.people_called(wanted)
+        return None if not wanted else await self._store.people_called(wanted, viewer)
 
     async def known_people_preview(self, viewer: Viewer, *, most: int) -> tuple[list[str], int]:
         """The board's card: the first face of each of the first `most` people, and their count."""

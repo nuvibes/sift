@@ -253,7 +253,7 @@ async def read_site(
     # those rows, which keeps a record off every row of the wall that shares that statement.
     return view.model_copy(
         update={
-            "record": await service.site_record(site_id),
+            "record": await service.site_record(site_id, viewer),
             "o_count": await access.o_count_of_site(viewer, found.id),
         }
     )
@@ -360,7 +360,7 @@ async def update_site(
     # reference whose id only the server knows (saving a network nobody has typed before creates
     # it).
     written = await _site_written(access, viewer, updated)
-    return written.model_copy(update={"record": await service.site_record(site_id)})
+    return written.model_copy(update={"record": await service.site_record(site_id, viewer)})
 
 
 def _site_name_taken(name: str) -> HTTPException:
@@ -392,7 +392,7 @@ async def _write_site_details(
     if "aliases" in sent or "parent" in sent:
         try:
             await service.set_site_record(
-                site_id, aliases=body.aliases or [], parent=body.parent, actor=actor
+                site_id, aliases=body.aliases or [], parent=body.parent, actor=actor, by=viewer
             )
         except SiteLoop:  # pragma: no cover (refused above; only a race between the two reaches)
             raise _site_loop() from None

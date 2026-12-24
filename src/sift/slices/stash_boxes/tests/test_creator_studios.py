@@ -231,7 +231,9 @@ async def test_whose_hidden_held_the_site_is_kept_as_it_goes_and_let_go_as_it_is
 
 async def test_undo_puts_the_site_back_whole(db: Database) -> None:
     await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 3)
+    await db.execute("UPDATE site_aliases SET merged_from = '[\"gone\"]'")
     before = await _whole(db)
+    assert '["gone"]' in str(before)
     await _repaired(db)
     receipt = await db.fetch_one(
         "SELECT id, payload FROM workbench_decisions WHERE queue = ?", (QUEUE,)

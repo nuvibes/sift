@@ -38,6 +38,7 @@ function weighed(over: Partial<Weighed> = {}): Weighed {
 		children_named: [],
 		filled: [],
 		job_id: null,
+		hidden_by: null,
 		...over
 	};
 }

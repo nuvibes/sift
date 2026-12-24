@@ -21,6 +21,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		begunWords,
+		hidesWords,
 		mergeSeveral,
 		problemFrom,
 		weighSeveral,
@@ -409,10 +410,15 @@
 				"This merge can't be undone"
 			];
 		}
+		const hides = hidesWords(weighed);
 		return [
+			...(hides === null ? [] : [hides]),
 			'Details already filled in stay as they are',
-			`${leader} ${going.length === 1 ? 'is' : 'are'} then removed, and the ` +
-				`${going.length === 1 ? 'name stays' : 'names stay'} searchable`,
+			/* A name out of Hidden is not found while Hidden is locked, so nothing is promised. */
+			`${leader} ${going.length === 1 ? 'is' : 'are'} then removed` +
+				(!weighed.name_held
+					? `, and the ${going.length === 1 ? 'name stays' : 'names stay'} searchable`
+					: ''),
 			'No file is deleted',
 			"This merge can't be undone"
 		];

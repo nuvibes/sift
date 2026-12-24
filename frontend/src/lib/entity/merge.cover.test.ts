@@ -22,9 +22,10 @@ it('names every song going, and counts their files and nothing else', async () =
 		body: { songs: ['s1', 's2', 's3'], into: 's3' }
 	});
 	expect(weighed).toMatchObject({ into_name: 'low tide', from_name: 'ebb, slack', files: 9 });
-	const { into_name, from_name, files, job_id, ...rest } = weighed;
+	const { into_name, from_name, files, job_id, hidden_by, name_held, ...rest } = weighed;
 	expect(Object.values(rest).every((one) => one === 0 || (one as []).length === 0)).toBe(true);
-	expect([into_name, from_name, files, job_id]).toEqual(['low tide', 'ebb, slack', 9, null]);
+	expect([into_name, from_name, files]).toEqual(['low tide', 'ebb, slack', 9]);
+	expect([job_id, hidden_by, name_held]).toEqual([null, null, false]);
 });
 
 it('says a large one has begun, once it is handed to a task', async () => {

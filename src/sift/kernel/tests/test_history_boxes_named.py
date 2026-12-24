@@ -17,6 +17,7 @@ import pytest
 # Imported for their side effect: registering the stash-boxes' and the record's tables.
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel.access import Role
 from sift.kernel.access.history_boxes import (
     _Held,
     agreeing_with_box,
@@ -28,6 +29,7 @@ from sift.kernel.access.history_events import LedgerEvent, Thing
 from sift.kernel.access.sentences import FilledField, text_of
 from sift.kernel.db import Database
 from sift.kernel.sorting import sort_key
+from sift.testing.fixtures import alias_from_hidden, create_user
 
 pytestmark = pytest.mark.anyio
 
@@ -88,6 +90,18 @@ async def test_the_links_a_run_added_are_said_by_their_sites_address(db: Databas
 
     assert fields is not None and len(fields) == 1
     assert _said(fields[0]) == ("quillhouse-shop.invalid",)
+
+
+async def test_an_alias_held_from_whoever_reads_is_not_said_as_filled_or_as_agreeing(
+    db: Database,
+) -> None:
+    hider, other = await create_user(db, Role.ADMIN), await create_user(db, Role.ADMIN)
+    await alias_from_hidden(db, PERSON, "Nadia Vance", hider=hider.id)
+    await _answered(db, "person", PERSON, {"aliases": ["Nadia Vance"]})
+
+    for viewer, said in ((hider, []), (other, [("Nadia Vance",)])):
+        agreed = await agreeing_with_box(db, "person", PERSON, BOX, viewer)
+        assert [_said(one) for one in agreed] == said
 
 
 async def test_a_parent_is_said_as_the_site_it_is_and_one_not_here_by_its_words(

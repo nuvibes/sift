@@ -341,6 +341,8 @@ CREATE TABLE IF NOT EXISTS people_aliases (
   alias     TEXT NOT NULL,
   alias_sort TEXT,
   added_at  INTEGER,
+  -- The ids of the merged-away people it came from, a JSON array (`alias_sources`).
+  merged_from TEXT,
   UNIQUE(person_id, alias COLLATE NOCASE)
 )
 """
@@ -560,6 +562,8 @@ CREATE TABLE IF NOT EXISTS site_aliases (
   alias       TEXT NOT NULL,
   alias_sort  TEXT,
   added_at    INTEGER,
+  -- As `people_aliases` has it.
+  merged_from TEXT,
   UNIQUE(site_id, alias COLLATE NOCASE)
 )
 """

@@ -690,3 +690,17 @@ async def plain_files(database: Database, folder_id: str, count: int) -> None:
                 " SELECT ?, ?, root_id, id, ?, 'f', 0, 0 FROM folders WHERE id = ?",
                 (new_id(), asset_id, f"{asset_id}.mp4", folder_id),
             )
+
+
+async def alias_from_hidden(db: Database, person_id: str, alias: str, *, hider: str) -> None:
+    """An alias a merge left on this person, of somebody `hider` had in Hidden."""
+    gone = new_id()
+    await db.execute(
+        "INSERT INTO gone_from_hidden (user_id, kind, thing_id, held) VALUES (?, 'person', ?, 1)",
+        (hider, gone),
+    )
+    await db.execute(
+        "INSERT INTO people_aliases (id, person_id, alias, alias_sort, added_at, merged_from)"
+        " VALUES (?, ?, ?, ?, 0, json_array(?))",
+        (new_id(), person_id, alias, sort_key(alias), gone),
+    )

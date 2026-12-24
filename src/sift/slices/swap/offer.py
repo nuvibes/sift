@@ -397,6 +397,7 @@ async def people_of(
     database: Database,
     selection: Selection,
     *,
+    viewer: Viewer | None = None,
     faces: FaceDescriptions | None = None,
     peer_model: str | None = None,
 ) -> list[PersonFacts]:
@@ -407,7 +408,7 @@ async def people_of(
     ids = [one.id for one in everyone]
     if not ids:
         return []
-    aliases = await store.aliases_of_people(database, ids)
+    aliases = await store.aliases_of_people(database, ids, viewer)
     boxes = await store.box_ids_of_people(database, ids)
     described = (
         await faces.descriptions(ids, peer_model=peer_model) if faces is not None else None
@@ -656,5 +657,5 @@ async def offer_for(
     `peer_model` is the face model the guest's hello named (see `FaceDescriptions`); `only` is
     `files_of`'s."""
     selection = await files_of(access, database, search, viewer, chosen, only=only)
-    people = await people_of(database, selection, faces=faces, peer_model=peer_model)
+    people = await people_of(database, selection, viewer=viewer, faces=faces, peer_model=peer_model)
     return build(selection, people, share_boxes=share_boxes)

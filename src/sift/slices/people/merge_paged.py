@@ -13,7 +13,14 @@ from __future__ import annotations
 
 import time
 
-from sift.kernel.access import ObjectType, Repository, merge_pages, merging, visibility_refill
+from sift.kernel.access import (
+    ObjectType,
+    Repository,
+    Viewer,
+    merge_pages,
+    merging,
+    visibility_refill,
+)
 from sift.kernel.access.merge_pages import Moved, Paged, paced
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing, whoever_sees
@@ -204,10 +211,15 @@ async def carry_out(
 
 
 async def begin_people(
-    database: Database, *, losing: list[str], keeping: str, actor: Actor
+    database: Database,
+    *,
+    losing: list[str],
+    keeping: str,
+    actor: Actor,
+    viewer: Viewer | None = None,
 ) -> merge.Weighed | None:
     """The press of a large merge of people: weighed, marked and recorded in one short write."""
-    ready = await merge.prepare(database, losing=losing, keeping=keeping)
+    ready = await merge.prepare(database, losing=losing, keeping=keeping, viewer=viewer)
     if ready is None:  # pragma: no cover (the route resolved every id a line before)
         return None
     going = [
@@ -224,10 +236,15 @@ async def begin_people(
 
 
 async def begin_sites(
-    database: Database, *, losing: list[str], keeping: str, actor: Actor
+    database: Database,
+    *,
+    losing: list[str],
+    keeping: str,
+    actor: Actor,
+    viewer: Viewer | None = None,
 ) -> site_merge.Weighed | None:
     """The press of a large merge of Sites; `BothHaveALogin` is raised before anything is marked."""
-    ready = await site_merge.prepare(database, losing=losing, keeping=keeping)
+    ready = await site_merge.prepare(database, losing=losing, keeping=keeping, viewer=viewer)
     if ready is None:  # pragma: no cover (the route resolved every id a line before)
         return None
     going = [

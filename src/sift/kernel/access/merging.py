@@ -85,6 +85,7 @@ async def mark(
     """Mark each of `going` as merging into `keeping`, in the order given."""
     # Before a page of its files moves.
     await gone_from_hidden.keep(connection, kind, *(one.id for one in going))
+    await gone_from_hidden.keep_never_shown(connection, kind, *(one.id for one in going))
     for place, one in enumerate(going):
         await connection.execute(_MARK, (kind, one.id, keeping, one.name, place, one.rows, now))
 

@@ -5,11 +5,12 @@ on it."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from sift.kernel.access import (
     ObjectType,
     Viewer,
+    alias_sources,
     ensure_site,
     gone_from_hidden,
 )
@@ -63,6 +64,35 @@ from sift.slices.people.service_statements import (
 from sift.slices.people.site_merge import _COUNT_FILES
 
 log = get_logger(__name__)
+
+
+async def _write_aliases(
+    connection: Connection,
+    site_id: str,
+    typed: Sequence[str],
+    held: Mapping[str, Row],
+    unseen: Mapping[str, Row],
+    now: int,
+) -> None:
+    """A Site's other names as a save leaves them, on a Site that has none: the ones typed, then
+    the `unseen`, which the save was not told of. One that was `held` before keeps the moment it
+    was added and what it came from."""
+    rows: list[tuple[str, object, object]] = []
+    for alias in dict.fromkeys(one.strip() for one in typed):
+        stays = held.get(alias.casefold())
+        if stays is None:
+            rows.append((alias, now, None))
+        else:
+            rows.append((alias, stays["added_at"] or now, stays["merged_from"]))
+    rows += [(str(row["alias"]), row["added_at"], row["merged_from"]) for row in unseen.values()]
+    await connection.executemany(
+        _INSERT_SITE_ALIAS,
+        [
+            (new_id(), site_id, alias, sort_key(alias), added_at, came_from)
+            for alias, added_at, came_from in rows
+            if alias
+        ],
+    )
 
 
 class SiteRecordMixin(PeopleBase):
@@ -301,9 +331,9 @@ class SiteRecordMixin(PeopleBase):
                 )
         return bool(rows)
 
-    async def site_record(self, site_id: str) -> dict[str, object]:
-        """A site's record fields, by field key, for the page that draws one."""
-        aliases = [str(row["alias"]) for row in await self._db.fetch_all(_SITE_ALIASES, (site_id,))]
+    async def site_record(self, site_id: str, viewer: Viewer | None = None) -> dict[str, object]:
+        """A site's record fields, by field key, for the page that draws one to `viewer`."""
+        aliases = await self.site_aliases(site_id, viewer)
         parent = await self._db.fetch_one(_SITE_PARENT, (site_id,))
         record: dict[str, object] = {}
         if aliases:
@@ -322,9 +352,10 @@ class SiteRecordMixin(PeopleBase):
             record["parent_id"] = str(parent["id"])
         return record
 
-    async def site_aliases(self, site_id: str) -> list[str]:
-        """A site's other names, in reading order."""
-        rows = await self._db.fetch_all(_SITE_ALIASES, (site_id,))
+    async def site_aliases(self, site_id: str, viewer: Viewer | None = None) -> list[str]:
+        """A site's other names, in reading order, without any held from `viewer`."""
+        bound = {**alias_sources.reader(viewer), "site": site_id}
+        rows = await self._db.fetch_all(_SITE_ALIASES, bound)
         return [str(row["alias"]) for row in rows]
 
     async def add_site_alias(self, site_id: str, alias: str) -> bool:
@@ -336,16 +367,23 @@ class SiteRecordMixin(PeopleBase):
             return False
         await self._write_shared(
             _INSERT_SITE_ALIAS,
-            (new_id(), site_id, cleaned, sort_key(cleaned), self._now()),
+            (new_id(), site_id, cleaned, sort_key(cleaned), self._now(), None),
             kind="site",
             of=site_id,
         )
         return True
 
     async def set_site_record(
-        self, site_id: str, *, aliases: Sequence[str], parent: str | None, actor: Actor
+        self,
+        site_id: str,
+        *,
+        aliases: Sequence[str],
+        parent: str | None,
+        actor: Actor,
+        by: Viewer | None = None,
     ) -> None:
-        """Write a site's other names and its parent, both replaced whole."""
+        """Write a site's other names and its parent, both replaced whole. An alias held from `by`
+        stays, since nothing told them they were taking it off."""
         wanted = parent.strip() if parent else ""
         parent_id = None
         if wanted:
@@ -359,35 +397,29 @@ class SiteRecordMixin(PeopleBase):
             parent_id = await ensure_site(self._db, wanted, made=_made_by(actor))
         now = self._now()
         named = await self._site_names([site_id])
-        held = {
-            str(row["alias"]).casefold(): row["added_at"]
-            for row in await self._db.fetch_all(_SITE_ALIAS_MOMENTS, (site_id,))
-        }
+        rows = await self._db.fetch_all(
+            _SITE_ALIAS_MOMENTS, {**alias_sources.reader(by), "site": site_id}
+        )
+        held = {str(row["alias"]).casefold(): row for row in rows if not row["held"]}
+        unseen = {str(row["alias"]).casefold(): row for row in rows if row["held"]}
         was = await self._db.fetch_one(_SITE_PARENT, (site_id,))
         # What the save moved, and only that: the line names each field in it, so a field that
         # stayed as it was would be said as edited ("the parent site" on a Site that has none).
         kept = [one for one in aliases if one.strip()]
         moved: dict[str, object] = {}
         if {one.strip().casefold() for one in kept} != set(held):
-            moved["aliases"] = kept
+            # A name a merge left was another Site's, and may be in a User's Hidden: not repeated.
+            moved["aliases"] = [
+                one
+                for one in kept
+                if (was_there := held.get(one.strip().casefold())) is None
+                or was_there["merged_from"] is None
+            ]
         if parent_id != (str(was["id"]) if was is not None else None):
             moved["parent"] = wanted or None
         async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             await connection.execute(_CLEAR_SITE_ALIASES, (site_id,))
-            for alias in dict.fromkeys(one.strip() for one in aliases):
-                if alias:
-                    await connection.execute(
-                        _INSERT_SITE_ALIAS,
-                        (
-                            new_id(),
-                            site_id,
-                            alias,
-                            sort_key(alias),
-                            # An alias that survives the save keeps the moment it arrived at. Only
-                            # one that was not on the row before is new.
-                            held.get(alias.casefold(), now) or now,
-                        ),
-                    )
+            await _write_aliases(connection, site_id, aliases, held, unseen, now)
             await connection.execute(_SET_SITE_PARENT, (parent_id, site_id))
             # Both lists are replaced whole, so what a save took away leaves nothing behind. The
             # payload says what each moved field ended up with; a save that moved nothing says

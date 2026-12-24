@@ -54,6 +54,8 @@ function weighed(over: Partial<Weighed> = {}): Weighed {
 		children_named: [],
 		filled: [],
 		job_id: null,
+		hidden_by: null,
+		name_held: false,
 		...over
 	};
 }
@@ -449,6 +451,46 @@ it('always promises what does not happen, whatever the counts are', async () => 
 	expect(said).toContain("This merge can't be undone");
 	expect(said.some((one) => one.includes('searchable'))).toBe(true);
 });
+
+it.each([
+	['person', 'Jane'],
+	['person', null],
+	['site', 'Jane'],
+	['site', null]
+] as const)(
+	'says first that the %s kept will be in Hidden where %s takes it there',
+	async (kind, hidden_by) => {
+		const sentence = 'Jane Doe will be in Hidden, because Jane is in Hidden';
+		mocks.weighMerge.mockResolvedValue(weighed({ hidden_by }));
+		drawOne(kind);
+		await settle();
+		press('Jane Doe');
+		await settle();
+
+		const said = lines().filter((one) => one.includes('Hidden') || one.startsWith('Details'));
+		const details = 'Details already filled in stay as they are';
+		expect(said).toEqual(hidden_by === null ? [details] : [sentence, details]);
+	}
+);
+
+it.each([
+	['person', true],
+	['person', false],
+	['site', true],
+	['site', false]
+] as const)(
+	'promises the %s going stays searchable only where its name is not in Hidden (%s)',
+	async (kind, name_held) => {
+		mocks.weighMerge.mockResolvedValue(weighed({ name_held }));
+		drawOne(kind);
+		await settle();
+		press('Jane Doe');
+		await settle();
+
+		expect(lines().filter((one) => one.includes('searchable')).length).toBe(name_held ? 0 : 1);
+		expect(lines().some((one) => one.endsWith('is then removed'))).toBe(name_held);
+	}
+);
 
 it('counts the sites published under one, which move rather than disappear', async () => {
 	// A label whose network is folded into another keeps existing, so the line must not say it is

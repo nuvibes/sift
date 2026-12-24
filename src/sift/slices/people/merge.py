@@ -14,7 +14,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from sift.kernel.access import ObjectType, Repository, gone_from_hidden
+from sift.kernel.access import ObjectType, Repository, Viewer, alias_sources, gone_from_hidden
 from sift.kernel.access.default_covers import assign_if_empty
 from sift.kernel.access.merged import follow
 from sift.kernel.access.sentences import MERGE_NAMES_KEPT
@@ -27,6 +27,7 @@ from sift.kernel.records import Kind as RecordKind
 from sift.kernel.records import Subject as RecordSubject
 from sift.kernel.records import field as record_field
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
 
 log = get_logger(__name__)
@@ -72,7 +73,6 @@ _TABLES: tuple[_Moves, ...] = (
         what="aliases",
         move="UPDATE OR IGNORE people_aliases SET person_id = ? WHERE person_id = ?",
         sweep="DELETE FROM people_aliases WHERE person_id = ?",
-        count="SELECT COUNT(*) AS n FROM people_aliases WHERE person_id = ?",
     ),
     _Moves(
         what="links",
@@ -253,8 +253,22 @@ SELECT u.name AS name, s.name AS site
 """
 
 #: In the order the person's own page lists them (`service._ALIASES_OF_PERSON`).
-_ALIASES_NAMED = """
-SELECT alias AS name FROM people_aliases WHERE person_id = ?
+_ALIASES_NAMED = splice(
+    """
+SELECT al.alias AS name FROM people_aliases al WHERE al.person_id = :of AND NOT {{HELD}}
+ ORDER BY COALESCE(al.alias_sort, al.alias), al.id
+ LIMIT :most
+""",
+    HELD=alias_sources.alias_held("person", "al"),
+)
+_ALIASES_COUNTED = splice(
+    "SELECT COUNT(*) AS n FROM people_aliases al WHERE al.person_id = :of AND NOT {{HELD}}",
+    HELD=alias_sources.alias_held("person", "al"),
+)
+#: For the event, which everybody reads: never one an earlier merge left, which may be in a User's
+#: Hidden.
+_ALIASES_SAID = """
+SELECT alias AS name FROM people_aliases WHERE person_id = ? AND merged_from IS NULL
  ORDER BY COALESCE(alias_sort, alias), id
  LIMIT ?
 """
@@ -287,8 +301,8 @@ _VALUE_AT_MOST = 120
 _NAME = "SELECT name FROM people WHERE id = ?"
 #: The loser's name as an alias on the keeper, added at the moment of the merge.
 _ADD_ALIAS = (
-    "INSERT OR IGNORE INTO people_aliases (id, person_id, alias, alias_sort, added_at)"
-    " VALUES (?, ?, ?, ?, ?)"
+    "INSERT OR IGNORE INTO people_aliases (id, person_id, alias, alias_sort, added_at, merged_from)"
+    " VALUES (?, ?, ?, ?, ?, ?)"
 )
 _ALIAS_HELD = "SELECT 1 FROM people_aliases WHERE person_id = ? AND alias = ? COLLATE NOCASE"
 _REMOVE = "DELETE FROM people WHERE id = ? RETURNING id"
@@ -429,8 +443,11 @@ async def _filled(
     return tuple(filled)
 
 
-async def weigh(database: Database, *, losing: str, keeping: str) -> Weighed | None:
-    """Count what merging one person into another would move; None when either id names nobody."""
+async def weigh(
+    database: Database, *, losing: str, keeping: str, viewer: Viewer | None = None
+) -> Weighed | None:
+    """Count what merging one person into another would move; None when either id names nobody. An
+    alias held from `viewer` is neither named nor counted."""
     names = {}
     for person_id in (losing, keeping):
         row = await database.fetch_one(_NAME, (person_id,))
@@ -447,17 +464,20 @@ async def weigh(database: Database, *, losing: str, keeping: str) -> Weighed | N
     whose = names[losing]
     filled = await _filled(database, going=[losing], keeping=keeping) or ()
     faces = counted.get("faces", 0)
+    bound = {**alias_sources.reader(viewer), "of": losing, "most": NAMED_AT_MOST}
+    (aliases,) = await database.fetch_all(_ALIASES_COUNTED, bound)
+    named = await database.fetch_all(_ALIASES_NAMED, bound)
     return Weighed(
         from_name=whose,
         into_name=names[keeping],
         files=counted.get("files", 0),
         usernames=counted.get("usernames", 0),
-        aliases=counted.get("aliases", 0),
+        aliases=int(aliases["n"]),
         links=counted.get("links", 0),
         faces=faces,
         facts=len(filled),
         usernames_named=await _named(database, _USERNAMES_NAMED, losing, whose, where="site"),
-        aliases_named=await _named(database, _ALIASES_NAMED, losing, whose),
+        aliases_named=tuple(Named(name=str(row["name"]), where=None, whose=whose) for row in named),
         links_named=await _named(database, _LINKS_NAMED, losing, whose),
         faces_from=(Counted(whose=whose, count=faces),) if faces else (),
         filled=filled,
@@ -469,6 +489,7 @@ async def _one_into(
 ) -> list[object]:
     """One person folded into another, inside a transaction somebody else opened."""
     await gone_from_hidden.keep(connection, "person", losing)
+    await alias_sources.carry(connection, "person", losing)
     for table in _TABLES:
         if table.before is not None:
             await connection.execute(table.before, (keeping, losing))
@@ -482,11 +503,13 @@ async def _one_into(
     # A survivor still without a cover gets its first file's, after the carry.
     await assign_if_empty(connection, "person", keeping)
     await follow(connection, kind="person", losing=losing, keeping=keeping, name=name)
-    await _keep_the_name(connection, name=name, on=keeping)
+    await _keep_the_name(connection, name=name, on=keeping, of=losing)
     return list(await connection.execute_fetchall(_REMOVE, (losing,)))
 
 
-async def weigh_many(database: Database, *, losing: Sequence[str], keeping: str) -> Weighed | None:
+async def weigh_many(
+    database: Database, *, losing: Sequence[str], keeping: str, viewer: Viewer | None = None
+) -> Weighed | None:
     """What folding several people into one would move, added up.
 
     None if any id names nobody, or if the survivor is among the ones going.
@@ -501,7 +524,7 @@ async def weigh_many(database: Database, *, losing: Sequence[str], keeping: str)
         from_name="", into_name=str(into["name"]), files=0, usernames=0, aliases=0, links=0, faces=0
     )
     for one in going:
-        weighed = await weigh(database, losing=one, keeping=keeping)
+        weighed = await weigh(database, losing=one, keeping=keeping, viewer=viewer)
         if weighed is None:
             return None
         total = Weighed(
@@ -531,15 +554,20 @@ async def merge_many(
     losing: Sequence[str],
     keeping: str,
     actor: Actor,
+    viewer: Viewer | None = None,
 ) -> Weighed | None:
     """Fold several people into one, in one transaction, so the set is taken whole or not at all.
 
     Folded in the order given, so the first one named wins a blank. The counts come back added up.
     """
-    ready = await prepare(database, losing=losing, keeping=keeping)
+    ready = await prepare(database, losing=losing, keeping=keeping, viewer=viewer)
     if ready is None:
         return None
-    # Before the transaction: forgetting a grant only removes access.
+    # Before the transaction: forgetting a grant only removes access. What the grants showed is
+    # written down first.
+    async with database.write() as connection:
+        await gone_from_hidden.keep(connection, "person", *ready.going)
+        await gone_from_hidden.keep_never_shown(connection, "person", *ready.going)
     for one in ready.going:
         await access.forget_object(ObjectType.PERSON, one)
     async with database.write() as connection:
@@ -567,12 +595,14 @@ class Prepared:
     brought: dict[str, str]
 
 
-async def prepare(database: Database, *, losing: Sequence[str], keeping: str) -> Prepared | None:
-    """Weigh a merge; None where an id names nobody."""
+async def prepare(
+    database: Database, *, losing: Sequence[str], keeping: str, viewer: Viewer | None = None
+) -> Prepared | None:
+    """Weigh a merge for `viewer`; None where an id names nobody."""
     going = [one for one in dict.fromkeys(losing) if one != keeping]
     if not going:
         return None
-    weighed = await weigh_many(database, losing=going, keeping=keeping)
+    weighed = await weigh_many(database, losing=going, keeping=keeping, viewer=viewer)
     if weighed is None:
         return None
     names = {}
@@ -621,6 +651,7 @@ async def _what_each_brings(
         filled = [one_fill.key for one_fill in upto if one_fill.key not in filled_before]
         filled_before.update(filled)
         (tagged,) = await database.fetch_all(_TAGS_BROUGHT, (one, keeping))
+        aliases = await database.fetch_all(_ALIASES_SAID, (one, MERGE_NAMES_KEPT))
         tags = await database.fetch_all(_TAGS_BROUGHT_NAMED, (one, keeping, MERGE_NAMES_KEPT))
 
         def kept(named: Sequence[Named]) -> list[dict[str, str | None]]:
@@ -637,7 +668,7 @@ async def _what_each_brings(
                 "filled": filled,
                 "named": {
                     "usernames": kept(each.usernames_named),
-                    "aliases": kept(each.aliases_named),
+                    "aliases": [{"name": str(row["name"]), "where": None} for row in aliases],
                     "links": kept(each.links_named),
                     "tags": [{"name": str(row["name"]), "where": None} for row in tags],
                 },
@@ -651,7 +682,7 @@ class _PartialMerge(RuntimeError):
     """One of a set could not be removed, so none of them is; the ids were resolved a moment earlier."""
 
 
-async def _keep_the_name(connection: Connection, *, name: str, on: str) -> None:
+async def _keep_the_name(connection: Connection, *, name: str, on: str, of: str) -> None:
     """Write the name that is going onto the survivor, unless they already answer to it.
 
     The survivor's own name is not in the alias table, so it is checked here.
@@ -662,7 +693,10 @@ async def _keep_the_name(connection: Connection, *, name: str, on: str) -> None:
     held = await (await connection.execute(_ALIAS_HELD, (on, name))).fetchone()
     if held is not None:
         return
-    await connection.execute(_ADD_ALIAS, (new_id(), on, name, sort_key(name), int(time.time())))
+    await connection.execute(
+        _ADD_ALIAS,
+        (new_id(), on, name, sort_key(name), int(time.time()), alias_sources.came_from(of)),
+    )
 
 
 def tables_that_move() -> frozenset[str]:

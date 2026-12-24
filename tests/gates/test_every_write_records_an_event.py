@@ -97,6 +97,7 @@ NOT_AN_ACT: dict[str, str] = {
     # The upsert writers, each answered.
     "kernel.content.user_state.record_view": "a view counted: a measurement of what happened, not an act on the library, and it has a table of its own, `plays`",
     "kernel.content.user_state.record_watch_time": "time watched and where somebody got to: the same measurement as the view beside it, minus the view",
+    "kernel.access.alias_sources.start": "a one-time step of catalog 101 run by the schema: it adds the column and restates, from History, what each alias came from; nobody acts, and the merges it reads are already on the record",
     "kernel.access.lineage.inherit": "a derivative takes its source's concealment and rating; nobody decided it, the decision it copies is already on the record",
     "kernel.access.lineage._match_concealment": "the same inheritance, for the concealment half; it carries a decision forward rather than making one",
     "kernel.content.identity_store._upsert_asset": "a file as Sift read it off the disk, which is the family every other identity writer here is excused as",

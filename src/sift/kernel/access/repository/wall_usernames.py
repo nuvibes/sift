@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.alias_sources import alias_held
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
 from sift.kernel.access.repository.walls import (
     _NOTHING,
@@ -162,7 +163,8 @@ SELECT ac.id, ac.name, ac.display_name, ac.url, ac.site_id,
               SELECT COUNT(*) FROM (
                 SELECT id AS person_id FROM people WHERE name = ac.name COLLATE NOCASE
                 UNION
-                SELECT person_id FROM people_aliases WHERE alias = ac.name COLLATE NOCASE
+                SELECT al.person_id FROM people_aliases al
+                 WHERE al.alias = ac.name COLLATE NOCASE AND NOT {{HELD}}
               )
             ) ELSE 0 END AS name_candidates,
        -- The scoped total, over the whole result rather than over the page. See the tag query.
@@ -228,6 +230,7 @@ SELECT ac.id, ac.name, ac.display_name, ac.url, ac.site_id,
           COALESCE(c.asset_count, 0) DESC, COALESCE(ac.name_sort, ac.name) ASC, ac.id ASC
  LIMIT :limit OFFSET :offset
 """,
+    HELD=alias_held("person", "al"),
     KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, *LENGTHS, reader=":viewer", kind="'username'"),
     SITE_CONCEALED_USERNAME=SITE_CONCEALED.format(site="ac.site_id"),
     SHOWN=shown("username", "ac"),

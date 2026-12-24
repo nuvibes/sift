@@ -13,7 +13,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from sift.kernel.access import ObjectType, Repository, gone_from_hidden
+from sift.kernel.access import ObjectType, Repository, Viewer, alias_sources, gone_from_hidden
 from sift.kernel.access.merged import follow
 from sift.kernel.access.sites import site_address
 from sift.kernel.changes import About, telling, whoever_sees
@@ -48,7 +48,6 @@ _TABLES: tuple[_Moves, ...] = (
         what="other names",
         move="UPDATE OR IGNORE site_aliases SET site_id = ? WHERE site_id = ?",
         sweep="DELETE FROM site_aliases WHERE site_id = ?",
-        count="SELECT COUNT(*) AS n FROM site_aliases WHERE site_id = ?",
     ),
     _Moves(
         what="addresses",
@@ -215,10 +214,17 @@ _USERNAMES_NAMED = """
 SELECT name FROM usernames WHERE site_id = ? AND name <> ''
  ORDER BY COALESCE(name_sort, name), id LIMIT ?
 """
-_ALIASES_NAMED = """
-SELECT alias AS name FROM site_aliases WHERE site_id = ?
- ORDER BY COALESCE(alias_sort, alias), id LIMIT ?
-"""
+_ALIASES_NAMED = splice(
+    """
+SELECT al.alias AS name FROM site_aliases al WHERE al.site_id = :of AND NOT {{HELD}}
+ ORDER BY COALESCE(al.alias_sort, al.alias), al.id LIMIT :most
+""",
+    HELD=alias_sources.alias_held("site", "al"),
+)
+_ALIASES_COUNTED = splice(
+    "SELECT COUNT(*) AS n FROM site_aliases al WHERE al.site_id = :of AND NOT {{HELD}}",
+    HELD=alias_sources.alias_held("site", "al"),
+)
 _LINKS_NAMED = """
 SELECT url AS name FROM site_links WHERE site_id = ? ORDER BY url LIMIT ?
 """
@@ -247,8 +253,8 @@ _HAS_CONNECTION = "SELECT 1 FROM site_connections WHERE site_id = ? LIMIT 1"
 _MOVE_CONNECTION = "UPDATE site_connections SET site_id = ? WHERE site_id = ?"
 #: The loser's name as an alias on the keeper, added at the moment of the merge.
 _ADD_ALIAS = (
-    "INSERT OR IGNORE INTO site_aliases (id, site_id, alias, alias_sort, added_at)"
-    " VALUES (?, ?, ?, ?, ?)"
+    "INSERT OR IGNORE INTO site_aliases (id, site_id, alias, alias_sort, added_at, merged_from)"
+    " VALUES (?, ?, ?, ?, ?, ?)"
 )
 _ALIAS_HELD = "SELECT 1 FROM site_aliases WHERE site_id = ? AND alias = ? COLLATE NOCASE"
 _REMOVE = "DELETE FROM sites WHERE id = ? RETURNING id"
@@ -349,8 +355,11 @@ async def _filled(
     return tuple(filled)
 
 
-async def weigh(database: Database, *, losing: str, keeping: str) -> Weighed | None:
-    """Count what merging one site into another would move; None when either id names nothing."""
+async def weigh(
+    database: Database, *, losing: str, keeping: str, viewer: Viewer | None = None
+) -> Weighed | None:
+    """Count what merging one site into another would move; None when either id names nothing. An
+    alias held from `viewer` is neither named nor counted."""
     names = {}
     for site_id in (losing, keeping):
         row = await database.fetch_one(_NAME, (site_id,))
@@ -365,13 +374,15 @@ async def weigh(database: Database, *, losing: str, keeping: str) -> Weighed | N
     whose = names[losing]
     pair = {"losing": losing, "keeping": keeping}
     (children,) = await database.fetch_all(_COUNT_CHILDREN, pair)
+    bound = {**alias_sources.reader(viewer), "of": losing, "most": NAMED_AT_MOST}
+    (aliases,) = await database.fetch_all(_ALIASES_COUNTED, bound)
     filled = await _filled(database, going=[losing], keeping=keeping) or ()
     return Weighed(
         from_name=whose,
         into_name=names[keeping],
         files=await _count(database, _COUNT_FILES, losing),
         usernames=await _count(database, _COUNT_USERNAMES, losing),
-        aliases=counted.get("other names", 0),
+        aliases=int(aliases["n"]),
         links=counted.get("addresses", 0),
         children=int(children["n"]),
         facts=len(filled),
@@ -379,7 +390,7 @@ async def weigh(database: Database, *, losing: str, keeping: str) -> Weighed | N
         usernames_named=await _named(
             database, _USERNAMES_NAMED, (losing, NAMED_AT_MOST), whose, where=whose
         ),
-        aliases_named=await _named(database, _ALIASES_NAMED, (losing, NAMED_AT_MOST), whose),
+        aliases_named=await _named(database, _ALIASES_NAMED, bound, whose),
         links_named=await _named(database, _LINKS_NAMED, (losing, NAMED_AT_MOST), whose),
         children_named=await _named(
             database, _CHILDREN_NAMED, {**pair, "most": NAMED_AT_MOST}, whose
@@ -388,7 +399,9 @@ async def weigh(database: Database, *, losing: str, keeping: str) -> Weighed | N
     )
 
 
-async def weigh_many(database: Database, *, losing: Sequence[str], keeping: str) -> Weighed | None:
+async def weigh_many(
+    database: Database, *, losing: Sequence[str], keeping: str, viewer: Viewer | None = None
+) -> Weighed | None:
     """What folding several sites into one would move, added up."""
     going = [one for one in dict.fromkeys(losing) if one != keeping]
     if not going:
@@ -400,7 +413,7 @@ async def weigh_many(database: Database, *, losing: Sequence[str], keeping: str)
         from_name="", into_name=str(into["name"]), files=0, usernames=0, aliases=0, links=0
     )
     for one in going:
-        weighed = await weigh(database, losing=one, keeping=keeping)
+        weighed = await weigh(database, losing=one, keeping=keeping, viewer=viewer)
         if weighed is None:
             return None
         total = Weighed(
@@ -448,6 +461,7 @@ async def _one_into(
 ) -> list[object]:
     """One site folded into another, inside a transaction somebody else opened."""
     await gone_from_hidden.keep(connection, "site", losing)
+    await alias_sources.carry(connection, "site", losing)
     where = {"keeping": keeping, "losing": losing}
     # The cover first; the default-cover rule does not reach a Site.
     await connection.execute(_TAKE_COVER_FROM, where)
@@ -465,7 +479,7 @@ async def _one_into(
     await connection.execute(_CLEAR_SELF_PARENT, (keeping, keeping))
     # Stores naming a Site by id and kind: the person merge's list (`kernel/access/merged.py`).
     await follow(connection, kind="site", losing=losing, keeping=keeping, name=name)
-    await _keep_the_name(connection, name=name, on=keeping)
+    await _keep_the_name(connection, name=name, on=keeping, of=losing)
     # Folder suggestions are rewritten to the survivor's name.
     into = await (await connection.execute(_NAME, (keeping,))).fetchone()
     if into is not None:  # pragma: no branch (the survivor was resolved before the transaction)
@@ -480,14 +494,19 @@ async def merge_many(
     losing: Sequence[str],
     keeping: str,
     actor: Actor,
+    viewer: Viewer | None = None,
 ) -> Weighed | None:
     """Fold several sites into one, in one transaction; `BothHaveALogin` is checked for the whole set
     first.
     """
-    ready = await prepare(database, losing=losing, keeping=keeping)
+    ready = await prepare(database, losing=losing, keeping=keeping, viewer=viewer)
     if ready is None:
         return None
-    # Before the transaction: forgetting a grant only removes access.
+    # Before the transaction: forgetting a grant only removes access. What the grants showed is
+    # written down first.
+    async with database.write() as connection:
+        await gone_from_hidden.keep(connection, "site", *ready.going)
+        await gone_from_hidden.keep_never_shown(connection, "site", *ready.going)
     for one in ready.going:
         await access.forget_object(ObjectType.SITE, one)
     async with telling(database, whoever_sees("site", keeping), About.LIBRARY) as connection:
@@ -512,12 +531,14 @@ class Prepared:
     brought: dict[str, str]
 
 
-async def prepare(database: Database, *, losing: Sequence[str], keeping: str) -> Prepared | None:
+async def prepare(
+    database: Database, *, losing: Sequence[str], keeping: str, viewer: Viewer | None = None
+) -> Prepared | None:
     """Weigh a merge and refuse two logins; None where an id names nothing."""
     going = [one for one in dict.fromkeys(losing) if one != keeping]
     if not going:
         return None
-    weighed = await weigh_many(database, losing=going, keeping=keeping)
+    weighed = await weigh_many(database, losing=going, keeping=keeping, viewer=viewer)
     if weighed is None:
         return None
 
@@ -596,7 +617,7 @@ class _PartialMerge(RuntimeError):
     """One of a set could not be removed, so none of them is; the ids were resolved a moment earlier."""
 
 
-async def _keep_the_name(connection: Connection, *, name: str, on: str) -> None:
+async def _keep_the_name(connection: Connection, *, name: str, on: str, of: str) -> None:
     """Write the name that is going onto the survivor, unless it already answers to it.
 
     Checked as a person's is: the survivor's own name is not in the alias table.
@@ -609,7 +630,10 @@ async def _keep_the_name(connection: Connection, *, name: str, on: str) -> None:
     held = await (await connection.execute(_ALIAS_HELD, (on, name))).fetchone()
     if held is not None:
         return
-    await connection.execute(_ADD_ALIAS, (new_id(), on, name, sort_key(name), int(time.time())))
+    await connection.execute(
+        _ADD_ALIAS,
+        (new_id(), on, name, sort_key(name), int(time.time()), alias_sources.came_from(of)),
+    )
 
 
 def tables_that_move() -> frozenset[str]:

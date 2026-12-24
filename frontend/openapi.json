@@ -17264,6 +17264,17 @@
             "title": "From Name",
             "type": "string"
           },
+          "hidden_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden By"
+          },
           "into_name": {
             "title": "Into Name",
             "type": "string"
@@ -17290,6 +17301,11 @@
             },
             "title": "Links Named",
             "type": "array"
+          },
+          "name_held": {
+            "default": false,
+            "title": "Name Held",
+            "type": "boolean"
           },
           "usernames": {
             "default": 0,
@@ -17320,6 +17336,8 @@
           "faces_from",
           "children_named",
           "filled",
+          "hidden_by",
+          "name_held",
           "job_id"
         ],
         "title": "MergeWeighed",

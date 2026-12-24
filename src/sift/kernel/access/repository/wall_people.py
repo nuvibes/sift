@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.alias_sources import alias_held
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, any_shown, kept_counts
 from sift.kernel.access.merging import not_going
 from sift.kernel.access.repository.walls import (
@@ -230,7 +231,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
        -- rather than re-derived by whoever reads the row.
        CASE WHEN :prefix = '' OR p.name LIKE :like ESCAPE '\\' THEN NULL ELSE
          (SELECT al.alias FROM people_aliases al
-           WHERE al.person_id = p.id AND al.alias LIKE :like ESCAPE '\\'
+           WHERE al.person_id = p.id AND al.alias LIKE :like ESCAPE '\\' AND NOT {{HELD}}
            ORDER BY al.alias COLLATE NOCASE LIMIT 1) END AS matched_alias,
        CASE WHEN :prefix = '' OR p.name LIKE :like ESCAPE '\\' THEN NULL ELSE
          (SELECT ac.name FROM usernames ac
@@ -255,7 +256,8 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
  -- files findable, the person not.
  WHERE (:prefix = '' OR (CASE WHEN {{SHOWN}} THEN (p.name LIKE :like ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM people_aliases al
-                    WHERE al.person_id = p.id AND al.alias LIKE :like ESCAPE '\\')
+                    WHERE al.person_id = p.id AND al.alias LIKE :like ESCAPE '\\'
+                      AND NOT {{HELD}})
         OR EXISTS (SELECT 1 FROM usernames ac
                     WHERE ac.person_id = p.id AND ac.name LIKE :like ESCAPE '\\'
                       AND {{USERNAME_SHOWN_AC}})) ELSE 0 END))
@@ -369,6 +371,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
     USERNAME_SHOWN_AC=_A_USERNAME_SHOWS_ITS_PERSON.format(u="ac"),
     OWN_TAG=carries_own_tag("person_tags", "person_id", "person", "p.id"),
     LOCKED=locked_tile("person", "p"),
+    HELD=alias_held("person", "al"),
     SHOWN=shown("person", "p"),
     NOT_GOING=not_going("'person'", "p.id"),
 )

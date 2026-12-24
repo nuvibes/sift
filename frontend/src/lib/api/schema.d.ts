@@ -19773,6 +19773,8 @@ export interface components {
             filled: components["schemas"]["MergeFilled"][];
             /** From Name */
             from_name: string;
+            /** Hidden By */
+            hidden_by: string | null;
             /** Into Name */
             into_name: string;
             /** Job Id */
@@ -19784,6 +19786,11 @@ export interface components {
             links: number;
             /** Links Named */
             links_named: components["schemas"]["MergeNamed"][];
+            /**
+             * Name Held
+             * @default false
+             */
+            name_held: boolean;
             /**
              * Usernames
              * @default 0

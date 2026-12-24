@@ -9,21 +9,28 @@ from __future__ import annotations
 import time
 from collections.abc import Sequence
 
+from sift.kernel.access.alias_sources import alias_held, reader
 from sift.kernel.access.catalog.made import Made
+from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.kernel.text import clean_stored_text, clean_token_text
 
 # Everybody a word names, by name or alias, NOCASE as the tables are. Every match comes back: two
 # people may answer to one word, and what to do about that is the caller's business.
-_PEOPLE_NAMED = """
+_PEOPLE_NAMED = splice(
+    """
 SELECT id FROM people WHERE name = :term COLLATE NOCASE
 UNION
-SELECT person_id FROM people_aliases WHERE alias = :term COLLATE NOCASE
-"""
+SELECT al.person_id FROM people_aliases al
+ WHERE al.alias = :term COLLATE NOCASE AND NOT {{HELD}}
+""",
+    HELD=alias_held("person", "al"),
+)
 
 #: Every caller hands a pass, never a person (the People screen has its own statement), and a row
 #: that turns out to be a box's is corrected by `mark_created_by_box`.
@@ -84,12 +91,14 @@ _PERSON_HAS_ALIASES = "SELECT COUNT(*) AS total FROM people_aliases WHERE person
 _PERSON_HAS_USERNAMES = "SELECT COUNT(*) AS total FROM usernames WHERE person_id = ?"
 
 
-async def people_named(db: Database, term: str) -> list[str]:
-    """Everybody this word names, by their name or by an alias. May be empty, one, or several."""
+async def people_named(db: Database, term: str, viewer: Viewer | None = None) -> list[str]:
+    """Everybody this word names, by their name or by an alias. May be empty, one, or several.
+
+    `viewer` is whoever is told the answer: an alias held from them names nobody."""
     cleaned = clean_token_text(term).strip()
     if not cleaned:
         return []
-    rows = await db.fetch_all(_PEOPLE_NAMED, {"term": cleaned})
+    rows = await db.fetch_all(_PEOPLE_NAMED, {**reader(viewer), "term": cleaned})
     return [str(row["id"]) for row in rows]
 
 
@@ -148,12 +157,15 @@ async def attribute_to_person(
     return person_id
 
 
-async def people_named_on(connection: Connection, term: str) -> list[str]:
-    """Everybody this word names, asked on a connection somebody else opened."""
+async def people_named_on(
+    connection: Connection, term: str, viewer: Viewer | None = None
+) -> list[str]:
+    """`people_named`, asked on a connection somebody else opened."""
     cleaned = clean_token_text(term).strip()
     if not cleaned:
         return []
-    rows = await (await connection.execute(_PEOPLE_NAMED, {"term": cleaned})).fetchall()
+    bound = {**reader(viewer), "term": cleaned}
+    rows = await (await connection.execute(_PEOPLE_NAMED, bound)).fetchall()
     return [str(row["id"]) for row in rows]
 
 

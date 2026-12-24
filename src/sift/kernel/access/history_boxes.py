@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlparse
 
 from sift.kernel.access import sentences as say
+from sift.kernel.access.alias_sources import alias_held, reader
 from sift.kernel.access.filing_address import BOX_SOURCE, Filing
 from sift.kernel.access.history_line import Actor, Detail, Event, Link
 from sift.kernel.access.history_unshown import shown_of
@@ -119,19 +120,27 @@ _RECORD_ROW: Mapping[str, str] = {
     "tag": "SELECT * FROM tags WHERE id = ?",
 }
 _ALIASES_HELD: Mapping[str, str] = {
-    "person": "SELECT alias AS name, added_at AS at FROM people_aliases WHERE person_id = ?",
-    "site": "SELECT alias AS name, added_at AS at FROM site_aliases WHERE site_id = ?",
-    "tag": "SELECT alias AS name, added_at AS at FROM tag_aliases WHERE tag_id = ?",
+    "person": splice(
+        "SELECT al.alias AS name, al.added_at AS at FROM people_aliases al"
+        " WHERE al.person_id = :of AND NOT {{HELD}}",
+        HELD=alias_held("person", "al"),
+    ),
+    "site": splice(
+        "SELECT al.alias AS name, al.added_at AS at FROM site_aliases al"
+        " WHERE al.site_id = :of AND NOT {{HELD}}",
+        HELD=alias_held("site", "al"),
+    ),
+    "tag": "SELECT alias AS name, added_at AS at FROM tag_aliases WHERE tag_id = :of",
 }
 _LINKS_HELD: Mapping[str, str] = {
-    "person": "SELECT url AS name, created_at AS at FROM people_links WHERE person_id = ?",
-    "site": "SELECT url AS name, created_at AS at FROM site_links WHERE site_id = ?",
+    "person": "SELECT url AS name, created_at AS at FROM people_links WHERE person_id = :of",
+    "site": "SELECT url AS name, created_at AS at FROM site_links WHERE site_id = :of",
 }
 _TAGS_HELD: Mapping[str, str] = {
     "person": "SELECT t.id AS id, t.name AS name, j.added_at AS at"
-    " FROM person_tags j JOIN tags t ON t.id = j.tag_id WHERE j.person_id = ?",
+    " FROM person_tags j JOIN tags t ON t.id = j.tag_id WHERE j.person_id = :of",
     "site": "SELECT t.id AS id, t.name AS name, j.added_at AS at"
-    " FROM site_tags j JOIN tags t ON t.id = j.tag_id WHERE j.site_id = ?",
+    " FROM site_tags j JOIN tags t ON t.id = j.tag_id WHERE j.site_id = :of",
 }
 #: The usernames a box's run joined to a person: the ledger's `linked` events with the person as
 #: the object, written in the same press (`PersonWriter._attach`), and the Site each is on.
@@ -207,6 +216,7 @@ class _Held:
     async def load(self) -> None:
         rows = await self.database.fetch_all(_RECORD_ROW[self.subject], (self.local_id,))
         self.row = rows[0] if rows else None
+        bound = {**reader(self.viewer), "of": self.local_id}
         for key, reads in (
             ("aliases", _ALIASES_HELD),
             ("links", _LINKS_HELD),
@@ -214,7 +224,7 @@ class _Held:
         ):
             statement = reads.get(self.subject)
             if statement is not None:
-                self.lists[key] = list(await self.database.fetch_all(statement, (self.local_id,)))
+                self.lists[key] = list(await self.database.fetch_all(statement, bound))
 
     def value(self, key: str) -> object:
         if self.row is None:

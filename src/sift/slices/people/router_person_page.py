@@ -236,7 +236,7 @@ async def aliases_of_person(
 ) -> list[AliasView]:
     """The explicit "also known as" list. Linked usernames are not in it."""
     await _require_person(service, viewer, person_id)
-    return [_alias_view(alias) for alias in await service.aliases_of(person_id)]
+    return [_alias_view(alias) for alias in await service.aliases_of(person_id, viewer)]
 
 
 @router.post(
@@ -254,7 +254,7 @@ async def add_alias(
     """Add an "also known as". Searchable immediately, with nothing to rebuild."""
     await _require_person(service, viewer, person_id)
     try:
-        alias = await service.add_alias(person_id, body.alias)
+        alias = await service.add_alias(person_id, body.alias, by=viewer)
     except DuplicateAlias:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "this person already has that alias"

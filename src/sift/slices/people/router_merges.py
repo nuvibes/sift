@@ -27,6 +27,7 @@ from sift.kernel.seams import ReindexSeam
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.people import merge_paged, merge_task
 from sift.slices.people.merge import merge_many, weigh_many
+from sift.slices.people.merge_hides import hidden_by, name_held
 from sift.slices.people.merge_paged import PERSON, SITE
 from sift.slices.people.models import (
     MergeSeveral,
@@ -88,13 +89,15 @@ async def merge_several(
     rows = sum([await merge_paged.rows_of(database, PERSON, one) for one in going])
     if rows > merge_paged.MOST_WHILE_WAITING:
         begun = await merge_paged.begin_people(
-            database, losing=going, keeping=body.into, actor=actor
+            database, losing=going, keeping=body.into, actor=actor, viewer=viewer
         )
         if begun is None:  # pragma: no cover (every id was resolved a line ago)
             raise _missing()
         job_id = await merge_task.start(queue, PERSON, body.into, actor_id=viewer.id)
         return MergeWeighed(**asdict(begun), job_id=job_id)
-    weighed = await merge_many(database, access, losing=going, keeping=body.into, actor=actor)
+    weighed = await merge_many(
+        database, access, losing=going, keeping=body.into, actor=actor, viewer=viewer
+    )
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()
     # A file's indexed names come from its `asset_people` rows only. The merge moves every row of
@@ -121,12 +124,13 @@ async def weigh_several(
         )
     for one in going:
         await _require_person(service, viewer, one)
-    weighed = await weigh_many(
-        wiring.part_of(request, wiring.DATABASE), losing=going, keeping=body.into
-    )
+    database = wiring.part_of(request, wiring.DATABASE)
+    weighed = await weigh_many(database, losing=going, keeping=body.into, viewer=viewer)
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()
-    return MergeWeighed(**asdict(weighed))
+    hides = await hidden_by(database, viewer, PERSON, going=going, keeping=body.into)
+    held = await name_held(database, viewer, PERSON, going=going)
+    return MergeWeighed(**asdict(weighed), hidden_by=hides, name_held=held)
 
 
 # --- two sites that turn out to be one ----------------------------------------------------------
@@ -160,12 +164,13 @@ async def weigh_several_sites(
     going = _sites_going(body)
     for one in going:
         await _require_site(access, viewer, one)
-    weighed = await weigh_sites(
-        wiring.part_of(request, wiring.DATABASE), losing=going, keeping=body.into
-    )
+    database = wiring.part_of(request, wiring.DATABASE)
+    weighed = await weigh_sites(database, losing=going, keeping=body.into, viewer=viewer)
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()
-    return MergeWeighed(**asdict(weighed))
+    hides = await hidden_by(database, viewer, SITE, going=going, keeping=body.into)
+    held = await name_held(database, viewer, SITE, going=going)
+    return MergeWeighed(**asdict(weighed), hidden_by=hides, name_held=held)
 
 
 @router.post("/sites/merge", dependencies=[Depends(csrf_protect)])
@@ -195,13 +200,15 @@ async def merge_several_sites(
     try:
         if large:
             begun = await merge_paged.begin_sites(
-                database, losing=going, keeping=body.into, actor=actor
+                database, losing=going, keeping=body.into, actor=actor, viewer=viewer
             )
             if begun is None:  # pragma: no cover (every id was resolved a line ago)
                 raise _missing()
             job_id = await merge_task.start(queue, SITE, body.into, actor_id=viewer.id)
             return MergeWeighed(**asdict(begun), job_id=job_id)
-        weighed = await merge_sites(database, access, losing=going, keeping=body.into, actor=actor)
+        weighed = await merge_sites(
+            database, access, losing=going, keeping=body.into, actor=actor, viewer=viewer
+        )
     except BothHaveALogin as both:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

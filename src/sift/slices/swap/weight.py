@@ -292,7 +292,7 @@ async def weigh(
     `build`), its manifest and what the other side would learn; and what they leave out and why.
     `faces` counts the faces each person would carry; without it the count is none."""
     selection = await offer.files_of(access, database, search, viewer, chosen)
-    people = await offer.people_of(database, selection, faces=faces)
+    people = await offer.people_of(database, selection, viewer=viewer, faces=faces)
     offered = offer.build(selection, people)
     named, others = await _left_out(access, database, search, viewer, chosen)
     one = await _told(access, database, viewer, list(others)) if len(others) == 1 else []
