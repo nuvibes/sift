@@ -40,7 +40,8 @@ WAITED_ON_PRIORITY = 50
 #: the per-file work of a press. What it hands out waits as Sift's own (`JobContext.hands_out_at`).
 JUST_CHANGED_PRIORITY = WAITED_ON_PRIORITY - 2
 
-#: What changed while Sift was off: ahead of the passes' per-file work, behind a person's.
+#: The check for what changed while Sift was off, and its scans: ahead of the passes' per-file
+#: work, behind a person's.
 CATCH_UP_PRIORITY = 75
 
 BACKGROUND_PRIORITY = 200

@@ -32,7 +32,7 @@ from watchdog.observers.polling import PollingEmitter, PollingObserver
 from sift.kernel import lanes
 from sift.kernel.content import LibraryStore, Root, RootKind, check_rel_path
 from sift.kernel.jobs import JobQueue, JobSwitchedOff
-from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY
+from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY, JUST_CHANGED_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_absence
 from sift.kernel.wiring import Part
@@ -417,7 +417,10 @@ class LibraryWatcher:
         """Ask for a pass over one library's folders, to find what moved while Sift was off."""
         # Switched off is the answer here, not a failure to report.
         try:
-            await self._queue.enqueue(RECONCILE, {"root_id": root_id}, dedupe=True)
+            # The scans it asks for can only be queued once it has run, so it waits where they do.
+            await self._queue.enqueue(
+                RECONCILE, {"root_id": root_id}, dedupe=True, priority=CATCH_UP_PRIORITY
+            )
         except JobSwitchedOff:
             return
 

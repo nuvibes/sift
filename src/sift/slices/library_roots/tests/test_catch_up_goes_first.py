@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore, Root
-from sift.kernel.jobs import JobQueue, JobState
+from sift.kernel.jobs import Family, JobContext, JobQueue, JobState, register_handler
 from sift.kernel.jobs.tuning import (
     CATCH_UP_PRIORITY,
     DEFAULT_PRIORITY,
@@ -46,6 +46,67 @@ async def test_the_catch_ups_named_scans_and_walks_wait_ahead_of_the_passes_per_
     assert {"paths" in scan.payload for scan in scans} == {True, False}
     assert all(scan.priority == CATCH_UP_PRIORITY for scan in scans)
     assert WAITED_ON_PRIORITY < CATCH_UP_PRIORITY < DEFAULT_PRIORITY
+
+
+async def test_the_check_a_start_asks_for_waits_where_its_scans_do(
+    root: Root, job_queue: JobQueue, library_store: LibraryStore, handlers: None
+) -> None:
+    watcher = LibraryWatcher(library_store, job_queue)
+    await watcher.start()
+    try:
+        await watcher.watching()
+        checks = (await job_queue.list(job_type=jobs.RECONCILE, limit=10)).jobs
+    finally:
+        await watcher.stop()
+
+    assert [(check.payload, check.priority) for check in checks] == [
+        ({"root_id": root.id}, CATCH_UP_PRIORITY)
+    ]
+
+
+async def test_a_start_with_passes_waiting_checks_and_scans_what_changed_before_them(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    job_queue: JobQueue,
+    library_store: LibraryStore,
+    reindexer: RecordingReindexer,
+) -> None:
+    async def nothing(context: JobContext) -> None:
+        return None
+
+    register_handler("generate_file", nothing, name="Test job", family=Family.GENERATE)
+    draw(root_path / "clips" / "old.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
+    first = await context_for(jobs.SCAN, {"root_id": root.id})
+    await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
+    await finished(first)
+    for number in range(3):
+        await job_queue.enqueue("generate_file", {"asset_id": str(number)})
+    draw(root_path / "clips" / "added.mp4", "testsrc=size=64x48:rate=5", VIDEO_SECONDS)
+
+    watcher = LibraryWatcher(library_store, job_queue)
+    await watcher.start()
+    try:
+        await watcher.watching()
+    finally:
+        await watcher.stop()
+
+    check = await job_queue.claim("worker")
+    assert check is not None
+    assert check.type == jobs.RECONCILE
+    catching_up = JobContext(
+        job=check, worker_id="worker", queue=job_queue, capabilities=first.capabilities
+    )
+    await jobs.reconcile(catching_up, service=service)
+    await finished(catching_up)
+
+    scan = await job_queue.claim("worker")
+    assert scan is not None
+    assert (scan.type, scan.payload.get("paths")) == (jobs.SCAN, ["clips/added.mp4"])
+    waiting = (await job_queue.list(job_type="generate_file", limit=10)).jobs
+    assert [one.state for one in waiting] == [JobState.QUEUED] * 3
 
 
 async def test_a_change_just_seen_is_scanned_first_and_its_files_are_read_in_turn(
