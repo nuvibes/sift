@@ -6,6 +6,7 @@ split."""
 from __future__ import annotations
 
 import asyncio
+import json
 import random
 from collections.abc import Sequence
 from datetime import date, timedelta
@@ -16,6 +17,7 @@ import pytest
 from sift.kernel.db import Database
 from sift.slices.insights import rollup, store
 from sift.slices.insights.metrics import DAY_PLAYS, METRICS, STATEMENTS
+from sift.slices.insights.metrics_record import DECIDED, DECIDED_QUEUE
 from sift.slices.insights.store import HIDDEN_MARK, DayRow
 from sift.slices.insights.tests.conftest import DAY, World, at
 from sift.testing.steps import Counted
@@ -49,12 +51,14 @@ class _Asked:
     def __init__(self, db: Database) -> None:
         self.db = db
         self.asked: list[str] = []
+        self.bound: list[Any] = []
 
     async def fetch_one(self, sql: Any, params: Any = ()) -> Any:
         return await self.db.fetch_one(sql, params)
 
     async def fetch_all(self, sql: Any, params: Any = ()) -> Any:
         self.asked.append(sql)
+        self.bound.append(params)
         return await self.db.fetch_all(sql, params)
 
 
@@ -402,3 +406,27 @@ async def test_the_helper_gives_an_older_day_its_marks_once(world: World) -> Non
     assert [row["hidden"] for row in rows] == [0, 0]
     # Two days marked, the third look finds none, and no turn after it looks again.
     assert looked == 3
+
+
+async def test_the_decisions_of_every_day_are_read_once(world: World) -> None:
+    """A decision on each of six days, about two files in turn: hiding one leaves its days'
+    decisions out, day by day, from one read of them all."""
+    days = [DAY + timedelta(days=n) for n in range(6)]
+    kept, private = await world.add_file("image"), await world.add_file("image")
+    for n, day in enumerate(days):
+        await _filed(world, (kept, private)[n % 2], at(11, day=day))
+    await world.run("UPDATE workbench_decisions SET queue = 'shoots', verb = 'decided'")
+    await _file_days(world, days[-1])
+    await _hide(world, private)
+    await _file_days(world, days[2])
+    await world.run("UPDATE insight_progress SET added_up_to = ?", (days[-1].isoformat(),))
+    asked = _Asked(world.db)
+    read = await _read(asked, world, ["decided", "decided:queue"], days[-1])
+    assert read == {
+        (day.isoformat(), metric): n % 2
+        for n, day in enumerate(days)
+        for metric in ("decided", "decided:queue")
+    }
+    assert [asked.asked.count(one) for one in (DECIDED, DECIDED_QUEUE)] == [1, 1]
+    # A day split since the hide is not asked about again.
+    assert [len(json.loads(p["days"])) for p in asked.bound if "days" in p] == [3, 3]

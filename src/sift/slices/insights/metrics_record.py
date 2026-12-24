@@ -5,6 +5,7 @@ the readers, registered in `metrics.STATEMENTS`.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -86,7 +87,7 @@ SELECT o.subject_id AS key, COUNT(*) AS whole,
 # file of it was in their Hidden as it was deleted.
 _DECIDED_HERE = splice(
     """
-SELECT d.queue AS queue,
+SELECT s.value ->> 0 AS start, d.queue AS queue,
        CASE WHEN 1 = 1 {{NOTHING_HIDDEN}}
              AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects gone
                                JOIN file_departure_viewers v
@@ -94,23 +95,24 @@ SELECT d.queue AS queue,
                               WHERE gone.decision_id = d.id AND gone.kind = 'asset'
                                 AND v.concealed = 1)
             THEN 0 ELSE 1 END AS hid
-  FROM workbench_decisions d
+  FROM json_each(:days) s
+ CROSS JOIN workbench_decisions d
  WHERE d.actor_id = :viewer AND d.actor_kind = 'user'
-   AND d.decided_at >= :start AND d.decided_at < :end
+   AND d.decided_at >= s.value ->> 0 AND d.decided_at < s.value ->> 1
    AND d.queue NOT IN ('ledger', 'batch-rename', 'file-move') AND d.reversed_at IS NULL
 """,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
 DECIDED = splice(
-    "SELECT '' AS key, COUNT(*) AS whole, SUM(x.hid) AS hidden FROM ({{HERE}}) x"
-    " HAVING COUNT(*) > 0",
+    "SELECT x.start AS start, '' AS key, COUNT(*) AS whole, SUM(x.hid) AS hidden"
+    " FROM ({{HERE}}) x GROUP BY x.start",
     HERE=_DECIDED_HERE,
 )
 
 DECIDED_QUEUE = splice(
-    "SELECT x.queue AS key, COUNT(*) AS whole, SUM(x.hid) AS hidden FROM ({{HERE}}) x"
-    " GROUP BY x.queue",
+    "SELECT x.start AS start, x.queue AS key, COUNT(*) AS whole, SUM(x.hid) AS hidden"
+    " FROM ({{HERE}}) x GROUP BY x.start, x.queue",
     HERE=_DECIDED_HERE,
 )
 
@@ -126,8 +128,7 @@ async def _as_history_reads(
         statement,
         {
             "viewer": params["user"],
-            "start": params["start"],
-            "end": params["end"],
+            "days": json.dumps([[params["start"], params["end"]]]),
             "reveal": 0,
             "admin": int(admin),
         },
@@ -140,6 +141,24 @@ async def decided(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:
 
 async def decided_queue(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:
     return await _as_history_reads(DECIDED_QUEUE, fetch, params)
+
+
+def decided_together(fetch: Fetch, days: Sequence[tuple[int, int]]) -> Fetch:
+    """`fetch` for one User's figures of any of `days`, the decisions of them all read at the first
+    ask: each read first finds everything Hidden holds whole, which costs the same for one day as
+    for a year of them."""
+    every = json.dumps(days)
+    read: dict[str, Sequence[Row]] = {}
+
+    async def ask(statement: str, params: Any = ()) -> Sequence[Row]:
+        if statement not in (DECIDED, DECIDED_QUEUE):
+            return await fetch(statement, params)
+        if statement not in read:
+            read[statement] = await fetch(statement, {**params, "days": every})
+        [[start, _]] = json.loads(params["days"])
+        return [row for row in read[statement] if row["start"] == start]
+
+    return ask
 
 
 # Faces this User named, by face: the `track_ids` of the three naming acts' receipts

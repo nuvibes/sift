@@ -43,6 +43,7 @@ from sift.slices.insights.metrics import (
     split_file_key,
     walls_of,
 )
+from sift.slices.insights.metrics_record import decided_together
 
 #: Days the helper has not reached yet still counted live; older would read all history per visit.
 LIVE_DAYS: Final = 7
@@ -595,6 +596,7 @@ async def _read_marks(database: Database, user_id: str, stale: set[str], stamp: 
 
 async def _read_split(
     database: Database,
+    fetch: Fetch,
     user_id: str,
     day: date,
     stamp: int,
@@ -606,7 +608,7 @@ async def _read_split(
     fresh = await _memo_of(_READ_SPLITS, database).get(
         (user_id, day.isoformat(), metrics),
         str(stamp),
-        lambda: fresh_hidden(database.fetch_all, user_id, day, stored, metrics),
+        lambda: fresh_hidden(fetch, user_id, day, stored, metrics),
     )
     return _split_with(stored, fresh)
 
@@ -637,19 +639,22 @@ async def _split_now(
 ) -> list[DayRow]:
     """The stored rows, day by day, with what may have moved in a stale day split again."""
     marks = await _read_marks(database, user_id, stale, stamp)
+    again: dict[str, frozenset[str]] = {}
+    for day, rows_of_day in by_day.items():
+        asked = frozenset(row.metric for row in rows_of_day)
+        if day in stale:
+            again[day] = moved(day, asked, kept, marks)
+        elif kept.get((day, RULE), 0) < WORK_RULE:
+            again[day] = asked & WORK
+    split = [day_bounds(date.fromisoformat(day)) for day in sorted(again) if again[day]]
+    fetch = decided_together(database.fetch_all, split)
     out: list[DayRow] = []
     for day, rows_of_day in sorted(by_day.items()):
-        asked = frozenset(row.metric for row in rows_of_day)
-        again: frozenset[str] = frozenset()
-        if day in stale:
-            again = moved(day, asked, kept, marks)
-        elif kept.get((day, RULE), 0) < WORK_RULE:
-            again = asked & WORK
-        if again:
+        if metrics := again.get(day):
             when = date.fromisoformat(day)
-            out.extend(await _read_split(database, user_id, when, stamp, rows_of_day, again))
+            out += await _read_split(database, fetch, user_id, when, stamp, rows_of_day, metrics)
         else:
-            out.extend(rows_of_day)
+            out += rows_of_day
     return out
 
 
