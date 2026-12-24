@@ -146,16 +146,16 @@ async def test_a_line_counts_the_gone_files_its_reader_is_told_of(record: Record
     assert (opened["filed"], opened["deleted"], opened["linked"]) == ((3, 3), (2, 2), (1, 3))
 
 
-@pytest.mark.parametrize("kept", ["nobody known", "no row"])
 async def test_a_gone_file_nobody_can_say_was_shown_is_held_from_an_admin_with_a_pin(
-    record: Record, kept: str
+    record: Record,
 ) -> None:
-    gone = [record.files[SHOWN], record.files[HIDDEN]]
-    await record.db.execute("DELETE FROM file_departure_viewers WHERE asset_id IN (?, ?)", gone)
-    if kept == "no row":
-        await record.db.execute("DELETE FROM file_departures")
-        assert HIDDEN not in repr(await events_recent(record.db, record.admin))
-        return
+    """One that went before whose Hidden held it was kept."""
+    await record.db.execute("DELETE FROM gone_from_hidden")
+    await record.db.execute(
+        "INSERT INTO gone_from_hidden (user_id, kind, thing_id, known)"
+        " SELECT ?, 'asset', asset_id, 0 FROM file_departures",
+        (record.admin.id,),
+    )
     assert await _named(record, record.admin) == {THERE}
     assert await _named(record, replace(record.admin, show_hidden=True)) == set(NAMES)
     # Without a PIN nothing can be hidden, so nothing went from their Hidden.

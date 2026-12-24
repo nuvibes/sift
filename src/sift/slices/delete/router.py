@@ -10,6 +10,8 @@ from pydantic import Field
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.job_lines import lines_for
+from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import TERMINAL_STATES as ENDED
@@ -42,7 +44,7 @@ from sift.slices.delete.service import (
     Removal,
     WhyKept,
 )
-from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, record
+from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, held_of, record
 from sift.slices.delete.task import start as start_task
 from sift.slices.delete.unlinking import held_open
 
@@ -83,15 +85,23 @@ async def delete_asset(
     started_at = queue.now()
     # Asked before it goes: nothing says afterwards whether it was in Hidden.
     named = (asset_id,) if await deleter.named_on_a_row(asset_id, actor=viewer) else ()
+
+    async def write_down(done: Removal) -> None:
+        held = await held_of(deleter, done)
+        await record(
+            queue, done, mode=mode, actor=viewer, total=1, started_at=started_at, held=held
+        )
+
     try:
         await deleter.remove(asset_id, mode=mode, actor=viewer, location_id=location_id)
     except DeleteRefused as refused:
         # A file this admin can see and could not remove is a run that failed; an unseen one or
         # a refused person is nothing on Activity.
         if viewer.is_admin and not isinstance(refused, (NotFound, NotAllowed)):
-            moved = int(isinstance(refused, Moved))
-            kept = Removal(0, 1, str(refused), str(refused), False, moved=moved, stayed=named)
-            await record(queue, kept, mode=mode, actor=viewer, total=1, started_at=started_at)
+            moved = isinstance(refused, Moved)
+            kept = Removal(0, 1, str(refused), str(refused), False, moved=int(moved), stayed=named)
+            kept.kept[asset_id] = "moved" if moved else "other"
+            await write_down(kept)
         raise _refusal(refused) from refused
     except OSError as error:
         # The disk refused: a file another program holds, or one Sift could not remove. The run
@@ -99,10 +109,10 @@ async def delete_asset(
         held = held_open(error)
         said = IN_USE if held else NOT_DELETED
         kept = Removal(0, 1, said, said, False, in_use=int(held), stayed=named)
-        await record(queue, kept, mode=mode, actor=viewer, total=1, started_at=started_at)
+        kept.kept[asset_id] = "in_use" if held else "other"
+        await write_down(kept)
         raise HTTPException(status.HTTP_409_CONFLICT, said) from error
-    gone = Removal(1, 0, None, None, False, went=named)
-    await record(queue, gone, mode=mode, actor=viewer, total=1, started_at=started_at)
+    await write_down(Removal(1, 0, None, None, False, went=named, ended=(asset_id,)))
 
 
 #: The most files one press deletes, as one delete: a whole selection, within the size of a request.
@@ -151,14 +161,21 @@ async def delete_several(
     followed with `/assets/delete/progress`. Admin-only."""
     wanted = list(dict.fromkeys(body.asset_ids))
     if len(wanted) > MOST_WHILE_WAITING:
-        job_id = await start_task(queue, wanted, mode=body.mode, actor=viewer)
+        held = await deleter.held_among(wanted)
+        job_id = await start_task(queue, wanted, mode=body.mode, actor=viewer, held=held)
         log.info("delete.handed_to_task", files=len(wanted), mode=body.mode)
         return DeleteDone(job_id=job_id)
     # Checked at the door: a guest's `NotAllowed` would otherwise be counted into a 200.
     started_at = queue.now()
     done = await deleter.remove_many(wanted, mode=body.mode, actor=viewer)
     await record(
-        queue, done, mode=body.mode, actor=viewer, total=len(wanted), started_at=started_at
+        queue,
+        done,
+        mode=body.mode,
+        actor=viewer,
+        total=len(wanted),
+        started_at=started_at,
+        held=await held_of(deleter, done),
     )
     removed, skipped, reason, locked = done.removed, done.skipped, done.reason, done.vault_locked
     log.info("delete.many", removed=removed, skipped=skipped, locked=locked, mode=body.mode)
@@ -223,10 +240,12 @@ async def delete_progress(
         left = await files_left(access, database, viewer, stayed)
     if job is None:
         return DeleteProgress(state="done", progress=1.0, gone=gone, left=left)
+    lines = (await lines_for(database, access, viewer, {job.id: job.payload})).get(job.id)
+    note = text_of(lines.note) if lines is not None and lines.note else job.note
     return DeleteProgress(
         state=str(job.state),
         progress=job.progress,
-        note=job.note if job.state in ENDED else None,
+        note=note or None if job.state in ENDED else None,
         gone=gone,
         left=left,
     )

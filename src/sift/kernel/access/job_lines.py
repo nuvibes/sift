@@ -4,16 +4,19 @@
 A task's payload keeps the line as words and ids (`kept`), never a name: payloads travel in backups.
 Each name is looked up as the row is read. A file the reader may not be shown is said as a count,
 and one deleted since goes by the name its History line kept, with nowhere to go, unless the reader's
-Hidden held it.
+Hidden held it. A count of files a delete was about keeps how many of them each person's Hidden held
+(`Counted`), so while Hidden is locked it leaves those out, and what counts nothing else is not said.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
-from sift.kernel.access.history_events import gone_files_told, subjects_present
+from sift.kernel.access.held_places import gone_file_held
+from sift.kernel.access.history_events import gone_files_told, gone_things_told, subjects_present
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences_failed import FAILED
 from sift.kernel.access.sentences_ledger import Group
@@ -22,6 +25,7 @@ from sift.kernel.access.sentences_things import heading, with_its_kind
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database, in_clause
+from sift.kernel.sql_splice import splice
 
 #: The payload's key for all of this.
 SAID: Final = "said"
@@ -31,6 +35,9 @@ _KIND_SAID = frozenset({"photo_set", "site", "tag"})
 
 #: The most things "Show which" keeps for one row.
 MOST_KEPT: Final = 100
+
+#: The row's title for a reader whose Hidden held every file it was about.
+_COUNTING = "counting"
 
 #: What a file deleted from Sift was called, off the line that recorded its delete.
 _NAMED_WHEN_DELETED = (
@@ -51,13 +58,54 @@ class Kept:
     otherwise: str
 
 
-#: One run of a task's line: words, or a thing.
-Run = str | Kept
+@dataclass(frozen=True, slots=True)
+class Counted:
+    """Words that count files, for one and for more, with `{n}` where the number goes: left out
+    where, with Hidden locked, there is none to count. `held` is how many of them each person's
+    Hidden held, by their id; `ids` are files of it `held` leaves out, asked about as the row is
+    read. One file alone is named where it may be, for "{n} file"."""
+
+    count: int
+    one: str
+    many: str
+    held: Mapping[str, int] = field(default_factory=dict)
+    ids: Sequence[str] = ()
+
+
+#: One run of a task's line: words, a thing, or words that count files.
+Run = str | Kept | Counted
+
+#: What each thing a reader may be shown is called, by its kind and id.
+Named = Mapping[tuple[str, str], Piece]
+
+#: What a count is kept under, where a thing keeps its kind.
+_COUNTED = "#"
+
+#: A line with nothing this reader may be told, which is not the same as one that keeps none.
+_NOTHING: Final[Line] = (Piece(""),)
 
 
 def plain(line: Sequence[Run]) -> str:
     """The line with nothing named, as the row's own columns keep it."""
-    return "".join(one if isinstance(one, str) else one.otherwise for one in line)
+    return "".join(map(_plain, line))
+
+
+def _plain(one: Run) -> str:
+    if isinstance(one, str):
+        return one
+    return one.otherwise if isinstance(one, Kept) else _numbered(one.count, one.one, one.many)
+
+
+def _numbered(count: int, one: str, many: str) -> str:
+    return (one if count == 1 else many).replace("{n}", f"{count:,}")
+
+
+def _stored(one: Run) -> str | list[Any]:
+    if isinstance(one, str):
+        return one
+    if isinstance(one, Kept):
+        return [one.kind, one.id, one.otherwise]
+    return [_COUNTED, one.count, one.one, one.many, dict(one.held), list(one.ids)]
 
 
 def kept(
@@ -67,14 +115,18 @@ def kept(
     error: Sequence[Run] = (),
     which: tuple[str, Sequence[str]] = ("asset", ()),
     total: int = 0,
+    counting: str = "",
 ) -> dict[str, Any]:
     """What a task adds to its payload: each line that names something, and the kind and ids of
-    what "Show which" opens to, of `total` in all. Nothing where there is none of it."""
-    lines = {
-        part: [one if isinstance(one, str) else [one.kind, one.id, one.otherwise] for one in line]
+    what "Show which" opens to, of `total` in all. Nothing where there is none of it. `counting` is
+    the title said where every file the row's own title counts was in the reader's Hidden."""
+    lines: dict[str, Any] = {
+        part: [_stored(one) for one in line]
         for part, line in (("title", title), ("note", note), ("error", error))
-        if any(isinstance(one, Kept) for one in line)
+        if any(not isinstance(one, str) for one in line)
     }
+    if counting:
+        lines[_COUNTING] = counting
     kind, ids = which
     if ids:
         listed = {"kind": kind, "ids": list(ids[:MOST_KEPT]), "total": max(total, len(ids))}
@@ -107,16 +159,46 @@ async def lines_for(
     if database is None or access is None or not held:
         return {}
     things = [one for each in held.values() for one in _things(each)]
-    named = await _named(database, access, viewer, things)
-    return {
-        key: RowLines(
-            title=_line(each.get("title"), named),
-            note=_line(each.get("note"), named),
-            error=_line(each.get("error"), named),
-            which=_which(each, named),
-        )
-        for key, each in held.items()
-    }
+    named, held_now = await _named(database, access, viewer, things)
+    shut = None if viewer.show_hidden else viewer.id
+    return {key: _row(each, named, held_now, shut) for key, each in held.items()}
+
+
+def _row(
+    each: Mapping[str, Any], named: Named, held_now: frozenset[str], shut: str | None
+) -> RowLines:
+    """One row's lines for this reader, `shut` their id while their Hidden is locked."""
+    title, note, error = (
+        _line(each.get(part), named, held_now, shut) for part in ("title", "note", "error")
+    )
+    return RowLines(
+        title=title or said(str(each.get(_COUNTING) or "")),
+        note=note or (_NOTHING if each.get("note") else ()),
+        error=error or (_NOTHING if each.get("error") else ()),
+        which=_which(each, named),
+    )
+
+
+_HELD_AMONG = splice(
+    """
+SELECT u.id AS id, COUNT(*) AS n
+  FROM users u CROSS JOIN json_each(:files) f
+ WHERE COALESCE((SELECT v.concealed FROM viewer_assets v
+                  WHERE v.user_id = u.id AND v.asset_id = f.value), {{GONE_HELD}}) = 1
+ GROUP BY u.id
+""",
+    GONE_HELD=gone_file_held("f.value").replace(":viewer", "u.id"),
+)
+
+
+async def held_among(database: Database, files: Sequence[str]) -> dict[str, int]:
+    """How many of these files each person's Hidden holds, or held as the file went, by their id;
+    a person whose Hidden holds none is left out."""
+    if not files:
+        return {}
+    # nosemgrep: sift-no-string-built-sql (spliced from this package's own constants)
+    rows = await database.fetch_all(_HELD_AMONG, {"files": json.dumps(sorted(set(files)))})
+    return {str(row["id"]): int(row["n"]) for row in rows}
 
 
 def _listed(value: object) -> list[Any]:
@@ -126,11 +208,18 @@ def _listed(value: object) -> list[Any]:
 def _things(each: Mapping[str, Any]) -> list[tuple[str, str]]:
     """Every thing one row names, by kind and id."""
     return [
-        (str(one[0]), str(one[1]))
-        for part in ("title", "note", "error")
-        for one in _listed(each.get(part))
-        if isinstance(one, list)
+        thing for part in ("title", "note", "error") for thing in _named_in(each.get(part))
     ] + _among(each)
+
+
+def _named_in(runs: object) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    for one in _listed(runs):
+        if isinstance(one, list) and one[0] == _COUNTED:
+            found += [("asset", str(key)) for key in one[5]]
+        elif isinstance(one, list):
+            found.append((str(one[0]), str(one[1])))
+    return found
 
 
 def _among(each: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -142,11 +231,13 @@ def _among(each: Mapping[str, Any]) -> list[tuple[str, str]]:
 
 async def _named(
     database: Database, access: Repository, viewer: Viewer, things: Sequence[tuple[str, str]]
-) -> dict[tuple[str, str], Piece]:
-    """Each of these things this reader may be shown, linked, or by name alone once it is gone."""
+) -> tuple[Named, frozenset[str]]:
+    """Each of these things this reader may be shown, linked, or by name alone once it is gone;
+    and the files of them their Hidden holds, or held as they went."""
     files = sorted({key for kind, key in things if kind == "asset"})
     folders = sorted({key for kind, key in things if kind == "folder"})
     named: dict[tuple[str, str], Piece] = {}
+    held: frozenset[str] = frozenset()
     if files:
         standing = await access.standing_of(viewer, files)
         shown = [one for one, concealed in standing.items() if not concealed or viewer.show_hidden]
@@ -155,12 +246,13 @@ async def _named(
         if viewer.is_admin:
             gone = await gone_files_told(database, viewer, files)
             named |= await _when_deleted(database, "asset", _NAMED_WHEN_DELETED, gone)
+            held = frozenset(files).difference(shown, gone)
     if folders:
         for key, one in (await access.visible_folders_of(viewer, folders)).items():
             if not one.concealed or viewer.show_hidden:
                 named["folder", key] = thing("folder", key, one.name)
     named |= await _catalog_named(access, viewer, things)
-    return named | await _sets_named(database, access, viewer, things)
+    return named | await _sets_named(database, access, viewer, things), held
 
 
 async def _catalog_named(
@@ -195,7 +287,8 @@ async def _sets_named(
     if viewer.is_admin:
         there = await subjects_present(database, {"photo_set": sets})
         gone = [one for one in sets if ("photo_set", one) not in there]
-        named |= await _when_deleted(database, "photo_set", _SET_NAMED_WHEN_DELETED, gone)
+        told = await gone_things_told(database, viewer, "photo_set", gone)
+        named |= await _when_deleted(database, "photo_set", _SET_NAMED_WHEN_DELETED, told)
     return named
 
 
@@ -210,22 +303,55 @@ async def _when_deleted(
     return {(kind, str(row["id"])): Piece(str(row["name"])) for row in rows}
 
 
-def _line(runs: object, named: Mapping[tuple[str, str], Piece]) -> Line:
-    return said(
-        *(one if isinstance(one, str) else _thing_said(one, named) for one in _listed(runs))
-    )
+def _line(runs: object, named: Named, held_now: frozenset[str], shut: str | None) -> Line:
+    """One line as this reader is told it."""
+    parts: list[str | Line] = []
+    for one in _listed(runs):
+        if isinstance(one, str):
+            parts.append(one)
+        elif one[0] == _COUNTED:
+            # Words left out in front leave no space behind.
+            words = _count_said(one, named, held_now, shut)
+            parts.append(words if parts and any(parts) else _unspaced(words))
+        else:
+            parts.append(_thing_said(one, named))
+    return said(*parts)
 
 
-def _thing_said(one: Sequence[Any], named: Mapping[tuple[str, str], Piece]) -> Line:
+def _count_said(
+    one: Sequence[Any], named: Named, held_now: frozenset[str], shut: str | None
+) -> Line:
+    """Words that count files, less those in a locked Hidden; nothing where that leaves none."""
+    _, count, single, many, held, ids = one
+    if shut is not None:
+        count -= int(held.get(shut, 0)) + sum(key in held_now for key in ids)
+    if count <= 0:
+        return ()
+    piece = named.get(("asset", str(ids[0]))) if one[1] == 1 and ids else None
+    if piece is not None and "{n} file" in single:
+        before, _, after = single.partition("{n} file")
+        return said(before, piece, after)
+    return said(_numbered(count, single, many))
+
+
+def _unspaced(line: Line) -> Line:
+    return (replace(line[0], text=line[0].text.lstrip()), *line[1:]) if line else line
+
+
+def _key(one: Sequence[Any]) -> tuple[str, str]:
+    return str(one[0]), str(one[1])
+
+
+def _thing_said(one: Sequence[Any], named: Named) -> Line:
     """One thing of a line: by its name, a Photo Set's with its kind before it, or as a count."""
     kind = str(one[0])
-    piece = named.get((kind, str(one[1])))
+    piece = named.get(_key(one))
     if piece is None:
         return said(str(one[2]))
     return with_its_kind(kind, piece) if kind in _KIND_SAID else said(piece)
 
 
-def _which(each: Mapping[str, Any], named: Mapping[tuple[str, str], Piece]) -> tuple[Group, ...]:
+def _which(each: Mapping[str, Any], named: Named) -> tuple[Group, ...]:
     """What "Show which" opens to; what this reader may not be shown leaves its count as well."""
     among = _among(each)
     shown = tuple(named[one] for one in among if one in named)

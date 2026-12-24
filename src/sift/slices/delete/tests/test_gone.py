@@ -18,6 +18,7 @@ import pytest
 
 from sift.kernel import lanes
 from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access.job_lines import plain
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore, still_there
 from sift.kernel.db import Database
@@ -392,7 +393,7 @@ async def test_an_entry_this_user_may_not_delete_is_kept_and_said(
         await clear(requested_by=guest.id)
     assert await content_store.get(one.asset.id) is not None
     assert (
-        gone._note(gone._Cleared(refused=2))
+        plain(gone._note(gone._Cleared(refused=2)))
         == "Nothing to delete. Kept 2 entries you can't delete."
     )
 

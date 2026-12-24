@@ -12,6 +12,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access import gone_from_hidden
 from sift.kernel.db import Connection, Database
 
 CREATE_MERGING = """
@@ -44,7 +45,7 @@ SELECT 1 FROM merging
  LIMIT 1
 """
 _DONE = "DELETE FROM merging WHERE kind = ? AND losing_id = ?"
-_LET_GO = "DELETE FROM merging WHERE kind = ? AND keeping_id = ?"
+_LET_GO = "DELETE FROM merging WHERE kind = ? AND keeping_id = ? RETURNING losing_id"
 _SURVIVORS = "SELECT DISTINCT keeping_id FROM merging WHERE kind = ? ORDER BY keeping_id"
 
 
@@ -82,6 +83,8 @@ async def mark(
     connection: Connection, kind: str, going: Sequence[Going], *, keeping: str, now: int
 ) -> None:
     """Mark each of `going` as merging into `keeping`, in the order given."""
+    # Before a page of its files moves.
+    await gone_from_hidden.keep(connection, kind, *(one.id for one in going))
     for place, one in enumerate(going):
         await connection.execute(_MARK, (kind, one.id, keeping, one.name, place, one.rows, now))
 
@@ -108,7 +111,8 @@ async def done(connection: Connection, kind: str, losing: str) -> None:
 
 async def let_go(connection: Connection, kind: str, keeping: str) -> None:
     """The survivor is gone: every mark into it comes off, and the ones going stay as they are."""
-    await connection.execute(_LET_GO, (kind, keeping))
+    staying = await connection.execute_fetchall(_LET_GO, (kind, keeping))
+    await gone_from_hidden.forget(connection, kind, *(str(row["losing_id"]) for row in staying))
 
 
 async def survivors(database: Database, kind: str) -> list[str]:

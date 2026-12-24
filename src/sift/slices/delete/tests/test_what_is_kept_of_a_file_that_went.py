@@ -97,6 +97,9 @@ async def test_whose_hidden_held_a_file_is_kept_as_it_goes(
 
     await _went(deleter, way, asset_id, folder.id, admin)
 
+    # Where it stays on the disk, Skipped knows which file it was.
+    left = await temp_db.fetch_all("SELECT asset_id FROM scan_rejections")
+    assert [row["asset_id"] for row in left] == ([asset_id] * copies if "sift" in way else [])
     # The guest was shown the file and hid nothing; the User it was never shared with has no row.
     assert await _kept(temp_db, asset_id) == (1, {admin.id: int(held is not None), guest.id: 0})
     opened = replace(admin, show_hidden=True)
@@ -105,18 +108,23 @@ async def test_whose_hidden_held_a_file_is_kept_as_it_goes(
     assert ("sandbar" in repr(lines), len(lines)) == (held is None, total)
 
 
-async def test_a_file_cleared_after_its_library_folder_went_is_held_as_nobody_can_say_it_was_shown(
+@pytest.mark.parametrize("hidden", ["folder", "root", None])
+async def test_a_file_cleared_after_its_library_folder_went_is_held_from_whose_hidden_held_it(
     managed: Library,
     add_file: Callable[..., Any],
     admin: Viewer,
     library_store: LibraryStore,
     content_store: ContentStore,
     temp_db: Database,
+    hidden: str | None,
 ) -> None:
+    """It leaves everybody's sight as it loses its last place, and its record goes much later."""
     folder = await library_store.upsert_folder(managed.root.id, FOLDER)
     added = await add_file(managed, f"{FOLDER}/sandbar.mp4", folder_id=folder.id)
     await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
-    await hide(temp_db, "folder", folder.id, admin.id)
+    if hidden:
+        place = folder.id if hidden == "folder" else managed.root.id
+        await hide(temp_db, hidden, place, admin.id)
     async with temp_db.write() as connection:
         await record_event(
             connection,
@@ -130,7 +138,9 @@ async def test_a_file_cleared_after_its_library_folder_went_is_held_as_nobody_ca
 
     assert await _kept(temp_db, added.asset.id) == (0, {})
     lines, total = await presses_recent(temp_db, admin)
-    assert "sandbar" not in repr(lines) and len(lines) == total
+    assert ("sandbar" in repr(lines), len(lines)) == (not hidden, total)
+    lines, _ = await presses_recent(temp_db, replace(admin, show_hidden=True))
+    assert "sandbar" in repr(lines)
 
 
 def _refuses(monkeypatch: pytest.MonkeyPatch, called: str, name: str) -> None:

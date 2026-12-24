@@ -47,7 +47,7 @@ class Rejections:
         #: Whether the card asked, rather than surveying every row.
         self.asked = 0
 
-    async def rejection_count(self) -> int:
+    async def rejection_count(self, viewer: Viewer | None = None) -> int:
         self.asked += 1
         return self._total
 

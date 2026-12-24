@@ -7,6 +7,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access import gone_from_hidden
 from sift.kernel.access.catalog.holding import (
     GOES_WITH,
     HOLDS,
@@ -394,6 +395,10 @@ _PARENTS: Mapping[str, Mapping[str, str]] = {
 }
 
 
+#: The kind each thing with a hide of its own is kept as, by its table.
+_KIND_OF = {table: kind for kind, (table, _state, _column) in gone_from_hidden.THINGS.items()}
+
+
 async def put_back_on(connection: Connection, kept: Sequence[Mapping[str, object]]) -> int:
     """Put back the rows a take-back kept, in the order kept. How many rows came back.
 
@@ -428,6 +433,8 @@ async def put_back_on(connection: Connection, kept: Sequence[Mapping[str, object
             # nosemgrep: sift-no-string-built-sql
             cursor = await connection.execute(statement, tuple(row.values()))
             put += int(cursor.rowcount or 0)
+            if cursor.rowcount and table in _KIND_OF:
+                await gone_from_hidden.forget(connection, _KIND_OF[table], str(row["id"]))
             if cursor.rowcount and table in SHELL_TABLES.values() and "edited_at" in row:
                 edited.append((table, row.get("id"), row["edited_at"]))
             continue

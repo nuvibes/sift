@@ -14,7 +14,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from sift.kernel.access import ObjectType, Repository
+from sift.kernel.access import ObjectType, Repository, gone_from_hidden
 from sift.kernel.access.default_covers import assign_if_empty
 from sift.kernel.access.merged import follow
 from sift.kernel.access.sentences import MERGE_NAMES_KEPT
@@ -468,6 +468,7 @@ async def _one_into(
     connection: Connection, *, losing: str, keeping: str, name: str
 ) -> list[object]:
     """One person folded into another, inside a transaction somebody else opened."""
+    await gone_from_hidden.keep(connection, "person", losing)
     for table in _TABLES:
         if table.before is not None:
             await connection.execute(table.before, (keeping, losing))

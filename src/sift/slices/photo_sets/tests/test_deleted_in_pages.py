@@ -25,7 +25,7 @@ from sift.slices.photo_sets.tests.conftest import (
     sign_in,
     write,
 )
-from sift.testing.auth import establish_session
+from sift.testing.auth import TEST_PIN, establish_session, hide_for_caller
 
 PICTURES = 130
 
@@ -106,3 +106,23 @@ def test_a_deleted_sets_pictures_go_in_pages_and_the_counts_end_true(
     assert read(db_path(client), "SELECT n FROM pictures_left") == [{"n": 0}]
     assert _shown(client, guest, ids) == 0
     assert _differences(client) == []
+
+
+@pytest.mark.parametrize("hidden", [True, False])
+def test_whose_hidden_held_a_set_is_kept_before_its_pictures_are_let_go(
+    client: TestClient, shoot: Shoot, hidden: bool
+) -> None:
+    """Every picture of it is in the admin's Hidden, which nothing says once they are let go."""
+    sign_in(client, "admin")
+    gone, ids = make_set(client, "Quillmere"), _pictures(client, shoot)
+    assert edit_items(client, gone, ids).status_code < 300
+    for one in ids if hidden else []:
+        hide_for_caller(client, "asset", one)
+    assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code < 300
+    assert client.delete(f"/api/photo-sets/{gone}").status_code < 300
+    rows = read(
+        db_path(client),
+        "SELECT held FROM gone_from_hidden WHERE kind = 'photo_set' AND thing_id = ?",
+        (gone,),
+    )
+    assert [row["held"] for row in rows] == ([1] if hidden else [])

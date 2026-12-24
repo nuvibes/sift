@@ -2,18 +2,29 @@
 """A merge re-points the stores that name the one going by a kind word, where each store is there.
 
 A store a feature keeps is absent from a process that never registered the feature, and a merge
-there must pass it over rather than fail on a table that is not there.
+there must pass it over rather than fail on a table that is not there. What each act was of before
+is kept as it is re-pointed, and read once off History for the merges done before that.
 """
 
 from __future__ import annotations
+
+from dataclasses import replace
 
 import pytest
 
 # Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel.access import Role, Viewer
+from sift.kernel.access.history_events import events_of_entity, events_recent
+from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.access.merged import FOLLOWS, follow
 from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.sorting import sort_key
+from sift.kernel.vocabulary import Subject
+from sift.testing.fixtures import create_user
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.anyio
 
@@ -60,3 +71,176 @@ async def test_a_store_that_is_not_there_is_passed_over(temp_db: Database, acces
     )
     # The id follows the survivor, and a row that wrote no name is given the name of the one going.
     assert [(row["subject_id"], row["name"]) for row in moved] == [(KEPT, "Neve Alder")]
+
+
+KEPT_LINES = "SELECT thing_id, decision_id FROM merged_lines WHERE kind = ?"
+HIDDEN = "INSERT INTO gone_from_hidden (user_id, kind, thing_id, known) VALUES (?, ?, ?, ?)"
+NAMELESS = "UPDATE workbench_decision_subjects SET name = NULL WHERE decision_id = ?"
+#: What a start finds of a library whose merges were done before this was kept.
+BACK_BEFORE_IT = (
+    "DROP TABLE merged_lines",
+    "DELETE FROM schema_version WHERE component = 'merged_lines'",
+)
+CREATED = {
+    "person": "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
+    "site": "INSERT INTO sites (id, name) VALUES (?, ?)",
+}
+RENAMED = {
+    "person": "UPDATE people SET name = ? WHERE id = ?",
+    "site": "UPDATE sites SET name = ? WHERE id = ?",
+}
+SETTING = Subject(kind="setting", id="scan", name=None)
+GONE_NOW = {"person": "DELETE FROM people WHERE id = ?", "site": "DELETE FROM sites WHERE id = ?"}
+
+
+class Record:
+    """People or Sites in one library, each act on them, and what an admin is told."""
+
+    def __init__(self, db: Database, admin: Viewer, kind: str) -> None:
+        self.db, self.admin, self.kind = db, admin, kind
+
+    async def create(self, name: str) -> str:
+        await self.db.execute(CREATED[self.kind], (key := new_id(), name))
+        return key
+
+    async def act(self, thing: str, name: str, *, done_with: bool = False) -> str:
+        """One act about the thing, or done with it."""
+        this = {"kind": self.kind, "id": thing, "name": name}
+        async with self.db.write() as connection:
+            return str(
+                await record_event(
+                    connection,
+                    actor=Actor.user(self.admin.id),
+                    verb="edited",
+                    subject=SETTING if done_with else Subject(**this),  # type: ignore[arg-type]
+                    object=Object(**this) if done_with else None,  # type: ignore[arg-type]
+                )
+            )
+
+    async def merge(self, going: str, name: str, into: str, kept: str) -> None:
+        async with self.db.write() as connection:
+            await follow(connection, kind=self.kind, losing=going, keeping=into, name=name)
+            await connection.execute(GONE_NOW[self.kind], (going,))
+            await record_event(
+                connection,
+                actor=Actor.user(self.admin.id),
+                verb="merged",
+                subject=Subject(kind=self.kind, id=going, name=name),  # type: ignore[arg-type]
+                object=Object(kind=self.kind, id=into, name=kept),  # type: ignore[arg-type]
+            )
+
+    async def as_an_older_library(self) -> None:
+        for statement in BACK_BEFORE_IT:
+            await self.db.execute(statement)
+        await self.db.initialize_schema()
+
+    async def kept(self) -> set[tuple[str, str]]:
+        return {(str(r[0]), str(r[1])) for r in await self.db.fetch_all(KEPT_LINES, (self.kind,))}
+
+    async def told(self, viewer: Viewer | None = None) -> set[str]:
+        asking = viewer or self.admin
+        lines, total = await presses_recent(self.db, asking)
+        assert len(lines) == total, "the count is of the lines shown"
+        return {one.id for one in await events_recent(self.db, asking, limit=100)}
+
+
+@pytest.fixture(params=["person", "site"])
+async def record(temp_db: Database, access: object, request: pytest.FixtureRequest) -> Record:
+    admin = await create_user(temp_db, Role.ADMIN)
+    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
+    return Record(temp_db, admin, request.param)
+
+
+@pytest.mark.parametrize("known", [1, 0])
+@pytest.mark.parametrize("older", [False, True])
+async def test_an_act_of_one_merged_away_is_held_from_whose_hidden_held_it(
+    record: Record, older: bool, known: int
+) -> None:
+    """The same where the merge was done before this was kept, and where nobody can say whether it
+    was in Hidden."""
+    kept, gone = await record.create("Neve Arbor"), await record.create("Nadia Vance")
+    about = await record.act(gone, "Nadia Vance")
+    done_with = await record.act(gone, "Nadia Vance", done_with=True)
+    own = {await record.act(kept, "Neve Arbor")}
+    await record.merge(gone, "Nadia Vance", kept, "Neve Arbor")
+    if older:
+        await record.as_an_older_library()
+    assert {act for _thing, act in await record.kept()} == {about, done_with}
+
+    everything = await record.told()
+    assert own | {about, done_with} < everything
+    await record.db.execute(HIDDEN, (record.admin.id, record.kind, gone, known))
+    assert await record.told() == own
+    page = await events_of_entity(record.db, record.admin, record.kind, kept)  # type: ignore[arg-type]
+    assert {one.id for one in page} == own
+    assert await record.told(replace(record.admin, show_hidden=True)) == everything
+    assert await record.told(await create_user(record.db, Role.ADMIN)) == everything
+    # An act that goes takes what was kept of it.
+    await record.db.execute("DELETE FROM workbench_decisions WHERE id = ?", (about,))
+    assert await record.kept() == {(gone, done_with)}
+
+
+async def test_an_older_act_whose_name_tells_nothing_is_held_with_the_one_that_went(
+    record: Record,
+) -> None:
+    """History has who went into whom and both names then. A name neither of them has now may have
+    been either's, so it is held; the kept one's name, then or now, is its own, and so is no name."""
+    kept, gone = await record.create("Neve Arbor"), await record.create("Nadia Vance")
+    unsure = await record.act(gone, "Jane Doe")
+    own, unnamed = await record.act(kept, "Neve Arbor"), await record.act(kept, "Neve Arbor")
+    await record.db.execute(NAMELESS, (unnamed,))
+    await record.merge(gone, "Nadia Vance", kept, "Neve Arbor")
+    await record.db.execute(RENAMED[record.kind], ("Mary Roe", kept))
+    renamed = await record.act(kept, "Mary Roe")
+    await record.as_an_older_library()
+    assert await record.kept() == {(gone, unsure)}
+    assert {own, unnamed, renamed} <= await record.told()
+
+
+async def test_an_older_act_is_held_with_each_it_may_have_been_of(record: Record) -> None:
+    """One merged into another that was merged in its turn: the first merge names the second."""
+    last, middle = await record.create("Ada Byron"), await record.create("Neve Arbor")
+    gone = await record.create("Nadia Vance")
+    first, second = await record.act(gone, "Nadia Vance"), await record.act(middle, "Neve Arbor")
+    third = await record.act(last, "Ada Byron")
+    await record.merge(gone, "Nadia Vance", middle, "Neve Arbor")
+    (merging,) = (await record.told()) - {first, second, third}
+    await record.merge(middle, "Neve Arbor", last, "Ada Byron")
+    followed = await record.kept()
+    assert followed == {(gone, first), (middle, first), (middle, second), (middle, merging)}
+
+    await record.as_an_older_library()
+    assert await record.kept() == followed
+
+
+async def test_two_of_one_name_merged_leave_no_act_known_to_be_the_kept_ones(
+    temp_db: Database, access: object
+) -> None:
+    record = Record(temp_db, await create_user(temp_db, Role.ADMIN), "person")
+    kept, gone = await record.create("Neve Arbor"), await record.create("Neve Arbor")
+    acts = {await record.act(gone, "Neve Arbor"), await record.act(kept, "Neve Arbor")}
+    await record.merge(gone, "Neve Arbor", kept, "Neve Arbor")
+    await record.as_an_older_library()
+    assert acts <= {act for _thing, act in await record.kept()}
+
+
+async def test_a_page_costs_no_more_for_the_acts_of_merges_nobody_hid(record: Record) -> None:
+    """What is held back is sought from what went from Hidden, never by walking what merges moved."""
+    kept, gone = await record.create("Neve Arbor"), await record.create("Nadia Vance")
+    await record.db.execute(HIDDEN, (record.admin.id, record.kind, gone, 1))
+    act = await record.act(gone, "Nadia Vance")
+    await record.act(kept, "Neve Arbor")
+    await record.merge(gone, "Nadia Vance", kept, "Neve Arbor")
+
+    async def steps() -> int:
+        counted = Counted(record.db.path)
+        await presses_recent(counted, record.admin)  # type: ignore[arg-type]
+        return counted.steps
+
+    few = await steps()
+    await record.db.execute(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)"
+        " INSERT INTO merged_lines (kind, thing_id, decision_id) SELECT 'person', 'x' || i, ? FROM n",
+        (act,),
+    )
+    assert await steps() < few + 200

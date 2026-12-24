@@ -21,7 +21,7 @@
     "player": 7,
     "theater": 8,
     "ledger": 8,
-    "insights": 10,
+    "insights": 11,
     "messages": 1,
     "ml_tuned": 1,
     "move_rules": 2,
@@ -30,7 +30,7 @@
     "placeless": 1,
     "produced_files": 1,
     "save_log": 1,
-    "scan_memory": 7,
+    "scan_memory": 8,
     "search_history": 13,
     "semantic": 8,
     "sessions": 7,
@@ -44,7 +44,9 @@
     "tidy": 1,
     "tunnels": 1,
     "viewer_words": 2,
-    "watermarks": 9
+    "watermarks": 9,
+    "gone_from_hidden": 1,
+    "merged_lines": 1
   },
   "tables": {
     "acl_grants": {
@@ -2211,7 +2213,8 @@
         "first_seen_at": "integer not null",
         "last_seen_at": "integer not null",
         "identity": "text",
-        "on_disk": "integer not null default 1"
+        "on_disk": "integer not null default 1",
+        "asset_id": "text"
       },
       "constraints": [
         "unique ( root_id , rel_path )"
@@ -3743,6 +3746,38 @@
       },
       "constraints": [],
       "options": "without rowid"
+    },
+    "gone_from_hidden": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "kind": "text not null",
+        "thing_id": "text not null",
+        "known": "integer not null default 1",
+        "held": "integer not null default 1"
+      },
+      "constraints": [
+        "primary key ( user_id , kind , thing_id )"
+      ],
+      "options": "without rowid"
+    },
+    "gone_never_hidden": {
+      "columns": {
+        "one": "integer primary key check ( one = 1 )",
+        "said_at": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "merged_lines": {
+      "columns": {
+        "kind": "text not null",
+        "thing_id": "text not null",
+        "decision_id": "text not null references workbench_decisions ( id ) on delete cascade"
+      },
+      "constraints": [
+        "primary key ( kind , thing_id , decision_id )"
+      ],
+      "options": "without rowid"
     }
   },
   "virtual": {
@@ -4055,7 +4090,8 @@
     "ix_photo_set_kept_out_folder": "create index ix_photo_set_kept_out_folder on photo_set_kept_out ( folder_id )",
     "ix_swap_sent_newest": "create index ix_swap_sent_newest on swap_sent ( user_id , sent_at )",
     "ix_viewer_entity_counts_newest": "create index ix_viewer_entity_counts_newest on viewer_entity_counts ( newest ) where newest is not null",
-    "ix_viewer_entity_counts_newest_shown": "create index ix_viewer_entity_counts_newest_shown on viewer_entity_counts ( newest_shown ) where newest_shown is not null"
+    "ix_viewer_entity_counts_newest_shown": "create index ix_viewer_entity_counts_newest_shown on viewer_entity_counts ( newest_shown ) where newest_shown is not null",
+    "ix_merged_lines_decision": "create index ix_merged_lines_decision on merged_lines ( decision_id )"
   },
   "triggers": {
     "asset_titles_added": "assets",
@@ -4543,7 +4579,24 @@
     "vis_asset_stash_box_matches_update_before": "asset_stash_box_matches",
     "vis_recompute_touch_asset_stash_box_matches": "visibility_step_touch_asset_stash_box_matches",
     "vis_stash_boxes_delete_before": "stash_boxes",
-    "vis_stash_boxes_slug": "stash_boxes"
+    "vis_stash_boxes_slug": "stash_boxes",
+    "gone_asset_departs": "assets",
+    "gone_collection_departs": "collections",
+    "gone_collection_shown": "collection_user_state",
+    "gone_folder_departs": "folders",
+    "gone_location_departs": "asset_locations",
+    "gone_person_departs": "people",
+    "gone_person_shown": "person_user_state",
+    "gone_photo_set_departs": "photo_sets",
+    "gone_photo_set_shown": "photo_set_user_state",
+    "gone_pin_set": "users",
+    "gone_root_departs": "library_roots",
+    "gone_site_departs": "sites",
+    "gone_site_shown": "site_user_state",
+    "gone_song_departs": "songs",
+    "gone_song_shown": "song_user_state",
+    "gone_tag_departs": "tags",
+    "gone_tag_shown": "tag_user_state"
   },
   "views": {
     "visibility_step_answers": "create view visibility_step_answers ( user_id ) as select null where 0",

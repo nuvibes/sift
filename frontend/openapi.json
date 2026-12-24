@@ -21863,6 +21863,11 @@
       "QuarantineView": {
         "description": "Both piles together: `moved` is in Sift's folder; `left_alone` is still where somebody put\nit.",
         "properties": {
+          "hidden_left_out": {
+            "default": false,
+            "title": "Hidden Left Out",
+            "type": "boolean"
+          },
           "keep_days": {
             "description": "How long a moved file is kept before it is removed. Zero means for ever.",
             "title": "Keep Days",
@@ -21886,7 +21891,8 @@
         "required": [
           "moved",
           "left_alone",
-          "keep_days"
+          "keep_days",
+          "hidden_left_out"
         ],
         "title": "QuarantineView",
         "type": "object"
@@ -50329,7 +50335,7 @@
     },
     "/api/library/quarantine": {
       "get": {
-        "description": "Everything Sift refused, in its two piles together: moved, and left where it was. Admin-only.",
+        "description": "Everything Sift refused, in its two piles together: moved, and left where it was. While Hidden is\nlocked, what it may hold is neither listed nor counted. Admin-only.",
         "operationId": "quarantined_api_library_quarantine_get",
         "responses": {
           "200": {

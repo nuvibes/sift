@@ -11,6 +11,7 @@ from sift.kernel.access import (
     ObjectType,
     Viewer,
     ensure_site,
+    gone_from_hidden,
 )
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.access.entity_facets import tag_seen_binds
@@ -144,6 +145,7 @@ class SiteRecordMixin(PeopleBase):
         was_called = (await self._site_names([site_id])).get(site_id)
         async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
             (on,) = await connection.execute_fetchall(_COUNT_FILES, (site_id,))
+            await gone_from_hidden.keep(connection, "site", site_id)
             await connection.execute(_DELETE_SITE_USERNAMES, (site_id,))
             rows = list(await connection.execute_fetchall(_DELETE_SITE, (site_id,)))
             if rows:

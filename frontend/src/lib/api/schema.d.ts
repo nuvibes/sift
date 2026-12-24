@@ -5743,7 +5743,8 @@ export interface paths {
         };
         /**
          * Quarantined
-         * @description Everything Sift refused, in its two piles together: moved, and left where it was. Admin-only.
+         * @description Everything Sift refused, in its two piles together: moved, and left where it was. While Hidden is
+         *     locked, what it may hold is neither listed nor counted. Admin-only.
          */
         get: operations["quarantined_api_library_quarantine_get"];
         put?: never;
@@ -21824,6 +21825,11 @@ export interface components {
          *     it.
          */
         QuarantineView: {
+            /**
+             * Hidden Left Out
+             * @default false
+             */
+            hidden_left_out: boolean;
             /**
              * Keep Days
              * @description How long a moved file is kept before it is removed. Zero means for ever.

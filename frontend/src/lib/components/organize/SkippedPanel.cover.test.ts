@@ -68,3 +68,36 @@ it('brings back only the ones still picked', async () => {
 		]
 	]);
 });
+
+/* Without a PIN, or with Hidden open, the server leaves nothing out and answers false. */
+it.each([
+	['a list', 1],
+	['an empty list', 0]
+])('says under %s that files removed from Sift are left out', async (_, listed) => {
+	const answer = (hidden_left_out: boolean) => ({
+		moved: [],
+		keep_days: 30,
+		left_alone: [
+			{
+				root_id: 'r1',
+				root_name: 'beach',
+				rejections: listed ? [{ ...file('reed.mp4'), reason: 'unreadable' }] : [],
+				rejections_total: listed,
+				removed_total: 0
+			}
+		],
+		hidden_left_out
+	});
+	const said = () => document.querySelector('.left-out')?.textContent;
+
+	mocks.get.mockResolvedValue(answer(true));
+	drawn = mount(SkippedPanel, { target: document.body }) as Record<string, unknown>;
+	await settle();
+	expect(said()).toBe('Unlock Hidden to include files removed from Sift.');
+
+	void unmount(drawn);
+	mocks.get.mockResolvedValue(answer(false));
+	drawn = mount(SkippedPanel, { target: document.body }) as Record<string, unknown>;
+	await settle();
+	expect(said()).toBeUndefined();
+});

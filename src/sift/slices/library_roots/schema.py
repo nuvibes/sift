@@ -11,7 +11,7 @@ from sift.kernel.ingress import Reason
 from sift.kernel.migrations import column_exists
 
 SCAN_MEMORY_COMPONENT = "scan_memory"
-SCAN_MEMORY_VERSION = 7
+SCAN_MEMORY_VERSION = 8
 
 # One row per path, rewritten when the file changes.
 _CREATE_SCAN_REJECTIONS = """
@@ -45,6 +45,9 @@ _ADD_IDENTITY = "ALTER TABLE scan_rejections ADD COLUMN identity TEXT"
 #: Whether the file was on disk at its path when last looked for. A removed file whose path has
 #: gone keeps its row, so a copy found later is still left out; Skipped lists only the rest.
 _ADD_ON_DISK = "ALTER TABLE scan_rejections ADD COLUMN on_disk INTEGER NOT NULL DEFAULT 1"
+#: The file a removed one was, so Skipped can ask whose Hidden held it; NULL where it was removed
+#: before this was kept.
+_ADD_ASSET_ID = "ALTER TABLE scan_rejections ADD COLUMN asset_id TEXT"
 _INDEX_REMOVED_SIZES = (
     "CREATE INDEX IF NOT EXISTS ix_scan_rejections_removed"
     " ON scan_rejections(size_bytes, identity) WHERE identity IS NOT NULL"
@@ -183,6 +186,8 @@ async def _change_location_memory(connection: Connection, on_disk: int) -> None:
         await connection.execute(_INDEX_MOVES_OWED)
     if on_disk < 7:
         await connection.execute(_INDEX_LISTED)
+    if on_disk < 8 and not await column_exists(connection, "scan_rejections", "asset_id"):
+        await connection.execute(_ADD_ASSET_ID)
 
 
 register_schema_initializer(

@@ -63,6 +63,7 @@ from __future__ import annotations
 import json
 import time
 
+from sift.kernel.access import gone_from_hidden
 from sift.kernel.db import (
     Connection,
     register_schema_initializer,
@@ -77,7 +78,7 @@ from sift.kernel.vocabulary import DEPARTURES_KEPT, VIA_UPDATE, Subject
 log = get_logger(__name__)
 
 COMPONENT = "insights"
-VERSION = 10
+VERSION = 11
 
 _CREATE_DAYS = """
 CREATE TABLE IF NOT EXISTS insight_days (
@@ -310,12 +311,9 @@ async def keep_what_is_still_known(connection: Connection) -> int:
 # `dirty_mark` counts the marks, so a mark landing while a day is being re-added is not lost.
 
 _DROP_FILE_DEPARTS = "DROP TRIGGER IF EXISTS insights_file_departs"
-#: The newest of the departure's trigger and the verdict's on a file's delete: a delete runs it first.
-_NEWEST_ON_FILES = (
-    "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'assets'"
-    " AND (name = 'insights_file_departs' OR name LIKE 'vis!_assets!_delete%' ESCAPE '!')"
-    " ORDER BY rowid DESC LIMIT 1"
-)
+
+#: The trigger on a file's delete by its name, with its table.
+_DEPARTS = {"insights_file_departs": ("assets", _FILE_DEPARTS)}
 
 #: Departures kept while the verdict's trigger ran first: nobody was recorded, so nobody is known.
 _UNKNOWN_VIEWERS = """
@@ -343,6 +341,29 @@ _ADD_V7 = (
 
 #: The ids of the people and files the reader left out, as a JSON list; none for every recap so far.
 _ADD_LEFT_OUT = "ALTER TABLE recaps ADD COLUMN left_out TEXT NOT NULL DEFAULT '[]'"
+
+# --- version 11: whose Hidden held each file that went --------------------------------------------
+
+_GONE_FROM_HIDDEN = (
+    """
+DELETE FROM gone_from_hidden
+ WHERE kind = 'asset' AND known = 0
+   AND EXISTS (SELECT 1 FROM file_departure_viewers v
+                WHERE v.user_id = gone_from_hidden.user_id
+                  AND v.asset_id = gone_from_hidden.thing_id)
+""",
+    """
+INSERT OR IGNORE INTO gone_from_hidden (user_id, kind, thing_id)
+SELECT user_id, 'asset', asset_id FROM file_departure_viewers WHERE concealed = 1
+""",
+    """
+INSERT OR IGNORE INTO gone_from_hidden (user_id, kind, thing_id, known, held)
+SELECT u.id, 'asset', f.asset_id, 0, u.pin_hash IS NOT NULL
+  FROM users u CROSS JOIN file_departures f
+ WHERE NOT EXISTS (SELECT 1 FROM file_departure_viewers v
+                    WHERE v.user_id = u.id AND v.asset_id = f.asset_id)
+""",
+)
 
 #: The recaps made before this step were made by the statements it replaces.
 _RECAPS_MADE_BEFORE = "UPDATE recaps SET metrics_version = 6 WHERE metrics_version = 0"
@@ -674,11 +695,17 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         for statement in _REDO:
             await connection.execute(statement)
         await connection.execute(_FORGET_PROGRESS)
+    await _since_version_seven(connection, on_disk)
+
+
+async def _since_version_seven(connection: Connection, on_disk: int) -> None:
     if on_disk < 8 and not await column_exists(connection, "recaps", "left_out"):
         await connection.execute(_ADD_LEFT_OUT)
     # Version 10 counts a visit by its time in Sift, not by how long its window stayed open.
     if 6 <= on_disk < 10:
         await connection.execute(_ADD_UP_USE_AGAIN)
+    if on_disk < 11:
+        await _keep_whose_hidden(connection)
 
 
 # `users` comes from the identity component, so it is built before these keys name it. The trigger
@@ -690,19 +717,43 @@ async def keep_departures_first(connection: Connection) -> None:
 
     The verdict writes its triggers again in a later step and when a start repairs them, which
     makes them the newer; the departure would then read the viewers after they have gone."""
-    newest = list(await connection.execute_fetchall(_NEWEST_ON_FILES))
-    if newest and str(newest[0][0]) == "insights_file_departs":
-        return
-    await connection.execute(_DROP_FILE_DEPARTS)
-    await connection.execute(_FILE_DEPARTS)
-    log.info("insights.departures_first_again")
+    behind = await gone_from_hidden.not_first(connection, _DEPARTS)
+    await gone_from_hidden.make_first(connection, _DEPARTS, behind)
+    if behind:
+        log.info("insights.departures_first_again")
+
+
+async def _keep_whose_hidden(connection: Connection) -> None:
+    """Version 11: whose Hidden held a file that went, off the departures kept of it, and for every
+    other User as not known. Where that says who saw a file, nothing else has it as not known."""
+    started = time.monotonic()
+    for statement in _GONE_FROM_HIDDEN:
+        await connection.execute(statement)
+    before = await gone_from_hidden.not_known(connection)
+    log.info(
+        "insights.gone_not_known",
+        users=before.users,
+        files=before.files,
+        things=before.things,
+        rows=before.rows,
+        seconds=round(time.monotonic() - started, 3),
+    )
 
 
 register_schema_initializer(
     COMPONENT,
     VERSION,
     initialize,
-    depends_on=["identity", "content", "catalog", "visibility", "player", "theater", "ledger"],
+    depends_on=[
+        "identity",
+        "content",
+        "catalog",
+        "visibility",
+        "gone_from_hidden",
+        "player",
+        "theater",
+        "ledger",
+    ],
     baseline=2,
 )
 # After the verdict's own start check, which may write its triggers again.

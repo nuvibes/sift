@@ -111,6 +111,8 @@ class QuarantineView(Wire):
     keep_days: int = Field(
         description="How long a moved file is kept before it is removed. Zero means for ever."
     )
+    #: Whether files removed from Sift before Sift kept whose Hidden held them are left out.
+    hidden_left_out: bool = False
 
 
 class NewRoot(Wire):

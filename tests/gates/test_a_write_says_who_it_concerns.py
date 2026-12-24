@@ -975,6 +975,9 @@ NAMES_NOBODY: dict[str, str] = {
     "kernel.access.catalog.makers": (
         "a stash-box going clears who made every row it made, across people, Sites and tags"
     ),
+    "kernel.access.gone_from_hidden": (
+        "the answer that nothing older was hidden changes what History tells every User with a PIN"
+    ),
     "slices.songs.service": (
         "an artist renamed is drawn on every song crediting it, and no stored count is by artist"
     ),

@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+import sift.main  # noqa: F401 (every component registers its tables on import)
 from sift.kernel.access import Repository, merging
 from sift.kernel.access.viewer import Role
 from sift.kernel.db import Database
@@ -31,7 +32,7 @@ from sift.slices.people.service import PeopleService
 from sift.slices.people.tests.conftest import Library, assign, make_person, sign_in
 from sift.slices.people.tests.test_site_merge import _attribute, _make_site, _username
 from sift.testing.fixtures import create_user
-from sift.testing.writes import Writes, count_of, some_files
+from sift.testing.writes import Writes, count_of, every_file_hidden, some_files
 
 FILES = 7
 SHARED = 2
@@ -112,6 +113,39 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
     assert await count_of(temp_db, _MERGED) == 1
     # Nothing is left under way, so a run after the end does nothing.
     assert await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("ends", ["carried out", "let go"])
+async def test_whose_hidden_held_the_one_going_is_kept_before_a_page_of_it_moves(
+    temp_db: Database, access: Repository, small_pages: None, ends: str
+) -> None:
+    """Every file of it is in the admin's Hidden, which nothing says once they have moved. One the
+    merge lets go of stays, so nothing is kept of it."""
+    _service, admin, going, kept = await _two_people(temp_db, access)
+    await every_file_hidden(temp_db, admin.id)
+
+    async def moved(_rows: int) -> None:
+        return None
+
+    async def held() -> list[int]:
+        rows = await temp_db.fetch_all(
+            "SELECT held FROM gone_from_hidden WHERE user_id = ? AND thing_id = ?",
+            (admin.id, going),
+        )
+        return [int(row["held"]) for row in rows]
+
+    await merge_paged.begin_people(
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+    )
+    assert await held() == [0], "the one going is still there"
+    if ends == "carried out":
+        await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved)
+        assert await held() == [1]
+    else:
+        async with temp_db.write() as connection:
+            await merging.let_go(connection, PERSON, kept)
+        assert await held() == []
 
 
 @pytest.mark.integration

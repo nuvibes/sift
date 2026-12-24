@@ -69,6 +69,10 @@ KEEPS_ITS_IDS: dict[str, str] = {
         "verdict a departed file no longer has, so its arrival and its removal are counted only "
         "for the people who could see it. Goes with its departure and with its User."
     ),
+    "scan_rejections": (
+        "A file removed from Sift that is still on the disk: Skipped lists it, and asks by its id "
+        "whose Hidden held it. It goes with its library folder, or when the file is brought back."
+    ),
     "search_opens": (
         "A file somebody opened from the wall a search narrowed. Their history rather than the "
         "file's, for the reason a sitting in `plays` is: what was opened stays true after the file "

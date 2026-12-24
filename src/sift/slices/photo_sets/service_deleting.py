@@ -9,7 +9,7 @@ import json
 import time
 from collections.abc import Sequence
 
-from sift.kernel.access import ObjectType
+from sift.kernel.access import ObjectType, gone_from_hidden
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, Row
 from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PRESS_MOST_PAGE, PagePacer
@@ -120,6 +120,7 @@ class DeletingMixin(PhotoSetServiceBase):
     ) -> None:
         """A delete's first write, inside the caller's: from here on the set is off every wall and
         `delete`, now or by the task (`deleting`), finishes it."""
+        await gone_from_hidden.keep(connection, "photo_set", photo_set_id)
         await connection.execute(_STOP_FILLING, (photo_set_id,))
         await connection.execute(
             _KEEP_DELETING,

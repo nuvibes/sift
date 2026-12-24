@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import pytest
 
+import sift.slices.insights.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.access.catalog import MADE_BY_A_PERSON, by_sift, create_person_on
@@ -41,6 +42,7 @@ from sift.slices.stash_boxes.queue import StudioQueue
 from sift.slices.stash_boxes.service import StashBoxService  # noqa: F401  (its schema)
 from sift.slices.stash_boxes.studios import CreatorStudios
 from sift.testing.fixtures import create_user
+from sift.testing.writes import every_file_hidden
 
 pytestmark = pytest.mark.anyio
 
@@ -200,6 +202,31 @@ async def test_the_repair_moves_her_store_to_her_username_with_one_line_and_an_u
             "title": f"{HER} is a username on ManyVids, not a Site",
         }
     ]
+
+
+async def test_whose_hidden_held_the_site_is_kept_as_it_goes_and_let_go_as_it_is_put_back(
+    db: Database,
+) -> None:
+    """Every file of it is in the admin's Hidden, which nothing says once they have moved."""
+    await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 2 + (("Wren Halloway",),) * 2)
+    await _repaired(db)
+    admin = await create_user(db, Role.ADMIN)
+    await every_file_hidden(db, admin.id)
+
+    async def held() -> list[str]:
+        rows = await db.fetch_all("SELECT thing_id FROM gone_from_hidden WHERE held = 1")
+        return [str(row["thing_id"]) for row in rows]
+
+    turned = await CreatorStudios(db).turn(HER_SITE, admin.id)
+    assert turned is not None and turned.site_gone
+    assert await held() == [HER_SITE]
+    row = await db.fetch_one(
+        "SELECT payload FROM workbench_decisions WHERE id = ?", (turned.receipt_id,)
+    )
+    assert row is not None
+    async with db.write() as connection:
+        assert await put_back(connection, str(row["payload"]))
+    assert HER_SITE not in await held()
 
 
 async def test_undo_puts_the_site_back_whole(db: Database) -> None:

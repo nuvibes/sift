@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from sift.kernel.db import Database
-from sift.slices.delete.service import _SONG_OF, _WAS_ON
+from sift.slices.delete.was_on import SONG_OF, WAS_ON
 
 pytestmark = pytest.mark.anyio
 
@@ -52,7 +52,7 @@ async def _plan(temp_db: Database, sql: str) -> list[str]:
     return [str(row[3]) for row in rows]
 
 
-@pytest.mark.parametrize("sql", [_WAS_ON, _SONG_OF], ids=["was_on", "song_of"])
+@pytest.mark.parametrize("sql", [WAS_ON, SONG_OF], ids=["was_on", "song_of"])
 async def test_every_link_is_sought_by_the_files_going(temp_db: Database, sql: str) -> None:
     plan = await _plan(temp_db, sql)
     links = [step for step in plan if step.split(" ")[:2] in (["SCAN", "link"], ["SEARCH", "link"])]

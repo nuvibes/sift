@@ -11,7 +11,7 @@ from sift.slices.library_roots.service import LibraryService
 
 
 class _Counted:
-    async def rejection_count(self) -> int:
+    async def rejection_count(self, viewer: Viewer) -> int:
         return 2
 
 

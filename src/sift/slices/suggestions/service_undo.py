@@ -10,6 +10,7 @@ from sift.kernel.access import (
     Viewer,
     attribute_assets_recording_on,
     detach_person_on,
+    gone_from_hidden,
     person_is_bare_on,
     remove_alias_on,
     remove_person_on,
@@ -53,6 +54,9 @@ class UndoMixin(FolderRuleMixin):
         """Put back what one confirmation did, and only what it did. The files come off a paced
         page per write first; each step is a no-op once done, so an undo cut short between pages is
         finished by pressing it again, and the claim reopens only in the last write."""
+        if written.created_people:
+            async with self._store.write() as connection:
+                await gone_from_hidden.keep(connection, "person", *written.created_people)
         by_username = await self._lift_files(written)
         async with self._store.write() as connection:
             await self._faces.unname_faces(connection, written.faces)

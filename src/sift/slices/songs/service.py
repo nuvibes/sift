@@ -23,7 +23,7 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
-from sift.kernel.access import ObjectType, Viewer
+from sift.kernel.access import ObjectType, Viewer, gone_from_hidden
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, Audience
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing, whoever_sees
@@ -303,6 +303,7 @@ class SongService:
             return Changed(done=False)
         async with telling(self._db, whoever_sees("song", song_id), About.LIBRARY) as connection:
             # Every file taken off it by hand, so no pass names the song on them again.
+            await gone_from_hidden.keep(connection, "song", song_id)
             files = await songs.let_go_of(connection, song_id)
             cursor = await connection.execute(_DELETE, (song_id,))
             if not cursor.rowcount:  # pragma: no cover (resolved a moment ago)
@@ -532,6 +533,7 @@ async def fold(connection: Connection, kept: Song, gone: Sequence[Song]) -> None
         (one.recording_id for one in gone if one.recording_id), None
     )
     notes = kept.notes or next((one.notes for one in gone if one.notes), None)
+    await gone_from_hidden.keep(connection, "song", *ids)
     sql, values = in_clause(_MOVE_FILES, ids)
     await connection.execute(sql, [into, *values])
     if recording and not kept.recording_id:

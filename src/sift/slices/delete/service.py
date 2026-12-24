@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Final, Literal, cast
 
 from sift.kernel.access import ObjectType, Repository, Viewer
-from sift.kernel.access.job_lines import MOST_KEPT
+from sift.kernel.access.job_lines import MOST_KEPT, held_among
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.content import (
@@ -66,6 +66,7 @@ from sift.slices.delete.unlinking import (
     say_kept,
     unlink_together,
 )
+from sift.slices.delete.was_on import SONG_OF, WAS_ON
 
 log = get_logger(__name__)
 
@@ -78,45 +79,6 @@ MOST_ENTITIES: Final = MOST_SUBJECTS - 1
 
 #: A location keeps its age in whole seconds; the scan compares nanoseconds.
 _NANOSECONDS: Final = 1_000_000_000
-
-#: Everything a file was on, read before the link rows cascade away with it. `UNION` names a Site
-#: once; the rank column keeps the file's own order and decides which seven are kept. Each arm
-#: starts from the files going (`CROSS JOIN`): walking a link table in its own order to skip the
-#: sort reads every row of it.
-_WAS_ON = """
-WITH gone(id) AS (SELECT value FROM json_each(?))
-SELECT link.asset_id AS asset_id, 0 AS rank, 'person' AS kind, p.id AS id, p.name AS name
-  FROM gone
- CROSS JOIN asset_people link ON link.asset_id = gone.id
-  JOIN people p ON p.id = link.person_id
- UNION
-SELECT link.asset_id, 1, 'tag', t.id, t.name
-  FROM gone
- CROSS JOIN asset_tags link ON link.asset_id = gone.id
-  JOIN tags t ON t.id = link.tag_id
- UNION
-SELECT link.asset_id, 2, 'site', s.id, s.name
-  FROM gone
- CROSS JOIN asset_usernames link ON link.asset_id = gone.id
-  JOIN usernames ac ON ac.id = link.username_id
-  JOIN sites s ON s.id = ac.site_id
- UNION
-SELECT link.asset_id, 3, 'collection', c.id, c.name
-  FROM gone
- CROSS JOIN collection_items link ON link.asset_id = gone.id
-  JOIN collections c ON c.id = link.collection_id
- ORDER BY asset_id, rank, name
-"""
-
-
-#: The song each file carries, read before its link goes. A file carries one song at most.
-_SONG_OF = """
-WITH gone(id) AS (SELECT value FROM json_each(?))
-SELECT link.asset_id AS asset_id, s.id AS id, s.name AS name
-  FROM gone
- CROSS JOIN song_files link ON link.asset_id = gone.id
-  JOIN songs s ON s.id = link.song_id
-"""
 
 #: Which list of a delete's payload each kind of thing a file was on goes in.
 _LISTED: Final = {"person": "people", "tag": "tags", "site": "sites", "collection": "collections"}
@@ -282,6 +244,10 @@ class Removal:
     why: Mapping[str, WhyKept] = field(default_factory=dict)
     #: The first reason that is neither moved nor in use, for one file and for more than one.
     other: tuple[str, str] | None = None
+    #: Every file that went, by id, and every one that stayed with why: what a row's counts are
+    #: told apart by, as `held_of` reads them.
+    ended: tuple[str, ...] = ()
+    kept: dict[str, WhyKept] = field(default_factory=dict)
 
 
 @dataclass
@@ -304,16 +270,20 @@ class _Tally:
     other: tuple[str, str] | None = None
     #: The files in this admin's Hidden, which no row names.
     hidden: frozenset[str] = frozenset()
+    ended: list[str] = field(default_factory=list)
+    kept: dict[str, WhyKept] = field(default_factory=dict)
 
     def took(self, asset_id: str) -> None:
         """One more file gone."""
         self.removed += 1
+        self.ended.append(asset_id)
         if len(self.went) < MOST_KEPT and asset_id not in self.hidden:
             self.went.append(asset_id)
 
     def refused(self, reason: str, many: str, asset_id: str, why: WhyKept = "other") -> None:
         """One more file kept, the first reason kept unless the vault's is said."""
         self.skipped += 1
+        self.kept[asset_id] = why
         if len(self.why) < MOST_KEPT:
             self.why[asset_id] = why
         if why == "other" and self.other is None:
@@ -337,6 +307,8 @@ class _Tally:
             stayed=tuple(self.stayed),
             why=dict(self.why),
             other=self.other,
+            ended=tuple(self.ended),
+            kept=dict(self.kept),
         )
 
 
@@ -410,6 +382,10 @@ class Deleter:
                 actor, [(asset_id, name)], was_on, removed_from=mode, archived=archived
             )
 
+    async def held_among(self, asset_ids: Sequence[str]) -> dict[str, int]:
+        """How many of these files each person's Hidden holds."""
+        return await held_among(self._db, asset_ids)
+
     async def named_on_a_row(self, asset_id: str, *, actor: Viewer) -> bool:
         """Whether the row a delete of this file leaves may name it: not one in Hidden."""
         return (await self._access.standing_of(actor, [asset_id])).get(asset_id) is False
@@ -443,6 +419,7 @@ class Deleter:
             there = await self._content.existing_ids(wanted)
             wanted = [one for one in wanted if one in there]
         standing = await self._access.actionable_of(actor, wanted)
+        tally.kept |= dict.fromkeys([*standing.refused, *standing.concealed], "other")
         if standing.refused:
             tally.skipped += len(standing.refused)
             if tally.reason is None and not tally.locked:
@@ -832,9 +809,7 @@ class Deleter:
             asset = await self._content.get(asset_id)
             # A row still waiting to be brought forward holds a whole-file digest, which a scan
             # never takes: that file is remembered by its place alone.
-            identities[asset_id] = (
-                asset.identity if asset is not None and asset.identity_version else None
-            )
+            identities[asset_id] = asset.identity if asset and asset.identity_version else None
         await self._removed_members.remember_removed(
             [
                 RemovedFile(
@@ -846,6 +821,7 @@ class Deleter:
                     if location.inside_an_archive
                     else (location.mtime or 0) * _NANOSECONDS,
                     identity=identities[location.asset_id],
+                    asset_id=location.asset_id,
                 )
                 for location in locations
             ]
@@ -906,7 +882,7 @@ class Deleter:
             return WasOn({}, {})
         wanted = json.dumps(list(asset_ids))
         found: dict[str, list[Subject]] = {}
-        for row in await self._db.fetch_all(_WAS_ON, (wanted,)):
+        for row in await self._db.fetch_all(WAS_ON, (wanted,)):
             found.setdefault(str(row["asset_id"]), []).append(
                 Subject(
                     kind=cast("SubjectKind", str(row["kind"])),
@@ -916,7 +892,7 @@ class Deleter:
             )
         songs = {
             str(row["asset_id"]): {"id": str(row["id"]), "name": str(row["name"])}
-            for row in await self._db.fetch_all(_SONG_OF, (wanted,))
+            for row in await self._db.fetch_all(SONG_OF, (wanted,))
         }
         facts: dict[str, dict[str, object]] = {}
         for asset_id in asset_ids:

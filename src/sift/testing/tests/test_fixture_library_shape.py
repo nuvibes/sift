@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel.access import gone_from_hidden
 from sift.kernel.db import Database
-from sift.slices.insights.schema import _NEWEST_ON_FILES
+from sift.slices.insights import schema
 from sift.testing.fixture_library import PRESS_SHOWN, fixture_library
 
 _SHOWN = (
@@ -29,10 +30,12 @@ async def test_the_press_files_are_half_shown_to_the_first_guest_at_every_size(
     await database.connect()
     try:
         row = await database.fetch_one(_SHOWN, (lib.guests[0], json.dumps(lib.press_files)))
-        newest = await database.fetch_one(_NEWEST_ON_FILES)
+        async with database.write() as connection:
+            every = {**schema._DEPARTS, **gone_from_hidden.TRIGGERS}
+            behind = await gone_from_hidden.not_first(connection, every)
     finally:
         await database.close()
     assert len(set(lib.press_files)) == 2 * PRESS_SHOWN
     assert row is not None and row["n"] == PRESS_SHOWN
     # A start over the built library has nothing to put back in its order.
-    assert newest is not None and newest["name"] == "insights_file_departs"
+    assert behind == []

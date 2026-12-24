@@ -32,13 +32,15 @@ Builder = Callable[[Database], Forgetting]
 class RemovedFile:
     """One place a file removed from Sift sat: its path, size and age, and the identity of its
     bytes, so a moved copy is known too. `mtime_ns` is 0 for a picture in an archive; `identity` is
-    None for a file whose identity was never taken."""
+    None for a file whose identity was never taken. `asset_id` is the file it was, None where that
+    is not known."""
 
     root_id: str
     rel_path: str
     size_bytes: int
     mtime_ns: int
     identity: str | None
+    asset_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

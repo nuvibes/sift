@@ -13,7 +13,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from sift.kernel.access import ObjectType, Repository
+from sift.kernel.access import ObjectType, Repository, gone_from_hidden
 from sift.kernel.access.merged import follow
 from sift.kernel.access.sites import site_address
 from sift.kernel.changes import About, telling, whoever_sees
@@ -447,6 +447,7 @@ async def _one_into(
     connection: Connection, *, losing: str, keeping: str, name: str
 ) -> list[object]:
     """One site folded into another, inside a transaction somebody else opened."""
+    await gone_from_hidden.keep(connection, "site", losing)
     where = {"keeping": keeping, "losing": losing}
     # The cover first; the default-cover rule does not reach a Site.
     await connection.execute(_TAKE_COVER_FROM, where)

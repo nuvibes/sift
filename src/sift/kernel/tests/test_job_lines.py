@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import sift.slices.insights.schema
 import sift.slices.workbench.schema  # noqa: F401 (registers the tables a delete is recorded in)
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.access.job_lines import MOST_KEPT, Kept, RowLines, Run, kept, lines_for, plain
@@ -14,6 +15,7 @@ from sift.kernel.db import Database
 from sift.testing.fixtures import Actors, World
 
 GONE = "01HX0000000000000000000999"
+WENT = "INSERT INTO gone_from_hidden (user_id, kind, thing_id) VALUES (?, ?, ?)"
 
 
 async def _read(
@@ -81,8 +83,8 @@ async def test_a_file_deleted_since_goes_by_the_name_its_history_line_kept_to_an
     admin = await _read(temp_db, access, actors.admin, payload)
     assert text_of(admin.title) == "Delete clip.mp4"
     assert all(one.id is None for one in admin.title), "a deleted file has nowhere to go"
-    # With a PIN their Hidden may have held it, which is told only while Hidden is open.
-    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (actors.admin.id,))
+    # Their Hidden held it, which is told only while Hidden is open.
+    await temp_db.execute(WENT, (actors.admin.id, "asset", GONE))
     shut = await _read(temp_db, access, actors.admin, payload)
     opened = await _read(temp_db, access, replace(actors.admin, show_hidden=True), payload)
     assert "1 file" in text_of(shut.title) and opened == admin
@@ -128,6 +130,12 @@ async def test_a_photo_set_is_named_linked_and_counted_while_it_is_in_a_shut_hid
     row = await _read(temp_db, access, actors.admin, line(GONE))
     assert text_of(row.note) == "Filled the Photo Set shoot."
     assert all(one.id is None for one in row.note)
+    # Their Hidden held it as it went, which is told with Hidden open.
+    await temp_db.execute(WENT, (actors.admin.id, "photo_set", GONE))
+    row = await _read(temp_db, access, actors.admin, line(GONE))
+    assert text_of(row.note) == "Filled 1 Photo Set."
+    row = await _read(temp_db, access, opened, line(GONE))
+    assert text_of(row.note) == "Filled the Photo Set shoot."
     for key in (kept_set, GONE):
         row = await _read(temp_db, access, actors.guest, line(key))
         assert text_of(row.note) == "Filled 1 Photo Set."

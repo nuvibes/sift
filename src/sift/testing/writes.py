@@ -45,6 +45,30 @@ async def some_files(database: Database, how_many: int) -> list[str]:
     return files
 
 
+async def every_file_hidden(database: Database, user_id: str) -> None:
+    """Every file in this User's Hidden, each given a place on a disk if it has none, so what they
+    are filed under is counted for them, and counted as hidden."""
+    async with database.write() as connection:
+        root = new_id()
+        await connection.execute(
+            "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'Harbor', ?, 0)",
+            (root, f"/{root}"),
+        )
+        await connection.execute(
+            "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename,"
+            " first_seen_at, last_seen_at) SELECT 'at-' || a.id, a.id, ?, a.id, a.id, 0, 0"
+            " FROM assets a"
+            " WHERE NOT EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = a.id)",
+            (root,),
+        )
+        await connection.execute(
+            "INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)"
+            " SELECT id, ?, 1, 0, 0 FROM assets WHERE 1"
+            " ON CONFLICT (asset_id, user_id) DO UPDATE SET hidden = 1",
+            (user_id,),
+        )
+
+
 async def count_of(database: Database, sql: str, params: tuple[object, ...] = ()) -> int:
     """The one number a `SELECT COUNT(*) AS n` answers."""
     row = await database.fetch_one(sql, params)

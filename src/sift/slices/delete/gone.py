@@ -12,13 +12,14 @@ import asyncio
 import os
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
 from sift.kernel import lanes
 from sift.kernel.access import Repository
+from sift.kernel.access.job_lines import Counted, Run, kept, plain
 from sift.kernel.content import ContentStore, LibraryStore, Location, Root
 from sift.kernel.content.still_there import gone, still_there
 from sift.kernel.jobs import JobContext, register_handler
@@ -46,6 +47,10 @@ def looking(looked: int, total: int) -> str:
     return f"Looked at {looked:,} of {_entries(total)}."
 
 
+#: The piles of `_Cleared.held` that are not a library folder's name.
+_REMOVED, _KEPT, _REFUSED = "/removed", "/kept", "/refused"
+
+
 @dataclass
 class _Cleared:
     """What the task has come to so far."""
@@ -57,6 +62,13 @@ class _Cleared:
     unanswered: Counter[str] = field(default_factory=Counter)
     #: Entries this user may not remove.
     refused: int = 0
+    #: How many of each pile each person's Hidden held, by the pile: one of
+    #: the three above, or the library folder that did not answer.
+    held: dict[str, Counter[str]] = field(default_factory=dict)
+
+    def in_hidden(self, pile: str, held: Mapping[str, int]) -> None:
+        """Add to how many of a pile each person's Hidden held."""
+        self.held.setdefault(pile, Counter()).update(held)
 
 
 class _Disk:
@@ -158,21 +170,29 @@ async def clear_gone(
             away = {one.root_id for one in places.get(asset_id, [])} & silent
             if away:
                 cleared.unanswered.update(disk.name(root_id) for root_id in away)
+                held = await deleter.held_among([asset_id])
+                for root_id in away:
+                    cleared.in_hidden(disk.name(root_id), held)
             else:
                 asked.append(asset_id)
         answers = await asyncio.gather(*(disk.all_gone(places.get(one, [])) for one in asked))
         ending = [one for one, answer in zip(asked, answers, strict=True) if answer]
         cleared.kept += len(asked) - len(ending)
+        cleared.in_hidden(_KEPT, await deleter.held_among([*set(asked).difference(ending)]))
         if ending:
             done = await deleter.remove_many(ending, mode="sift", actor=actor, gone=True)
             cleared.removed += done.removed
             cleared.refused += done.skipped
+            cleared.in_hidden(_REMOVED, await deleter.held_among(done.ended))
+            cleared.in_hidden(_REFUSED, await deleter.held_among([*done.kept]))
         await context.report_progress(min(1.0, looked / max(total, looked)))
         if time.monotonic() - said_at >= SAY_EVERY_SECONDS:
             # The count beside the bar, on Maintenance and Activity, until the note says what it did.
             await context.set_note(looking(looked, max(total, looked)))
             said_at = time.monotonic()
-    await context.set_note(_note(cleared))
+    note = _note(cleared)
+    await context.keep(kept(note=note))
+    await context.set_note(plain(note))
     log.info(
         "delete.gone_cleared",
         removed=cleared.removed,
@@ -186,18 +206,25 @@ def _entries(count: int) -> str:
     return f"{count:,} {'entry' if count == 1 else 'entries'}"
 
 
-def _note(cleared: _Cleared) -> str:
+def _note(cleared: _Cleared) -> list[Run]:
     """What it did, and why anything stayed."""
-    said = [f"Deleted {_entries(cleared.removed)}." if cleared.removed else "Nothing to delete."]
+
+    def pile(count: int, before: str, after: str, of: str) -> Counted:
+        one, many = (f"{before} {{n}} {word}{after}" for word in ("entry", "entries"))
+        return Counted(count, one, many, cleared.held.get(of, {}))
+
+    said: list[Run] = [
+        pile(cleared.removed, "Deleted", ".", _REMOVED) if cleared.removed else "Nothing to delete."
+    ]
     if cleared.kept:
-        said.append(f"Kept {_entries(cleared.kept)} whose files may still be on disk.")
+        said.append(pile(cleared.kept, " Kept", " whose files may still be on disk.", _KEPT))
     said.extend(
-        f"Skipped {_entries(count)} in {name}, which didn't answer."
+        pile(count, " Skipped", f" in {name}, which didn't answer.", name)
         for name, count in cleared.unanswered.most_common()
     )
     if cleared.refused:
-        said.append(f"Kept {_entries(cleared.refused)} you can't delete.")
-    return " ".join(said)
+        said.append(pile(cleared.refused, " Kept", " you can't delete.", _REFUSED))
+    return said
 
 
 def register_handlers(

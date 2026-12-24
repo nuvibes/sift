@@ -97,6 +97,8 @@ function refusal(error: unknown): string {
 export class Refused {
 	moved = $state<Quarantined[]>([]);
 	leftAlone = $state<SkippedInRoot[]>([]);
+	/** Whether files removed from Sift are left out of the second pile, while Hidden is locked. */
+	hiddenLeftOut = $state(false);
 	keepDays = $state(0);
 	saves = $state<Save[]>([]);
 	savesTotal = $state(0);
@@ -148,6 +150,7 @@ export class Refused {
 			await api.get<components['schemas']['QuarantineView']>('/library/quarantine');
 		this.moved = quarantine.moved;
 		this.leftAlone = quarantine.left_alone;
+		this.hiddenLeftOut = quarantine.hidden_left_out ?? false;
 		this.keepDays = quarantine.keep_days;
 	}
 

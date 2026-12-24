@@ -11,10 +11,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from stat import S_ISREG
 
+from sift.kernel.access import Viewer
+from sift.kernel.access.gone_from_hidden import REMOVED_FROM_SIFT, SKIPPED_BEFORE
+from sift.kernel.access.held_places import (
+    PATH_FILE_CONCEALED,
+    PATH_UNDER_HIDDEN,
+    ROOT_HELD,
+    gone_file_held,
+    gone_held,
+)
 from sift.kernel.config import Settings
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.ingress import NOTE_SUFFIX
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 
 log = get_logger(__name__)
 
@@ -169,7 +179,95 @@ SELECT root_id, COUNT(*) AS n FROM scan_rejections WHERE root_id IN (?*) AND on_
  GROUP BY root_id
 """
 
+# Removed before the row kept which file it was, so nothing says whose Hidden held it.
+_NOT_KNOWN = splice(
+    "(r.reason = :removed AND r.asset_id IS NULL AND {{HELD}})",
+    HELD=gone_held(splice("'{{KIND}}'", KIND=SKIPPED_BEFORE), ":removed"),
+)
+
+# The skipped files a reader is told of while their Hidden is locked, of the row `r`: not one under
+# a folder or library folder in it, not one whose own file is in it, and not one removed from Sift
+# that was in it as it went, or may have been.
+_TOLD = splice(
+    """ AND NOT ({{ROOT_HELD}}
+       OR {{NOT_KNOWN}}
+       OR (r.reason = :removed AND ({{WENT_HELD}}
+           OR EXISTS (SELECT 1 FROM viewer_assets v
+                       WHERE v.user_id = :viewer AND v.asset_id = r.asset_id AND v.concealed = 1)))
+       OR {{UNDER_HIDDEN}}
+       OR {{FILE_CONCEALED}})""",
+    ROOT_HELD=splice(ROOT_HELD, ROOT="r.root_id"),
+    UNDER_HIDDEN=splice(PATH_UNDER_HIDDEN, ROOT="r.root_id", PATH="r.rel_path"),
+    FILE_CONCEALED=splice(PATH_FILE_CONCEALED, ROOT="r.root_id", PATH="r.rel_path"),
+    NOT_KNOWN=_NOT_KNOWN,
+    WENT_HELD=gone_file_held("r.asset_id"),
+)
+
+_REFUSED_TOLD = splice(
+    """
+SELECT * FROM (
+  SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.root_id ORDER BY r.rel_path) AS place
+    FROM scan_rejections r
+   WHERE r.root_id IN (SELECT value FROM json_each(:roots)) AND r.on_disk = 1 {{TOLD}}
+) WHERE place <= :limit
+ ORDER BY root_id, rel_path
+""",
+    TOLD=_TOLD,
+)
+
+_REFUSED_TOLD_COUNTS = splice(
+    """
+SELECT r.root_id AS root_id, COUNT(*) AS n, COALESCE(SUM(r.reason = :removed), 0) AS removed
+  FROM scan_rejections r WHERE r.on_disk = 1 {{TOLD}} GROUP BY r.root_id
+""",
+    TOLD=_TOLD,
+)
+
+_REMOVED_HELD = splice(
+    """
+SELECT EXISTS (SELECT 1 FROM scan_rejections r
+                WHERE r.root_id IN (SELECT value FROM json_each(:roots)) AND r.on_disk = 1
+                  AND {{NOT_KNOWN}}) AS held
+""",
+    NOT_KNOWN=_NOT_KNOWN,
+)
+
 _ROOTS_PER_STATEMENT = 500
+
+
+@dataclass(frozen=True, slots=True)
+class Told:
+    """The skipped files one reader is told of while their Hidden is locked, by library folder."""
+
+    rows: dict[str, list[Row]]
+    counts: dict[str, int]
+    removed: dict[str, int]
+    #: Whether one was left out that nobody can say was in Hidden, which tells nothing of what was.
+    left_out: bool
+
+
+async def told_in_roots(
+    database: Database, root_ids: Sequence[str], viewer: Viewer, *, limit: int
+) -> Told:
+    """`refused_in_roots` for a reader whose Hidden is locked, with how many were removed."""
+    said = {"viewer": viewer.id, "removed": REMOVED_FROM_SIFT}
+    within = {**said, "roots": json.dumps(list(root_ids))}
+    rows: dict[str, list[Row]] = {}
+    for row in await database.fetch_all(_REFUSED_TOLD, {**within, "limit": limit}):
+        rows.setdefault(str(row["root_id"]), []).append(row)
+    counts = await database.fetch_all(_REFUSED_TOLD_COUNTS, said)
+    return Told(
+        rows,
+        {str(row["root_id"]): int(row["n"]) for row in counts},
+        {str(row["root_id"]): int(row["removed"]) for row in counts},
+        bool((await database.fetch_all(_REMOVED_HELD, within))[0]["held"]),
+    )
+
+
+async def told_count(database: Database, viewer: Viewer) -> int:
+    """How many skipped files a reader whose Hidden is locked is told of."""
+    said = {"viewer": viewer.id, "removed": REMOVED_FROM_SIFT}
+    return sum(int(row["n"]) for row in await database.fetch_all(_REFUSED_TOLD_COUNTS, said))
 
 
 async def refused_in_roots(
@@ -194,6 +292,7 @@ async def refused_in_roots(
 __all__ = [
     "DEFAULT_KEEP_DAYS",
     "KEEP_DAYS_KEY",
+    "REMOVED_FROM_SIFT",
     "Quarantined",
     "keep_days_from",
     "listing",
@@ -201,4 +300,6 @@ __all__ = [
     "refused_in_roots",
     "remove",
     "resolve",
+    "told_count",
+    "told_in_roots",
 ]

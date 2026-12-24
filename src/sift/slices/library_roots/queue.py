@@ -103,7 +103,7 @@ class SkippedQueue:
                 "a new file, without its tags."
             ),
             icon="rule_folder",
-            count=await self._service.rejection_count(),
+            count=await self._service.rejection_count(viewer),
         )
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:

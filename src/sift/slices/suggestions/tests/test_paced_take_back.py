@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+import sift.main  # noqa: F401 (every component registers its tables on import)
 from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.slices.suggestions import service_folders
@@ -54,8 +55,15 @@ async def test_a_take_back_is_a_write_per_page_and_an_interrupted_one_finishes(
     assert applied.files == FILES
     assert await count_of(temp_db, _ON, ("Reya Solberg",)) == FILES
 
+    # Every file of hers is in the admin's Hidden, which nothing says once they are off her.
+    # The count alone is written, so no write but the take-back's is opened.
+    await temp_db.execute(
+        "UPDATE viewer_entity_counts SET concealed = permitted WHERE user_id = ? AND kind = 'person'",
+        (admin.id,),
+    )
+
     writes = Writes(temp_db, monkeypatch)
-    writes.fail_at = 2
+    writes.fail_at = 3
     with pytest.raises(RuntimeError):
         await service.take_back(applied.written, claim_id=claim.id)
     assert await count_of(temp_db, _ON, ("Reya Solberg",)) == FILES - PAGE
@@ -64,7 +72,10 @@ async def test_a_take_back_is_a_write_per_page_and_an_interrupted_one_finishes(
     writes.fail_at = 0
     writes.opened = 0
     assert await service.take_back(applied.written, claim_id=claim.id)
-    # A write for each page of files, and the last that reopens the claim.
-    assert writes.opened == pages(FILES, PAGE) + 1
+    # One that keeps whose Hidden held her, one for each page of files, and the last that reopens
+    # the claim.
+    assert writes.opened == pages(FILES, PAGE) + 2
+    held = "SELECT COUNT(*) AS n FROM gone_from_hidden WHERE kind = 'person' AND held = 1"
+    assert await count_of(temp_db, held) == 1
     assert await count_of(temp_db, _ON, ("Reya Solberg",)) == 0
     assert (await service.pending(admin)).items

@@ -450,12 +450,20 @@ async def quarantined(
     service: Annotated[LibraryService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> QuarantineView:
-    """Everything Sift refused, in its two piles together: moved, and left where it was. Admin-only."""
+    """Everything Sift refused, in its two piles together: moved, and left where it was. While Hidden is
+    locked, what it may hold is neither listed nor counted. Admin-only."""
     roots = await library.roots()
-    refused, counts = await quarantine.refused_in_roots(
-        database, [root.id for root in roots], limit=REJECTIONS_PAGE
-    )
-    removed = await service.removed_counts([root.id for root in roots])
+    root_ids = [root.id for root in roots]
+    if viewer.show_hidden:
+        refused, counts = await quarantine.refused_in_roots(
+            database, root_ids, limit=REJECTIONS_PAGE
+        )
+        removed = await service.removed_counts(root_ids)
+        left_out = False
+    else:
+        told = await quarantine.told_in_roots(database, root_ids, viewer, limit=REJECTIONS_PAGE)
+        refused, counts, removed = told.rows, told.counts, told.removed
+        left_out = told.left_out
     left_alone = [
         RootRejectionsView(
             root_id=root.id,
@@ -493,6 +501,7 @@ async def quarantined(
             for one in moved
         ],
         left_alone=[one for one in left_alone if one.rejections],
+        hidden_left_out=left_out,
         keep_days=quarantine.keep_days_from(await preferences.get_app(quarantine.KEEP_DAYS_KEY)),
     )
 

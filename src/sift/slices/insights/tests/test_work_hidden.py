@@ -255,6 +255,7 @@ async def test_an_answer_about_a_file_deleted_while_in_hidden_stays_out(world: W
     assert await _live(world, locked=True) == LOCKED | gone
     # One deleted while it was shown is still counted, as History still shows its line.
     await world.run("DELETE FROM file_departure_viewers")
+    await world.run("DELETE FROM gone_from_hidden")
     await world.run("DELETE FROM assets WHERE id = ?", (kept,))
     await world.run("UPDATE file_departure_viewers SET concealed = 0")
     left = await _live(world, locked=True)

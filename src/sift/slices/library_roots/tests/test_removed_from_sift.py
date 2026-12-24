@@ -66,6 +66,22 @@ async def test_the_removed_bytes_stay_out_at_their_path_and_as_a_copy_sift_no_lo
     assert await _rows(temp_db) == [("moved/old.mp4", 9, 1), ("old.mp4", 9, 1)]
 
 
+async def test_a_copy_kept_out_says_which_file_it_was_only_where_every_match_does(
+    service: LibraryService, root: Root, temp_db: Database
+) -> None:
+    """Skipped asks by that file whose Hidden held it, and holds one it cannot tell of."""
+    was = "SELECT asset_id FROM scan_rejections WHERE rel_path = ?"
+    await service.remember_removed([RemovedFile(root.id, "a.mp4", 123, 1, "aaaa", "file-1")])
+    assert await _left_out(service, root, "copy.mp4", holder=None) is True
+    row = await temp_db.fetch_one(was, ("copy.mp4",))
+    assert row is not None and row["asset_id"] == "file-1"
+
+    await service.remember_removed([RemovedFile(root.id, "b.mp4", 123, 1, "aaaa")])
+    assert await _left_out(service, root, "another.mp4", holder=None) is True
+    row = await temp_db.fetch_one(was, ("another.mp4",))
+    assert row is not None and row["asset_id"] is None
+
+
 async def test_other_bytes_of_a_removed_file_s_size_come_in(
     service: LibraryService, root: Root, temp_db: Database
 ) -> None:

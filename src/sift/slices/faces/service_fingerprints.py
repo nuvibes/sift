@@ -26,6 +26,7 @@ from sift.kernel.access import (
     Viewer,
     by_sift,
     by_user,
+    gone_from_hidden,
     people_named,
     people_named_on,
     person_is_bare_on,
@@ -598,6 +599,9 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                 of=1,
                 said="That record no longer says which facial fingerprints it added, so it can't be undone.",
             )
+        if payload.get("act") == MADE:
+            async with self._store.database.write() as connection:
+                await gone_from_hidden.keep(connection, "person", person_id)
         await self._unname(person_id, payload.get("named"))
         taken: list[str] = []
         if await self.enabled():

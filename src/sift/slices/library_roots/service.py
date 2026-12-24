@@ -41,6 +41,8 @@ from sift.kernel.library_write import (
 from sift.kernel.log import get_logger
 from sift.kernel.paths import confine
 from sift.kernel.wiring import Part
+from sift.slices.library_roots import quarantine
+from sift.slices.library_roots.quarantine import REMOVED_FROM_SIFT as REMOVED_FROM_SIFT
 from sift.slices.library_roots.walking import FolderMoving
 
 if TYPE_CHECKING:
@@ -93,6 +95,7 @@ ON CONFLICT(root_id, rel_path) DO UPDATE SET
   reason        = excluded.reason,
   detected      = excluded.detected,
   identity      = NULL,
+  asset_id      = NULL,
   on_disk       = 1,
   last_seen_at  = excluded.last_seen_at
 """
@@ -116,27 +119,25 @@ UPDATE scan_rejections SET on_disk = 0
  WHERE root_id = ? AND rel_path = ? AND identity IS NOT NULL AND on_disk = 1
 """
 
-#: Not a gate reason: a person said no.
-REMOVED_FROM_SIFT = "removed_from_sift"
-
 # A walked file of this size may be a removed one: what those removed files were, by identity.
 _REMOVED_OF_SIZE = """
-SELECT root_id, rel_path, identity FROM scan_rejections
+SELECT root_id, rel_path, identity, asset_id FROM scan_rejections
  WHERE size_bytes = ? AND identity IS NOT NULL
 """
 
 # Removed, or found again at a path with the walked size and age, so the next pass walks past.
 _REMEMBER_REMOVED = """
 INSERT INTO scan_rejections
-  (id, root_id, rel_path, size_bytes, mtime_ns, reason, detected, identity, first_seen_at,
-   last_seen_at)
-VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
+  (id, root_id, rel_path, size_bytes, mtime_ns, reason, detected, identity, asset_id,
+   first_seen_at, last_seen_at)
+VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
 ON CONFLICT(root_id, rel_path) DO UPDATE SET
   size_bytes    = excluded.size_bytes,
   mtime_ns      = excluded.mtime_ns,
   reason        = excluded.reason,
   detected      = NULL,
   identity      = excluded.identity,
+  asset_id      = excluded.asset_id,
   on_disk       = 1,
   last_seen_at  = excluded.last_seen_at
 """
@@ -493,6 +494,7 @@ class LibraryService:
                         one.mtime_ns,
                         REMOVED_FROM_SIFT,
                         one.identity,
+                        one.asset_id,
                         now,
                         now,
                     ),
@@ -528,7 +530,12 @@ class LibraryService:
         )
         if not here and await held(digest) is not None:
             return False
-        await self.remember_removed([RemovedFile(root_id, rel_path, size_bytes, mtime_ns, digest)])
+        # The file whose removal keeps this copy out, or none where any of them kept none.
+        files = [row["asset_id"] for row in matching]
+        was = None if None in files else str(files[0])
+        await self.remember_removed(
+            [RemovedFile(root_id, rel_path, size_bytes, mtime_ns, digest, was)]
+        )
         log.info("library.removed_file_left_out", root_id=root_id, moved=not here)
         return True
 
@@ -653,8 +660,11 @@ class LibraryService:
         async with self._db.write() as connection:
             await connection.execute(_FORGET_ARCHIVE, (root_id, rel_path))
 
-    async def rejection_count(self) -> int:
-        """How many files the scanner is walking past, across every folder, in one `COUNT`."""
+    async def rejection_count(self, viewer: Viewer | None = None) -> int:
+        """How many files the scanner is walking past, across every folder, in one `COUNT`; for a
+        viewer whose Hidden is locked, how many of them the list tells them of."""
+        if viewer is not None and not viewer.show_hidden:
+            return await quarantine.told_count(self._db, viewer)
         (row,) = await self._db.fetch_all(SKIPPED_COUNT, ())
         return int(row["total"])
 

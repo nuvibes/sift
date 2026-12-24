@@ -6,7 +6,10 @@ from __future__ import annotations
 import pytest
 from structlog.testing import capture_logs
 
+from sift.kernel.access import gone_from_hidden
 from sift.kernel.db import registered_components
+from sift.kernel.ledger import Actor, Object, record_event
+from sift.kernel.vocabulary import Subject
 from sift.slices.insights import metrics, schema, store
 from sift.slices.insights.store import DayRow
 from sift.slices.insights.tests.conftest import DAY, World
@@ -156,6 +159,105 @@ async def test_every_start_puts_the_departure_first_again_after_the_verdict_s_tr
     assert len(again) == 1
     await world.run("DELETE FROM assets WHERE id = ?", (gone,))
     assert await _departure(world, gone) == (1, [world.user])
+
+
+async def _behind(world: World) -> list[str]:
+    """Each trigger that writes down what goes, and is not the newest beside the verdict's."""
+    async with world.db.write() as connection:
+        every = {**schema._DEPARTS, **gone_from_hidden.TRIGGERS}
+        return await gone_from_hidden.not_first(connection, every)
+
+
+async def test_every_table_whose_rows_go_writes_down_first_whose_hidden_held_them(
+    world: World,
+) -> None:
+    """Whatever wrote the verdict's triggers again, on any of the tables."""
+    assert await _behind(world) == []
+    verdicts = await world.db.fetch_all(
+        "SELECT name, tbl_name, sql FROM sqlite_master"
+        " WHERE type = 'trigger' AND name LIKE 'vis!_%' ESCAPE '!'"
+    )
+    wanted = {table for table, _ddl in gone_from_hidden.TRIGGERS.values()}
+    again = {str(one["tbl_name"]): one for one in verdicts if str(one["tbl_name"]) in wanted}
+    for one in again.values():
+        # nosemgrep: sift-no-string-built-sql (a trigger's name off the schema itself)
+        await world.run(f"DROP TRIGGER {one['name']}")
+        await world.run(str(one["sql"]))
+    # A file's delete has two of them: what Insights keeps of it, and whose Hidden held it.
+    assert len(await _behind(world)) == len(again) + 1 > 2
+    async with world.db.write() as connection:
+        await schema.keep_departures_first(connection)
+        await gone_from_hidden.keep_true(connection)
+    assert await _behind(world) == []
+
+
+async def test_version_eleven_holds_what_went_before_as_not_known_and_says_how_much(
+    world: World,
+) -> None:
+    """Of a file that went, what was kept of its viewers stands: held from whoever hid it, and no
+    row for whoever was shown it. Of everything else gone, a row for each User, held from those
+    with a PIN. The line in the log counts them, and one statement takes them all away."""
+    other = await world.add_user("u-other")
+    shown, hidden = await world.add_file(), await world.add_file(hidden=True)
+    unplaced = await world.add_file()
+    await world.run("DELETE FROM viewer_assets WHERE asset_id = ?", (unplaced,))
+    for gone in (shown, hidden):
+        await world.run("DELETE FROM assets WHERE id = ?", (gone,))
+    async with world.db.write() as connection:
+        for kind, thing in (
+            *(("person", "p-gone"), ("folder", "f-gone"), ("asset", "a-gone")),
+            # Named in History too, and who saw each was kept.
+            *(("asset", shown), ("asset", hidden)),
+        ):
+            await record_event(
+                connection,
+                actor=Actor.user(world.user),
+                verb="edited",
+                subject=Subject(kind=kind, id=thing, name="Quillmere"),  # type: ignore[arg-type]
+                object=Object(kind="tag", id="t-gone", name="harbor"),
+            )
+        await connection.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (world.user,))
+        await connection.execute("DROP TABLE gone_from_hidden")
+        with capture_logs() as said:
+            await gone_from_hidden.initialize(connection, 0)
+            await schema.initialize(connection, 10)
+
+    rows = await world.db.fetch_all(
+        "SELECT user_id, kind, thing_id, known, held FROM gone_from_hidden"
+    )
+    kept = {tuple(row): None for row in rows}
+    unknown = [("person", "p-gone"), ("folder", "f-gone"), ("tag", "t-gone"), ("asset", "a-gone")]
+    unknown += [("skipped_before", "removed_from_sift")]
+    expected = {(world.user, "asset", hidden, 1, 1)}
+    expected |= {(world.user, *one, 0, 1) for one in unknown}
+    # Nobody kept anything of the two files for the other User, who has no PIN.
+    files = [("asset", shown), ("asset", hidden)]
+    expected |= {(other, *one, 0, 0) for one in unknown + files}
+    expected |= {(user, "asset", unplaced, 0, 0) for user in (world.user, other)}
+    assert set(kept) == expected
+
+    (line,) = [one for one in said if one["event"] == "insights.gone_not_known"]
+    not_known = [one for one in expected if one[3] == 0]
+    assert (line["users"], line["files"], line["things"], line["rows"]) == (2, 4, 3, len(not_known))
+    await world.run("DELETE FROM gone_from_hidden WHERE known = 0")
+    (left,) = await world.db.fetch_all("SELECT COUNT(*) AS n FROM gone_from_hidden")
+    assert left["n"] == 1
+
+
+async def test_a_thing_put_in_is_sought_by_its_key_once_for_each_user(world: World) -> None:
+    """The table is led by the User, so what a thing coming back takes away names each."""
+    plan = await world.db.fetch_all(
+        "EXPLAIN QUERY PLAN DELETE FROM gone_from_hidden"
+        " WHERE user_id IN (SELECT id FROM users) AND kind = 'tag' AND thing_id = 'one'"
+    )
+    said = " | ".join(str(one["detail"]) for one in plan)
+    assert "SEARCH gone_from_hidden USING PRIMARY KEY (user_id=? AND kind=? AND thing_id=?)" in said
+
+
+async def test_a_repair_before_the_table_is_there_keeps_nothing(world: World) -> None:
+    async with world.db.write() as connection:
+        await connection.execute("DROP TABLE gone_from_hidden")
+        await gone_from_hidden.keep(connection, "person", "p-one")
 
 
 async def test_version_seven_adds_a_column_a_database_from_before_lacks(world: World) -> None:

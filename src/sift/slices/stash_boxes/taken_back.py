@@ -44,6 +44,7 @@ import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from sift.kernel.access import gone_from_hidden
 from sift.kernel.access.catalog import (
     Filed,
     StillSaid,
@@ -134,6 +135,8 @@ class TakenBack:
     #: Each shell removed, as (kind, id, name).
     removed: list[tuple[str, str, str]] = field(default_factory=list)
     kept: list[dict[str, object]] = field(default_factory=list)
+    #: Each thing asked whose Hidden holds it, as (kind, id): once, before its first row goes.
+    asked: set[tuple[str, str]] = field(default_factory=set)
     #: The receipt its History line was written as, once it is.
     receipt_id: str | None = None
 
@@ -166,10 +169,34 @@ async def take_off_on(
 ) -> None:
     """Take off this file every row a stash-box put there that no standing answer still says."""
     rows = [one for one in await filed_by_on(connection, asset_id, IMPORTED) if not still.says(one)]
+    await _keep_whose_hidden_on(connection, rows, taken)
     went = await take_off_filed_on(connection, rows)
     if went:
         taken.files.append(asset_id)
         taken.rows.extend(went)
+
+
+async def _keep_whose_hidden_on(
+    connection: Connection, rows: Sequence[Filed], taken: TakenBack
+) -> None:
+    """Ask it of all `clear_shells_on` may remove for these rows, while their files are on them."""
+    things: list[tuple[str, str]] = []
+    for one in rows:
+        if one.kind != "username":
+            things.append((one.kind, one.target_id))
+            continue
+        owner = await (await connection.execute(_USERNAME_OWNER, (one.target_id,))).fetchone()
+        if owner is not None and owner["person_id"] is not None:
+            things.append(("person", str(owner["person_id"])))
+        above = one.site_id
+        while above is not None and ("site", above) not in things:
+            things.append(("site", above))
+            site = await (await connection.execute(_SITE_NAME, (above,))).fetchone()
+            above = None if site is None or site["parent_id"] is None else str(site["parent_id"])
+    for kind, thing in things:
+        if (kind, thing) not in taken.asked:
+            taken.asked.add((kind, thing))
+            await gone_from_hidden.keep(connection, kind, thing)
 
 
 async def clear_shells_on(connection: Connection, taken: TakenBack) -> None:

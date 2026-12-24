@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+import sift.slices.insights.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.access import schema as catalog_schema
@@ -33,6 +34,7 @@ from sift.slices.stash_boxes.schema import initialize_stash_boxes
 from sift.slices.stash_boxes.service import StashBoxService
 from sift.slices.stash_boxes.taken_back import RECEIPTS, left_by_a_refusal, repair
 from sift.testing.fixtures import create_user
+from sift.testing.writes import every_file_hidden
 
 pytestmark = pytest.mark.anyio
 
@@ -308,6 +310,24 @@ async def test_the_repair_takes_back_what_a_refused_answer_filed_and_the_shells_
     payload = json.loads(str(line["payload"]))
     assert (payload[TOOK_BACK], payload["boxes"]) == (PICTURE_ALONE, ["FansDB"])
     assert payload["by_file"] == {"file-1": ["FansDB"]}
+
+
+async def test_whose_hidden_held_what_a_take_back_removes_is_kept_before_its_rows_go(
+    db: Database, admin: Viewer
+) -> None:
+    """Every file of each is in the admin's Hidden, which nothing says once the rows are off. The
+    person and the tag that stay hold nothing back."""
+    await _refused_file(db)
+    await every_file_hidden(db, admin.id)
+    await _repaired(db)
+    rows = await db.fetch_all("SELECT thing_id FROM gone_from_hidden WHERE held = 1")
+    assert {str(row["thing_id"]) for row in rows} == {"p-wren", "site-made", "t-made"}
+    # The Undo puts each back under its own id, and it is there again.
+    (line,) = await _receipts(db)
+    service = StashBoxService(db, SecretStore(db), _Adapter())  # type: ignore[arg-type]
+    queue = TaggerQueue(service, _Access())  # type: ignore[arg-type]
+    assert await queue.reverse(admin, str(line["id"]), str(line["payload"]))
+    assert not await db.fetch_all("SELECT 1 FROM gone_from_hidden WHERE held = 1")
 
 
 async def test_the_repair_takes_the_network_above_a_site_it_removed_and_a_username_of_nobody(

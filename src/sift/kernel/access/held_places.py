@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether a folder, a library folder or a file no longer there is in a viewer's Hidden: the one
+"""Whether a folder, a library folder or a thing no longer there is in a viewer's Hidden: the one
 rule, as SQL.
 
 A folder is held by its own hide, by a folder above it and by its library folder. Each fragment
@@ -48,6 +48,18 @@ _PATH_HELD = splice(
     AT_HELD=splice(FOLDER_HELD, FOLDER="at.id"),
     ANY_ROOT_HELD=_ANY_ROOT_HELD,
 )
+
+#: A path under a library folder sits in a folder this viewer keeps in Hidden.
+PATH_UNDER_HIDDEN = """EXISTS (SELECT 1 FROM folder_user_state s
+         JOIN folders h ON h.id = s.folder_id
+         WHERE s.user_id = :viewer AND s.hidden = 1 AND h.root_id = {{ROOT}}
+           AND (h.rel_path = ''
+                OR substr({{PATH}}, 1, length(h.rel_path) + 1) = h.rel_path || '/'))"""
+
+#: The file at a path under a library folder is one this viewer keeps in Hidden.
+PATH_FILE_CONCEALED = """EXISTS (SELECT 1 FROM asset_locations l
+         JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
+         WHERE l.root_id = {{ROOT}} AND l.rel_path = {{PATH}} AND v.concealed = 1)"""
 
 #: The queues whose receipts may say a file by its path in words: extra copies, skipped files.
 PATH_QUEUES = "('copies', 'skipped')"
@@ -104,16 +116,20 @@ UNPLACED_HELD = splice(
     GONE_HELD=_GONE_HELD,
 )
 
-_GONE_FILE_HELD = """COALESCE((SELECT went.concealed FROM file_departure_viewers went
-          WHERE went.user_id = :viewer AND went.asset_id = {{FILE}}),
-         EXISTS (SELECT 1 FROM users pinned
-                  WHERE pinned.id = :viewer AND pinned.pin_hash IS NOT NULL)) = 1"""
+_GONE_HELD_FROM = """EXISTS (SELECT 1 FROM gone_from_hidden went
+          WHERE went.user_id = :viewer AND went.kind = {{KIND}} AND went.thing_id = {{THING}}
+            AND went.held = 1)"""
+
+
+def gone_held(kind: str, thing: str) -> str:
+    """Whether the viewer's Hidden held a thing no longer there as it went, or may have, where that
+    was not kept (`gone_from_hidden`). `kind` and `thing` are SQL."""
+    return splice(_GONE_HELD_FROM, KIND=kind, THING=thing)
 
 
 def gone_file_held(file: str) -> str:
-    """Whether an admin's Hidden holds a file no longer there: as it held the file when it went, and
-    where that was not kept, unless they have no PIN, without which nothing can be hidden."""
-    return splice(_GONE_FILE_HELD, FILE=file)
+    """`gone_held` of a file."""
+    return gone_held("'asset'", file)
 
 
 def gone_file_said(file: str) -> str:

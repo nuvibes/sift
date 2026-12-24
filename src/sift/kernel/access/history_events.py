@@ -9,10 +9,16 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from sift.kernel.access.filter_parts import foreign_shelf
-from sift.kernel.access.held_places import FOLDER_HELD, UNPLACED_HELD, gone_file_said
+from sift.kernel.access.held_places import (
+    FOLDER_HELD,
+    UNPLACED_HELD,
+    gone_file_said,
+    gone_held,
+)
 from sift.kernel.access.history_names import names_now as names_now
 from sift.kernel.access.history_names import objects_named
 from sift.kernel.access.kept_counts import SAID_LISTED, said_in_hidden
+from sift.kernel.access.merged import MERGED_HELD
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.sql_splice import splice
@@ -60,7 +66,8 @@ class LedgerEvent:
 #: The vault's answer, spliced into every read: no file the event names is one the viewer may not
 #: see, and nothing it names is in the viewer's Hidden, a folder by `held_places`, one known only
 #: by its path too, which is asked first as the cheapest. A file no longer there is cleared for an
-#: admin whose Hidden did not hold it as it went (`held_places.gone_file_said`). A press on many
+#: admin whose Hidden did not hold it as it went (`held_places.gone_file_said`), and any other thing
+#: no longer there by the same record (`gone_held`), one merged away included (`MERGED_HELD`). A press on many
 #: files (`touched` counted, `ledger.record_press`) is shown where any file it names may be seen,
 #: and lists only those (`press_files`); every other act carrying a count names at most one
 #: subject, so the two rules answer alike for it.
@@ -120,7 +127,8 @@ NOTHING_HIDDEN = splice(
                          SELECT 1 FROM {{KEPT}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = named.kind AND hc.object_id = named.subject_id
                             AND hc.permitted <= hc.concealed))
-              OR (named.kind = 'folder' AND ({{FOLDER_NAMED}})))))
+              OR (named.kind = 'folder' AND ({{FOLDER_NAMED}}))
+              OR ({{NAMED_GONE}}))))
    AND (:reveal = 1 OR d.object_kind IS NULL
         OR NOT ((d.object_kind = 'person' AND EXISTS (SELECT 1 FROM person_user_state hs
                           WHERE hs.person_id = d.object_id AND hs.user_id = :viewer AND hs.hidden = 1))
@@ -138,7 +146,9 @@ NOTHING_HIDDEN = splice(
                          SELECT 1 FROM {{KEPT}} hc
                           WHERE hc.user_id = :viewer AND hc.kind = d.object_kind AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed))
-              OR (d.object_kind = 'folder' AND ({{FOLDER_OBJECT}}))))
+              OR (d.object_kind = 'folder' AND ({{FOLDER_OBJECT}}))
+              OR (d.object_kind <> 'asset' AND {{OBJECT_GONE}})))
+   AND (:reveal = 1 OR NOT {{MERGED_HELD}})
 """,
     GONE_HIDDEN=gone_file_said("hidden.subject_id"),
     GONE_SEEN=gone_file_said("seen.subject_id"),
@@ -147,6 +157,9 @@ NOTHING_HIDDEN = splice(
     FOREIGN_SUBJECT=foreign_shelf("gsn.subject_id"),
     FOLDER_NAMED=splice(FOLDER_HELD, FOLDER="named.subject_id"),
     FOLDER_OBJECT=splice(FOLDER_HELD, FOLDER="d.object_id"),
+    NAMED_GONE=gone_held("named.kind", "named.subject_id"),
+    OBJECT_GONE=gone_held("d.object_kind", "d.object_id"),
+    MERGED_HELD=MERGED_HELD,
     UNPLACED_HELD=UNPLACED_HELD,
     SAID=SAID_LISTED,
     KEPT=said_in_hidden(),
@@ -746,6 +759,22 @@ async def gone_files_told(database: Database, viewer: Viewer, ids: Sequence[str]
     """Which of these files are no longer there and may still be named to this viewer."""
     rows = await database.fetch_all(
         _GONE_TOLD, {**verdict_of(viewer), "files": json.dumps(sorted(set(ids)))}
+    )
+    return [str(row["id"]) for row in rows]
+
+
+_GONE_THING_TOLD = splice(
+    "SELECT value AS id FROM json_each(:things) WHERE :reveal = 1 OR NOT {{HELD}}",
+    HELD=gone_held(":kind", "value"),
+)
+
+
+async def gone_things_told(
+    database: Database, viewer: Viewer, kind: str, ids: Sequence[str]
+) -> list[str]:
+    """Which of these things no longer there, a file aside, may still be named to this viewer."""
+    rows = await database.fetch_all(
+        _GONE_THING_TOLD, {**verdict_of(viewer), "kind": kind, "things": json.dumps(list(ids))}
     )
     return [str(row["id"]) for row in rows]
 

@@ -28,7 +28,7 @@ from sift.slices.songs.tests.conftest import (
     share,
     sign_in,
 )
-from sift.testing.auth import hide_for_caller
+from sift.testing.auth import TEST_PIN, hide_for_caller
 from sift.testing.library import a_png
 
 pytestmark = [pytest.mark.integration]
@@ -417,3 +417,29 @@ def test_the_filters_find_a_songs_files_by_id_by_name_and_by_acoustid(
     # Enriched by AcoustID is the file AcoustID named, never the one put on the song by hand.
     assert found("enriched:acoustid") == [clips.first]
     assert found("-songs") == [clips.third]
+
+
+@pytest.mark.parametrize("hidden", [True, False])
+@pytest.mark.parametrize("merged", [False, True])
+def test_whose_hidden_held_a_song_is_kept_before_its_files_come_off(
+    client: TestClient, clips: Clips, merged: bool, hidden: bool
+) -> None:
+    """Every file of it is in the admin's Hidden, which nothing says once a delete or a merge has
+    taken them off."""
+    sign_in(client)
+    gone = named_by_acoustid(client, clips.first, "Blue - Marla Quist")
+    kept = named_by_acoustid(client, clips.second, "Quillmere", "rec-2")
+    if hidden:
+        hide_for_caller(client, "asset", clips.first)
+    assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code < 300
+    if merged:
+        answer = client.post("/api/songs/merge", json={"songs": [gone], "into": kept})
+    else:
+        answer = client.delete(f"/api/songs/{gone}")
+    assert answer.status_code < 300, answer.text
+    rows = read(
+        db_path(client),
+        "SELECT held FROM gone_from_hidden WHERE kind = 'song' AND thing_id = ?",
+        (gone,),
+    )
+    assert [row["held"] for row in rows] == ([1] if hidden else [])

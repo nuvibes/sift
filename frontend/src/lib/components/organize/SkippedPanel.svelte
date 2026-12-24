@@ -157,6 +157,9 @@
 			</DataRows>
 		{/each}
 	{/if}
+	{#if refused.loaded && refused.hiddenLeftOut}
+		<p class="left-out">Unlock Hidden to include files removed from Sift.</p>
+	{/if}
 </section>
 
 <ActionBar
@@ -183,6 +186,13 @@
 <style>
 	.in-root {
 		margin: var(--space-2) 0 var(--space-2);
+	}
+
+	/* What the list above it leaves out, in quiet ink. */
+	.left-out {
+		margin: var(--space-3) 0 0;
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
 	}
 
 	.data {

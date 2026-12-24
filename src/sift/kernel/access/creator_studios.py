@@ -48,6 +48,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from sift.kernel.access import gone_from_hidden
 from sift.kernel.access.catalog import (
     Made,
     by_sift,
@@ -521,6 +522,7 @@ async def turn_into_username(
     if not filings:
         return None
     site_row = await (await connection.execute(_SITE_ROW, (signs.site_id,))).fetchone()
+    await gone_from_hidden.keep(connection, "site", signs.site_id)
     host_was, held, host_id, username_id = await _username_at_home(connection, home, made)
     moved = await _move_filings(connection, filings, username_id)
     await connection.execute(_TAKE_BOX_FILINGS, (nameless_id,))
@@ -624,6 +626,7 @@ async def put_back(connection: Connection, payload: str) -> bool:
     site = recorded.get("site")
     if isinstance(site, list) and len(site) == len(_SITE_COLUMNS):
         await connection.execute(_PUT_SITE_BACK, tuple(site))
+        await gone_from_hidden.forget(connection, "site", str(site[0]))
     again = await (await connection.execute(_SITE_NAMED, (name,))).fetchone()
     if again is None:
         return False

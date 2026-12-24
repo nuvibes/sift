@@ -81,8 +81,10 @@ def test_several_files_that_stayed_are_listed_under_the_row(
     ]
 
 
-def test_a_file_in_hidden_is_counted_and_never_named(client: TestClient, library: Path) -> None:
-    """One that stays is named only while Hidden is open, and one deleted never is."""
+def test_a_file_put_in_hidden_leaves_the_name_and_the_counts(
+    client: TestClient, library: Path
+) -> None:
+    """One that stayed and went into Hidden since is no number of the row while Hidden is locked."""
     user_id = sign_in(client, "admin")
     _seed_a_subtree(client, library)
     (library / "sets" / "inside.mp4").unlink()
@@ -93,8 +95,12 @@ def test_a_file_in_hidden_is_counted_and_never_named(client: TestClient, library
     hide_for(client.app.state.database.path, "asset", AN_ASSET_INSIDE, user_id)  # type: ignore[attr-defined]
 
     [listed] = _listed(client)
-    assert listed["reason"].startswith("1 file failed.")
-    assert "inside" not in str(listed)
+    assert (listed["name"], listed["note"]) == (
+        "Delete 1 file from disk",
+        "Deleted clip.mp4 from disk.",
+    )
+    assert listed["reason"] is None and listed["names"]["reason"] == []
+    assert "inside" not in str(listed) and "2" not in listed["name"]
 
 
 @pytest.mark.parametrize("bulk", [True, False], ids=["a selection", "one file"])

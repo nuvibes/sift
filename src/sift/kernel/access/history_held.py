@@ -15,15 +15,13 @@ from sift.kernel.access.held_places import (
     ANY_HELD,
     PATH_QUEUES,
     UNPLACED_HELD,
-    gone_file_held,
 )
 from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.access.kept_counts import said_in_hidden
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
-_HIDDEN_ASSETS = splice(
-    """
+_HIDDEN_ASSETS = """
 hidden_assets AS MATERIALIZED (
   SELECT v.asset_id AS id FROM viewer_assets v
    WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
@@ -32,16 +30,15 @@ hidden_assets AS MATERIALIZED (
    WHERE :missing = 1
      AND NOT EXISTS (SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)
   UNION
-  SELECT f.asset_id FROM file_departures f
-   WHERE :reveal = 0 AND {{GONE_FILE_HELD}}
-     AND NOT EXISTS (SELECT 1 FROM assets there WHERE there.id = f.asset_id)
-)""",
-    GONE_FILE_HELD=gone_file_held("f.asset_id"),
-)
+  SELECT went.thing_id FROM gone_from_hidden went
+   WHERE :reveal = 0 AND went.user_id = :viewer AND went.kind = 'asset' AND went.held = 1
+     AND NOT EXISTS (SELECT 1 FROM assets there WHERE there.id = went.thing_id)
+)"""
 
 # What an admin's Hidden holds: files in it, with no row of theirs, or held by it as they went, and
-# people, tags, collections, Sites, Photo Sets, songs and folders in it. `held_back` is every act
-# that names one of these as a subject or as its object, and, while a folder is in it, every act
+# people, tags, collections, Sites, Photo Sets, songs and folders in it, or held by it as they went
+# (`gone_from_hidden`). `held_back` is every act
+# that names one of these as a subject or as its object, or did before a merge (`merged_lines`), and, while a folder is in it, every act
 # that says one by its path alone (`held_places.UNPLACED_HELD`): a superset of the acts the vault
 # fails, so whoever reads it asks the vault again of what it holds and of nothing else. The objects
 # are sought by name: where most acts were done with nothing, the statistics say a scan is as good.
@@ -50,27 +47,29 @@ HELD_BACK = splice(
     """
 {{HIDDEN_ASSETS}},
 hidden_named AS MATERIALIZED (
-  SELECT 'person' AS kind, person_id AS id FROM person_user_state
+  SELECT 'person' AS kind, person_id AS id, 0 AS held FROM person_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'tag', tag_id FROM tag_user_state
+  UNION SELECT 'tag', tag_id, 0 FROM tag_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'collection', collection_id FROM collection_user_state
+  UNION SELECT 'collection', collection_id, 0 FROM collection_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'site', site_id FROM site_user_state
+  UNION SELECT 'site', site_id, 0 FROM site_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'photo_set', photo_set_id FROM photo_set_user_state
+  UNION SELECT 'photo_set', photo_set_id, 0 FROM photo_set_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT 'song', song_id FROM song_user_state
+  UNION SELECT 'song', song_id, 0 FROM song_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
-  UNION SELECT kind, object_id FROM {{KEPT}}
+  UNION SELECT kind, object_id, 0 FROM {{KEPT}}
    WHERE :reveal = 0 AND user_id = :viewer
      AND kind IN ('person', 'tag', 'collection', 'site', 'photo_set', 'song')
      AND permitted <= concealed
-  UNION SELECT 'folder', an.folder_id FROM folder_user_state s
+  UNION SELECT 'folder', an.folder_id, 0 FROM folder_user_state s
    JOIN folder_ancestry an ON an.ancestor_id = s.folder_id
    WHERE :reveal = 0 AND s.user_id = :viewer AND s.hidden = 1
-  UNION SELECT 'folder', f.id FROM root_user_state s JOIN folders f ON f.root_id = s.root_id
+  UNION SELECT 'folder', f.id, 0 FROM root_user_state s JOIN folders f ON f.root_id = s.root_id
    WHERE :reveal = 0 AND s.user_id = :viewer AND s.hidden = 1
+  UNION SELECT went.kind, went.thing_id, 2 FROM gone_from_hidden went
+   WHERE :reveal = 0 AND went.user_id = :viewer AND went.kind <> 'asset' AND went.held = 1
 ),
 folders_held AS MATERIALIZED (SELECT 1 AS held WHERE :reveal = 0 AND {{ANY_HELD}}),
 actors AS (
@@ -97,14 +96,18 @@ held_back AS MATERIALIZED (
     SELECT s.decision_id AS id, 1 AS file FROM hidden_assets h
      CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
     UNION ALL
-    SELECT s.decision_id, 0 FROM hidden_named h
+    SELECT s.decision_id, h.held FROM hidden_named h
      CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
+    UNION ALL
+    SELECT was.decision_id, h.held FROM hidden_named h
+     CROSS JOIN merged_lines was ON was.kind = h.kind AND was.thing_id = h.id
+     WHERE h.held = 2
     UNION ALL
     SELECT d.id, 2 FROM hidden_assets h
      CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
         ON d.object_kind = 'asset' AND d.object_id = h.id
     UNION ALL
-    SELECT d.id, 0 FROM hidden_named h
+    SELECT d.id, h.held FROM hidden_named h
      CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
         ON d.object_kind = h.kind AND d.object_id = h.id
     UNION ALL
@@ -119,9 +122,9 @@ held_back AS MATERIALIZED (
     KEPT=said_in_hidden(),
 )
 
-# Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: a file in
-# Hidden is what it was done with, or is among what it was about where it is no press on many files,
-# which one file in sight is enough to show (`NOTHING_HIDDEN`). Any other is asked of the vault.
+# Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: it names a
+# thing held as it went, or was done with a file in Hidden, or is about one where it is no press on
+# many files, which one file in sight is enough to show (`NOTHING_HIDDEN`). Any other is asked.
 HELD_SURELY = "(h.file = 2 OR (h.file = 1 AND d.touched IS NULL))"
 
 _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"

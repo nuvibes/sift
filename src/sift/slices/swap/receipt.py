@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from sift.kernel import lanes
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import Repository, Viewer, gone_from_hidden
 from sift.kernel.access.catalog import held_among, remove_shells_on, tables_here
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
@@ -623,6 +623,8 @@ async def begin(
         ):
             return False
         await receipt_lists.open_on(connection, row.id, hidden)
+        await gone_from_hidden.keep(connection, "person", *made.people)
+        await gone_from_hidden.keep(connection, "site", *made.sites)
         await record_event(
             connection,
             actor=Actor.sift(VIA_SWAP),

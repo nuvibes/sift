@@ -169,7 +169,8 @@ def _view(
     lines: RowLines | None = None,
 ) -> JobView:
     said = lines or RowLines()
-    error = text_of(said.error) or job.error
+    # A line kept with nothing in it for this reader is that, and not the row's own words.
+    error = (text_of(said.error) if said.error else job.error) or None
     return JobView(
         id=job.id,
         parent_id=job.parent_id,
@@ -184,7 +185,7 @@ def _view(
         # Already scrubbed on the way in: the queue stores what the redactor let through.
         error=error,
         # Scrubbed on the way in, like the error beside it.
-        note=text_of(said.note) or job.note,
+        note=(text_of(said.note) if said.note else job.note) or None,
         run_after=job.run_after,
         position=position,
         created_at=job.created_at,
@@ -196,8 +197,8 @@ def _view(
         if lines is None
         else RowNames(
             title=pieces_of(lines.title),
-            note=pieces_of(lines.note),
-            reason=pieces_of(lines.error),
+            note=pieces_of(lines.note) if text_of(lines.note) else [],
+            reason=pieces_of(lines.error) if text_of(lines.error) else [],
             which=details_on(lines.which),
         ),
     )

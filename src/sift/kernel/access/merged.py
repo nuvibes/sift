@@ -1,13 +1,44 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What the record does when two things turn out to be one: the stores naming a thing by an id and a
-kind word follow it."""
+kind word follow it.
+
+An act that follows keeps its words, which name the one that went, so `merged_lines` keeps what each
+was of before: whoever's Hidden held that one is not told the act while theirs is locked.
+"""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
+from typing import Final
 
-from sift.kernel.db import Connection
+from sift.kernel.access.held_places import gone_held
+from sift.kernel.db import Connection, register_schema_initializer
+from sift.kernel.log import get_logger
 from sift.kernel.migrations import table_exists
+from sift.kernel.sql_splice import splice
+
+log = get_logger("sift.kernel.access.merged")
+
+#: A row per thing an act was of before a merge: an act that followed two merges has both.
+CREATE: Final = """
+CREATE TABLE IF NOT EXISTS merged_lines (
+  kind        TEXT NOT NULL,
+  thing_id    TEXT NOT NULL,
+  decision_id TEXT NOT NULL REFERENCES workbench_decisions(id) ON DELETE CASCADE,
+  PRIMARY KEY (kind, thing_id, decision_id)
+) WITHOUT ROWID
+"""
+CREATE_INDEX: Final = (
+    "CREATE INDEX IF NOT EXISTS ix_merged_lines_decision ON merged_lines(decision_id)"
+)
+
+#: Whether the act `d` was of a thing merged away that the viewer's Hidden held as it went.
+MERGED_HELD: Final = splice(
+    """EXISTS (SELECT 1 FROM merged_lines was
+                    WHERE was.decision_id = d.id AND {{HELD}})""",
+    HELD=gone_held("was.kind", "was.thing_id"),
+)
 
 #: Every store that names a person or a Site by an id and a kind word, with what a merge does to it,
 #: in order. The table rides along so a store this database lacks is skipped. The id follows; a name
@@ -36,10 +67,22 @@ FOLLOWS: tuple[tuple[str, str], ...] = (
     ),
     (
         "workbench_decision_subjects",
+        "INSERT OR IGNORE INTO merged_lines (kind, thing_id, decision_id)"
+        " SELECT kind, subject_id, decision_id FROM workbench_decision_subjects"
+        " WHERE kind = :kind AND subject_id = :losing",
+    ),
+    (
+        "workbench_decision_subjects",
         "UPDATE OR IGNORE workbench_decision_subjects"
         " SET subject_id = :keeping, name = COALESCE(name, :name)"
         " WHERE kind = :kind AND subject_id = :losing"
         " AND decision_id NOT IN (SELECT id FROM workbench_decisions WHERE verb = 'merged')",
+    ),
+    (
+        "workbench_decisions",
+        "INSERT OR IGNORE INTO merged_lines (kind, thing_id, decision_id)"
+        " SELECT object_kind, object_id, id FROM workbench_decisions"
+        " WHERE object_kind = :kind AND object_id = :losing",
     ),
     (
         "workbench_decisions",
@@ -127,3 +170,57 @@ async def follow(
 def tables_that_follow() -> frozenset[str]:
     """Every store `follow` touches, for the check that holds the two lists to the schema."""
     return frozenset(table for table, _ in FOLLOWS)
+
+
+# --- the merges done before this was kept ---------------------------------------------------------
+
+# Each merge is on record with who went, into whom, and both names then. An act about the one kept is
+# known to be its own only by carrying its name, then or now: any other may have been of any that went
+# into it. An act with no name is its own, since a merge fills in the name of the one going.
+_NOT_ITS_OWN = """{{NAME}} IS NOT NULL
+   AND ({{NAME}} IS m.went_name OR NOT ({{NAME}} IS m.kept_name OR {{NAME}} IS m.name_now))"""
+_MERGED_BEFORE = splice(
+    """
+INSERT OR IGNORE INTO merged_lines (kind, thing_id, decision_id)
+WITH merges AS MATERIALIZED (
+  SELECT s.kind AS kind, s.subject_id AS went, s.name AS went_name,
+         d.object_id AS kept, d.object_name AS kept_name,
+         CASE s.kind WHEN 'person' THEN (SELECT p.name FROM people p WHERE p.id = d.object_id)
+                     ELSE (SELECT t.name FROM sites t WHERE t.id = d.object_id) END AS name_now
+    FROM workbench_decisions d
+   CROSS JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = d.object_kind
+   WHERE d.verb = 'merged' AND d.object_kind IN ('person', 'site')
+)
+SELECT m.kind, m.went, a.decision_id
+  FROM merges m
+ CROSS JOIN workbench_decision_subjects a ON a.kind = m.kind AND a.subject_id = m.kept
+ WHERE {{ABOUT}}
+UNION
+SELECT m.kind, m.went, a.id
+  FROM merges m
+ CROSS JOIN workbench_decisions a ON a.object_kind = m.kind AND a.object_id = m.kept
+ WHERE {{DONE_WITH}}
+""",
+    ABOUT=splice(_NOT_ITS_OWN, NAME="a.name"),
+    DONE_WITH=splice(_NOT_ITS_OWN, NAME="a.object_name"),
+)
+
+COMPONENT: Final = "merged_lines"
+VERSION: Final = 1
+
+
+async def initialize(connection: Connection, on_disk: int) -> None:
+    if on_disk < 1:
+        await connection.execute(CREATE)
+        await connection.execute(CREATE_INDEX)
+        if await table_exists(connection, "workbench_decisions"):
+            started = time.monotonic()
+            filled = await connection.execute(_MERGED_BEFORE)
+            log.info(
+                "merged_lines.filled",
+                rows=filled.rowcount,
+                seconds=round(time.monotonic() - started, 3),
+            )
+
+
+register_schema_initializer(COMPONENT, VERSION, initialize, depends_on=["catalog"], baseline=1)
