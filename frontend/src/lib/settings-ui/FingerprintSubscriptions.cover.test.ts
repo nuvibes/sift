@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
+import { words } from '$lib/design/testing.svelte';
 import type { FingerprintSubscription } from '$lib/people/fingerprint-subscriptions';
 import { onRecord } from '$lib/shell/when';
 import { COPY } from './Faces.search';
@@ -67,9 +68,7 @@ async function draw(enabled = true) {
 }
 
 function button(named: string, within: ParentNode = host): HTMLButtonElement {
-	const found = [...within.querySelectorAll('button')].find(
-		(one) => one.textContent?.trim() === named
-	);
+	const found = [...within.querySelectorAll('button')].find((one) => words(one) === named);
 	if (!found) throw new Error(`no button ${named} in: ${document.body.textContent}`);
 	return found;
 }

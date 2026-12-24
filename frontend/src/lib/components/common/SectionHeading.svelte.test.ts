@@ -46,18 +46,6 @@ function ruleShownBy(): string {
 	return shown[1].replace(/\.svelte-[\w-]+/g, '').trim();
 }
 
-/** The selector that takes the rule off again under a parent heading, as compiled. */
-function ruleHiddenBy(): string {
-	const css = compile(source, { filename: 'SectionHeading.svelte', css: 'external' }).css?.code;
-	if (!css) throw new Error('the component compiled to no stylesheet');
-	const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
-	const hidden = [...withoutComments.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
-		(rule) => /^\s*display:\s*none;?\s*$/.test(rule[2]) && rule[1].includes('+')
-	);
-	if (!hidden) throw new Error('no rule in the stylesheet keeps a parent heading clear');
-	return hidden[1].replace(/\.svelte-[\w-]+/g, '').trim();
-}
-
 describe('the heading', () => {
 	it('is the page heading where nothing else names the page', () => {
 		const block = draw(document.body, { level: 1 }, 'Nothing answered');
@@ -200,11 +188,8 @@ describe('the hairline between groups', () => {
 
 	it('is not drawn between a heading and its own first subheading', () => {
 		const shown = ruleShownBy();
-		const hidden = ruleHiddenBy();
-		const drawn = (block: HTMLElement) => {
-			const rule = block.querySelector('.section-rule');
-			return Boolean(rule?.matches(shown)) && !rule?.matches(hidden);
-		};
+		const drawn = (block: HTMLElement) =>
+			block.querySelector('.section-rule')?.matches(shown) ?? false;
 		const page = document.createElement('div');
 		page.className = 'section-stack';
 		document.body.append(page);
@@ -233,6 +218,24 @@ describe('the hairline between groups', () => {
 		draw(other, {}, 'Parent');
 		const child = draw(other, { level: 3 }, 'Child');
 		expect(drawn(child)).toBe(false);
+	});
+
+	it('is not drawn on a heading that opens a second column, unless it stands under a rule there', () => {
+		const shown = ruleShownBy();
+		const page = document.createElement('div');
+		page.className = 'section-stack';
+		const [one, two] = [document.createElement('section'), document.createElement('section')];
+		page.append(one, two);
+		document.body.append(page);
+		draw(one, {}, 'First');
+		const second = draw(two, {}, 'Second');
+		const drawn = () => second.querySelector('.section-rule')?.matches(shown);
+
+		expect(drawn()).toBe(true);
+		second.setAttribute('data-column-start', 'ruled');
+		expect(drawn()).toBe(true);
+		second.setAttribute('data-column-start', 'plain');
+		expect(drawn()).toBe(false);
 	});
 
 	it('is not drawn at all outside a page of groups', () => {

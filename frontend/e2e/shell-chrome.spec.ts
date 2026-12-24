@@ -48,6 +48,31 @@ test('the expanded rail is tight around its labels, not a quarter of the window'
 	await railWidth(page).toBeLessThan(224);
 });
 
+test('the rail scrolls only in a window its rows do not fit', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 500 });
+	await page.goto('/browse');
+	const last = page.locator('.rail a[data-rail-row]').last();
+	await expect(last).toBeVisible();
+	const read = () =>
+		last.evaluate((row) => {
+			const view = row.closest('[data-scroll-area-viewport]')!;
+			return {
+				over: view.scrollHeight - view.clientHeight,
+				foot: row.getBoundingClientRect().bottom + view.scrollTop,
+				row: row.getBoundingClientRect().height
+			};
+		});
+	const short = await read();
+	expect(short.over).toBeGreaterThan(0);
+	await last.scrollIntoViewIfNeeded();
+	await expect(last).toBeInViewport({ ratio: 1 });
+
+	// Every row in view with a sliver under the last one: nothing to scroll, no row squeezed.
+	await page.setViewportSize({ width: 1280, height: Math.ceil(short.foot) + 5 });
+	await expect.poll(async () => (await read()).over).toBe(0);
+	expect((await read()).row).toBe(short.row);
+});
+
 test('the rail collapses to icons and stays collapsed', async ({ page }) => {
 	await page.goto('/browse');
 

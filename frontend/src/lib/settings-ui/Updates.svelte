@@ -476,6 +476,11 @@
 		color: var(--sift-ink);
 	}
 
+	/* A version is a press in a sentence: its wash adds no height to the line. */
+	.running :global(.copyable) {
+		margin-block: calc(-1 * var(--space-1));
+	}
+
 	/* The two sections this pane is: what you are running, and what to do about it. */
 	.versions {
 		margin-block-end: var(--space-6);

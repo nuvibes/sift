@@ -189,6 +189,21 @@
 		:global([data-column-start]) {
 			break-before: column;
 		}
+
+		/* The two columns' first lines stand level: a row that opens the page keeps only what its name
+		 * is shorter than a heading, and a press beside the heading that opens a column adds none. */
+		:global(
+			[data-layout='columns']:not([data-one-column])
+				:is(.title-slot, .lede:not(.group *, .section-heading ~ *))
+				+ *
+				.ruled-row:not(:is(.title-slot, .lede) + * * ~ *, :is(.title-slot, .lede) + * * ~ * *)
+		) {
+			padding-block-start: var(--space-half);
+		}
+
+		:global([data-column-start] > .heading-line > .actions) {
+			block-size: 0;
+		}
 	}
 
 	/* Reading has a maximum measure, and a pane's prose takes the row help's: the lede under the

@@ -132,9 +132,11 @@
 			maxlength={2048}
 		/>
 		<p class="small">{WORDS.subscribeMore}</p>
-		<Button type="submit" tone="ghost" busy={adding}>
-			{adding ? WORDS.busy : WORDS.action}
-		</Button>
+		<div class="press">
+			<Button type="submit" icon="add" busy={adding}>
+				{adding ? WORDS.busy : WORDS.action}
+			</Button>
+		</div>
 		<Problem message={problem} />
 	</form>
 </LabelledRow>
@@ -235,6 +237,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
+	}
+
+	.press {
+		display: flex;
+		justify-content: var(--row-pack, flex-end);
 	}
 
 	.field-label {

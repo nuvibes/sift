@@ -93,6 +93,42 @@ describe("a tile's words at the card's edge", () => {
 		expect(seen.let_go).toBe(1);
 	});
 
+	it('keeps a sentence that is all the card says to the lines its room holds, and never drops it', () => {
+		observed();
+		const LINE = 20;
+		const block = words(1000, ['said']);
+		block.classList.add('quiet');
+		const sentence = block.firstElementChild as HTMLElement;
+		sentence.style.lineHeight = `${LINE}px`;
+		// Seven lines when nothing holds it to fewer.
+		const drawn = () => LINE * Math.min(7, parseInt(kept()) || 7);
+		const kept = () => block.style.getPropertyValue('--said-lines');
+		sentence.getBoundingClientRect = () => ({ height: drawn() }) as DOMRect;
+		block.getBoundingClientRect = () => box(0, drawn());
+		const card = block.closest<HTMLElement>('.card')!;
+		shedToFit(block, LEAST);
+		expect(kept()).toBe('none');
+		for (const [has, lines] of [
+			[110, '5'],
+			[138, '6'],
+			[60, '3'],
+			[10, '1'],
+			[200, 'none']
+		] as const) {
+			card.getBoundingClientRect = () => box(0, has);
+			resized?.();
+			expect([has, kept(), cut(block)]).toEqual([has, lines, []]);
+		}
+	});
+
+	it('gives up a sentence beside a figure whole, however few its lines', () => {
+		observed();
+		const block = words(40, ['said']);
+		shedToFit(block, LEAST);
+		expect(cut(block)).toEqual(['said']);
+		expect(block.style.getPropertyValue('--said-lines')).toBe('');
+	});
+
 	it('does nothing where nothing may be given up', () => {
 		const seen = observed();
 		const block = words(40);

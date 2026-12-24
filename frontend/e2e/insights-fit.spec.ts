@@ -10,7 +10,8 @@ import { ANSWERS } from './insights-fit-answers';
  *
  * A text box is a line of a text node, as tall as its line rather than its glyphs. A box a
  * truncating element (an ellipsis or a line clamp) cuts across is drawn as cut on purpose; any
- * other edge it reaches is a cut. A letter drawn in place of a missing picture is a picture.
+ * other edge it reaches is a cut. A letter drawn in place of a missing picture is a picture. A
+ * sentence that is all its tile says is cut only where the tile has no room for one more line.
  */
 
 /* The widths read: a phone, each column count, and 904 and 1480, where eight and twelve columns
@@ -168,6 +169,15 @@ function faultsOnTheBoard(): { faults: Fault[]; board: number } {
 			}
 		} else if (art) painted = 1;
 		if (lines.length === 0 && painted === 0) fault('blank');
+		const alone = tile.querySelector<HTMLElement>('.card:not(.pictured) > .words.quiet .said');
+		if (alone && !tile.querySelector('.context') && alone.scrollHeight > alone.clientHeight + 1) {
+			const spare = [alone.closest('.card')!, alone.closest('.words')!].map(
+				(one) => one.getBoundingClientRect().height
+			);
+			if (spare[0] - spare[1] >= parseFloat(getComputedStyle(alone).lineHeight)) {
+				fault('its only sentence cut with room under it');
+			}
+		}
 		for (const part of ['.headline', '.number .count']) {
 			const element = tile.querySelector(part);
 			if (element && !lines.some((one) => element.contains(one.owner))) fault(`no ${part}`);

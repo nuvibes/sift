@@ -748,13 +748,14 @@
 	}
 
 	/* A tile's sentence stops at its room: a long name breaks anywhere, and past its lines it is
-	   cut (the Stats a tile opens says it whole). Under a figure it has three, alone five. */
+	   cut (the Stats a tile opens says it whole). Under a figure it has three; alone, the lines its
+	   room holds (`whole.ts`). */
 	.tile .said {
 		display: -webkit-box;
 		overflow: hidden;
 		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 5;
-		line-clamp: 5;
+		-webkit-line-clamp: var(--said-lines, 5);
+		line-clamp: var(--said-lines, 5);
 	}
 
 	.tile .said.captioned {
@@ -902,8 +903,8 @@
 		.tile .words.quiet .said {
 			font: var(--text-h2);
 			letter-spacing: var(--tracking-h2);
-			-webkit-line-clamp: 3;
-			line-clamp: 3;
+			-webkit-line-clamp: var(--said-lines, 3);
+			line-clamp: var(--said-lines, 3);
 		}
 	}
 

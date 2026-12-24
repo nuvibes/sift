@@ -68,8 +68,15 @@ test('no section leaves an empty band on one side, and the section list never mo
 	expect([...lists]).toHaveLength(1);
 });
 
-/** How far down each of a section's two columns runs, or nothing where it has one. */
-function feet(page: Page): Promise<[number, number] | null> {
+interface Ends {
+	/** The middle of each column's first line of words. */
+	first: [number, number];
+	/** How far down each column runs. */
+	foot: [number, number];
+}
+
+/** Where each of a section's two columns starts and ends, or nothing where it has one. */
+function ends(page: Page): Promise<Ends | null> {
 	return page.evaluate(() => {
 		const body = document.querySelector<HTMLElement>('.section-body')!;
 		const second = body.querySelector('[data-column-start]')?.getBoundingClientRect().left;
@@ -78,6 +85,7 @@ function feet(page: Page): Promise<[number, number] | null> {
 			...body.querySelectorAll('.settings-title, .held-note, .across-columns, .lede')
 		].filter((one) => getComputedStyle(one).columnSpan === 'all');
 		const foot: [number, number] = [0, 0];
+		const first: [number, number] = [Infinity, Infinity];
 		const words = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
 		while (words.nextNode()) {
 			const holder = words.currentNode.parentElement!;
@@ -95,33 +103,46 @@ function feet(page: Page): Promise<[number, number] | null> {
 				if (box.width === 0 || box.height === 0) continue;
 				const column = box.left < second ? 0 : 1;
 				foot[column] = Math.max(foot[column], Math.min(box.bottom, end));
+				// A glyph is taller than the words beside it, so it says nothing of their line.
+				if (!holder.closest('.icon')) {
+					first[column] = Math.min(first[column], (box.top + box.bottom) / 2);
+				}
 			}
 		}
-		return foot;
+		return { first, foot };
 	});
 }
 
-test("the longer of a section's two columns is the first", async ({ page }) => {
+/** How far apart the two columns' first lines may stand: a name is set smaller than a heading. */
+const LEVEL = 2;
+
+test("a section's two columns start level, the longer one first", async ({ page }) => {
 	test.slow();
 	await page.setViewportSize({ width: 1920, height: 1200 });
 	await signInAsAdmin(page);
 	const wrong: string[] = [];
+	const uneven: string[] = [];
 	let measured = 0;
 	for (const { id } of SETTINGS_SECTIONS) {
 		await open(page, id);
 		for (const width of [1600, 1920, 2286]) {
 			await page.setViewportSize({ width, height: 1200 });
 			await stillFor(page.locator('.section-body').first(), 200);
-			const ends = await feet(page);
-			if (!ends) continue;
+			const columns = await ends(page);
+			if (!columns) continue;
 			measured += 1;
-			if (ends[0] < ends[1] - MAX_SHORT) {
-				wrong.push(`${id} at ${width}: ${ends.map(Math.round).join(' beside ')}`);
+			const { first, foot } = columns;
+			if (foot[0] < foot[1] - MAX_SHORT) {
+				wrong.push(`${id} at ${width}: ${foot.map(Math.round).join(' beside ')}`);
+			}
+			if (Math.abs(first[0] - first[1]) > LEVEL) {
+				uneven.push(`${id} at ${width}: ${first.join(' beside ')}`);
 			}
 		}
 	}
 	expect(measured).toBeGreaterThan(30);
 	expect(wrong).toEqual([]);
+	expect(uneven).toEqual([]);
 });
 
 test('a group stays in its column when a fold above it opens', async ({ page }) => {

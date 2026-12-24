@@ -680,9 +680,18 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
-		padding: var(--space-3);
+		padding: var(--space-3) var(--space-3) 0;
 		/* Fill the scroller's content box and never give that height back, or it never scrolls. */
 		flex: 1 0 auto;
+	}
+
+	/* The room under the last row, taken only where the rows leave it, so it alone never scrolls
+	   the rail. It fills before the upper group grows; the column's gap is the rest of it. */
+	.rail-body::after {
+		content: '';
+		flex: 1000 0 0;
+		max-block-size: calc(var(--space-3) - var(--space-1));
+		overflow: hidden;
 	}
 
 	:global(:root[data-motion='reduce']) .rail {

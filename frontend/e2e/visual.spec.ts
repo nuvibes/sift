@@ -8,6 +8,7 @@ import {
 } from '@playwright/test';
 
 import { signIn } from './admin';
+import { COUNTING_THE_LIBRARY } from '../src/lib/jobs/calculating';
 import { stillFor } from './settled';
 import { PRESSED_VIEWPORTS } from './widths';
 
@@ -208,6 +209,8 @@ async function screen(
 		await atRest(server);
 		await page.goto(path);
 		await settle(page);
+		// A first count starts when a screen asks for it; the screen draws it when it lands.
+		await expect(page.getByText(COUNTING_THE_LIBRARY)).toHaveCount(0, { timeout: REST_WITHIN_MS });
 		await page.addStyleTag({ content: HELD });
 		await markGrounds(page);
 		if (from) await page.locator(from).evaluate((part) => part.scrollIntoView());
@@ -221,20 +224,14 @@ async function screen(
 }
 
 /* The first link on a page that opens one of the things it lists, or null when the library has
- * none. A link to a form (`/people/new`) or to one of `besides` is not one of them. */
-async function firstLink(
-	page: Page,
-	from: string,
-	prefix: string,
-	besides: readonly string[] = []
-): Promise<string | null> {
+ * none. A link to a form (`/people/new`) is not one of them. */
+async function firstLink(page: Page, from: string, prefix: string): Promise<string | null> {
 	await page.goto(from);
 	await settle(page);
 	const hrefs = await page
 		.locator(`a[href^="${prefix}"]`)
 		.evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
-	const opens = (href: string) =>
-		/^\/[a-z-]+\/[^/?#]+$/.test(href) && !href.endsWith('/new') && !besides.includes(href);
+	const opens = (href: string) => /^\/[a-z-]+\/[^/?#]+$/.test(href) && !href.endsWith('/new');
 	return hrefs.find(opens) ?? null;
 }
 
@@ -261,12 +258,13 @@ async function wholeInView(page: Page, entry: Locator): Promise<void> {
 }
 
 /* A tooltip an entry holds open is drawn at the window's edge while its control is scrolled away,
- * over whichever entry stands there. Shown only with the entry its control is in. */
+ * over whichever entry stands there. Shown only with the entry its control is in, and never taken
+ * out of the layout: it is placed again on every scroll, from its own size. */
 async function ownBubblesOnly(entry: Locator): Promise<void> {
 	await entry.evaluate((section) => {
 		for (const bubble of document.querySelectorAll<HTMLElement>('body > [role="tooltip"]')) {
 			const own = section.querySelector(`[aria-describedby~="${CSS.escape(bubble.id)}"]`);
-			bubble.style.display = own ? '' : 'none';
+			bubble.style.visibility = own ? '' : 'hidden';
 		}
 	});
 }
@@ -360,9 +358,18 @@ test('a person page', async ({ page, session }) => {
 });
 
 test('a queue on Organize', async ({ page, session }) => {
-	const queue = await firstLink(page, '/organize', '/organize/', ['/organize/decisions']);
-	test.skip(queue === null, 'this library has no queue to open');
-	await screen(page, session.server, { name: 'queue', path: queue as string });
+	await atRest(session.server);
+	await page.goto('/organize');
+	await settle(page);
+	const waiting = page
+		.locator('.board-card')
+		.filter({ hasNot: page.locator('.caught-up') })
+		.getByRole('button', { name: /^Review / });
+	test.skip((await waiting.count()) === 0, 'this library has no queue with work in it');
+	await waiting.first().click();
+	await expect(page).not.toHaveURL(/\/organize$/);
+	const { pathname, search } = new URL(page.url());
+	await screen(page, session.server, { name: 'queue', path: pathname + search });
 });
 
 test('a file page', async ({ page, session }) => {

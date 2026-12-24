@@ -172,7 +172,7 @@
 		gap: var(--space-2);
 	}
 
-	/* No rule unless a group comes before; its top margin collapses with the group above. */
+	/* No rule but where the one below draws it; its top margin collapses with the group above. */
 	.section-heading :global(.separator.section-rule) {
 		display: none;
 		margin-block: var(--space-6) var(--space-4);
@@ -180,32 +180,32 @@
 
 	/* The rule on a heading with a group before it in the same `.section-stack`: an earlier
 	 * sibling that is or holds a group, or such a sibling of an ancestor. None on the heading a
-	 * second column of settings opens with (`fillColumns`). */
+	 * second column of settings opens with (`fillColumns`), nor on a heading's own first
+	 * subheading: straight after it, or opening the block straight after it. */
 	:global(
 			.section-stack
 				:is(.section-heading:not(.band), .ruled-row, :has(.section-heading:not(.band), .ruled-row))
 		)
-		~ .section-heading:not(:global([data-column-start='plain']))
+		~ .section-heading:not(
+			:global([data-column-start='plain']),
+			:global(.section-heading:not(.band) + *),
+			:global(.section-heading:not(.band) + * > :first-child)
+		)
 		:global(.separator.section-rule),
 	:global(
 			.section-stack
 				:is(.section-heading:not(.band), .ruled-row, :has(.section-heading:not(.band), .ruled-row))
 				~ *
 		)
-		.section-heading:not(:global([data-column-start='plain']))
+		.section-heading:not(
+			:global([data-column-start='plain']),
+			:global(.section-heading:not(.band) + *),
+			:global(.section-heading:not(.band) + * > :first-child)
+		)
 		:global(.separator.section-rule) {
 		display: block;
 	}
 
-	/* Never between a heading and its own first subheading. */
-	:global(.section-stack .section-heading:not(.band))
-		+ .section-heading
-		:global(.separator.section-rule),
-	:global(.section-stack .section-heading:not(.band) + *)
-		> .section-heading:first-child
-		:global(.separator.section-rule) {
-		display: none;
-	}
 	/* PathCopy places itself in the gutter of whatever carries this class. */
 	.path-host {
 		position: relative;
