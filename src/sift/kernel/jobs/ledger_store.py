@@ -76,7 +76,8 @@ _SAID_INDEX = "CREATE INDEX IF NOT EXISTS ix_said_times_run ON said_times(run_id
 #: few rows rather than the runs. `kind` is a media kind (with `runs`, its `_timed_runs`), `''` the
 #: family's pace over its runs (with `runs`, the recent runs' [files, worker ms, seconds] for how
 #: busy they kept the pool) and
-#: `'*'` its pace over its timed items. A NULL pace is a sample too small to quote.
+#: `'*'` its pace over its timed items, `'*'` and a job type that type's alone. A NULL pace is a
+#: sample too small to quote.
 _CREATE_PRICES = """
 CREATE TABLE IF NOT EXISTS work_prices (
   family     TEXT NOT NULL,

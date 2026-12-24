@@ -1710,3 +1710,112 @@ def test_a_model_run_in_a_job_says_how_it_was_made() -> None:
         time_left.MADE_WITH.reset(token)
     time_left.made_with("outside any job")
     assert made == {"faces.recognizer@nvidiax8"}
+
+
+FILE_TASK = time_left.task_of("thumbnail", ["previews", "sprites"])
+
+
+async def _press(ledger: Ledger, *, left: int = 100, since: float = 0.0) -> tuple[int, int] | None:
+    found = await ledger.estimate(
+        Family.GENERATE, ["thumbnail"], left=left, at_once=1, tasks={FILE_TASK: left}, since=since
+    )
+    return None if found is None else (found.quick_seconds, found.slow_seconds)
+
+
+def _tasks(ledger: Ledger, made: frozenset[str] = frozenset(), *, ok: bool = True) -> None:
+    for _ in range(40):
+        ledger.finished(
+            "thumbnail",
+            duration_ms=5_000,
+            ok=ok,
+            failed_with=None if ok else "unreadable",
+            products=["sprites", "previews"],
+            made=made,
+        )
+
+
+async def test_a_press_is_priced_by_its_history_until_its_own_tasks_end(
+    ledger: Ledger, temp_db: Database
+) -> None:
+    assert await _press(ledger) is None
+    await _job_rows(temp_db, "thumbnail", costs=[10] * 40)
+    await ledger._keep_prices(Family.GENERATE)
+    quick, slow = await _press(ledger) or (0, 0)
+    assert quick == int(1000 / time_left.RATIO) and slow == int(1000 * time_left.RATIO)
+    kept = await temp_db.fetch_all("SELECT kind FROM work_prices WHERE kind LIKE '*%'")
+    assert sorted(str(row["kind"]) for row in kept) == ["*", "*thumbnail"]
+    rows = await ledger._kept(Family.GENERATE) or {}
+    assert pacing._kept_kind_prices(rows, 1).paces == {}, "a type is no media kind"
+
+    _tasks(ledger, ok=False)
+    again = await _press(ledger)
+    assert again is not None and again != (quick, slow), "a task that failed is a task timed"
+    assert (await _press(ledger, left=200) or (0, 0))[0] == pytest.approx(2 * again[0], abs=1)
+
+
+async def test_a_press_is_not_priced_by_tasks_made_under_other_settings(ledger: Ledger) -> None:
+    _tasks(ledger, frozenset({"card"}))
+    assert await _press(ledger) is not None
+    ledger.finished(
+        "thumbnail",
+        duration_ms=5_000,
+        ok=True,
+        products=["sprites", "previews"],
+        made=frozenset({"processor"}),
+    )
+    assert await _press(ledger) is None, "made another way now"
+
+    _tasks(ledger, frozenset({"processor"}))
+    await ledger.settle({"thumbnail": 1}, settings={"jobs together": 8})
+    assert await _press(ledger) is not None
+    await ledger.settle({"thumbnail": 1}, settings={"jobs together": 12})
+    assert await _press(ledger) is None
+
+
+LIGHT_TASK = time_left.task_of("thumbnail", ["thumbnails"])
+
+
+async def test_a_press_keeps_its_times_when_only_some_files_run_a_model(ledger: Ledger) -> None:
+    """A reader runs only for a file the finder found text in: nothing was made another way."""
+    finder, reader = "words.finder@cpux1", "words.reader@cpux1"
+    for at in range(40):
+        ledger.finished(
+            "thumbnail",
+            duration_ms=5_000,
+            ok=True,
+            products=["sprites", "previews"],
+            made=frozenset({finder, reader} if at % 2 else {finder}),
+        )
+    assert await _press(ledger) is not None
+    assert ("thumbnail", time_left.ANY_KIND) in ledger.prices()
+
+    ledger.finished(
+        "thumbnail",
+        duration_ms=5_000,
+        ok=True,
+        products=["sprites", "previews"],
+        made=frozenset({"words.reader@nvidiax8"}),
+    )
+    assert await _press(ledger) is None, "the reader runs on something else now"
+    assert ("thumbnail", time_left.ANY_KIND) not in ledger.prices()
+
+
+async def test_a_press_whose_few_light_tasks_wait_last_keeps_its_range(ledger: Ledger) -> None:
+    """Ten tasks of a kind not timed yet, behind 990 of one that is: a few of the press at its
+    start, and still a few of it with 400 left and with those ten alone."""
+
+    async def said(heavy: int) -> object:
+        tasks = {FILE_TASK: heavy, LIGHT_TASK: 10} if heavy else {LIGHT_TASK: 10}
+        return await ledger.estimate(
+            Family.GENERATE, ["thumbnail"], left=heavy + 10, at_once=8, tasks=tasks, since=0.0
+        )
+
+    for _ in range(20):
+        ledger.finished("thumbnail", duration_ms=4_000, ok=True, products=["sprites", "previews"])
+    assert await said(970) is not None
+    for _ in range(580):
+        ledger.finished("thumbnail", duration_ms=4_000, ok=True, products=["sprites", "previews"])
+    assert await said(390) is not None, "the range went as the press shrank"
+    for _ in range(390):
+        ledger.finished("thumbnail", duration_ms=4_000, ok=True, products=["sprites", "previews"])
+    assert await said(0) is not None

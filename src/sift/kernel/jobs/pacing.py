@@ -216,7 +216,7 @@ def _kept_pace(row: Row | None) -> Pace | None:
 def _kept_kind_prices(kept: Mapping[str, Row], at_once: int) -> KindPrices:
     """`Ledger.kind_prices` from kept rows: how busy the runs kept the pool is reckoned here,
     because it turns on how many workers there are now."""
-    paces = {kind: row for kind, row in kept.items() if kind not in ("", "*")}
+    paces = {kind: row for kind, row in kept.items() if kind and not kind.startswith("*")}
     busy_ms = wall_ms = 0
     for files, worker_ms, seconds in json.loads(str(kept[""]["runs"])) if "" in kept else []:
         if seconds and files >= 2 * max(1, at_once):

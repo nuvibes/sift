@@ -559,9 +559,13 @@ async def test_a_run_over_folders_reads_only_what_it_carries_and_without_it_is_t
     )
     assert run.folders_left == 4
 
-    older, _lines = await read_presses(Queue([]), set())  # type: ignore[arg-type]
+    older, _lines = await read_presses(Queue([{"roots": ["r-1"]}]), set())  # type: ignore[arg-type]
     run = older[Family.GENERATE]
     assert (run.folders, run.library, run.folders_done) == (0, 2, {})
+
+    # Its last task ended between the two reads: nobody's work, and never the library's.
+    ended, lines = await read_presses(Queue([]), set())  # type: ignore[arg-type]
+    assert ended == {} and lines == []
 
 
 async def test_a_folder_run_pressed_before_its_count_was_kept_is_read_as_weighing_itself() -> None:

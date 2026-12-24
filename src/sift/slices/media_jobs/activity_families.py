@@ -47,8 +47,8 @@ from sift.slices.media_jobs.activity_wire import (
     PartOfWork,
 )
 from sift.slices.media_jobs.jobs import PROBE
+from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, priced_together, say
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
-from sift.slices.media_jobs.pooled import RAN_WITHIN, Priced, priced_together, say
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router_controls import (
     PAUSED,
@@ -363,18 +363,16 @@ async def _family(
     )
     at_once = _running_together(reads.pool, types, reads.work)
     press = None if reads.presses is None else reads.presses.get(family)
-    priced_mix = priced
     if press is not None:
         press.held = sum(int(reads.held_rows.get(one, 0)) for one in types)
         # A coordinator's live tasks are among the files the library's counts already hold.
         library_left = counted_left if parts else left
         left, done, total, parts = _with_presses(press, library_left, done, total, parts)
-        if press.alone:
-            # The mix of what is left is the presses' own files: a carrier's live tasks.
-            priced_mix = [one for one in priced if one in reads.carriers]
-    by_presses_alone = press is not None and press.alone
     alone = outstanding > 0 and not carried_outstanding.get(family) and not (press and press.going)
-    estimate, standing = await _estimate(reads, family, priced, priced_mix, left, at_once, alone)
+    if press is not None and press.alone:
+        estimate, standing = await _of_presses(reads, family, priced, press, at_once), 0
+    else:
+        estimate, standing = await _estimate(reads, family, priced, left, at_once, alone)
     on = await _switched_on(reads.board, types, reads.switches)
     ready = True if (state := reads.readiness.get(family)) is None else state.ready
     # A coordinator's cap is its press's, not the family's window: "held" asks of its own types.
@@ -429,10 +427,21 @@ async def _family(
         runs=runs(family, off),
         running=running,
     )
-    if by_presses_alone and press is not None and press.weighing and row.reason is None:
+    if press is None or not press.alone:
+        return row, False, standing
+    return _why_no_time(row, press, left), True, standing
+
+
+def _why_no_time(row: FamilyOfWork, press: Presses, left: float) -> FamilyOfWork:
+    """The row of presses alone, saying what a time not known yet waits for."""
+    if row.reason is not None:
+        return row
+    if press.weighing:
         # Pressed before its count was kept, and not weighed by its first page: no time yet.
-        row = row.model_copy(update=_CALCULATING)
-    return row, by_presses_alone, standing
+        return row.model_copy(update=_CALCULATING)
+    if row.quick_seconds is None and left > 0:
+        return row.model_copy(update={"time_unknown": FIRST_FILES})
+    return row
 
 
 #: The job type each product's work is counted under: the parts that are made for the same files.
@@ -553,7 +562,6 @@ async def _estimate(
     reads: _Reads,
     family: Family,
     priced: list[str],
-    priced_mix: list[str],
     left: float,
     at_once: int,
     alone: bool,
@@ -563,16 +571,32 @@ async def _estimate(
     standing = round(min(left, sum(reads.standing.get(one, 0) for one in priced))) if alone else 0
     kinds = reads.arriving if standing else (reads.kinds or {})
     mix: dict[str, float] = {}
-    for job_type in priced_mix:
+    for job_type in priced:
         for media_kind, n in kinds.get(job_type, {}).items():
             mix[media_kind] = mix.get(media_kind, 0.0) + n
     if reads.ledger is None:
         return None, standing
-    # A press alone is its carrier's tasks: priced by them, not by odd files of the pass's types.
     found = await reads.ledger.estimate(
-        family, priced_mix or priced, left=left - standing, at_once=at_once, kinds=mix or None
+        family, priced, left=left - standing, at_once=at_once, kinds=mix or None
     )
     return found, standing
+
+
+async def _of_presses(
+    reads: _Reads, family: Family, priced: list[str], press: Presses, at_once: int
+) -> Estimate | None:
+    """The time left on presses alone: the files they have left, at what their own tasks cost. A
+    product a file lacks is not a file, and a thumbnail alone costs no such task."""
+    if reads.ledger is None or press.weighing:
+        return None
+    return await reads.ledger.estimate(
+        family,
+        priced,
+        left=press.files_left,
+        at_once=at_once,
+        tasks=press.tasks,
+        since=press.since,
+    )
 
 
 def _with_presses(

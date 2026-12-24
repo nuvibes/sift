@@ -806,6 +806,7 @@ class WorkerPool:
             asset_id=asset_id if isinstance(asset_id, str) else None,
             noted=noted,
             made=made,
+            products=products_named(job.type, job.payload),
         )
 
     async def _invoke(self, handler: Handler, context: JobContext) -> None:

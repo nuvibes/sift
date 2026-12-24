@@ -71,6 +71,7 @@ class Estimates:
     _priced: dict[Key, deque[float]]
     _priced_alone: dict[Key, deque[float]]
     _throughput: dict[Family, Throughput]
+    _tasks: time_left.TaskPace
     _spans: deque[list[int | None]]
     _settings_changed_at: int | None
     first_prices: Callable[[], Awaitable[Mapping[str, float]]] | None
@@ -443,16 +444,21 @@ class Estimates:
         left: float,
         at_once: int,
         kinds: Mapping[str, float] | None = None,
+        tasks: Mapping[time_left.Task, int] | None = None,
+        since: float = 0.0,
     ) -> Estimate | None:
         """How long the family's remaining work will take, between two bounds, or None.
 
         The history's pace, by kind where `kinds` is given; where the history cannot price it (a
         first pass, which no closed run has priced), the open run's own finished items at its
         measured rate; else a floor from the benchmark's `first_prices` for the videos left.
+        A press's own `tasks` going, begun at `since` (seconds), are priced by themselves.
         """
         if left <= 0:
             return None
         workers = max(1, at_once)
+        if tasks:
+            return await self._of_tasks(tasks, left, workers, since)
         shares = _shares(kinds)
         kept = await self._kept(family)
         if shares:
@@ -469,6 +475,34 @@ class Estimates:
             history
             or self._live(family, job_types, left, shares, workers)
             or await self._first_price(family, videos, workers)
+        )
+
+    async def _of_tasks(
+        self, tasks: Mapping[time_left.Task, int], left: float, workers: int, since: float
+    ) -> Estimate | None:
+        """A press's `left` tasks at what its own cost and how many went at once; before enough
+        of them have finished, at what tasks of their types cost before."""
+        now = time.monotonic()
+        began = now - max(0.0, time.time() - since)
+        found = self._tasks.seconds(tasks, left, workers, began, press=since)
+        if found is not None:
+            low, high = time_left.band(found[0])
+            return Estimate(int(low), int(high), items=found[1], at_once=workers)
+        cheap: dict[time_left.Task, float] = {}
+        dear: dict[time_left.Task, float] = {}
+        items: dict[str, int] = {}
+        for task in tasks:
+            kept = await self._kept(self._families.get(task[0], Family.OTHER)) or {}
+            if (pace := _kept_pace(kept.get(f"*{task[0]}"))) is not None:
+                cheap[task] = min(pace.quick, pace.middle / time_left.RATIO)
+                dear[task] = max(pace.slow, pace.middle * time_left.RATIO)
+                items[task[0]] = pace.items
+        quick = time_left.each_task(tasks, cheap, workers)
+        slow = time_left.each_task(tasks, dear, workers)
+        if quick is None or slow is None:
+            return None
+        return Estimate(
+            int(left * quick / workers), int(left * slow / workers), sum(items.values()), workers
         )
 
     def _live(

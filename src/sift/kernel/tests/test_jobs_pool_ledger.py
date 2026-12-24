@@ -259,6 +259,7 @@ async def test_the_run_records_the_products_its_jobs_were_for(
 
     generated = ledger.open_run(Family.GENERATE)
     assert generated is not None and generated.made_for == {"music"}
+    assert ("generate_file", ("music",)) in ledger._tasks._cost, "and times it as that task"
     identified = ledger.open_run(Family.IDENTIFY)
     assert identified is not None and identified.made_for == {"faces"}
 

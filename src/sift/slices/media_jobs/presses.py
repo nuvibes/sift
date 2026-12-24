@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import dataclass, field
+from typing import Any
 
 from sift.kernel.jobs import (
     JobQueue,
@@ -17,6 +18,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_FAMILIES, PRODUCT_TYPES, Family
 from sift.kernel.jobs.queue import LiveWork, PressedWork
+from sift.kernel.jobs.time_left import Task, task_of
 
 #: The payload key of a run pressed before its count was kept (`importing.jobs`).
 WEIGHED_AS_WALKED = "weighed_as_walked"
@@ -58,6 +60,28 @@ class Presses:
     weighing: bool = False
     """Whether a run over some folders was pressed before its count was kept and its first page has
     not weighed it yet: it has no total, so no time can be said of it."""
+
+    folders_failed: dict[str, int] = field(default_factory=dict)
+    """By the line it is drawn on: files those runs could not make it for."""
+    tasks: dict[Task, int] = field(default_factory=dict)
+    """The presses' live rows by task, those of other families among them where one type of task
+    makes this family's products and theirs: they wait in one line."""
+    coming: int = 0
+    """Files the pages of those runs have still to hand out (`_coming`)."""
+    since: int = 0
+    """When the oldest of the presses still going began."""
+
+    @property
+    def files_left(self) -> int:
+        """The files left, each once however many products it lacks: a task makes them all."""
+        folders = max(
+            (
+                total - self.folders_done.get(one, 0) - self.folders_failed.get(one, 0)
+                for one, total in self.folders_total.items()
+            ),
+            default=0,
+        )
+        return max(self.live + folders, sum(self.tasks.values()) + self.coming)
 
     library: int = 0
     """Live rows of this family that are the library's: a pass over it (a Build's pages and tasks)
@@ -106,8 +130,16 @@ async def read_presses(
     lines = await queue.live_by_press(types)
     answer, began = _tally_live(lines, carriers, counted)
     if any(press.folders for press in answer.values()):
-        await _weigh_folders(queue, types, answer)
+        tops = await queue.live_tops(types)
+        if any(isinstance(payload.get("roots"), list) for payload in tops):
+            _weigh_folders(tops, answer)
+        else:
+            # The last of the run ended between the two reads: its rows are nobody's work now.
+            lines = [line for line in lines if not line.folders]
+            answer, began = _tally_live(lines, carriers, counted)
     await _tally_pressed(queue, types, carriers, answer, began)
+    for press in answer.values():
+        press.coming = _coming(press, lines, answer)
     return answer, lines
 
 
@@ -130,12 +162,50 @@ def _tally_live(
             else:
                 continue
             began[family] = min(began.get(family, line.since), line.since)
+    for family, since in began.items():
+        answer[family].since = since
+        answer[family].tasks = _tasks_of(family, lines, carriers)
     return answer, began
 
 
-async def _weigh_folders(queue: JobQueue, types: list[str], answer: dict[Family, Presses]) -> None:
+def _tasks_of(family: Family, lines: list[LiveWork], carriers: Collection[str]) -> dict[Task, int]:
+    """The presses' live rows of every type that makes something of this family's, by task."""
+    mine = [line for line in lines if line.pressed or line.folders]
+    types = {line.type for line in mine if family in families_of(line, carriers)}
+    tasks: dict[Task, int] = {}
+    for line in mine:
+        if line.type in types:
+            task = task_of(line.type, line.products if line.type in carriers else ())
+            tasks[task] = tasks.get(task, 0) + line.count
+    return tasks
+
+
+def _coming(press: Presses, lines: list[LiveWork], answer: dict[Family, Presses]) -> int:
+    """The files no page has handed out yet: what the runs' weight holds, over every family their
+    tasks make something for, less what is made and what waits. A weight is in products, so it is
+    turned into files by how many of them the waiting tasks make each."""
+    owed: dict[str, int] = {}
+    for one in answer.values():
+        if one.tasks.keys() & press.tasks.keys():
+            for part, total in one.folders_total.items():
+                gone = one.folders_done.get(part, 0) + one.folders_failed.get(part, 0)
+                owed[part] = total - gone
+    tasks = making = 0
+    for line in lines:
+        parts = [PRODUCT_TYPES.get(key, key) for key in line.products]
+        parts = [part for part in parts if part in owed]
+        if line.folders and parts:
+            tasks += line.count
+            making += line.count * len(parts)
+            for made in parts:
+                owed[made] -= line.count
+    left = [max(0, n) for n in owed.values()]
+    return max(max(left, default=0), round(sum(left) * tasks / making) if making else 0)
+
+
+def _weigh_folders(tops: list[dict[str, Any]], answer: dict[Family, Presses]) -> None:
     # A run that carries no count per product predates the count and is drawn as library work.
-    for payload in await queue.live_tops(types):
+    for payload in tops:
         each = payload.get("each")
         if not isinstance(payload.get("roots"), list) or not isinstance(each, dict):
             continue
@@ -167,8 +237,11 @@ async def _tally_pressed(
             for part in families_of(row, carriers).get(family, []):
                 if row.folders:
                     # A folder run's remainder is its weight less what it made, so only DONE counts.
-                    if press.folders and row.state is JobState.DONE:
-                        press.folders_done[part] = press.folders_done.get(part, 0) + row.count
+                    # One that failed is not made, and is not waited for.
+                    if press.folders and row.state in (JobState.DONE, JobState.FAILED):
+                        ended = row.state is JobState.DONE
+                        tally_of = press.folders_done if ended else press.folders_failed
+                        tally_of[part] = tally_of.get(part, 0) + row.count
                     continue
                 for share in [press.parts] + ([press.again_parts] if row.again else []):
                     tally = share.setdefault(part, [0, 0])

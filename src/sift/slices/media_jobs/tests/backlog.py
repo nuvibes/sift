@@ -20,6 +20,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
+from sift.kernel.jobs.time_left import task_of
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.job_types import PROBE
@@ -155,7 +156,11 @@ async def play(
                     run.left -= 1
                     book.started(run.task, products=[run.product])
                     book.finished(
-                        run.task, duration_ms=run.cost * 1000, ok=True, media_type="image"
+                        run.task,
+                        duration_ms=run.cost * 1000,
+                        ok=True,
+                        media_type="image",
+                        products=run.products,
                     )
             await book.settle(
                 {run.task: run.live + (1 if run.left else 0) for run in runs}, settings={}
@@ -210,6 +215,7 @@ async def _read(
                 folders_done={run.counted: done},
                 folders_total={run.counted: run.handed if weighing else run.total},
                 weighing=weighing and not old,
+                tasks={task_of(run.task, run.products): run.live, task_of(run.page): 1},
             )
             if run.folders
             else Presses(library=rows)

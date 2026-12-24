@@ -439,3 +439,97 @@ def test_a_figure_an_hour_old_or_made_of_less_work_is_no_miss() -> None:
     steady.missed("generate", 0.0, 1200.0, 100)
     steady.forget("generate")
     assert steady.missed("generate", 1200.0, 3600.0, 100) == 1.0
+
+
+FILE = time_left.task_of("generate_file", ["sprites", "previews"])
+LIGHT = time_left.task_of("generate_file", ["thumbnails"])
+
+
+def test_a_few_tasks_nobody_priced_take_the_dearest_and_more_leave_no_price() -> None:
+    prices = {FILE: 4.0, LIGHT: 1.0}
+    other = time_left.task_of("generate_file")
+    assert time_left.each_task({FILE: 1, LIGHT: 3}, prices, 1) == 1.75
+    assert time_left.each_task({LIGHT: 98, other: 2}, prices, 1) == 1.0
+    assert time_left.each_task({LIGHT: 98, FILE: 2, other: 2}, prices, 1) == pytest.approx(
+        114 / 102
+    )
+    assert time_left.each_task({LIGHT: 90, other: 10}, prices, 1) is None
+    assert time_left.each_task({LIGHT: 90, other: 10}, prices, 10) == 1.0
+    assert time_left.each_task({other: 1}, prices, 8) is None
+    assert time_left.each_task({}, prices, 8) is None
+
+
+def _pace(seconds: float, tasks: int, start: float = 0.0, workers: int = 4) -> time_left.TaskPace:
+    pace = time_left.TaskPace()
+    for n in range(tasks):
+        pace.done(FILE, start + seconds * (1 + n // workers), seconds)
+    return pace
+
+
+def test_a_press_is_priced_by_its_own_tasks_once_a_round_of_them_has_ended() -> None:
+    pace = _pace(2.0, 200)
+    before = pace.seconds({FILE: 100}, 100, 4, since=1000.0)
+    assert before is not None and before[0] == pytest.approx(50.0)
+    for n in range(40):
+        pace.done(FILE, 1010.0 + 10 * (n // 4), 10.0)
+    own = pace.seconds({FILE: 100}, 100, 4, since=1000.0)
+    assert own is not None and own[1] == 40
+    assert own[0] == pytest.approx(250.0)
+    # What it holds of another task is not this one's cost.
+    assert pace.seconds({LIGHT: 100}, 100, 4, since=1000.0) is None
+    assert time_left.TaskPace().seconds({FILE: 100}, 100, 4, since=0.0) is None
+
+
+def test_a_type_made_another_way_forgets_its_own_tasks_only() -> None:
+    pace = _pace(2.0, 40)
+    other = time_left.task_of("preview")
+    for n in range(40):
+        pace.done(other, 1.0 + n // 4, 1.0)
+    pace.forget("generate_file")
+    assert pace.seconds({FILE: 9}, 9, 4, since=0.0) is None
+    assert pace.seconds({other: 9}, 9, 4, since=0.0) is not None
+    pace.forget()
+    assert pace.seconds({other: 9}, 9, 4, since=0.0) is None
+
+
+def test_how_many_went_at_once_leaves_a_pause_out() -> None:
+    steady = [(float(1 + n // 4), 1.0) for n in range(80)]
+    assert time_left.at_work(steady, 8) == pytest.approx(4.0)
+    paused = steady + [(ended + 500.0, seconds) for ended, seconds in steady]
+    assert time_left.at_work(paused, 8) == pytest.approx(4.0)
+    assert time_left.at_work(steady, 2) == 2.0, "never more than there are workers"
+    # Staggered, and too few to have a middle: the ones still going are allowed for.
+    early = [(10.0 + n * 0.5, 10.0) for n in range(8)]
+    assert time_left.at_work(early, 32) == pytest.approx(80 / 8.5)
+    assert time_left.at_work([(1.0, 0.0)] * 3, 6) == 6.0
+
+
+def test_a_model_only_some_items_ran_says_nothing_of_how_they_were_made() -> None:
+    finder, reader = "words.finder@cpux1", "words.reader@cpux1"
+    assert not time_left.made_another_way({finder}, {finder, reader})
+    assert not time_left.made_another_way({finder, reader}, {finder})
+    assert not time_left.made_another_way((), {finder})
+    assert time_left.made_another_way({finder, reader}, {"words.reader@nvidiax8"})
+    assert time_left.made_so_far({finder, reader}, {"words.reader@nvidiax8"}) == {
+        finder,
+        "words.reader@nvidiax8",
+    }
+
+
+def test_the_few_with_no_price_are_a_share_of_all_the_press_has_had() -> None:
+    prices = {FILE: 4.0}
+    assert time_left.each_task({FILE: 390, LIGHT: 10}, prices, 8) is None
+    assert time_left.each_task({FILE: 390, LIGHT: 10}, prices, 8, 1_000) == 4.0
+    # A kind the press has finished still prices the rest; more than a few never are.
+    assert time_left.each_task({LIGHT: 10}, prices, 8, 1_000) == 4.0
+    assert time_left.each_task({LIGHT: 30}, prices, 8, 1_000) is None
+    assert time_left.each_task({LIGHT: 10}, {}, 8, 1_000) is None
+
+
+def test_a_press_first_read_late_counts_the_tasks_still_timed_before_it() -> None:
+    pace, press = time_left.TaskPace(), 1_700_000_000.0
+    for at in range(50):
+        pace.done(FILE, 100.0 + at, 4.0)
+    assert pace._ended_since(["generate_file"], press, 120.0) == 30
+    pace.done(FILE, 151.0, 4.0)
+    assert pace._ended_since(["generate_file"], press, 120.0) == 31

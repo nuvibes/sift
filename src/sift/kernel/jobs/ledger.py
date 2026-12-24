@@ -141,6 +141,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         #: How the items priced under each key were made (`time_left.made_with`).
         self._made: dict[Key, frozenset[str]] = {}
         self._reading = False
+        self._tasks = time_left.TaskPace()
         # When the numbers that decide the pace last moved, so an older pace is not quoted. None
         # (nothing seen to change in this process) leaves the whole kept history eligible.
         self._settings_changed_at: int | None = None
@@ -248,6 +249,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         asset_id: str | None = None,
         noted: str | None = None,
         made: frozenset[str] = frozenset(),
+        products: Iterable[str] | None = None,
     ) -> None:
         """A job ended, about a file of the kind the handler said, or unknown.
 
@@ -256,6 +258,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         job not tried again, about `asset_id` where it was about one file; `gone`, that its file is not
         there any more; `noted`, a done job's note naming a failure kind. `units`: files the
         job FINISHED (`JobContext.units_done`), as a walk's files each get a probe of their own.
+        `products`: what its payload names, as `started` takes them.
         """
         run = self.started(job_type)
         if ok:
@@ -280,6 +283,8 @@ class Ledger(RunReads, RowsSaid, Estimates):
         # A job that finished no file (a walk) is no file's cost: its hours over one file priced a kind.
         counted.ms += duration_ms if units > 0 else 0.0
         run.last_done = time.monotonic()
+        left_the_queue = units > 0 and (ok or failed_with is not None)
+        self._time_task(job_type, products, duration_ms / 1000 if left_the_queue else None, made)
         if ok and units > 0:
             self._minute(run)[1][(job_type, kind)] += units
             run.worked(time.monotonic(), duration_ms / 1000)
@@ -288,16 +293,33 @@ class Ledger(RunReads, RowsSaid, Estimates):
             )
             alone = run.family is not Family.SCAN and not self._reading
             for key in ((job_type, kind), (job_type, ANY_KIND)):
-                if made and self._made.get(key) != made:
+                if made:
+                    was = self._made.get(key, frozenset())
                     # Made another way than the items priced so far (another device or group
                     # size): those prices no longer say what the next item costs.
-                    if key in self._made:
+                    if time_left.made_another_way(was, made):
                         self._priced.pop(key, None)
                         self._priced_alone.pop(key, None)
-                    self._made[key] = made
+                    self._made[key] = time_left.made_so_far(was, made)
                 for kept in (self._priced, self._priced_alone) if alone else (self._priced,):
                     timed = kept.setdefault(key, deque(maxlen=PRICED_OVER))
                     timed.append(duration_ms / 1000 / units)
+
+    def _time_task(
+        self,
+        job_type: str,
+        products: Iterable[str] | None,
+        seconds: float | None,
+        made: frozenset[str],
+    ) -> None:
+        """Time a task that left the queue, a failed one too: it is a task less either way. One
+        that goes back in it (no `seconds`) is not."""
+        if seconds is None:
+            return
+        was = self._made.get((job_type, ANY_KIND), frozenset())
+        if time_left.made_another_way(was, made):
+            self._tasks.forget(job_type)
+        self._tasks.done(time_left.task_of(job_type, products), time.monotonic(), seconds)
 
     @staticmethod
     def _minute(run: Run) -> Minute:
@@ -386,6 +408,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
             self._priced.clear()
             self._priced_alone.clear()
             self._made.clear()
+            self._tasks.forget()
             for one in self._throughput.values():
                 one.clear()
             log.info("ledger.settings_changed", at=now)
@@ -540,17 +563,14 @@ class Ledger(RunReads, RowsSaid, Estimates):
         since = self._settings_changed_at or 0
         rows = await _prices_from_runs(self._db.fetch_all, family.value, self._profile, since)
         types = sorted(one for one, whose in self._families.items() if whose is family)
-        sample = await self._item_costs(types) if types else []
-        if sum(weight for _cost, weight in sample) >= FEWEST_ITEMS and _quantile(sample, 0.5) >= 1:
+        for kind, of in (("*", types), *((f"*{one}", [one]) for one in types)):
+            sample = await self._item_costs(of) if of else []
+            items = sum(weight for _cost, weight in sample)
+            if items < FEWEST_ITEMS or _quantile(sample, 0.5) < 1:
+                continue
             stretches = _stretches(sample, STRETCH_ITEMS)
-            items = Pace(
-                sum(weight for _cost, weight in sample),
-                min(stretches),
-                _mean(sample),
-                max(stretches),
-                from_items=True,
-            )
-            rows.append(_price_row(family.value, self._profile, "*", items))
+            pace = Pace(items, min(stretches), _mean(sample), max(stretches), from_items=True)
+            rows.append(_price_row(family.value, self._profile, kind, pace))
         async with self._db.write() as connection:
             await connection.execute(_FORGET_PRICES, (family.value, self._profile))
             await connection.executemany(_KEEP_PRICE, rows)

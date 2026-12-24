@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import math
-from collections import deque
-from collections.abc import Hashable, Mapping, Sequence
+from collections import Counter, deque
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
@@ -23,6 +23,8 @@ PACE_AT_LEAST = 600.0
 #: A price is quoted from this many items of a type and kind, over at most the newest `PRICED_OVER`.
 FEWEST_PRICED = 10
 PRICED_OVER = 200
+#: How many presses a count of ended tasks is kept for.
+PRESSES_COUNTED = 64
 #: How far outside its words a said range may be from the real finish and still be right.
 TOLERANCE = 60.0
 #: The price of a type over every kind, for work whose kind nobody counted.
@@ -41,6 +43,23 @@ def made_with(what: str) -> None:
     found = MADE_WITH.get()
     if found is not None:
         found.add(what)
+
+
+def _by_model(made: Iterable[str]) -> dict[str, str]:
+    """Each model beside what it ran on, from `model@what`."""
+    return {model: on for model, _at, on in (one.rpartition("@") for one in made)}
+
+
+def made_another_way(was: Iterable[str], made: Iterable[str]) -> bool:
+    """Whether a model both ran now runs on something else. A model only one of them ran says
+    nothing: a reader runs only for a file the finder found text in."""
+    before, now = _by_model(was), _by_model(made)
+    return any(now[model] != on for model, on in before.items() if model in now)
+
+
+def made_so_far(was: Iterable[str], made: Iterable[str]) -> frozenset[str]:
+    """Every model either ran, on what it ran on last."""
+    return frozenset(f"{model}@{on}" for model, on in (_by_model(was) | _by_model(made)).items())
 
 
 #: The window's steps: up to how long, rounded out to how much. The screen says the middle of this
@@ -274,6 +293,134 @@ class Throughput:
         self._minutes.clear()
         self._worked_at = None
         self._promised = None
+
+
+#: A task by its type and the products it makes, in order: a file's task that makes a preview costs
+#: many of one that only takes its thumbnail.
+Task = tuple[str, tuple[str, ...]]
+#: The share of a press's tasks that may have no price yet, taken at the dearest: one in ten of
+#: them videos among pictures is more of the time than all the pictures.
+UNPRICED_SHARE = 0.02
+
+
+def task_of(job_type: str, products: Iterable[str] | None = None) -> Task:
+    return job_type, tuple(sorted(products or ()))
+
+
+def each_task(
+    tasks: Mapping[Task, int],
+    prices: Mapping[Task, float],
+    workers: int,
+    of: float | None = None,
+) -> float | None:
+    """The mean price of these tasks, or None while more than a few of them have none. `of` is how
+    many tasks their press has had in all: the few are then a share of that, which does not shrink
+    as the press goes, and a kind already finished still prices the rest."""
+    known = {one: n for one, n in tasks.items() if one in prices and n > 0}
+    whole = sum(n for n in tasks.values() if n > 0)
+    unpriced = whole - sum(known.values())
+    priced = prices if of is not None and not known else known
+    if not priced or whole <= 0:
+        return None
+    if unpriced > max(workers, max(whole, of or 0) * UNPRICED_SHARE):
+        return None
+    dearest = max(prices[one] for one in priced)
+    return (sum(n * prices[one] for one, n in known.items()) + unpriced * dearest) / whole
+
+
+class TaskPace:
+    """What the newest tasks cost, by task, and how many of a type went at once: a press's time
+    left is its tasks left at both, so nothing it is told in products is priced as files."""
+
+    def __init__(self) -> None:
+        #: When each task ended (`time.monotonic`) and the seconds a worker was on it.
+        self._cost: dict[Task, deque[tuple[float, float]]] = {}
+        self._ran: dict[str, deque[tuple[float, float]]] = {}
+        #: How many tasks of each type have ended, and how many had when a press was first read.
+        self._ended: Counter[str] = Counter()
+        self._ended_before: dict[tuple[str, float], int] = {}
+
+    def done(self, task: Task, now: float, seconds: float) -> None:
+        self._cost.setdefault(task, deque(maxlen=PRICED_OVER)).append((now, seconds))
+        self._ran.setdefault(task[0], deque(maxlen=PRICED_OVER)).append((now, seconds))
+        self._ended[task[0]] += 1
+
+    def _ended_since(self, types: Iterable[str], press: float, since: float) -> int:
+        """How many tasks of the press begun at `press` have ended: those since it was first read,
+        and of those before, the newest that are still timed."""
+        ended = 0
+        for job_type in types:
+            key = (job_type, press)
+            if key not in self._ended_before:
+                while len(self._ended_before) >= PRESSES_COUNTED:
+                    del self._ended_before[next(iter(self._ended_before))]
+                timed = sum(1 for at, _seconds in self._ran.get(job_type, ()) if at >= since)
+                self._ended_before[key] = self._ended[job_type] - timed
+            ended += self._ended[job_type] - self._ended_before[key]
+        return ended
+
+    def forget(self, job_type: str | None = None) -> None:
+        """Drop what was timed, of one type where given: its tasks are made another way now."""
+        for task in [one for one in self._cost if job_type in (None, one[0])]:
+            del self._cost[task]
+        for ran in [one for one in self._ran if job_type in (None, one)]:
+            del self._ran[ran]
+
+    def seconds(
+        self,
+        tasks: Mapping[Task, int],
+        left: float,
+        workers: int,
+        since: float,
+        press: float | None = None,
+    ) -> tuple[float, int] | None:
+        """The seconds `left` tasks of this mix take and how many it was read from, or None before
+        enough have finished: the ones ended after `since` once a full round of the workers has,
+        else the ones before. `press` names the press they are of (when it began, as it is kept),
+        so the few with no price are a share of all it has had."""
+        types = {job_type for job_type, _products in tasks}
+        ran = [one for job_type in types for one in self._ran.get(job_type, ())]
+        own = [one for one in ran if one[0] >= since]
+        fresh = len(own) >= max(FEWEST_PRICED, workers)
+        prices: dict[Task, float] = {}
+        # Every kind of these types: one the press has finished still prices what is left.
+        for task in [one for one in self._cost if one[0] in types]:
+            kept = self._cost.get(task, ())
+            mine = [one for one in kept if one[0] >= since] if fresh else []
+            sample = mine if len(mine) >= FEWEST_PRICED else kept
+            if len(sample) >= FEWEST_PRICED:
+                prices[task] = sum(seconds for _ended, seconds in sample) / len(sample)
+        of = None
+        if press is not None:
+            of = sum(tasks.values()) + self._ended_since(sorted(types), press, since)
+        each = each_task(tasks, prices, workers, of)
+        if each is None:
+            return None
+        timed = own if fresh else ran
+        return left * each / at_work(timed, workers), len(timed)
+
+
+def at_work(ran: Sequence[tuple[float, float]], workers: int) -> float:
+    """How many of these tasks went at once while any did, at most `workers`; the time with none
+    under way (a pause, two runs apart) is left out. Read between the first of them to end and
+    the longest of them before the last, where every task under way is one of these. Before there
+    is that much, over them all less half of a task as one is met under way: the ones still
+    going are beside the last of these and are not among them."""
+    longest = max(seconds for _ended, seconds in ran)
+    first = min(ended for ended, _seconds in ran)
+    last = max(ended for ended, _seconds in ran) - longest
+    whole = last - first >= longest
+    spent = busy = 0.0
+    upto = -math.inf
+    for began, ended in sorted((ended - seconds, ended) for ended, seconds in ran):
+        if whole:
+            began, ended = max(began, first), min(ended, last)
+        spent += max(0.0, ended - began)
+        busy += max(0.0, ended - max(began, upto))
+        upto = max(upto, ended)
+    if not whole and spent > 0:
+        busy -= sum(seconds * seconds for _ended, seconds in ran) / spent / 2
+    return max(1.0, min(float(workers), spent / busy)) if busy > 0 else float(workers)
 
 
 def band(seconds: float) -> tuple[float, float]:
