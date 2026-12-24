@@ -6,10 +6,14 @@ from __future__ import annotations
 import os
 import stat
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
+from sift.kernel.log import get_logger
 from sift.kernel.threads import waits_on_storage
+
+log = get_logger(__name__)
 
 # A flag, so mypy checks both platforms' branches on either host.
 _WINDOWS = sys.platform == "win32"
@@ -86,9 +90,66 @@ def _windows_volume_is_readonly(path: Path) -> bool | None:
         return None
 
 
-def is_writable(path: Path) -> bool:
-    """Whether Sift could create a file here, proved without writing; best effort on Windows."""
-    return not mount_is_readonly(path) and os.access(path, os.W_OK)
+#: What a caller is about to create. Windows allows each on its own: an ordinary account may
+#: create folders at the top of C: and no files.
+Making = Literal["file", "folder"]
+
+#: The Windows right each one needs.
+_RIGHT_TO_ADD: Mapping[Making, int] = {"file": 0x2, "folder": 0x4}
+
+#: Windows' refusals: access denied, a write-protected disk, and a share's own no.
+_NOT_ALLOWED = frozenset({5, 19, 65})
+
+#: Another program holds the folder. Windows asks this after the permission, and it stops no file.
+_SHARING_VIOLATION = 32
+
+
+def _may_create(path: Path, making: Making) -> bool:
+    """Whether this account may create a file or a folder in here, asked without creating one."""
+    if _WINDOWS:
+        return _windows_may_create(path, making)
+    return os.access(path, os.W_OK)
+
+
+def _windows_may_create(path: Path, making: Making) -> bool:
+    """Windows' own permission check, made by opening the folder with the right to add to it.
+    `os.access` says yes there for every folder. Deleting inside is not asked for: the ordinary
+    Modify permission lacks that right, and gives it on each file instead."""
+    import ctypes
+    from ctypes import wintypes
+
+    SHARE_ALL = 0x7
+    OPEN_EXISTING = 3
+    FILE_FLAG_BACKUP_SEMANTICS = 0x0200_0000
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
+        kernel32.CreateFileW.restype = wintypes.HANDLE
+        handle = kernel32.CreateFileW(
+            str(path),
+            _RIGHT_TO_ADD[making],
+            SHARE_ALL,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            None,
+        )
+        if handle not in (None, wintypes.HANDLE(-1).value):
+            kernel32.CloseHandle(wintypes.HANDLE(handle))
+            return True
+        code = ctypes.get_last_error()  # type: ignore[attr-defined, unused-ignore]
+    except (OSError, AttributeError, ValueError, ctypes.ArgumentError) as error:
+        log.warning("paths.write_check_failed", path_name=path.name, error=str(error))
+        return False
+    if code == _SHARING_VIOLATION:
+        return True
+    if code not in _NOT_ALLOWED:
+        log.warning("paths.write_check_failed", path_name=path.name, code=code)
+    return False
+
+
+def is_writable(path: Path, *, making: Making = "file") -> bool:
+    """Whether Sift could create this in the folder now, proved without writing. Blocking."""
+    return writability(path, making=making) == "writable"
 
 
 #: Why a folder can or cannot be written in now: it can; it is not there ("missing"); the drive
@@ -97,8 +158,8 @@ Writability = Literal["writable", "missing", "silent", "read_only", "not_allowed
 
 
 @waits_on_storage
-def writability(path: Path) -> Writability:
-    """`is_writable`, with the reason for a no. Every answer but "writable" refuses. Blocking."""
+def writability(path: Path, *, making: Making = "file") -> Writability:
+    """Whether Sift may write in this folder, with the reason for a no. Blocking."""
     where = presence(path)
     if where != "here":
         return where
@@ -108,7 +169,11 @@ def writability(path: Path) -> Writability:
         return "silent" if presence(path) != "here" else "read_only"
     if flag:
         return "read_only"
-    return "writable" if os.access(path, os.W_OK) else "not_allowed"
+    if _may_create(path, making):
+        return "writable"
+    # Asked again, as the drive can go silent during the check.
+    where = presence(path)
+    return "not_allowed" if where == "here" else where
 
 
 def same_filesystem(one: Path, other: Path) -> bool:

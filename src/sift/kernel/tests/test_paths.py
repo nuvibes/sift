@@ -7,12 +7,15 @@ import ctypes
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from structlog.testing import capture_logs
 
 from sift.kernel import paths
+from sift.kernel.content.library import NotWritable, check_folder_writable
 from sift.kernel.paths import (
     PathEscape,
     confine,
@@ -140,6 +143,172 @@ def test_a_folder_this_account_may_not_write_in_is_not_writable(tmp_path: Path) 
         locked.chmod(0o700)
 
 
+WINDOWS_ONLY = pytest.mark.skipif(not WINDOWS, reason="Windows permissions and attributes")
+
+EVERYONE = "*S-1-1-0"
+
+
+def permission(folder: Path, *change: str) -> None:
+    subprocess.run(["icacls", str(folder), *change], capture_output=True, check=True, timeout=30)
+
+
+@pytest.fixture
+def refused_folder(tmp_path: Path) -> Iterator[Path]:
+    """A folder whose Windows permissions stop everyone adding a file to it."""
+    folder = tmp_path / "refused"
+    folder.mkdir()
+    (folder / "clip.txt").write_text("x")
+    permission(folder, "/deny", f"{EVERYONE}:(WD)")
+    try:
+        yield folder
+    finally:
+        permission(folder, "/remove:d", EVERYONE)
+
+
+@WINDOWS_ONLY
+def test_a_folder_windows_permissions_refuse_is_not_writable(refused_folder: Path) -> None:
+    with pytest.raises(PermissionError):
+        (refused_folder / "new.txt").write_text("x")
+
+    assert paths.writability(refused_folder) == "not_allowed"
+    assert is_writable(refused_folder) is False
+    assert is_writable(refused_folder, making="folder") is True
+    with pytest.raises(NotWritable, match="isn't allowed to write in this folder"):
+        check_folder_writable(refused_folder)
+
+
+@WINDOWS_ONLY
+def test_a_folder_with_only_the_modify_permission_is_writable(tmp_path: Path) -> None:
+    """Modify gives no right to delete a folder's children, and a file there can still be
+    created, renamed and deleted."""
+    folder = tmp_path / "modify"
+    folder.mkdir()
+    permission(folder, "/inheritance:r", "/grant", f"{EVERYONE}:(OI)(CI)(M)")
+
+    assert is_writable(folder) is True
+    (folder / "new.txt").write_text("x")
+    (folder / "new.txt").rename(folder / "renamed.txt")
+    (folder / "renamed.txt").unlink()
+
+
+@WINDOWS_ONLY
+def test_the_read_only_attribute_does_not_make_a_folder_read_only(tmp_path: Path) -> None:
+    """Windows ignores the attribute on a folder: files can still be created in it."""
+    folder = tmp_path / "marked"
+    folder.mkdir()
+    subprocess.run(["attrib", "+R", str(folder)], check=True, timeout=30)
+    try:
+        assert is_writable(folder) is True
+        (folder / "new.txt").write_text("x")
+    finally:
+        subprocess.run(["attrib", "-R", str(folder)], check=True, timeout=30)
+
+
+def test_asking_whether_a_folder_is_writable_changes_nothing_in_it(tmp_path: Path) -> None:
+    (tmp_path / "clip.txt").write_text("x")
+
+    def state() -> list[tuple[str, int, int, int]]:
+        found = [tmp_path, *sorted(tmp_path.iterdir())]
+        stats = [(one.name, one.stat()) for one in found]
+        return [(name, at.st_size, at.st_mtime_ns, at.st_ctime_ns) for name, at in stats]
+
+    before = state()
+    assert is_writable(tmp_path) is True
+    assert state() == before
+
+
+def test_a_file_is_not_a_folder_to_write_in(tmp_path: Path) -> None:
+    file = tmp_path / "clip.txt"
+    file.write_text("x")
+    assert is_writable(file) is False
+
+
+class _Opens:
+    """`CreateFileW`, which takes a return type like the real one."""
+
+    def __init__(self, handle: int) -> None:
+        self.handle = handle
+        self.asked: list[int] = []
+
+    def __call__(self, _path: str, access: int, *_rest: object) -> int:
+        self.asked.append(access)
+        return self.handle
+
+
+class _Kernel32:
+    def __init__(self, handle: int) -> None:
+        self.CreateFileW = _Opens(handle)
+        self.closed: list[int | None] = []
+
+    def CloseHandle(self, handle: ctypes.c_void_p) -> int:
+        self.closed.append(handle.value)
+        return 1
+
+
+def windows_answers(
+    monkeypatch: pytest.MonkeyPatch, *, handle: int | None = None, code: int = 0
+) -> _Kernel32:
+    """Windows opening the folder, or refusing with this code."""
+    kernel32 = _Kernel32(ctypes.c_void_p(-1).value or 0 if handle is None else handle)
+    monkeypatch.setattr(paths, "_WINDOWS", True)
+    monkeypatch.setattr(paths, "_volume_readonly", lambda _path: False)
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: kernel32, raising=False)
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: code, raising=False)
+    return kernel32
+
+
+def test_a_folder_windows_opens_for_writing_is_writable_and_let_go(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kernel32 = windows_answers(monkeypatch, handle=44)
+    assert paths.writability(tmp_path) == "writable"
+    assert paths.writability(tmp_path, making="folder") == "writable"
+    assert kernel32.CreateFileW.asked == [0x2, 0x4]
+    assert kernel32.closed == [44, 44]
+
+
+@pytest.mark.parametrize(
+    ("code", "said", "logged"),
+    [
+        pytest.param(5, "not_allowed", False, id="access denied"),
+        pytest.param(19, "not_allowed", False, id="write protected"),
+        pytest.param(65, "not_allowed", False, id="refused by the share"),
+        pytest.param(32, "writable", False, id="held by another program"),
+        pytest.param(1, "not_allowed", True, id="anything else"),
+    ],
+)
+def test_what_windows_answers_decides_and_the_unexpected_refuses_with_its_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, said: str, logged: bool
+) -> None:
+    windows_answers(monkeypatch, code=code)
+    with capture_logs() as logs:
+        assert paths.writability(tmp_path) == said
+    assert [one["code"] for one in logs] == ([code] if logged else [])
+
+
+def test_a_check_windows_cannot_make_refuses_and_says_why_in_the_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    windows_answers(monkeypatch)
+
+    def missing(*_args: object, **_kwargs: object) -> None:
+        raise OSError("no such library")
+
+    monkeypatch.setattr(ctypes, "WinDLL", missing, raising=False)
+    with capture_logs() as logs:
+        assert paths.writability(tmp_path) == "not_allowed"
+    assert [one["error"] for one in logs] == ["no such library"]
+
+
+def test_a_drive_that_goes_silent_during_the_check_reads_as_silent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    windows_answers(monkeypatch, code=64)
+    answers = iter(["here", "silent"])
+    monkeypatch.setattr(paths, "presence", lambda _path: next(answers))
+    assert paths.writability(tmp_path) == "silent"
+
+
 @pytest.mark.skipif(not WINDOWS, reason="a junction is a Windows reparse point")
 def test_a_junction_pointing_out_of_the_root_is_refused(tmp_path: Path) -> None:
     """A Windows junction (`mklink /J`, no privilege needed) is refused: `is_symlink()` is False for
@@ -215,6 +384,7 @@ def test_a_read_only_volume_and_a_folder_this_account_may_not_write_are_told_apa
     monkeypatch.setattr(paths, "_volume_readonly", lambda _path: True)
     assert paths.writability(tmp_path) == "read_only"
     monkeypatch.setattr(paths, "_volume_readonly", lambda _path: False)
+    monkeypatch.setattr(paths, "_WINDOWS", False)
     monkeypatch.setattr("sift.kernel.paths.os.access", lambda _path, _mode: False)
     assert paths.writability(tmp_path) == "not_allowed"
 

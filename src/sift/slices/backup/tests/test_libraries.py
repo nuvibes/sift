@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -267,11 +269,29 @@ async def test_a_place_sift_cannot_write_in_is_refused_and_nothing_is_made(
 ) -> None:
     place = tmp_path / "locked"
     place.mkdir()
-    monkeypatch.setattr(libraries, "is_writable", lambda folder: folder != place)
+    monkeypatch.setattr(libraries, "is_writable", lambda folder, *, making: folder != place)
 
     with pytest.raises(BadPlace, match="can't write"):
         await service.create("Work", MAKER, place=str(place))
     assert not (place / "Work").exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows permissions")
+async def test_a_place_that_takes_folders_but_no_files_takes_a_library(
+    service: LibrariesService, tmp_path: Path
+) -> None:
+    """What Windows gives an ordinary account at the top of C:."""
+    place = tmp_path / "top"
+    place.mkdir()
+    everyone = "*S-1-1-0"
+    subprocess.run(["icacls", place, "/deny", f"{everyone}:(WD)"], check=True, timeout=30)
+    try:
+        with pytest.raises(PermissionError):
+            (place / "a file.txt").write_text("x")
+        await service.create("Work", MAKER, place=str(place))
+        assert (place / "Work" / "data" / DATABASE_FILENAME).is_file()
+    finally:
+        subprocess.run(["icacls", place, "/remove:d", everyone], check=True, timeout=30)
 
 
 async def test_a_place_whose_name_is_taken_by_another_library_is_refused(

@@ -920,7 +920,7 @@ class LibrariesService:
                 "That folder is part of your library, and Sift never keeps its own files there. "
                 "Choose a folder outside your libraries."
             )
-        if not await asyncio.to_thread(is_writable, folder):
+        if not await asyncio.to_thread(is_writable, folder, making="folder"):
             raise BadPlace(NOT_WRITABLE)
         if any(library.name.lower() == chosen.lower() for library in known):
             raise NameTaken("There's already a library by that name. Choose another.")
