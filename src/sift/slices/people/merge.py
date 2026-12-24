@@ -57,10 +57,9 @@ _TABLES: tuple[_Moves, ...] = (
         move="UPDATE OR IGNORE asset_people SET person_id = ? WHERE person_id = ?",
         sweep="DELETE FROM asset_people WHERE person_id = ?",
         count="SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?",
-        # A file both were on keeps the survivor's row; a person's placement wins over Sift's. The
-        # `+`: by the files that move, never by a walk of the survivor's.
+        # A file both were on keeps the survivor's row; a person's placement wins over Sift's.
         before=(
-            "UPDATE asset_people SET source = NULL WHERE +person_id = ? AND source IS NOT NULL "
+            "UPDATE asset_people SET source = NULL WHERE person_id = ? AND source IS NOT NULL "
             "AND asset_id IN (SELECT asset_id FROM asset_people WHERE person_id = ? "
             "AND source IS NULL)"
         ),

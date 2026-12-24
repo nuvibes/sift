@@ -70,7 +70,7 @@ _PERSON_PAGED: tuple[Paged, ...] = (
         count="SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?",
         page="SELECT rowid FROM asset_people WHERE person_id = ? LIMIT ?",
         before=(
-            "UPDATE asset_people SET source = NULL WHERE +person_id = ? AND source IS NOT NULL "
+            "UPDATE asset_people SET source = NULL WHERE person_id = ? AND source IS NOT NULL "
             "AND asset_id IN (SELECT asset_id FROM asset_people WHERE person_id = ? "
             "AND source IS NULL AND rowid IN (?*))"
         ),
