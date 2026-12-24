@@ -29,6 +29,8 @@ from sift.kernel.access.entity_facets import read_pick as read_pick
 from sift.kernel.access.filter_parts import AGE_WITHIN as AGE_WITHIN
 from sift.kernel.access.filter_parts import AGE_YEARS as AGE_YEARS
 from sift.kernel.access.filter_parts import (
+    ALIAS_OF_A_PERSON_ON,
+    ALIAS_OF_A_SITE_ON,
     ASKED_BANDS,
     FILES_MADE_HERE,
     NOT_LEAVING,
@@ -165,6 +167,15 @@ _HOLDS_BESIDES_NAMES = _holds(
 )
 _NOT_AN_ALIAS_HELD = (
     "NOT EXISTS (SELECT 1 FROM json_each({0}) held WHERE held.value = 'A' || al.id)"
+)
+# The files a held alias can be found on: those the index wrote it to, by the same joins.
+_FILES_OF_HELD_ALIASES = (
+    "SELECT ap.asset_id FROM json_each({0}) held JOIN "  # noqa: S608
+    + ALIAS_OF_A_PERSON_ON
+    + " WHERE al.id = substr(held.value, 2) AND substr(held.value, 1, 1) = 'A'"
+    " UNION SELECT aa.asset_id FROM json_each({0}) held JOIN "
+    + ALIAS_OF_A_SITE_ON
+    + " WHERE pa.id = substr(held.value, 2) AND substr(held.value, 1, 1) = 'A'"
 )
 
 
@@ -603,20 +614,23 @@ PREDICATES: dict[str, str] = {
         (":text_globs", "GLOB trm.value"),
     ),
     # Each of these words is on the file somewhere besides the aliases named (`alias_sources`).
+    # Only a file a held alias was written to can be found by one: those are tested, as a list
+    # read once, and every other match costs a look into it.
     "not_by_held_alias": (
-        "NOT EXISTS (SELECT 1 FROM json_each({0}) trm WHERE substr(trm.value, 1, 1) <> 'A'"  # noqa: S608
+        f"a.id NOT IN (SELECT on_one.asset_id FROM ({_FILES_OF_HELD_ALIASES}) on_one"  # noqa: S608
+        " WHERE EXISTS (SELECT 1 FROM json_each({0}) trm WHERE substr(trm.value, 1, 1) <> 'A'"
         " AND NOT EXISTS (SELECT 1 FROM assets_fts_rows r CROSS JOIN assets_fts f"
-        f" ON f.rowid = r.fts_rowid WHERE r.asset_id = a.id AND ({_HOLDS_BESIDES_NAMES}"
+        f" ON f.rowid = r.fts_rowid WHERE r.asset_id = on_one.asset_id AND ({_HOLDS_BESIDES_NAMES}"
         f" OR ({_holds('f.path')} AND EXISTS (SELECT 1 FROM users u WHERE {SEES_EVERY_FILE}))))"
         " AND NOT EXISTS (SELECT 1 FROM asset_people ap JOIN people p ON p.id = ap.person_id"
-        f" WHERE ap.asset_id = a.id AND ({_holds('p.name')} OR EXISTS (SELECT 1"
+        f" WHERE ap.asset_id = on_one.asset_id AND ({_holds('p.name')} OR EXISTS (SELECT 1"
         f" FROM people_aliases al WHERE al.person_id = p.id AND {_holds('al.alias')}"
         f" AND {_NOT_AN_ALIAS_HELD})))"
         " AND NOT EXISTS (SELECT 1 FROM asset_usernames au JOIN usernames n ON n.id = au.username_id"
         " JOIN sites s ON s.id = n.site_id"
-        f" WHERE au.asset_id = a.id AND ({_holds('s.name')} OR EXISTS (SELECT 1"
+        f" WHERE au.asset_id = on_one.asset_id AND ({_holds('s.name')} OR EXISTS (SELECT 1"
         f" FROM site_aliases al WHERE al.site_id = s.id AND {_holds('al.alias')}"
-        f" AND {_NOT_AN_ALIAS_HELD}))))"
+        f" AND {_NOT_AN_ALIAS_HELD})))))"
     ),
     # Terms too short for the trigram index: no index answers them, so each file the rest of the
     # filter keeps is tested by its own indexed row. Asked alone, every file is tested anyway, and
@@ -694,13 +708,16 @@ _WORD_KEYS = frozenset({"text_match", "text_contains"})
 #: words are then tested on those files alone.
 _UNINDEXED_WORDS = frozenset({"text_contains"})
 
+#: What leaves a filter unnarrowed: those words, and the look again for a held alias, which only
+#: takes away files of who the alias is on.
+_NARROWS_NOTHING = _UNINDEXED_WORDS | {"not_by_held_alias"}
+
 
 def _narrows_besides_words(node: Node) -> bool:
-    """Whether a condition other than the words no index answers must hold for every file the
-    filter keeps."""
+    """Whether a condition that narrows must hold for every file the filter keeps."""
     if isinstance(node, AllOf):
         return any(_narrows_besides_words(part) for part in node.parts)
-    return not (isinstance(node, Where) and node.key in _UNINDEXED_WORDS)
+    return not (isinstance(node, Where) and node.key in _NARROWS_NOTHING)
 
 
 def _word_leaves(node: Node) -> set[str]:

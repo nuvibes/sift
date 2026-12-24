@@ -67,6 +67,16 @@ READS_WITHIN: tuple[tuple[str, str, str], ...] = (
         "copies the rows, with where each came from, for the Undo to put back",
     ),
     (
+        "kernel/access/filter_parts.py",
+        "JOIN people_aliases al ON al.person_id = ap.person_id",
+        "the index's joins, and the ones `not_by_held_alias` lists a held alias's files by as a search is asked",
+    ),
+    (
+        "kernel/access/filter_parts.py",
+        "JOIN site_aliases pa ON pa.site_id = ac.site_id",
+        "the index's joins, and the ones `not_by_held_alias` lists a held alias's files by as a search is asked",
+    ),
+    (
         "kernel/access/history_removals.py",
         "SELECT person_id AS id, alias FROM people_aliases",
         "matched with a box's words to find what an old line took off; the names are not said",
@@ -75,16 +85,6 @@ READS_WITHIN: tuple[tuple[str, str, str], ...] = (
         "kernel/access/history_removals.py",
         "SELECT site_id AS id, alias FROM site_aliases",
         "matched with a box's words to find what an old line took off; the names are not said",
-    ),
-    (
-        "kernel/access/search_index.py",
-        "JOIN people_aliases al ON al.person_id = ap.person_id",
-        "one index row answers every User; `not_by_held_alias` holds it as a search is asked",
-    ),
-    (
-        "kernel/access/search_index.py",
-        "JOIN site_aliases pa ON pa.site_id = ac.site_id",
-        "one index row answers every User; `not_by_held_alias` holds it as a search is asked",
     ),
     (
         "slices/faces/store_people.py",

@@ -10,9 +10,11 @@ from asyncio import sleep
 from collections.abc import Sequence
 from typing import Any
 
+from sift.kernel.access.filter_parts import ALIAS_OF_A_PERSON_ON, ALIAS_OF_A_SITE_ON
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PRESS_HOLD_TARGET_MS, PagePacer
 from sift.kernel.forgetting import register_forgetting
+from sift.kernel.sql_splice import splice
 
 #: Assets per pass and per write, so no pass holds the writer long and a rebuild can stop between.
 BATCH = 500
@@ -32,7 +34,8 @@ SWEEP_MOST_PAGE = 100_000
 #: The record fields read as free text: a write moving one reindexes.
 INDEXED_RECORD_FIELDS: frozenset[str] = frozenset({"title", "music"})
 
-_TEXT_OF_ASSETS = """
+_TEXT_OF_ASSETS = splice(
+    """
 SELECT a.id AS asset_id,
        COALESCE(a.title, '') AS title,
        -- The track a file is set to, which for a large part of this kind of library IS what the
@@ -63,7 +66,7 @@ SELECT a.id AS asset_id,
                     WHERE ap.asset_id = a.id
                     UNION
                    SELECT al.alias
-                     FROM asset_people ap JOIN people_aliases al ON al.person_id = ap.person_id
+                     FROM {{OF_A_PERSON}}
                     WHERE ap.asset_id = a.id) AS names), '') AS people,
        COALESCE((SELECT group_concat(named.name, ' ') FROM (
                    SELECT u.name AS name
@@ -103,9 +106,7 @@ SELECT a.id AS asset_id,
                     WHERE aa.asset_id = a.id
                    UNION
                    SELECT DISTINCT pa.alias AS name
-                     FROM asset_usernames aa
-                     JOIN usernames ac ON ac.id = aa.username_id
-                     JOIN site_aliases pa ON pa.site_id = ac.site_id
+                     FROM {{OF_A_SITE}}
                     WHERE aa.asset_id = a.id) AS sites), '') AS sites
   FROM assets a
  WHERE (:asset_id IS NULL OR a.id = :asset_id)
@@ -119,7 +120,10 @@ SELECT a.id AS asset_id,
    AND (:after IS NULL OR a.id > :after)
  ORDER BY a.id
  LIMIT :limit
-"""
+""",
+    OF_A_PERSON=ALIAS_OF_A_PERSON_ON,
+    OF_A_SITE=ALIAS_OF_A_SITE_ON,
+)
 
 # Delete before insert on every path but a rebuild, so a row is never written twice; through the
 # map's rowid, since `asset_id` is UNINDEXED and VACUUM may renumber `assets.rowid`.

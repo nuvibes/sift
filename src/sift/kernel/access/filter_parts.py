@@ -12,6 +12,16 @@ class ConstraintError(ValueError):
     """A constraint that could never describe an asset."""
 
 
+#: The joins by which an alias reaches a file: a person's through who is on the file, a Site's
+#: through the file's usernames. The search index writes a file's names by them, and a word a
+#: held alias holds is looked for again by them: one text, so the two cannot come apart.
+ALIAS_OF_A_PERSON_ON = "asset_people ap JOIN people_aliases al ON al.person_id = ap.person_id"
+ALIAS_OF_A_SITE_ON = (
+    "asset_usernames aa JOIN usernames ac ON ac.id = aa.username_id"
+    " JOIN site_aliases pa ON pa.site_id = ac.site_id"
+)
+
+
 #: Every file under a Site, person, tag or folder kept local, uncorrelated so SQLite builds it
 #: once. The folder arm starts from the marked folders (a partial index), reaches every folder
 #: inside each through `folder_ancestry`, and takes the copies there: any copy of a file inside a
