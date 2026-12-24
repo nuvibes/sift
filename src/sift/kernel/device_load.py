@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """How busy other programs keep this device, with Sift's own work taken out.
 
+So is the system's side: the kernel, interrupts and Windows' services read Sift's files and check
+its tools, and nothing tells that work from the same done for another program.
+
 Read on Windows on the worker pool's reconfigure; off elsewhere, as `kernel.attention` is.
 """
 
@@ -56,6 +59,10 @@ class Load:
     engines: dict[str, float] = field(default_factory=dict)
     memory_free: float = 100.0
     cost_ms: float = 0.0
+    #: The system's side, in neither `processor` nor `own`.
+    system: float = 0.0
+    #: Virtual machines, already in `processor`.
+    machines: float = 0.0
 
     @property
     def engine(self) -> float:
@@ -79,9 +86,12 @@ class Load:
         )
 
     def said(self) -> dict[str, object]:
+        machines = {"processor_machines": round(self.machines, 1)} if self.machines else {}
         return {
             "processor_others": round(self.processor, 1),
             "processor_sift": round(self.own, 1),
+            "processor_system": round(self.system, 1),
+            **machines,
             "engines_others": {
                 name: round(value, 1) for name, value in self.engines.items() if value >= 0.1
             },
@@ -102,6 +112,8 @@ def summed(loads: list[Load]) -> Load:
         engines=engines,
         memory_free=min(one.memory_free for one in loads),
         cost_ms=max(one.cost_ms for one in loads),
+        system=sum(one.system for one in loads) / len(loads),
+        machines=sum(one.machines for one in loads) / len(loads),
     )
 
 
@@ -120,6 +132,34 @@ def others_engines(
     for (_luid, _phys, _eng, kind), value in per_engine.items():
         busiest[kind] = max(busiest.get(kind, 0.0), min(100.0, value))
     return busiest
+
+
+# --- the system's side ------------------------------------------------------------------------
+
+#: Processes' processor time so far, in 100 ns units, by id and creation: an id is used again.
+Times = dict[tuple[int, int], int]
+
+
+@dataclass(frozen=True, slots=True)
+class SystemSide:
+    """The processor time so far of interrupts, the system's processes and virtual machines."""
+
+    interrupts: int
+    processes: Times
+    machines: Times = field(default_factory=dict)
+
+
+def used_since(last: Times, now: Times, own: set[int]) -> int:
+    """What these processes used between two readings, without Sift's own; a process not in the
+    last reading started since, so all its time is new."""
+    return sum(max(0, used - last.get(key, 0)) for key, used in now.items() if key[0] not in own)
+
+
+def is_virtual_machine(*, threads: int, handles: int, user_time: int, parent: int) -> bool:
+    """Whether a process of the system's session carries a virtual machine's processors, which is a
+    program somebody runs: it runs threads, holds no handle, has no time of its own outside the
+    kernel, and was not started by the kernel."""
+    return threads > 0 and handles == 0 and user_time == 0 and parent not in _KERNEL
 
 
 # --- Sift's own processes besides the server and its tools ------------------------------------
@@ -158,13 +198,15 @@ def _handle(process: subprocess.Popen[bytes]) -> int:
 
 
 class _Windows:
-    """The four readings, typed. `pdh` is None where the graphics counters cannot be opened."""
+    """The five readings, typed. `pdh` is None where the graphics counters cannot be opened."""
 
-    def __init__(self, kernel32: Any, pdh: Any) -> None:
+    def __init__(self, kernel32: Any, pdh: Any, ntdll: Any) -> None:
         import ctypes
 
         self._k = kernel32
         self._pdh = pdh
+        self._nt = ntdll
+        self._processes = ctypes.create_string_buffer(_PROCESSES_BYTES)
         self._query = ctypes.c_void_p()
         self._counter = ctypes.c_void_p()
         if pdh is not None and not self._open_counters():
@@ -203,6 +245,60 @@ class _Windows:
 
     def own_time(self) -> int:
         return self.process_time(self._k.GetCurrentProcess())
+
+    def system_side(self) -> SystemSide | int:
+        """The system's side so far, or the error number where Windows refuses it."""
+        import ctypes
+
+        cores = (_structures()[2] * (os.cpu_count() or 1))()
+        size = ctypes.c_ulong(0)
+        refused = (
+            self._nt.NtQuerySystemInformation(
+                _PROCESSOR_TIMES, cores, ctypes.sizeof(cores), ctypes.byref(size)
+            )
+            or self._ask_system_processes()
+        )
+        if refused:
+            return int(refused)
+        interrupts = sum(int(one.DpcTime + one.InterruptTime) for one in cores)
+        processes: Times = {}
+        machines: Times = {}
+        process = _structures()[3]
+        at = 0
+        while True:
+            one = process.from_buffer(self._processes, at)
+            machine = is_virtual_machine(
+                threads=one.NumberOfThreads,
+                handles=one.HandleCount,
+                user_time=one.UserTime,
+                parent=one.ParentId,
+            )
+            times = machines if machine else processes
+            times[one.ProcessId, one.CreateTime] = one.UserTime + one.KernelTime
+            if not one.NextEntryOffset:
+                return SystemSide(interrupts, processes, machines)
+            at += one.NextEntryOffset
+
+    def _ask_system_processes(self) -> int:
+        """Fill the buffer with the system's session, the kernel and the services; the error number
+        or 0. That session alone: listing every process costs thirty times as much."""
+        import ctypes
+
+        session = _structures()[4]
+        size = ctypes.c_ulong(0)
+        while True:
+            asked = session(0, len(self._processes), ctypes.addressof(self._processes))
+            status = int(
+                self._nt.NtQuerySystemInformation(
+                    _SESSION_PROCESSES,
+                    ctypes.byref(asked),
+                    ctypes.sizeof(asked),
+                    ctypes.byref(size),
+                )
+            )
+            if status & 0xFFFFFFFF != _TOO_SMALL or len(self._processes) >= _PROCESSES_MOST:
+                return status
+            self._processes = ctypes.create_string_buffer(2 * len(self._processes))
 
     def memory_free(self) -> float:
         import ctypes
@@ -245,10 +341,22 @@ class _Windows:
 _PDH_FMT_DOUBLE = 0x200
 _PDH_FMT_NOCAP100 = 0x8000
 
+#: `SystemProcessorPerformanceInformation`, `SystemSessionProcessInformation` and the refusal
+#: `STATUS_INFO_LENGTH_MISMATCH`.
+_PROCESSOR_TIMES = 8
+_SESSION_PROCESSES = 53
+_TOO_SMALL = 0xC0000004
+#: The ids of the idle process and the kernel.
+_KERNEL = (0, 4)
+#: The room for the system's processes and their threads, doubled while too small, up to a limit.
+_PROCESSES_BYTES = 1 << 19
+_PROCESSES_MOST = 1 << 24
+
 
 @cache
-def _structures() -> tuple[Any, Any]:
-    """The memory status and the counter item, made on first use: Windows' own types."""
+def _structures() -> tuple[Any, Any, Any, Any, Any]:
+    """The memory status, the counter item, one core's times, one process and the question for one
+    session's processes, made on first use: Windows' own types."""
     import ctypes
     from ctypes import wintypes
 
@@ -271,7 +379,42 @@ def _structures() -> tuple[Any, Any]:
     class Item(ctypes.Structure):
         _fields_ = (("szName", wintypes.LPWSTR), ("FmtValue", Value))
 
-    return MemoryStatus, Item
+    class Core(ctypes.Structure):
+        _fields_ = (
+            ("IdleTime", ctypes.c_int64),
+            ("KernelTime", ctypes.c_int64),
+            ("UserTime", ctypes.c_int64),
+            ("DpcTime", ctypes.c_int64),
+            ("InterruptTime", ctypes.c_int64),
+            ("InterruptCount", ctypes.c_uint32),
+        )
+
+    class Process(ctypes.Structure):
+        _fields_ = (
+            ("NextEntryOffset", ctypes.c_uint32),
+            ("NumberOfThreads", ctypes.c_uint32),
+            ("Memory", ctypes.c_int64),
+            ("Faults", ctypes.c_uint32 * 2),
+            ("CycleTime", ctypes.c_uint64),
+            ("CreateTime", ctypes.c_int64),
+            ("UserTime", ctypes.c_int64),
+            ("KernelTime", ctypes.c_int64),
+            ("ImageName", ctypes.c_size_t * 2),
+            ("BasePriority", ctypes.c_int32),
+            ("ProcessId", ctypes.c_size_t),
+            ("ParentId", ctypes.c_size_t),
+            ("HandleCount", ctypes.c_uint32),
+            ("SessionId", ctypes.c_uint32),
+        )
+
+    class Session(ctypes.Structure):
+        _fields_ = (
+            ("SessionId", ctypes.c_uint32),
+            ("Size", ctypes.c_uint32),
+            ("Buffer", ctypes.c_void_p),
+        )
+
+    return MemoryStatus, Item, Core, Process, Session
 
 
 @cache
@@ -289,7 +432,15 @@ def _windows() -> _Windows | None:
     kernel32.GetProcessTimes.restype = wintypes.BOOL
     kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     kernel32.GlobalMemoryStatusEx.restype = wintypes.BOOL
-    return _Windows(kernel32, _typed_pdh())
+    ntdll = ctypes.WinDLL("ntdll")  # type: ignore[attr-defined, unused-ignore]
+    ntdll.NtQuerySystemInformation.argtypes = [
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.ULONG,
+        ctypes.POINTER(wintypes.ULONG),
+    ]
+    ntdll.NtQuerySystemInformation.restype = wintypes.LONG
+    return _Windows(kernel32, _typed_pdh(), ntdll)
 
 
 def _typed_pdh() -> Any:
@@ -346,6 +497,8 @@ class DeviceLoad:
         self._api = api
         self._clock = clock
         self._last: tuple[int, int, int] | None = None
+        self._system: SystemSide | None = None
+        self._refusal_said = False
         self._engines: dict[str, float] = {}
         self._engine_wait = 0
         self._over = 0
@@ -380,22 +533,28 @@ class DeviceLoad:
             + sum(api.process_time(_handle(one)) for one in children)
         )
         busy, total = api.system_times()
-        engines = self._read_engines(
-            api,
-            {
-                os.getpid(),
-                *tool_ids,
-                *(getattr(c, "pid", 0) for c in children),
-                *(_CHILDREN.get(c, 0) for c in children),
-            },
-        )
+        own_ids = {
+            os.getpid(),
+            *tool_ids,
+            *(getattr(c, "pid", 0) for c in children),
+            *(_CHILDREN.get(c, 0) for c in children),
+        }
+        side, self._system = self._system, self._read_system(api)
+        engines = self._read_engines(api, own_ids)
         memory = api.memory_free()
         last, self._last = self._last, (busy, total, own)
         if last is None or total <= last[1]:
             return None
         span = total - last[1]
         sift = max(0, own - last[2])
-        others = max(0, busy - last[0] - sift)
+        system = machines = others = 0
+        # Unsplit, the system's work for Sift would read as another program's, so none is counted.
+        if side is not None and self._system is not None:
+            system = max(0, self._system.interrupts - side.interrupts) + used_since(
+                side.processes, self._system.processes, own_ids
+            )
+            machines = used_since(side.machines, self._system.machines, own_ids)
+            others = max(0, busy - last[0] - sift - system)
         cost = (time.perf_counter() - began) * 1000
         self.latest = Load(
             processor=min(100.0, 100.0 * others / span),
@@ -403,8 +562,19 @@ class DeviceLoad:
             engines=engines,
             memory_free=memory,
             cost_ms=cost,
+            system=min(100.0, 100.0 * system / span),
+            machines=min(100.0, 100.0 * machines / span),
         )
         return self.latest
+
+    def _read_system(self, api: Any) -> SystemSide | None:
+        side = api.system_side()
+        if isinstance(side, SystemSide):
+            return side
+        if not self._refusal_said:
+            self._refusal_said = True
+            log.warning("device_load.processor_unreadable", error=f"0x{side & 0xFFFFFFFF:08X}")
+        return None
 
     def _read_engines(self, api: Any, own: set[int]) -> dict[str, float]:
         if self._engine_wait > 0:
@@ -488,8 +658,11 @@ __all__ = [
     "SHADOW_EVERY",
     "DeviceLoad",
     "Load",
+    "SystemSide",
     "child_ended",
+    "is_virtual_machine",
     "others_engines",
     "own_child",
     "summed",
+    "used_since",
 ]

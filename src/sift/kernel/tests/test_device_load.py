@@ -22,7 +22,10 @@ from sift.kernel.device_load import (
     QUIET_SECONDS,
     DeviceLoad,
     Load,
+    SystemSide,
+    is_virtual_machine,
     others_engines,
+    used_since,
 )
 from sift.testing.logs import uncached_log
 from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
@@ -65,6 +68,10 @@ class _Api:
     def __init__(self) -> None:
         self.busy, self.total, self.own, self.memory = 0, 0, 0, 50.0
         self.instances: list[tuple[str, float]] | None = []
+        self.interrupts = 0
+        self.services: dict[tuple[int, int], int] = {}
+        self.machines: dict[tuple[int, int], int] = {}
+        self.refuses = 0
         self.engine_reads = 0
         self.slow = 0.0
 
@@ -76,6 +83,11 @@ class _Api:
 
     def system_times(self) -> tuple[int, int]:
         return self.busy, self.total
+
+    def system_side(self) -> SystemSide | int:
+        if self.refuses:
+            return self.refuses
+        return SystemSide(self.interrupts, dict(self.services), dict(self.machines))
 
     def memory_free(self) -> float:
         return self.memory
@@ -122,6 +134,104 @@ def test_sifts_own_processor_time_is_taken_out_of_the_whole(no_tools: None) -> N
     # A clock that did not move measures nothing.
     api.advance(busy=0, own=0, total=0)
     assert reader.read() is None
+
+
+#: A window with only Sift working, in tenths of a percent of the device: Sift's own, the kernel,
+#: interrupts, two services that work when Sift's tools start, and every other program.
+_SIFT, _KERNEL, _INTERRUPTS, _SERVICES, _REST = 787, 38, 13, (65, 46), 37
+
+
+def _only_sift_works(api: _Api, *, kernel: int = _KERNEL, person: int = 0) -> None:
+    """One reading of that window, with `person` taken by another program from Sift's share."""
+    api.interrupts += _INTERRUPTS
+    for pid, used in ((4, kernel), (100, _SERVICES[0]), (101, _SERVICES[1])):
+        api.services[pid, 1] = api.services.get((pid, 1), 0) + used
+    system = _INTERRUPTS + kernel + sum(_SERVICES)
+    own = min(_SIFT, 1000 - system - _REST - person)
+    api.advance(busy=own + system + _REST + person, own=own)
+
+
+def test_the_systems_work_for_sift_is_never_another_program(no_tools: None) -> None:
+    api = _Api()
+    reader = DeviceLoad(lambda: api, _Clock())
+    reader.read()
+    _only_sift_works(api)
+    load = reader.read()
+    assert load is not None
+    assert (load.own, round(load.system, 1), round(load.processor, 1)) == (78.7, 16.2, 3.7)
+    assert load.said()["processor_system"] == 16.2
+    assert "processor_machines" not in load.said()
+    # The kernel far over the line, for ten minutes of readings: still nobody else's work.
+    for _ in range(200):
+        _only_sift_works(api, kernel=300)
+        assert reader.tick(acting=True) is False
+
+
+def test_a_persons_heavy_program_is_caught_in_two_readings_while_sift_works(
+    no_tools: None,
+) -> None:
+    api = _Api()
+    reader = DeviceLoad(lambda: api, _Clock())
+    reader.read()
+    for _ in range(5):
+        _only_sift_works(api)
+        assert reader.tick(acting=True) is False
+    # Six threads of sixteen. No reading names the program: one that starts and ends between two
+    # readings, as a compiler's do, is caught the same way.
+    _only_sift_works(api, person=375)
+    assert reader.tick(acting=True) is False
+    _only_sift_works(api, person=375)
+    assert reader.tick(acting=True) is True
+    assert reader.over == ["processor"]
+
+
+def test_a_virtual_machine_is_caught_and_said_as_its_own_number(
+    no_tools: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uncached_log(monkeypatch, device_load)
+    api = _Api()
+    reader = DeviceLoad(lambda: api, _Clock())
+    reader.read()
+    with capture_logs() as logs:
+        for _ in range(2):
+            api.machines[200, 1] = api.machines.get((200, 1), 0) + 400
+            _only_sift_works(api, person=400)
+            reader.tick(acting=True)
+    (line,) = logs
+    assert line["event"] == "device_load.others_busy"
+    said = (line["processor_others"], line["processor_machines"], line["processor_system"])
+    assert said == (43.7, 40.0, 16.2)
+
+
+def test_a_new_process_counts_whole_and_sifts_own_never() -> None:
+    last = {(4, 1): 100, (7, 1): 500, (9, 1): 50}
+    now = {(4, 1): 130, (7, 2): 20, (9, 1): 90}
+    # 30 of the kernel and 20 of an id used again; 9 is Sift's.
+    assert used_since(last, now, {9}) == 50
+
+
+def test_a_refused_reading_is_said_once_and_never_calls_the_processor_busy(
+    no_tools: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uncached_log(monkeypatch, device_load)
+    api = _Api()
+    api.refuses = -0x3FFFFFDE  # STATUS_ACCESS_DENIED, as Windows returns it
+    reader = DeviceLoad(lambda: api, _Clock())
+    with capture_logs() as logs:
+        reader.read()
+        for _ in range(3):
+            api.advance(busy=900, own=100)
+            assert reader.tick(acting=True) is False
+    assert [(one["event"], one["error"]) for one in logs] == [
+        ("device_load.processor_unreadable", "0xC0000022")
+    ]
+    assert reader.latest is not None and reader.latest.processor == 0.0
+    # Readable again: the first such reading has nothing to measure the system's side from.
+    api.refuses = 0
+    for expected in (0.0, 80.0):
+        api.advance(busy=900, own=100)
+        load = reader.read()
+        assert load is not None and load.processor == expected
 
 
 def test_off_windows_there_is_nothing_to_read() -> None:
@@ -224,6 +334,8 @@ def test_several_readings_sum_to_the_mean_the_peaks_and_the_least_memory() -> No
     one = Load(processor=10, own=2, engines={"3D": 50.0}, memory_free=40, cost_ms=1)
     two = Load(processor=30, own=4, engines={"3D": 20.0, "VideoEncode": 70.0}, memory_free=30)
     both = device_load.summed([one, two])
+    system = device_load.summed([Load(0, 0, system=4, machines=2), Load(0, 0, system=8)])
+    assert (system.system, system.machines) == (6, 1)
     assert (both.processor, both.own, both.memory_free, both.cost_ms) == (20.0, 3.0, 30, 1)
     assert both.engines == {"3D": 50.0, "VideoEncode": 70.0}
 
@@ -253,6 +365,20 @@ def test_the_real_device_reads_in_range_and_cheaply() -> None:
     assert 0 <= load.processor <= 100 and 0 <= load.own <= 100
     assert 0 < load.memory_free <= 100
     assert all(0 <= value <= 100 for value in load.engines.values())
+    assert 0 <= load.system <= 100
+
+
+@WINDOWS_ONLY
+def test_the_real_system_side_holds_the_kernel_and_the_services() -> None:
+    real = device_load._windows()
+    assert real is not None
+    api = device_load._Windows(real._k, None, real._nt)
+    api._processes = ctypes.create_string_buffer(64)
+    side = api.system_side()
+    assert isinstance(side, SystemSide), "too little room is asked for again with more"
+    ids = {pid for pid, _created in side.processes}
+    assert 4 in ids and len(ids) > 5
+    assert side.interrupts > 0
 
 
 @WINDOWS_ONLY
@@ -286,6 +412,9 @@ def test_a_model_process_is_known_by_the_id_it_works_under(
 
         def system_times(self) -> tuple[int, int]:
             return 0, 1
+
+        def system_side(self) -> SystemSide:
+            return SystemSide(0, {})
 
         def memory_free(self) -> float:
             return 50.0
@@ -345,16 +474,78 @@ class _Kernel32:
         return 0
 
 
+#: Processes of the system's session as Windows listed them: threads, handles, user time, parent.
+_THE_KERNEL = (591, 7870, 0, 0)
+_THE_KERNELS_OWN = (50, 0, 0, 4)
+_A_SERVICE = (12, 240, 900, 700)
+_A_VIRTUAL_MACHINE = (25, 0, 0, 4200)
+
+
+@pytest.mark.parametrize(
+    ("shape", "counted"),
+    [
+        (_A_VIRTUAL_MACHINE, True),
+        (_THE_KERNEL, False),
+        (_THE_KERNELS_OWN, False),
+        (_A_SERVICE, False),
+        # A service that only ever works in the kernel.
+        ((3, 80, 0, 700), False),
+        # An ended process somebody still holds, and one that ran code of its own.
+        ((0, 0, 0, 700), False),
+        ((3, 0, 900, 700), False),
+    ],
+)
+def test_only_a_virtual_machines_shape_is_a_program(
+    shape: tuple[int, int, int, int], counted: bool
+) -> None:
+    threads, handles, user, parent = shape
+    found = is_virtual_machine(threads=threads, handles=handles, user_time=user, parent=parent)
+    assert found is counted
+
+
+class _Ntdll:
+    """Answers the two questions: the cores' times, then the processes above, ids counted from 1."""
+
+    def __init__(self, *rows: tuple[int, int, int, int], refuses: int | None = None) -> None:
+        self.rows, self.refuses = rows, refuses
+
+    def NtQuerySystemInformation(self, kind: int, asked: Any, size: int, needed: Any) -> int:
+        if kind == self.refuses:
+            return -kind
+        if kind == device_load._PROCESSOR_TIMES:
+            asked[0].DpcTime, asked[0].InterruptTime = 3, 4
+            return 0
+        assert asked._obj.SessionId == 0
+        process = device_load._structures()[3]
+        step = ctypes.sizeof(process)
+        for at, (threads, handles, user, parent) in enumerate(self.rows):
+            one = process.from_address(asked._obj.Buffer + at * step)
+            one.NextEntryOffset = step if at + 1 < len(self.rows) else 0
+            one.ProcessId, one.ParentId, one.KernelTime = at + 1, parent, 10
+            one.NumberOfThreads, one.HandleCount, one.UserTime = threads, handles, user
+        return 0
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the structures are read with Windows' types")
+def test_the_systems_side_is_read_apart_from_virtual_machines_or_says_the_error() -> None:
+    rows = (_THE_KERNEL, _THE_KERNELS_OWN, _A_SERVICE, _A_VIRTUAL_MACHINE)
+    side = device_load._Windows(_Kernel32(), None, _Ntdll(*rows)).system_side()
+    assert side == SystemSide(7, {(1, 0): 10, (2, 0): 10, (3, 0): 910}, {(4, 0): 10})
+    for kind in (device_load._PROCESSOR_TIMES, device_load._SESSION_PROCESSES):
+        refused = _Ntdll(*rows, refuses=kind)
+        assert device_load._Windows(_Kernel32(), None, refused).system_side() == -kind
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="the structures are read with Windows' types")
 def test_each_windows_call_that_refuses_reads_as_nothing_rather_than_failing() -> None:
-    assert device_load._Windows(_Kernel32(), _Pdh(opens=1)).engines() is None
+    assert device_load._Windows(_Kernel32(), _Pdh(opens=1), _Ntdll()).engines() is None
     refused = _Pdh(adds=1)
-    assert device_load._Windows(_Kernel32(), refused).engines() is None
+    assert device_load._Windows(_Kernel32(), refused, _Ntdll()).engines() is None
     assert refused.closed is True
-    assert device_load._Windows(_Kernel32(), _Pdh(collects=1)).engines() is None
-    assert device_load._Windows(_Kernel32(), _Pdh()).engines() == []
-    assert device_load._Windows(_Kernel32(), _Pdh(size=64)).engines() is None
-    api = device_load._Windows(_Kernel32(), None)
+    assert device_load._Windows(_Kernel32(), _Pdh(collects=1), _Ntdll()).engines() is None
+    assert device_load._Windows(_Kernel32(), _Pdh(), _Ntdll()).engines() == []
+    assert device_load._Windows(_Kernel32(), _Pdh(size=64), _Ntdll()).engines() is None
+    api = device_load._Windows(_Kernel32(), None, _Ntdll())
     assert api.process_time(1) == 0
     assert api.memory_free() == 100.0
     assert ctypes.sizeof(device_load._structures()[1]) == (24 if sys.maxsize > 2**32 else 16)
