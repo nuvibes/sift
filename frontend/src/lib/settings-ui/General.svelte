@@ -175,8 +175,7 @@
 {/if}
 
 <!-- Which library Sift opens: an admin's, as opening one restarts Sift for everyone. Bringing one
-     in from a file or from Stash is on Backup and restore. The tallest group, so it comes first:
-     the longer of the pane's two columns is the first (`fillColumns`). -->
+     in from a file or from Stash is on Backup and restore. -->
 {#if session.isAdmin}
 	<DatabaseSwitcher part="libraries" />
 {/if}

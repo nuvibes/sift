@@ -75,6 +75,9 @@
 	/* The line above the form after a row; it wears `ruled-row` for the row after. */
 	:global(:is(.ruled-row, :has(> .ruled-row))) + .card:not(:has(> :global(.row:first-child))) {
 		border-block-start: 1px solid var(--sift-line);
+		/* The line runs straight to both edges, as a row's does. */
+		border-start-start-radius: 0;
+		border-start-end-radius: 0;
 	}
 
 	/* A form of settings rows adds no gap or band; its first row draws the line above. */

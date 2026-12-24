@@ -2,6 +2,7 @@
 	/* Windows Firewall on the computer running Sift, seen from another computer. */
 	import { onMount } from 'svelte';
 	import { Button, Note } from '$lib/components/common';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import {
 		openServerFirewall,
 		readServerFirewall,
@@ -47,25 +48,12 @@
 
 <FactRow label={WORDS.label} {fact} />
 {#if firewall?.state === 'closed'}
-	<div class="firewall">
+	<LabelledRow help={WORDS.approveThere} wide>
 		<Button onclick={() => void open()} disabled={momentary(opening)}>
 			{opening ? WORDS.waiting(machine) : WORDS.action}
 		</Button>
-		<Note>{WORDS.approveThere}</Note>
-		{#if problem !== null}
-			<Note>{problem}</Note>
-		{/if}
-	</div>
+	</LabelledRow>
+	{#if problem !== null}
+		<Note>{problem}</Note>
+	{/if}
 {/if}
-
-<style>
-	/* The button and the sentence that says where it is approved, kept together, as the Network
-	   sharing section keeps its own. */
-	.firewall {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-2);
-		margin-block-start: var(--space-3);
-	}
-</style>

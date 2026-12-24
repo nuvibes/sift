@@ -296,9 +296,13 @@
 	</div>
 {/snippet}
 
-<SettingGroup id="faces.people" heading={COPY.lists.people.name} help={COPY.lists.people.help}>
-	<!-- What the Confirmed faces column counts, under the group's line rather than the table. -->
-	<MoreAbout text={COPY.lists.confirmed} />
+<!-- What the Confirmed faces column counts is under the group's line rather than the table. -->
+<SettingGroup
+	id="faces.people"
+	heading={COPY.lists.people.name}
+	help={COPY.lists.people.help}
+	more={COPY.lists.confirmed}
+>
 	<!-- A first few, so the pane opens short; the search box finds anybody past them. -->
 	{@render known()}
 	<!-- The starter pictures are about who Sift can recognize, so their row closes this

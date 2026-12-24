@@ -199,9 +199,8 @@
 
 <section>
 	<!-- The three pickers, drawn by the component the first run draws too, so a second screen
-	     wanting them reuses one component rather than copying its markup and style.
-	     DRESSED BY: .across-columns (SettingsPane stands it across the page's two columns) -->
-	<div class="themes across-columns"><ThemeChoices /></div>
+	     wanting them reuses one component rather than copying its markup and style. -->
+	<div class="themes"><ThemeChoices /></div>
 
 	<!-- How many stars a rating is drawn as. -->
 	<section class="block">

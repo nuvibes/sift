@@ -285,8 +285,7 @@ describe('the sections and their groups', () => {
 		expect(SETTINGS_SECTIONS[at]).toEqual({
 			id: 'documentation',
 			label: 'Documentation',
-			icon: 'menu_book',
-			layout: 'centered'
+			icon: 'menu_book'
 		});
 	});
 
@@ -305,8 +304,7 @@ describe('the sections and their groups', () => {
 		expect(insights).toEqual({
 			id: 'insights',
 			label: 'Insights',
-			icon: 'insights',
-			layout: 'centered'
+			icon: 'insights'
 		});
 		expect(REGISTRY_HOME.Insights).toBe('insights');
 	});

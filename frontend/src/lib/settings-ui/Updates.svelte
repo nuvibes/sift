@@ -371,28 +371,29 @@
 			{#if installsHere}
 				<!-- The application form. One button, and it still does not update itself: it downloads,
 				     checks the download really is Sift's, and opens the installer for you to agree to. -->
-				<p>{COPY.app}</p>
-				<Button tone="primary" icon="download" onclick={install} disabled={momentary(installing)}>
-					{installing ? COPY.downloading : COPY.downloadInstall(current.latest_version ?? '')}
-				</Button>
-				<p class="quiet small">
-					{COPY.windowsWarns.before} <strong>{COPY.windowsWarns.moreInfo}</strong>
-					{COPY.windowsWarns.and} <strong>{COPY.windowsWarns.runAnyway}</strong>{COPY.windowsWarns
-						.after}
-				</p>
+				<LabelledRow help={COPY.app} wide>
+					{#snippet foot()}
+						{COPY.windowsWarns.before} <strong>{COPY.windowsWarns.moreInfo}</strong>
+						{COPY.windowsWarns.and} <strong>{COPY.windowsWarns.runAnyway}</strong>{COPY.windowsWarns
+							.after}
+					{/snippet}
+					<Button icon="download" onclick={install} disabled={momentary(installing)}>
+						{installing ? COPY.downloading : COPY.downloadInstall(current.latest_version ?? '')}
+					</Button>
+				</LabelledRow>
 			{:else if offersServer(desk)}
 				<!-- Installed on the computer running Sift, from here: its installer opens there. -->
-				<p>{COPY.there.says(desk.machine)}</p>
-				<Button
-					tone="primary"
-					icon="download"
-					onclick={() => (askingThere = true)}
-					disabled={momentary(installingThere !== null)}
-				>
-					{installingThere === 'checking'
-						? COPY.there.checking
-						: COPY.there.action(current.latest_version ?? '', desk.machine)}
-				</Button>
+				<LabelledRow help={COPY.there.says(desk.machine)} wide>
+					<Button
+						icon="download"
+						onclick={() => (askingThere = true)}
+						disabled={momentary(installingThere !== null)}
+					>
+						{installingThere === 'checking'
+							? COPY.there.checking
+							: COPY.there.action(current.latest_version ?? '', desk.machine)}
+					</Button>
+				</LabelledRow>
 				{#if installingThere === 'updating'}
 					<p role="status">{COPY.there.updating(desk.machine)}</p>
 				{/if}
@@ -407,16 +408,19 @@
 			{:else}
 				<p>{COPY.elsewhereInstall}</p>
 			{/if}
-			{#if current.release_page}
-				<p class="small">
-					<a href={current.release_page} target="_blank" rel="noopener noreferrer">
+			<div class="about-notice">
+				{#if current.release_page}
+					<a class="small" href={current.release_page} target="_blank" rel="noopener noreferrer">
 						{COPY.releasePage}
 					</a>
-				</p>
-			{/if}
-			{#if !current.dismissed}
-				<Button tone="link" onclick={() => updates.dismiss()}>{COPY.hide}</Button>
-			{:else}
+				{/if}
+				{#if !current.dismissed}
+					<span class="hide">
+						<Button tone="link" onclick={() => updates.dismiss()}>{COPY.hide}</Button>
+					</span>
+				{/if}
+			</div>
+			{#if current.dismissed}
 				<!-- Says where to undo it. There is a button for that further down this same pane, and
 				     a sentence reporting a state with no way out of it is a dead end. -->
 				<p class="quiet small">{COPY.hidden}</p>
@@ -488,6 +492,19 @@
 
 	.apply {
 		margin-block-start: var(--space-6);
+	}
+
+	/* What was released, and at the edge every control ends on, the press that hides the notice. */
+	.about-notice {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-6);
+		margin-block-end: var(--space-2);
+	}
+
+	.hide {
+		margin-inline-start: auto;
 	}
 
 	.available {

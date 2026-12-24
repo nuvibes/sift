@@ -249,6 +249,7 @@
 		label={COPY.folder}
 		help={COPY.folderHelp}
 		disclosure={COPY.folderMore}
+		wide
 		besideField
 	>
 		<div class="folder">
@@ -421,9 +422,21 @@
 	/* The chooser and the press beside it, ending at the row's right edge like every control. */
 	.folder {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: var(--row-pack, flex-end);
 		gap: var(--space-2);
+		min-inline-size: 0;
+	}
+
+	/* The chooser gives way, so the press stays on its line. */
+	.folder > :global(.ui-select) {
+		flex: 0 1 auto;
+		min-inline-size: 0;
+	}
+
+	@media (max-width: 767px) {
+		.folder {
+			flex-wrap: wrap;
+		}
 	}
 </style>

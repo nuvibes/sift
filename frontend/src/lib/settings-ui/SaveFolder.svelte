@@ -40,6 +40,7 @@
 				help={COPY.help}
 				helpId="save-folder-help"
 				disclosure={COPY.disclosure}
+				wide
 			>
 				{#snippet foot()}
 					<code class="path" aria-describedby="save-folder-help">{saveTo?.path}</code>
@@ -70,6 +71,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: var(--row-pack, flex-end);
 		gap: var(--space-2);
 	}
 

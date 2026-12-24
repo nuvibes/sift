@@ -22,7 +22,8 @@
 	import { paneHeld } from '$lib/settings-ui/read-only';
 
 	interface Props {
-		/** What the row is about. Plain text; the caller owns whether it is also a `<label for>`. */
+		/** What the row is about. Plain text; the caller owns whether it is also a `<label for>`.
+		 *  Left out where the heading above says it: `help` or `foot` then stands for the row. */
 		label?: string;
 		/**
 		 * An address for this row, on the row so a link lands on its name (settings-anchor rings
@@ -74,13 +75,14 @@
 
 	/* The row's name as drawn (a caller's `name` is its own markup), for its settings path. */
 	let named = $state<HTMLElement | null>(null);
+	const isNamed = $derived(Boolean(label || name));
 	const said = () => label ?? named?.querySelector('.name')?.textContent?.trim() ?? '';
 </script>
 
 <div
 	{id}
 	class="row ruled-row"
-	class:name-alone={!help && !(foot && !wide)}
+	class:name-alone={isNamed && !help && !(foot && !wide)}
 	class:inert
 	class:loose={looseColumn}
 	class:wide
@@ -89,8 +91,8 @@
 >
 	<div class="named path-host" bind:this={named}>
 		<!-- Inside Settings only: elsewhere there is no settings path and it draws nothing. -->
-		<PathCopy name={said} />
-		{#if name}{@render name()}{:else}<span class="name">{label}</span>{/if}
+		{#if isNamed}<PathCopy name={said} />{/if}
+		{#if name}{@render name()}{:else if label}<span class="name">{label}</span>{/if}
 
 		{#if help}<p class="help" id={helpId}>{help}</p>{/if}
 
@@ -190,6 +192,11 @@
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
 		line-height: 1.5;
+	}
+
+	/* Nothing above it to stand off from, where the row has no name. */
+	.named > :is(.help, .foot):first-child {
+		margin-block-start: 0;
 	}
 
 	/* Every foot line of every row at the one reading measure, whatever the control column took. */

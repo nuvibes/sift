@@ -396,7 +396,7 @@
 					help={COPY.measure.help}
 					disclosure={COPY.measure.about(selfTest.whole_seconds, selfTest.whole_timed)}
 					foot={going ? undefined : before}
-					looseColumn
+					wide
 				>
 					<!-- A pane held read only draws no press, as its other rows draw none. -->
 					{#if !held()}
@@ -487,16 +487,14 @@
 					{@render suggestions(changes, 'self-test-suggested')}
 					<!-- Not on a pane held read only: applying is a change to how hard the computer works. -->
 					{#if changes.length > 0 && !held()}
-						<div class="apply">
+						<LabelledRow help={COPY.measure.nothingYet}>
 							<Button
-								tone="primary"
 								onclick={() => applyAll(selfTest?.recommendations ?? [])}
 								disabled={momentary(applying)}
 							>
 								{applying ? COPY.measure.applying : COPY.measure.apply(changes.length)}
 							</Button>
-							<p class="verdict">{COPY.measure.nothingYet}</p>
-						</div>
+						</LabelledRow>
 					{:else if changes.length === 0}
 						<p class="verdict" data-testid="self-test-agrees">
 							{COPY.measure.agrees}
@@ -610,13 +608,6 @@
 	.numbers strong {
 		color: var(--sift-ink);
 		font-weight: 600;
-	}
-
-	.apply {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-2);
 	}
 
 	/* No width of its own: the shell caps the content once, for every pane. */

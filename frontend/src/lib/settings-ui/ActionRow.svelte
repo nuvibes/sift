@@ -198,8 +198,8 @@
 		flex: 0 1 auto;
 	}
 
-	/* In a settings page's half-width column, a long figure takes a second line, never the name's room. */
-	@media (min-width: 1536px) {
+	/* A long figure takes a second line, never the name's room. */
+	@media (min-width: 768px) {
 		.note {
 			max-inline-size: var(--settings-control-col);
 		}

@@ -401,7 +401,7 @@
 		{/each}
 	</ChoiceGroup>
 
-	<div class="faces">
+	<div>
 		<LabelledRow label="Main" help="Choose the font for headings, numbers and anything set large.">
 			<Select
 				label="Main font"
@@ -506,24 +506,6 @@
 		background: var(--sift-surface-2);
 		font: var(--text-label);
 		color: var(--sift-ink);
-	}
-
-	/* Across a settings page of two columns, the colors fill the row and the two faces take a column each. */
-	@media (min-width: 1536px) {
-		:global(.across-columns) .accents:not(.kept) :global(.accent) {
-			flex: 1;
-			justify-content: center;
-		}
-
-		:global(.across-columns) .faces {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			column-gap: var(--space-16);
-		}
-
-		:global(.across-columns) .faces > :global(.row.ruled-row) {
-			border-block-start: 0;
-		}
 	}
 
 	/* The ContextMenu's own wrapper around each kept dot, laid out as the dot it holds rather

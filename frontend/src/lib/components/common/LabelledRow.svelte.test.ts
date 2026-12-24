@@ -40,6 +40,25 @@ function draw(wide: boolean, help = 'Finds new files.'): HTMLElement {
 	return host.querySelector('.row') as HTMLElement;
 }
 
+it('draws no name, and nothing to copy a path from, where the heading above is the name', () => {
+	host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(LabelledRow, {
+		target: host,
+		props: {
+			help: 'Windows asks for your permission.',
+			children: createRawSnippet(() => ({ render: () => '<button>Open</button>' }))
+		}
+	}) as Record<string, unknown>;
+	flushSync();
+
+	expect(host.querySelector('.name, .path-copy')).toBeNull();
+	expect(host.querySelector('.named')?.textContent?.trim()).toBe(
+		'Windows asks for your permission.'
+	);
+	expect(host.querySelector('.control button')?.textContent).toBe('Open');
+});
+
 describe('the foot line', () => {
 	it('stands under both columns of a wide row, at the reading measure', () => {
 		const row = draw(true);

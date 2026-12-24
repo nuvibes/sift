@@ -13,7 +13,6 @@
 		Switch,
 		TextInput
 	} from '$lib/components/common';
-	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { ApiError } from '$lib/api/client';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -29,6 +28,8 @@
 	} from '$lib/people/fingerprint-subscriptions';
 	import { FACES_ENABLED_KEY as ENABLED_KEY } from '$lib/people/faces.svelte';
 	import { COPY } from './Faces.search';
+	import FieldRow from './FieldRow.svelte';
+	import FormCard from '$lib/components/common/FormCard.svelte';
 
 	interface Props {
 		/** Whether recognition is on: off, nothing is asked and the rows say so. */
@@ -70,8 +71,7 @@
 	/* A check ends long after its press, and another admin may add or remove one. */
 	whenChanged(settingChanges, () => void read());
 
-	async function add(event: SubmitEvent) {
-		event.preventDefault();
+	async function add() {
 		problem = '';
 		if (name.trim() === '' || address.trim() === '') {
 			problem = WORDS.needsBoth;
@@ -118,28 +118,38 @@
 	}
 </script>
 
-<LabelledRow id="faces.subscribe" label={WORDS.subscribe} help={WORDS.subscribeHelp} wide>
-	<!-- `novalidate`: a mistyped address is answered in the form's own words, not the browser's. -->
-	<form class="subscribe" novalidate onsubmit={(event) => void add(event)}>
-		<label class="field-label" for="faces-subscribe-name">{WORDS.name}</label>
-		<TextInput id="faces-subscribe-name" bind:value={name} maxlength={120} />
-		<label class="field-label" for="faces-subscribe-address">{WORDS.address}</label>
-		<TextInput
-			id="faces-subscribe-address"
-			type="url"
-			placeholder="https://"
-			bind:value={address}
-			maxlength={2048}
-		/>
-		<p class="small">{WORDS.subscribeMore}</p>
-		<div class="press">
+<!-- `novalidate`: a mistyped address is answered in the form's own words, not the browser's. -->
+<FormCard
+	id="faces.subscribe"
+	title={WORDS.subscribe}
+	help={WORDS.subscribeHelp}
+	novalidate
+	onsubmit={() => void add()}
+>
+	<FieldRow label={WORDS.name}>
+		{#snippet control({ id, describedBy })}
+			<TextInput {id} {describedBy} bind:value={name} maxlength={120} />
+		{/snippet}
+	</FieldRow>
+	<FieldRow label={WORDS.address} help={WORDS.subscribeMore}>
+		{#snippet control({ id, describedBy })}
+			<TextInput
+				{id}
+				{describedBy}
+				type="url"
+				placeholder="https://"
+				bind:value={address}
+				maxlength={2048}
+			/>
+		{/snippet}
+		{#snippet press()}
 			<Button type="submit" icon="add" busy={adding}>
 				{adding ? WORDS.busy : WORDS.action}
 			</Button>
-		</div>
-		<Problem message={problem} />
-	</form>
-</LabelledRow>
+		{/snippet}
+	</FieldRow>
+	<Problem message={problem} />
+</FormCard>
 
 {#if failed}
 	<p class="small">{WORDS.couldNotRead}</p>
@@ -233,22 +243,6 @@
 </ConfirmDialog>
 
 <style>
-	.subscribe {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.press {
-		display: flex;
-		justify-content: var(--row-pack, flex-end);
-	}
-
-	.field-label {
-		font: var(--text-body-sm);
-		color: var(--sift-ink-2);
-	}
-
 	.subscriptions {
 		display: flex;
 		flex-direction: column;
@@ -269,7 +263,7 @@
 	/* The name and its lines on the left, the three presses on the right. */
 	.rows {
 		margin: 0;
-		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+		padding: var(--space-1) 0;
 		list-style: none;
 		display: flex;
 		flex-direction: column;

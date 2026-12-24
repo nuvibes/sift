@@ -402,17 +402,12 @@
 
 <!-- The row: the database chosen, the press that chooses it, and the press that reads it again. -->
 <div class="from-stash">
-	<LabelledRow
-		id="backup.stash"
-		label={COPY.name}
-		help={COPY.help}
-		disclosure={COPY.helpMore}
-		wide
-		besideField
-	>
-		<span class="chosen" id="stash-path">
-			{#if path}<PathText {path} />{:else}{COPY.nothingChosen}{/if}
-		</span>
+	<LabelledRow id="backup.stash" label={COPY.name} help={COPY.help} disclosure={COPY.helpMore} wide>
+		{#snippet foot()}
+			<span class="chosen" id="stash-path">
+				{#if path}<PathText {path} />{:else}{COPY.nothingChosen}{/if}
+			</span>
+		{/snippet}
 		<Hint onlyWhy heading={COPY.choose} sentence={importing.running ? GREYED.importRunning : ''}>
 			<Button
 				tone="secondary"
@@ -550,10 +545,12 @@
 					<Switch label={MORE.pictures} bind:checked={pictures} disabled={momentary(creating)} />
 				</LabelledRow>
 				{#if pictures && read.blobs}
-					<LabelledRow label={MORE.blobs} help={MORE.blobsHelp} wide besideField>
-						<span class="chosen" id="stash-blobs">
-							{#if blobs}<PathText path={blobs} />{:else}{COPY.nothingChosen}{/if}
-						</span>
+					<LabelledRow label={MORE.blobs} help={MORE.blobsHelp} wide>
+						{#snippet foot()}
+							<span class="chosen" id="stash-blobs">
+								{#if blobs}<PathText path={blobs} />{:else}{COPY.nothingChosen}{/if}
+							</span>
+						{/snippet}
 						<Button
 							tone="secondary"
 							icon="folder"
@@ -567,29 +564,31 @@
 			{/if}
 			{#if naming}
 				<p class="warning">{COPY.newSays}</p>
-				<div class="line">
-					<label class="field-label" for="stash-new-name">{COPY.newName}</label>
-					<TextInput
-						id="stash-new-name"
-						class="stash-new-name"
-						bind:value={newName}
-						maxlength={64}
-						disabled={momentary(creating)}
-					/>
-					<Hint onlyWhy heading={COPY.create} sentence={newName.trim() ? '' : GREYED.noName}>
-						<Button
-							icon="add"
-							onclick={() => void bringIntoNew()}
-							disabled={creating || newName.trim() === ''}
-							aria-busy={creating}
-						>
-							{COPY.create}
+				<LabelledRow wide besideField>
+					<!-- DRESSED BY: .name (LabelledRow styles the label snippet its caller writes) -->
+					{#snippet name()}<label class="name" for="stash-new-name">{COPY.newName}</label>{/snippet}
+					<div class="naming">
+						<TextInput
+							id="stash-new-name"
+							bind:value={newName}
+							maxlength={64}
+							disabled={momentary(creating)}
+						/>
+						<Hint onlyWhy heading={COPY.create} sentence={newName.trim() ? '' : GREYED.noName}>
+							<Button
+								icon="add"
+								onclick={() => void bringIntoNew()}
+								disabled={creating || newName.trim() === ''}
+								aria-busy={creating}
+							>
+								{COPY.create}
+							</Button>
+						</Hint>
+						<Button tone="ghost" disabled={momentary(creating)} onclick={() => (naming = false)}>
+							{COPY.cancel}
 						</Button>
-					</Hint>
-					<Button tone="ghost" disabled={momentary(creating)} onclick={() => (naming = false)}>
-						{COPY.cancel}
-					</Button>
-				</div>
+					</div>
+				</LabelledRow>
 			{:else if asking}
 				<p class="warning">{COPY.changes}</p>
 				<div class="line">
@@ -619,16 +618,32 @@
 	.read {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
 		gap: var(--space-2);
 		margin-block-start: var(--space-3);
 	}
 
+	/* The name and its two presses on one line, wrapping where a phone has no room for all three. */
+	.naming {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: var(--row-pack, flex-end);
+		gap: var(--space-2);
+		inline-size: 100%;
+	}
+
+	.naming > :global(.text-input) {
+		flex: 1 1 8rem;
+	}
+
+	/* The presses that answer what was read, at the edge every control ends on. */
 	.line {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: var(--row-pack, flex-end);
 		gap: var(--space-2);
+		padding-block: var(--space-2) var(--space-4);
 	}
 
 	.counts {
@@ -644,30 +659,10 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The name field is as wide as a library's name, not the column: it sits on the line with
-	   its label and its two presses. */
-	.from-stash :global(.stash-new-name) {
-		inline-size: var(--name-field-width);
-		flex: 0 1 18rem;
-	}
-
-	/* The new library's name, labelled in the row's own small type beside its field. */
-	.field-label {
-		font: var(--text-body-sm);
-		color: var(--sift-ink-2);
-	}
-
-	/* The database chosen, as long as it is, cut at the start of the column rather than widening
-	   it, as a chosen folder is in its own row. */
+	/* The file or folder chosen, as long as it is, free to break anywhere. */
 	.chosen {
-		flex: 1 1 0;
-		min-inline-size: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 		color: var(--sift-ink-2);
-		font: var(--text-body);
-		text-align: end;
 	}
 
 	/* The folder sheet: the list, what to do with it, then its two presses at the far edge. */

@@ -713,7 +713,7 @@
 	   hundreds of People is one scroll among the rows rather than the pane growing by all of them. */
 	--settings-list-cap: 22rem;
 	/* The Settings sheet, one width for every section: a table's every column then says its longest
-	   words on one line, and rows stand in two columns. */
+	   words on one line. */
 	--settings-sheet-width: 100rem;
 	/* One column of settings: the widest a row gets, so its control stays near its name. */
 	--settings-measure: 54rem;

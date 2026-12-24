@@ -220,24 +220,6 @@ describe('the hairline between groups', () => {
 		expect(drawn(child)).toBe(false);
 	});
 
-	it('is not drawn on a heading that opens a second column, unless it stands under a rule there', () => {
-		const shown = ruleShownBy();
-		const page = document.createElement('div');
-		page.className = 'section-stack';
-		const [one, two] = [document.createElement('section'), document.createElement('section')];
-		page.append(one, two);
-		document.body.append(page);
-		draw(one, {}, 'First');
-		const second = draw(two, {}, 'Second');
-		const drawn = () => second.querySelector('.section-rule')?.matches(shown);
-
-		expect(drawn()).toBe(true);
-		second.setAttribute('data-column-start', 'ruled');
-		expect(drawn()).toBe(true);
-		second.setAttribute('data-column-start', 'plain');
-		expect(drawn()).toBe(false);
-	});
-
 	it('is not drawn at all outside a page of groups', () => {
 		const shown = ruleShownBy();
 		draw(document.body, {}, 'One');

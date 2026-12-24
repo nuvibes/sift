@@ -563,13 +563,12 @@ it('puts the pictures switch on the control column, the row as wide as the pane'
 	button('Duplicate\u2026').click();
 	await settle();
 
-	// The form is a column that keeps each line at its own width; the row holding the switch has to
-	// stretch across it, or its control column ends where the row's words end.
-	let line: HTMLElement = host.querySelector<HTMLElement>('[role="switch"]')!;
-	while (!line.parentElement!.classList.contains('make')) line = line.parentElement!;
-	applyStyles(switcherSource, line.parentElement);
+	// A form that packed its lines to their own width would end this row's control column where the
+	// row's words end.
+	const form = host.querySelector<HTMLElement>('[role="switch"]')!.closest<HTMLElement>('.make')!;
+	applyStyles(switcherSource, form);
 	try {
-		expect(getComputedStyle(line).alignSelf).toBe('stretch');
+		expect(['', 'normal', 'stretch']).toContain(getComputedStyle(form).alignItems);
 	} finally {
 		removeStyles();
 	}

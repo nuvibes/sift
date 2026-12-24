@@ -124,7 +124,7 @@ it("draws where saved files go under Sift's own folders, where the shell can cho
 /* One row like its neighbours: the folder is the row's state, under its name and help, and the
    presses stand alone in the control column, so a long path never pushes Choose onto a line of
    its own above or below it. */
-it('draws Save files to as one row: the path under the name, the presses in the control column', async () => {
+it('draws Save files to as one row: the path under the words, the presses in the control column', async () => {
 	canChooseDownloadFolder.mockReturnValue(true);
 	downloadFolder.mockResolvedValue({ path: 'D:\\A folder with a long name\\Saved', chosen: true });
 
@@ -134,9 +134,9 @@ it('draws Save files to as one row: the path under the name, the presses in the 
 		one.textContent?.includes('Save files to')
 	);
 	expect(row, 'no Save files to row').toBeTruthy();
-	const named = row!.querySelector('.named');
+	const words = row!.querySelector('.foot');
 	const control = row!.querySelector('.control');
-	expect(named?.textContent).toContain('D:\\A folder with a long name\\Saved');
+	expect(words?.textContent).toContain('D:\\A folder with a long name\\Saved');
 	expect(control?.textContent).not.toContain('Saved');
 	expect(control?.textContent).toContain('Choose');
 	expect(row!.classList.contains('loose')).toBe(false);

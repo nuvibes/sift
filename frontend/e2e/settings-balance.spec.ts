@@ -1,12 +1,10 @@
 import { type Page } from '@playwright/test';
-import { MAX_SHORT } from '../src/lib/settings-ui/columns';
 import { SETTINGS_SECTIONS } from '../src/lib/settings-ui/sections';
 import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
 import { expect, test } from './test';
 
-/* How unlike a section's two empty sides may be, as a share of the pane: a column of links ends
- * where its words do, and a band beside one narrow column is a third of it. */
+/* How unlike a section's two empty sides may be, as a share of the pane. */
 const LOPSIDED = 0.1;
 
 async function open(page: Page, section: string): Promise<void> {
@@ -35,7 +33,8 @@ function sides(page: Page) {
 			range.selectNodeContents(words.currentNode);
 			add(range.getClientRects());
 		}
-		for (const part of body.querySelectorAll('button, input, .row, .separator')) {
+		// The list of pages counts as wide as the column it fills: its links end where their words do.
+		for (const part of body.querySelectorAll('button, input, .row, .separator, .doc-menu')) {
 			if (!part.closest('.path-copy')) add([part.getBoundingClientRect()]);
 		}
 		const list = document.querySelector('.sections-slot')!.getBoundingClientRect();
@@ -68,101 +67,44 @@ test('no section leaves an empty band on one side, and the section list never mo
 	expect([...lists]).toHaveLength(1);
 });
 
-interface Ends {
-	/** The middle of each column's first line of words. */
-	first: [number, number];
-	/** How far down each column runs. */
-	foot: [number, number];
-}
-
-/** Where each of a section's two columns starts and ends, or nothing where it has one. */
-function ends(page: Page): Promise<Ends | null> {
+/** Where the rows and headings of the page start and end, each edge once. */
+function edges(page: Page) {
 	return page.evaluate(() => {
-		const body = document.querySelector<HTMLElement>('.section-body')!;
-		const second = body.querySelector('[data-column-start]')?.getBoundingClientRect().left;
-		if (second === undefined) return null;
-		const across = [
-			...body.querySelectorAll('.settings-title, .held-note, .across-columns, .lede')
-		].filter((one) => getComputedStyle(one).columnSpan === 'all');
-		const foot: [number, number] = [0, 0];
-		const first: [number, number] = [Infinity, Infinity];
-		const words = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-		while (words.nextNode()) {
-			const holder = words.currentNode.parentElement!;
-			if (holder.closest('.path-copy') || across.some((wide) => wide.contains(holder))) continue;
-			// A list that scrolls ends where its box does.
-			let end = Infinity;
-			for (let at = holder; at !== body; at = at.parentElement!) {
-				if (getComputedStyle(at).overflowY !== 'visible') {
-					end = Math.min(end, at.getBoundingClientRect().bottom);
-				}
-			}
-			const range = document.createRange();
-			range.selectNodeContents(words.currentNode);
-			for (const box of range.getClientRects()) {
-				if (box.width === 0 || box.height === 0) continue;
-				const column = box.left < second ? 0 : 1;
-				foot[column] = Math.max(foot[column], Math.min(box.bottom, end));
-				// A glyph is taller than the words beside it, so it says nothing of their line.
-				if (!holder.closest('.icon')) {
-					first[column] = Math.min(first[column], (box.top + box.bottom) / 2);
-				}
-			}
-		}
-		return { first, foot };
+		const body = document.querySelector('.section-body')!;
+		const blocks = [...body.querySelectorAll('.ruled-row, .section-heading')]
+			.filter((one) => one.parentElement!.closest('.ruled-row') === null)
+			.map((one) => one.getBoundingClientRect())
+			.filter((box) => box.width > 0 && box.height > 0);
+		const box = body.getBoundingClientRect();
+		return {
+			width: Math.round(box.width),
+			blocks: blocks.length,
+			lefts: [...new Set(blocks.map((one) => Math.round(one.left - box.left)))]
+		};
 	});
 }
 
-/** How far apart the two columns' first lines may stand: a name is set smaller than a heading. */
-const LEVEL = 2;
-
-test("a section's two columns start level, the longer one first", async ({ page }) => {
+test('every section but the table is one column, one width at every wide window', async ({
+	page
+}) => {
 	test.slow();
-	await page.setViewportSize({ width: 1920, height: 1200 });
 	await signInAsAdmin(page);
-	const wrong: string[] = [];
-	const uneven: string[] = [];
+	const split: string[] = [];
+	const widths = new Set<number>();
 	let measured = 0;
-	for (const { id } of SETTINGS_SECTIONS) {
+	for (const { id, layout } of SETTINGS_SECTIONS) {
+		if (layout === 'table') continue;
 		await open(page, id);
-		for (const width of [1600, 1920, 2286]) {
+		for (const width of [1280, 1600, 2286]) {
 			await page.setViewportSize({ width, height: 1200 });
 			await stillFor(page.locator('.section-body').first(), 200);
-			const columns = await ends(page);
-			if (!columns) continue;
-			measured += 1;
-			const { first, foot } = columns;
-			if (foot[0] < foot[1] - MAX_SHORT) {
-				wrong.push(`${id} at ${width}: ${foot.map(Math.round).join(' beside ')}`);
-			}
-			if (Math.abs(first[0] - first[1]) > LEVEL) {
-				uneven.push(`${id} at ${width}: ${first.join(' beside ')}`);
-			}
+			const { width: column, blocks, lefts } = await edges(page);
+			widths.add(column);
+			measured += blocks;
+			if (lefts.length > 1) split.push(`${id} at ${width}: rows start at ${lefts.join(', ')}`);
 		}
 	}
-	expect(measured).toBeGreaterThan(30);
-	expect(wrong).toEqual([]);
-	expect(uneven).toEqual([]);
-});
-
-test('a group stays in its column when a fold above it opens', async ({ page }) => {
-	await page.setViewportSize({ width: 1920, height: 1200 });
-	await signInAsAdmin(page);
-	await open(page, 'playback');
-	const start = page.locator('[data-column-start]');
-	await expect(start).toHaveCount(1);
-	const name = await start.innerText();
-	// On the page rather than the screen: a press scrolls a fold into view.
-	const place = () =>
-		start.evaluate((one) => {
-			const [at, body] = [one, one.closest('.section-body')!].map((e) => e.getBoundingClientRect());
-			return [at.left - body.left, at.top - body.top].map(Math.round);
-		});
-	const before = await place();
-	const folds = page.locator('.section-body details > summary');
-	expect(await folds.count()).toBeGreaterThan(2);
-	for (const fold of await folds.all()) await fold.click();
-	await stillFor(page.locator('.section-body').first(), 400);
-	expect(await start.innerText()).toBe(name);
-	expect(await place()).toEqual(before);
+	expect(measured).toBeGreaterThan(200);
+	expect(split).toEqual([]);
+	expect([...widths]).toHaveLength(1);
 });

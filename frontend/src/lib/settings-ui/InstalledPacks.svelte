@@ -116,7 +116,7 @@
 	/* The name and its line on the left, the Remove on the right. */
 	.files {
 		margin: 0;
-		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+		padding: var(--space-1) 0;
 		list-style: none;
 		display: flex;
 		flex-direction: column;

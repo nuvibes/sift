@@ -1,7 +1,6 @@
 <script lang="ts">
 	/* The settings sub-page: what a `PresetGroup`'s Edit opens. */
 	import { BackButton } from '$lib/components/common';
-	import { fillColumns } from './columns';
 	import { drilldown } from './drilldown.svelte';
 	import SettingsTitle from './SettingsTitle.svelte';
 	import { pagePlace } from './settings-path';
@@ -34,7 +33,7 @@
      `section-stack`, so its first group opens without a rule whatever the pane behind it holds.
      DRESSED BY: .section-stack (SectionHeading reads it; it draws nothing itself) -->
 {#if drilldown.title !== null && drilldown.body}
-	<div class="sub-page section-stack" data-layout="columns" bind:this={top} {@attach fillColumns}>
+	<div class="sub-page section-stack" bind:this={top}>
 		<BackButton label={behind} onback={() => drilldown.close()} />
 		<div class="title-slot">
 			<SettingsTitle label={drilldown.title} />

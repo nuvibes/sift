@@ -78,13 +78,15 @@ async function press(named: string, within: ParentNode = host) {
 	await settle();
 }
 
-const box = (id: string) => host.querySelector<HTMLInputElement>(`#faces-subscribe-${id}`)!;
+const box = (id: 'name' | 'address') =>
+	[...host.querySelectorAll('label')].find((one) => one.textContent === WORDS[id])!
+		.control as HTMLInputElement;
 
 async function subscribeTo(name: string, address: string) {
 	for (const [id, text] of [
 		['name', name],
 		['address', address]
-	]) {
+	] as const) {
 		box(id).value = text;
 		box(id).dispatchEvent(new Event('input', { bubbles: true }));
 	}

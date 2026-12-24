@@ -534,14 +534,13 @@
 				children={where}
 			/>
 			{#if upgrading === one.id}
-				<div class="ask" role="group" aria-label={COPY.upgradeAsk(one.name)}>
-					<p class="note">{COPY.upgradeSays(one.name)}</p>
-					<div class="buttons">
+				<div role="group" aria-label={COPY.upgradeAsk(one.name)}>
+					<LabelledRow help={COPY.upgradeSays(one.name)} wide>
 						<Button onclick={() => open(one)} disabled={momentary(busy !== null)}>
 							{COPY.upgrade}
 						</Button>
 						<Button tone="ghost" onclick={() => (upgrading = null)}>{COPY.cancel}</Button>
-					</div>
+					</LabelledRow>
 				</div>
 			{/if}
 		{/each}
@@ -662,19 +661,22 @@
 			{#if duplicating && !copying.running}
 				<p class="note">{DUPLICATE.lede}</p>
 				<MoreAbout text={DUPLICATE.ledeMore} />
-				<label class="label" for="switcher-duplicate-name">{DUPLICATE.nameLabel}</label>
-				<TextInput
-					id="switcher-duplicate-name"
-					bind:value={copyName}
-					maxlength={64}
-					disabled={momentary(copyStarting)}
-					onkeydown={onEnter(
-						() => void duplicate(),
-						() => !copyStarting && copyName.trim() !== '' && plan?.refusal == null
-					)}
-				/>
-				<!-- The whole width, so the switch sits on the pane's control column with the rows above. -->
-				<div class="whole">
+				<div>
+					<LabelledRow wide besideField>
+						{#snippet name()}<label class="name" for="switcher-duplicate-name">
+								{DUPLICATE.nameLabel}
+							</label>{/snippet}
+						<TextInput
+							id="switcher-duplicate-name"
+							bind:value={copyName}
+							maxlength={64}
+							disabled={momentary(copyStarting)}
+							onkeydown={onEnter(
+								() => void duplicate(),
+								() => !copyStarting && copyName.trim() !== '' && plan?.refusal == null
+							)}
+						/>
+					</LabelledRow>
 					<LabelledRow label={DUPLICATE.pictures} help={DUPLICATE.picturesHelp(picturesSize)}>
 						<Switch
 							label={DUPLICATE.pictures}
@@ -756,34 +758,35 @@
 			<p class="note">{COPY.pickThere(desk?.machine ?? null)}</p>
 		{/if}
 		{#if importing !== null}
-			<div class="make">
-				<label class="label" for="switcher-import-name">{COPY.importName(importing.name)}</label>
-				<div class="line">
-					<TextInput
-						id="switcher-import-name"
-						bind:value={importName}
-						maxlength={64}
-						disabled={momentary(busy !== null)}
-						onkeydown={onEnter(
-							importNow,
-							() => busy === null && canSwitch && importName.trim() !== ''
-						)}
-					/>
-					<Hint
-						onlyWhy
-						heading={COPY.importOpen}
-						sentence={whyNoSwitch || (importName.trim() ? '' : GREYED.noName)}
+			{@const file = importing.name}
+			<LabelledRow wide besideField>
+				{#snippet name()}<label class="name" for="switcher-import-name">
+						{COPY.importName(file)}
+					</label>{/snippet}
+				<TextInput
+					id="switcher-import-name"
+					bind:value={importName}
+					maxlength={64}
+					disabled={momentary(busy !== null)}
+					onkeydown={onEnter(
+						importNow,
+						() => busy === null && canSwitch && importName.trim() !== ''
+					)}
+				/>
+				<Hint
+					onlyWhy
+					heading={COPY.importOpen}
+					sentence={whyNoSwitch || (importName.trim() ? '' : GREYED.noName)}
+				>
+					<Button
+						icon="upload"
+						onclick={importNow}
+						disabled={busy !== null || !canSwitch || importName.trim() === ''}
 					>
-						<Button
-							icon="upload"
-							onclick={importNow}
-							disabled={busy !== null || !canSwitch || importName.trim() === ''}
-						>
-							{COPY.importOpen}
-						</Button>
-					</Hint>
-				</div>
-			</div>
+						{COPY.importOpen}
+					</Button>
+				</Hint>
+			</LabelledRow>
 		{/if}
 	{/if}
 {/if}
@@ -821,19 +824,11 @@
 		font: var(--text-body);
 	}
 
-	.make,
-	.ask {
+	.make {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
 		gap: var(--space-2);
 		margin-block-start: var(--space-4);
-	}
-
-	/* The form's own lines keep their width; a row in it takes the pane's, or its control column
-	   lands wherever its words end instead of under the controls of the rows above. */
-	.whole {
-		align-self: stretch;
 	}
 
 	/* A library's folder and, for one that cannot be read, why: each its own line in the row's
@@ -860,11 +855,12 @@
 		overflow-wrap: anywhere;
 	}
 
-	.line,
+	/* The form's presses, at the edge every control ends on. */
 	.buttons {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: var(--row-pack, flex-end);
 		gap: var(--space-2);
 	}
 

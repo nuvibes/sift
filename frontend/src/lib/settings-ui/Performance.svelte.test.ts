@@ -1026,7 +1026,7 @@ describe('testing this machine', () => {
 		await withTest({ ...MEASURED, running: true, job_id: 'job-9' } as Said);
 		const row = panel()?.querySelector('[id="performance.benchmark"]');
 		expect(row?.querySelectorAll('.presses button')).toHaveLength(2);
-		expect(row?.classList.contains('loose')).toBe(true);
+		expect(row?.classList.contains('wide')).toBe(true);
 	});
 
 	it('says how long a whole run takes here, and folds what helps until a run is going', async () => {

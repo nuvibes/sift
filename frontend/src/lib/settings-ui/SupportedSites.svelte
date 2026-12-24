@@ -226,20 +226,6 @@
 		align-items: baseline;
 	}
 
-	/* Beside each other over a wide table: what Sift can do, then the cookies. */
-	@media (min-width: 1536px) {
-		.answer-key {
-			grid-auto-flow: column;
-			grid-template-columns: repeat(2, max-content minmax(0, 1fr));
-			grid-template-rows: repeat(3, auto);
-			max-inline-size: none;
-		}
-
-		.answer-key li {
-			grid-column: span 2;
-		}
-	}
-
 	/* The badge starts its column and keeps its own size. */
 	.answer-key li > :global(.badge) {
 		justify-self: start;

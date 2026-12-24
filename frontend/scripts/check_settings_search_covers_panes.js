@@ -50,6 +50,16 @@ const NOT_A_PANE = /\.test\.svelte$|Probe/;
  * @type {Record<string, Record<string, string>>}
  */
 const EXCUSED = {
+	'DatabaseSwitcher.svelte': {
+		'Name for the copy': 'a box of the Duplicate form, found by that row'
+	},
+	'FingerprintSubscriptions.svelte': {
+		Name: 'a box of the Subscribe form, found by its heading',
+		Address: 'a box of the Subscribe form, found by its heading'
+	},
+	'FromStash.svelte': {
+		'Name for the new library': 'a box under Migrate from Stash, found by that row'
+	},
 	'GraphicsCard.svelte': {
 		'What the GPU reported': 'the answer to Test the GPU, found by that row',
 		'Last download': 'the answer to Download the GPU runtime, found by that row'

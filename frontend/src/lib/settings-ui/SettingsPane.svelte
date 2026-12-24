@@ -30,7 +30,6 @@
 	import DrilldownPage from './DrilldownPage.svelte';
 	import SettingsTitle from './SettingsTitle.svelte';
 	import { drilldown } from './drilldown.svelte';
-	import { fillColumns } from './columns';
 	import { labelFor, sectionFor, settledSection, SETTINGS_SECTIONS } from './sections';
 	import { sectionPlace } from './settings-path';
 	import { heldHere, holdPane, READ_ONLY_NOTE } from './read-only';
@@ -73,8 +72,7 @@
 	class="section-body section-stack"
 	class:away={drilldown.title !== null}
 	data-section={showing}
-	data-layout={mayOpen ? (here?.layout ?? 'columns') : 'centered'}
-	{@attach fillColumns}
+	data-layout={mayOpen ? here?.layout : undefined}
 >
 	{#if !mayOpen}
 		<!-- A pane this account may not open, reached by a panel rather than by its address (the
@@ -163,47 +161,10 @@
 		margin-block-end: var(--space-4);
 	}
 
-	/* One column of rows, in the middle of the pane. */
+	/* One column of rows at every width, in the middle of the pane; only a `table` takes it whole. */
 	:global(:is(.section-body, .sub-page):not([data-layout='table'])) {
 		max-inline-size: var(--settings-measure);
 		margin-inline: auto;
-	}
-
-	/* From the window whose sheet holds two readable columns, the groups flow down two
-	 * (`fillColumns` says where the second starts); a page with nothing for a second keeps one. */
-	@media (min-width: 1536px) {
-		:global([data-layout='columns']:not([data-one-column])) {
-			max-inline-size: none;
-			column-count: 2;
-			column-gap: var(--space-16);
-		}
-
-		/* The page's title and first sentence, and what is a table or cards, stand across both. */
-		:global(
-			[data-layout='columns']
-				:is(.settings-title, .held-note, .across-columns, .lede:not(.group *, .section-heading ~ *))
-		) {
-			column-span: all;
-		}
-
-		:global([data-column-start]) {
-			break-before: column;
-		}
-
-		/* The two columns' first lines stand level: a row that opens the page keeps only what its name
-		 * is shorter than a heading, and a press beside the heading that opens a column adds none. */
-		:global(
-			[data-layout='columns']:not([data-one-column])
-				:is(.title-slot, .lede:not(.group *, .section-heading ~ *))
-				+ *
-				.ruled-row:not(:is(.title-slot, .lede) + * * ~ *, :is(.title-slot, .lede) + * * ~ * *)
-		) {
-			padding-block-start: var(--space-half);
-		}
-
-		:global([data-column-start] > .heading-line > .actions) {
-			block-size: 0;
-		}
 	}
 
 	/* Reading has a maximum measure, and a pane's prose takes the row help's: the lede under the

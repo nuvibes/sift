@@ -26,7 +26,15 @@ const PRESSES: { pane: string; press: string }[] = [
 	{ pane: 'DatabaseSwitcher', press: '{COPY.create}' },
 	{ pane: 'DatabaseSwitcher', press: 'action={DUPLICATE.begin}' },
 	{ pane: 'DatabaseSwitcher', press: 'action={COPY.chooseFile}' },
-	{ pane: 'DatabaseSwitcher', press: '{COPY.importChoose}' }
+	{ pane: 'DatabaseSwitcher', press: '{COPY.importChoose}' },
+	{ pane: 'DatabaseSwitcher', press: '{COPY.upgrade}' },
+	{ pane: 'DatabaseSwitcher', press: '{COPY.importOpen}' },
+	{ pane: 'Performance', press: 'COPY.measure.apply(changes.length)' },
+	{ pane: 'Updates', press: 'COPY.downloadInstall(' },
+	{ pane: 'Updates', press: 'COPY.there.action(' },
+	{ pane: 'NetworkSharing', press: "'Open the firewall port'" },
+	{ pane: 'NetworkSharing', press: "'Open port on public networks'" },
+	{ pane: 'ServerFirewall', press: 'WORDS.action' }
 ];
 
 describe.each(PRESSES)('$pane', ({ pane, press }) => {

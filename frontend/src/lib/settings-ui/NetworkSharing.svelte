@@ -152,15 +152,16 @@
 
 			{#if shared.enabled && shared.address}
 				<!-- COVERED UNTIL IT IS ASKED FOR, and Copy is what makes that reasonable. -->
-				<FactRow
+				<LabelledRow
 					label="Address"
 					help="Install Sift on the other device, choose to connect to this library when it asks, and enter this address."
+					wide
 				>
 					<span class="address">
 						<ExitAddress address={shared.address} what="the address of the computer running Sift" />
 					</span>
 					<Button icon="content_copy" onclick={() => void copyAddress()}>Copy</Button>
-				</FactRow>
+				</LabelledRow>
 			{:else if shared.enabled}
 				<FactRow
 					label="Address"
@@ -194,15 +195,13 @@
 					Windows keeps port {shared.port} closed. If this is your own network, mark it as private in
 					Windows (Settings, Network &amp; internet, then the network's properties).
 				</p>
-				<div class="firewall">
+				<LabelledRow
+					help="Opening the port on public networks lets any device on the same network try to reach Sift."
+				>
 					<Button onclick={() => void openFirewall('any')} disabled={momentary(openingFirewall)}>
 						{openingFirewall ? 'Waiting\u2026' : 'Open port on public networks'}
 					</Button>
-					<p class="note small">
-						Opening the port on public networks lets any device on the same network try to reach
-						Sift.
-					</p>
-				</div>
+				</LabelledRow>
 			{:else if firewall.state === 'open'}
 				<p class="note">
 					Windows lets your other devices reach Sift on port {shared.port}. To undo this later, run
@@ -219,15 +218,15 @@
 					{/if}
 				</p>
 				{#if firewall.state === 'closed'}
-					<div class="firewall">
+					<LabelledRow>
+						{#snippet foot()}
+							Windows asks for your permission. Sift opens only port {shared?.port}, on private
+							networks only. The rule stays until you remove it, even if you uninstall Sift.
+						{/snippet}
 						<Button onclick={() => void openFirewall()} disabled={momentary(openingFirewall)}>
 							{openingFirewall ? 'Waiting\u2026' : 'Open the firewall port'}
 						</Button>
-						<p class="note small">
-							Windows asks for your permission. Sift opens only port {shared.port}, on private
-							networks only. The rule stays until you remove it, even if you uninstall Sift.
-						</p>
-					</div>
+					</LabelledRow>
 				{/if}
 				{#if firewall.state === 'unknown' || firewallRefused}
 					<p class="note">
@@ -267,22 +266,6 @@
 	   next heading on the screen would sit directly on it with nothing between them. */
 	.sharing {
 		margin-block-end: var(--space-8);
-	}
-
-	/* The button and the sentence that says what pressing it will do, kept together: that
-	   sentence is the whole of what somebody is agreeing to, so it belongs to the button and not
-	   to the paragraph above it. */
-	.firewall {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-2);
-		margin-block-start: var(--space-3);
-	}
-
-	/* A caption for the button above it rather than a paragraph of its own. */
-	.note.small {
-		font: var(--text-body-sm);
 	}
 
 	.to-copy {

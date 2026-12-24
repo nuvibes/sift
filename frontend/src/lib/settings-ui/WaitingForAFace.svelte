@@ -193,7 +193,7 @@
 	/* The name and its line on the left, the two presses on the right. */
 	.held {
 		margin: 0;
-		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+		padding: var(--space-1) 0;
 		list-style: none;
 		display: flex;
 		flex-direction: column;

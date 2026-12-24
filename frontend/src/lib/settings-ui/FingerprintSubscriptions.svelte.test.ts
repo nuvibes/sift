@@ -141,5 +141,5 @@ it("leaves a mistyped address to Sift's own answer, not the browser's", async ()
 
 	// The browser's check of a `type="url"` field stops the submit before Sift is asked, and the
 	// last answer stays on screen under an address it was never about.
-	expect(host.querySelector<HTMLFormElement>('form.subscribe')?.noValidate).toBe(true);
+	expect(host.querySelector<HTMLFormElement>('form')?.noValidate).toBe(true);
 });
