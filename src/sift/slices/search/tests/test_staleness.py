@@ -7,6 +7,7 @@ reindex. Each test is the sequence a person performs: edit, then search the new 
 
 from __future__ import annotations
 
+import asyncio
 import json
 from contextlib import AbstractAsyncContextManager
 from typing import cast
@@ -14,6 +15,7 @@ from typing import cast
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.access import visibility_refill
 from sift.kernel.db import Connection
 from sift.slices.search.tests.conftest import (
     PASSWORD,
@@ -439,7 +441,10 @@ def test_a_bulk_assign_opens_one_write_transaction_not_one_per_asset(
 
     def counting_write() -> AbstractAsyncContextManager[Connection]:
         nonlocal opened
-        opened += 1
+        # The pages that catch the stored counts up write on their own task, once, not per asset.
+        task = asyncio.current_task()
+        if task is None or task.get_name() != visibility_refill.PAGES_TASK:
+            opened += 1
         return real_write()  # type: ignore[no-any-return]
 
     database.write = counting_write
