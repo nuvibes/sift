@@ -43,7 +43,8 @@ SWITCH_WALKS = 3
 #: Said on the check once somebody canceled the switch-over's tasks: it waits for a press.
 SWITCH_ON_HOLD = (
     "Describing with the new models is on hold because its tasks were canceled. To continue, "
-    "press Describe again in Settings > Smart Search."
+    "press Describe again in Settings > Smart Search, or press Stop and delete there to keep "
+    "the models Smart Search uses now."
 )
 
 #: Once a second rather than once a chunk, so the write lock is not held for the download.
