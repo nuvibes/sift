@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from sift.kernel.access import visibility_owing
+from sift.kernel.access import viewer_leftover, visibility_owing
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.access.sites import FILES_SITES_REACH
 from sift.kernel.access.visibility_deferred import GLOBAL
@@ -267,6 +267,7 @@ _MOVE = (
     " SELECT user_id, <<FILED>>, <<UNDER>> FROM (<<TOLD>>) WHERE EXISTS (<<THIS>>)"
     " ON CONFLICT DO UPDATE SET after = ''",
     *visibility_owing.lost("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)"),
+    viewer_leftover.leave("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)"),
     "DELETE FROM viewer_assets WHERE user_id IN (SELECT user_id FROM (<<FILING>>))"
     " AND asset_id IN (SELECT asset_id FROM (<<FILES>>)) AND EXISTS (<<THIS>>)",
 )
@@ -306,11 +307,23 @@ def _sites_told(old: str, new: str) -> str:
     return vt._filled(_TOLD, KIND="site", THINGS=things, STATE="site_user_state", COLUMN="site_id")
 
 
-def _move(kind: str, files: str, quiet: str, told: str, filed: tuple[str, str]) -> list[str]:
-    """A move's statements: `told` reads whose answers it can change, `filed` the kind and the
-    thing their files are filed again under, both trigger expressions."""
+@dataclass(frozen=True)
+class Told:
+    """What a move of one kind reads, in the names of its step's row (`NEW.id`, `NEW.was`,
+    `NEW.now`, `NEW.kept`): its files, whether it is one that is recorded, whose answers it can
+    change, and the kind and the thing their files are filed again under."""
+
+    files: str
+    quiet: str
+    told: str
+    filed: tuple[str, str]
+
+
+def _move(kind: str, reads: Told) -> list[str]:
+    """A move's statements."""
     from sift.kernel.access.visibility_settled import OWED_FROM
 
+    files, quiet, told, filed = reads.files, reads.quiet, reads.told, reads.filed
     was, now = "NEW.was", "NEW.now"
     put_back = vt._filled(_PUT_BACK, KIND=kind, NOW=now, QUIET=quiet)
     many = vt._filled(_MANY, FILES=files).replace("<<N>>", str(OWED_FROM))
@@ -346,16 +359,16 @@ _UNDER_ITS_SITE = (
 )
 
 
-def username_moved() -> list[str]:
+def _username_told() -> Told:
     """Before a Username's files are staged: many and both Sites there, the move is recorded.
     Its files are filed again under the Site it now has; with none, every file of whoever is told."""
     there = " AND ".join(vt._filled(_SITE_THERE, ID=one) for one in ("NEW.was", "NEW.now"))
     told = _sites_told("NEW.was", "NEW.now")
     files = "SELECT asset_id FROM asset_usernames WHERE username_id = NEW.id"
-    return _move(USERNAME, files, there, told, _UNDER_ITS_SITE)
+    return Told(files, there, told, _UNDER_ITS_SITE)
 
 
-def site_moved() -> list[str]:
+def _site_told() -> Told:
     """The same of a Site given another parent, unless the new parent is within it."""
     simple = vt._filled(
         _SITE_SIMPLE,
@@ -364,7 +377,7 @@ def site_moved() -> list[str]:
     )
     told = _sites_told("NEW.was", "NEW.now")
     files = FILES_SITES_REACH.format(ancestors="= NEW.id")
-    return _move(SITE, files, simple, told, ("'site'", "NEW.id"))
+    return Told(files, simple, told, ("'site'", "NEW.id"))
 
 
 # A folder moved within its root to a parent the walk reaches and outside its own subtree; read
@@ -392,34 +405,44 @@ _SUBTREE_THEN = (
 )
 
 
-def folder_moved() -> list[str]:
-    """The same of a folder given another parent, its subtree's ancestry kept as it was."""
+def _folder_told() -> Told:
+    """The same of a folder given another parent."""
     things = vt._filled(_EITHER_NOT_BOTH, ONE=_ABOVE_THEN, OTHER=_ABOVE_NOW)
     told = vt._filled(
         _TOLD, KIND="folder", THINGS=things, STATE="folder_user_state", COLUMN="folder_id"
     )
-    made = _move(FOLDER, _FILES_UNDER, _FOLDER_SIMPLE, told, ("'folder'", "NEW.id"))
-    return [*made, vt._filled(_SUBTREE_THEN, RECORDED=recorded(FOLDER))]
+    return Told(_FILES_UNDER, _FOLDER_SIMPLE, told, ("'folder'", "NEW.id"))
 
 
 # A nationality decides no answer: nobody is told.
 _NOBODY = "SELECT NULL AS user_id WHERE 0"
 
 
-def person_moved() -> list[str]:
+def _person_told() -> Told:
     """The same of a person given another nationality, which changes nobody's answer."""
     files = "SELECT asset_id FROM asset_people WHERE person_id = NEW.id"
-    return _move(PERSON, files, "1", _NOBODY, ("'person'", "NEW.id"))
+    return Told(files, "1", _NOBODY, ("'person'", "NEW.id"))
+
+
+_TOLD_OF = {
+    USERNAME: _username_told,
+    SITE: _site_told,
+    FOLDER: _folder_told,
+    PERSON: _person_told,
+}
+
+
+def told_of(kind: str) -> Told:
+    """What a move of this kind reads."""
+    return _TOLD_OF[kind]()
 
 
 def steps() -> list[tuple[str, list[str]]]:
     """Each move's step, written once and called by its trigger."""
-    return [
-        (MOVED[USERNAME], username_moved()),
-        (MOVED[SITE], site_moved()),
-        (MOVED[FOLDER], folder_moved()),
-        (MOVED[PERSON], person_moved()),
-    ]
+    made = {kind: _move(kind, told_of(kind)) for kind in MOVED}
+    # A folder's subtree keeps its ancestry as it was.
+    made[FOLDER].append(vt._filled(_SUBTREE_THEN, RECORDED=recorded(FOLDER)))
+    return [(MOVED[kind], body) for kind, body in made.items()]
 
 
 # --- the pages behind it ---------------------------------------------------------------------------

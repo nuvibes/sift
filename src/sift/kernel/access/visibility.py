@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 
 from sift.kernel.access import (
+    viewer_leftover,
     visibility_by_media,
     visibility_by_viewed,
     visibility_due,
@@ -131,7 +132,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 41
+VERSION = 42
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -463,6 +464,7 @@ async def _create_triggers(connection: Connection) -> None:
     # both are there before any trigger can fire.
     await connection.execute(visibility_refill.CREATE)
     await connection.execute(visibility_owing.CREATE)
+    await connection.execute(viewer_leftover.CREATE)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await connection.execute(visibility_settled.CREATE_READ)
     for table in visibility_moving.TABLES:
@@ -633,7 +635,17 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (38, 39, _alone(refill_who_lost_many)),
         (1, 40, _alone(keep_the_newest)),
         (40, 41, _alone(owe_large_losses)),
+        (41, 42, _alone(leave_what_is_taken)),
     )
+
+
+async def leave_what_is_taken(connection: Connection) -> None:
+    """The version 42 step, safe to run again: the table a move lists the files it takes from a User
+    in, and the triggers rewritten so their order keys and words follow in pages. The rules are the
+    same, so nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.taken_files_left")
 
 
 async def owe_large_losses(connection: Connection) -> None:

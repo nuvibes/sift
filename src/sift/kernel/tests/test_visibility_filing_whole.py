@@ -511,7 +511,9 @@ async def test_a_show_picks_covers_once_when_its_filing_ends(
 
 
 @pytest.mark.parametrize("start", [False, True])
-async def test_covers_are_picked_a_few_a_write_or_by_a_start(library: Library, start: bool) -> None:
+async def test_covers_are_picked_a_few_a_write_also_after_a_start(
+    library: Library, start: bool
+) -> None:
     _lib, database, _guest, _files = library
     people = await _shown_again(library)
     paced = visibility_refill.Paced.largest()
@@ -525,10 +527,11 @@ async def test_covers_are_picked_a_few_a_write_or_by_a_start(library: Library, s
     if start:
         async with database.write() as connection:
             await visibility.keep_true(connection)
-    else:
-        for left in range(len(due) - 1, -1, -1):
-            assert await visibility_refill.next_page(database, paced)
-            assert len(await default_covers.due(database)) == left
+        # Left to the pages, as they stood.
+        assert await default_covers.due(database) == due
+    for left in range(len(due) - 1, -1, -1):
+        assert await visibility_refill.next_page(database, paced)
+        assert len(await default_covers.due(database)) == left
     assert await database.fetch_all("SELECT 1 FROM visibility_filing") == []
     assert await default_covers.due(database) == []
     await _paged(database)

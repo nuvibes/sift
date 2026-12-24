@@ -36,13 +36,8 @@ from sift.kernel.access.visibility_deferred import (
     CREATE_FILING,
     CREATE_MAY_DEFER,
     DEFER_FROM,
-    FILES_DONE,
-    FILING_PAGE,
     NEXT_FILING,
     NO_DEFER,
-    file_page,
-    filed,
-    filing_page,
 )
 from sift.kernel.audience import Audience
 from sift.kernel.changes import view_moved
@@ -847,22 +842,14 @@ if tuple(RUN.replace("<<STEP>>", s) for s in (SETTLE, ANSWERS, OWE, SETTLED)) !=
     raise RuntimeError("a filed page calls the steps by their names")  # pragma: no cover
 
 
-async def file_what_is_deferred(connection: Connection) -> None:
-    """At boot: a widening a stop left part filed, filed to the end, and nobody left deferring."""
+async def leave_what_is_deferred(connection: Connection) -> None:
+    """At boot: nobody left deferring, and a filing a stop left part done kept for the pages the
+    start wakes (`visibility_refill`), as the write that filed it left it to them."""
     if not await connection.execute_fetchall(_HOLDS_FILING):
         return
-    from sift.kernel.access import default_covers
-
     await connection.execute(NO_DEFER)
-    while filing := next(iter(await connection.execute_fetchall(NEXT_FILING)), None):
-        if filing["after"] == FILES_DONE:
-            await default_covers.pick_every_due(connection)
-            await filed(connection, filing)
-            continue
-        sql, values = filing_page(filing, FILING_PAGE)
-        files = [str(row[0]) for row in await connection.execute_fetchall(sql, values)]
-        await file_page(connection, filing, files, FILING_PAGE)
-    log.info("visibility.deferred_filed")
+    if await connection.execute_fetchall(NEXT_FILING):
+        log.info("visibility.deferred_paged")
 
 
 _HOLDS_FILING = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_filing'"
@@ -954,10 +941,9 @@ async def later_steps(connection: Connection, on_disk: int) -> None:
 
 
 async def fold_what_is_owed(connection: Connection) -> None:
-    """At boot: a widening a stop left part filed, filed to the end. Counts a stop left owed, and
-    files waiting on a move, are folded by the pages the start wakes (`visibility_refill`), each
-    its own write: the start holds no fold."""
-    await file_what_is_deferred(connection)
+    """At boot: what a stop left to file, counts left owed and files waiting on a move are taken by
+    the pages the start wakes (`visibility_refill`), each its own write: the start holds none."""
+    await leave_what_is_deferred(connection)
     if await connection.execute_fetchall(ANY_OWED):
         log.info("visibility.owed_paged")
 

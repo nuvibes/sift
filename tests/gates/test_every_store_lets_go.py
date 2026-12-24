@@ -101,6 +101,11 @@ KEEPS_ITS_IDS: dict[str, str] = {
         "read; once a copy has seen it `FORGET_SEEN` takes the row (semantic/kept_prints.py). "
         "Until then no read can reach it: every lookup needs a hash."
     ),
+    "viewer_leftover": (
+        "The files taken from a viewer whose sort keys and words are still to be cleared, kept "
+        "after a file goes so that they are: the pages behind the write empty it within minutes "
+        "(`clear_page` in kernel/access/viewer_leftover.py), and no read answers from it."
+    ),
 }
 
 #: Tables a trigger empties of a file in the write that removes it: a row of its own, deleted by an
@@ -131,7 +136,8 @@ CLEARED_BY_TRIGGERS |= {
 CLEARED_BY_TRIGGERS |= {
     "viewer_order_keys": (
         "One viewer's own sort keys, a row per file they are shown: deleted with the file's "
-        "verdict in the write that removes it (`viewer_orders_unshown`)."
+        "verdict in the write that removes it (`viewer_orders_unshown`), or, taken from the viewer "
+        "among many first, by a page (`viewer_leftover`)."
     )
 }
 

@@ -3,7 +3,7 @@
 
 One index per viewer, holding a row per stored verdict and nothing else, so a typed word is
 answered from that index alone: its cost and its ranking follow what the viewer may see and no
-other file. The indexes are a fixed set of tables, each lent to one viewer; a viewer beyond the
+other file, but for what `viewer_leftover` lists. The indexes are a fixed set of tables, each lent to one viewer; a viewer beyond the
 set has none and is answered row by row, as correctly and more slowly. Kept by triggers on the
 verdict, the word index's map and the users, in the write that changes any of them; checked at
 every start after the verdict's own check.
@@ -11,6 +11,7 @@ every start after the verdict's own check.
 
 from __future__ import annotations
 
+from sift.kernel.access import viewer_leftover
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
 from sift.kernel.log import get_logger
@@ -20,7 +21,7 @@ from sift.kernel.sql_splice import splice
 log = get_logger(__name__)
 
 COMPONENT = "viewer_words"
-VERSION = 2
+VERSION = 3
 
 #: The indexes there are, by number: how many viewers hold one at once.
 _EVERY_SLOT = range(1, 17)
@@ -119,16 +120,31 @@ _RETURN = (
 )
 
 
-def _row_trigger(step: str, event: str, row: str) -> tuple[str, str, str]:
-    """A verdict's row handed with its viewer's slot to the step; no slot, nothing done."""
+def _handed(step: str, row: str, when: str = "1") -> str:
+    """A verdict's row handed with its viewer's slot to the step where `when` holds."""
     return (
-        "viewer_words_" + step,
-        "viewer_assets",
-        f"AFTER {event} ON viewer_assets WHEN {_HOLDS_A_SLOT.format(row + '.user_id')} BEGIN"  # noqa: S608
-        f" INSERT INTO {_STEPS[step]} (slot, asset_id) VALUES"
-        f" ((SELECT s.slot FROM viewer_word_slots s WHERE s.user_id = {row}.user_id),"
-        f" {row}.asset_id); END",
+        f"INSERT INTO {_STEPS[step]} (slot, asset_id) SELECT s.slot, {row}.asset_id"  # noqa: S608
+        f" FROM viewer_word_slots s WHERE s.user_id = {row}.user_id AND {when};"
     )
+
+
+#: A verdict's row given: what was left of the file goes first, since a row is never written twice.
+_SHOWN = (
+    "viewer_words_shown",
+    "viewer_assets",
+    f"AFTER INSERT ON viewer_assets WHEN {_HOLDS_A_SLOT.format('NEW.user_id')} BEGIN "
+    + _handed("unshown", "NEW", viewer_leftover.listed("NEW"))
+    + " "
+    + _handed("shown", "NEW")
+    + f" {viewer_leftover.unlisted('NEW')}; END",
+)
+#: One taken, unless the write listed it for the pages.
+_UNSHOWN = (
+    "viewer_words_unshown",
+    "viewer_assets",
+    f"AFTER DELETE ON viewer_assets WHEN {_HOLDS_A_SLOT.format('OLD.user_id')}"
+    f" AND NOT {viewer_leftover.listed('OLD')} BEGIN " + _handed("unshown", "OLD") + " END",
+)
 
 
 def _step_triggers(step: str) -> tuple[tuple[str, str, str], ...]:
@@ -140,9 +156,9 @@ def _step_triggers(step: str) -> tuple[tuple[str, str, str], ...]:
 #: Name, table and text of each trigger. A verdict row or a map row carries its own words in and
 #: out; a user is lent a slot on becoming somebody who is not an admin and returns it emptied.
 TRIGGERS: tuple[tuple[str, str, str], ...] = (
-    _row_trigger("shown", "INSERT", "NEW"),
+    _SHOWN,
     *_step_triggers("shown"),
-    _row_trigger("unshown", "DELETE", "OLD"),
+    _UNSHOWN,
     *_step_triggers("unshown"),
     (
         "viewer_words_written",
@@ -219,16 +235,22 @@ _LEND_SLOTS = splice(
     " ON waiting.place = free.place",
     NUMBERS=_SLOT_NUMBERS,
 )
-#: How many rows a slot holds, and how many it is owed: off the kept counts while every file is
-#: indexed, else counted.
-_HELD = "SELECT COUNT(*) FROM <<T>>_docsize"
+#: How many rows a slot holds, but the ones left for the pages, and how many each lent slot is
+#: owed: off the kept counts, read once for all of them, while every file is indexed, else counted.
+_HELD = (
+    "SELECT (SELECT COUNT(*) FROM <<T>>_docsize) - (SELECT COUNT(*) FROM viewer_leftover p"  # noqa: S608
+    " CROSS JOIN viewer_word_slots s ON s.user_id = p.user_id AND s.slot = <<N>>"
+    " CROSS JOIN assets_fts_rows r ON r.asset_id = p.asset_id"
+    " CROSS JOIN <<T>>_docsize d ON d.id = r.fts_rowid WHERE "
+    + viewer_leftover.not_theirs("p")
+    + ")"
+)
 _OWED = splice(
-    "SELECT CASE WHEN (SELECT n FROM search_unindexed WHERE id = 1) = 0 THEN"
-    " (SELECT COALESCE(SUM(t.permitted), 0) FROM viewer_word_slots s"
-    " JOIN {{KEPT}} t ON t.user_id = s.user_id WHERE s.slot = <<N>>)"
-    " ELSE (SELECT COUNT(*) FROM viewer_word_slots s"
-    " CROSS JOIN viewer_assets v ON v.user_id = s.user_id"
-    " CROSS JOIN assets_fts_rows r ON r.asset_id = v.asset_id WHERE s.slot = <<N>>) END",
+    "SELECT s.slot, CASE WHEN (SELECT n FROM search_unindexed WHERE id = 1) = 0"
+    " THEN COALESCE(t.permitted, 0)"
+    " ELSE (SELECT COUNT(*) FROM viewer_assets v CROSS JOIN assets_fts_rows r"
+    " ON r.asset_id = v.asset_id WHERE v.user_id = s.user_id) END"
+    " FROM viewer_word_slots s LEFT JOIN {{KEPT}} t ON t.user_id = s.user_id",
     KEPT=kept_counts(CountsOf.LIBRARY, "permitted", reader=None),
 )
 _ROW = "rowid, asset_id, " + _LISTED
@@ -279,13 +301,18 @@ _SHORT_TERMS = (
 def matches(slot: int, *, indexed: bool, short: bool) -> str:
     """The files of one viewer's own index holding the words, best match first and then newest:
     `:text_match` from the index when `indexed`, each of `:text_contains`'s short terms tested on
-    the rows that leaves when `short`. Nothing outside that index is read to find or rank them."""
+    the rows that leaves when `short`. No other viewer's words are read to find or rank them."""
     found = f" AND w.{table(slot)} MATCH :text_match" if indexed else ""
     rank = f"bm25({table(slot)}), " if indexed else ""
     return (
         f"SELECT w.asset_id AS id FROM {table(slot)} w"  # noqa: S608
         " CROSS JOIN assets a ON a.id = w.asset_id"
-        f" WHERE 1 = 1{found}{_SHORT_TERMS if short else ''}"
+        # The verdict too, while a file taken may still have its words here (`viewer_leftover`):
+        # asked of every match always, it is a third of a search that finds most files.
+        f" WHERE (NOT EXISTS ({viewer_leftover.ANY}) OR EXISTS (SELECT 1 FROM viewer_assets v"
+        " WHERE v.asset_id = w.asset_id AND v.user_id ="
+        f" (SELECT s.user_id FROM viewer_word_slots s WHERE s.slot = {slot:d})))"
+        f"{found}{_SHORT_TERMS if short else ''}"
         f" ORDER BY {rank}a.added_at DESC, a.id DESC"
     )
 
@@ -295,7 +322,6 @@ _DROP_EACH = tuple(_of("DROP TABLE IF EXISTS <<T>>", slot) for slot in _EVERY_SL
 _CREATE_EACH = tuple(_of(_CREATE_INDEX, slot) for slot in _EVERY_SLOT)
 _ROWS_OF_EACH = tuple(_of(_ROWS, slot) for slot in _EVERY_SLOT)
 _HELD_BY_EACH = tuple(_of(_HELD, slot) for slot in _EVERY_SLOT)
-_OWED_TO_EACH = tuple(_of(_OWED, slot) for slot in _EVERY_SLOT)
 _DIFFERENCES_OF_EACH = tuple(_of(_DIFFERENCES, slot) for slot in _EVERY_SLOT)
 
 
@@ -354,7 +380,7 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_SLOTS)
         rows = await rebuild(connection)
         log.info("viewer_words.built", rows=rows)
-    if 0 < on_disk < 2:
+    if 0 < on_disk < 3:
         # The same answers kept by other triggers: no index is written again.
         await _write_triggers(connection)
 
@@ -372,8 +398,9 @@ async def _out_of_step(connection: Connection) -> str:
         return "missing"
     if await _count(connection, _SLOTS_OWED):
         return "slots"
-    for holds, owed in zip(_HELD_BY_EACH, _OWED_TO_EACH, strict=True):
-        if await _count(connection, holds) != await _count(connection, owed):
+    owed = {int(row[0]): int(row[1]) for row in await connection.execute_fetchall(_OWED)}
+    for slot, holds in zip(_EVERY_SLOT, _HELD_BY_EACH, strict=True):
+        if await _count(connection, holds) != owed.get(slot, 0):
             return "rows"
     return ""
 

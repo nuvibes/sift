@@ -10,6 +10,7 @@ them; checked at every start after the verdict's own check.
 
 from __future__ import annotations
 
+from sift.kernel.access import viewer_leftover
 from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import table_exists
@@ -17,7 +18,7 @@ from sift.kernel.migrations import table_exists
 log = get_logger(__name__)
 
 COMPONENT = "viewer_orders"
-VERSION = 1
+VERSION = 2
 
 TABLE = "viewer_order_keys"
 
@@ -92,7 +93,9 @@ TRIGGERS: tuple[tuple[str, str, str], ...] = (
     (
         "viewer_orders_unshown",
         "viewer_assets",
-        "AFTER DELETE ON viewer_assets BEGIN DELETE FROM viewer_order_keys"
+        # One the write listed is left for the pages.
+        f"AFTER DELETE ON viewer_assets WHEN NOT {viewer_leftover.listed('OLD')}"  # noqa: S608
+        " BEGIN DELETE FROM viewer_order_keys"
         " WHERE asset_id = OLD.asset_id AND user_id = OLD.user_id; END",
     ),
     (
@@ -154,10 +157,15 @@ _INDEXES_PRESENT = (
     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'viewer_order_keys'"
     " AND name LIKE 'ix_viewer_order_%'"
 )
-#: Viewers whose rows are not as many as their verdicts, an admin owed none.
+#: Viewers whose rows, but the ones left for the pages, are not as many as their verdicts, an admin
+#: owed none.
 _ROWS_OWED = (
-    "SELECT COUNT(*) FROM users u WHERE"
+    "SELECT COUNT(*) FROM users u WHERE"  # noqa: S608
     " (SELECT COUNT(*) FROM viewer_order_keys k WHERE k.user_id = u.id)"
+    " - (SELECT COUNT(*) FROM viewer_leftover p CROSS JOIN viewer_order_keys k"
+    " ON k.user_id = p.user_id AND k.asset_id = p.asset_id WHERE p.user_id = u.id AND "
+    + viewer_leftover.not_theirs("p")
+    + ")"
     " <> CASE WHEN u.role = 'admin' THEN 0"
     " ELSE (SELECT COUNT(*) FROM viewer_assets v WHERE v.user_id = u.id) END"
 )
@@ -220,6 +228,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         rows = await rebuild(connection)
         log.info("viewer_orders.built", rows=rows)
+    if 0 < on_disk < 2:
+        # The same keys kept by other triggers: no row is written again.
+        await _write_triggers(connection)
 
 
 async def _out_of_step(connection: Connection) -> str:

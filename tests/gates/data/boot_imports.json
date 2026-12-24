@@ -1,5 +1,5 @@
 {
-  "sift_modules": 1172,
+  "sift_modules": 1174,
   "never_at_start": [
     "onnxruntime",
     "sentencepiece",

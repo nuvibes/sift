@@ -1,7 +1,7 @@
 {
   "versions": {
     "identity": 4,
-    "viewer_orders": 1,
+    "viewer_orders": 2,
     "workbench": 23,
     "access": 6,
     "benchmarks": 3,
@@ -17,7 +17,7 @@
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 41,
+    "visibility": 42,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -43,7 +43,7 @@
     "swap": 14,
     "tidy": 1,
     "tunnels": 1,
-    "viewer_words": 2,
+    "viewer_words": 3,
     "watermarks": 9,
     "gone_from_hidden": 1,
     "merged_lines": 1
@@ -3780,6 +3780,16 @@
         "primary key ( kind , thing_id , decision_id )"
       ],
       "options": "without rowid"
+    },
+    "viewer_leftover": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "asset_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( user_id , asset_id )"
+      ],
+      "options": "without rowid"
     }
   },
   "virtual": {
@@ -4862,7 +4872,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "378202b7f70b2b712d2cdd49b493deaa39422e33e2f2ba9e775da1fc8cb1d239"
+        "digest": "c91f5d3d5927df52c3e5aa70ce3f7d2217c55e2dfc65949167d9f64475caac6a"
       }
     ],
     "stash_waiting_run": [

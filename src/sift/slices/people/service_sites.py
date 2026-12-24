@@ -17,6 +17,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.access.entity_facets import tag_seen_binds
 from sift.kernel.access.sites import SITE_WITHIN
+from sift.kernel.access.visibility_withdrawing import SITE, withdrawn_first
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content.user_state import OpinionKind
 from sift.kernel.cover_frame import CoverFrame
@@ -417,7 +418,10 @@ class SiteRecordMixin(PeopleBase):
             ]
         if parent_id != (str(was["id"]) if was is not None else None):
             moved["parent"] = wanted or None
-        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
+        async with (
+            withdrawn_first(self._db, SITE, site_id, parent_id),
+            telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection,
+        ):
             await connection.execute(_CLEAR_SITE_ALIASES, (site_id,))
             await _write_aliases(connection, site_id, aliases, held, unseen, now)
             await connection.execute(_SET_SITE_PARENT, (parent_id, site_id))

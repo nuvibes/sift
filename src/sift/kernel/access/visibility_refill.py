@@ -24,6 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from sift.kernel.access import viewer_leftover
 from sift.kernel.access import visibility_deferred as vd
 from sift.kernel.access import visibility_moving as vm
 from sift.kernel.access import visibility_newest as vn
@@ -129,6 +130,7 @@ class Paced:
     def __init__(self) -> None:
         self.filing = PagePacer(FIRST_PAGE, most=vd.FILING_PAGE, apart=True)
         self.covers = PagePacer(FIRST_COVERS, most=vd.FILING_PAGE, apart=True)
+        self.leftover = PagePacer(FIRST_PAGE, most=viewer_leftover.PAGE, apart=True)
         self.refill = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
         self.fold = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
         self.newest = PagePacer(FIRST_FOLDERS, most=vn.FIND_PAGE, apart=True)
@@ -139,9 +141,10 @@ class Paced:
     def largest(cls) -> Paced:
         """Every page the largest of its kind, whatever it held: the same pages on any machine."""
         paced = cls()
-        filing, owed = vd.FILING_PAGE, vs.OWED_FOLD_PAGE
+        filing, owed, left = vd.FILING_PAGE, vs.OWED_FOLD_PAGE, viewer_leftover.PAGE
         paced.filing = PagePacer(filing, most=filing, least=filing)
         paced.covers = PagePacer(filing, most=filing, least=filing)
+        paced.leftover = PagePacer(left, most=left, least=left)
         paced.refill = PagePacer(owed, most=owed, least=owed)
         paced.fold = PagePacer(owed, most=owed, least=owed)
         paced.newest = PagePacer(vn.FIND_PAGE, most=vn.FIND_PAGE, least=vn.FIND_PAGE)
@@ -223,12 +226,18 @@ async def _filing_page(database: Database, filing: Row, paced: Paced) -> None:
 _ONE_PAGE_AT_A_TIME: weakref.WeakKeyDictionary[Database, asyncio.Lock] = weakref.WeakKeyDictionary()
 
 
+def no_page_runs(database: Database) -> asyncio.Lock:
+    """Held, no page of this database runs. Never asked for inside a write: a page writes."""
+    return _ONE_PAGE_AT_A_TIME.setdefault(database, asyncio.Lock())
+
+
 async def next_page(database: Database, paced: Paced | None = None) -> bool:
     """One page of what a press left owed, in its own write: a filing first, so a refill reads
-    rows already decided, then a refill, then a fold, then the folders whose newest file went.
+    rows already decided, then the keys and words of files taken, then a refill, then a fold, then
+    the folders whose newest file went.
     False when nothing is owed. Without `paced` each page is the largest of its kind. A press's
     own run and the background's take turns, so the files read ahead are one filing's."""
-    async with _ONE_PAGE_AT_A_TIME.setdefault(database, asyncio.Lock()):
+    async with no_page_runs(database):
         return await _next_page(database, paced or Paced.largest())
 
 
@@ -238,6 +247,14 @@ async def _next_page(database: Database, paced: Paced) -> bool:
     filing = await database.fetch_one(vd.NEXT_FILING)
     if filing is not None:
         await _filing_page(database, filing, paced)
+        return True
+    if await database.fetch_one(viewer_leftover.ANY) is not None:
+        # After the filings, which give some of the files back. Nobody is told: a reader joins the
+        # verdict, so no answer moves.
+        async with database.write() as connection:
+            began = time.monotonic()
+            await viewer_leftover.clear_page(connection, paced.leftover.size)
+        paced.held(paced.leftover, began)
         return True
     pacer, more = paced.refill, True
     async with database.write() as connection:
@@ -277,6 +294,7 @@ ANY_PAGE = (
     "SELECT 1 WHERE EXISTS (SELECT 1 FROM visibility_refill)"  # noqa: S608
     " OR EXISTS (SELECT 1 FROM visibility_filing) OR EXISTS (SELECT 1 FROM visibility_owed"
     " WHERE owed = 1) OR EXISTS (SELECT 1 FROM visibility_move)"
+    " OR EXISTS (" + viewer_leftover.ANY + ")"
     " OR EXISTS (" + vn.ANY_TO_FIND + ")"
 )
 _HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_refill'"

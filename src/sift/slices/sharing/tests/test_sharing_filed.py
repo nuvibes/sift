@@ -200,7 +200,7 @@ async def test_a_stop_part_way_leaves_less_and_the_next_press_takes_up_the_rest(
     assert await _seen(database, guest, root) == before
 
 
-async def test_only_a_press_that_files_defers_and_a_stop_is_filed_at_boot(
+async def test_only_a_press_that_files_defers_and_a_stop_is_filed_by_the_pages_after_the_start(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A grant written by anything else is decided in its own write. One that takes many files
@@ -220,7 +220,7 @@ async def test_only_a_press_that_files_defers_and_a_stop_is_filed_at_boot(
     assert [row["user_id"] for row in owed] == [guest]
     assert await database.fetch_one("SELECT 1 FROM visibility_refill") is None
 
-    # Pressed and stopped before a page: the boot files it whole and leaves nobody deferring.
+    # Pressed and stopped before a page: the start leaves nobody deferring, and the filing to its pages.
     _held_back(service, monkeypatch)
     admin = Viewer(id=lib.admin, role=Role.ADMIN)
     await service.share(admin, ObjectType.ROOT, root, guest, Effect.SHARE)
@@ -228,8 +228,10 @@ async def test_only_a_press_that_files_defers_and_a_stop_is_filed_at_boot(
     assert await _filing(database) == 1
     async with database.write() as connection:
         await visibility.keep_true(connection)
-    assert await _rows_wrong(database) == set() and await _filing(database) == 0
+    assert await _filing(database) == 1
     assert await database.fetch_one("SELECT 1 FROM visibility_may_defer") is None
+    await _every_page(database)
+    assert await _rows_wrong(database) == set() and await _filing(database) == 0
 
 
 async def test_a_library_at_version_nineteen_gains_the_filing_without_a_rebuild(

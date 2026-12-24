@@ -1199,7 +1199,7 @@ async def test_a_boot_before_the_filing_existed_has_nothing_deferred_to_file(
     temp_db: Database,
 ) -> None:
     async with temp_db.write() as connection:
-        await visibility_settled.file_what_is_deferred(connection)
+        await visibility_settled.leave_what_is_deferred(connection)
         tables = await connection.execute_fetchall(
             "SELECT name FROM sqlite_master WHERE name LIKE 'visibility%'"
         )

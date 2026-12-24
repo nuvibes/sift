@@ -1062,6 +1062,7 @@ READS_AN_AUDIENCE: dict[str, str] = {
     "kernel.access.stamps": "the users one thing decides for, whose picture addresses it moves",
     "kernel.cache_stamp": "the users whose picture addresses a write moved",
     "kernel.access.visibility_settled": "the users whose counts a fold of owed files moved",
+    "kernel.access.visibility_withdrawing": "the users a move about to be recorded takes files from",
     "slices.collections.service": "a collection's own readers, its owner and whoever is shown it",
     "slices.loops.service": "the makers of Loops that are theirs and the admins' alone to see",
 }

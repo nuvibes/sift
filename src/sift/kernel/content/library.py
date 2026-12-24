@@ -776,7 +776,13 @@ class LibraryStore:
             "id": folder.id,
         }
 
-        async with self._db.write() as connection:
+        # Imported here: who may see a folder is decided above this layer.
+        from sift.kernel.access.visibility_withdrawing import FOLDER, withdrawn_first
+
+        async with (
+            withdrawn_first(self._db, FOLDER, folder.id, str(holder["id"])),
+            self._db.write() as connection,
+        ):
             await connection.execute(_MOVE_FOLDERS, moved)
             await connection.execute(_RENAME_FOLDER, renamed)
             await connection.execute(_MOVE_LOCATIONS, moved)

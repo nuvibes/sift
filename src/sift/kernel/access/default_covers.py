@@ -824,13 +824,6 @@ async def pick_these(connection: Connection, things: Sequence[tuple[str, str]]) 
             await connection.execute(_PICK_THESE[kind], (json.dumps(ids),))
 
 
-async def pick_every_due(connection: Connection) -> None:
-    """The same of everything due, in the caller's write: a filing the start ends."""
-    for kind in KINDS:
-        rows = await connection.execute_fetchall(_DUE[kind])
-        await pick_these(connection, [(kind, str(row[0])) for row in rows])
-
-
 async def picked_once_per_write(connection: Connection) -> None:
     """Catalog version 95: a file moving in or out of Hidden is recorded, and the picks it can
     move are made again once when its write ends; whether a file is hidden is asked per user."""

@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A move that takes many files from Users takes them first, a page a write, and is recorded after.
+
+Its own write takes whatever a User still has of the files it moves, whoever makes it
+(`visibility_moving`); for several Users of a large Site that alone holds the writer for a second.
+So a press goes through `withdrawn_first`: the files are filed again for those Users before the
+first is taken, so a stop, or a move that is not made after all, gives them back in pages. A User
+sees less from the first page on, and never more.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
+
+from sift.kernel.access import (
+    viewer_leftover,
+    visibility_moving,
+    visibility_owing,
+    visibility_refill,
+)
+from sift.kernel.access import visibility_tables as vt
+from sift.kernel.audience import Audience
+from sift.kernel.changes import About, announce
+from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PagePacer
+from sift.kernel.log import get_logger
+
+if TYPE_CHECKING:
+    from sift.kernel.db import Database, Row
+
+log = get_logger("sift.kernel.access.visibility")
+
+SITE, FOLDER = visibility_moving.SITE, visibility_moving.FOLDER
+
+#: The files whose pairs the move's own write is left to take: fewer hold it well inside its budget.
+TAKEN_IN_PLACE = 1_000
+#: The pairs of a file and a User the first page takes, before any was measured, and the most
+#: files one takes.
+FIRST_PAIRS = 4_000
+MOST_PAGE = 10_000
+
+_PARENT = {
+    SITE: "SELECT parent_id AS was FROM sites WHERE id = :id",
+    FOLDER: "SELECT parent_id AS was FROM folders WHERE id = :id",
+}
+_STEP_ROW = re.compile(r"\bNEW\.(id|was|now|kept)\b")
+
+
+def _bound(text: str) -> str:
+    """A step's expression with its row's values bound by name."""
+    return _STEP_ROW.sub(r":\1", text)
+
+
+def _reads(kind: str) -> tuple[str, str, str]:
+    """Whom a move tells, the files it takes from any of them, and the filing kept for each."""
+    reads = visibility_moving.told_of(kind)
+    whom = f"SELECT user_id FROM ({reads.told}) WHERE {reads.quiet}"  # noqa: S608
+    files = (
+        f"SELECT DISTINCT f.asset_id FROM ({reads.files}) f WHERE EXISTS"  # noqa: S608
+        " (SELECT 1 FROM json_each(:users) u CROSS JOIN viewer_assets v"
+        " ON v.user_id = u.value AND v.asset_id = f.asset_id) ORDER BY f.asset_id"
+    )
+    filed = (
+        "INSERT INTO visibility_filing (user_id, object_type, object_id)"  # noqa: S608
+        f" SELECT value, {reads.filed[0]}, {reads.filed[1]} FROM json_each(:users) WHERE true"
+        " ON CONFLICT DO UPDATE SET after = ''"
+    )
+    return _bound(whom), _bound(files), _bound(filed)
+
+
+_READS = {kind: _reads(kind) for kind in _PARENT}
+
+_USERS = "SELECT value FROM json_each(:users)"
+_FILES = "SELECT value FROM json_each(:files)"
+_TAKE = (
+    *visibility_owing.lost(f"IN ({_USERS})", _FILES, "1"),
+    viewer_leftover.leave(f"IN ({_USERS})", _FILES, "1"),
+    vt._filled(
+        "DELETE FROM viewer_assets WHERE user_id IN (<<USERS>>) AND asset_id IN (<<FILES>>)",
+        USERS=_USERS,
+        FILES=_FILES,
+    ),
+)
+
+
+async def _told(database: Database, kind: str, asked: dict[str, object]) -> list[Row]:
+    """Users whose answers the move can change; nobody where it moves nothing. What it was
+    and whom it tells are kept in `asked` for the statements after."""
+    held = await database.fetch_one(_PARENT[kind], {"id": asked["id"]})
+    if held is None or held["was"] == asked["now"]:
+        return []
+    asked["was"] = held["was"]
+    users = await database.fetch_all(_READS[kind][0], asked)
+    asked["users"] = json.dumps([str(row["user_id"]) for row in users])
+    return users
+
+
+async def _take(
+    database: Database,
+    kind: str,
+    asked: dict[str, object],
+    users: Sequence[Row],
+    files: Sequence[str],
+) -> None:
+    first = max(FIRST_PAIRS // len(users), 1)
+    pacer = PagePacer(first, most=MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+    theirs = Audience.of(users)
+    at = 0
+    while at < len(files):
+        page = files[at : at + pacer.size]
+        async with database.write() as connection:
+            began = time.monotonic()
+            if at == 0:
+                await connection.execute(_READS[kind][2], asked)
+            bound = {"users": asked["users"], "files": json.dumps(page)}
+            for statement in _TAKE:
+                # nosemgrep: sift-no-string-built-sql (module constants)
+                await connection.execute(statement, bound)
+            announce(theirs, About.LIBRARY)
+        at += len(page)
+        pacer.held((time.monotonic() - began) * 1000)
+    log.info("visibility.withdrawn", kind=kind, users=len(users), files=len(files))
+
+
+@asynccontextmanager
+async def withdrawn_first(
+    database: Database, kind: str, object_id: str, parent_id: str | None
+) -> AsyncIterator[None]:
+    """Around the write giving a Site or a folder another parent, once nothing can refuse it: the
+    files it takes from Users taken first, and no page run meanwhile, which would give them back."""
+    asked: dict[str, object] = {"id": object_id, "now": parent_id, "kept": 1}
+    if not await _told(database, kind, asked):
+        yield
+        return
+    async with visibility_refill.no_page_runs(database):
+        # Read again: another press may have made the same move meanwhile.
+        users = await _told(database, kind, asked)
+        rows = await database.fetch_all(_READS[kind][1], asked) if users else []
+        if len(rows) >= TAKEN_IN_PLACE:
+            await _take(database, kind, asked, users, [str(row["asset_id"]) for row in rows])
+        yield

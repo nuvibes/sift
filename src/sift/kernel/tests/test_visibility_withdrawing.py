@@ -1,0 +1,482 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A press whose move takes many files from guests takes them a page a write and is recorded in one
+short write after; the guests' sort keys and words follow in pages. From the write that takes a
+file on, nothing shows it, finds it, counts it or opens it, wherever the pages stand; a move put
+back, two moves together, a press that fails and a stop at any point all end exact."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+import structlog
+
+from sift.kernel.access import (
+    NO_FILTER,
+    AllOf,
+    AssetFilter,
+    Repository,
+    Role,
+    Viewer,
+    Where,
+    viewer_leftover,
+    viewer_orders,
+    viewer_words,
+    visibility,
+    visibility_deferred,
+    visibility_refill,
+    visibility_withdrawing,
+)
+from sift.kernel.access.repository.asset_orders import THEIR_ORDERS
+from sift.kernel.access.search_index import index_on
+from sift.kernel.access.visibility_withdrawing import FOLDER, SITE, withdrawn_first
+from sift.kernel.config import Settings
+from sift.kernel.content import ContentStore
+from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import PagePacer
+from sift.kernel.ids import new_id
+from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.tests.test_visibility_moved_recorded import (
+    _GRANT,
+    _MOVE_FOLDER,
+    _MOVE_SITE,
+    Library,
+    _differences,
+    _folder,
+    _site,
+    _to_the_end,
+    _username,
+    library,
+)
+from sift.kernel.tests.test_visibility_refill import _over
+
+__all__ = ["library"]
+
+#: Files a page: a move of 400 takes seven of each kind.
+_PAGE = 60
+_FIVE = 5
+_WORD = "zqxw"
+_ADD_GUEST = (
+    "INSERT INTO users (id, username, password_hash, role, created_at)"
+    " VALUES (?, ?, 'x', 'guest', 0)"
+)
+_LEFT = "SELECT user_id, asset_id FROM viewer_leftover"
+
+
+@dataclass
+class Moving:
+    """A Site of many files under a parent shared with some guests."""
+
+    database: Database
+    access: Repository
+    site: str
+    parent: str
+    files: set[str]
+    guests: list[Viewer]
+
+
+@pytest.fixture(autouse=True)
+def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same pages on any machine, and a move of a few hundred files one that takes several."""
+    monkeypatch.setattr(visibility_withdrawing, "TAKEN_IN_PLACE", 100)
+    monkeypatch.setattr(
+        visibility_withdrawing,
+        "PagePacer",
+        lambda _first, **_more: PagePacer(_PAGE, most=_PAGE, least=_PAGE),
+    )
+
+
+def _access(database: Database, tmp_path: Path) -> Repository:
+    settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
+    return Repository(database, ContentStore(database, settings))
+
+
+async def _named(connection: Connection, files: set[str], name: str) -> None:
+    for asset_id in files:
+        await connection.execute(
+            "UPDATE assets SET original_filename = ? WHERE id = ?", (f"{name} {asset_id}", asset_id)
+        )
+    await index_on(connection, sorted(files))
+
+
+async def _guests(database: Database, kind: str, thing: str, count: int) -> list[Viewer]:
+    guests = [new_id() for _ in range(count)]
+    async with database.write() as connection:
+        for guest in guests:
+            await connection.execute(_ADD_GUEST, (guest, "guest-" + guest))
+            await connection.execute(_GRANT, (new_id(), kind, thing, guest))
+    await _to_the_end(database)
+    return [Viewer(id=guest, role=Role.GUEST) for guest in guests]
+
+
+@pytest.fixture
+async def moving(library: Library, tmp_path: Path) -> Moving:
+    _lib, database = library
+    _username_id, site, _there, files = await _username(database)
+    parent = await _site(database, "shared-above")
+    async with database.write() as connection:
+        await _named(connection, files, _WORD)
+    await database.execute(_MOVE_SITE, (parent, site))
+    await _to_the_end(database)
+    guests = await _guests(database, "site", parent, _FIVE)
+    return Moving(database, _access(database, tmp_path), site, parent, files, guests)
+
+
+async def _press(one: Moving, parent: str | None, site: str | None = None) -> None:
+    moved = site or one.site
+    async with withdrawn_first(one.database, SITE, moved, parent), one.database.write() as made:
+        await made.execute(_MOVE_SITE, (parent, moved))
+
+
+async def _rows(database: Database, guest: Viewer) -> set[str]:
+    rows = await database.fetch_all(
+        "SELECT asset_id FROM viewer_assets WHERE user_id = ?", (guest.id,)
+    )
+    return {str(row[0]) for row in rows}
+
+
+def _searched() -> AssetFilter:
+    return AssetFilter(where=AllOf((Where("text_match"),)), text=_WORD)
+
+
+async def _kept(one: Moving, guest: Viewer) -> tuple[int, int]:
+    """How many of the moved files the guest's sort keys and own words still hold."""
+    asked = json.dumps(sorted(one.files))
+    slot = await one.database.fetch_one(viewer_words.SLOT_OF, (guest.id,))
+    assert slot is not None
+    keys = await one.database.fetch_one(
+        "SELECT COUNT(*) AS n FROM viewer_order_keys WHERE user_id = ?"
+        " AND asset_id IN (SELECT value FROM json_each(?))",
+        (guest.id, asked),
+    )
+    words = await one.database.fetch_one(
+        # One of a fixed set of tables, named by a slot the module checks.
+        # nosemgrep: sift-no-string-built-sql
+        "SELECT COUNT(*) AS n FROM "  # noqa: S608
+        + viewer_words.table(int(slot["slot"]))
+        + " WHERE asset_id IN (SELECT value FROM json_each(?))",
+        (asked,),
+    )
+    assert keys is not None and words is not None
+    return int(keys["n"]), int(words["n"])
+
+
+async def _wall(
+    access: Repository, guest: Viewer, sort: str, asset_filter: AssetFilter = NO_FILTER
+) -> set[str]:
+    """Every file a wall shows, page after page, its total the same number."""
+    shown: list[str] = []
+    while True:
+        page = await access.visible_assets(
+            guest, limit=MAX_PAGE_SIZE, offset=len(shown), sort=sort, asset_filter=asset_filter
+        )
+        shown += [item.asset.id for item in page.items]
+        if len(page.items) < MAX_PAGE_SIZE:
+            assert page.total == len(shown) == len(set(shown)), sort
+            return set(shown)
+
+
+async def _agree(one: Moving, guest: Viewer) -> set[str]:
+    """The files the guest has now, everything a screen reads of them saying the same."""
+    theirs = await _rows(one.database, guest)
+    moved = theirs & one.files
+    assert await _wall(one.access, guest, "relevance", _searched()) == moved
+    kept = await one.access.word_matches(guest, _searched())
+    assert kept is not None and kept.count == len(moved)
+    for sort in THEIR_ORDERS:
+        assert await _wall(one.access, guest, sort) == theirs, sort
+    # A count is never over what they are shown; a file given back is counted by its page.
+    assert (await one.access.visible_counts(guest))[0] <= len(theirs)
+    columns = await one.access.facet_columns(guest, ("sites",), limit=200)
+    offered = {value.value: value.count for value in columns["sites"]}
+    assert offered.get("moved-from", 0) <= len(moved)
+    for asset_id in (min(one.files), max(one.files)):
+        opened = await one.access.get_asset(guest, asset_id)
+        assert (opened is not None) == (asset_id in moved)
+    assert await _over(one.database, guest.id) == []
+    return moved
+
+
+async def _whole(one: Moving) -> None:
+    """Nothing left to page, and every stored answer, sort key and word as one made afresh."""
+    await _to_the_end(one.database)
+    for guest in one.guests:
+        columns = await one.access.facet_columns(guest, ("sites",), limit=200)
+        offered = {value.value: value.count for value in columns["sites"]}
+        assert offered.get("moved-from", 0) == len(await _rows(one.database, guest) & one.files)
+    assert await _differences(one.database) == []
+    assert await one.database.fetch_all(_LEFT) == []
+    async with one.database.write() as connection:
+        assert await viewer_orders.differences(connection) == []
+        assert await viewer_words.differences(connection) == []
+
+
+def _after_each_write(
+    database: Database, monkeypatch: pytest.MonkeyPatch, look: Callable[[], Awaitable[None]]
+) -> None:
+    written = Database.write
+
+    @asynccontextmanager
+    async def looked_at(self: Database) -> AsyncIterator[Connection]:
+        async with written(self) as connection:
+            yield connection
+        if self is database:
+            await look()
+
+    monkeypatch.setattr(Database, "write", looked_at)
+
+
+async def test_five_guests_lose_a_moves_files_a_page_a_write_and_are_never_shown_one_again(
+    moving: Moving, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    had = {guest.id: await _agree(moving, guest) for guest in moving.guests}
+    assert all(files == moving.files for files in had.values())
+    most_taken = 0
+
+    async def look() -> None:
+        nonlocal most_taken
+        taken = 0
+        for guest in moving.guests:
+            now = await _rows(moving.database, guest) & moving.files
+            assert now <= had[guest.id], "a file taken came back"
+            taken += len(had[guest.id]) - len(now)
+            had[guest.id] = now
+        most_taken = max(most_taken, taken)
+
+    with monkeypatch.context() as patched:
+        _after_each_write(moving.database, patched, look)
+        await _press(moving, None)
+    # Everything is gone once the press ends, and no write took more than its page.
+    assert not any(had.values())
+    assert most_taken == _PAGE * _FIVE
+    pages = 0
+    while True:
+        for guest in moving.guests:
+            assert await _agree(moving, guest) == set()
+        if not await visibility_refill.next_page(moving.database):
+            break
+        pages += 1
+    assert pages > 1
+    await _whole(moving)
+
+
+async def test_the_write_that_records_the_move_leaves_the_sort_keys_and_words_to_the_pages(
+    moving: Moving,
+) -> None:
+    """Made without the press's pages, the move still takes every file in its own write."""
+    steps = 0
+
+    def counted() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    async with moving.database.write() as connection:
+        await connection.set_progress_handler(counted, 100)
+        await connection.execute(_MOVE_SITE, (None, moving.site))
+        await connection.set_progress_handler(lambda: 0, 0)
+    # About 130 steps a pair taken, and 90 more for its keys alone where they go in the write.
+    pairs = len(moving.files) * _FIVE
+    assert steps * 100 / pairs < 260, steps * 100 / pairs
+    left = {(str(row[0]), str(row[1])) for row in await moving.database.fetch_all(_LEFT)}
+    assert left == {(guest.id, one) for guest in moving.guests for one in moving.files}
+    for guest in moving.guests:
+        assert await _kept(moving, guest) == (len(moving.files), len(moving.files))
+    for guest in moving.guests:
+        assert await _agree(moving, guest) == set()
+    await _whole(moving)
+
+
+@pytest.mark.parametrize("pages", [0, 3, 9])
+async def test_a_move_put_back_before_the_pages_end_gives_every_file_back_with_its_words_now(
+    moving: Moving, pages: int
+) -> None:
+    renamed = set(sorted(moving.files)[::7])
+    await _press(moving, None)
+    paced = visibility_refill.Paced()
+    for name in ("filing", "leftover", "refill", "fold"):
+        setattr(paced, name, PagePacer(_PAGE, most=_PAGE, least=_PAGE))
+    for _page in range(pages):
+        assert await visibility_refill.next_page(moving.database, paced)
+    async with moving.database.write() as connection:
+        await _named(connection, renamed, "zqya " + _WORD)
+    await _press(moving, moving.parent)
+    while await visibility_refill.next_page(moving.database, paced):
+        await _agree(moving, moving.guests[0])
+    for guest in moving.guests:
+        assert await _agree(moving, guest) == moving.files
+    # Taken again, and nothing of it is left behind.
+    await _press(moving, None)
+    await _whole(moving)
+    assert await _agree(moving, moving.guests[0]) == set()
+
+
+async def test_a_file_given_back_another_way_keeps_its_keys_and_words_when_the_page_comes(
+    moving: Moving,
+) -> None:
+    lost, kept = moving.guests[:2]
+    everything = sorted(moving.files)
+    async with moving.database.write() as connection:
+        for asset_id in everything[:5]:
+            await connection.execute(_GRANT, (new_id(), "item", asset_id, kept.id))
+    await _press(moving, None)
+    given = everything[3:9]
+    async with moving.database.write() as connection:
+        await _named(connection, set(given[:3]), "zqya " + _WORD)
+        for asset_id in given:
+            await connection.execute(_GRANT, (new_id(), "item", asset_id, lost.id))
+    assert await _agree(moving, lost) == set(given)
+    while await moving.database.fetch_one(viewer_leftover.ANY) is not None:
+        async with moving.database.write() as connection:
+            await viewer_leftover.clear_page(connection, _PAGE)
+        assert await _agree(moving, lost) == set(given)
+    await _whole(moving)
+    assert await _agree(moving, lost) == set(given)
+    assert await _agree(moving, kept) == set(everything[:5])
+
+
+async def test_a_page_reads_the_verdict_again_before_it_clears_anything(moving: Moving) -> None:
+    """A pair listed while the file is theirs is let off the list with its keys and words kept."""
+    guest, (one, *_more) = moving.guests[0], sorted(moving.files)
+    async with moving.database.write() as connection:
+        await connection.execute(
+            "INSERT INTO viewer_leftover (user_id, asset_id) VALUES (?, ?)", (guest.id, one)
+        )
+        assert await viewer_leftover.clear_page(connection) == 1
+    assert await _kept(moving, guest) == (len(moving.files), len(moving.files))
+    await _whole(moving)
+
+
+async def test_two_presses_of_one_move_and_two_moves_together_end_exact(moving: Moving) -> None:
+    other = await _site(moving.database, "elsewhere")
+    async with moving.database.write() as connection:
+        await connection.execute(
+            "INSERT INTO usernames (id, site_id, name, created_at) VALUES ('second', ?, 'x', 0)",
+            (other,),
+        )
+        await connection.execute(
+            "INSERT INTO asset_usernames (username_id, asset_id)"
+            " SELECT 'second', id FROM assets ORDER BY id DESC LIMIT 300"
+        )
+        await connection.execute(_MOVE_SITE, (moving.parent, other))
+    await _to_the_end(moving.database)
+    await asyncio.gather(_press(moving, None), _press(moving, None), _press(moving, None, other))
+    for guest in moving.guests:
+        assert await _rows(moving.database, guest) == set()
+    await _whole(moving)
+    assert await _rows(moving.database, moving.guests[0]) == set()
+
+
+async def test_a_press_that_fails_after_the_files_were_taken_gives_them_back_in_pages(
+    moving: Moving,
+) -> None:
+    with pytest.raises(RuntimeError, match="refused"):
+        async with withdrawn_first(moving.database, SITE, moving.site, None):
+            raise RuntimeError("refused")
+    assert await _agree(moving, moving.guests[0]) == set()
+    await _whole(moving)
+    for guest in moving.guests:
+        assert await _agree(moving, guest) == moving.files
+
+
+@pytest.mark.parametrize("recorded", [False, True])
+async def test_a_stop_before_the_pages_end_is_finished_by_the_next_start(
+    library: Library, moving: Moving, tmp_path: Path, recorded: bool
+) -> None:
+    lib, database = library
+    if recorded:
+        await _press(moving, None)
+        assert await visibility_refill.next_page(database)
+    else:
+        async with withdrawn_first(database, SITE, moving.site, None):
+            pass
+    assert await database.fetch_one(viewer_leftover.ANY) is not None
+    await database.close()
+    again = Database(lib.path, readers=1)
+    await again.connect()
+    try:
+        with structlog.testing.capture_logs() as said:
+            await again.initialize_schema()
+        if not recorded:
+            # The start files none of it itself: what is left is the pages', as after the press.
+            assert await again.fetch_one(visibility_deferred.NEXT_FILING) is not None
+            for guest in moving.guests:
+                assert not await _rows(again, guest) & moving.files
+        # What the pages still owe is no fault: nothing is written again whole.
+        assert not [line for line in said if str(line["event"]).endswith(".rebuilt")]
+        moving.database, moving.access = again, _access(again, tmp_path)
+        for _again in range(2):
+            for guest in moving.guests:
+                assert await _agree(moving, guest) <= (set() if recorded else moving.files)
+            await _whole(moving)
+        for guest in moving.guests:
+            assert await _agree(moving, guest) == (set() if recorded else moving.files)
+    finally:
+        await again.close()
+        await database.connect()
+
+
+async def test_a_guest_made_an_admin_and_a_file_removed_leave_nothing_behind(
+    moving: Moving,
+) -> None:
+    await _press(moving, None)
+    gone, admin = min(moving.files), moving.guests[0].id
+    await moving.database.execute("DELETE FROM assets WHERE id = ?", (gone,))
+    await moving.database.execute("UPDATE users SET role = 'admin' WHERE id = ?", (admin,))
+    await moving.database.execute("DELETE FROM users WHERE id = ?", (moving.guests[1].id,))
+    await _whole(moving)
+    await moving.database.execute("UPDATE users SET role = 'guest' WHERE id = ?", (admin,))
+    await _whole(moving)
+    held = await moving.database.fetch_one(
+        "SELECT COUNT(*) AS n FROM viewer_order_keys WHERE asset_id = ?", (gone,)
+    )
+    assert held is not None and held["n"] == 0
+
+
+async def test_a_folder_leaving_a_shared_one_is_taken_first_and_a_move_nobody_loses_by_is_not(
+    library: Library,
+) -> None:
+    _lib, database = library
+    folder, parent, top, files = await _folder(database)
+    (guest,) = await _guests(database, "folder", parent, 1)
+    assert files <= await _rows(database, guest)
+    for to in (top, parent):
+        with structlog.testing.capture_logs() as said:
+            async with withdrawn_first(database, FOLDER, folder, to), database.write() as made:
+                await made.execute(_MOVE_FOLDER, (to, folder))
+        taken = [line for line in said if line["event"] == "visibility.withdrawn"]
+        # Back under the shared folder the guest only gains, and has none to take.
+        assert [line["files"] for line in taken] == ([len(files)] if to == top else [])
+        assert not files & await _rows(database, guest)
+        await _to_the_end(database)
+        assert await _differences(database) == []
+    assert files <= await _rows(database, guest)
+    async with withdrawn_first(database, FOLDER, "no-such-folder", top):
+        pass
+
+
+async def test_a_library_from_before_takes_the_new_triggers_without_writing_a_row_again(
+    moving: Moving,
+) -> None:
+    """The steps to visibility 42, viewer_words 3 and viewer_orders 2."""
+    async with moving.database.write() as connection:
+        for name in ("viewer_words_shown", "viewer_words_unshown", "viewer_orders_unshown"):
+            # nosemgrep: sift-no-string-built-sql (a literal trigger name)
+            await connection.execute("DROP TRIGGER " + name)
+        await visibility._drop_triggers(connection)
+        await connection.execute("DROP TABLE viewer_leftover")
+        with structlog.testing.capture_logs() as said:
+            await visibility.initialize(connection, 41)
+            await viewer_words.initialize(connection, 2)
+            await viewer_orders.initialize(connection, 1)
+            for kept in (visibility, viewer_words, viewer_orders):
+                await kept.keep_true(connection)
+    assert "visibility.taken_files_left" in {line["event"] for line in said}
+    assert not [line for line in said if "rebuil" in line["event"] or "repair" in line["event"]]
+    await _press(moving, None)
+    await _whole(moving)
