@@ -148,6 +148,9 @@ const HELD = `
 	:has(> [data-live='sometimes']:only-child) {
 		display: none !important;
 	}
+	[data-ground] {
+		visibility: hidden !important;
+	}
 `;
 
 /* A screen is photographed once it has stopped loading: no placeholder bone, nothing marked busy,
@@ -168,6 +171,19 @@ async function settle(page: Page): Promise<void> {
 		.catch(() => undefined);
 }
 
+const PICTURES = 'main img, main video, [role="dialog"] img, [role="dialog"] video';
+
+/* A picture drawn blurred is the ground the interface stands on, and its box reaches past whatever
+ * clips it. The mask would paint that whole box over the interface, so `HELD` hides it instead. */
+async function markGrounds(page: Page): Promise<void> {
+	await page.locator(PICTURES).evaluateAll((pictures) => {
+		for (const picture of pictures) {
+			const blurred = getComputedStyle(picture).filter.includes('blur(');
+			picture.toggleAttribute('data-ground', blurred);
+		}
+	});
+}
+
 interface Screen {
 	name: string;
 	path: string;
@@ -184,22 +200,22 @@ async function screen(
 	server: APIRequestContext | null,
 	{ name, path, also, from }: Screen
 ): Promise<void> {
-	const masked = [
-		'main img, main video, [role="dialog"] img, [role="dialog"] video',
-		...(also ? [also] : [])
-	].join(', ');
+	const masked = page
+		.locator([PICTURES, ...(also ? [also] : [])].join(', '))
+		.and(page.locator(':not([data-ground])'));
 	for (const [at, size] of PRESSED_VIEWPORTS.entries()) {
 		await page.setViewportSize(size);
 		await atRest(server);
 		await page.goto(path);
 		await settle(page);
 		await page.addStyleTag({ content: HELD });
+		await markGrounds(page);
 		if (from) await page.locator(from).evaluate((part) => part.scrollIntoView());
 		// The design width keeps the name its photographs always had; the others say their width.
 		const called = at === 0 ? `screen-${name}.png` : `screen-${name}-${size.width}.png`;
 		await expect.soft(page, `${name} at ${size.width}`).toHaveScreenshot(called, {
 			maxDiffPixelRatio: 0.01,
-			mask: [page.locator(masked)]
+			mask: [masked]
 		});
 	}
 }
