@@ -117,7 +117,7 @@ test('opening a result leaves ONE thing to close, not two', async ({ page }) => 
 	await expect(page).toHaveURL(/\/settings\/semantic/);
 
 	/* Beside the panel, by position: the veil and the corner button share a name. */
-	await page.mouse.click(20, 500);
+	await page.mouse.click(6, 500);
 
 	await expect(page).not.toHaveURL(/\/settings\//);
 });

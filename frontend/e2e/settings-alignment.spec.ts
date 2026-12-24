@@ -118,6 +118,42 @@ for (const section of SECTIONS) {
 	});
 }
 
+/** A file name with no break in it: longer than any name cell at any width. */
+const UNBROKEN = `pz-${'a'.repeat(110)}.sqlite3`;
+
+for (const width of [2286, 1280, 390]) {
+	test(`a file name with no break stays inside its cell at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/settings/backup');
+		const row = page.locator('[id="backup.import"]');
+		await expect(row).toBeVisible();
+		// A server with nobody to start it again greys the chooser; the name row is drawn from the
+		// chosen file alone, so the file goes to the input itself.
+		const input = row.locator('input[type="file"]');
+		await input.evaluate((one: HTMLInputElement) => (one.disabled = false));
+		await input.setInputFiles({
+			name: UNBROKEN,
+			mimeType: 'application/octet-stream',
+			buffer: Buffer.from('')
+		});
+
+		const name = page.locator('label[for="switcher-import-name"]');
+		await expect(name).toContainText(UNBROKEN);
+		const fits = await name.evaluate((label) => {
+			const box = document.getElementById('switcher-import-name')!.getBoundingClientRect();
+			const words = document.createRange();
+			words.selectNodeContents(label);
+			const drawn = words.getBoundingClientRect();
+			const apart = drawn.right <= box.left || drawn.bottom <= box.top;
+			return { inside: label.scrollWidth <= label.clientWidth, apart };
+		});
+		expect(fits, 'the name runs out of its cell or over its box').toEqual({
+			inside: true,
+			apart: true
+		});
+	});
+}
+
 test('and there are enough rows on those panes for that to have meant anything', async ({
 	page
 }) => {

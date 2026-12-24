@@ -132,6 +132,15 @@
 		padding: var(--space-4) 0;
 	}
 
+	/* A name with nothing drawn under it stands level with its press, as a setting row's does. */
+	.row:not(:has(.help, .foot :global(*))) {
+		align-items: center;
+	}
+
+	.foot:not(:has(:global(*))) {
+		display: none;
+	}
+
 	/* The line between rows, by the rule `LabelledRow` states: the lower row draws it, and only
 	   under another row, so a group's last row draws none. */
 	:global(:is(.ruled-row, :has(> .ruled-row))) + .row,

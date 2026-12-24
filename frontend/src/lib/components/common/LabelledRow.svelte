@@ -176,6 +176,8 @@
 		font-weight: 600;
 		color: var(--sift-ink);
 		line-height: 1.3;
+		/* A name can hold a file's: one with no break still wraps inside its cell. */
+		overflow-wrap: anywhere;
 	}
 
 	.help {
