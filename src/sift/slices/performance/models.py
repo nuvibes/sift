@@ -246,11 +246,8 @@ class GpuCard(Wire):
     name: str | None = None
     vram_bytes: int | None = None
     can_compute: bool = False
-    """Whether Sift could put a model on it, which today means an NVIDIA card with CUDA.
-
-    A chip built into the processor and a card in a slot is the ordinary shape of a machine, and
-    both belong in a description of it, but only one of them answers "which card will Smart
-    Search run on"."""
+    """Whether Sift can run its models on it, with GPU support downloaded or not: an NVIDIA card,
+    or on a machine without one an AMD card that isn't built into the processor."""
 
 
 class HardwareView(Wire):
@@ -301,7 +298,8 @@ class AcceleratorView(Wire):
     installed it themselves, at a version they chose. Then there is nothing to offer, and offering
     anyway would spend a gigabyte replacing something that works."""
     supported: bool
-    """Whether this machine could use it at all: an NVIDIA card has to be there and visible."""
+    """Whether this machine could use it at all: an NVIDIA card, or an AMD card that isn't
+    built into the processor."""
     download_bytes: int
     """How much would be fetched. Shown BEFORE anybody agrees to it: 1.3 GB is not a thing to
     start on somebody's connection and mention afterwards."""

@@ -12,7 +12,7 @@ import shutil
 import socket
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -100,17 +100,8 @@ class HardwareReport:
         return " - ".join(part for part in (self.cpu_model, cores, gpu) if part)
 
     gpu_cards: tuple[Card, ...] = ()
-    """EVERY graphics card the driver reports, in the order it reports them.
-
-    A list rather than one card, because a machine can have more than one and reporting only the
-    first is a description of somebody's computer that is quietly wrong. The FIRST is the one that
-    matters for work: it is the device CUDA uses unless it is told otherwise.
-
-    An integrated graphics chip is not in here and cannot be. This comes from NVIDIA's own tool,
-    which knows about NVIDIA cards and nothing else, and an integrated chip is not something Sift
-    could put a model on anyway. What it can do for video is answered by `transcode_encoders`,
-    which is measured rather than named.
-    """
+    """Every graphics card and built-in chip found, NVIDIA's first; `can_compute` says which of
+    them Sift can use, as the first listed may be a chip built into the processor."""
     gpu_driver: str | None = None
     """The driver version behind that card. Distinct from the card: one Sift can see with a driver
     too old to drive it is the case that produces the least useful silence."""
@@ -324,12 +315,8 @@ class Card:
     driver: str | None = None
     vram_bytes: int | None = None
     can_compute: bool = False
-    """Whether Sift could put a model on it, which today means an NVIDIA card with CUDA.
-
-    A machine can have several adapters and only one of them do work: an AMD chip built into the
-    processor and an NVIDIA card in a slot is the ordinary shape. Both belong in a description of
-    the machine; only one of them is the answer to "which card will Smart Search run on", and a
-    list that did not say which would be a list somebody has to guess at."""
+    """Whether Sift can run its models on it, with GPU support downloaded or not: an NVIDIA card,
+    or on a machine without one the AMD card `dml_choice` picks."""
 
 
 async def _nvidia_identity() -> list[Card]:
@@ -471,6 +458,16 @@ def dml_choice(adapters: Sequence[Adapter]) -> Adapter | None:
         if one.vendor == _AMD_VENDOR and not one.software and one.integrated is False
     ]
     return max(cards, key=lambda one: (one.dedicated_bytes, -one.index), default=None)
+
+
+def _with_amd_marked(cards: Sequence[Card], chosen: str | None, *, cuda: bool) -> tuple[Card, ...]:
+    """The cards with `dml_choice`'s one marked as usable, found by name: Windows' list has no
+    DXGI number. Not beside an NVIDIA card, as Sift then offers GPU support for that one only."""
+    marked = list(cards)
+    place = next((at for at, one in enumerate(cards) if one.name == chosen), None)
+    if chosen and not cuda and place is not None:
+        marked[place] = replace(marked[place], can_compute=True)
+    return tuple(marked)
 
 
 def _guid(text: str) -> Any:
@@ -769,7 +766,7 @@ async def probe(settings: Settings, *, kept: Path | None = None) -> HardwareRepo
         worker_concurrency=worker_concurrency(settings),
         cuda=cuda,
         rocm=rocm,
-        gpu_cards=tuple(cards),
+        gpu_cards=_with_amd_marked(cards, None if amd is None else amd.name, cuda=cuda),
         # One driver serves every NVIDIA card, so the first to report it serves.
         gpu_driver=next((one.driver for one in cards if one.driver), None),
         transcode_encoders=transcode_encoders,
@@ -804,7 +801,8 @@ async def reprobe(settings: Settings, report: HardwareReport, *, kept: Path) -> 
     await asyncio.to_thread(_write_kept, kept, key, encoders, cards)
     render_node = await asyncio.to_thread(_render_node_present)
     usable = _usable(encoders, cuda=report.cuda, render_node=render_node)
-    changed = usable != report.transcode_encoders or tuple(cards) != report.gpu_cards
+    found = _with_amd_marked(cards, report.dml_card, cuda=report.cuda)
+    changed = usable != report.transcode_encoders or found != report.gpu_cards
     if changed:
         log.info("hardware.changed", transcode_encoders=list(usable), cards=len(cards))
     return changed

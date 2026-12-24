@@ -4,9 +4,9 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'GPU',
-	help: 'Run face recognition, Smart Search and watermark reading on an NVIDIA GPU, faster than on the CPU.',
+	help: 'Run face recognition, Smart Search and watermark reading on your GPU, faster than on the CPU.',
 	unsupported:
-		"Sift can't see a GPU it can use on the computer running Sift, so Smart Search and face recognition run on the CPU. Sift needs an NVIDIA GPU with a working driver.",
+		"Sift can't see a GPU it can use on the computer running Sift, so Smart Search and face recognition run on the CPU. Sift needs an NVIDIA or AMD GPU with a working driver.",
 	alreadyCapable:
 		"The computer running Sift already has its own GPU support, which Sift doesn't replace, so there's nothing to download. Choose the GPU under Faces, Smart Search and Watermarks.",
 	ready:
@@ -37,15 +37,15 @@ export const COPY = {
 		heading: 'GPU support',
 		/* What the group IS, said before the one act in it: the heading alone named a thing
 		   nobody had been told about. */
-		lede: 'GPU support is the download that lets face recognition, Smart Search and watermark reading run on your NVIDIA GPU, which is faster. Without GPU support, all three run on the CPU, which works the same but more slowly. Nothing else in Sift uses GPU support.',
+		lede: 'GPU support is the download that lets face recognition, Smart Search and watermark reading run on your GPU, which is faster. Without GPU support, all three run on the CPU, which works the same but more slowly. Nothing else in Sift uses GPU support.',
 		label: 'Delete GPU support',
 		help: 'Free the space GPU support takes, and run recognition on the CPU until you download GPU support again.',
 		action: 'Delete'
 	},
 	install: {
 		label: 'Download GPU support',
-		help: 'Download what Sift needs to run face recognition, Smart Search and watermark reading faster, on your NVIDIA GPU.',
-		more: 'Sift downloads GPU support once from its publisher, checks the download against a published fingerprint before unpacking it, and keeps it in its own folder. GPU support works with any NVIDIA GPU a current driver supports.',
+		help: 'Download what Sift needs to run face recognition, Smart Search and watermark reading faster, on your GPU.',
+		more: 'Sift downloads GPU support once from its publisher, checks the download against a published fingerprint before unpacking it, and keeps it in its own folder. GPU support works with any NVIDIA or AMD GPU a current driver supports.',
 		action: 'Download',
 		note: (size: string, room: string) => `${size} to download, needing ${room}`,
 		room: (size: string) => `${size} free while it installs`,
@@ -63,7 +63,8 @@ export const SEARCHABLE: Searchable[] = [
 		key: 'performance.graphics_card',
 		section: 'performance',
 		help: COPY.help,
-		keywords: 'gpu graphics card nvidia cuda hardware acceleration faster recognition test card'
+		keywords:
+			'gpu graphics card nvidia amd radeon cuda hardware acceleration faster recognition test card'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{

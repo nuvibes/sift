@@ -125,6 +125,24 @@ describe('the graphics card panel', () => {
 		expect(said).not.toMatch(/NVIDIA GeForce RTX 4080/);
 	});
 
+	it.each([
+		[
+			'with a card',
+			{ card: 'AMD Test Card', supported: true },
+			/25 MB to download, needing 105 MB/
+		],
+		['with none it can use', { card: null, supported: false }, /needs an NVIDIA or AMD GPU/]
+	])('never says only NVIDIA works, on a machine %s', async (_name, over, says) => {
+		get.mockResolvedValue(
+			machine({ download_bytes: 25_100_000, peak_bytes: 105_100_000, ...over })
+		);
+
+		const said = await draw();
+
+		expect(said).toMatch(says);
+		expect(said.replaceAll('NVIDIA or AMD', '')).not.toContain('NVIDIA');
+	});
+
 	it('says the download is kept with the library rather than inside the application', async () => {
 		/* Not decoration: it is the reason the feature does not switch itself off at the next
 		   update, and somebody deciding whether to spend a gigabyte is entitled to know it. */

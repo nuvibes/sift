@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
+from sift.kernel.hardware import Card
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.wiring import HARDWARE, part_of_app
 from sift.main import create_app
@@ -474,6 +475,18 @@ def test_the_machine_table_reports_what_the_startup_probe_found(client: TestClie
     assert body["rocm"] == report.rocm
     assert body["transcode_encoders"] == list(report.transcode_encoders)
     assert body["warnings"] == list(report.warnings)
+
+
+def test_the_machine_table_says_which_card_sift_can_use(client: TestClient) -> None:
+    signed_in = _as_admin(client)
+    report = client.app.state.hardware  # type: ignore[attr-defined]
+    cards = (Card(name="A built-in chip"), Card(name="A card", vram_bytes=8, can_compute=True))
+    object.__setattr__(report, "gpu_cards", cards)
+
+    body = signed_in.get("/api/performance/hardware").json()
+
+    assert [one["can_compute"] for one in body["gpu_cards"]] == [False, True]
+    assert (body["gpu_name"], body["gpu_vram_bytes"]) == ("A card", 8)
 
 
 def test_the_machine_table_is_admin_only(client: TestClient) -> None:

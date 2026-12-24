@@ -34,6 +34,7 @@ from sift.kernel.hardware import (
 )
 from sift.kernel.http import SESSION_COOKIE_NAME
 from sift.kernel.log import configure_logging
+from sift.kernel.ml.runtime import card_name, settle
 from sift.kernel.subprocess import SubprocessError, SubprocessResult
 from sift.main import create_app
 from sift.testing.auth import establish_session
@@ -932,8 +933,7 @@ def test_an_amd_adapter_is_read_out_of_what_windows_lists() -> None:
             name="AMD Radeon(TM) Graphics",
             driver="32.0.10000.1000",
             vram_bytes=2147483648,
-            # Only an NVIDIA card can have a model put on it today, and saying otherwise here would
-            # be the screen offering a choice that cannot work.
+            # Windows' list cannot tell a chip from a card: `probe` marks the one Sift can use.
             can_compute=False,
         )
     ]
@@ -1349,3 +1349,124 @@ def test_a_com_object_is_released_through_its_table_and_a_null_one_is_left_alone
     assert released == []
     hardware._release(ctypes.c_void_p(ctypes.addressof(thing)))
     assert released == [ctypes.addressof(thing)]
+
+
+# --- which listed card Sift can use, on each shape of machine ---------------------------------------
+
+_NVIDIA_CARD = Card(name="NVIDIA Test Card", driver="1.0", vram_bytes=16 << 30, can_compute=True)
+_AMD_CARD = Card(name="AMD Radeon RX Large", driver="2.0", vram_bytes=16 << 30)
+_AMD_CHIP = Card(name="AMD Radeon(TM) Graphics", driver="2.0", vram_bytes=2 << 30)
+_INTEL_CARD = Card(name="An Intel card", driver="3.0", vram_bytes=8 << 30)
+_AS_DXGI_LISTS = {
+    "NVIDIA Test Card": (0x10DE, False),
+    "AMD Radeon RX Large": (0x1002, False),
+    "AMD Radeon(TM) Graphics": (0x1002, True),
+    "An Intel card": (0x8086, False),
+}
+
+
+def _machine_with(monkeypatch: pytest.MonkeyPatch, *cards: Card) -> None:
+    """A machine holding these cards, as each of the three places that list them answers."""
+    cuda = _NVIDIA_CARD in cards
+
+    async def encoders(_: Settings) -> frozenset[str]:
+        return REAL_ENCODERS
+
+    async def nvidia() -> list[Card]:
+        return [one for one in cards if one == _NVIDIA_CARD]
+
+    async def windows() -> list[Card]:
+        return [dataclasses.replace(one, can_compute=False) for one in cards]
+
+    adapters = [
+        _adapter(
+            place,
+            str(one.name),
+            _AS_DXGI_LISTS[str(one.name)][0],
+            (one.vram_bytes or 0) >> 30,
+            integrated=_AS_DXGI_LISTS[str(one.name)][1],
+        )
+        for place, one in enumerate(cards)
+    ]
+    monkeypatch.setattr(hardware, "_ffmpeg_encoders", encoders)
+    monkeypatch.setattr(hardware, "_nvidia_identity", nvidia)
+    monkeypatch.setattr(hardware, "_windows_display_adapters", windows)
+    monkeypatch.setattr(hardware, "_adapters", lambda: adapters)
+    monkeypatch.setattr(hardware, "_nvidia_present", lambda: cuda)
+    monkeypatch.setattr(hardware, "_render_node_present", lambda: False)
+    monkeypatch.setattr(hardware, "_amd_compute_present", lambda: False)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("cards", "usable", "device"),
+    [
+        pytest.param((_NVIDIA_CARD,), "NVIDIA Test Card", "nvidia", id="NVIDIA only"),
+        pytest.param((_AMD_CHIP, _AMD_CARD), "AMD Radeon RX Large", "amd", id="AMD card"),
+        pytest.param((_AMD_CHIP, _NVIDIA_CARD), "NVIDIA Test Card", "nvidia", id="chip and NVIDIA"),
+        pytest.param((_AMD_CARD, _NVIDIA_CARD), "NVIDIA Test Card", "nvidia", id="AMD and NVIDIA"),
+        pytest.param((_AMD_CHIP,), None, "cpu", id="built-in AMD only"),
+        pytest.param((_INTEL_CARD,), None, "cpu", id="Intel only"),
+        pytest.param((), None, "cpu", id="no card"),
+    ],
+)
+async def test_the_one_card_marked_usable_is_the_one_automatic_picks(
+    monkeypatch: pytest.MonkeyPatch, cards: tuple[Card, ...], usable: str | None, device: str
+) -> None:
+    _machine_with(monkeypatch, *cards)
+
+    report = await probe(Settings())
+
+    assert {one.name for one in report.gpu_cards} == {one.name for one in cards}
+    marked = [one.name for one in report.gpu_cards if one.can_compute]
+    assert marked == ([] if usable is None else [usable])
+    assert report.gpu_name == usable
+    both = ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider")
+    assert settle("auto", report, both) == device
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("card", "on_nvidia", "on_amd"),
+    [(_NVIDIA_CARD, "NVIDIA Test Card", None), (_AMD_CARD, None, "AMD Radeon RX Large")],
+    ids=["NVIDIA only", "AMD only"],
+)
+async def test_a_device_setting_never_names_the_other_makers_card(
+    monkeypatch: pytest.MonkeyPatch, card: Card, on_nvidia: str | None, on_amd: str | None
+) -> None:
+    _machine_with(monkeypatch, card)
+
+    report = await probe(Settings())
+
+    assert card_name("nvidia", report) == on_nvidia
+    assert card_name("amd", report) == on_amd
+
+
+@pytest.mark.unit
+async def test_only_one_of_two_amd_cards_with_one_name_is_marked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _machine_with(monkeypatch, _AMD_CARD, _AMD_CARD)
+
+    report = await probe(Settings())
+
+    assert [one.can_compute for one in report.gpu_cards] == [True, False]
+
+
+@pytest.mark.unit
+async def test_the_amd_card_is_marked_from_kept_answers_and_is_no_change_when_asked_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _machine_with(monkeypatch, _AMD_CARD)
+    tool = tmp_path / "ffmpeg.exe"
+    tool.write_bytes(b"a build")
+    settings = Settings(ffmpeg_path=str(tool))
+    kept = tmp_path / "hardware-probe.json"
+
+    await probe(settings, kept=kept)
+    running = await probe(settings, kept=kept)
+
+    assert running.answers_kept is True
+    assert running.gpu_cards == (dataclasses.replace(_AMD_CARD, can_compute=True),)
+    assert running.gpu_vram_bytes == _AMD_CARD.vram_bytes
+    assert await hardware.reprobe(settings, running, kept=kept) is False

@@ -427,7 +427,7 @@ async def install_accelerator(
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Sift can't see a GPU it can use on the computer running Sift, so GPU support would "
-            "change nothing. GPU support needs an NVIDIA GPU with a working driver.",
+            "change nothing. GPU support needs an NVIDIA or AMD GPU with a working driver.",
         )
     settings = part_of(request, SETTINGS)
     if accel.installed(settings):

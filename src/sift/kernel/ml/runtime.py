@@ -160,7 +160,7 @@ def settle(device: str, hardware: HardwareReport, available: Sequence[str]) -> s
 
 def card_name(device: str, hardware: HardwareReport) -> str | None:
     """What the card behind a device calls itself, for a screen; None for the processor."""
-    if device == "nvidia":
+    if device == "nvidia" and hardware.cuda:
         return next((one.name for one in hardware.gpu_cards if one.can_compute and one.name), None)
     if device == "amd":
         return hardware.dml_card
