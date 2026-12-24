@@ -81,6 +81,27 @@ it('chooses a folder pointed at in the sheet, without going inside it', async ()
 	await vi.waitFor(() => expect(onchange).toHaveBeenCalledWith('D:\\Backups'));
 });
 
+it('closes the sheet on a choice whose handler gives the folder back', async () => {
+	let kept = '';
+	const host = draw('', (folder) => (kept = folder));
+
+	press(host, 'Choose')?.click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('.entry')).not.toBeNull();
+	});
+	document.querySelector<HTMLButtonElement>('.entry')!.click();
+	flushSync();
+	press(document.body, 'Use this folder')!.click();
+
+	await vi.waitFor(() => {
+		flushSync();
+		expect(kept).toBe('D:\\Backups');
+		expect(press(document.body, 'Use this folder')).toBeUndefined();
+	});
+	expect(document.body.textContent).not.toContain('D:\\Backups');
+});
+
 it("offers this computer's own folder dialog in the sheet where the app has one", async () => {
 	(window as { sift?: unknown }).sift = {
 		chooseFolder: vi.fn().mockResolvedValue('E:\\Elsewhere')

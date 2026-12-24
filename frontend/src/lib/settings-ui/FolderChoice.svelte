@@ -59,7 +59,10 @@
 	{scope}
 	help={COPY.help}
 	use={COPY.use}
-	onchoose={({ path }) => onchange(path)}
+	onchoose={({ path }) => {
+		/* Nothing given back: the sheet reads a string as a refusal to say. */
+		onchange(path);
+	}}
 />
 
 <style>
