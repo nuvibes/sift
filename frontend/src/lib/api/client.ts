@@ -1,6 +1,7 @@
 import type { paths } from './schema';
 import { CLIENT_HEADER, clientKind } from '$lib/shell/client-kind';
 import { UNREACHABLE } from '$lib/shell/unreachable';
+import { toldSoFar } from './told';
 import { writeAnswered, writeSent } from './writes';
 
 /* The one way the app talks to the server. */
@@ -253,7 +254,10 @@ export function requestsInFlight(): boolean {
 }
 
 /* Reads on their way, by address. */
-const reading = new Map<string, { read: Promise<unknown>; started: number; by: typeof fetch }>();
+const reading = new Map<
+	string,
+	{ read: Promise<unknown>; started: number; by: typeof fetch; told: number }
+>();
 
 /** How long a read on its way is joined rather than repeated: a first draw's burst is within a
  *  frame or two, and a read that has hung for longer must not hold up a later ask of the same. */
@@ -278,12 +282,14 @@ export async function request<T>(
 		if (
 			going !== undefined &&
 			going.by === globalThis.fetch &&
+			/* Nor to one sent before this tab was told of a change: its answer may be from before. */
+			going.told === toldSoFar() &&
 			performance.now() - going.started < JOIN_MS
 		) {
 			return structuredClone(await going.read) as T;
 		}
 		const read = send<T>(method, path, options);
-		const entry = { read, started: performance.now(), by: globalThis.fetch };
+		const entry = { read, started: performance.now(), by: globalThis.fetch, told: toldSoFar() };
 		reading.set(address, entry);
 		try {
 			return await read;

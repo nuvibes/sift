@@ -640,6 +640,20 @@ export class Grid {
 		await this.loadAt(query, this.#fromEnd ? start : { at: this.offset }, { quiet: true });
 	}
 
+	/* The page on its way, asked for as it was. */
+	#out: () => Promise<void> = () => Promise.resolve();
+
+	/** Ask again for the page on its way: the answer coming may be from before a change. */
+	async askAgain(): Promise<void> {
+		if (this.reading) await this.#out();
+	}
+
+	/** Read the page showing again, quietly; with something `taken`, one on its way is asked again. */
+	reread(query: WallQuery, taken: boolean): Promise<void> {
+		if (taken && this.reading) return this.askAgain();
+		return this.loadAt(query, { at: this.offset }, { quiet: true });
+	}
+
 	/** Load the page that begins here; the generation check keeps an older answer from landing. */
 	async loadAt(
 		query: WallQuery,
@@ -649,6 +663,7 @@ export class Grid {
 		// A catch-up nobody asked for never replaces a page somebody did: it waits for that page.
 		if (this.#holdsBack(options)) return;
 		const generation = ++this.#generation;
+		this.#out = () => this.loadAt(query, start, options);
 		if (!options.quiet) this.loading = true;
 		this.reading = true;
 		this.failed = null;

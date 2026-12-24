@@ -112,7 +112,7 @@
 	});
 
 	/* And when a share or restrict moves what this scoped list may show. */
-	reloadOnLibraryChange(() => void load());
+	reloadOnLibraryChange(() => load());
 
 	$effect(() => {
 		/* A noun, as `PagerProps.noun` asks: an empty tab reads "No faces to confirm". */

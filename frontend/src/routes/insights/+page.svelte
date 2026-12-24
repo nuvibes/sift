@@ -43,7 +43,7 @@
 	const RECAPS_NAMED = 6;
 
 	const read = new PeriodAnswer(() => data);
-	reloadOnLibraryChange(() => void read.reread());
+	reloadOnLibraryChange(() => read.reread());
 	onAssetStateChange(() => void read.reread());
 	const answer = $derived(read.answer);
 	const failed = $derived(read.failed);

@@ -147,7 +147,7 @@
 
 	/* And when a share or a restrict moves: a row about a file this account may no longer see has
 	   to leave, and nothing else announces that. */
-	reloadOnLibraryChange(() => void loadPeople());
+	reloadOnLibraryChange(() => loadPeople());
 
 	$effect(() => {
 		/* A noun, as `PagerProps.noun` asks, so an empty tab reads properly. */

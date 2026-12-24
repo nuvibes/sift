@@ -427,7 +427,7 @@ export class TabCounts {
 	}
 
 	/** Ask the strip again for the page it already follows, when the library moves. */
-	refresh(): void {
+	async refresh(): Promise<void> {
 		if (!this.#about) return;
 		const mine = ++this.#generation;
 		const counted = readCounts(this.#on, this.#about).then((found) => {
@@ -436,9 +436,8 @@ export class TabCounts {
 			this.sawBoxes(found.boxes);
 		});
 		// It answers for the page too, when it overtook the first asking.
-		void Promise.all([counted, this.#thread(this.#on, this.#about, mine)]).then(() => {
-			if (mine === this.#generation) this.answered = true;
-		});
+		await Promise.all([counted, this.#thread(this.#on, this.#about, mine)]);
+		if (mine === this.#generation) this.answered = true;
 	}
 
 	/** What a wall found when it loaded. The freshest answer there is for that one number. */

@@ -433,7 +433,7 @@
 
 	/* The vault opened or shut, or something was hidden or shared: which cards this reader is shown
 	   has moved, and only the server knows what it moved to. */
-	reloadOnLibraryChange(() => void read(id));
+	reloadOnLibraryChange(() => read(id));
 
 	/* The cards say a time of day on the reader's clock, so a change of clock asks again. */
 	let clockSeen = untrack(() => clock.hours);

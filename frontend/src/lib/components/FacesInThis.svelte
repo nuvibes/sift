@@ -329,7 +329,7 @@
 	 * Names land on faces long after the scan, so the library bell re-reads
 	 * (`FaceService.rematch`).
 	 */
-	reloadOnLibraryChange(() => void reload());
+	reloadOnLibraryChange(() => reload());
 
 	/* `SideScroll`, shared with the lookalikes strip. */
 	const strip = new SideScroll();

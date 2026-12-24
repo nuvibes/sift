@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, Unreachable, api, request, setCsrfToken } from './client';
+import { toldOfAChange } from './told';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import type { components } from '$lib/api/schema';
 
@@ -464,6 +465,17 @@ describe('a read already on its way', () => {
 		]);
 
 		expect(globalThis.fetch).toHaveBeenCalledTimes(4);
+	});
+
+	it('is not joined by a read asked after this tab was told of a change', async () => {
+		respondWith(200, {});
+
+		const before = api.get('/library/folders');
+		toldOfAChange();
+		await Promise.all([before, api.get('/library/folders'), api.get('/library/folders')]);
+
+		// The two asked after it join each other.
+		expect(globalThis.fetch).toHaveBeenCalledTimes(2);
 	});
 
 	it('hands its refusal to every caller that joined it', async () => {

@@ -337,7 +337,7 @@
 
 	/* Its own loader rather than `EntitySubject`: the row and the files are two reads, and a
 	   re-read never blanks the header. */
-	reloadOnLibraryChange(() => void reread());
+	reloadOnLibraryChange(reread);
 
 	/* Which re-read is the latest. A pick moves the filtering while an earlier read is in flight, and
 	   the slower answer for picks already taken off must not land over the current one. */
@@ -370,8 +370,8 @@
 	}
 
 	/* Both, the page held where it is. */
-	async function reread() {
-		await Promise.all([refresh(id), grid.loadAt(query, { at: grid.offset }, { quiet: true })]);
+	async function reread(taken = false) {
+		await Promise.all([refresh(id), grid.reread(query, taken)]);
 	}
 
 	/** A write's answer, kept only where it is about the collection still on screen. */

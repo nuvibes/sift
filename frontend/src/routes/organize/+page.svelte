@@ -69,7 +69,7 @@
 	});
 
 	/* And again whenever a share or a restrict moves. */
-	reloadOnLibraryChange(() => void load());
+	reloadOnLibraryChange(() => load());
 </script>
 
 <svelte:head><title>Organize</title></svelte:head>

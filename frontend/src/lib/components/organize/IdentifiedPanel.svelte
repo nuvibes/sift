@@ -173,7 +173,7 @@
 	}
 
 	/* And when a share or restrict moves what this scoped wall may show. */
-	reloadOnLibraryChange(() => void load());
+	reloadOnLibraryChange(() => load());
 
 	/* Agree with everything proposed for one person, asked of the person, not the card's crops. */
 	async function agree(person: IdentifiedPerson) {

@@ -1,5 +1,6 @@
 import { tick, untrack } from 'svelte';
 import type { components } from '$lib/api/schema';
+import { toldOfAChange } from '$lib/api/told';
 import { wroteJustNow } from '$lib/api/writes';
 import { imports } from '$lib/library/imports.svelte';
 import { durationToken, easingToken, measure, motion } from '$lib/shell/motion.svelte';
@@ -42,18 +43,23 @@ export const TAKEN_EVERY_MS = 1000;
  * One re-read at a walking pace. The first bell after a quiet window reads immediately; the bells
  * within `RE_ASKED_EVERY_MS` of the last answer read once, at the window's end, so a change is on
  * screen within the window however fast the bells come. `now` is a write of this tab's own.
+ *
+ * The read returns its promise, or a bell asks again beside one still out; it is told whether
+ * something was taken, when an answer still on its way may be from before and must not be drawn.
  */
 export class WalkingPace {
-	#read: () => unknown;
+	#read: (taken: boolean) => unknown;
 	#every: number;
 	#last = Number.NEGATIVE_INFINITY;
 	#tookAt = Number.NEGATIVE_INFINITY;
 	#out = 0;
 	#owed = false;
+	#takenOut = 0;
+	#takenOwed = false;
 	#timer: ReturnType<typeof setTimeout> | null = null;
 	#stopped = false;
 
-	constructor(read: () => unknown, every = RE_ASKED_EVERY_MS) {
+	constructor(read: (taken: boolean) => unknown, every = RE_ASKED_EVERY_MS) {
 		this.#read = read;
 		this.#every = every;
 	}
@@ -74,13 +80,19 @@ export class WalkingPace {
 	}
 
 	/** Something was taken from this account: read now, whatever the window and any read still out,
-	 * which may have been answered before it; at most once in `TAKEN_EVERY_MS`. */
+	 * which may have been answered before it; at most once in `TAKEN_EVERY_MS`. While the read for
+	 * an earlier taking is out, it waits for that answer: asked beside it, a read slower than the
+	 * takings come would never land. */
 	taken(): void {
 		if (this.#stopped) return;
+		if (this.#takenOut > 0) {
+			this.#takenOwed = true;
+			return;
+		}
 		const wait = this.#tookAt + TAKEN_EVERY_MS - Date.now();
 		if (wait <= 0) {
 			this.#tookAt = Date.now();
-			return this.now();
+			return this.now(true);
 		}
 		this.#clear();
 		this.#timer = setTimeout(() => {
@@ -90,18 +102,24 @@ export class WalkingPace {
 	}
 
 	/** Read immediately, covering any bell owed, and start the window from its answer. */
-	now(): void {
+	now(taken = false): void {
 		this.#clear();
 		this.#owed = false;
 		this.#last = Date.now();
-		const asked = this.#read();
+		const asked = this.#read(taken);
 		if (!(asked instanceof Promise)) return;
 		this.#out += 1;
+		if (taken) this.#takenOut += 1;
 		void asked
 			.catch(() => undefined)
 			.finally(() => {
 				this.#out -= 1;
 				this.#last = Date.now();
+				if (taken) this.#takenOut -= 1;
+				if (this.#takenOwed && this.#takenOut === 0) {
+					this.#takenOwed = false;
+					this.taken();
+				}
 				if (this.#owed && this.#out === 0) {
 					this.#owed = false;
 					this.bell();
@@ -179,6 +197,7 @@ class Signal {
 	#lasting = new Set<Follower>();
 
 	changed(): void {
+		toldOfAChange();
 		this.generation += 1;
 		const own = ownRing();
 		if (own) this.own += 1;
@@ -187,6 +206,7 @@ class Signal {
 
 	/** Changed by something taken from this account. */
 	taken(): void {
+		toldOfAChange();
 		this.generation += 1;
 		this.takings += 1;
 		for (const listen of this.#lasting) follow(listen, 'taken');
@@ -246,8 +266,9 @@ export const messageChanges = new Signal();
 /** Which files share a song moved: the music task paired a file. Only the Same music strip hears it. */
 export const sameMusicChanges = new Signal();
 
-/** Re-read this screen's list whenever what it may see changes, at a walking pace. */
-export function reloadOnLibraryChange(reload: () => void): void {
+/** Re-read this screen's list whenever what it may see changes, at a walking pace. A slow re-read
+ * is returned: one asked again every window drops each answer and never lands (`WalkingPace`). */
+export function reloadOnLibraryChange(reload: (taken: boolean) => unknown): void {
 	const pace = new WalkingPace(reload);
 	whenChanged(libraryChanges, pace);
 	/* And when this account's own opinions move, which these walls draw; folded in so no call

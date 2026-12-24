@@ -115,7 +115,7 @@
 	let removeOpen = $state(false);
 
 	/* And again whenever a share or a restrict moves. */
-	reloadOnLibraryChange(() => void library.load());
+	reloadOnLibraryChange(() => library.load());
 
 	/* A scan records a folder as it finds a file in it: while one is open out over a root still
 	   being scanned, the files arriving bring its folders in, at a walking pace. */

@@ -154,7 +154,7 @@
 		untrack(() => void load());
 	});
 
-	reloadOnLibraryChange(() => void load());
+	reloadOnLibraryChange(() => load());
 
 	/*
 	 * Pointed at one folder from the board (`$lib/organize/anchor`, `_claim_anchor`), once per

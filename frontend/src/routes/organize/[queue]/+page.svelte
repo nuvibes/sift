@@ -78,7 +78,7 @@
 		void reload();
 	});
 
-	reloadOnLibraryChange(() => void reload());
+	reloadOnLibraryChange(() => reload());
 </script>
 
 <svelte:head><title>{here?.title ?? 'Organize'}</title></svelte:head>

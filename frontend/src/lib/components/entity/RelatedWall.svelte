@@ -270,7 +270,7 @@
 	});
 
 	/* And again, quietly, when the library moves. */
-	reloadOnLibraryChange(() => void read(here(), { quiet: true }));
+	reloadOnLibraryChange(() => read(here(), { quiet: true }));
 
 	/* The page's own cards go after the last of this wall's, so they are drawn once, at the end. */
 	const onLastPage = $derived(

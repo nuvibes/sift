@@ -298,7 +298,7 @@
 		});
 	});
 
-	reloadOnLibraryChange(() => void readOffer());
+	reloadOnLibraryChange(() => readOffer());
 
 	async function makeFromFingerprints(asked: FingerprintOffer) {
 		const of = pileId;

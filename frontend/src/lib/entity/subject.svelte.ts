@@ -52,7 +52,7 @@ export class EntitySubject<T extends { id: string }> {
 		});
 		/* Already untracked by the helper, which is what keeps this from depending on the very
 		   state it is about to write. */
-		reloadOnLibraryChange(() => void this.load(id()));
+		reloadOnLibraryChange(() => this.load(id()));
 	}
 
 	/** Fetch it, once, and settle the three flags together. */

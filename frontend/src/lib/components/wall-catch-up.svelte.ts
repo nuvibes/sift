@@ -51,8 +51,8 @@ export class WallCatchUp {
 	   after them all covers each. A later ask while it is out is owed, never joined. */
 	private askedThisTurn: Promise<unknown> | undefined;
 	/** The re-read the feed's bells ask for, at a walking pace; this tab's own write reads now. */
-	readonly pace = new WalkingPace(() => {
-		const asked = this.catchUp();
+	readonly pace = new WalkingPace((taken) => {
+		const asked = this.catchUp(taken);
 		this.wall.media().rearm();
 		return asked;
 	});
@@ -117,14 +117,22 @@ export class WallCatchUp {
 		this.wall.media().rearm();
 	}
 
-	/** Re-read the page showing, where it is. Returns the ask, for the placeholder handover. */
-	catchUp(): Promise<unknown> | undefined {
+	/** Re-read the page showing, where it is. Returns the ask, for the placeholder handover. With
+	 *  something `taken`, a page still on its way is asked for again and its first answer dropped. */
+	catchUp(taken = false): Promise<unknown> | undefined {
 		if (this.askedThisTurn) return this.askedThisTurn;
 		const { grid, order } = this.wall;
 		const source = this.wall.source();
-		if (document.visibilityState !== 'visible' || grid.reading) {
+		const visible = document.visibilityState === 'visible';
+		if (!visible || (grid.reading && !taken)) {
 			this.owed = true;
 			return;
+		}
+		if (grid.reading) {
+			// A page somebody asked for is remembered as it lands: the read it replaces returns first.
+			const turned = grid.loading;
+			const again = grid.askAgain();
+			return this.askedNow(turned ? again.then(() => this.wall.remember()) : again);
 		}
 		/* Not anchored when asking by meaning (an anchor deep in the ranking is not in the set), nor
 		   where the source cannot be anchored. */
@@ -133,7 +141,10 @@ export class WallCatchUp {
 		const start: PageStart =
 			anchor === undefined ? { at: grid.offset } : { from: anchor, near: grid.offset };
 		// Quiet: nobody asked for this one. See `loadAt`.
-		const asked = untrack(() => grid.loadAt(order.fullQuery, start, { quiet: true }));
+		return this.askedNow(untrack(() => grid.loadAt(order.fullQuery, start, { quiet: true })));
+	}
+
+	private askedNow(asked: Promise<unknown>): Promise<unknown> {
 		this.askedThisTurn = asked;
 		queueMicrotask(() => (this.askedThisTurn = undefined));
 		return asked;

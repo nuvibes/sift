@@ -129,7 +129,7 @@
 		untrack(() => void load());
 	});
 
-	reloadOnLibraryChange(() => void load());
+	reloadOnLibraryChange(() => load());
 
 	$effect(() => {
 		/* Another page of this list has the same total; another list's is not known yet. */
