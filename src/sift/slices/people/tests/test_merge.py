@@ -560,10 +560,14 @@ def test_a_set_that_cannot_be_finished_is_rolled_back_whole(client: TestClient) 
     real = merge_module._one_into
     seen: list[str] = []
 
-    async def refuse_the_second(connection, *, losing: str, keeping: str, name: str):  # type: ignore[no-untyped-def]
+    async def refuse_the_second(  # type: ignore[no-untyped-def]
+        connection, *, losing: str, keeping: str, name: str, covered: bool = False
+    ):
         seen.append(losing)
         if len(seen) == 1:
-            return await real(connection, losing=losing, keeping=keeping, name=name)
+            return await real(
+                connection, losing=losing, keeping=keeping, name=name, covered=covered
+            )
         return []
 
     async def run() -> object:
