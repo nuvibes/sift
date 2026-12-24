@@ -12375,7 +12375,7 @@ export interface components {
          * @description What a message is about: one connection carries every kind, told apart by this.
          * @enum {string}
          */
-        About: "library" | "arrivals" | "same_music" | "jobs" | "downloads" | "settings" | "mine" | "opinions" | "screens" | "remote" | "messages";
+        About: "library" | "taken" | "arrivals" | "same_music" | "jobs" | "downloads" | "settings" | "mine" | "opinions" | "screens" | "remote" | "messages";
         /**
          * AcceleratorTestView
          * @description What happened when the card was actually asked to run a model.

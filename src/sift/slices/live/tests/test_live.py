@@ -164,7 +164,7 @@ def test_taking_a_share_back_tells_them_too(client: TestClient) -> None:
 
     assert taken_back.status_code == 200, taken_back.text
     # The message about it goes with it.
-    assert waiting.take(as_admin=True).about == (About.LIBRARY, About.MESSAGES)
+    assert waiting.take(as_admin=True).about == (About.LIBRARY, About.MESSAGES, About.TAKEN)
 
 
 def test_a_share_with_somebody_else_says_nothing_to_a_bystander(client: TestClient) -> None:

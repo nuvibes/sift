@@ -88,6 +88,8 @@ function streamUrl(since: string | null): string {
 /* What each subject does when it arrives; a missing name is a build failure. Mostly bells. */
 const HANDLED: Record<LiveState['about'][number], (state: LiveState) => void> = {
 	library: () => libraryChanges.changed(),
+	/* Something was taken from this account: what is drawn of it goes now, not at the pace. */
+	taken: () => libraryChanges.taken(),
 	arrivals: () => arrivals.changed(),
 	jobs: () => jobChanges.changed(),
 	downloads: () => downloadChanges.changed(),

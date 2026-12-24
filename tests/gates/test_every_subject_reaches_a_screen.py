@@ -92,7 +92,7 @@ def test_the_last_entry_is_read_like_the_others() -> None:
 _LISTENS = ("whenChanged({name}", "{name}.subscribe(")
 
 #: The signals a subject rings, by the name the client gives each one.
-_RINGS = re.compile(r"^\s*(\w+):\s*\(\)\s*=>\s*(\w+)\.changed\(\)", re.MULTILINE)
+_RINGS = re.compile(r"^\s*(\w+):\s*\(\)\s*=>\s*(\w+)\.(?:changed|taken)\(\)", re.MULTILINE)
 
 
 def _client_files() -> list[Path]:

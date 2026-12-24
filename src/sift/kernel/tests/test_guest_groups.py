@@ -12,6 +12,7 @@ import pytest
 # Imported for the tables the stored counts are kept over, as every install has them.
 import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel import changes
 from sift.kernel.access import Effect, Named, ObjectType, Recording, Repository, Role, groups
 from sift.kernel.access.history_entity import _grant_events
 from sift.kernel.access.repository.guest_groups import GroupNameTaken, folded
@@ -19,6 +20,7 @@ from sift.kernel.access.sentences_feed import _template
 from sift.kernel.access.sentences_file import shared_with
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.access.sentences_pieces import thing as named
+from sift.kernel.changes import About
 from sift.kernel.content import ContentStore, rehoming
 from sift.kernel.content.transfers import FolderChange, FolderStep
 from sift.kernel.db import Connection, Database
@@ -105,6 +107,58 @@ async def test_a_guest_added_to_a_group_is_given_everything_it_holds(
     # Already in it: nothing is added and nothing is written twice.
     assert await access.add_to_group(group.id, [late]) == []
     assert len(await _rows(temp_db, _GRANTS)) == 6
+
+
+async def test_a_share_taken_back_or_narrowed_is_told_as_taken_and_a_widening_is_not(
+    access: Repository, world: World, guests: tuple[str, str, str]
+) -> None:
+    first, second, _outside = guests
+    bus = changes.ChangeBus()
+    changes.listens(bus)
+    sockets = {one: bus.subscribe(one) for one in guests}
+
+    def told() -> tuple[set[str], set[str]]:
+        """Who was told of a change, and who of something taken."""
+        heard = {one: socket.take(as_admin=False).about for one, socket in sockets.items()}
+
+        def of(word: About) -> set[str]:
+            return {one for one, about in heard.items() if word in about}
+
+        return of(About.LIBRARY), of(About.TAKEN)
+
+    tag = (ObjectType.TAG, world.tag)
+    both = {first, second}
+    try:
+        for effect, widens in ((SHARE, True), (RESTRICT, False)):
+            await access.grant(*tag, first, effect)
+            assert told() == ({first}, set() if widens else {first})
+            await access.revoke(*tag, first, effect)
+            assert told() == ({first}, {first} if widens else set())
+        group = await access.create_group("Friends")
+        await access.add_to_group(group.id, [first, second])
+        for effect, widens in ((SHARE, True), (RESTRICT, False)):
+            await access.give_group(group.id, *tag, effect)
+            assert told() == (both, set() if widens else both)
+            await access.take_from_group(group.id, *tag, effect)
+            assert told() == (both, both if widens else set())
+        await access.take_out_of_group(group.id, [second])
+        assert told() == ({second}, {second})
+        await access.add_to_group(group.id, [second])
+        assert told() == ({second}, set())
+        # What a group holds back is taken from whoever joins it.
+        await access.give_group(group.id, *tag, RESTRICT)
+        await access.take_out_of_group(group.id, [second])
+        told()
+        await access.add_to_group(group.id, [second])
+        assert told() == ({second}, {second})
+        await access.remove_group(group.id)
+        assert told() == (both, both)
+        await access.grant(*tag, first, SHARE)
+        told()
+        await access.forget_object(*tag)
+        assert told() == ({first}, {first})
+    finally:
+        changes.listens(None)
 
 
 async def test_a_guest_taken_out_loses_what_only_the_group_gave_in_that_write(

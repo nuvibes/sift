@@ -16,7 +16,8 @@ from dataclasses import dataclass, replace
 from sift.kernel.access import ObjectType, Repository, Viewer, alias_sources, gone_from_hidden
 from sift.kernel.access.merged import follow
 from sift.kernel.access.sites import site_address
-from sift.kernel.changes import About, telling, whoever_sees
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, announce_taken, telling, whoever_sees
 from sift.kernel.db import Connection, Database, Params
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -520,6 +521,7 @@ async def merge_many(
                 # Raising rolls the whole set back; returning would commit part of it.
                 raise _PartialMerge(one)
         await record_merged(connection, ready, keeping=keeping, actor=actor)
+        announce_taken(EVERY_ADMIN)
 
     log.info("sites.merged_many", sites=len(ready.going), files=ready.weighed.files)
     return ready.weighed

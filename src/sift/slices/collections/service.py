@@ -15,7 +15,7 @@ from sift.kernel.access.filter_parts import guest_shelf
 from sift.kernel.access.kept_counts import CountsOf, kept_counts
 from sift.kernel.audience import NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
-from sift.kernel.changes import About, announce, telling
+from sift.kernel.changes import About, announce, announce_taken, telling
 from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
@@ -557,7 +557,7 @@ class CollectionService:
             gone, told = await self._remove_rows(
                 connection, collection_id, asset_ids, actor, named, acts
             )
-            announce(told, About.LIBRARY)
+            announce_taken(told)
         return gone, (time.monotonic() - began) * 1000
 
     async def _remove_rows(

@@ -5,6 +5,7 @@
         "description": "What a message is about: one connection carries every kind, told apart by this.",
         "enum": [
           "library",
+          "taken",
           "arrivals",
           "same_music",
           "jobs",

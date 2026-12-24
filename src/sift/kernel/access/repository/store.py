@@ -53,7 +53,7 @@ from sift.kernel.access.sentences_pieces import GUEST_GROUP
 from sift.kernel.access.viewer import Effect, ObjectType, Viewer
 from sift.kernel.audience import NOBODY
 from sift.kernel.cache_stamp import bump_cache_stamp
-from sift.kernel.changes import About, announce
+from sift.kernel.changes import About, announce, announce_taken
 from sift.kernel.content.entity_state import OpinionWrite, opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.db import Connection, Params, Row, in_clause
@@ -293,6 +293,7 @@ class Repository(
             ),
             events=() if event is None else (event,),
             then=directly,
+            taken=effect is Effect.RESTRICT,
         )
         granted = _grant_from_row(rows[0])
         log.info(
@@ -338,6 +339,7 @@ class Repository(
             named,
             events=() if event is None else (event,),
             then=unless_a_group_gives,
+            taken=effect is Effect.SHARE,
         )
         log.info(
             "access.revoked",
@@ -364,7 +366,7 @@ class Repository(
             for user_id in sorted({str(row["subject_user_id"]) for row in named}):
                 told = told | await bump_cache_stamp(connection, user_id)
             if told:
-                announce(told, About.LIBRARY)
+                announce_taken(told)
 
     async def forget_items(self, asset_ids: Sequence[str]) -> None:
         """Drop every grant naming files that have ended, in one write.
@@ -401,7 +403,7 @@ class Repository(
                 connection, group_id, object_type.value, object_id, effect.value, now
             )
 
-        reached = await self._write_for_groups(give, said)
+        reached = await self._write_for_groups(give, said, taken=lambda: effect is Effect.RESTRICT)
         if reached is not None:
             await self._give_the_rest(group_id)
         return reached
@@ -425,22 +427,25 @@ class Repository(
                 connection, group_id, object_type.value, object_id, effect.value
             )
 
-        return await self._write_for_groups(take, said) or []
+        return await self._write_for_groups(take, said, taken=lambda: effect is Effect.SHARE) or []
 
     async def add_to_group(
         self, group_id: str, user_ids: Sequence[str], *, said: Said | None = None
     ) -> list[str]:
         """Put guests in a group, each given what it holds. Answers the ones added: never an
         admin, nor a guest already in it."""
+        restricts = False
 
         async def add(connection: Connection, now: int) -> list[str]:
+            nonlocal restricts
+            restricts = bool(await connection.execute_fetchall(_GROUP_RESTRICTS, (group_id,)))
             return [
                 one
                 for one in dict.fromkeys(user_ids)
                 if await groups.add_member(connection, group_id, one, now)
             ]
 
-        added = await self._write_for_groups(add, said) or []
+        added = await self._write_for_groups(add, said, taken=lambda: restricts) or []
         if added:
             await self._give_the_rest(group_id)
         return added
@@ -458,7 +463,7 @@ class Repository(
                 if await groups.remove_member(connection, group_id, one)
             ]
 
-        return await self._write_for_groups(take, said) or []
+        return await self._write_for_groups(take, said, taken=lambda: True) or []
 
     async def create_group_by(self, user_id: str, name: str) -> GuestGroup:
         """`create_group`, with its line in History."""
@@ -493,7 +498,7 @@ class Repository(
             del now
             return await groups.remove_group(connection, group_id)
 
-        return await self._write_for_groups(remove, said)
+        return await self._write_for_groups(remove, said, taken=lambda: True)
 
     async def _give_the_rest(self, group_id: str) -> None:
         """The shares a press left owed its guests, a page a write, each sized by what the last
@@ -517,9 +522,11 @@ class Repository(
         self,
         change: Callable[[Connection, int], Awaitable[list[str] | None]],
         said: Said | None,
+        *,
+        taken: Callable[[], bool],
     ) -> list[str] | None:
         """One write of the group rules, the record `said` makes of whom it reached, and the
-        note for each of them."""
+        note for each of them. `taken`, asked once it has run: whether it can take from them."""
         async with self._db.write() as connection:
             reached = await change(connection, self._now())
             if reached is None:
@@ -530,7 +537,9 @@ class Repository(
             told = NOBODY
             for user_id in reached:
                 told = told | await bump_cache_stamp(connection, user_id)
-            if told:
+            if told and taken():
+                announce_taken(told)
+            elif told:
                 announce(told, About.LIBRARY)
             return reached
 
@@ -543,9 +552,11 @@ class Repository(
         events: Sequence[Recording] = (),
         opinion: OpinionWrite | None = None,
         then: Callable[[Connection, list[Row]], Awaitable[None]] | None = None,
+        taken: bool = False,
     ) -> list[Row]:
         """A write that changes what one user may see, and the note that says so. `then` is the
-        rest of the same change, given the rows the statement answered.
+        rest of the same change, given the rows the statement answered; `taken`, whether it can
+        only take from them.
 
         One transaction, so no window leaves old pictures readable after the change. `events` ride
         in it too, since these acts leave nothing else behind. `opinion` is read BEFORE the
@@ -578,8 +589,17 @@ class Repository(
                     at=self._now(),
                 )
             await _record(connection, events)
-            announce(await bump_cache_stamp(connection, user_id), About.LIBRARY)
+            told = await bump_cache_stamp(connection, user_id)
+            if taken:
+                announce_taken(told)
+            else:
+                announce(told, About.LIBRARY)
             return rows
+
+
+_GROUP_RESTRICTS = (
+    "SELECT 1 FROM acl_group_grants WHERE group_id = ? AND effect = 'restrict' LIMIT 1"
+)
 
 
 async def _record(connection: Connection, events: Sequence[Recording]) -> None:

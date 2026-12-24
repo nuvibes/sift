@@ -18,7 +18,7 @@ from sift.kernel.access.catalog.holding import (
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.access.viewer import ObjectType
 from sift.kernel.audience import NOBODY
-from sift.kernel.changes import About, announce
+from sift.kernel.changes import announce_taken
 from sift.kernel.db import Connection, Row, register_schema_invariant
 from sift.kernel.sql_splice import splice
 
@@ -198,7 +198,7 @@ async def take_off_filed_on(connection: Connection, rows: Sequence[Filed]) -> li
         elif one.site_id is not None:
             told |= await bump_stamps_for_object(connection, ObjectType.SITE, one.site_id)
     if went:
-        announce(told, About.LIBRARY)
+        announce_taken(told)
     return went
 
 

@@ -21,8 +21,8 @@ SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 #: The calls that resolve an audience. Every one of them raises the counter and hands back who for.
 RESOLVERS = frozenset({"bump_cache_stamp", "bump_every_cache_stamp", "bump_stamps_for_object"})
 
-#: What has to happen in the same function.
-ANNOUNCE = "announce"
+#: What has to happen in the same function: either says it, the second of something taken.
+ANNOUNCES = frozenset({"announce", "announce_taken"})
 
 #: Writes that resolve an audience and CANNOT announce, as `path:function`: a schema repair runs at
 #: boot with nobody connected.
@@ -84,7 +84,7 @@ def silent_functions(source: str) -> list[str]:
         called = _called_names(node)
         if not (called & RESOLVERS):
             continue
-        if ANNOUNCE not in called:
+        if not (called & ANNOUNCES):
             offenders.append(node.name)
     return offenders
 
@@ -128,6 +128,9 @@ def test_the_check_is_satisfied_by_announcing() -> None:
 async def hide_a_folder(connection, user_id):
     await connection.execute(SET_HIDDEN, (user_id,))
     announce(await bump_cache_stamp(connection, user_id), About.LIBRARY)
+
+async def take_a_share_back(connection, user_id):
+    announce_taken(await bump_cache_stamp(connection, user_id))
 """
 
     assert silent_functions(written) == []

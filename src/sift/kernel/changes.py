@@ -79,6 +79,10 @@ class About(StrEnum):
     #: What this user may see has changed; every screen holding scoped things re-reads.
     LIBRARY = "library"
 
+    #: Files or things were taken from this user, said beside `LIBRARY` (`announce_taken`): a
+    #: screen re-reads for it whatever its pace.
+    TAKEN = "taken"
+
     #: Files or their pictures; apart from `LIBRARY` so an import re-reads only file surfaces.
     ARRIVALS = "arrivals"
 
@@ -416,7 +420,7 @@ def mark_of(subjects: Iterable[About], *, pictures: bool = True) -> str | None:
 
 
 #: The subjects a screen of shared files draws: told to anyone, they reach whoever's files moved.
-OF_THE_LIBRARY = frozenset({About.LIBRARY, About.ARRIVALS, About.SAME_MUSIC})
+OF_THE_LIBRARY = frozenset({About.LIBRARY, About.ARRIVALS, About.SAME_MUSIC, About.TAKEN})
 
 #: The users whose own files the write now committing moved, set by the permission layer as it
 #: settles the write (`view_moved`), and read by what that write announced.
@@ -426,6 +430,14 @@ _MOVED: ContextVar[frozenset[str]] = ContextVar("sift_changes_moved", default=fr
 def announce(audience: Audience, about: About) -> None:
     """Tell everyone whose view this change moved, once the write it is called in commits."""
     after_commit(lambda: _deliver(_with_the_moved(audience, about), about))
+
+
+def announce_taken(audience: Audience) -> None:
+    """Say, inside a write, that it took files or things from these users (a share taken back or
+    narrowed, the end of a large take): their screens let go of them now. Never for a gain, an
+    import or an edit, whose bells a screen gathers for seconds."""
+    announce(audience, About.LIBRARY)
+    announce(audience, About.TAKEN)
 
 
 def _with_the_moved(audience: Audience, about: About) -> Audience:
@@ -461,6 +473,12 @@ def view_moved(users: frozenset[str]) -> None:
     _MOVED.set(moved)
     if moved:
         after_commit(lambda: _let_go(moved))
+
+
+def answers_moved(audience: Audience) -> None:
+    """These users' kept answers let go once this write commits, and nothing sent: for a part of
+    some work whose last part announces it."""
+    after_commit(lambda: _let_go(audience.users))
 
 
 def _let_go(users: frozenset[str]) -> None:

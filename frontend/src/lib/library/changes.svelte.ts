@@ -34,6 +34,10 @@ function ownRing(): boolean {
  */
 export const RE_ASKED_EVERY_MS = 10_000;
 
+/** How soon a screen re-reads again for something taken from this account. At the pace above, a
+ * picture no longer theirs would stay drawn until the window ends. */
+export const TAKEN_EVERY_MS = 1000;
+
 /**
  * One re-read at a walking pace. The first bell after a quiet window reads immediately; the bells
  * within `RE_ASKED_EVERY_MS` of the last answer read once, at the window's end, so a change is on
@@ -43,6 +47,7 @@ export class WalkingPace {
 	#read: () => unknown;
 	#every: number;
 	#last = Number.NEGATIVE_INFINITY;
+	#tookAt = Number.NEGATIVE_INFINITY;
 	#out = 0;
 	#owed = false;
 	#timer: ReturnType<typeof setTimeout> | null = null;
@@ -65,6 +70,22 @@ export class WalkingPace {
 		this.#timer = setTimeout(() => {
 			this.#timer = null;
 			this.bell();
+		}, wait);
+	}
+
+	/** Something was taken from this account: read now, whatever the window and any read still out,
+	 * which may have been answered before it; at most once in `TAKEN_EVERY_MS`. */
+	taken(): void {
+		if (this.#stopped) return;
+		const wait = this.#tookAt + TAKEN_EVERY_MS - Date.now();
+		if (wait <= 0) {
+			this.#tookAt = Date.now();
+			return this.now();
+		}
+		this.#clear();
+		this.#timer = setTimeout(() => {
+			this.#timer = null;
+			this.taken();
 		}, wait);
 	}
 
@@ -130,9 +151,14 @@ export class OwnChanges {
 /** A follower of a bell: a re-read made on every ring, or one at a walking pace. */
 type Follower = (() => void) | WalkingPace;
 
-function follow(follower: Follower, own: boolean): void {
+/** What a ring is to a paced re-read: this tab's own write, something taken from this account, or
+ * any other change the feed tells of. */
+type Ring = 'own' | 'taken' | 'feed';
+
+function follow(follower: Follower, ring: Ring): void {
 	if (typeof follower === 'function') follower();
-	else if (own) follower.now();
+	else if (ring === 'own') follower.now();
+	else if (ring === 'taken') follower.taken();
 	else follower.bell();
 }
 
@@ -145,6 +171,9 @@ class Signal {
 	 * lets those through. */
 	own = 0;
 
+	/** Rises only for a ring of something taken from this account. */
+	takings = 0;
+
 	/* Stores that live as long as the tab (saved searches, the rating scale, the record registry)
 	 * have no setup context for an effect, so they get a plain list. Nobody unsubscribes. */
 	#lasting = new Set<Follower>();
@@ -153,7 +182,14 @@ class Signal {
 		this.generation += 1;
 		const own = ownRing();
 		if (own) this.own += 1;
-		for (const listen of this.#lasting) follow(listen, own);
+		for (const listen of this.#lasting) follow(listen, own ? 'own' : 'feed');
+	}
+
+	/** Changed by something taken from this account. */
+	taken(): void {
+		this.generation += 1;
+		this.takings += 1;
+		for (const listen of this.#lasting) follow(listen, 'taken');
 	}
 
 	/** Be told for as long as this tab is open. For a store that is not a screen. */
@@ -166,13 +202,15 @@ class Signal {
 export function whenChanged(signal: Signal, reload: Follower): void {
 	let seen = untrack(() => signal.generation);
 	let own = signal.own;
+	let takings = signal.takings;
 	$effect(() => {
 		const now = signal.generation;
 		if (now === seen) return;
 		seen = now;
-		const mine = signal.own !== own;
+		const ring = signal.takings !== takings ? 'taken' : signal.own !== own ? 'own' : 'feed';
 		own = signal.own;
-		untrack(() => follow(reload, mine));
+		takings = signal.takings;
+		untrack(() => follow(reload, ring));
 	});
 	if (reload instanceof WalkingPace) $effect(() => () => reload.stop());
 }
@@ -227,7 +265,7 @@ export function reloadOnFilesSettled(reload: Follower): void {
 		const now = imports.settled;
 		if (now === seen) return;
 		seen = now;
-		if (untrack(() => imports.busy) === 0) untrack(() => follow(reload, false));
+		if (untrack(() => imports.busy) === 0) untrack(() => follow(reload, 'feed'));
 	});
 }
 

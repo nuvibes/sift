@@ -5,7 +5,7 @@ Its own write takes whatever a User still has of the files it moves, whoever mak
 (`visibility_moving`); for several Users of a large Site that alone holds the writer for a second.
 So a press goes through `withdrawn_first`: the files are filed again for those Users before the
 first is taken, so a stop, or a move that is not made after all, gives them back in pages. A User
-sees less from the first page on, and never more.
+sees less from the first page on, never more, and their screens are told once, by the last page.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from sift.kernel.access import (
 )
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.audience import Audience
-from sift.kernel.changes import About, announce
+from sift.kernel.changes import About, announce_now, announce_taken, answers_moved
 from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PagePacer
 from sift.kernel.log import get_logger
 
@@ -120,8 +120,13 @@ async def _take(
             for statement in _TAKE:
                 # nosemgrep: sift-no-string-built-sql (module constants)
                 await connection.execute(statement, bound)
-            announce(theirs, About.LIBRARY)
-        at += len(page)
+            at += len(page)
+            if at < len(files):
+                # A screen re-reads on the first ring and holds the rest for seconds: told of a
+                # part taken, it draws that part and is late to the whole.
+                answers_moved(theirs)
+            else:
+                announce_taken(theirs)
         pacer.held((time.monotonic() - began) * 1000)
     log.info("visibility.withdrawn", kind=kind, users=len(users), files=len(files))
 
@@ -143,3 +148,7 @@ async def withdrawn_first(
         if len(rows) >= TAKEN_IN_PLACE:
             await _take(database, kind, asked, users, [str(row["asset_id"]) for row in rows])
         yield
+        if 0 < len(rows) < TAKEN_IN_PLACE:
+            # Taken by the write just made, which names nobody whose files it leaves owed.
+            for about in (About.LIBRARY, About.TAKEN):
+                announce_now(Audience.of(users), about)

@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.changes import About, announce_taken, telling
 from sift.kernel.db import Database, in_clause
 from sift.kernel.db_writer import PagePacer
 
@@ -30,6 +30,8 @@ class Paged:
     page: str
     move: str
     sweep: str | None = None
+    #: Whether its rows are what a share is read through: whoever loses files by them is told.
+    takes: bool = False
     #: What the survivor's rows take from the page's, run before it moves.
     before: str | None = None
 
@@ -49,6 +51,8 @@ async def page_of(database: Database, paged: Paged, *, losing: str, keeping: str
         if paged.sweep is not None:
             sql, values = in_clause(paged.sweep, keys)
             await connection.execute(sql, [losing, *values])
+        if paged.takes:
+            announce_taken(EVERY_ADMIN)
     return len(keys)
 
 

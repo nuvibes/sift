@@ -73,7 +73,14 @@ _WIDE = ("database.write()", "database.execute(", "store.write()")
 #: The kernel's ways of saying so. Judged by what the function CALLS, never by its text: read as
 #: text, a docstring explaining why something "is not announced" would count as announcing, and a
 #: write would pass on a sentence about itself.
-_ANNOUNCES = ("announce", "announce_now", "announce_arrival", "announce_opinion", "telling")
+_ANNOUNCES = (
+    "announce",
+    "announce_now",
+    "announce_arrival",
+    "announce_opinion",
+    "announce_taken",
+    "telling",
+)
 
 #: A slice's own wrappers that write and announce in one call. A call to one counts as saying so
 #: only because every definition of that name in a slice calls the kernel itself, which

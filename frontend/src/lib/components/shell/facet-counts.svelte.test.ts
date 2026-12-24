@@ -145,6 +145,34 @@ describe('the live feed', () => {
 		}
 	});
 
+	it('asks again within a second for something taken, a bell waiting or not', async () => {
+		vi.useFakeTimers();
+		try {
+			const store = new FacetCountStore();
+			store.ask(question());
+			await vi.advanceTimersByTimeAsync(0);
+			libraryChanges.changed();
+			store.ask(question());
+			await vi.advanceTimersByTimeAsync(500);
+			libraryChanges.taken();
+			store.ask(question());
+			await vi.advanceTimersByTimeAsync(499);
+			expect(sent.asked).toHaveLength(2);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sent.asked).toHaveLength(4);
+			// The ordinary window after it.
+			libraryChanges.changed();
+			store.ask(question());
+			await vi.advanceTimersByTimeAsync(RE_ASKED_EVERY_MS - 1);
+			expect(sent.asked).toHaveLength(4);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sent.asked).toHaveLength(6);
+			store.reset();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('never draws counts taken with the vault open once it has locked', async () => {
 		const store = new FacetCountStore();
 		store.ask(question());

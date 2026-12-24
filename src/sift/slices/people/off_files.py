@@ -28,7 +28,7 @@ from sift.kernel.access.catalog import (
 )
 from sift.kernel.access.sentences import counted_faces
 from sift.kernel.audience import Audience
-from sift.kernel.changes import About, announce
+from sift.kernel.changes import About, announce, announce_taken
 from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import extend_receipt
@@ -156,7 +156,7 @@ class OffFiles:
                     held = await self._record_on(connection, press, now, page, waiting, held)
                     waiting.clear()
                     told = await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-                    announce(told | Audience.of_user(viewer.id), About.LIBRARY)
+                    announce_taken(told | Audience.of_user(viewer.id))
             done = now
             return (time.monotonic() - began) * 1000
 

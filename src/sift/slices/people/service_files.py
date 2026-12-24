@@ -15,7 +15,7 @@ from sift.kernel.access import (
     file_assets_under_site_on,
 )
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
-from sift.kernel.changes import About, announce, telling
+from sift.kernel.changes import About, announce, announce_taken, telling
 from sift.kernel.db import Connection
 from sift.kernel.db_writer import (
     PRESS_FIRST_PAGE,
@@ -227,6 +227,8 @@ class FilesMixin(PeopleBase):
                         # otherwise would describe an act that did not happen.
                         if cursor.rowcount:
                             gone.setdefault(site_id, []).append(asset_id)
+                if gone:
+                    announce_taken(EVERY_ADMIN)
                 for site_id, files in gone.items():
                     acts[site_id] = await record_press(
                         connection,
@@ -263,6 +265,7 @@ class FilesMixin(PeopleBase):
             cursor = await connection.execute(_UNFILE_ASSET_FROM_USERNAME, (asset_id, username_id))
             if not cursor.rowcount:
                 return False
+            announce_taken(EVERY_ADMIN)
             # Only where a row actually went, which is the same rule `unfile_from_sites` states:
             # this route is deliberately quiet about a filing that was already gone, and a record
             # saying otherwise would describe an act that did not happen.

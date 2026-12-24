@@ -294,8 +294,8 @@ async def test_a_row_comes_off_only_while_it_still_carries_its_source_and_is_tol
         went = await take_off_filed_on(connection, filed)
 
     assert [one.target_id for one in went] == ["p-wren", "t-sun", "u-adrift", "u-blank", "u-wren"]
-    assert window.take(as_admin=False).about == (About.LIBRARY,)
-    assert elsewhere.take(as_admin=False).about == (About.LIBRARY,)
+    assert window.take(as_admin=False).about == (About.LIBRARY, About.TAKEN)
+    assert elsewhere.take(as_admin=False).about == (About.LIBRARY, About.TAKEN)
     assert nowhere.take(as_admin=False).about == ()
     people = await temp_db.fetch_all(
         "SELECT person_id FROM asset_people WHERE asset_id = ?", (world.loose,)

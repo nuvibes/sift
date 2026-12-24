@@ -532,7 +532,7 @@ def test_a_library_change_told_to_admins_reaches_whoever_the_write_moved() -> No
     write settles, hears what is told of the library, whoever it was told to, and nothing else."""
     settled = changes._MOVED.set(frozenset({"holder"}))
     try:
-        for about in (About.LIBRARY, About.ARRIVALS, About.SAME_MUSIC):
+        for about in (About.LIBRARY, About.ARRIVALS, About.SAME_MUSIC, About.TAKEN):
             told = changes._with_the_moved(EVERY_ADMIN, about)
             assert told.users == frozenset({"holder"}) and told.every_admin
         assert changes._with_the_moved(EVERY_ADMIN, About.JOBS) is EVERY_ADMIN

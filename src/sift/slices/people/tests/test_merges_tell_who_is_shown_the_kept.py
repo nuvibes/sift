@@ -17,7 +17,7 @@ from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.tests.test_shown_to import _kept_file
 from sift.slices.people import merge_paged, site_merge
-from sift.slices.people.merge_paged import PERSON
+from sift.slices.people.merge_paged import PERSON, SITE
 from sift.testing.fixtures import Actors, World, create_user
 
 pytestmark = [pytest.mark.integration]
@@ -93,3 +93,38 @@ async def test_a_guest_shown_only_the_person_kept_is_told_as_a_large_merge_ends(
 
     assert guest.take(as_admin=False).about == (About.LIBRARY,)
     assert other.take(as_admin=False).about == ()
+
+
+@pytest.mark.parametrize("twin", [False, True])
+async def test_a_username_leaving_a_shared_site_is_told_as_taken_by_its_own_write(
+    temp_db: Database,
+    access: Repository,
+    actors: Actors,
+    world: World,
+    bus: ChangeBus,
+    twin: bool,
+) -> None:
+    """Whether it moves or is folded onto the same username there, and before the merge ends."""
+    stranger = (await create_user(temp_db, Role.GUEST)).id
+    keeping = await _site_of(temp_db, actors, world.solo, "Harbour")
+    going = await _site_of(temp_db, actors, await _kept_file(temp_db, world.root), "Harbor")
+    if twin:
+        async with temp_db.write() as connection:
+            await connection.execute("UPDATE usernames SET name = 'same'")
+    await access.grant(ObjectType.SITE, going, actors.guest.id, Effect.SHARE)
+    guest, other = bus.subscribe(actors.guest.id), bus.subscribe(stranger)
+    heard: list[tuple[About, ...]] = []
+
+    async def moved(_rows: int) -> None:
+        heard.append(guest.take(as_admin=False).about)
+
+    begun = await merge_paged.begin_sites(
+        temp_db, losing=[going], keeping=keeping, actor=Actor.user(actors.admin.id)
+    )
+    assert begun is not None
+    guest.take(as_admin=False), other.take(as_admin=False)
+
+    assert await merge_paged.carry_out(temp_db, access, SITE, keeping, moved=moved) == 1
+
+    assert heard[0] == (About.LIBRARY, About.TAKEN)
+    assert About.TAKEN not in other.take(as_admin=False).about

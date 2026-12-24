@@ -14,7 +14,12 @@ import type { components } from '$lib/api/schema';
 import { readStored, writeStored, clearStored } from '$lib/shell/remembered.svelte';
 import { session } from '$lib/shell/session.svelte';
 import { vault } from '$lib/shell/vault.svelte';
-import { arrivals, libraryChanges, RE_ASKED_EVERY_MS } from '$lib/library/changes.svelte';
+import {
+	arrivals,
+	libraryChanges,
+	RE_ASKED_EVERY_MS,
+	TAKEN_EVERY_MS
+} from '$lib/library/changes.svelte';
 import {
 	facetRoute,
 	facetsFor,
@@ -278,6 +283,8 @@ interface Held {
 	/** The server's sentence where a column's search was refused whole: asking again changes nothing. */
 	refusal: string | null;
 	bells: string;
+	/** The takings told of when it was asked: one since, and the window is a second. */
+	takings: number;
 	/** When the answer landed (`Date.now`), so the bells of an import re-ask it at a walking pace. */
 	at: number;
 }
@@ -331,8 +338,11 @@ export class FacetCountStore {
 		const held = this.#held[key];
 		const current = held?.bells === now && held.failed.length === 0;
 		if (current || this.#asking === `${key}|${now}`) return;
-		if (held !== undefined && Date.now() - held.at < RE_ASKED_EVERY_MS) {
+		const taken = held !== undefined && held.takings !== libraryChanges.takings;
+		const every = taken ? TAKEN_EVERY_MS : RE_ASKED_EVERY_MS;
+		if (held !== undefined && Date.now() - held.at < every) {
 			this.#later = question;
+			if (taken) this.#stopWaiting();
 			this.#timer ??= setTimeout(
 				() => {
 					this.#timer = null;
@@ -340,7 +350,7 @@ export class FacetCountStore {
 					this.#later = null;
 					if (next !== null) this.#ask(next);
 				},
-				held.at + RE_ASKED_EVERY_MS - Date.now()
+				held.at + every - Date.now()
 			);
 			return;
 		}
@@ -353,7 +363,13 @@ export class FacetCountStore {
 		void this.#fetch(question, key, now);
 	}
 
+	#stopWaiting(): void {
+		if (this.#timer !== null) clearTimeout(this.#timer);
+		this.#timer = null;
+	}
+
 	async #fetch(question: FacetQuestion, key: string, now: string): Promise<void> {
+		const { takings } = libraryChanges;
 		const abort = new AbortController();
 		this.#abort = abort;
 		this.#asked = question;
@@ -375,6 +391,7 @@ export class FacetCountStore {
 					.map((one) => one.facet),
 				refusal: read.find((one) => one.refused !== null)?.refused ?? null,
 				bells: now,
+				takings,
 				at: Date.now()
 			});
 		} finally {
@@ -408,8 +425,7 @@ export class FacetCountStore {
 		this.#asking = null;
 		this.#waiting = null;
 		this.#later = null;
-		if (this.#timer !== null) clearTimeout(this.#timer);
-		this.#timer = null;
+		this.#stopWaiting();
 	}
 }
 

@@ -25,7 +25,14 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.merge_pages import Moved, Paged, paced
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, announce, telling, who_may_see_this_thing, whoever_sees
+from sift.kernel.changes import (
+    About,
+    announce,
+    announce_taken,
+    telling,
+    who_may_see_this_thing,
+    whoever_sees,
+)
 from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ledger import Actor
@@ -121,6 +128,7 @@ _FILINGS_PAGED = Paged(
         "WHERE username_id = ? AND rowid IN (?*)"
     ),
     sweep="DELETE FROM asset_usernames WHERE username_id = ? AND rowid IN (?*)",
+    takes=True,
 )
 
 #: The next usernames of the Site going that have no twin on the survivor, which simply move.
@@ -167,7 +175,10 @@ async def _some_usernames(database: Database, *, losing: str, keeping: str, size
     """Move the next usernames with no twin onto the surviving Site in one write; how many."""
     bound = {"losing": losing, "keeping": keeping, "most": size}
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
-        return len(list(await connection.execute_fetchall(_MOVE_SOME_USERNAMES, bound)))
+        gone = list(await connection.execute_fetchall(_MOVE_SOME_USERNAMES, bound))
+        if gone:
+            announce_taken(EVERY_ADMIN)
+        return len(gone)
 
 
 async def _tables(

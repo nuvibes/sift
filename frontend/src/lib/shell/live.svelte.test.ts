@@ -56,6 +56,17 @@ describe('what a message does', () => {
 		expect(libraryChanges.generation).toBe(before + 1);
 	});
 
+	it('tells the same screens apart when something was taken from this account', () => {
+		const { generation, takings } = libraryChanges;
+
+		feed.apply(said(['library']));
+		expect(libraryChanges.takings, 'an ordinary change was told as a taking').toBe(takings);
+		feed.apply(said(['library', 'taken']));
+
+		expect(libraryChanges.takings).toBe(takings + 1);
+		expect(libraryChanges.generation).toBeGreaterThan(generation + 1);
+	});
+
 	it('says nothing to anybody when nothing moved', () => {
 		/* An idle beat sends no message at all, so this is the shape of a message about something
 		   this browser does not draw, which must not make every list on screen re-read. */

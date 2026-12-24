@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -269,6 +269,98 @@ async def test_five_guests_lose_a_moves_files_a_page_a_write_and_are_never_shown
         pages += 1
     assert pages > 1
     await _whole(moving)
+
+
+@pytest.fixture
+def bus() -> Iterator[changes.ChangeBus]:
+    listening = changes.ChangeBus()
+    changes.listens(listening)
+    yield listening
+    changes.listens(None)
+
+
+async def test_each_guest_is_told_once_by_the_page_that_takes_the_last_file(
+    moving: Moving, bus: changes.ChangeBus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sockets = {guest.id: bus.subscribe(guest.id) for guest in moving.guests}
+    marks = {one: bus.mark_for(one, admin=False) for one in sockets}
+    left: list[int] = []
+
+    async def look() -> None:
+        left.append(len(await _rows(moving.database, moving.guests[0]) & moving.files))
+        if left.count(0) > 1:
+            return
+        for one, socket in sockets.items():
+            now = bus.mark_for(one, admin=False)
+            assert now != marks[one], "an answer kept before the page outlives it"
+            marks[one] = now
+            told = socket.take(as_admin=False).about
+            assert told == (() if left[-1] else (About.LIBRARY, About.TAKEN)), left
+
+    with monkeypatch.context() as patched:
+        _after_each_write(moving.database, patched, look)
+        await _press(moving, None)
+    # Several pages, then the write that records the move.
+    assert left == sorted(left, reverse=True) and left.count(0) == 2 and len(left) > 3
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+async def test_only_who_a_move_takes_files_from_is_told_they_were_taken(
+    moving: Moving, bus: changes.ChangeBus, monkeypatch: pytest.MonkeyPatch, in_place: bool
+) -> None:
+    if in_place:
+        monkeypatch.setattr(visibility_withdrawing, "TAKEN_IN_PLACE", 10_000)
+    (stranger,) = await _guests(moving.database, "item", new_id(), 1)
+    sockets = {one.id: bus.subscribe(one.id) for one in (*moving.guests, stranger)}
+
+    def told() -> set[str]:
+        return {
+            one
+            for one, socket in sockets.items()
+            if About.TAKEN in socket.take(as_admin=False).about
+        }
+
+    await _press(moving, None)
+    assert told() == {guest.id for guest in moving.guests}
+    await _to_the_end(moving.database)
+    await _press(moving, moving.parent)
+    await _to_the_end(moving.database)
+    assert told() == set(), "a gain was told as a taking"
+
+
+async def test_a_take_stopped_between_pages_is_told_by_the_pages_that_give_the_files_back(
+    library: Library, moving: Moving, bus: changes.ChangeBus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib, database = library
+    sockets = {guest.id: bus.subscribe(guest.id) for guest in moving.guests}
+    writes = 0
+
+    async def stop() -> None:
+        nonlocal writes
+        writes += 1
+        if writes == 3:
+            raise RuntimeError("stopped")
+
+    with monkeypatch.context() as patched, pytest.raises(RuntimeError, match="stopped"):
+        _after_each_write(database, patched, stop)
+        await _press(moving, None)
+    assert (
+        len(await _rows(database, moving.guests[0]) & moving.files) == len(moving.files) - 3 * _PAGE
+    )
+    assert not any(socket.take(as_admin=False) for socket in sockets.values())
+
+    await database.close()
+    again = Database(lib.path, readers=1)
+    await again.connect()
+    try:
+        await again.initialize_schema()
+        await _to_the_end(again)
+        for guest in moving.guests:
+            assert sockets[guest.id].take(as_admin=False).about == (About.LIBRARY,)
+            assert moving.files <= await _rows(again, guest)
+    finally:
+        await again.close()
+        await database.connect()
 
 
 async def test_the_write_that_records_the_move_leaves_the_sort_keys_and_words_to_the_pages(
@@ -569,7 +661,7 @@ async def test_a_folder_moved_out_of_a_shared_one_is_told_to_who_saw_it_and_nobo
     assert not await _rows(database, lost[0]) & files and files <= await _rows(database, shown)
     # The pages tell each who lost it; the move itself, whoever is still shown it.
     assert told == {
-        **{one.id: (About.LIBRARY,) for one in lost},
+        **{one.id: (About.LIBRARY, About.TAKEN) for one in lost},
         shown.id: (About.ARRIVALS,),
         stranger.id: (),
     }

@@ -30,6 +30,7 @@ from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import (
     About,
     announce,
+    announce_taken,
     telling,
     who_may_see_this_thing,
     whoever_sees,
@@ -763,7 +764,12 @@ class TagService:
                     actor=actor,
                     acts=acts,
                 )
-                announce(told, About.LIBRARY)
+                # A tag may be kept from a guest, so a press of either kind may take the files
+                # from one; what Sift or an import tags is told at a screen's own pace.
+                if add and source is not None:
+                    announce(told, About.LIBRARY)
+                else:
+                    announce_taken(told)
             written += len(changed)
             if landed is not None:
                 landed.extend(changed)

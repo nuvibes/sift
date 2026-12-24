@@ -23,6 +23,7 @@ const {
 	libraryChanges,
 	recorded,
 	RE_ASKED_EVERY_MS,
+	TAKEN_EVERY_MS,
 	WalkingPace,
 	whenChanged,
 	rereadOnHistoryChange,
@@ -139,6 +140,59 @@ describe('a re-read at a walking pace', () => {
 		expect(read, 'the window ran from the ask, not the answer').toHaveBeenCalledTimes(1);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(read, 'the bell rung while the read was out was dropped').toHaveBeenCalledTimes(2);
+	});
+
+	it('reads for something taken whatever the window, once a second, and keeps the pace after', () => {
+		const read = vi.fn();
+		const stop = following(libraryChanges, new WalkingPace(read));
+		const ring = (one: 'changed' | 'taken') => {
+			asTheFeed(() => libraryChanges[one]());
+			flushSync();
+		};
+		ring('changed');
+		ring('changed');
+		expect(read).toHaveBeenCalledTimes(1);
+		// Both words of one message are one read.
+		asTheFeed(() => {
+			libraryChanges.changed();
+			libraryChanges.taken();
+		});
+		flushSync();
+		expect(read, 'a taking waited behind the pace').toHaveBeenCalledTimes(2);
+		for (let again = 0; again < 5; again += 1) {
+			vi.advanceTimersByTime(100);
+			ring('taken');
+		}
+		expect(read, 'takings together each read').toHaveBeenCalledTimes(2);
+		vi.advanceTimersByTime(TAKEN_EVERY_MS - 500);
+		expect(read, 'the takings within a second were never read').toHaveBeenCalledTimes(3);
+		ring('changed');
+		vi.advanceTimersByTime(RE_ASKED_EVERY_MS - 1);
+		expect(read, 'a taking loosened the pace').toHaveBeenCalledTimes(3);
+		vi.advanceTimersByTime(1);
+		expect(read).toHaveBeenCalledTimes(4);
+		stop();
+	});
+
+	it('reads for something taken beside a read still out, and never after its screen has gone', () => {
+		const read = vi.fn(() => new Promise<void>(() => undefined));
+		const pace = new WalkingPace(read);
+		pace.bell();
+		pace.taken();
+		expect(read, 'the read out was held for one asked after').toHaveBeenCalledTimes(2);
+		pace.taken();
+		pace.stop();
+		pace.taken();
+		vi.advanceTimersByTime(RE_ASKED_EVERY_MS);
+		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	it('tells a store that lives as long as the tab of something taken immediately', () => {
+		const read = vi.fn();
+		libraryChanges.subscribe(new WalkingPace(read));
+		asTheFeed(() => libraryChanges.changed());
+		asTheFeed(() => libraryChanges.taken());
+		expect(read).toHaveBeenCalledTimes(2);
 	});
 
 	it("reads this tab's own write immediately, and the feed's at the pace", () => {

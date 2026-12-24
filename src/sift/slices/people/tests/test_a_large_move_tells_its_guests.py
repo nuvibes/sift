@@ -110,7 +110,7 @@ async def test_a_large_save_tells_who_could_see_the_site_and_sums_nothing_owed(
     still = await _still_shown(moving)
     assert shown.id in still and not still & {one.id for one in (*moving.guests, stranger)}
     assert bus.told[-1].every_admin and bus.told[-1].users == still
-    # Each who lost it was told by the page that took it.
+    # Each who lost it was told by the last page of the take.
     assert {one for one, socket in sockets.items() if socket.take(as_admin=False)} == {
         shown.id,
         *(guest.id for guest in moving.guests),
