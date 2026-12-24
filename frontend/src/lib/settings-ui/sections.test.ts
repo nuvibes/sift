@@ -285,7 +285,8 @@ describe('the sections and their groups', () => {
 		expect(SETTINGS_SECTIONS[at]).toEqual({
 			id: 'documentation',
 			label: 'Documentation',
-			icon: 'menu_book'
+			icon: 'menu_book',
+			layout: 'centered'
 		});
 	});
 
@@ -301,7 +302,12 @@ describe('the sections and their groups', () => {
 
 	it("draws Insights for everybody, where the server's Insights section is filed", () => {
 		const insights = SETTINGS_SECTIONS.find((one) => one.id === 'insights');
-		expect(insights).toEqual({ id: 'insights', label: 'Insights', icon: 'insights' });
+		expect(insights).toEqual({
+			id: 'insights',
+			label: 'Insights',
+			icon: 'insights',
+			layout: 'centered'
+		});
 		expect(REGISTRY_HOME.Insights).toBe('insights');
 	});
 

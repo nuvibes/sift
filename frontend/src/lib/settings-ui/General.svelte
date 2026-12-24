@@ -172,7 +172,16 @@
 	<SettingGroup id="general.in_a_browser">
 		<Note>{COPY.inABrowser}</Note>
 	</SettingGroup>
-{:else}
+{/if}
+
+<!-- Which library Sift opens: an admin's, as opening one restarts Sift for everyone. Bringing one
+     in from a file or from Stash is on Backup and restore. The tallest group, so it comes first:
+     the longer of the pane's two columns is the first (`fillColumns`). -->
+{#if session.isAdmin}
+	<DatabaseSwitcher part="libraries" />
+{/if}
+
+{#if offersDevice}
 	{#if clientWindow}
 		<!-- In the app on another computer: what follows is this computer's, not the server's. -->
 		<SettingGroup
@@ -303,10 +312,4 @@
 			<Note>{COPY.restart.byHand}</Note>
 		{/if}
 	</SettingGroup>
-{/if}
-
-<!-- Which library Sift opens, beside where it lives: an admin's, as opening one restarts Sift for
-     everyone. Bringing one in from a file or from Stash is on Backup and restore. -->
-{#if session.isAdmin}
-	<DatabaseSwitcher part="libraries" />
 {/if}

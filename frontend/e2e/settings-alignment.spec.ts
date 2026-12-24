@@ -4,7 +4,7 @@ import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
 
 /*
- * Every control on a settings pane stops at the same edge, measured from the drawn controls
+ * Every control in one column of a settings pane stops at the same edge, measured from the drawn controls
  * themselves: `.control` is a fixed column and would always agree, and `gate:settings-row` reads
  * the source rather than the boxes.
  */
@@ -71,7 +71,8 @@ async function edgesOn(page: Page, section: string) {
 			return edge;
 		};
 
-		const rows: { edge: number; what: string }[] = [];
+		const body = document.querySelector('.section-body')!.getBoundingClientRect();
+		const rows: { edge: number; column: number; what: string }[] = [];
 		for (const row of document.querySelectorAll('.row')) {
 			const control = row.querySelector('.control');
 			if (!control) continue;
@@ -91,7 +92,8 @@ async function edgesOn(page: Page, section: string) {
 				}
 			}
 			if (right !== null) {
-				rows.push({ edge: Math.round(right), what: `${row.id || '(no id)'} ${widest}` });
+				const column = row.getBoundingClientRect().left < body.left + body.width / 2 ? 1 : 2;
+				rows.push({ edge: Math.round(right), column, what: `${row.id || '(no id)'} ${widest}` });
 			}
 		}
 		return rows;
@@ -109,12 +111,15 @@ for (const section of SECTIONS) {
 		const rows = await edgesOn(page, section);
 		if (rows.length === 0) return; // a pane with no rows of its own, which several are
 
-		const edges = [...new Map(rows.map((one) => [one.edge, one.what]))];
-		expect(
-			edges.length,
-			`${section} draws its controls at ${edges.length} different edges:\n` +
-				edges.map(([edge, what]) => `  ${edge}  ${what}`).join('\n')
-		).toBe(1);
+		for (const column of new Set(rows.map((one) => one.column))) {
+			const here = rows.filter((one) => one.column === column);
+			const edges = [...new Map(here.map((one) => [one.edge, one.what]))];
+			expect(
+				edges.length,
+				`${section} draws column ${column}'s controls at ${edges.length} different edges:\n` +
+					edges.map(([edge, what]) => `  ${edge}  ${what}`).join('\n')
+			).toBe(1);
+		}
 	});
 }
 

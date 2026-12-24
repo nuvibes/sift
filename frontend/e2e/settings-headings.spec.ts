@@ -95,6 +95,8 @@ for (const section of SECTIONS) {
 					? rule.getBoundingClientRect().height
 					: 0;
 			};
+			// The heading at the top of the second column, level with the first group's.
+			const opensColumn = (one: Element) => one.matches('[data-column-start="plain"]');
 			/* Every heading element that is not a title: none may be smaller than the rows (13.5px),
 			   and every group heading is exactly the contract's size. */
 			const others = [...body.querySelectorAll('h2, h3, h4, h5, h6')].filter(
@@ -119,7 +121,8 @@ for (const section of SECTIONS) {
 					Infinity,
 					...others.map((one) => parseFloat(getComputedStyle(one).fontSize))
 				),
-				rules: heads.map(drawn),
+				rules: heads.filter((one) => !opensColumn(one)).map(drawn),
+				columnRules: heads.filter(opensColumn).map(drawn),
 				/* Whether a group of rows stands before the first heading on the same page. The
 				   contract makes a group a heading OR a row, so a heading after an unheaded first
 				   group of rows opens the second group, hairline and all. */
@@ -150,6 +153,9 @@ for (const section of SECTIONS) {
 		if (seen.smallest !== Infinity) expect(seen.smallest).toBeGreaterThanOrEqual(13.5);
 		// And every band in one face: the small heading has one size wherever it is drawn.
 		expect(new Set(seen.bandSizes).size, `${section}: bands in two sizes`).toBeLessThanOrEqual(1);
+		for (const height of seen.columnRules) {
+			expect(height, `${section}: a rule over the second column`).toBe(0);
+		}
 		// No hairline over the first group; one over every group after it. The first heading heads
 		// the second group when a group of rows stands above it without one.
 		if (seen.rules.length > 0) {

@@ -197,10 +197,11 @@
 
 <PaneLede text={COPY.lede} />
 
-<section class="appearance">
+<section>
 	<!-- The three pickers, drawn by the component the first run draws too, so a second screen
-	     wanting them reuses one component rather than copying its markup and style. -->
-	<ThemeChoices />
+	     wanting them reuses one component rather than copying its markup and style.
+	     DRESSED BY: .across-columns (SettingsPane stands it across the page's two columns) -->
+	<div class="themes across-columns"><ThemeChoices /></div>
 
 	<!-- How many stars a rating is drawn as. -->
 	<section class="block">
@@ -385,7 +386,7 @@
 <style>
 	/* No width of its own. A pane carrying a pixel cap of its own would end its rows somewhere
 	   different from every other section's. */
-	.appearance {
+	.themes {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
@@ -406,7 +407,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
-		margin-block-start: var(--space-4);
+		margin-block-start: var(--space-8);
 	}
 
 	.rows {

@@ -118,7 +118,7 @@
 		inset-block-end: clamp(var(--space-4), 5vh, 56px);
 		inset-inline: var(--space-4);
 		margin-inline: auto;
-		max-inline-size: 1180px;
+		max-inline-size: var(--settings-sheet-width);
 		z-index: var(--z-settings-sheet);
 		display: flex;
 		justify-content: center;

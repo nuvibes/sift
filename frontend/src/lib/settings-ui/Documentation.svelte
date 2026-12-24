@@ -281,6 +281,27 @@
 		padding-inline-start: 0;
 	}
 
+	/* Every page of the list in one view, each part or its sections kept whole. */
+	@media (min-width: 1536px) {
+		.doc-menu {
+			columns: 3;
+			column-gap: var(--space-12);
+		}
+
+		.doc-menu .doc-heading {
+			break-after: avoid;
+		}
+
+		.doc-menu > .doc-heading:first-child {
+			margin-block-start: 0;
+		}
+
+		.doc-menu .group,
+		.doc-menu > ul:not(:has(.group)) {
+			break-inside: avoid;
+		}
+	}
+
 	.doc-menu .group > ul {
 		padding-inline-start: var(--space-4);
 	}

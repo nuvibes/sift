@@ -401,39 +401,41 @@
 		{/each}
 	</ChoiceGroup>
 
-	<LabelledRow label="Main" help="Choose the font for headings, numbers and anything set large.">
-		<Select
-			label="Main font"
-			value={theme.faceDisplay}
-			options={MAIN_OPTIONS}
-			onValueChange={(next: string) => chooseMain(next as DisplayFace)}
-		>
-			{#snippet optionLabel(option)}
-				<!-- The name of a face, set in that face. -->
-				<span class="face-name main" data-face-display={option.value}>{option.label}</span>
-			{/snippet}
-		</Select>
-	</LabelledRow>
+	<div class="faces">
+		<LabelledRow label="Main" help="Choose the font for headings, numbers and anything set large.">
+			<Select
+				label="Main font"
+				value={theme.faceDisplay}
+				options={MAIN_OPTIONS}
+				onValueChange={(next: string) => chooseMain(next as DisplayFace)}
+			>
+				{#snippet optionLabel(option)}
+					<!-- The name of a face, set in that face. -->
+					<span class="face-name main" data-face-display={option.value}>{option.label}</span>
+				{/snippet}
+			</Select>
+		</LabelledRow>
 
-	<!-- The setting's key as the row's id, so a search or a link naming it rings this row; the main
+		<!-- The setting's key as the row's id, so a search or a link naming it rings this row; the main
 	     face's key is the heading's above. -->
-	<LabelledRow
-		id="appearance.theme_face_body"
-		label="Secondary"
-		help="Choose the font for everything you read, such as rows, help and buttons."
-	>
-		<Select
-			label="Secondary font"
-			value={theme.faceBody}
-			options={SECOND_OPTIONS}
-			onValueChange={(next: string) => chooseSecond(next as BodyFace)}
+		<LabelledRow
+			id="appearance.theme_face_body"
+			label="Secondary"
+			help="Choose the font for everything you read, such as rows, help and buttons."
 		>
-			{#snippet optionLabel(option)}
-				<!-- The text face, by its own name, on the other attribute. -->
-				<span class="face-name second" data-face-body={option.value}>{option.label}</span>
-			{/snippet}
-		</Select>
-	</LabelledRow>
+			<Select
+				label="Secondary font"
+				value={theme.faceBody}
+				options={SECOND_OPTIONS}
+				onValueChange={(next: string) => chooseSecond(next as BodyFace)}
+			>
+				{#snippet optionLabel(option)}
+					<!-- The text face, by its own name, on the other attribute. -->
+					<span class="face-name second" data-face-body={option.value}>{option.label}</span>
+				{/snippet}
+			</Select>
+		</LabelledRow>
+	</div>
 </section>
 
 <style>
@@ -504,6 +506,24 @@
 		background: var(--sift-surface-2);
 		font: var(--text-label);
 		color: var(--sift-ink);
+	}
+
+	/* Across a settings page of two columns, the colors fill the row and the two faces take a column each. */
+	@media (min-width: 1536px) {
+		:global(.across-columns) .accents:not(.kept) :global(.accent) {
+			flex: 1;
+			justify-content: center;
+		}
+
+		:global(.across-columns) .faces {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: var(--space-16);
+		}
+
+		:global(.across-columns) .faces > :global(.row.ruled-row) {
+			border-block-start: 0;
+		}
 	}
 
 	/* The ContextMenu's own wrapper around each kept dot, laid out as the dot it holds rather

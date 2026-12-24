@@ -23,6 +23,8 @@ import {
 	type Steps
 } from './family';
 
+const appCss = readFileSync('src/app.css', 'utf8');
+
 /* ONE ROW PER FAMILY: what a folded row says about the work under it. */
 
 let sequence = 0;
@@ -160,23 +162,26 @@ describe("the Now tab's columns", () => {
 		expect(ACTIVITY_COLUMNS.filter((column) => column.align === 'end')).toEqual([]);
 	});
 
-	it('give Time left room for a range in eco mode on two lines, the status keeping its floor', () => {
-		const width = (id: string) => ACTIVITY_COLUMNS.find((one) => one.id === id)!.width;
-		const share = (id: string) => Number(/(\d+(?:\.\d+)?)fr/.exec(width(id))![1]);
-		const floor = (id: string) => Number(/^minmax\((\d+(?:\.\d+)?)rem/.exec(width(id))?.[1] ?? 0);
-		/* "About 2 hours to 4 days, slower in eco mode" is about 280px at the small body face: in
-		   two lines from 11rem, and on one where the column has its share of a wide pane. */
-		expect(floor('left') * 16).toBeGreaterThanOrEqual(176);
-		expect(share('left')).toBeGreaterThan(share('name'));
-		expect(floor('status')).toBe(17);
-	});
-
-	it('give the status as much of the width as the name, and room for the benchmark pill whole', () => {
-		const width = (id: string) => ACTIVITY_COLUMNS.find((one) => one.id === id)!.width;
-		const share = (id: string) => Number(/(\d+(?:\.\d+)?)fr/.exec(width(id))![1]);
-		expect(share('status')).toBeGreaterThanOrEqual(share('name'));
-		// The longest status with its mark is 259px at the label font.
-		expect(Number(/^minmax\((\d+)rem/.exec(width('status'))?.[1] ?? 0) * 16).toBeGreaterThan(259);
+	it('give Time left a range on two lines and the status its longest words, less in a narrow list', () => {
+		const floor = (id: string) => {
+			const width = ACTIVITY_COLUMNS.find((one) => one.id === id)!.width;
+			const [, rem, share] = /^minmax\(min\((\d+)rem, (\d+)%\)/.exec(width)!;
+			return { px: Number(rem) * 16, share: Number(share) };
+		};
+		// Measured in the page's faces: a range is at most 298px, a state with its mark 314px.
+		expect(floor('left').px).toBeGreaterThanOrEqual(298 / 2 + 16);
+		expect(floor('status').px).toBeGreaterThanOrEqual(314);
+		// On the whole sheet, whose list is 306px narrower than the sheet, each has its whole line.
+		const sheet = /--settings-sheet-width: (\d+)rem;/.exec(appCss)![1];
+		const share = (id: string) =>
+			Number(/([\d.]+)fr/.exec(ACTIVITY_COLUMNS.find((one) => one.id === id)!.width)![1]);
+		const all = ACTIVITY_COLUMNS.reduce((sum, one) => sum + share(one.id), 0);
+		// Less the row's inset, its five gaps and the arrow's track.
+		const room = Number(sheet) * 16 - 306 - 20 - 5 * 16 - 36;
+		expect((room * share('left')) / all).toBeGreaterThanOrEqual(298);
+		expect((room * share('status')) / all).toBeGreaterThanOrEqual(314);
+		// The floors never take the whole of a narrow list, or the name is left nothing.
+		expect(floor('left').share + floor('status').share).toBeLessThan(60);
 	});
 });
 
@@ -823,14 +828,14 @@ describe('the estimate, as a range in words', () => {
 		expect(pass.when).not.toMatch(/Calculating|\d/);
 	});
 
-	it("says what waits for its task after the arriving files' time, never in it", () => {
+	it("says what waits for its task beside the arriving files' time, never in its cell", () => {
 		const for_task = '2,691 more wait until their own task runs.';
-		expect(priced({ quick_seconds: 65, slow_seconds: 89, for_task }).when).toBe(
-			`Under 5 minutes. ${for_task}`
-		);
-		expect(priced({ quick_seconds: null, slow_seconds: null, for_task }).when).toBe(
-			`${NOT_ENOUGH}. ${for_task}`
-		);
+		const said = (range: number | null) => {
+			const row = priced({ quick_seconds: range, slow_seconds: range, for_task });
+			return [row.when, row.aside, row.pace];
+		};
+		expect(said(65)).toEqual(['Under 5 minutes', for_task, null]);
+		expect(said(null)).toEqual(['Calculating', for_task, NOT_ENOUGH]);
 	});
 
 	it('says it is calculating rather than guessing from too small a sample', () => {
@@ -912,8 +917,9 @@ describe('a pass whose work cannot run', () => {
 			})
 		);
 
-		expect(identify.when).toBe('The graphics card runtime is not installed.');
-		expect(meaning.when).toBe(WAITING_FOR_RUNTIME);
+		expect(identify.aside).toBe('The graphics card runtime is not installed.');
+		expect(meaning.aside).toBe(WAITING_FOR_RUNTIME);
+		expect([identify.when, meaning.when]).toEqual(['', '']);
 		expect(identify.now).toBe('Blocked');
 		expect(identify.allowed).toBe(false);
 	});

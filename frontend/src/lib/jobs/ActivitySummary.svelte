@@ -110,6 +110,16 @@
 		return one.task ? [{ task: one.task }] : [];
 	}
 
+	/* A pass's time, with its sentence after it on a card; in columns the sentence is under the row. */
+	function timeSaid(pass: Pass): string {
+		if (!phoneWidth.yes) return pass.when;
+		return [pass.when.replace(/\.$/, ''), pass.aside].filter(Boolean).join('. ');
+	}
+
+	function underSaid(pass: Pass): string {
+		return [phoneWidth.yes ? null : pass.aside, pass.pace].filter(Boolean).join(' ');
+	}
+
 	async function runNow(one: Pass | ChoreView): Promise<void> {
 		await pressTasks(pressesOf(one), 'now');
 		void queue.refresh();
@@ -218,16 +228,16 @@
 						? () => togglePass(line.pass.id)
 						: undefined}
 					toggleLabel="the parts of {one.title}"
-					expansion={line.kind === 'pass' && line.pass.pace && !phoneWidth.yes
+					expansion={line.kind === 'pass' && underSaid(line.pass) && !phoneWidth.yes
 						? paceLine
 						: undefined}
 					{compact}
 				/>
-				<!-- What sets the pace, on a line of the row's own under its cells: a sentence
-				     that names a share is never squeezed into the Time left column. -->
+				<!-- The row's sentences, on a line of its own under the cells: none is squeezed into
+				     the Time left column. -->
 				{#snippet paceLine()}
 					{#if line.kind === 'pass'}<span class="pass-pace" data-live="sometimes">
-							{line.pass.pace}
+							{underSaid(line.pass)}
 						</span>{/if}
 				{/snippet}
 				<!-- Run now, the task's own press; on a pass its pause and cancel after it. -->
@@ -347,7 +357,9 @@
 							<SettingLink section="importing">{one.when}</SettingLink>
 						</span>
 					{:else}
-						<span class="pass-eta" data-live>{one.when}</span>
+						<span class="pass-eta" data-live>
+							{line.kind === 'pass' ? timeSaid(line.pass) : one.when}
+						</span>
 					{/if}
 				{/snippet}
 				<!-- DONE OVER WHAT WANTS DOING, both counted from the library, so the bar is defined

@@ -62,7 +62,8 @@
 <Routing />
 
 <!-- What each Site supports, needs and is known to refuse. -->
-<SupportedSitesSection />
+<!-- DRESSED BY: .across-columns (SettingsPane stands it across the page's two columns) -->
+<div class="across-columns"><SupportedSitesSection /></div>
 
 <!-- The one sheet, opened here with nobody named: this door is a list of every Site. -->
 <CookiesSheet bind:open={sheetOpen} site={null} onsaved={() => void connections.load()} />

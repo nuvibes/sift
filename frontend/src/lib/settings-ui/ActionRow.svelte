@@ -198,6 +198,13 @@
 		flex: 0 1 auto;
 	}
 
+	/* In a settings page's half-width column, a long figure takes a second line, never the name's room. */
+	@media (min-width: 1536px) {
+		.note {
+			max-inline-size: var(--settings-control-col);
+		}
+	}
+
 	/* At a phone's width the press goes under the name, as on every settings row: see
 	   `LabelledRow`, whose grid this one keeps. */
 	@media (max-width: 767px) {

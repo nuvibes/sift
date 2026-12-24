@@ -69,6 +69,19 @@ describe('the panel', () => {
 		expect(closed).toHaveBeenCalledTimes(1);
 	});
 
+	it('is one sheet for a table, a page of rows and a short page', async () => {
+		const dressed = async (section: string) => {
+			const panel = (await open(section)).querySelector('.panel')!;
+			const how = [panel.className, panel.getAttribute('style')];
+			await unmount(drawn!);
+			drawn = undefined;
+			return how;
+		};
+		const table = await dressed('tasks');
+		expect(await dressed('appearance')).toEqual(table);
+		expect(await dressed('insights')).toEqual(table);
+	});
+
 	it('closes on Escape', async () => {
 		const closed = vi.fn();
 		await open('appearance', closed);

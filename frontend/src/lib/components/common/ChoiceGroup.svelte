@@ -62,8 +62,17 @@
 		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 	}
 
-	/* Four cards are two rows of two; global, as the cards are the caller's. */
+	/* No card left on a row of its own: four are one row where the group is wide (the share turns
+	   negative past 72rem) and two of two elsewhere, six are three to a row; global, as the cards
+	   are the caller's. */
 	.choices.grid:has(> :global(:nth-child(4):last-child)) {
-		grid-template-columns: repeat(auto-fit, minmax(max(220px, calc(50% - var(--space-3))), 1fr));
+		grid-template-columns: repeat(
+			auto-fit,
+			minmax(max(220px, min(50% - var(--space-3), (72rem - 100%) * 100)), 1fr)
+		);
+	}
+
+	.choices.grid:has(> :global(:nth-child(6):last-child)) {
+		grid-template-columns: repeat(auto-fit, minmax(max(220px, 100% / 3 - var(--space-3)), 1fr));
 	}
 </style>

@@ -179,19 +179,20 @@
 	}
 
 	/* The rule on a heading with a group before it in the same `.section-stack`: an earlier
-	 * sibling that is or holds a group, or such a sibling of an ancestor. */
+	 * sibling that is or holds a group, or such a sibling of an ancestor. None on the heading a
+	 * second column of settings opens with (`fillColumns`). */
 	:global(
 			.section-stack
 				:is(.section-heading:not(.band), .ruled-row, :has(.section-heading:not(.band), .ruled-row))
 		)
-		~ .section-heading
+		~ .section-heading:not(:global([data-column-start='plain']))
 		:global(.separator.section-rule),
 	:global(
 			.section-stack
 				:is(.section-heading:not(.band), .ruled-row, :has(.section-heading:not(.band), .ruled-row))
 				~ *
 		)
-		.section-heading
+		.section-heading:not(:global([data-column-start='plain']))
 		:global(.separator.section-rule) {
 		display: block;
 	}

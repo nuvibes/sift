@@ -14,6 +14,7 @@
 	import type { Queue } from './queue.svelte';
 	import { doingOf, doingPieces, fileOf, subjectOf, whyOf } from './row-words';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import FileName from '$lib/components/organize/FileName.svelte';
 	import JobRow from './JobRow.svelte';
 	import PressSize from '$lib/components/common/PressSize.svelte';
 	import { givePressSize } from '$lib/components/common/press-size';
@@ -122,7 +123,7 @@
 		<!-- A download's row points at the Downloads screen (`?job=`), which knows its Site. A step
 		     is titled and worded as a top row is, so a finished one stops saying what it did. -->
 		{#if job.type === 'download'}
-			<a class="what opens" href="/downloads?job={job.id}">{subjectOf(job)}</a>
+			<a class="what opens" href="/downloads?job={job.id}"><FileName name={subjectOf(job)} /></a>
 		{:else if state === 'done' && fileOf(job)}
 			<!-- A finished row's result is what somebody wants to look at, and the name is what
 			     they reach for. Bound out of the block so the handler closes over a string. -->
@@ -132,12 +133,12 @@
 				href="/asset/{opened}"
 				onclick={(event) => openAssetInstead(event, opened)}
 			>
-				{subjectOf(job)}
+				<FileName name={subjectOf(job)} />
 			</a>
 		{:else if !job.subject && job.names?.title.length}
 			<span class="what"><HistorySentence pieces={job.names.title} /></span>
 		{:else}
-			<span class="what">{subjectOf(job)}</span>
+			<span class="what"><FileName name={subjectOf(job)} /></span>
 		{/if}
 		{#if doingOf(job, line)}
 			<span class="doing">

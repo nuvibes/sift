@@ -26,12 +26,14 @@ export type RunPress = components['schemas']['RunPress'];
 /** THE NOW TAB'S COLUMNS, declared once and read by both of its lists: the passes and
  * housekeeping above, and the queue below. */
 export const ACTIVITY_COLUMNS: readonly Column[] = [
-	{ id: 'name', label: COPY.columns.task, width: 'minmax(0, 1.6fr)' },
+	{ id: 'name', label: COPY.columns.task, width: 'minmax(0, 2fr)' },
 	// Progress is the bar and its count, one heading over both.
 	{ id: 'bar', label: COPY.columns.progress, width: 'minmax(0, 1fr)' },
 	{ id: 'count', width: 'minmax(0, 1.4fr)' },
-	{ id: 'left', label: COPY.columns.left, width: 'minmax(11rem, 2.4fr)' },
-	{ id: 'status', label: COPY.columns.status, width: 'minmax(17rem, 2.2fr)' }
+	// The longest range is 298px, whole at this share of a wide list; in a narrow one it takes two lines.
+	{ id: 'left', label: COPY.columns.left, width: 'minmax(min(11rem, 20%), 2.5fr)' },
+	// The longest state is 314px with its mark, and a narrow list keeps a share for the task's name.
+	{ id: 'status', label: COPY.columns.status, width: 'minmax(min(20rem, 34%), 2.65fr)' }
 ];
 
 /** How wide a row's actions are ("Run now" and two glyph buttons, or two glyph buttons and the
@@ -173,6 +175,9 @@ export interface Pass {
 	/** The "Time left" column: a range, Calculating and what it waits for, or nothing where the
 	 *  Status column says why the pass is not running. */
 	when: string;
+	/** A sentence said with the time (what waits for its own run, or why the pass can't run), or null:
+	 * under the cells in columns, after the time on a phone's card. */
+	aside: string | null;
 	/** What sets the pace, or the long Calculating sentence, on a line of the row's own under its
 	 * cells, or null. */
 	pace: string | null;
@@ -279,6 +284,7 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 				now: nowWord(declared, how),
 				tone: nowTone({ ...how, reason: declared.reason ?? null }),
 				when: long ? CALCULATING : time,
+				aside: asideOf(declared, { on, ready }),
 				pace: on && ready ? (declared.pace ?? (long ? time : null)) : null,
 				settingLink: !on,
 				// Done over what wants doing, from the library, so a finished library is full.
@@ -426,14 +432,15 @@ function calculated(declared: NonNullable<JobsPage['families']>[string]): string
 	return declared.time_unknown === MEASURING ? CALCULATING : null;
 }
 
-/** When the work will be done, "it cannot start" included, then what waits and the read's pace. */
+/** When the work will be done, or nothing where the Status column or `Pass.aside` says why not. */
 function timeLeft(
 	declared: NonNullable<JobsPage['families']>[string],
 	how: { on: boolean; ready: boolean; idle: boolean; outstanding: number; forTask: number },
 	range: string
 ): string {
 	if (!how.on) return CHANGE_IN_IMPORTING;
-	if (!how.ready) return declared.problem ?? WAITING_FOR_RUNTIME;
+	// Why it can't run is a sentence (`Pass.aside`).
+	if (!how.ready) return '';
 	// Work nothing queued or held has no time left, the Now column says what starts it; nor has
 	// under a minute of work.
 	const held = declared.reason && declared.reason !== UP_TO_DATE;
@@ -444,11 +451,17 @@ function timeLeft(
 	const unknown = declared.time_unknown === MEASURING ? range : declared.time_unknown;
 	// Nothing to do, or files only a press starts: the Status column says which, and nothing here
 	// counts down to it.
-	let when = how.idle ? '' : (unknown ?? (quiet ? '' : range));
-	// What sets the pace is a line of the row's own (`Pass.pace`), never part of this cell.
-	if (declared.for_task)
-		when = when ? `${when.replace(/\.$/, '')}. ${declared.for_task}` : declared.for_task;
-	return when;
+	return how.idle ? '' : (unknown ?? (quiet ? '' : range));
+}
+
+/** The sentence said with the time; a switched-off pass says where it is switched on instead. */
+function asideOf(
+	declared: NonNullable<JobsPage['families']>[string],
+	how: { on: boolean; ready: boolean }
+): string | null {
+	if (!how.on) return null;
+	if (!how.ready) return declared.problem ?? WAITING_FOR_RUNTIME;
+	return declared.for_task ?? null;
 }
 
 /** Whether the server sent a range. */

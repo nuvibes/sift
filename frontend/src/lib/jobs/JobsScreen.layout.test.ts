@@ -60,9 +60,9 @@ describe('the Now tab', () => {
 		expect(markup).not.toMatch(/<header>/);
 	});
 
-	it('says what paces a pass on its own line spanning the row, never in Time left', () => {
+	it("says a pass's sentences on its own line spanning the row, never in Time left", () => {
 		const row = markup.slice(markup.indexOf('expansion={'), markup.indexOf('expansion={') + 160);
-		expect(row).toMatch(/line\.pass\.pace/);
+		expect(row).toMatch(/underSaid\(line\.pass\)/);
 		expect(row).toMatch(/paceLine/);
 		const line = markup.slice(markup.indexOf('{#snippet paceLine()}'));
 		expect(line.slice(0, line.indexOf('{/snippet}'))).toMatch(/class="pass-pace"/);

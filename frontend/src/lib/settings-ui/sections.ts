@@ -9,6 +9,9 @@ export interface SettingsSection {
 	icon: IconName;
 	/** Rendered only for an admin. See above: a courtesy, not a permission. */
 	admin?: boolean;
+	/** How the pane fills the sheet: its groups in two columns unless said (`SettingsPane`). A
+	 * `table` takes the whole pane; `centered`, for too little to fill two, stands in its middle. */
+	layout?: 'table' | 'centered';
 }
 
 interface SettingsGroup {
@@ -25,14 +28,20 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'library', label: 'Folders', icon: 'folder', admin: true },
 			/* WHEN work runs, what each import stage does and what Sift has done, beside
 			   Folders. */
-			{ id: 'tasks', label: 'Tasks and Activity', icon: 'calendar_clock', admin: true },
+			{
+				id: 'tasks',
+				label: 'Tasks and Activity',
+				icon: 'calendar_clock',
+				admin: true,
+				layout: 'table'
+			},
 			/* Sift's own noun for the thing, which the vocabulary gate insists on. */
 			{ id: 'sites', label: 'Sites and Tunnels', icon: 'public', admin: true },
 			{ id: 'downloads', label: 'Downloads', icon: 'download', admin: true },
 			{ id: 'swaps', label: 'Swaps', icon: 'swap_horiz', admin: true },
 			/* Compression is here: two doors for two questions asked in the same breath would be
 			   one too many. */
-			{ id: 'editing', label: 'Editing', icon: 'content_cut', admin: true },
+			{ id: 'editing', label: 'Editing', icon: 'content_cut', admin: true, layout: 'centered' },
 			/* Theater is a group on this pane, not a section: "how Theater starts" is about
 			   playing things. */
 			{ id: 'playback', label: 'Playback', icon: 'video_settings' }
@@ -48,7 +57,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			/* Learning the app is about the person doing it, so it sits beside who they are. */
 			{ id: 'get-to-know', label: 'Get to know Sift', icon: 'checklist' },
 			/* Which recaps Sift creates for this person. No `admin`: everybody has Insights. */
-			{ id: 'insights', label: 'Insights', icon: 'insights' },
+			{ id: 'insights', label: 'Insights', icon: 'insights', layout: 'centered' },
 			{ id: 'privacy', label: 'Privacy and Security', icon: 'shield_person' },
 			/* The people who may SIGN IN: the word "account" is off the screen entirely. */
 			{ id: 'users', label: 'User Management', icon: 'supervised_user_circle', admin: true },
@@ -62,7 +71,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 		sections: [
 			/* Faces, as the Organize tab calls the same feature: one name for one thing. */
 			{ id: 'faces', label: 'Faces', icon: 'person', admin: true },
-			{ id: 'semantic', label: 'Smart Search', icon: 'auto_awesome', admin: true },
+			{
+				id: 'semantic',
+				label: 'Smart Search',
+				icon: 'auto_awesome',
+				admin: true,
+				layout: 'centered'
+			},
 			/* `language` is what a stash-box is already drawn as. */
 			{ id: 'stash-boxes', label: 'Stash-boxes', icon: 'language', admin: true },
 			/* Which song a file uses: the fingerprints and the AcoustID lookup, one feature with
@@ -70,7 +85,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'music', label: 'Music', icon: 'music_note_2', admin: true },
 			/* Its label is the SECTION name the server registers its settings into, lower-cased:
 			   the two agree. */
-			{ id: 'watermarks', label: 'Watermarks', icon: 'position_bottom_right', admin: true }
+			{
+				id: 'watermarks',
+				label: 'Watermarks',
+				icon: 'position_bottom_right',
+				admin: true,
+				layout: 'centered'
+			}
 		]
 	},
 	{
@@ -85,7 +106,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'backup', label: 'Backup and restore', icon: 'settings_backup_restore', admin: true },
 			/* Everybody's: the AGPL keeps the licence and notices at its foot reachable. */
 			{ id: 'updates', label: 'Updates and Info', icon: 'upgrade' },
-			{ id: 'documentation', label: 'Documentation', icon: 'menu_book' }
+			{ id: 'documentation', label: 'Documentation', icon: 'menu_book', layout: 'centered' }
 		]
 	}
 ];

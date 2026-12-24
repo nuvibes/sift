@@ -93,6 +93,66 @@ for (const width of [1100, 1600]) {
 	});
 }
 
+/* The longest answer of each kind Time left can give, and the longest state. */
+const LONGEST: Record<string, object> = {
+	scan: { quick_seconds: 20 * 60, slow_seconds: 1000 * 86_400 },
+	generate: { quick_seconds: 45 * 60, slow_seconds: 47 * 3600, for_task: PACE },
+	fingerprint: { quick_seconds: null, slow_seconds: null, time_unknown: PACE },
+	semantic: { reason: 'Blocked: less than 5 GB free on the disk Sift works on.' }
+};
+
+for (const width of [1920, 2286]) {
+	test(`every Time left stands on one line and no state is cut at ${width} px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 1000 });
+		await signInAsAdmin(page);
+		await page.route(
+			(url) => url.pathname === '/api/jobs',
+			async (route) => {
+				const answer = await route.fetch();
+				const body = await answer.json();
+				for (const [family, words] of Object.entries(LONGEST)) {
+					if (!body.families[family]) continue;
+					const still = { on: true, ready: true, outstanding: 5, running: 1, time_unknown: null };
+					body.families[family] = { ...body.families[family], ...still, reason: null, ...words };
+				}
+				await route.fulfill({
+					response: answer,
+					json: { ...body, stepping_back: true, turbo_mode: false }
+				});
+			}
+		);
+		await page.goto('/settings/tasks?show=now');
+		await expect(page.locator('.pass-eta', { hasText: '1,000 days, slower' })).toBeVisible();
+		// The sheet done arriving; an In progress mark turns for good.
+		await page.waitForFunction(() =>
+			document
+				.getAnimations()
+				.every((one) => one.effect?.getComputedTiming().iterations === Infinity)
+		);
+
+		const { wrapped, cut } = await page.evaluate(() => {
+			const lines = (el: Element) => {
+				const range = document.createRange();
+				range.selectNodeContents(el);
+				return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+			};
+			const said = (el: Element) => el.textContent!.trim();
+			return {
+				wrapped: [...document.querySelectorAll('.pass-eta')]
+					.filter((el) => lines(el) > 1)
+					.map(said),
+				cut: [...document.querySelectorAll('.now-cell .word')]
+					.filter((el) => el.scrollWidth > el.clientWidth)
+					.map(said)
+			};
+		});
+		expect(wrapped).toEqual([]);
+		expect(cut).toEqual([]);
+	});
+}
+
 test('a phone draws the same words as cards, inside the screen', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await signInAsAdmin(page);

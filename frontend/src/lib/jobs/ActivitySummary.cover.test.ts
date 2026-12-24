@@ -45,6 +45,7 @@ function pass(more: Partial<Pass> = {}): Pass {
 		now: 'In progress',
 		tone: 'accent',
 		when: 'About 2 hours',
+		aside: null,
 		pace: null,
 		settingLink: false,
 		progress: 40,
@@ -210,6 +211,17 @@ it('says what sets the pace on a line of its own under the row', () => {
 	draw([pass({ pace: 'Slower while you watch' }), pass({ id: 'scan', title: 'Scan' })]);
 	expect([...host.querySelectorAll('.pass-pace')].map(words)).toEqual(['Slower while you watch']);
 	expect(host.querySelector('.card')).toBeNull();
+});
+
+it('says a sentence under the row in columns, and after the time on a card', () => {
+	const waits = { when: 'About 2 hours', aside: '42 more wait until their own task runs.' };
+	draw([pass(waits)]);
+	expect(words(host.querySelector('.pass-eta'))).toBe('About 2 hours');
+	expect(words(host.querySelector('.pass-pace'))).toBe(waits.aside);
+	phoneWidth.yes = true;
+	flushSync();
+	expect(words(host.querySelector('.card .pass-eta'))).toBe(`About 2 hours. ${waits.aside}`);
+	expect(host.querySelector('.card .pass-pace')).toBeNull();
 });
 
 describe('a run that failed', () => {

@@ -30,6 +30,7 @@
 	import DrilldownPage from './DrilldownPage.svelte';
 	import SettingsTitle from './SettingsTitle.svelte';
 	import { drilldown } from './drilldown.svelte';
+	import { fillColumns } from './columns';
 	import { labelFor, sectionFor, settledSection, SETTINGS_SECTIONS } from './sections';
 	import { sectionPlace } from './settings-path';
 	import { heldHere, holdPane, READ_ONLY_NOTE } from './read-only';
@@ -72,6 +73,8 @@
 	class="section-body section-stack"
 	class:away={drilldown.title !== null}
 	data-section={showing}
+	data-layout={mayOpen ? (here?.layout ?? 'columns') : 'centered'}
+	{@attach fillColumns}
 >
 	{#if !mayOpen}
 		<!-- A pane this account may not open, reached by a panel rather than by its address (the
@@ -158,6 +161,34 @@
 	   gap from each, so it reads as a fact about the whole pane rather than the lede's first line. */
 	.held-note {
 		margin-block-end: var(--space-4);
+	}
+
+	/* One column of rows, in the middle of the pane. */
+	:global(:is(.section-body, .sub-page):not([data-layout='table'])) {
+		max-inline-size: var(--settings-measure);
+		margin-inline: auto;
+	}
+
+	/* From the window whose sheet holds two readable columns, the groups flow down two
+	 * (`fillColumns` says where the second starts); a page with nothing for a second keeps one. */
+	@media (min-width: 1536px) {
+		:global([data-layout='columns']:not([data-one-column])) {
+			max-inline-size: none;
+			column-count: 2;
+			column-gap: var(--space-16);
+		}
+
+		/* The page's title and first sentence, and what is a table or cards, stand across both. */
+		:global(
+			[data-layout='columns']
+				:is(.settings-title, .held-note, .across-columns, .lede:not(.group *, .section-heading ~ *))
+		) {
+			column-span: all;
+		}
+
+		:global([data-column-start]) {
+			break-before: column;
+		}
 	}
 
 	/* Reading has a maximum measure, and a pane's prose takes the row help's: the lede under the

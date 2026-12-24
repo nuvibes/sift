@@ -28,11 +28,7 @@
 
 <style>
 	/* The headings are `app.css`'s, like every other pane's. */
-	header {
-		margin-block-end: var(--space-6);
-	}
-
 	.lede {
-		margin: var(--space-2) 0 0;
+		margin: var(--space-2) 0 var(--space-6);
 	}
 </style>
