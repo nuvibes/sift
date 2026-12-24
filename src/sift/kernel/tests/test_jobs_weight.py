@@ -51,3 +51,16 @@ async def test_a_run_given_its_count_weighs_what_it_made_and_what_lacks_and_stop
     assert await job_queue.set_weight(bare, "w", {"faces": 4})
     plain = await job_queue.get(bare)
     assert plain is not None and plain.payload == {"left": 1}, "no weight: the mark dropped"
+
+
+async def test_a_run_whose_walk_has_ended_keeps_its_weight_and_drops_its_mark(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("probe")
+    top = await job_queue.enqueue("probe", {"each": {"faces": 3}, "weighed_as_walked": True})
+    assert (await job_queue.claim("w")).id == top  # type: ignore[union-attr]
+    assert not await job_queue.weighed_whole(top, "somebody-else"), "fenced"
+
+    assert await job_queue.weighed_whole(top, "w")
+    row = await job_queue.get(top)
+    assert row is not None and row.payload == {"each": {"faces": 3}}

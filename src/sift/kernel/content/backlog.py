@@ -274,8 +274,8 @@ _MOVED_SINCE = "SELECT asset_id FROM backlog_moved WHERE seq > ? ORDER BY seq"
 #: How many files are marked since, read no further than the bound it is asked against.
 _MARKED_UP_TO = "SELECT COUNT(*) AS n FROM (SELECT 1 FROM backlog_moved WHERE seq > ? LIMIT ?)"
 _LEAST_FOLDED = (
-    "SELECT MIN(folded_to) AS folded_to, (SELECT seq FROM backlog_clock WHERE id = 1) AS seq"
-    " FROM backlog_terms WHERE signature IN (SELECT value FROM json_each(?)) AND building = 0"
+    "SELECT COUNT(*) AS kept, MIN(folded_to) AS folded_to, (SELECT seq FROM backlog_clock WHERE id = 1)"
+    " AS seq FROM backlog_terms WHERE signature IN (SELECT value FROM json_each(?)) AND building = 0"
 )
 
 _MOVED_PAGE = "SELECT asset_id, seq FROM backlog_moved WHERE seq > ? ORDER BY seq LIMIT ?"
@@ -786,11 +786,14 @@ async def _read_counts(
 
 async def _too_far_behind(connection: Connection, terms: Sequence[Term]) -> bool:
     """Whether more than `READ_MOST_MARKS` files are marked since the least folded of these
-    terms. The clock moves once per mark, so a gap within the bound needs no count of the marks."""
+    terms. The clock moves once per mark, so a gap within the bound needs no count of the marks.
+    No while one of them is not kept: the fold waits for them all, so that one is built first."""
     (row,) = await connection.execute_fetchall(
         _LEAST_FOLDED, (json.dumps([one.signature for one in terms]),)
     )
-    if row["folded_to"] is None or int(row["seq"]) - int(row["folded_to"]) <= READ_MOST_MARKS:
+    if row["folded_to"] is None or int(row["kept"]) < len(terms):
+        return False
+    if int(row["seq"]) - int(row["folded_to"]) <= READ_MOST_MARKS:
         return False
     (marked,) = await connection.execute_fetchall(
         _MARKED_UP_TO, (int(row["folded_to"]), READ_MOST_MARKS + 1)

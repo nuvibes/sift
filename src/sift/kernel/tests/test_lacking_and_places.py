@@ -206,6 +206,31 @@ async def test_a_read_too_far_behind_its_marks_waits_for_the_fold(
     assert counted is not None and counted.each[0] == 0
 
 
+async def test_a_count_not_kept_beside_one_far_behind_is_built_and_both_then_answer(
+    temp_db: Database,
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fold waits for every count asked together, so the missing one is built first: else a
+    screen asking the two reads "still counting" for as long as it asks."""
+    monkeypatch.setattr(backlog, "READ_MOST_MARKS", 1)
+    kept = content_store._kept
+    old, new = Term("a.probed_at IS NOT NULL"), Term("a.media_type = 'video'")
+    files = [await _file(temp_db, library_root) for _ in range(3)]
+    assert await kept.totals([old]) is None
+    await kept.settled()
+    for one in files:
+        await _picture(temp_db, one, DerivativeKind.THUMB)
+
+    answers = []
+    for _ in range(3):
+        answers.append(await kept.totals([old, new]))
+        await kept.settled()
+    assert answers[0] is None, "one far behind, one not kept"
+    assert answers[-1] == [{"video": 3}, {"video": 3}]
+
+
 async def test_a_build_asked_for_that_fails_is_asked_again(
     temp_db: Database,
     content_store: ContentStore,

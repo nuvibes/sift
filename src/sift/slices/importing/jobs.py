@@ -22,7 +22,7 @@ from sift.slices.importing.products import (
     Lacking,
     Product,
     ProductRegistry,
-    count_lacking_kept,
+    count_lacking,
     lacking_files_page,
     lacking_on_page,
 )
@@ -63,8 +63,8 @@ WALK_FROM = "walk_from"
 #: Work already waiting that a page takes over is not new: its file was known before the walk.
 FRESH = "fresh"
 
-#: The payload key of a run pressed before its count was kept: it was asked for without one,
-#: so its first walk raises its weight by what it hands out, as a walk again does.
+#: The payload key of a run pressed before its count was kept. Its first page weighs it
+#: (`_weigh_the_run`), and the mark goes.
 WEIGHED_AS_WALKED = "weighed_as_walked"
 
 #: How many times a run walks the library again after a walk ends. A walk goes page by page
@@ -146,22 +146,23 @@ async def build(
         [asset_id for asset_id in taken if not lacking.by_file.get(asset_id)]
     )
     fresh, added = await _hand_out(context, lacking, file_type)
-    weighing = await _still_weighing(context, products, content, keys, roots, walk)
     # ONE RULE FOR WHAT A RUN IS WEIGHED BY, a whole run or one over some folders: every file
     # it hands out AND every file whose waiting work it takes over from another run or a
     # landing file is this run's work. The count at the press already holds both for its own
     # walk; a walk again, and a run pressed before its count was kept, add them as they meet
     # them. Its own tasks met again are never added twice (`coming.Coming.adopted`).
-    if walk > 0 or weighing:
-        for key, count in adopted.items():
-            added[key] = added.get(key, 0) + count
+    for key, count in adopted.items():
+        added[key] = added.get(key, 0) + count
+    if walk > 0:
         if added:
             await context.add_to_weight(added)
+    elif context.payload.get(WEIGHED_AS_WALKED):
+        await _weigh_the_run(context, products, content, keys, roots, added, done=walked.done)
     queued += fresh
     fresh += int(context.payload.get(FRESH) or 0)
     done = walked.done
     last = walked.last if not done else None
-    await _ask_next(context, run_type, keys, roots, last, queued, fresh=fresh, weighing=weighing)
+    await _ask_next(context, run_type, keys, roots, last, queued, fresh=fresh)
     await context.set_progress(1.0)
     await context.set_note(_handed_out(queued=queued, files=files, done=done))
     log.info(
@@ -174,25 +175,27 @@ async def build(
     )
 
 
-async def _still_weighing(
+async def _weigh_the_run(
     context: JobContext,
     products: ProductRegistry,
     content: ContentStore,
     keys: list[str],
     roots: list[str] | None,
-    walk: int,
-) -> bool:
-    """Whether a run pressed before its count was kept still weighs itself as it walks. Its count
-    was built behind the press: once kept, it weighs the run whole, this page's tasks among what
-    lacks, and nothing after is added to it."""
-    if not context.payload.get(WEIGHED_AS_WALKED) or walk != 0:
-        return False
-    kept = await count_lacking_kept(products, content, keys, roots=roots)
-    if kept is None:
-        return True
-    lacking_now = {key: kept.each.get(key, 0) for key in keys}
+    added: dict[str, int],
+    *,
+    done: bool,
+) -> None:
+    """Weigh a run pressed before its count was kept, on the page that finds it unweighed: by what
+    the page `added` where the walk is `done` with it, and else by a count of what lacks. The next
+    page waits behind this one's tasks, so a weight left to it would hold the run's time back."""
+    if done:
+        if added:
+            await context.add_to_weight(added)
+        await context.queue.weighed_whole(context.job.id, context.worker_id)
+        return
+    counted = await count_lacking(products, content, keys, keys, roots=roots)
+    lacking_now = {key: counted.each.get(key, 0) for key in keys}
     await context.queue.set_weight(context.job.id, context.worker_id, lacking_now)
-    return False
 
 
 async def _hand_out(
@@ -225,11 +228,9 @@ async def _ask_next(
     queued: int,
     *,
     fresh: int,
-    weighing: bool = False,
 ) -> None:
     """Queue the walk's next page from `last`, or, at its end, the next walk (`_walks_again`).
-    `fresh` is how many new tasks this walk has handed out, this page's among them; `weighing`,
-    whether the run still weighs itself as it walks."""
+    `fresh` is how many new tasks this walk has handed out, this page's among them."""
     files = int(context.payload.get("files") or 0)
     walk = int(context.payload.get(WALK) or 0)
     walk_from = int(context.payload.get(WALK_FROM) or 0)
@@ -240,8 +241,6 @@ async def _ask_next(
         following["after"] = last
         if walk:
             following.update({WALK: walk, WALK_FROM: walk_from})
-        if weighing:
-            following[WEIGHED_AS_WALKED] = True
         if fresh:
             following[FRESH] = fresh
     elif _walks_again(walk, handed=fresh):

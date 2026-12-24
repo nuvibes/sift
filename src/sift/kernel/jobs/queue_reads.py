@@ -11,7 +11,6 @@ from sift.kernel.db import in_clause
 from sift.kernel.ids import floor_at
 from sift.kernel.jobs.families import AGAIN
 from sift.kernel.jobs.queue_claim import _EXCLUSIVE_HELD
-from sift.kernel.jobs.queue_core import QueueCore
 from sift.kernel.jobs.queue_rows import (
     MAX_PAGE_SIZE,
     UNLOCK_WAIT,
@@ -29,6 +28,7 @@ from sift.kernel.jobs.queue_rows import (
     _products_named,
     _to_job,
 )
+from sift.kernel.jobs.queue_switchboard import SwitchboardReads
 
 #: How far back "how fast" looks: several files of slow work, yet quick to follow the workers.
 RECENT_WORK_SECONDS = 120
@@ -260,9 +260,12 @@ _PARKED_UNTIL_UNLOCKED = (
 # few files nobody counts ahead. What is left of one under way is its units times what it has not
 # read; one still waiting has no units yet, and all it counted is left. One put back with words
 # of its own (its folder did not answer) is no folder about to be counted: it holds no row's time.
+# Nor is one quiet hours hold back (`_DEMAND_BY_TYPE`'s rule): its count waits for them too.
 _TO_READ = """
 SELECT CASE WHEN state = 'running' THEN units * (1 - progress) END AS left, to_read,
-       to_read IS NULL AND json_type(payload, '$.paths') IS NULL AND error IS NULL AS uncounted
+       to_read IS NULL AND json_type(payload, '$.paths') IS NULL AND error IS NULL
+       AND NOT (state = 'queued' AND NOT ? AND (timing = 'quiet'
+                OR (timing IS NULL AND type IN (SELECT value FROM json_each(?))))) AS uncounted
   FROM jobs
  WHERE type IN (SELECT value FROM json_each(?))
    AND unlikely(state IN ('queued', 'running'))
@@ -309,7 +312,7 @@ SELECT EXISTS(
 """
 
 
-class Reads(QueueCore):
+class Reads(SwitchboardReads):
     """The queue read as a whole, by type, state and payload."""
 
     async def any_waiting(self, job_types: Iterable[str]) -> bool:
@@ -584,8 +587,10 @@ class Reads(QueueCore):
     async def files_to_read(self, job_types: Sequence[str]) -> FilesToRead:
         """What the live walks of these types still have to read, their files left shared out by
         their kinds (`_TO_READ`)."""
+        quiet = await self._held()
+        hold = (quiet.open, json.dumps(sorted(quiet.types)))
         rows = await self._db.fetch_all(
-            _TO_READ, (json.dumps(sorted(set(job_types))), int(self._now()))
+            _TO_READ, (*hold, json.dumps(sorted(set(job_types))), int(self._now()))
         )
         answer = FilesToRead()
         for row in rows:

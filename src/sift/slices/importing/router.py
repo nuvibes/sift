@@ -310,8 +310,8 @@ async def start_runs(
     `roots` key at all, so a whole run is the same row whoever asks for it.
     """
     within = None if roots is None else sorted(set(roots))
-    # THE PRESS COUNTS NOTHING ITSELF: the kept counts answer, or the run weighs itself as it
-    # walks (`jobs.WEIGHED_AS_WALKED`); a count not kept yet is built behind the answer, so a
+    # THE PRESS COUNTS NOTHING ITSELF: the kept counts answer, or the run's first page
+    # weighs it (`jobs.WEIGHED_AS_WALKED`); a count not kept yet is built behind the answer, so a
     # press never waits on a walk of the library. Nothing lacking, where that is known, starts
     # no run; where it is not, the run's first page says so.
     total = await count_lacking_kept(products, content, keys, roots=within)
@@ -345,8 +345,8 @@ async def start_runs(
             # states, taken by the same question at the press. Activity draws the run's lines
             # from it (done of this), so the bar and the dry run cannot disagree, and a run over
             # one folder is not drawn with the library's figures. A whole run carries none: the
-            # library's own counts are its figures. Not kept yet, it starts at nought and grows
-            # by what each page hands out.
+            # library's own counts are its figures. Not kept yet, it starts at nought until
+            # the first page weighs it.
             each = counted.each if counted is not None else {}
             payload["each"] = {key: each.get(key, 0) for key in mine}
         job_ids.append(

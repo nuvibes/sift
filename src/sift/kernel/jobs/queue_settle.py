@@ -251,9 +251,8 @@ UPDATE jobs
    AND json_type(payload, '$.each') = 'object'
 RETURNING id
 """
-# A run pressed before its count was kept, given the count once it is: its weight per product is
-# what its file tasks have made since it began and what still lacks it now, and it no longer
-# weighs itself as it walks. A top that carries no weight (a whole run) only drops the mark.
+# A run pressed before its count was kept, given its count: its weight per product is what its
+# file tasks have made since it began and what still lacks it now, and it is weighed. A top that carries no weight (a whole run) only drops the mark.
 _SET_WEIGHT = """
 UPDATE jobs
    SET payload = json_remove(
@@ -265,6 +264,13 @@ UPDATE jobs
               ELSE payload END,
          '$.weighed_as_walked'),
        updated_at = ?
+ WHERE id = (SELECT root_id FROM jobs WHERE id = ? AND state = 'running' AND claimed_by = ?)
+RETURNING id
+"""
+# A run whose walk has ended weighs what it handed out: its weight is whole as it stands.
+_WEIGHED_WHOLE = """
+UPDATE jobs
+   SET payload = json_remove(payload, '$.weighed_as_walked'), updated_at = ?
  WHERE id = (SELECT root_id FROM jobs WHERE id = ? AND state = 'running' AND claimed_by = ?)
 RETURNING id
 """
@@ -687,8 +693,8 @@ class Settling(HandOffs):
         return changed
 
     async def set_weight(self, job_id: str, worker_id: str, lacking: Mapping[str, int]) -> bool:
-        """Weigh the run this running job belongs to by its kept count, in one write: per product
-        what it has made so far and `lacking` now, and it stops weighing itself as it walks."""
+        """Weigh the run this running job belongs to by a count, in one write: per product what it
+        has made so far and `lacking` now."""
         now = self._now()
         changed = False
         async with self._writing() as connection:
@@ -696,6 +702,12 @@ class Settling(HandOffs):
                 params = (key, max(0, count), key, now, job_id, worker_id)
                 changed = bool(await _fetch(connection, _SET_WEIGHT, params)) or changed
         return changed
+
+    async def weighed_whole(self, job_id: str, worker_id: str) -> bool:
+        """Say the run this running job belongs to carries its whole weight: its walk has ended."""
+        async with self._writing() as connection:
+            rows = await _fetch(connection, _WEIGHED_WHOLE, (self._now(), job_id, worker_id))
+        return bool(rows)
 
     async def mark_stopping(self) -> list[str]:
         """Say on every running row that an orderly stop has begun, before the workers are

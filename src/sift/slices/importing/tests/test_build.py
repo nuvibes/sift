@@ -1606,31 +1606,30 @@ async def test_a_run_ends_at_all_of_what_it_took_over_and_the_run_it_took_from_e
     assert await drawn() == (5, 5), "all of it, and never past it"
 
 
-async def test_a_run_weighing_itself_takes_its_kept_count_the_moment_it_lands(
+@pytest.mark.parametrize("page", [2, 10])
+async def test_a_run_pressed_before_its_count_was_kept_is_weighed_whole_by_its_first_page(
+    page: int,
     content_store: ContentStore,
     library_root: LibraryRoot,
     settings: Settings,
     job_queue: JobQueue,
     context_for: Any,
-    capabilities: Any,
-    temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Pressed before its count was kept, a run over some folders weighs itself by its pages. The
-    first page after the count is kept weighs it whole, in one write: what its tasks have made
-    and what lacks now, its own handed-out tasks among those once. It weighs itself no more."""
+    """Its later pages wait behind its tasks, so Time left would wait for them too: with more
+    pages to come the first counts what lacks, and a walk of one page weighs what it handed out."""
     from sift.slices.importing.products import Counted
 
-    monkeypatch.setattr(products_module, "PAGE", 2)
+    monkeypatch.setattr(products_module, "PAGE", page)
     files = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abcd"]
-    pictures = Made("pictures", set(files))
-    registry = registry_of(pictures)
-    answers: list[Counted | None] = [None]
+    registry = registry_of(Made("pictures", set(files)))
+    counted: list[Any] = []
 
-    async def kept(*_args: Any, **_kwargs: Any) -> Counted | None:
-        return answers[-1]
+    async def count(*_args: Any, roots: Any) -> Counted:
+        counted.append(roots)
+        return Counted(each={"pictures": 4}, files=4)
 
-    monkeypatch.setattr(jobs_module, "count_lacking_kept", kept)
+    monkeypatch.setattr(jobs_module, "count_lacking", count)
     roots = [library_root.id]
     payload = {
         "products": ["pictures"],
@@ -1644,35 +1643,12 @@ async def test_a_run_weighing_itself_takes_its_kept_count_the_moment_it_lands(
         first, content=content_store, products=registry, run_type=GENERATE, file_type=GENERATE_FILE
     )
 
-    async def top() -> dict[str, Any]:
-        row = await job_queue.get(first.job.id)
-        assert row is not None
-        return dict(row.payload)
-
-    assert (await top())["each"] == {"pictures": 2} and (await top())[WEIGHED_AS_WALKED]
-    steps = [one for one in await job_queue.children(first.job.id) if one.type == GENERATE_FILE]
-    await temp_db.execute("UPDATE jobs SET state = 'done' WHERE id = ?", (steps[0].id,))
-    pictures.lacking.discard(str(steps[0].payload["asset_id"]))
-    answers.append(Counted(each={"pictures": 3}, files=3))
-
+    top = await job_queue.get(first.job.id)
+    assert top is not None and top.payload["each"] == {"pictures": 4}
+    assert WEIGHED_AS_WALKED not in top.payload
+    assert counted == ([roots] if page == 2 else []), "a walk that has ended counts nothing"
     [following] = [one for one in await job_queue.children(first.job.id) if one.type == GENERATE]
-    assert following.payload[WEIGHED_AS_WALKED]
-    worker = new_id()
-    await temp_db.execute(
-        "UPDATE jobs SET state = 'running', claimed_by = ? WHERE id = ?", (worker, following.id)
-    )
-    job = await job_queue.get(following.id)
-    assert job is not None
-    step = JobContext(job=job, worker_id=worker, queue=job_queue, capabilities=capabilities)
-    await build(
-        step, content=content_store, products=registry, run_type=GENERATE, file_type=GENERATE_FILE
-    )
-
-    weighed = await top()
-    assert weighed["each"] == {"pictures": 4}, "one made and three lacking, its own tasks once"
-    assert WEIGHED_AS_WALKED not in weighed
-    after = [one for one in await job_queue.children(following.id) if one.type == GENERATE]
-    assert after and all(WEIGHED_AS_WALKED not in one.payload for one in after)
+    assert WEIGHED_AS_WALKED not in following.payload
 
 
 async def test_waiting_work_first_met_by_a_walk_again_is_weighed_once(

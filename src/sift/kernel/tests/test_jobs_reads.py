@@ -1364,6 +1364,30 @@ async def test_a_walk_put_back_with_words_is_not_a_folder_about_to_be_counted(
     assert (await job_queue.files_to_read(["walk"])).uncounted == 0
 
 
+async def test_a_walk_quiet_hours_hold_back_is_not_a_folder_about_to_be_counted(
+    job_queue: JobQueue,
+) -> None:
+    """Held until they open, and its count with it: another pass's time is not kept waiting."""
+    from sift.kernel.jobs.switchboard import QuietHold
+
+    hold = [QuietHold(open=False, types=frozenset({"walk"}))]
+
+    async def quiet() -> QuietHold:
+        return hold[0]
+
+    job_queue.switchboard.declare_quiet_hours(quiet)
+    await _walk(job_queue, {"root_id": "r-1"}, units=1, to_read=None)
+    assert (await job_queue.files_to_read(["walk"])).uncounted == 0
+
+    pressed = await _walk(job_queue, {"root_id": "r-2"}, units=1, to_read=None)
+    await job_queue._db.execute("UPDATE jobs SET timing = 'now' WHERE id = ?", (pressed,))
+    assert (await job_queue.files_to_read(["walk"])).uncounted == 1, "a pressed one is counted now"
+
+    hold[0] = QuietHold(open=True, types=frozenset({"walk"}))
+    job_queue.forget_quiet_hours()
+    assert (await job_queue.files_to_read(["walk"])).uncounted == 2
+
+
 async def test_a_counted_walk_still_waiting_has_all_it_counted_left(job_queue: JobQueue) -> None:
     job_id = await _walk(job_queue, {"root_id": "r-1"}, units=1, to_read=None)
     assert await job_queue.set_to_read(job_id, {"video": 100, "image": 200})

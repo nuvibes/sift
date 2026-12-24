@@ -56,8 +56,8 @@ class Presses:
         )
 
     weighing: bool = False
-    """Whether a run over some folders was pressed before its count was kept and weighs itself as
-    it walks: its total is only the pages it has walked, so no time can be said of it yet."""
+    """Whether a run over some folders was pressed before its count was kept and its first page has
+    not weighed it yet: it has no total, so no time can be said of it."""
 
     library: int = 0
     """Live rows of this family that are the library's: a pass over it (a Build's pages and tasks)

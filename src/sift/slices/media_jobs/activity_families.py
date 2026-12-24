@@ -430,7 +430,7 @@ async def _family(
         running=running,
     )
     if by_presses_alone and press is not None and press.weighing and row.reason is None:
-        # Its total is the pages walked so far, not its folders' files: no time to say yet.
+        # Pressed before its count was kept, and not weighed by its first page: no time yet.
         row = row.model_copy(update=_CALCULATING)
     return row, by_presses_alone, standing
 
