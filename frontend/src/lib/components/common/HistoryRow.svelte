@@ -151,10 +151,11 @@
 		color: var(--sift-accent-text);
 	}
 
-	/* min 0, so a long sentence wraps rather than pushing Undo off. */
+	/* min 0 and a break anywhere, so a long sentence or name wraps rather than pushing Undo off. */
 	.said {
 		flex: 1 1 auto;
 		min-inline-size: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.what {
