@@ -248,7 +248,7 @@ def test_a_pin_that_is_not_whole_is_refused_in_so_many_words(
 
 def test_the_shipped_pin_names_microsofts_own_package_and_its_digest() -> None:
     entry = json.loads(release.MANIFEST.read_text(encoding="utf-8"))["cpp_runtime"]
-    assert entry["version"] == "14.51.36247.0"
+    assert entry["version"] == "14.52.37029.0"
     assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
     assert entry["url"].startswith("https://download.visualstudio.microsoft.com/")
     assert f"/{entry['sha256']}/" in entry["url"]
@@ -360,8 +360,9 @@ def test_a_run_time_package_newer_than_the_pinned_runtime_is_named(
     check = _toolset_check()
     shipped = _installed(tmp_path / "a", "blake3", linked)
     tool = _installed(tmp_path / "b", "hypothesis", (14, 60))
+    manifest, _cache = _pinned(tmp_path)
 
-    assert check.main(lambda: "blake3==1.0 \\\n", [shipped, tool]) == code
+    assert check.main(lambda: "blake3==1.0 \\\n", [shipped, tool], manifest) == code
     said = capsys.readouterr().out
     assert ("_native.pyd was linked with toolset 14.52, newer than" in said) == (code == 1)
     assert "hypothesis" not in said

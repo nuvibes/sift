@@ -2141,15 +2141,15 @@
   ],
   "cpp_runtime": {
     "name": "Visual C++ runtime",
-    "version": "14.51.36247.0",
+    "version": "14.52.37029.0",
     "advisories": {
       "not_asked": "Microsoft's runtime is in no ecosystem OSV indexes, and its source is not published"
     },
-    "url": "https://download.visualstudio.microsoft.com/download/pr/3984a6ef-2ffc-4c07-962e-bf9e9b862819/24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af/Microsoft.VC.14.51.CRT.Redist.X64.base.vsix",
-    "sha256": "24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af",
-    "archive": "vc-crt-x64-14.51.36247.0.vsix",
+    "url": "https://download.visualstudio.microsoft.com/download/pr/aad09a18-fd5d-45d3-91e5-9fc87e932d9f/40d09d7e3ee369b84c7fb47cb76e773c54f2614e24d72fbcbf38a3821f67f86b/Microsoft.VC.14.52.CRT.Redist.X64.base.vsix",
+    "sha256": "40d09d7e3ee369b84c7fb47cb76e773c54f2614e24d72fbcbf38a3821f67f86b",
+    "archive": "vc-crt-x64-14.52.37029.0.vsix",
     "folder": "MSVC/*/x64/Microsoft.VC*.CRT",
     "licence": "Microsoft's terms for the Visual C++ redistributable files",
-    "note": "Visual Studio's own package Microsoft.VC.14.51.CRT.Redist.X64.base, its address and SHA-256 as Visual Studio's package index (https://aka.ms/vs/18/stable/channel) lists them. A .vsix is a zip, read and never run; `folder` names the one folder carried from it, matched from the right. The package also holds debug files that may not be redistributed, so it is never published whole."
+    "note": "Visual Studio's own package Microsoft.VC.14.52.CRT.Redist.X64.base, its address and SHA-256 as Visual Studio's package index (https://aka.ms/vs/18/stable/channel) lists them. A .vsix is a zip, read and never run; `folder` names the one folder carried from it, matched from the right. The package also holds debug files that may not be redistributed, so it is never published whole."
   }
 }

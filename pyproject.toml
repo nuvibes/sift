@@ -21,11 +21,7 @@ dependencies = [
     # A file's identity. Every asset is keyed by the BLAKE3 of its bytes, so the digest this
     # produces is baked into the database: a version that computed a different one would orphan
     # every row in the library. A checked-in golden digest is the alarm on that.
-    # Below 1.0.12: linked with a newer toolset than the C++ runtime a release carries. PyYAML and
-    # pydantic-core below are held for the same reason; `scripts/check_wheel_toolset.py` says when
-    # a moved pin admits them.
-    "blake3~=1.0,<1.0.12",
-    "pydantic-core<2.50.5",
+    "blake3~=1.0",
     # Password and PIN hashing. Argon2id, not bcrypt: bcrypt silently truncates a password at 72
     # bytes and is not memory-hard, so a stolen hash falls to a GPU far faster.
     "argon2-cffi>=23.1",
@@ -129,7 +125,7 @@ dev = [
     # Read by the gates that check the workflow and the compose files. Pre-commit and uvicorn's
     # `standard` extra both pull it, but a test importing it on that basis would be a dependency
     # nobody declared and nothing would notice losing.
-    "pyyaml~=6.0,<6.0.4",
+    "pyyaml~=6.0",
     # Supply chain. Declared here rather than installed ad hoc, or CI (which installs strictly
     # from the lockfile) would not have them and both jobs would fail on their first run.
     "pip-audit~=2.10",
