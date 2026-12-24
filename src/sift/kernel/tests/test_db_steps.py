@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,16 +12,18 @@ from typing import Any
 
 import pytest
 
-from sift.kernel import db_inline_reads, db_judged
+from sift.kernel import db_inline_reads, db_judged, foreground
 from sift.kernel.db import (
     SLOW_QUERY_MS,
     Database,
+    IntegrityError,
     StatementBudget,
     StatementRun,
     point_read,
     statement_budget,
     statement_name,
 )
+from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.log import Timing, timing_hook
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
@@ -361,3 +364,89 @@ def test_the_process_budget_is_one_object_and_forgetting_empties_it() -> None:
     assert budget.watching() == 1
     budget.forget()
     assert budget.watching() == 0
+
+
+# --- Several statements in one trip to the writer's thread
+
+_COUNT_UP = (
+    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100) "
+    "SELECT COUNT(*) FROM n"
+)
+
+
+@pytest.mark.unit
+async def test_statements_of_one_trip_are_named_and_counted_as_awaited_ones_are(
+    tmp_path: Path, hearing: list[StatementRun], timed: list[dict[str, Any]]
+) -> None:
+    database = await _opened(tmp_path)
+
+    def work(run: Run) -> list[str]:
+        run(_INSERT, ("one",))
+        run(_COUNT_UP, ())
+        return [str(row["body"]) for row in run(_READ, (1,))]
+
+    try:
+        async with database.write() as connection:
+            hearing.clear()
+            timed.clear()
+            assert await in_one_trip(connection, work) == ["one"]
+            together = [(run.stage, run.name, run.sql, run.params) for run in hearing]
+            stages = [(one["stage"], one["statement"]) for one in timed]
+            assert hearing[1].steps > 100
+            assert connection.statements == 3  # type: ignore[attr-defined]
+            hearing.clear()
+            timed.clear()
+            await connection.execute_fetchall(_INSERT, ("one",))
+            await connection.execute_fetchall(_COUNT_UP, ())
+            await connection.execute_fetchall(_READ, (1,))
+            assert together == [(run.stage, run.name, run.sql, run.params) for run in hearing]
+            assert stages == [(one["stage"], one["statement"]) for one in timed]
+    finally:
+        await database.close()
+
+
+@pytest.mark.unit
+async def test_a_trip_names_its_longest_statement_and_counts_as_one_of_a_requests(
+    tmp_path: Path,
+) -> None:
+    database = await _opened(tmp_path)
+    running: list[int] = []
+
+    def work(run: Run) -> None:
+        run("SELECT slowly()", ())
+        run(_INSERT, ("one",))
+        running.append(foreground.statements_answering())
+
+    foreground.request_began()
+    try:
+        async with database.write() as connection:
+            await connection.create_function("slowly", 0, lambda: time.sleep(0.05))
+            await in_one_trip(connection, work)
+            longest = connection.costliest()  # type: ignore[attr-defined]
+        assert longest[0] == statement_name("SELECT slowly()")
+        assert running == [1]
+        assert foreground.statements_answering() == 0
+    finally:
+        foreground.request_ended()
+        await database.close()
+
+
+@pytest.mark.unit
+async def test_a_trip_that_fails_takes_the_write_back_and_leaves_the_writer_usable(
+    tmp_path: Path,
+) -> None:
+    database = await _opened(tmp_path)
+
+    def work(run: Run) -> None:
+        run(_INSERT, ("one",))
+        run("INSERT INTO notes (id) VALUES (1)", ())
+
+    try:
+        with pytest.raises(IntegrityError):
+            async with database.write() as connection:
+                await in_one_trip(connection, work)
+        assert await database.fetch_all("SELECT id FROM notes") == []
+        await database.execute(_INSERT, ("two",))
+        assert len(await database.fetch_all("SELECT id FROM notes")) == 1
+    finally:
+        await database.close()

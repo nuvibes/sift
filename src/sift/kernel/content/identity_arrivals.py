@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from functools import partial
 
 from sift.kernel import lanes
 from sift.kernel.changes import announce_arrival
@@ -19,6 +20,7 @@ from sift.kernel.content.identity_models import (
 from sift.kernel.content.identity_paths import check_rel_path
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.db import Connection, IntegrityError
+from sift.kernel.db_judged import in_one_trip
 from sift.kernel.ingress import IngressResult, MediaType
 from sift.kernel.log import get_logger
 from sift.kernel.text import clean_stored_text
@@ -136,17 +138,20 @@ class Arrivals(StoreCore):
                     now=now,
                     turn_apart=turn_apart,
                 )
-            location = await self._add_location(
+            location = await in_one_trip(
                 connection,
-                asset_id=asset.id,
-                root_id=root_id,
-                folder_id=folder_id,
-                rel_path=rel_path,
-                size_bytes=checked.size,
-                mtime=stamped,
-                now=now,
-                archive_rel_path=archive_rel_path,
-                member_path=member_path,
+                partial(
+                    self._add_location,
+                    asset_id=asset.id,
+                    root_id=root_id,
+                    folder_id=folder_id,
+                    rel_path=rel_path,
+                    size_bytes=checked.size,
+                    mtime=stamped,
+                    now=now,
+                    archive_rel_path=archive_rel_path,
+                    member_path=member_path,
+                ),
             )
             # In the same transaction, so a screen is never told about a file that then rolls back.
             announce_arrival()
@@ -193,15 +198,18 @@ class Arrivals(StoreCore):
     ) -> Location:
         """Record a place an asset's bytes sit. A path already known is updated, not duplicated."""
         async with self._db.write() as connection:
-            return await self._add_location(
+            return await in_one_trip(
                 connection,
-                asset_id=asset_id,
-                root_id=root_id,
-                folder_id=folder_id,
-                rel_path=check_rel_path(rel_path),
-                size_bytes=size_bytes,
-                mtime=mtime,
-                now=self._now(),
+                partial(
+                    self._add_location,
+                    asset_id=asset_id,
+                    root_id=root_id,
+                    folder_id=folder_id,
+                    rel_path=check_rel_path(rel_path),
+                    size_bytes=size_bytes,
+                    mtime=mtime,
+                    now=self._now(),
+                ),
             )
 
     async def get(self, asset_id: str) -> Asset | None:

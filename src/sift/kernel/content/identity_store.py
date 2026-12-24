@@ -12,6 +12,7 @@ from sift.kernel.changes import About, announce, announce_arrival, who_may_see_t
 from sift.kernel.config import Settings
 from sift.kernel.content.identity_models import Asset, Location, asset_from_row, location_from_row
 from sift.kernel.db import Connection, Database, Row, in_clause
+from sift.kernel.db_judged import Run
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import CLASSIFIER_VERSION, MediaType
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -180,9 +181,9 @@ class StoreCore:
         # An id other than the one just minted means the digest's index hit an existing asset.
         return asset, asset.id == minted
 
-    async def _add_location(
+    def _add_location(
         self,
-        connection: Connection,
+        run: Run,
         *,
         asset_id: str,
         root_id: str,
@@ -194,26 +195,25 @@ class StoreCore:
         archive_rel_path: str | None = None,
         member_path: str | None = None,
     ) -> Location:
-        rows = list(
-            await connection.execute_fetchall(
-                _ADD_LOCATION,
-                (
-                    new_id(),
-                    asset_id,
-                    root_id,
-                    folder_id,
-                    rel_path,
-                    rel_path.rsplit("/", 1)[-1],
-                    size_bytes,
-                    mtime,
-                    now,
-                    now,
-                    archive_rel_path,
-                    member_path,
-                ),
-            )
+        """Part of an `in_one_trip`."""
+        rows = run(
+            _ADD_LOCATION,
+            (
+                new_id(),
+                asset_id,
+                root_id,
+                folder_id,
+                rel_path,
+                rel_path.rsplit("/", 1)[-1],
+                size_bytes,
+                mtime,
+                now,
+                now,
+                archive_rel_path,
+                member_path,
+            ),
         )
         # A place again, so no longer stranded: the folder came back, or the bytes turned up
         # somewhere else Sift can read.
-        await connection.execute(_UNSTRAND, (asset_id,))
+        run(_UNSTRAND, (asset_id,))
         return location_from_row(rows[0])

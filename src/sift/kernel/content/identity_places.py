@@ -7,7 +7,7 @@ import asyncio
 import json
 import os
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -22,6 +22,7 @@ from sift.kernel.content.placeless import STRANDED
 from sift.kernel.content.still_there import still_there
 from sift.kernel.content.transfers import folder_moving, moving_at
 from sift.kernel.db import Connection, in_clause
+from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.forgetting import forget_everywhere
 from sift.kernel.log import get_logger
@@ -383,8 +384,9 @@ class Places(LocalCopies):
     async def _place_page(
         self, connection: Connection, page: Sequence[MovedFile], record: MoveRecord | None
     ) -> list[tuple[MovedFile, Location, int]]:
-        """One page of `place_unread` in the caller's write: each file placed, where, and how many
-        of the places it left were kept."""
+        """One page of `place_unread` in the caller's write, in as many trips to the writer's thread
+        whatever the page holds: each file placed, where, and how many of the places it left were
+        kept."""
         # Here, not at the top: it reads the access layer, which reads this package.
         from sift.kernel.content.kept_from import kept_from_somebody
 
@@ -398,48 +400,53 @@ class Places(LocalCopies):
             )
             for (root_id, folder_id), ids in into.items()
         }
+        return await in_one_trip(connection, partial(self._place_each, page, keeping, record, now))
+
+    def _place_each(
+        self,
+        page: Sequence[MovedFile],
+        keeping: Mapping[tuple[str, str | None], set[str]],
+        record: MoveRecord | None,
+        now: int,
+        run: Run,
+    ) -> list[tuple[MovedFile, Location, int]]:
+        """The page's files in turn, each seeing what the ones before it left."""
         done: list[tuple[MovedFile, Location, int]] = []
         for one in page:
             kept = keeping[one.root_id, one.folder_id]
-            location = await self._place_one(connection, one, kept, now)
+            location = self._place_one(run, one, kept, now)
             if location is None:
                 continue
             if record is not None:
-                await connection.execute(*record(one.left[0], location, now))
+                run(*record(one.left[0], location, now))
             done.append((one, location, sum(was.id in kept for was in one.left)))
         return done
 
-    async def _place_one(
-        self, connection: Connection, one: MovedFile, kept: set[str], now: int
-    ) -> Location | None:
+    def _place_one(self, run: Run, one: MovedFile, kept: set[str], now: int) -> Location | None:
         """One file at its new place, the places it left gone. One that keeps the file from
         somebody the new folder does not stays, for the sweep to mark missing. None where the
         place it came from is not its any more: a file ended, or placed elsewhere, meanwhile."""
         left = [
             was.id
             for was in one.left
-            if list(
-                await connection.execute_fetchall(
-                    _STILL_RECORDED, (was.id, one.asset_id, was.root_id, was.rel_path)
-                )
-            )
+            if run(_STILL_RECORDED, (was.id, one.asset_id, was.root_id, was.rel_path))
         ]
         came_from = one.left[0].id
         if came_from not in left:
             return None
         going = [was for was in left if was not in kept]
         rel_path = check_rel_path(one.rel_path)
-        taken = list(await connection.execute_fetchall(_LOCATION_AT, (one.root_id, rel_path)))
+        taken = run(_LOCATION_AT, (one.root_id, rel_path))
         if came_from in going and not taken:
             going.remove(came_from)
             name = rel_path.rsplit("/", 1)[-1]
-            rows = await connection.execute_fetchall(
+            rows = run(
                 _RELOCATE_LOCATION, (one.root_id, one.folder_id, rel_path, name, now, came_from)
             )
-            location = location_from_row(next(iter(rows)))
+            location = location_from_row(rows[0])
         else:
-            location = await self._add_location(
-                connection,
+            location = self._add_location(
+                run,
                 asset_id=one.asset_id,
                 root_id=one.root_id,
                 folder_id=one.folder_id,
@@ -449,7 +456,7 @@ class Places(LocalCopies):
                 now=now,
             )
         for was in going:
-            await connection.execute_fetchall(_DELETE_LOCATION, (was,))
+            run(_DELETE_LOCATION, (was,))
         return location
 
     async def proved_gone(self, location: Location) -> bool:

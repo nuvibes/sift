@@ -9,8 +9,8 @@ import sqlite3
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from contextvars import ContextVar
-from typing import Any
+from contextvars import ContextVar, copy_context
+from typing import Any, cast
 
 import aiosqlite
 from aiosqlite.context import contextmanager as _a_result
@@ -248,6 +248,35 @@ class _JudgedWriter(aiosqlite.Connection):
                 return await super().execute_fetchall(sql, parameters)
         finally:
             self._ended()
+
+    def run_here(self, sql: str, parameters: Params = ()) -> list[sqlite3.Row]:
+        """One statement of `in_one_trip`, on the writer's own thread, its rows read to the end."""
+        # The one before ends as this begins: never None between, as the loop may be reading it.
+        self._block_longest = self.costliest()
+        self._on_statement(sql)
+        with _judged("db.write", sql, sql, parameters) as timing:
+            _ran_on(timing, self)
+            return self._conn.execute(sql, parameters).fetchall()
+
+
+#: Runs one statement on the writer's own thread and answers its rows.
+Run = Callable[[str, Params], list[sqlite3.Row]]
+
+
+async def in_one_trip[T](connection: aiosqlite.Connection, work: Callable[[Run], T]) -> T:
+    """`work` run whole on the writer's own thread, inside the caller's write: each statement it
+    hands to `run` is named and timed as any other. Awaited one by one, each statement waits for a
+    turn of the event loop with the writer held, and on a busy machine that is most of the hold.
+    `work` touches rows and nothing else: the loop may be reading whatever it shares."""
+    writer = cast(_JudgedWriter, connection)
+    context = copy_context()
+    # A request's statements are counted here, on the loop: the trip is one.
+    context.run(foreground._SERVING.set, False)
+    with foreground.a_requests_statement():
+        try:
+            return cast(T, await writer._execute(context.run, work, writer.run_here))  # type: ignore[no-untyped-call]
+        finally:
+            writer._ended()
 
 
 def _bound(parameters: Iterable[Any] | None) -> Params:
