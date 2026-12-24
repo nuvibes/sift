@@ -2,7 +2,7 @@
   "versions": {
     "identity": 4,
     "viewer_orders": 2,
-    "workbench": 23,
+    "workbench": 24,
     "access": 6,
     "benchmarks": 3,
     "library": 7,
@@ -4079,7 +4079,7 @@
     "ix_workbench_actor_queue": "create index ix_workbench_actor_queue on workbench_decisions ( actor_id , queue , decided_at )",
     "ix_workbench_actor_verb": "create index ix_workbench_actor_verb on workbench_decisions ( actor_id , verb , decided_at )",
     "ix_workbench_closing_keys": "create index ix_workbench_closing_keys on workbench_decisions ( fold_key , decided_at , id ) where closes = 1",
-    "ix_workbench_closings": "create index ix_workbench_closings on workbench_decisions ( decided_at desc , id desc ) where closes = 1",
+    "ix_workbench_closings": "create index ix_workbench_closings on workbench_decisions ( decided_at desc , id desc , press_id , verb , queue , under ) where closes = 1",
     "ix_workbench_decided": "create index ix_workbench_decided on workbench_decisions ( decided_at desc , id desc )",
     "ix_workbench_fold": "create index ix_workbench_fold on workbench_decisions ( fold_key , decided_at , id )",
     "ix_workbench_object": "create index ix_workbench_object on workbench_decisions ( object_kind , object_id , decided_at desc )",

@@ -1,28 +1,31 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether an admin has a file with no row of theirs, read without counting the library: the same
-answer as the two whole counts in every state the rows go through, and as cheap at four times the
-library."""
+"""The files with no row of an admin's, found without walking the library: the same ones as a walk of
+every file in every state the rows go through, and as cheap at four times the library."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from sift.kernel.access import Role, Viewer, history_feed, visibility_refill
+from sift.kernel.access.history_held import _HIDDEN_ASSETS
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.sql_splice import splice
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.fixtures import hide
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-# The two whole counts the kept facts answer for.
-_COUNTED = (
-    "SELECT (SELECT COUNT(*) FROM assets)"
-    " > (SELECT COUNT(*) FROM viewer_assets WHERE user_id = ?) AS missing"
+# With Hidden open, and nothing gone from it, what a page holds back is the files without a row.
+_FOUND = splice("WITH {{HIDDEN_ASSETS}} SELECT id FROM hidden_assets", HIDDEN_ASSETS=_HIDDEN_ASSETS)
+_WALKED = (
+    "SELECT a.id AS id FROM assets a WHERE NOT EXISTS"
+    " (SELECT 1 FROM viewer_assets r WHERE r.user_id = ? AND r.asset_id = a.id)"
 )
 
 Library = tuple[FixtureLibrary, Database]
@@ -43,11 +46,12 @@ async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
 
 
 async def _same(database: Database, viewer: str) -> bool:
-    counted = await database.fetch_one(_COUNTED, (viewer,))
-    assert counted is not None
-    kept = await history_feed.rows_missing(database, Viewer(id=viewer, role=Role.ADMIN))
-    assert kept == bool(counted["missing"]), viewer
-    return kept
+    """Whether any file is without a row, the page's answer held to a walk of every file."""
+    walked = {str(row["id"]) for row in await database.fetch_all(_WALKED, (viewer,))}
+    unfiled = await history_feed.rows_unfiled(database, Viewer(id=viewer, role=Role.ADMIN))
+    values = {"viewer": viewer, "reveal": 1, "unfiled": int(unfiled)}
+    assert {str(row["id"]) for row in await database.fetch_all(_FOUND, values)} == walked
+    return bool(walked)
 
 
 async def _filing(database: Database, user: str) -> bool:
@@ -138,18 +142,28 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     assert not await _same(database, lib.admin)
 
 
-async def _steps(path: Path, viewer: str) -> int:
-    stepped = Counted(path)
+async def _steps(lib: FixtureLibrary) -> int:
+    """What a page of History steps through to find what is held back, one file having no place."""
+    database = Database(lib.path, readers=1)
+    await database.connect()
     try:
-        await stepped.fetch_all(history_feed._ROWS_MISSING, {"viewer": viewer})
-        return stepped.steps
+        await _file(database, lib, placed=False)
+    finally:
+        await database.close()
+    stepped = Counted(lib.path)
+    try:
+        admin = Viewer(id=lib.admin, role=Role.ADMIN)
+        await history_feed.presses_recent(cast(Database, stepped), admin)
+        return sum(
+            steps
+            for steps, text in zip(stepped.each, stepped.texts, strict=True)
+            if _HIDDEN_ASSETS in text
+        )
     finally:
         stepped.connection.close()
 
 
 async def test_its_cost_is_not_the_library_s(tmp_path: Path) -> None:
-    small = await fixture_library(1_000, 7, tmp_path / "small.sqlite3")
-    large = await fixture_library(4_000, 7, tmp_path / "large.sqlite3")
-    few = await _steps(small.path, small.admin)
-    many = await _steps(large.path, large.admin)
+    few = await _steps(await fixture_library(1_000, 7, tmp_path / "small.sqlite3"))
+    many = await _steps(await fixture_library(4_000, 7, tmp_path / "large.sqlite3"))
     assert many <= few * 1.1, f"{few} steps among 1,000 files, {many} among 4,000"

@@ -21,13 +21,19 @@ from sift.kernel.access.kept_counts import said_in_hidden
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
+# A file with no row of an admin's has no place, and those are kept; every file is walked for one
+# only while a filing of theirs has one still to reach (`history_feed.rows_unfiled`).
 _HIDDEN_ASSETS = """
 hidden_assets AS MATERIALIZED (
   SELECT v.asset_id AS id FROM viewer_assets v
    WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
   UNION
+  SELECT p.asset_id FROM placeless_assets p
+   WHERE NOT EXISTS (SELECT 1 FROM viewer_assets r
+                      WHERE r.user_id = :viewer AND r.asset_id = p.asset_id)
+  UNION
   SELECT a.id FROM assets a
-   WHERE :missing = 1
+   WHERE :unfiled = 1
      AND NOT EXISTS (SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)
   UNION
   SELECT went.thing_id FROM gone_from_hidden went

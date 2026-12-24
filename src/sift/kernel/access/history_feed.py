@@ -146,8 +146,10 @@ unshown AS MATERIALIZED (
     SHOWN=_shown("t"),
 )
 
+# The planner prices either index of the closings alike; only the one named holds all this reads.
 _ADMIN_COUNT = splice(
-    """((SELECT COUNT(*) FROM workbench_decisions t WHERE t.closes = 1 AND {{KEPT}})
+    """((SELECT COUNT(*) FROM workbench_decisions t INDEXED BY ix_workbench_closings
+    WHERE t.closes = 1 AND {{KEPT}})
  - (SELECT COUNT(*) FROM unshown))""",
     KEPT=splice(_NARROWED, C="t"),
 )
@@ -181,27 +183,22 @@ _ADMIN_TOTAL = splice(
     COUNT=_ADMIN_COUNT,
 )
 
-# Whether a file has no row of this admin's: the one held-back set that is not read off an index.
-# An admin has a row of every file with a place, so outside a filing of theirs the files without
-# one are the placeless files, which are kept; only while a filing of theirs runs are the files
-# asked, by a statement of its own, since an engine may run a constant subquery before its OR.
-_ROWS_MISSING = """
-SELECT EXISTS (SELECT 1 FROM placeless_assets) AS missing,
-       EXISTS (SELECT 1 FROM visibility_filing WHERE user_id = :viewer) AS filing
-"""
+# Whether a filing of this admin's has a file still to reach: only then are the files themselves
+# asked, by a statement of its own, since an engine may run a constant subquery before its AND.
+_FILING = "SELECT EXISTS (SELECT 1 FROM visibility_filing WHERE user_id = :viewer) AS filing"
 _ROWS_UNFILED = """
 SELECT EXISTS (SELECT 1 FROM assets a WHERE NOT EXISTS (
-         SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)) AS missing
+         SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)) AS unfiled
 """
 
 
-async def rows_missing(database: Database, viewer: Viewer) -> bool:
-    """Whether a file has no row of this admin's."""
-    kept = await database.fetch_one(_ROWS_MISSING, {"viewer": viewer.id})
-    if kept is None or kept["missing"] or not kept["filing"]:
-        return bool(kept and kept["missing"])
-    unfiled = await database.fetch_one(_ROWS_UNFILED, {"viewer": viewer.id})
-    return bool(unfiled and unfiled["missing"])
+async def rows_unfiled(database: Database, viewer: Viewer) -> bool:
+    """Whether a file with a place may have no row of this admin's yet."""
+    kept = await database.fetch_one(_FILING, {"viewer": viewer.id})
+    if not (kept and kept["filing"]):
+        return False
+    left = await database.fetch_one(_ROWS_UNFILED, {"viewer": viewer.id})
+    return bool(left and left["unfiled"])
 
 
 # The presses a narrowing to one kind holds: the closing (its press's newest act) of each act the
@@ -474,7 +471,7 @@ async def presses_recent(
     )
     if kind is None and viewer.is_admin:
         page, total = _ADMIN_PAGE, _ADMIN_TOTAL
-        values["missing"] = int(await rows_missing(database, viewer))
+        values["unfiled"] = int(await rows_unfiled(database, viewer))
     rows = [
         dict(row)
         for row in await database.fetch_all(
@@ -758,7 +755,7 @@ async def _written_under(
     ]  # fmt: skip
     held: dict[str, _Held] = {}
     if viewer.is_admin:
-        values["missing"] = int(await rows_missing(database, viewer))
+        values["unfiled"] = int(await rows_unfiled(database, viewer))
         held = await _stored(database, values, spans)
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
     return {

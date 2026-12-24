@@ -71,15 +71,23 @@ async def _receipt_objects(
 _RECEIPT_LINK = "link"
 
 
+def _declared(payload: object, key: str) -> object:
+    """What a receipt declares under this key, or None; unreadable is nothing."""
+    text = str(payload or "")
+    # A payload can hold a megabyte of files and is read on the event loop: decoded only for a key
+    # it names.
+    if f'"{key}"' not in text:
+        return None
+    try:
+        held = json.loads(text)
+    except ValueError:
+        return None
+    return held.get(key) if isinstance(held, dict) else None
+
+
 def kept_answers_of(payload: object) -> tuple[tuple[KeptAnswer, str], ...]:
     """The stash-box answers a receipt says it kept, each with how, off the declared key alone."""
-    if not payload:
-        return ()
-    try:
-        held = json.loads(str(payload))
-    except ValueError:
-        return ()
-    listed = held.get(RECEIPT_KEPT) if isinstance(held, dict) else None
+    listed = _declared(payload, RECEIPT_KEPT)
     out: list[tuple[KeptAnswer, str]] = []
     for one in listed if isinstance(listed, list) else []:
         if not isinstance(one, dict):
@@ -94,13 +102,7 @@ def kept_answers_of(payload: object) -> tuple[tuple[KeptAnswer, str], ...]:
 
 def faces_answered_of(payload: object) -> tuple[FaceAnswer, ...]:
     """The faces a receipt says it answered for, off the declared key alone."""
-    if not payload:
-        return ()
-    try:
-        held = json.loads(str(payload))
-    except ValueError:
-        return ()
-    listed = held.get(RECEIPT_FACES) if isinstance(held, dict) else None
+    listed = _declared(payload, RECEIPT_FACES)
     out: list[FaceAnswer] = []
     for one in listed if isinstance(listed, list) else []:
         if not isinstance(one, dict):
@@ -117,15 +119,7 @@ def faces_answered_of(payload: object) -> tuple[FaceAnswer, ...]:
 
 def receipt_link(payload: object) -> Link | None:
     """The way somewhere a receipt wrote into its own payload, or None; unreadable is nothing."""
-    if not payload:
-        return None
-    try:
-        held = json.loads(str(payload))
-    except ValueError:
-        return None
-    if not isinstance(held, dict):
-        return None
-    link = held.get(_RECEIPT_LINK)
+    link = _declared(payload, _RECEIPT_LINK)
     if not isinstance(link, dict):
         return None
     kind, link_id = link.get("kind"), link.get("id")

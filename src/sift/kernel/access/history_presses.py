@@ -351,12 +351,17 @@ PRESS_INDEXES: Final = (
     "CREATE INDEX IF NOT EXISTS ix_workbench_fold ON workbench_decisions(fold_key, decided_at, id)",
     "CREATE INDEX IF NOT EXISTS ix_workbench_openings"
     " ON workbench_decisions(fold_key, decided_at, id) WHERE opens = 1",
+    # With the columns the feed narrows closings on, so counting them reads no act's row.
     "CREATE INDEX IF NOT EXISTS ix_workbench_closings"
-    " ON workbench_decisions(decided_at DESC, id DESC) WHERE closes = 1",
+    " ON workbench_decisions(decided_at DESC, id DESC, press_id, verb, queue, under)"
+    " WHERE closes = 1",
     "CREATE INDEX IF NOT EXISTS ix_workbench_closing_keys"
     " ON workbench_decisions(fold_key, decided_at, id) WHERE closes = 1",
     "CREATE INDEX IF NOT EXISTS ix_workbench_press ON workbench_decisions(press_id, decided_at, id)",
 )
+
+#: The closings' index as an older version made it, gone before `keep_presses` makes this one.
+DROP_CLOSINGS: Final = "DROP INDEX IF EXISTS ix_workbench_closings"
 
 #: An act's two marks read again from its neighbours of the same key: a press opens on it when no
 #: act of the key lies within the gap before it, and closes on it when none lies within the gap

@@ -98,6 +98,7 @@ async def test_a_record_at_version_seventeen_is_labelled_once(record: Database) 
             "DROP TRIGGER workbench_press_moves",
             "DROP TRIGGER workbench_press_goes",
             "DROP INDEX ix_workbench_press",
+            "DROP INDEX ix_workbench_closings",
             "ALTER TABLE workbench_decisions DROP COLUMN press_id",
         ):
             await connection.execute(statement)

@@ -408,7 +408,7 @@ async def _hidden_parts(
 
 def _within(rows: _Totals, names: Iterable[str]) -> dict[str, int]:
     """The hidden part of each source read over part of its period (a day, a month), from one
-    walk of the rows."""
+    walk of the days those parts span."""
     wanted: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
     for name in names:
         _, metric, key = _parts(name)
@@ -418,8 +418,11 @@ def _within(rows: _Totals, names: Iterable[str]) -> dict[str, int]:
             wanted.setdefault((metric, base), []).append(
                 (name, first.isoformat(), last.isoformat())
             )
-    out = {name: 0 for found in wanted.values() for name, _, _ in found}
-    for row in rows.rows:
+    asked = [one for found in wanted.values() for one in found]
+    out = {name: 0 for name, _, _ in asked}
+    if not asked:
+        return out
+    for row in rows.between(min(low for _, low, _ in asked), max(high for _, _, high in asked)):
         for name, low, high in wanted.get((row.metric, row.key), ()):
             if low <= row.day <= high:
                 out[name] += row.hidden

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -18,6 +19,7 @@ import pytest
 import sift.slices.faces.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel.access import history_receipts
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import (
     Actor,
@@ -40,7 +42,7 @@ from sift.kernel.access.history_folds import (
     _by_the_box,
     _one_line_per_act,
 )
-from sift.kernel.access.history_receipts import _decided_line
+from sift.kernel.access.history_receipts import _decided_line, receipt_link
 from sift.kernel.access.sentences_pieces import Piece
 from sift.kernel.db import Database, Row
 from sift.kernel.sorting import sort_key
@@ -98,6 +100,27 @@ def test_a_receipt_declares_the_faces_it_answered_and_only_a_yes_or_a_no_counts(
         (OTHER, FILE, FACE_SAID_NO),
     )
     assert faces_answered_of("{not json") == ()
+
+
+@pytest.mark.unit
+def test_a_receipt_that_declares_nothing_is_never_decoded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A payload listing every file of a press is read on the event loop, once per act drawn."""
+    decoded: list[str] = []
+
+    def loads(text: str) -> object:
+        decoded.append(text)
+        return json.loads(text)
+
+    monkeypatch.setattr(history_receipts, "json", SimpleNamespace(loads=loads))
+    plain = json.dumps({"named": [FILE] * 3})
+    assert kept_answers_of(plain) == ()
+    assert faces_answered_of(plain) == ()
+    assert receipt_link(plain) is None
+    assert decoded == []
+
+    declared = json.dumps({"link": {"kind": "asset", "id": FILE, "words": "it", "href": "/a"}})
+    assert receipt_link(declared) == Link(kind="asset", id=FILE, name="it", href="/a")
+    assert decoded == [declared]
 
 
 # --- one line per press ---------------------------------------------------------------------------

@@ -10,7 +10,7 @@ with 6 of them hers, and the recap is opened in the three vault states.
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -18,7 +18,7 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.access.sentences import text_of
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.wire import HistoryPiece
-from sift.slices.insights import path, recaps, recaps_recipes, store
+from sift.slices.insights import path, recaps, recaps_draw, recaps_recipes, store
 from sift.slices.insights.metrics import METRICS_VERSION
 from sift.slices.insights.recaps import PeriodKind, due, period_of
 from sift.slices.insights.recaps_models import NamedThing, Recap, RecapCard, RecapHead, Recipe
@@ -447,6 +447,44 @@ def test_a_file_rated_on_several_days_of_a_span_is_one_file_rated() -> None:
     totals = recaps_recipes._Totals(rows).of(date(2026, 9, 1), date(2026, 9, 30))
     assert totals[("rated", "")] == (2, 1)
     assert ("starred", "") not in totals
+
+
+def test_a_span_is_sought_and_never_walks_the_days_outside_it() -> None:
+    """The list draws many recaps from one read of the days, on the event loop."""
+    asked = 0
+
+    class Counted(store.DayRow):
+        __slots__ = ()
+
+        def __getattribute__(self, name: str) -> object:
+            nonlocal asked
+            asked += name == "day"
+            return super().__getattribute__(name)
+
+    first = date(2024, 1, 1)
+    days = [(first + timedelta(days=n)).isoformat() for n in range(1000)]
+    totals = recaps_recipes._Totals(tuple(Counted(day, "sittings", "", 1, 1) for day in days))
+    wanted = date(2025, 3, 4)
+
+    assert totals.of(wanted, wanted + timedelta(days=1)) == {("sittings", ""): (2, 2)}
+    assert asked < 50
+    asked = 0
+    name = recaps.source("sittings", f"@{wanted}~{wanted}")
+    assert recaps_draw._within(totals, [name]) == {name: 1}
+    assert asked < 50
+
+
+async def test_the_days_are_read_in_order_whatever_order_they_came_in(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def out_of_order(*_: object) -> store.Figures:
+        days = ("2026-09-09", "2026-09-02", "2026-09-30", "2026-09-14")
+        return store.Figures(tuple(store.DayRow(day, "sittings", "", 1, 0) for day in days), (), ())
+
+    monkeypatch.setattr(store, "rows", out_of_order)
+    first, last = date(2026, 9, 1), date(2026, 9, 30)
+    totals = await recaps_recipes._totals(world.db, world.user, first, last, ("sittings",))
+    assert [one.day[-2:] for one in totals.rows] == ["02", "09", "14", "30"]
 
 
 def test_a_period_still_open_is_never_compared() -> None:

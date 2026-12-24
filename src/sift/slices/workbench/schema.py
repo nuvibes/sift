@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from sift.kernel.access.history_presses import keep_presses
+from sift.kernel.access.history_presses import DROP_CLOSINGS, keep_presses
 from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
 from sift.kernel.migrations import column_exists
 
 COMPONENT = "workbench"
-VERSION = 23
+VERSION = 24
 
 # `actor_kind` and `actor_id` outlive a deleted user; `object_name` is the name at the time.
 _CREATE_DECISIONS = """
@@ -108,11 +108,13 @@ async def initialize_workbench(connection: Connection, on_disk: int) -> None:
             await connection.execute(statement)
     if 0 < on_disk < 21:
         await connection.execute(_USER_INDEX)
-    if on_disk < 23:
-        # What the fold's key reads (23), then the presses (19) and each press's own totals (22):
-        # owed, and summed behind the start a page per write (`history_press_totals.fill_owed`).
-        # One step, since each makes the next: a key whose rule changed marks every act again.
+    if on_disk < 24:
+        # What the fold's key reads (23), then the presses (19), each press's own totals (22):
+        # owed, and summed behind the start a page per write (`history_press_totals.fill_owed`),
+        # and the closings' index with what the feed narrows them on (24). One step, since each
+        # makes the next: a key whose rule changed marks every act again.
         await _add_under(connection)
+        await connection.execute(DROP_CLOSINGS)
         await keep_presses(connection)
 
 

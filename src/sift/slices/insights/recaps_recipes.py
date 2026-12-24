@@ -8,9 +8,11 @@ from __future__ import annotations
 import calendar
 import json
 import math
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from operator import attrgetter
 
 from sift.kernel.access import arrivals
 from sift.kernel.db import Database, in_clause
@@ -164,19 +166,27 @@ _READS = frozenset(
 FILES_COUNTED: Mapping[str, str] = {"rated": "rated:file", "starred": "starred:file"}
 
 
+_DAY = attrgetter("day")
+
+
 @dataclass(frozen=True, slots=True)
 class _Totals:
     """A span of rows added up by (metric, key), whole and hidden, readable for any sub-span."""
 
+    #: In the order of their days, so a sub-span is sought and costs its own rows.
     rows: tuple[store.DayRow, ...]
+
+    def between(self, low: str, high: str) -> tuple[store.DayRow, ...]:
+        """The rows of these days, both ends in."""
+        start = bisect_left(self.rows, low, key=_DAY)
+        return self.rows[start : bisect_right(self.rows, high, lo=start, key=_DAY)]
 
     def of(self, first: date, last: date) -> dict[tuple[str, str], tuple[int, int]]:
         low, high = first.isoformat(), last.isoformat()
         out: dict[tuple[str, str], tuple[int, int]] = {}
-        for row in self.rows:
-            if low <= row.day <= high:
-                whole, hidden = out.get((row.metric, row.key), (0, 0))
-                out[(row.metric, row.key)] = (whole + row.whole, hidden + row.hidden)
+        for row in self.between(low, high):
+            whole, hidden = out.get((row.metric, row.key), (0, 0))
+            out[(row.metric, row.key)] = (whole + row.whole, hidden + row.hidden)
         for counted, per_file in FILES_COUNTED.items():
             files = [pair for (metric, _), pair in out.items() if metric == per_file and pair[0]]
             if files:
@@ -188,7 +198,7 @@ async def _totals(
     database: Database, user_id: str, first: date, last: date, metrics: Iterable[str]
 ) -> _Totals:
     figures = await store.rows(database, user_id, first, last, metrics)
-    return _Totals(figures.rows)
+    return _Totals(tuple(sorted(figures.rows, key=_DAY)))
 
 
 def _whole(totals: Mapping[tuple[str, str], tuple[int, int]], metric: str, key: str = "") -> int:

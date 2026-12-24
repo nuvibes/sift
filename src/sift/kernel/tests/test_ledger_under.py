@@ -154,6 +154,7 @@ async def test_a_record_from_before_gains_the_column_and_keeps_its_presses(
             "DROP TRIGGER workbench_press_goes",
             "DROP INDEX ix_workbench_fold",
             "DROP INDEX ix_workbench_openings",
+            "DROP INDEX ix_workbench_closings",
             "DROP INDEX ix_workbench_closing_keys",
             "ALTER TABLE workbench_decisions DROP COLUMN fold_key",
             "ALTER TABLE workbench_decisions DROP COLUMN fold_gap",

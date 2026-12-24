@@ -225,7 +225,7 @@ async def _steps(db: Database, admin: Viewer, press: str) -> int:
     counted = Database(db.path, readers=1)
     await counted.connect()
     try:
-        values = {"viewer": admin.id, "reveal": 0, "admin": 1, "missing": 0, "ledger": "ledger"}
+        values = {"viewer": admin.id, "reveal": 0, "admin": 1, "unfiled": 0, "ledger": "ledger"}
         assert (await withheld(counted, values, [press]))[press].acts == ACTS
     finally:
         budget.heard = None

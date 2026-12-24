@@ -328,7 +328,7 @@ async def test_a_page_of_the_feed_reads_the_presses_it_draws(
         "limit": 50,
         "offset": 0,
         "event": "01HX0000000000000000000971",
-        "missing": 0,
+        "unfiled": 0,
     }
     for statement in (
         _FOLDED_PAGE,
@@ -445,7 +445,7 @@ async def test_an_admin_count_read_from_what_is_held_back_equals_the_vault_asked
                 }
                 asked = int((await temp_db.fetch_all(_FOLDED_TOTAL, values))[0]["total"])
                 read = int(
-                    (await temp_db.fetch_all(_ADMIN_TOTAL, {**values, "missing": 1}))[0]["total"]
+                    (await temp_db.fetch_all(_ADMIN_TOTAL, {**values, "unfiled": 0}))[0]["total"]
                 )
                 assert read == asked, (reveal, narrowed, decisions)
                 seen.add(asked)
