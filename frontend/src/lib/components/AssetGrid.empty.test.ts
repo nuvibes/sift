@@ -9,13 +9,18 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import AssetGrid from './AssetGrid.svelte';
+import { screenBar } from './shell/screen-bar.svelte';
 
-const at = vi.hoisted(() => ({ url: new URL('http://localhost/browse?tags=x') }));
+const at = vi.hoisted(() => ({
+	url: new URL('http://localhost/browse?tags=x'),
+	problems: [] as unknown[]
+}));
 
 vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async (path: string) => {
-			if (path === '/assets') return { items: [], total: 0, limit: 24, offset: 0, complete: true };
+			if (path === '/assets')
+				return { items: [], total: 0, limit: 24, offset: 0, complete: true, problems: at.problems };
 			if (path === '/search/parse') return { text: '', clauses: [], terms: {}, problems: [] };
 			if (path === '/assets/facets') return { facet: 'media', values: [] };
 			return {};
@@ -44,6 +49,8 @@ afterEach(() => {
 	mounted = undefined;
 	host?.remove();
 	host = undefined;
+	at.problems = [];
+	screenBar.clearAll = null;
 });
 
 async function settle() {
@@ -87,4 +94,29 @@ it('Browse hands the wall "Clear the search" when its filters are what emptied i
 	);
 	expect(page).toContain('{#snippet clearSearch()}');
 	expect(page).toContain('>{clearWallSays(typedWords, filters)}</Button>');
+});
+
+it('names a search with too many filters, and offers Clear all in place of the empty words', async () => {
+	const reason = 'This search has more than 32 filters, so remove some filters to search again.';
+	at.problems = [{ field: '', value: '', reason, kind: 'too_many' }];
+	const cleared = vi.fn();
+	screenBar.clearAll = cleared;
+	host = document.createElement('div');
+	document.body.append(host);
+	mounted = mount(AssetGrid, {
+		target: host,
+		props: { query: { tags: 'x' }, title: 'Files', empty: 'Nothing here matches.' }
+	}) as Record<string, unknown>;
+	await settle();
+	await settle();
+
+	const empty = host.querySelector<HTMLElement>('.empty[role="status"]');
+	expect(empty?.textContent).toContain(reason);
+	expect(host.textContent).not.toContain('Nothing here matches.');
+	expect(host.textContent?.split(reason)).toHaveLength(2);
+	const press = [...empty!.querySelectorAll('button')].find(
+		(one) => one.textContent?.trim() === 'Clear all'
+	);
+	press?.click();
+	expect(cleared).toHaveBeenCalledOnce();
 });

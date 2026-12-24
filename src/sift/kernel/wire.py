@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from contextvars import ContextVar
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
 from sift.kernel.told_outside import path_told, text_told
 
@@ -92,11 +92,34 @@ class FacetValue(Wire):
     label: str | None = None
 
 
+#: `value`: one filter could not be read. `too_many`: the search carries more filters than it may.
+ProblemKind = Literal["value", "too_many"]
+
+
+class FilterProblem(Wire):
+    """Why a search answers with nothing: a filter whose value nothing could act on, or, for
+    `too_many`, the whole search, where `reason` is the sentence to show."""
+
+    field: str
+    value: str
+    reason: str
+    kind: ProblemKind = "value"
+
+
+def filter_problems(found: Sequence[tuple[str, str, str, ProblemKind]]) -> list[FilterProblem]:
+    """The filter engine's problems as an answer carries them."""
+    return [
+        FilterProblem(field=field, value=value, reason=reason, kind=kind)
+        for field, value, reason, kind in found
+    ]
+
+
 class FacetCounts(Wire):
     """A wall's rows along one dimension; a value the viewer may not know of is absent."""
 
     facet: str
     values: list[FacetValue]
+    problems: list[FilterProblem] = Field(default=[])
 
 
 class MadeBy(Wire):

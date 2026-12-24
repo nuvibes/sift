@@ -245,6 +245,9 @@ class ScreenBar {
 	/** The kept filter this screen is, by id, worked out once by the bar (`appliedKept`). */
 	keptInForce = $state<string | null>(null);
 
+	/** The bar's Clear all, for a wall that offers it where its files would be. */
+	clearAll = $state.raw<(() => void) | null>(null);
+
 	/** The end group's width (`--bar-end`), the least each side of the centre group keeps. */
 	barEnd = $state(0);
 

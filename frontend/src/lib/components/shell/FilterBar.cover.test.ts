@@ -429,3 +429,95 @@ it("tells the screen the order chosen in the phone's sheet", async () => {
 	await settle();
 	expect(onSort).toHaveBeenCalledExactlyOnceWith('oldest');
 });
+
+describe('a search that holds all the filters it can', () => {
+	async function answerColumns(): Promise<void> {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation((async (
+			path: string,
+			options?: { query?: Record<string, unknown> }
+		) => {
+			if (path === '/search/parse') return held.parsed;
+			if (path !== '/assets/facets/columns') return { items: [] };
+			return {
+				most_filters: 3,
+				columns: [options?.query?.facet ?? ''].flat().map((facet) => ({
+					facet,
+					values: [{ value: 'cove', label: 'cove', count: 2 }],
+					problems: []
+				}))
+			};
+		}) as never);
+	}
+
+	function greyed(): number {
+		return host.querySelectorAll('.column .value:disabled').length;
+	}
+
+	it("counts the typed filters, the clicked ones and the screen's own, never the words", async () => {
+		await answerColumns();
+		answer([clause('people:wren')], { text: 'sunset', filters: 1 });
+		await draw('?q=sunset+people:wren&tags=beach', {
+			filterable: true,
+			query: { sites: 'one' }
+		} as Tools);
+		screenBar.open = FILTERS_PANEL;
+		await settle();
+		await settle();
+		expect(greyed()).toBeGreaterThan(0);
+		expect(host.querySelector('.limit')?.textContent).toContain('the 3 filters a search can hold');
+	});
+
+	it('leaves every row pressable one filter below', async () => {
+		await answerColumns();
+		answer([], { text: 'sunset', filters: 0 });
+		await draw('?q=sunset&tags=beach|pier');
+		screenBar.open = FILTERS_PANEL;
+		await settle();
+		await settle();
+		expect(host.querySelectorAll('.column .value').length).toBeGreaterThan(0);
+		expect(greyed()).toBe(0);
+	});
+
+	it('counts the words of the saved filter being edited, not the ones on the wall', async () => {
+		await answerColumns();
+		const { api } = await import('$lib/api/client');
+		const columns = vi.mocked(api.get).getMockImplementation()!;
+		vi.mocked(api.get).mockImplementation((async (
+			path: string,
+			options?: { query?: Record<string, unknown> }
+		) =>
+			path === '/search/parse'
+				? {
+						text: '',
+						clauses: [],
+						terms: {},
+						problems: [],
+						filters: options?.query?.q === 'people:wren sites:one' ? 2 : 0
+					}
+				: columns(path as never, options as never)) as never);
+		await draw('?fav=yes');
+		screenBar.show(FILTERS_PANEL);
+		savedSearches.editing = {
+			id: 'kept',
+			name: 'Evenings',
+			draft: 'q=people:wren+sites:one&tags=beach',
+			kind: 'asset'
+		};
+		await settle();
+		await settle();
+		expect(greyed()).toBeGreaterThan(0);
+	});
+
+	it("lends its Clear all to a refused wall, which takes typed filters' words too", async () => {
+		answer([], { text: 'a', filters: 33 });
+		await draw('?q=tags:a&tags=beach&sort=added');
+		screenBar.clearAll?.();
+		await settle();
+		expect(asked()).toBeNull();
+		expect(new URL(held.gone.at(-1)!, 'http://x').searchParams.get('tags')).toBeNull();
+		unmount(drawn!);
+		drawn = undefined;
+		expect(screenBar.clearAll).toBeNull();
+	});
+});

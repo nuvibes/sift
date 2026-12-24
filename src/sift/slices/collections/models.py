@@ -9,7 +9,7 @@ from pydantic import Field, field_validator
 
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.text import clean_name
-from sift.kernel.wire import Wire
+from sift.kernel.wire import FilterProblem, Wire
 
 MAX_COLLECTION_NAME = 120
 
@@ -80,6 +80,7 @@ class CollectionContents(Wire):
     total: int
     limit: int
     offset: int
+    problems: list[FilterProblem] = Field(default=[])
 
 
 class CollectionWrite(Wire):

@@ -421,7 +421,8 @@ describe('a query held as chips and text', () => {
 				clause({ query: 'people:"Jane Doe"', field: 'people', values: ['Jane Doe'] })
 			],
 			terms: {},
-			problems: []
+			problems: [],
+			filters: 0
 		});
 
 		expect(split.text).toBe('sunset');
@@ -440,7 +441,8 @@ describe('a query held as chips and text', () => {
 			text: '',
 			clauses: [clause({ query: 'tags:"beach party"', field: 'tags', values: ['beach party'] })],
 			terms: {},
-			problems: []
+			problems: [],
+			filters: 0
 		});
 		expect(serialise(chips, '')).toBe('tags:"beach party" ');
 	});
@@ -455,7 +457,8 @@ describe('a query held as chips and text', () => {
 				clause({ query: 'tags:a OR tags:b', field: 'tags', values: ['a', 'b'], match: 'any' })
 			],
 			terms: {},
-			problems: []
+			problems: [],
+			filters: 0
 		});
 
 		expect(chips).toHaveLength(1);

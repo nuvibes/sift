@@ -1,6 +1,7 @@
 /* The grid's state, kept out of the component so it can be tested without a browser. */
 
 import { api, type ApiPath } from '$lib/api/client';
+import { refusalIn } from '$lib/search/refusal';
 import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 import type { components } from '$lib/api/schema';
 import { filesLeaving, type OpinionPatch } from '$lib/library/changes.svelte';
@@ -397,16 +398,16 @@ export class Grid {
 	loading = $state(false);
 	failed = $state<string | null>(null);
 
+	/** The server's sentence for a search it refused whole, or null. */
+	get refused(): string | null {
+		return refusalIn(this.problems);
+	}
+
 	/** Nothing to draw, and no delete under way that took the rows off while more are counted: the
 	 *  wall reads again as soon as that delete is a task, so until then it is not called empty. */
 	get nothingToDraw(): boolean {
 		if (this.items.length > 0 || this.loading) return false;
 		return !(this.total > 0 && filesLeaving.size > 0);
-	}
-
-	/** Answered, and the answer was nothing: a re-measure of an empty page does not ask again. */
-	get answeredEmpty(): boolean {
-		return !this.loading && this.failed === null && this.total === 0 && this.items.length === 0;
 	}
 
 	/** How many files the page on screen is actually drawing. The pager's range reads off it. */
@@ -461,6 +462,9 @@ export class Grid {
 	/* Which query the answers coming back belong to, so an older one cannot overwrite the grid. */
 	#generation = 0;
 	#quietOwed = false;
+	/* What `ask` was last asked, which tells a new page size from a new question. */
+	#askedFor: string | null = null;
+	#askedFrom: PageStart | null = null;
 
 	containerWidth = $state(0);
 	/**
@@ -614,9 +618,18 @@ export class Grid {
 		return positionIn(this.source, query, id);
 	}
 
-	/** The page at `start`, or with `sizeOnly` the page on screen fitted to a new page size. */
-	fit(query: WallQuery, start: PageStart, sizeOnly: boolean): Promise<void> {
-		return sizeOnly ? this.#refit(query, start) : this.loadAt(query, start);
+	/**
+	 * The page at `start` of this question. Asked again with neither changed, only the size of a page
+	 * has: the page on screen is fitted to it. Null where nothing is read, so the pager that leaves
+	 * with an empty or failed answer cannot ask for the answer that brings it back.
+	 */
+	ask(question: string, query: WallQuery, start: PageStart): Promise<void> | null {
+		const sizeOnly = question === this.#askedFor && start === this.#askedFrom;
+		this.#askedFor = question;
+		this.#askedFrom = start;
+		if (!sizeOnly) return this.loadAt(query, start);
+		const nothing = this.total === 0 && this.items.length === 0;
+		return nothing ? null : this.#refit(query, start);
 	}
 
 	/* A read on its way takes the new size; only a page grown past what it holds is read. */

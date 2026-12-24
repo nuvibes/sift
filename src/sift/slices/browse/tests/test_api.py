@@ -94,7 +94,12 @@ def test_a_page_narrowed_by_a_value_nobody_could_act_on_says_so(
     page = client.get("/api/assets", params={"q": "rating:4+x"}).json()
     assert page["total"] == 0 and page["items"] == []
     assert page["problems"] == [
-        {"field": "rating", "value": "4+x", "reason": "a rating is a number of stars"}
+        {
+            "field": "rating",
+            "value": "4+x",
+            "reason": "a rating is a number of stars",
+            "kind": "value",
+        }
     ]
     assert client.get("/api/assets").json()["problems"] == []
 

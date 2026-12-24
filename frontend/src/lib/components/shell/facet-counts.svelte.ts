@@ -25,6 +25,7 @@ import {
 } from './facet-labels';
 import { ableTo, screenBar } from './screen-bar.svelte';
 import { countriesMatching } from '$lib/people/countries';
+import { refusalIn } from '$lib/search/refusal';
 
 type Query = Record<string, string | string[]>;
 
@@ -140,6 +141,14 @@ export function columnGroups(question: FacetQuestion): string[][] {
 	});
 }
 
+/** One column's answer: its values, null where it was not read, and the server's sentence where the
+ *  search it was asked over was refused whole. */
+interface Column {
+	facet: string;
+	values: FacetValue[] | null;
+	refused: string | null;
+}
+
 /**
  * One group's columns, by the name each was asked under: an alias (`folder`) is answered under the
  * name it stands for (`in`), so a column the answer names that nobody asked for is the alias's.
@@ -148,18 +157,23 @@ export function columnGroups(question: FacetQuestion): string[][] {
 async function counted(
 	question: FacetQuestion,
 	facets: string[],
-	signal: AbortSignal
-): Promise<(readonly [string, FacetValue[] | null])[]> {
+	signal: AbortSignal,
+	most: (filters: number) => void
+): Promise<Column[]> {
+	/** The files' columns, which also say the most filters a search takes. */
+	async function filesColumns(query: Record<string, unknown>): Promise<Counted[]> {
+		const answer = await api.get<Columns>('/assets/facets/columns', {
+			query: { ...query, facet: facets },
+			signal
+		});
+		if (answer.most_filters) most(answer.most_filters);
+		return answer.columns;
+	}
 	try {
 		const query = { ...columnQuery(question, facets[0]), limit: MOST_VALUES };
 		const columns =
 			question.noun === 'asset'
-				? (
-						await api.get<Columns>('/assets/facets/columns', {
-							query: { ...query, facet: facets },
-							signal
-						})
-					).columns
+				? await filesColumns(query)
 				: [
 						await api.get<Counted>(facetRoute(question.noun), {
 							query: { ...query, facet: facets[0] },
@@ -168,14 +182,16 @@ async function counted(
 					];
 		const unclaimed = columns.filter((one) => !facets.includes(one.facet));
 		return facets.map((facet) => {
-			const values =
-				(columns.find((one) => one.facet === facet) ?? unclaimed.shift())?.values ?? [];
+			const answered = columns.find((one) => one.facet === facet) ?? unclaimed.shift();
+			const refused = refusalIn(answered?.problems);
+			if (refused !== null) return { facet, values: null, refused };
+			const values = answered?.values ?? [];
 			/* The names beside the ids, kept for the chips, which hold only the id. */
 			rememberFacetNames(facet, values);
-			return [facet, values] as const;
+			return { facet, values, refused };
 		});
 	} catch {
-		return facets.map((facet) => [facet, null] as const);
+		return facets.map((facet) => ({ facet, values: null, refused: null }));
 	}
 }
 
@@ -259,6 +275,8 @@ interface Held {
 	counts: Record<string, FacetValue[]>;
 	/** The columns whose read failed: not empty ones, and in `counts` under no name. */
 	failed: readonly string[];
+	/** The server's sentence where a column's search was refused whole: asking again changes nothing. */
+	refusal: string | null;
 	bells: string;
 	/** When the answer landed (`Date.now`), so the bells of an import re-ask it at a walking pace. */
 	at: number;
@@ -272,6 +290,8 @@ export { RE_ASKED_EVERY_MS };
 const KEEP_AT_MOST = 24;
 
 export class FacetCountStore {
+	/** The most filters a search of files takes, once a column has been answered. */
+	most = $state<number | null>(null);
 	#held = $state<Record<string, Held>>({});
 	#order: string[] = [];
 	/** The question being asked now, as key and bells, and the newest one waiting behind it. */
@@ -292,6 +312,11 @@ export class FacetCountStore {
 	/** The columns of this question whose read failed, which the panel says. */
 	failedOf(question: FacetQuestion): readonly string[] {
 		return this.#held[keyOf(question)]?.failed ?? [];
+	}
+
+	/** The server's sentence where it refused to count over this search, or null. */
+	refusalOf(question: FacetQuestion): string | null {
+		return this.#held[keyOf(question)]?.refusal ?? null;
 	}
 
 	/** Ask, unless the answer held is current and whole or the same question is already out. */
@@ -334,16 +359,21 @@ export class FacetCountStore {
 		this.#asked = question;
 		try {
 			const answers = await Promise.all(
-				columnGroups(question).map((facets) => counted(question, facets, abort.signal))
+				columnGroups(question).map((facets) =>
+					counted(question, facets, abort.signal, (filters) => (this.most = filters))
+				)
 			);
 			/* A batch stopped for a newer question is nobody's answer, not a row of empty columns. */
 			if (abort.signal.aborted) return;
 			const read = answers.flat();
 			this.#keep(key, {
 				counts: Object.fromEntries(
-					read.flatMap(([facet, values]) => (values ? [[facet, values]] : []))
+					read.flatMap(({ facet, values }) => (values ? [[facet, values]] : []))
 				),
-				failed: read.flatMap(([facet, values]) => (values ? [] : [facet])),
+				failed: read
+					.filter((one) => one.values === null && one.refused === null)
+					.map((one) => one.facet),
+				refusal: read.find((one) => one.refused !== null)?.refused ?? null,
 				bells: now,
 				at: Date.now()
 			});
@@ -369,6 +399,7 @@ export class FacetCountStore {
 
 	/** Forget everything: a test's clean slate. */
 	reset(): void {
+		this.most = null;
 		this.#held = {};
 		this.#order = [];
 		this.#abort?.abort();

@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from sift.kernel.access import (
     MATCHES_NOTHING,
@@ -43,6 +43,7 @@ from sift.slices.search.filter_fields import (
     _DIMENSION,
     _PRESENCE,
     ENTITY_FIELDS,
+    MAX_TERMS,
     Field,
     Group,
     Negated,
@@ -85,6 +86,8 @@ def _with_neighbours(
 class FilterCompiler:
     """Turns a query into constraints, for one particular viewer."""
 
+    most_filters: Final = MAX_TERMS
+
     def __init__(
         self,
         access: Repository,
@@ -119,13 +122,23 @@ class FilterCompiler:
         # could not be read is kept beside the answer; the compiler still turns it into the
         # condition nothing satisfies, which is the honest result of asking for it.
         parsed = parse(raw)
-        problems = tuple(problems_in(parsed, now=int(self._clock())))
+        problems = self._problems(parsed)
+        if over_budget(parsed):
+            # Before a model is asked for a ranking nothing will read.
+            return Narrowed(MATCHES_NOTHING, problems=problems)
         left_out = left_out_products(parsed)
         if not by_meaning:
             narrowed = await self._by_file(viewer, parsed, need=need)
         else:
             narrowed = await self._by_meaning(viewer, raw, need=need)
         return replace(narrowed, problems=problems, left_out=left_out)
+
+    def problems(self, raw: Mapping[str, str]) -> tuple[Problem, ...]:
+        """What `narrow` says it could not read, for a read that asks `constrain`."""
+        return self._problems(parse(raw))
+
+    def _problems(self, parsed: Query) -> tuple[Problem, ...]:
+        return tuple(problems_in(parsed, now=int(self._clock())))
 
     async def _widen(
         self,
@@ -230,6 +243,8 @@ class FilterCompiler:
         # The History lines, already ids: nothing to look up, and nothing to resolve by name that a
         # viewer could learn from. Each is one more conjunct inside the same scoped read.
         where = _and(where, tuple(filing.where for filing in query.filings))
+        if query.screen_media:
+            where = _and(where, (Where("media_type", query.screen_media),))
 
         try:
             return AssetFilter(

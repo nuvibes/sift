@@ -17,6 +17,7 @@ vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(async () => ({ items: [], total: 0 })), post: vi.fn(async () => ({})) }
 }));
 
+import { filtersIn } from '$lib/components/shell/filter-limit';
 import { editingCell, narrowingFor, narrowingName } from './narrowing';
 import { Wall } from './wall.svelte';
 import type { Cell } from './cell.svelte';
@@ -159,7 +160,10 @@ describe('what the panel counts within', () => {
 		wall.focus(0);
 		const panel = narrowingFor(wall);
 
-		expect(panel.within?.().get('media')).toBe('video|gif');
+		const within = panel.within?.() ?? new URLSearchParams();
+		expect(within.toString()).toBe(new URLSearchParams({ screen_media: 'video|gif' }).toString());
+		/* None of the filters a search holds is spent on them. */
+		expect(filtersIn(Object.fromEntries(within), 0)).toBe(0);
 		expect(panel.read().has('media'), 'not a pick the panel holds').toBe(false);
 
 		wall.focus(1);

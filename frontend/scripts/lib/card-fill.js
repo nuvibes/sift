@@ -64,6 +64,8 @@ export const EXCUSED = {
 	'lib/components/organize/IdentifiedForPerson.svelte': 'the ground under a face picture',
 	'lib/components/organize/MatchRow.svelte': 'a row',
 	'lib/components/organize/TaggerPanel.svelte': 'a bar held at the foot of the panel',
+	'lib/components/shell/FacetPanel.svelte':
+		"the panel's own line about its filters, kept in sight while the panel scrolls under it",
 	'lib/components/shell/FilterBar.svelte': 'the bar and its floating editor',
 	'lib/components/shell/SearchSuggestions.svelte': 'a popover',
 	'lib/components/common/TipCard.svelte': 'a popover: a Notice or a tour step over the page',

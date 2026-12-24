@@ -54,6 +54,8 @@ export const ASSEMBLED = {
 		"why the server asks again, the server's one sentence",
 	'lib/components/shell/DamagedLibraryBanner.svelte  ShellBanner children':
 		"one sentence, then the server's refusal (held by tests/gates/test_refusals_are_two_sentences.py) or one asking for an admin",
+	'lib/components/shell/SearchRefused.svelte  Empty children':
+		"the server's one sentence for a search with too many filters, held by src/sift/slices/search/tests/test_most_filters.py",
 	'lib/components/shell/SigningReminder.svelte  ShellBanner children':
 		'one sentence per change, from a function over the change',
 	'lib/components/swap/SwapProgress.svelte  Empty children':

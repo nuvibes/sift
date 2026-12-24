@@ -258,7 +258,7 @@ describe('what a wall opens on', () => {
 
 			await wall.open();
 
-			expect(served.asks.map((one) => one.media)).toEqual(['video|gif']);
+			expect(served.asks.map((one) => one.screen_media)).toEqual(['video|gif']);
 		});
 
 		it('gives a narrowed cell a group, and an ask, of its own', async () => {

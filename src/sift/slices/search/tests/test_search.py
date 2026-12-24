@@ -1199,7 +1199,7 @@ def test_parsing_an_empty_query_says_so_rather_than_failing(
 ) -> None:
     sign_in(client, "admin")
     body = client.get("/api/search/parse").json()
-    assert body == {"text": "", "clauses": [], "terms": {}, "problems": []}
+    assert body == {"text": "", "clauses": [], "terms": {}, "problems": [], "filters": 0}
 
 
 def test_a_value_nobody_could_act_on_is_named_on_the_parse_with_its_reason(
@@ -1209,7 +1209,12 @@ def test_a_value_nobody_could_act_on_is_named_on_the_parse_with_its_reason(
     sign_in(client, "admin")
     body = client.get("/api/search/parse", params={"q": "rating:4+x tags:beach"}).json()
     assert body["problems"] == [
-        {"field": "rating", "value": "4+x", "reason": "a rating is a number of stars"}
+        {
+            "field": "rating",
+            "value": "4+x",
+            "reason": "a rating is a number of stars",
+            "kind": "value",
+        }
     ]
     # In `Field` declaration order (`_FIELD_ORDER`), not typed order.
     assert [clause["field"] for clause in body["clauses"]] == ["tags", "rating"]

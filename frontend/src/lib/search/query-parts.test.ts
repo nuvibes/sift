@@ -8,7 +8,7 @@ import { savedQuery, type ParsedClause, type ParsedQuery } from '$lib/search/sea
    back with it: `partsOf` reads it, and a mock that dropped it would make every test below pass by
    finding nothing. */
 const answer = vi.hoisted(() => ({
-	parsed: { text: '', clauses: [], terms: {}, problems: [] } as ParsedQuery
+	parsed: { text: '', clauses: [], terms: {}, problems: [], filters: 0 } as ParsedQuery
 }));
 
 vi.mock('$lib/search/search.svelte', async (original) => {
@@ -148,7 +148,7 @@ describe('reading a whole saved query', () => {
 
 describe('moving what is typed into named filters', () => {
 	beforeEach(() => {
-		answer.parsed = { text: '', clauses: [], terms: {}, problems: [] };
+		answer.parsed = { text: '', clauses: [], terms: {}, problems: [], filters: 0 };
 	});
 
 	it('leaves a query with no typed half exactly as it was', async () => {
@@ -163,6 +163,7 @@ describe('moving what is typed into named filters', () => {
 			text: '',
 			terms: {},
 			problems: [],
+			filters: 0,
 			clauses: [
 				clause({ query: 'people:"Neve Arbogast"', field: 'people', values: ['Neve Arbogast'] })
 			]
@@ -178,6 +179,7 @@ describe('moving what is typed into named filters', () => {
 			text: '',
 			terms: {},
 			problems: [],
+			filters: 0,
 			clauses: [
 				clause({
 					query: 'tags:runway OR tags:Edited',
@@ -199,6 +201,7 @@ describe('moving what is typed into named filters', () => {
 			text: 'beach party',
 			terms: {},
 			problems: [],
+			filters: 0,
 			clauses: [clause({ query: 'tags:runway', field: 'tags', values: ['runway'] })]
 		};
 
@@ -212,6 +215,7 @@ describe('moving what is typed into named filters', () => {
 			text: '',
 			terms: {},
 			problems: [],
+			filters: 0,
 			clauses: [
 				clause({ query: 'tags:runway', field: 'tags', values: ['runway'] }),
 				clause({ query: '-tags:Edited', field: 'tags', values: ['Edited'], negated: true }),
@@ -233,6 +237,7 @@ describe('moving what is typed into named filters', () => {
 			text: '',
 			terms: {},
 			problems: [],
+			filters: 0,
 			clauses: [
 				clause({ query: 'tags:a OR people:b', field: null, values: ['a', 'b'], match: 'any' }),
 				clause({ query: 'loops:any', field: 'loops', present: true }),
@@ -254,6 +259,7 @@ describe('moving what is typed into named filters', () => {
 			text: '',
 			terms: {},
 			problems: [],
+			filters: 0,
 			clauses: [clause({ query: 'tags:runway', field: 'tags', values: ['runway'] })]
 		};
 
@@ -266,7 +272,7 @@ describe('moving what is typed into named filters', () => {
 		/* `parseQuery` answers with the text and no clauses when the request fails. Nothing is moved,
 		   and the filter goes on working exactly as it did, which beats a filter that quietly
 		   loses half of itself because the network blinked. */
-		answer.parsed = { text: 'tags:runway', clauses: [], terms: {}, problems: [] };
+		answer.parsed = { text: 'tags:runway', clauses: [], terms: {}, problems: [], filters: 0 };
 
 		expect(await asNamedFilters('q=tags%3Arunway')).toBe('q=tags%3Arunway');
 	});

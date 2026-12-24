@@ -12,6 +12,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.client import client_of
 from sift.kernel.serving import face_version
 from sift.kernel.use_history import keeps_history
+from sift.kernel.wire import filter_problems
 from sift.kernel.wiring import SETTINGS_HUB, part_of
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.search.filters import (
@@ -19,6 +20,7 @@ from sift.slices.search.filters import (
     Field,
     Term,
     clauses,
+    filters_in,
     filters_matching,
     parse,
     phrase_prefix,
@@ -34,7 +36,6 @@ from sift.slices.search.models import (
     NamesNow,
     OpensWithRequest,
     ParsedClause,
-    ParsedProblem,
     ParsedQuery,
     RecentOut,
     RememberSearchRequest,
@@ -234,12 +235,11 @@ async def parse_query(
                 present=clause.present,
                 match=clause.match.value,
             )
-            for clause in clauses(parsed)
+            # Cut off, there is no clause to take off alone: the words come back as they were typed.
+            for clause in (() if parsed.cut_off else clauses(parsed))
         ],
-        problems=[
-            ParsedProblem(field=one.field, value=one.value, reason=one.reason)
-            for one in problems_in(parsed, now=int(time.time()))
-        ],
+        problems=filter_problems(problems_in(parsed, now=int(time.time()))),
+        filters=filters_in(parsed),
         terms=terms,
     )
 

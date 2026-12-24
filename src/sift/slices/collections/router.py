@@ -74,6 +74,7 @@ from sift.kernel.wire import (
     FacetValue,
     HistoryFilesPage,
     MadeBy,
+    filter_problems,
     made_by_wire,
 )
 from sift.kernel.wiring import Part, part_of
@@ -580,15 +581,14 @@ async def collection_items(
     by_meaning = meaning if meaning is not None else sort == SIMILARITY
     # Nothing asked costs no compile, which keeps the plain read exactly the read it was.
     asked = any(name not in _OWN for name in request.query_params)
-    narrowed = (
-        (
-            await engine.narrow(
-                viewer, request.query_params, by_meaning=by_meaning, need=offset + limit
-            )
-        ).asset_filter
+    found = (
+        await engine.narrow(
+            viewer, request.query_params, by_meaning=by_meaning, need=offset + limit
+        )
         if asked
-        else NO_FILTER
+        else None
     )
+    narrowed = NO_FILTER if found is None else found.asset_filter
     page = await access.visible_assets(
         viewer,
         limit=limit,
@@ -611,6 +611,7 @@ async def collection_items(
         total=page.total,
         limit=limit,
         offset=offset,
+        problems=[] if found is None else filter_problems(found.problems),
     )
 
 

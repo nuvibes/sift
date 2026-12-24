@@ -48,6 +48,15 @@ it('wears the mark and the words of a tile for a file moved away', () => {
 	expect(host.querySelector('.icon')).toBeNull();
 });
 
+it('says why the server refused its filters, not that nothing matches them', () => {
+	const reason = 'This search has more than 3 filters, so remove some filters to search again.';
+	wall.all[0].source = 'tags:beach';
+	expect(says('nothing_here', false)).toBe("No files match this cell's filters.");
+	wall.all[0].refusal = reason;
+	expect(says('nothing_here', false)).toBe(reason);
+	expect(says('stopped', false)).toBe('Stopped at the end.');
+});
+
 it('says a round it could reach nothing of is out of reach, not at its end', () => {
 	const drive = "Sift can't reach the files this cell found. Check that their drive is connected.";
 	expect(says('stopped', true)).toBe(drive);

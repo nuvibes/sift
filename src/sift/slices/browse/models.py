@@ -8,13 +8,14 @@ from pydantic import Field
 from sift.kernel.access import AssetView, GrantMark
 from sift.kernel.covers import CoveredEvent
 from sift.kernel.jobs.failure_words import why_left_out
-from sift.kernel.wire import AdminNote, FacetCounts, UndoPoint, Wire
+from sift.kernel.wire import AdminNote, FacetCounts, FilterProblem, UndoPoint, Wire
 
 
 class FacetColumns(Wire):
     """Several of a wall's columns in one go, in the order they were asked for."""
 
     columns: list[FacetCounts]
+    most_filters: int = Field(description="The most filters one search may carry.")
 
 
 class AssetSummary(Wire):
@@ -137,14 +138,6 @@ class AssetDetail(AssetSummary):
     sprite: SpriteSheet | None = None
     fingerprint_verdict: str | None = None
     playback_repair: str | None = None
-
-
-class FilterProblem(Wire):
-    """A filter on this page whose value nothing could act on, and why."""
-
-    field: str
-    value: str
-    reason: str
 
 
 class NarrowedToUsername(Wire):

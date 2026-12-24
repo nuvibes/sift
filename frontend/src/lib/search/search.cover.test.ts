@@ -22,7 +22,8 @@ describe('a query that could not be read', () => {
 			text: 'tags:beach dusk',
 			clauses: [],
 			terms: {},
-			problems: []
+			problems: [],
+			filters: 0
 		});
 	});
 });

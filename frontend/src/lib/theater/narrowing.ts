@@ -44,8 +44,8 @@ export function narrowingFor(wall: Wall): Narrowing & { choose: (next: URLSearch
 }
 
 /** The part of a cell's own query the panel counts within and never writes: its media kinds. */
-function withinOf(query: Record<string, string>): URLSearchParams {
-	return new URLSearchParams(query.media ? { media: query.media } : {});
+function withinOf({ screen_media }: Record<string, string>): URLSearchParams {
+	return new URLSearchParams(screen_media ? { screen_media } : {});
 }
 
 /** What the chips above the wall are about: one cell by number, or all of them. */

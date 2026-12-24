@@ -52,6 +52,10 @@ pytestmark = [pytest.mark.gate, pytest.mark.anyio]
 CEILING = 1_000
 MOST = 850
 
+#: The conditions of the fullest search: every filter it may carry, and the three that are none of
+#: them: a word, the username a wall is of, and the kinds of file a screen plays.
+HELD = MAX_TERMS + 3
+
 _WHOLE = re.compile(r"\s*(--[^\n]*\n\s*)*(SELECT|WITH|INSERT)\b")
 _LIST = "SELECT asset_id AS id FROM asset_tags"
 
@@ -210,7 +214,7 @@ async def test_a_statement_has_room_for_every_filter(
     asked = 0
     try:
         kind = _heaviest(connection, world)
-        where, _ = _filter(kind, MAX_TERMS, world).predicate()
+        where, _ = _filter(kind, HELD, world).predicate()
         found = builders()
         assert NOT_ASKED.keys() <= found.keys(), "these write no filter any more"
         for name in found.keys() - NOT_ASKED.keys():
@@ -238,7 +242,7 @@ async def test_a_statement_has_room_for_every_filter(
     largest = sorted(refused.items(), key=lambda one: -one[1][0])[:3]
     told = [f"{name}: {room}, asked with {given}" for name, (room, given) in largest]
     assert not refused, (
-        f"{len(refused)} need more than {MOST} of the engine's {CEILING} under {MAX_TERMS} filters"
+        f"{len(refused)} need more than {MOST} of the engine's {CEILING} under {HELD} filters"
         f" of the kind `{kind}` (past {CEILING} a page answers 500). The three largest:\n  "
         + "\n  ".join(told)
         + "\nWrite the filter in once: each use of a table a WITH names writes it in again."
@@ -362,7 +366,7 @@ async def test_every_read_answers_under_every_filter(
         for viewer, way, shape in itertools.product(
             (actors.admin, actors.guest), _ways(name, reads[name], asks), shapes
         ):
-            asked = _filter(kind, MAX_TERMS, world, **shape)
+            asked = _filter(kind, HELD, world, **shape)
             words = await access.word_matches(viewer, asked) if shape["text"] else None
             more = {} if words is None else {"words": words}
             try:
@@ -377,7 +381,7 @@ async def test_every_read_answers_under_every_filter(
         await access.facet_columns(actors.admin, ("tags", "people", "media"), asset_filter=absent)
     assert ran > 500, "the reads are no longer found"
     assert not refused, (
-        f"{len(refused)} are refused under {MAX_TERMS} filters of the kind `{kind}` with {MOST} of"
+        f"{len(refused)} are refused under {HELD} filters of the kind `{kind}` with {MOST} of"
         " the engine's room, three of them:\n  "
         + "\n  ".join(f"{at}: {said}" for at, said in list(refused.items())[:3])
     )

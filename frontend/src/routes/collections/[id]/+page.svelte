@@ -44,6 +44,8 @@
 	} from '$lib/entity/related.svelte';
 	import NamedFew from '$lib/components/entity/NamedFew.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
+	import EmptyCollection from './EmptyCollection.svelte';
+	import SearchRefused from '$lib/components/shell/SearchRefused.svelte';
 	import { clearWallSays, emptyWallSays } from '$lib/components/shell/wall-words';
 	import { dropTarget, startAssign } from '$lib/components/common/drag-assign.svelte';
 	import { dragOut } from '$lib/capture/copy-out';
@@ -299,13 +301,14 @@
 		start = { for: question, at: next() };
 	}
 
+	/* As every wall of files asks (`Grid.ask`): a new page size alone reads only what it lacks. */
 	$effect(() => {
 		const asked = query;
+		const now = question;
 		const at = from;
 		void grid.pageRows;
 		untrack(() => {
-			void grid.loadAt(asked, at);
-			if (scroller) scroller.scrollTop = 0;
+			if (grid.ask(now, asked, at) !== null && scroller) scroller.scrollTop = 0;
 		});
 	});
 
@@ -791,6 +794,8 @@
 
 								{#if failed}
 									<Problem message="This Collection couldn't be loaded." />
+								{:else if grid.refused && !grid.loading && items.length === 0}
+									<SearchRefused reason={grid.refused} icon="box" />
 								{:else if !grid.loading && items.length === 0 && searched}
 									<Empty
 										scope="page"
@@ -799,14 +804,8 @@
 									>
 										{clearWallSays(fileWords.asked, filtered)} to see the whole Collection.
 									</Empty>
-								{:else if !grid.loading && items.length === 0 && narrowed}
-									<Empty scope="page" icon="box" title="No file here matches everything you picked">
-										Remove a pick to see more of this Collection.
-									</Empty>
 								{:else if !grid.loading && items.length === 0}
-									<Empty scope="page" icon="box" title="Nothing in here yet">
-										Drag files from the library onto this page to add them.
-									</Empty>
+									<EmptyCollection {narrowed} />
 								{:else}
 									<!-- Browse's paging, rows and tile, drawn here because the drop and the verbs are this
 									     screen's own; the order is the server's and never re-sorted. -->

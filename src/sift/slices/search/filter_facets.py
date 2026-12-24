@@ -25,12 +25,15 @@ from sift.slices.search.filter_fields import (
     _NUMBER,
     ENTITY_FIELDS,
     MAX_NUMBER,
+    MAX_TERMS,
+    MAX_VALUE,
     Field,
     Problem,
     Query,
     Term,
     Unreadable,
 )
+from sift.slices.search.filter_parse import filters_in
 from sift.slices.search.filter_when import (
     _VIEWED_DONE,
     _VIEWED_STATES,
@@ -480,9 +483,24 @@ SUGGESTED_FIELDS = ENTITY_FIELDS | frozenset(OFFERED_VALUES)
 
 
 def problems_in(query: Query, *, now: int) -> list[Problem]:
-    """Every filter in the query whose value cannot be read, with the reason."""
+    """Every filter in the query whose value cannot be read, with the reason; a query carrying
+    more filters than a search may is that one problem."""
+    if filters_in(query) > MAX_TERMS:
+        return [
+            Problem(
+                field="",
+                value="",
+                reason=f"This search has more than {MAX_TERMS} filters, the most a search can "
+                "hold, so remove some filters to search again.",
+                kind="too_many",
+            )
+        ]
     found: list[Problem] = []
     for leaf in query.leaves():
+        if isinstance(leaf, Term) and len(leaf.value) > MAX_VALUE:
+            why = f"the value is longer than {MAX_VALUE} characters"
+            found.append(Problem(field=leaf.field.value, value=leaf.value, reason=why))
+            continue
         # An entity term (a tag, a person, a folder) is resolved by name against the library,
         # not converted; a name nothing matches is not a value nobody could read.
         if not isinstance(leaf, Term) or leaf.field in ENTITY_FIELDS:

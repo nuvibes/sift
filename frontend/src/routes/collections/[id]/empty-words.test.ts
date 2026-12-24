@@ -11,3 +11,11 @@ it('counts the bar filters apart from the words and the picks', () => {
 	expect(page).toContain("title={emptyWallSays('files', fileWords.asked, filtered, '')}");
 	expect(page).toContain('{clearWallSays(fileWords.asked, filtered)} to see the whole Collection.');
 });
+
+it('names a refused search before it calls the wall empty', () => {
+	const refused = page.indexOf('{:else if grid.refused && !grid.loading && items.length === 0}');
+	expect(refused).toBeGreaterThan(0);
+	expect(refused).toBeLessThan(
+		page.indexOf('{:else if !grid.loading && items.length === 0 && searched}')
+	);
+});

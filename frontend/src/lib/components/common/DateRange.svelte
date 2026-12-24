@@ -7,7 +7,7 @@
 		category: 'control',
 		role: 'a span between two dates, picked from one calendar',
 		basis: 'bits-ui:DateRangePicker',
-		states: ['empty', 'filled']
+		states: ['empty', 'filled', 'disabled']
 	} satisfies DesignEntry;
 
 	/** A span of days, as the address writes them: `YYYY-MM-DD`, or nothing for an open end. */
@@ -35,16 +35,24 @@
 		onchange?: (value: DaySpan) => void;
 		/** Names the control, for a picker with no visible label beside it. */
 		label?: string;
+		/** No date can be picked; the caller says why. */
+		disabled?: boolean;
 	}
 
-	let { value = {}, onchange, label = 'A range of days', beside }: Props = $props();
+	let {
+		value = {},
+		onchange,
+		label = 'A range of days',
+		beside,
+		disabled = false
+	}: Props = $props();
 
 	/* Held here, so pressing the date opens the calendar too. */
 	let open = $state(false);
 
 	function openFromField(event: MouseEvent) {
 		// Not the trigger, which toggles.
-		if ((event.target as HTMLElement | null)?.closest('.open')) return;
+		if (disabled || (event.target as HTMLElement | null)?.closest('.open')) return;
 		open = true;
 	}
 
@@ -67,6 +75,7 @@
 <DateRangePicker.Root
 	weekdayFormat="short"
 	bind:open
+	{disabled}
 	value={picked}
 	onValueChange={(next) =>
 		onchange?.({ from: toText(next?.start ?? undefined), to: toText(next?.end ?? undefined) })}
@@ -94,7 +103,7 @@
 				{#if part === 'start'}<span class="to" aria-hidden="true">to</span>{/if}
 			{/each}
 
-			<DateRangePicker.Trigger aria-label="Open the calendar">
+			<DateRangePicker.Trigger {disabled} aria-label="Open the calendar">
 				{#snippet child({ props })}
 					<button {...props} class="open" type="button">
 						<Icon name="calendar_month" size={16} />

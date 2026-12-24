@@ -21,6 +21,7 @@ from sift.kernel.forgetting import RemovedFile
 from sift.kernel.library_write import Placed, Room, Staged
 from sift.kernel.records import SourceAnswer, SourceLink, Subject
 from sift.kernel.vocabulary import SubjectKind
+from sift.kernel.wire import ProblemKind
 
 
 @runtime_checkable
@@ -343,7 +344,7 @@ class Narrowed(Protocol):
 
     #: Filters whose value could not be read, so the screen can say why it is empty.
     @property
-    def problems(self) -> Sequence[tuple[str, str, str]]: ...
+    def problems(self) -> Sequence[tuple[str, str, str, ProblemKind]]: ...
 
     #: The products the query's `left_out:` terms ask about.
     @property
@@ -353,7 +354,15 @@ class Narrowed(Protocol):
 class FilterEngine(Protocol):
     """The one query language: raw query parameters in, viewer-scoped constraints out."""
 
+    #: The most filters one search may carry.
+    @property
+    def most_filters(self) -> int: ...
+
     async def constrain(self, viewer: Viewer, raw: Mapping[str, str]) -> AssetFilter: ...
+
+    def problems(self, raw: Mapping[str, str]) -> Sequence[tuple[str, str, str, ProblemKind]]:
+        """What could not be read of these parameters, for an answer built on `constrain`."""
+        ...
 
     async def narrow(
         self, viewer: Viewer, raw: Mapping[str, str], *, by_meaning: bool, need: int

@@ -66,7 +66,7 @@ from sift.kernel.partial_write import UNCHANGED
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
 from sift.kernel.serving import keeps, serve_file
-from sift.kernel.wire import FacetCounts, FacetValue, UndoPoint
+from sift.kernel.wire import FacetCounts, FacetValue, UndoPoint, filter_problems
 from sift.kernel.wiring import FILTER_ENGINE, SETTINGS_HUB, part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -77,7 +77,6 @@ from sift.slices.browse.models import (
     EnrichedBy,
     FacetColumns,
     FileHistoryPage,
-    FilterProblem,
     Membership,
     MembershipAsk,
     Memberships,
@@ -209,10 +208,7 @@ async def _page_response(
             )
         ),
         complete=narrowed.complete,
-        problems=[
-            FilterProblem(field=field, value=value, reason=reason)
-            for field, value, reason in narrowed.problems
-        ],
+        problems=filter_problems(narrowed.problems),
     )
 
 
@@ -425,6 +421,7 @@ async def asset_facets(
     return FacetCounts(
         facet=facet,
         values=[FacetValue(value=row.value, count=row.count, label=row.label) for row in counted],
+        problems=filter_problems(engine.problems(request.query_params)),
     )
 
 
@@ -454,7 +451,9 @@ async def asset_facet_columns(
     counted = await service.facet_columns(
         viewer, wanted, asset_filter=asset_filter, hidden_only=hidden, limit=limit
     )
+    problems = filter_problems(engine.problems(request.query_params))
     return FacetColumns(
+        most_filters=engine.most_filters,
         columns=[
             FacetCounts(
                 facet=one,
@@ -462,9 +461,10 @@ async def asset_facet_columns(
                     FacetValue(value=row.value, count=row.count, label=row.label)
                     for row in counted[one]
                 ],
+                problems=problems,
             )
             for one in dict.fromkeys(wanted)
-        ]
+        ],
     )
 
 
@@ -481,6 +481,9 @@ async def random_asset(
     """Something else to look at, chosen at random out of the set the address describes.
 
     **The query in the address narrows the draw, exactly as it narrows a page.**"""
+    for one in engine.problems(request.query_params):
+        if one[3] == "too_many":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, one[2])
     # `constrain` rather than `narrow`: the words are answered by the index, not by a model.
     asset_filter = await _wall_filter(request, engine, viewer, username)
     view = await service.something_else(viewer, avoiding=avoiding, asset_filter=asset_filter)

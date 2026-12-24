@@ -117,3 +117,58 @@ test('a People row ticked on a wall of files writes the id, and its chip still r
 	expect((await chips(page))[0].text).toContain('Bryn Calloway');
 	expect((await chips(page))[0].text).not.toContain(id);
 });
+
+test('the panel stops at the most filters a search holds, and says so above its columns', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 2286, height: 1200 });
+	const held = (count: number) => Array.from({ length: count }, (_, at) => `t${at}`).join('|');
+	await page.goto(`/browse?tags=${held(32)}`);
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	const line = page.locator('.limit');
+	await expect(line).toContainText(
+		"You've reached the 32 filters a search can hold, so remove a filter to add another."
+	);
+	await expect(line).toBeInViewport();
+
+	await page.goto(`/browse?tags=${held(33)}`);
+	const wall = page
+		.locator('.empty[role="status"]')
+		.filter({ hasText: 'This search has more than 32 filters' });
+	await expect(wall).toBeVisible();
+	await wall.getByRole('button', { name: 'Clear all' }).click();
+	await expect(page).not.toHaveURL(/tags=/);
+	await expect(page.getByText('This search has more than 32 filters')).toHaveCount(0);
+});
+
+test('the tick that fills the search leaves its row under the pointer', async ({ page }) => {
+	await page.setViewportSize({ width: 2286, height: 1200 });
+	await page.route('**/api/assets/facets/columns*', (route) => {
+		const asked = new URL(route.request().url()).searchParams.getAll('facet');
+		const columns = asked.map((facet) => ({
+			facet,
+			values: ['one', 'two', 'three'].map((value) => ({ value, label: value, count: 1 }))
+		}));
+		return route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ columns, most_filters: 32 })
+		});
+	});
+	const held = Array.from({ length: 31 }, (_, at) => `t${at}`).join('|');
+	await page.goto(`/browse?tags=${held}`);
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	const row = page
+		.locator('section.column', { hasText: 'Folder' })
+		.locator('li [aria-pressed]')
+		.last();
+	await expect(row).toHaveAttribute('aria-pressed', 'false');
+	/* The panel slides in: the row is measured once it stands still. */
+	await page.waitForFunction(() => document.getAnimations().length === 0);
+	const before = await row.boundingBox();
+
+	await row.click();
+	await expect(row).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('.limit')).toContainText("You've reached the 32 filters");
+	expect((await row.boundingBox())?.y).toBe(before?.y);
+});

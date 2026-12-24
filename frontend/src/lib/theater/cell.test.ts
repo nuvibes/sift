@@ -138,11 +138,12 @@ describe('filling a run', () => {
 
 	it('narrows to things that move unless the cell was told otherwise', () => {
 		const cell = new Cell();
-		expect(cell.query.media).toBe('video|gif');
+		expect(cell.query.screen_media).toBe('video|gif');
+		expect(cell.query.media, 'its own kinds counted as filters a person chose').toBeUndefined();
 
 		cell.mediaKind = 'all';
 		expect(
-			cell.query.media,
+			cell.query.screen_media,
 			'a cell showing everything still asked for video only'
 		).toBeUndefined();
 	});
@@ -986,6 +987,33 @@ describe('a cell whose files are out of reach', () => {
 	});
 });
 
+describe('a cell whose filter the server refused whole', () => {
+	const REASON = 'This search has more than 3 filters, so remove some filters to search again.';
+	const refused = [{ field: '', value: '', reason: REASON, kind: 'too_many' }];
+
+	it("keeps the server's sentence, and forgets it once a filter is answered", async () => {
+		served.page = { ...page([]), problems: refused };
+		const cell = new Cell();
+		await cell.restart();
+		expect(cell.state).toBe('nothing_here');
+		expect(cell.refusal).toBe(REASON);
+
+		served.page = page([]);
+		await cell.restart();
+		expect(cell.state).toBe('nothing_here');
+		expect(cell.refusal).toBeNull();
+	});
+
+	it('forgets it when the next read fails', async () => {
+		served.page = { ...page([]), problems: refused };
+		const cell = new Cell();
+		await cell.restart();
+		vi.spyOn(api, 'get').mockRejectedValueOnce(new Error('no answer'));
+		await cell.restart();
+		expect(cell.refusal).toBeNull();
+	});
+});
+
 describe('going back through what has been shown', () => {
 	it('offers nothing to go back to on the first file', async () => {
 		served.page = page(['a', 'b']);
@@ -1530,10 +1558,10 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 		   the draw is a shuffle with a seed of its own. */
 		const cell = new Cell();
 		cell.source = 'tags:beach';
-		const { q, media } = cell.query;
+		const { q, screen_media } = cell.query;
 
-		expect(cell.drawQuery).toEqual({ q, media });
-		expect(cell.drawQuery).toEqual({ q: 'tags:beach', media: 'video|gif' });
+		expect(cell.drawQuery).toEqual({ q, screen_media });
+		expect(cell.drawQuery).toEqual({ q: 'tags:beach', screen_media: 'video|gif' });
 	});
 
 	it('asks for no draw at all when the cell is searching by MEANING', () => {
@@ -1547,7 +1575,7 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('still asks for a draw on a cell nothing has narrowed', () => {
-		expect(new Cell().drawQuery).toEqual({ media: 'video|gif' });
+		expect(new Cell().drawQuery).toEqual({ screen_media: 'video|gif' });
 	});
 
 	it('starts the run again from the top, rather than carrying on where it was', async () => {

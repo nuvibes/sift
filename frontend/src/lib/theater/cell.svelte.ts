@@ -15,10 +15,10 @@ export const PLAN_UNASKED = "Sift couldn't start this file. Press Next to play a
 import { savedQuery } from '$lib/search/search.svelte';
 import { newSittingId } from '$lib/player/sitting.svelte';
 import { mintSeed, RANDOM } from '$lib/grid/sort-state.svelte';
-import { continuable } from '$lib/grid/grid.svelte';
 import { DEFAULT_ASPECT, isAspect, ratioOf, type AspectId } from './aspects';
 import { anotherRound, showingOrder } from './orders';
 import type { SpriteSheet } from '$lib/player/trickplay';
+import { filteredPage, type CellPage } from './filtered';
 import { listedPage } from './listed';
 import { asFile, carried, isHanded, keptPlays, keyOf, titleOf } from './plays';
 import type { CarriedLoop, Handed, Plays } from './plays';
@@ -68,14 +68,10 @@ function isMediaKind(value: string): value is MediaKind {
 	return (MEDIA_KINDS as readonly string[]).includes(value);
 }
 
-const PAGE = 60;
-
 /** Refill once the run has this few left, so a cell never waits on a request to move on. */
 const REFILL_AT = 8;
 
 const HISTORY = 40;
-
-export const PAGE_TIMEOUT_MS = 15_000;
 
 /** Files asked about before a converted one is taken: the install has one converter. */
 const DIRECT_TRIES = 4;
@@ -281,7 +277,8 @@ export class Cell {
 		if (this.sort) asked.sort = this.sort;
 		// A seed only beside Random: the server ignores it under any other order.
 		if (this.sort === RANDOM && this.seed !== null) asked.seed = String(this.seed);
-		if (this.mediaKind === 'video_gif') asked.media = 'video|gif';
+		// The cell's own scope, apart from the filters a person chose in it.
+		if (this.mediaKind === 'video_gif') asked.screen_media = 'video|gif';
 		return asked;
 	}
 
@@ -317,6 +314,8 @@ export class Cell {
 
 	/** Why nothing plays: no copy of what this cell looked for can be read now. */
 	unreachable = $state(false);
+	/** The server's sentence for a filter it refused whole, or null. */
+	refusal = $state<string | null>(null);
 	#missed: 'none' | 'unreached' | 'other' = 'none';
 
 	posterSize = $state<{ file: string; width: number; height: number } | null>(null);
@@ -975,22 +974,13 @@ export class Cell {
 	}
 
 	/** The next page of what this cell plays: its handed list, or its filter's. */
-	async #page(): Promise<{ items: Plays[]; read: number; total: number }> {
+	async #page(): Promise<CellPage> {
 		if (this.#list !== null) {
 			if (this.#offset === 0 && this.sort === RANDOM) this.#list = shuffled(this.#list);
 			const page = await listedPage(this.#list, this.#offset, this.mediaKind);
-			return { ...page, total: this.#list.length };
+			return { ...page, total: this.#list.length, refusal: null };
 		}
-		const asked = this.query;
-		const from: Record<string, string> =
-			this.#last !== null && continuable(asked)
-				? { after: this.#last }
-				: { offset: String(this.#offset) };
-		const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
-			query: { ...asked, limit: String(PAGE), ...from },
-			signal: AbortSignal.timeout(PAGE_TIMEOUT_MS)
-		});
-		return { items: page.items.map(asFile), read: page.items.length, total: page.total };
+		return filteredPage(this.query, this.#last, this.#offset);
 	}
 
 	/** Add the source's next page to the run; a shuffle's pages are already shuffled. */
@@ -1006,6 +996,7 @@ export class Cell {
 		try {
 			const page = await this.#page();
 			if (this.#outdated(era)) return;
+			this.refusal = page.refusal;
 			this.#offset += page.read;
 			this.#last = page.items.at(-1)?.file.id ?? this.#last;
 			this.#more = page.read > 0 && this.#offset < page.total;
@@ -1018,6 +1009,7 @@ export class Cell {
 			}
 		} catch {
 			this.#more = false;
+			this.refusal = null;
 		} finally {
 			// Only this era's flag: an older fill must not clear the one that replaced it.
 			if (this.#filling === era) this.#filling = null;

@@ -14,12 +14,12 @@
 		DateRange,
 		FirstFewEach,
 		NarrowBox,
+		Note,
 		Pressable,
 		Select,
 		ShowMore,
 		Hint
 	} from '$lib/components/common';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Checkbox, { type CheckState } from '$lib/components/common/Checkbox.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
@@ -52,6 +52,7 @@
 	import type { Pointing } from './screen-bar.svelte';
 	import { PRESENCE_COLUMNS } from './filter-bar.svelte';
 	import { cardsSaid, greyedOn } from './filter-types';
+	import { filtersFull } from './filter-limit';
 	import { session } from '$lib/shell/session.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
@@ -80,6 +81,8 @@
 		pointing?: Pointing;
 		/** What the target filters by on its own control, applied to every count. */
 		within?: Record<string, string | string[]>;
+		/** How many filters this panel's search carries, as the server counts them. */
+		carried?: number;
 		/** Facets every row here has one value of, left out of the columns. */
 		fixed?: readonly string[];
 	}
@@ -97,6 +100,7 @@
 		total,
 		pointing,
 		within = {},
+		carried = 0,
 		fixed = []
 	}: Props = $props();
 
@@ -217,6 +221,29 @@
 		return (
 			facetCounts.failedOf(question).includes(facet) || (text !== '' && unread[facet] === text)
 		);
+	}
+
+	/* A search of files that the server refused whole, and one that holds all the filters it can: a
+	   row not ticked is greyed, and a ticked one still comes off. */
+	const refused = $derived(facetCounts.refusalOf(question));
+	const full = $derived(
+		subject === 'asset' && facetCounts.most !== null && carried >= facetCounts.most
+			? filtersFull(facetCounts.most)
+			: ''
+	);
+
+	/* Decided for the search, not by column: a column is counted without its own filters, so it can
+	   be answered, and be empty, under a search refused whole. */
+	const over = $derived(
+		refused !== null ||
+			(subject === 'asset' && facetCounts.most !== null && carried > facetCounts.most)
+	);
+
+	/** A date range that would be one filter more. */
+	const noSpan = $derived(full !== '' && !span.from && !span.to);
+
+	function adds(facet: string, value: string): boolean {
+		return full !== '' && picked(facet, value) === 'off';
 	}
 
 	/* Also asked for a question the bar did not ask, and on every bell. */
@@ -417,28 +444,35 @@
 	{@const state = picked(facet, row.value)}
 	<li>
 		<!-- The whole row is the target; two nested controls would be two answers to one click. -->
-		<Pressable
-			class="value {state}"
-			feedback="wash"
-			radius="md"
-			aria-pressed={state !== 'off'}
-			onclick={() => onpick(facet, row.value)}
+		<Hint
+			heading={nameOf(facet, row)}
+			sentence={adds(facet, row.value) ? full : ''}
+			onlyWhy
+			stretch
+			shrinks
 		>
-			<span class="mark">
-				<Checkbox {state} mark />
-			</span>
-			{#if facetValueIcon(facet, row.value)}
-				<!-- The author's mark, before the word, named on hover. -->
-				<Tooltip label={nameOf(facet, row)} placement="top">
+			<Pressable
+				class="value {state}"
+				feedback="wash"
+				radius="md"
+				aria-pressed={state !== 'off'}
+				disabled={adds(facet, row.value)}
+				onclick={() => onpick(facet, row.value)}
+			>
+				<span class="mark">
+					<Checkbox {state} mark />
+				</span>
+				{#if facetValueIcon(facet, row.value)}
+					<!-- The author's mark, before the word that names it. -->
 					<span class="glyph">
 						<Icon name={facetValueIcon(facet, row.value)!} size={16} />
 					</span>
-				</Tooltip>
-			{/if}
-			<span class="name">{nameOf(facet, row)}</span>
-			<!-- `count`, not `files`: on a wall of people the number is people. -->
-			<span class="files">{counted(row.count)}</span>
-		</Pressable>
+				{/if}
+				<span class="name">{nameOf(facet, row)}</span>
+				<!-- `count`, not `files`: on a wall of people the number is people. -->
+				<span class="files">{counted(row.count)}</span>
+			</Pressable>
+		</Hint>
 	</li>
 {/snippet}
 
@@ -446,6 +480,21 @@
 	{#if head}
 		<!-- What the columns are ABOUT, on a row of its own above them. -->
 		<div class="head">{@render head()}</div>
+	{/if}
+	{#if subject === 'asset'}
+		<!-- Above the columns and kept there as they scroll: the wall under a tall panel is covered. Its
+		     line is there before it says anything, so the last tick never moves a row off the pointer. -->
+		<div class="says" class:kept={refused !== null || full !== ''}>
+			{#if refused || full}
+				<div class="limit">
+					{#if refused}
+						<Problem message={refused} />
+					{:else if carried === facetCounts.most || !asking}
+						<div role="status"><Note>{full}</Note></div>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	{/if}
 	<Hint heading="Earlier filters" sentence={from === 0 ? GREYED.firstFilters : ''}>
 		<Button
@@ -484,13 +533,15 @@
 				<!-- A date is a span: the field takes the column, and its calendar opens over the panel. -->
 				{#if isSpan}
 					<div class="when">
-						<DateRange value={span} onchange={setSpan} label="Added between">
-							{#snippet beside()}
-								{#if span.from || span.to}
-									<Button tone="quiet" onclick={() => onset('added', '')}>Clear</Button>
-								{/if}
-							{/snippet}
-						</DateRange>
+						<Hint heading="Added between" sentence={noSpan ? full : ''} onlyWhy stretch>
+							<DateRange value={span} onchange={setSpan} label="Added between" disabled={noSpan}>
+								{#snippet beside()}
+									{#if span.from || span.to}
+										<Button tone="quiet" onclick={() => onset('added', '')}>Clear</Button>
+									{/if}
+								{/snippet}
+							</DateRange>
+						</Hint>
 					</div>
 				{:else if needsABox(facet)}
 					<NarrowBox
@@ -513,7 +564,7 @@
 							{#each [...heads(facet), ...shown(facet)] as row (row.value)}
 								{@render valueRow(facet, row)}
 							{/each}
-							{#if shown(facet).length === 0 && heads(facet).length === 0 && !couldNotRead(facet)}
+							{#if shown(facet).length === 0 && heads(facet).length === 0 && !couldNotRead(facet) && !over}
 								<!-- An empty column stays, so the panel never reshuffles. -->
 								<li class="none">
 									{asking
@@ -570,6 +621,32 @@
 		padding-inline: calc(var(--space-8) + var(--space-2));
 	}
 
+	/* One line, whether it says something or not. */
+	.says {
+		flex-basis: 100%;
+		min-block-size: 1lh;
+		padding-inline: calc(var(--space-8) + var(--space-2));
+		font: var(--text-body-sm);
+	}
+
+	/* Stays in sight while a panel taller than the window scrolls under it. */
+	.says.kept {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 1;
+		background: var(--sift-surface-2);
+	}
+
+	.limit :global(.note) {
+		max-inline-size: none;
+	}
+
+	/* The height of the line, or taking a filter off a refused search would move the rows. */
+	.limit :global(.problem) {
+		margin-block: 0;
+		padding-block: 0;
+	}
+
 	.foot {
 		flex-basis: 100%;
 		display: grid;
@@ -579,8 +656,14 @@
 
 	/* No arrows to clear when the columns are stacked; the same breakpoint as `.columns`. */
 	@media (max-width: 900px) {
+		.says,
 		.foot {
 			padding-inline: 0;
+		}
+
+		/* The sentence takes several lines here, so no one line is kept for it. */
+		.says:not(.kept) {
+			display: none;
 		}
 	}
 
@@ -658,6 +741,7 @@
 
 		/* One inset on the phone's sheet: the head, the foot and the columns end at one right edge. */
 		.head,
+		.says,
 		.foot {
 			padding-inline: var(--space-4);
 		}

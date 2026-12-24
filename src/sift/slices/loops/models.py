@@ -6,7 +6,7 @@ from __future__ import annotations
 from pydantic import Field
 
 from sift.kernel.reach import BulkWriteDone
-from sift.kernel.wire import Wire
+from sift.kernel.wire import FilterProblem, Wire
 
 MAX_LOOP_NAME = 120
 
@@ -64,6 +64,7 @@ class LoopList(Wire):
     limit: int
     offset: int
     complete: bool = True
+    problems: list[FilterProblem] = Field(default=[])
 
 
 class LoopWrite(Wire):

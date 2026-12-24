@@ -1286,3 +1286,164 @@ describe('the Tags column of a wall of things', () => {
 		]);
 	});
 });
+
+describe('a search that holds all the filters it can', () => {
+	const FULL = "You've reached the 3 filters a search can hold, so remove a filter to add another.";
+	const REASON = 'This search has more than 3 filters, so remove some filters to search again.';
+
+	/** The panel with three the most, `carried` filters held and the first tag ticked. */
+	async function drawHolding(carried: number, refused = false, extra = {}) {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation((async (
+			_path: string,
+			options?: { query?: Record<string, unknown> }
+		) => ({
+			most_filters: 3,
+			columns: [options?.query?.facet ?? ''].flat().map((facet) => ({
+				facet,
+				values: refused
+					? []
+					: [
+							{ value: 'harbour', count: 9 },
+							{ value: 'cove', count: 4 }
+						],
+				problems: refused ? [{ field: '', value: '', reason: REASON, kind: 'too_many' }] : []
+			}))
+		})) as never);
+		draw({
+			lead: ['tags'],
+			carried,
+			stance: (_facet: string, value: string) => (value === 'harbour' ? 'in' : 'off'),
+			...extra
+		});
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+	}
+
+	function row(name: string): HTMLButtonElement {
+		const found = [...(host?.querySelectorAll<HTMLButtonElement>('.column .value') ?? [])].find(
+			(one) => one.textContent?.includes(name)
+		);
+		expect(found, `no row ${name}`).toBeTruthy();
+		return found!;
+	}
+
+	it('greys the rows that would add one, keeps the ticked ones, and says why above', async () => {
+		const picked: string[] = [];
+		await drawHolding(3, false, {
+			onpick: (_facet: string, value: string) => picked.push(value)
+		});
+		expect(row('cove').disabled).toBe(true);
+		row('cove').click();
+		expect(row('harbour').disabled).toBe(false);
+		row('harbour').click();
+		expect(picked).toEqual(['harbour']);
+
+		const line = host?.querySelector('.limit [role="status"]');
+		expect(line?.textContent).toContain(FULL);
+		const columns = host?.querySelector('.columns');
+		expect(line!.compareDocumentPosition(columns!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('offers every row again one filter below, and says nothing', async () => {
+		await drawHolding(2);
+		expect(row('cove').disabled).toBe(false);
+		expect(host?.querySelector('.limit')).toBeNull();
+	});
+
+	it('greys an empty span of days, and never one that is set', async () => {
+		/** Whether the calendar's own button is greyed. */
+		const greyed = () =>
+			(host?.querySelector('.column .line button.open') as HTMLButtonElement).disabled;
+		await drawHolding(3, false, { lead: ['added'] });
+		expect(greyed()).toBe(true);
+		unmount(drawn!);
+		host?.remove();
+		await drawHolding(3, false, {
+			lead: ['added'],
+			query: { added: '2026-01-01..2026-01-05' }
+		});
+		expect(greyed()).toBe(false);
+	});
+
+	/* A chosen column is counted without its own filters, so its read is under the most, is answered,
+	   and can hold nothing, while every other column's is refused. */
+	it.each([
+		{ carried: 4, tells: 'the other columns' },
+		{ carried: 1, tells: 'the other columns, before the words are counted' }
+	])('calls an answered column empty in no refused search: $tells', async ({ carried }) => {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation((async (
+			_path: string,
+			options?: { query?: Record<string, unknown> }
+		) => ({
+			most_filters: 3,
+			columns: [options?.query?.facet ?? ''].flat().map((facet) => ({
+				facet,
+				values: [],
+				problems:
+					facet === 'tags' ? [] : [{ field: '', value: '', reason: REASON, kind: 'too_many' }]
+			}))
+		})) as never);
+		draw({ lead: ['tags'], carried, query: { tags: 'a|b|c|d' } });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+		expect(host?.querySelector('.limit')?.textContent?.trim()).toBe(REASON);
+		expect(host?.textContent).not.toContain('Nothing to filter by here');
+	});
+
+	it('says the search is full where every column shown was answered', async () => {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation((async (
+			_path: string,
+			options?: { query?: Record<string, unknown> }
+		) => ({
+			most_filters: 3,
+			columns: [options?.query?.facet ?? ''].flat().map((facet) => ({
+				facet,
+				values: [],
+				problems: []
+			}))
+		})) as never);
+		draw({ lead: ['tags'], carried: 4 });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+		expect(host?.querySelector('.limit')?.textContent).toContain(FULL);
+		expect(host?.textContent).not.toContain('Nothing to filter by here');
+		unmount(drawn!);
+		host?.remove();
+
+		/* Full and not over: the search is counted, so an empty column is an empty one. */
+		draw({ lead: ['tags'], carried: 3 });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+		expect(host?.textContent).toContain('Nothing to filter by here');
+	});
+
+	/* The line is there from the start, or the last tick would push its own row off the pointer. */
+	it('keeps the line for its sentence before it has one, on a wall of files alone', async () => {
+		for (const [carried, extra, lines] of [
+			[2, {}, 1],
+			[3, {}, 1],
+			[4, {}, 1],
+			[0, { subject: 'person', lead: [] }, 0]
+		] as const) {
+			await drawHolding(carried, carried === 4, extra);
+			expect(host?.querySelectorAll('.says')).toHaveLength(lines);
+			unmount(drawn!);
+			host?.remove();
+		}
+		drawn = undefined;
+		expect(SOURCE).toMatch(/\.says \{[^}]*min-block-size: 1lh;[^}]*font: var\(--text-body-sm\);/);
+		expect(SOURCE).toMatch(
+			/\.limit :global\(\.problem\) \{[^}]*margin-block: 0;[^}]*padding-block: 0;/
+		);
+	});
+
+	it("draws the server's sentence for a refused search, and calls no column empty", async () => {
+		await drawHolding(4, true);
+		expect(host?.querySelector('.limit')?.textContent?.trim()).toBe(REASON);
+		expect(host?.textContent).not.toContain('Nothing to filter by here');
+		expect(host?.textContent).not.toContain("couldn't be loaded");
+	});
+});

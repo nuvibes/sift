@@ -3580,6 +3580,14 @@
             "title": "Offset",
             "type": "integer"
           },
+          "problems": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FilterProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -3589,7 +3597,8 @@
           "items",
           "total",
           "limit",
-          "offset"
+          "offset",
+          "problems"
         ],
         "title": "CollectionContents",
         "type": "object"
@@ -7665,10 +7674,16 @@
             },
             "title": "Columns",
             "type": "array"
+          },
+          "most_filters": {
+            "description": "The most filters one search may carry.",
+            "title": "Most Filters",
+            "type": "integer"
           }
         },
         "required": [
-          "columns"
+          "columns",
+          "most_filters"
         ],
         "title": "FacetColumns",
         "type": "object"
@@ -7680,6 +7695,14 @@
             "title": "Facet",
             "type": "string"
           },
+          "problems": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FilterProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
           "values": {
             "items": {
               "$ref": "#/components/schemas/FacetValue"
@@ -7690,7 +7713,8 @@
         },
         "required": [
           "facet",
-          "values"
+          "values",
+          "problems"
         ],
         "title": "FacetCounts",
         "type": "object"
@@ -9296,10 +9320,19 @@
         "type": "object"
       },
       "FilterProblem": {
-        "description": "A filter on this page whose value nothing could act on, and why.",
+        "description": "Why a search answers with nothing: a filter whose value nothing could act on, or, for\n`too_many`, the whole search, where `reason` is the sentence to show.",
         "properties": {
           "field": {
             "title": "Field",
+            "type": "string"
+          },
+          "kind": {
+            "default": "value",
+            "enum": [
+              "value",
+              "too_many"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "reason": {
@@ -9314,7 +9347,8 @@
         "required": [
           "field",
           "value",
-          "reason"
+          "reason",
+          "kind"
         ],
         "title": "FilterProblem",
         "type": "object"
@@ -15748,6 +15782,14 @@
             "title": "Offset",
             "type": "integer"
           },
+          "problems": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FilterProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -15758,7 +15800,8 @@
           "total",
           "limit",
           "offset",
-          "complete"
+          "complete",
+          "problems"
         ],
         "title": "LoopList",
         "type": "object"
@@ -19462,30 +19505,6 @@
         "title": "ParsedClause",
         "type": "object"
       },
-      "ParsedProblem": {
-        "description": "A filter whose value nothing could act on, and why, so the chip can say so.",
-        "properties": {
-          "field": {
-            "title": "Field",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "value": {
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "field",
-          "value",
-          "reason"
-        ],
-        "title": "ParsedProblem",
-        "type": "object"
-      },
       "ParsedQuery": {
         "description": "What a typed query means, told by the one parser so the client needs no second one.",
         "properties": {
@@ -19497,10 +19516,16 @@
             "title": "Clauses",
             "type": "array"
           },
+          "filters": {
+            "default": 0,
+            "description": "How many filters these words are, as a search's limit counts them.",
+            "title": "Filters",
+            "type": "integer"
+          },
           "problems": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/ParsedProblem"
+              "$ref": "#/components/schemas/FilterProblem"
             },
             "title": "Problems",
             "type": "array"
@@ -19526,6 +19551,7 @@
           "text",
           "clauses",
           "problems",
+          "filters",
           "terms"
         ],
         "title": "ParsedQuery",

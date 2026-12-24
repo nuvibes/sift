@@ -1,0 +1,82 @@
+[
+	{
+		"name": "two values of one column",
+		"query": "media=video|image",
+		"filters": 2
+	},
+	{
+		"name": "all of a list",
+		"query": "tags=beach,city,night",
+		"filters": 3
+	},
+	{
+		"name": "none of a list",
+		"query": "tags=-beach|city",
+		"filters": 2
+	},
+	{
+		"name": "one column given twice",
+		"query": "media=image&media=-video",
+		"filters": 2
+	},
+	{
+		"name": "the same value twice",
+		"query": "tags=beach&tags=beach",
+		"filters": 2
+	},
+	{
+		"name": "a quoted value holding a separator",
+		"query": "tags=\"beach, at night\"|city",
+		"filters": 2
+	},
+	{
+		"name": "a doubled separator",
+		"query": "tags=beach||city",
+		"filters": 2
+	},
+	{
+		"name": "a cleared control",
+		"query": "tags=&media=video",
+		"filters": 1
+	},
+	{
+		"name": "a range of days",
+		"query": "added=2026-01-01..2026-02-01",
+		"filters": 1
+	},
+	{
+		"name": "presence",
+		"query": "people=any",
+		"filters": 1
+	},
+	{
+		"name": "Similarity to a file",
+		"query": "like=01HX0000000000000000000001&tags=beach",
+		"filters": 2
+	},
+	{
+		"name": "an older spelling",
+		"query": "folder=clips&media_type=video",
+		"filters": 2
+	},
+	{
+		"name": "the words and the order",
+		"query": "q=sunset beach&sort=added&seed=4&limit=50",
+		"filters": 0
+	},
+	{
+		"name": "words beside a filter",
+		"query": "q=sunset&tags=beach",
+		"filters": 1
+	},
+	{
+		"name": "thirty-three of one column",
+		"query": "tags=t0|t1|t2|t3|t4|t5|t6|t7|t8|t9|t10|t11|t12|t13|t14|t15|t16|t17|t18|t19|t20|t21|t22|t23|t24|t25|t26|t27|t28|t29|t30|t31|t32",
+		"filters": 33
+	},
+	{
+		"name": "a screen's own kinds beside a filter",
+		"query": "screen_media=video|gif&tags=beach",
+		"filters": 1
+	}
+]

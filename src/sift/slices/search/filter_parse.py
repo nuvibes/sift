@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sift.kernel.access import (
+    MEDIA_TYPES,
     FolderDepth,
 )
 from sift.kernel.access.filing_address import FILING_PARAMETERS, Filing
@@ -30,10 +31,14 @@ from sift.slices.search.filter_fields import (
 )
 
 
+class _TooMany(Exception):
+    """More filters than one search may carry. Never escapes this module."""
+
+
 def _bounded(op: Op, parts: tuple[Node, ...]) -> Node:
-    """A group, or the impossible query if there are more parts than a request may carry."""
+    """A group, unless it has more parts than a request may carry."""
     if len(parts) > MAX_TERMS:
-        return IMPOSSIBLE
+        raise _TooMany
     return group(op, parts)
 
 
@@ -45,13 +50,19 @@ def _depth(node: Node) -> int:
     return 1 + max((_depth(part) for part in node.parts), default=0)
 
 
+def filters_in(query: Query) -> int:
+    """How many filters a query carries, as `MAX_TERMS` counts them; one past it when cut off."""
+    if query.cut_off:
+        return MAX_TERMS + 1
+    return len(query.leaves()) + len(query.filings)
+
+
 def over_budget(query: Query) -> bool:
     """Whether a query asks for more than one request may cost."""
-    leaves = query.leaves()
     return (
-        len(leaves) + len(query.filings) > MAX_TERMS
+        filters_in(query) > MAX_TERMS
         or _depth(query.where) > MAX_DEPTH
-        or any(len(leaf.value) > MAX_VALUE for leaf in leaves if isinstance(leaf, Term))
+        or any(len(leaf.value) > MAX_VALUE for leaf in query.leaves() if isinstance(leaf, Term))
     )
 
 
@@ -257,6 +268,14 @@ def _leaf(found: Field, value: str) -> Node:
 
 def parse_tokens(text: str) -> Query:
     """The typed front-end: free text with `field:value` tokens mixed in."""
+    try:
+        return _tokens(text)
+    except _TooMany:
+        # The words stand as they were typed, so a screen can show them and take them off.
+        return Query(text=text.strip(), where=IMPOSSIBLE, cut_off=True)
+
+
+def _tokens(text: str) -> Query:
     pieces = _scan(text)
     kinds = _connectives(pieces)
 
@@ -447,8 +466,30 @@ def _folder_depth(raw: Mapping[str, str]) -> FolderDepth | None:
     return FolderDepth.DIRECT if FolderDepth.DIRECT in asked else FolderDepth.SUBTREE
 
 
+#: The named parameter a SCREEN sends for the kinds of file it plays. It is not a filter a person
+#: chose, so it takes none of the `MAX_TERMS`, and it is one condition whatever it names.
+SCREEN_MEDIA = "screen_media"
+
+
+def _screen_media(raw: Mapping[str, str]) -> tuple[str, ...] | None:
+    """The kinds of file the screen holds itself to. None means it named something unreadable."""
+    given = [value for value in _given(raw, SCREEN_MEDIA) if value.strip()]
+    if not given:
+        return ()
+    kinds = {kind.strip() for kind in given[0].split("|")}
+    # Two of them could only be answered by guessing which was meant.
+    return tuple(sorted(kinds)) if len(given) == 1 and kinds <= MEDIA_TYPES else None
+
+
 def parse_modal(raw: Mapping[str, str]) -> Query:
     """The point-and-click front-end: named parameters using the token field names."""
+    try:
+        return _parameters(raw)
+    except _TooMany:
+        return Query(where=IMPOSSIBLE, cut_off=True)
+
+
+def _parameters(raw: Mapping[str, str]) -> Query:
     parts: list[Node] = []
     for name in Field:
         spellings = [name.value, *(old for old, field in ALIASES.items() if field is name)]
@@ -473,19 +514,24 @@ def parse_modal(raw: Mapping[str, str]) -> Query:
         # would open the whole Site from a line that counted four files, which is the fault the
         # parameter exists to end.
         return Query(where=IMPOSSIBLE)
+    kinds = _screen_media(raw)
+    if kinds is None:
+        return Query(where=IMPOSSIBLE)
     # The modal carries no free text. The box owns that, and `parse` below joins the two.
     return Query(
-        text=None, where=_bounded(Op.ALL, tuple(parts)), folder_depth=depth, filings=filings
+        text=None,
+        where=_bounded(Op.ALL, tuple(parts)),
+        folder_depth=depth,
+        filings=filings,
+        screen_media=kinds,
     )
 
 
 def _filings(raw: Mapping[str, str]) -> tuple[Filing, ...] | None:
     """Every History line this request names, in one order. None where any could not be read."""
-    found: list[Filing] = []
+    found: dict[Filing, None] = {}
     for parameter in FILING_PARAMETERS:
         for value in _given(raw, parameter):
-            if len(found) >= MAX_TERMS:
-                return None
             # An empty one is a control somebody cleared, which every modal parameter reads as
             # nothing asked, the rule `parse_modal` states above.
             if not value.strip():
@@ -493,8 +539,10 @@ def _filings(raw: Mapping[str, str]) -> tuple[Filing, ...] | None:
             filing = Filing.read(parameter, value.strip())
             if filing is None:
                 return None
-            found.append(filing)
-    return tuple(sorted(dict.fromkeys(found), key=lambda one: (one.parameter, one.value)))
+            found[filing] = None
+            if len(found) > MAX_TERMS:
+                raise _TooMany
+    return tuple(sorted(found, key=lambda one: (one.parameter, one.value)))
 
 
 def parse(raw: Mapping[str, str]) -> Query:
@@ -510,6 +558,8 @@ def parse(raw: Mapping[str, str]) -> Query:
         folder_depth=clicked.folder_depth,
         # Clicked only, like the depth: nothing typed can produce one.
         filings=clicked.filings,
+        screen_media=clicked.screen_media,
+        cut_off=typed.cut_off or clicked.cut_off,
     )
 
 

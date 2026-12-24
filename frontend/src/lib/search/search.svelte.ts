@@ -34,12 +34,12 @@ export type ParsedQuery = components['schemas']['ParsedQuery'];
 
 /* The client never pulls a query apart: a second parser would disagree with the real one. */
 export async function parseQuery(query: string): Promise<ParsedQuery> {
-	if (!query.trim()) return { text: '', clauses: [], terms: {}, problems: [] };
+	if (!query.trim()) return { text: '', clauses: [], terms: {}, problems: [], filters: 0 };
 	try {
 		return await api.get<ParsedQuery>('/search/parse', { query: { q: query } });
 	} catch {
 		// The screen still opens, showing only the clicked filters.
-		return { text: query, clauses: [], terms: {}, problems: [] };
+		return { text: query, clauses: [], terms: {}, problems: [], filters: 0 };
 	}
 }
 

@@ -141,7 +141,7 @@ def test_a_guest_searching_learns_nothing_of_a_file_not_shared(
     sign_in(client, "guest")
     hidden = client.get(address, params={"q": "first"})
     assert hidden.status_code == 200
-    assert hidden.json() == {"items": [], "total": 0, "limit": 50, "offset": 0}
+    assert hidden.json() == {"items": [], "total": 0, "limit": 50, "offset": 0, "problems": []}
 
     shown = client.get(address, params={"q": "mp4"}).json()
     assert [item["id"] for item in shown["items"]] == [library.third]

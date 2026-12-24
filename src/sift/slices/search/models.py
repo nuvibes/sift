@@ -6,7 +6,7 @@ from __future__ import annotations
 from pydantic import Field
 
 from sift.kernel.cover_frame import CoverFrame
-from sift.kernel.wire import Wire
+from sift.kernel.wire import FilterProblem, Wire
 
 
 class SuggestionOut(Wire):
@@ -67,20 +67,15 @@ class ParsedClause(Wire):
     match: str = "all"
 
 
-class ParsedProblem(Wire):
-    """A filter whose value nothing could act on, and why, so the chip can say so."""
-
-    field: str
-    value: str
-    reason: str
-
-
 class ParsedQuery(Wire):
     """What a typed query means, told by the one parser so the client needs no second one."""
 
     text: str = ""
     clauses: list[ParsedClause] = Field(default=[])
-    problems: list[ParsedProblem] = Field(default=[])
+    problems: list[FilterProblem] = Field(default=[])
+    filters: int = Field(
+        default=0, description="How many filters these words are, as a search's limit counts them."
+    )
     terms: dict[str, list[str]] = Field(default={})
 
 

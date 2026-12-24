@@ -54,6 +54,7 @@ from sift.slices.search.filter_help import (
 )
 from sift.slices.search.filter_parse import (
     clauses,
+    filters_in,
     over_budget,
     parse,
     parse_modal,
@@ -96,6 +97,7 @@ __all__ = [
     "_between",
     "_text",
     "clauses",
+    "filters_in",
     "filters_matching",
     "group",
     "left_out_products",

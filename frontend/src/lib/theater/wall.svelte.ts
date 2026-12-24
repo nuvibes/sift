@@ -15,13 +15,13 @@ import { loudness } from '$lib/player/loudness.svelte';
 import type { InsidePiece } from '$lib/player/inside';
 import {
 	Cell,
-	PAGE_TIMEOUT_MS,
 	type CellSitting,
 	type MediaKind,
 	type Ordering,
 	type Playable,
 	type SavedCell
 } from './cell.svelte';
+import { PAGE_TIMEOUT_MS } from './filtered';
 import { mintSeed, RANDOM } from '$lib/grid/sort-state.svelte';
 import type { components } from '$lib/api/schema';
 import {

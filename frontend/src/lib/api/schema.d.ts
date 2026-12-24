@@ -13944,6 +13944,11 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: components["schemas"]["FilterProblem"][];
             /** Total */
             total: number;
         };
@@ -15509,6 +15514,11 @@ export interface components {
         FacetColumns: {
             /** Columns */
             columns: components["schemas"]["FacetCounts"][];
+            /**
+             * Most Filters
+             * @description The most filters one search may carry.
+             */
+            most_filters: number;
         };
         /**
          * FacetCounts
@@ -15517,6 +15527,11 @@ export interface components {
         FacetCounts: {
             /** Facet */
             facet: string;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: components["schemas"]["FilterProblem"][];
             /** Values */
             values: components["schemas"]["FacetValue"][];
         };
@@ -16202,11 +16217,18 @@ export interface components {
         };
         /**
          * FilterProblem
-         * @description A filter on this page whose value nothing could act on, and why.
+         * @description Why a search answers with nothing: a filter whose value nothing could act on, or, for
+         *     `too_many`, the whole search, where `reason` is the sentence to show.
          */
         FilterProblem: {
             /** Field */
             field: string;
+            /**
+             * Kind
+             * @default value
+             * @enum {string}
+             */
+            kind: "value" | "too_many";
             /** Reason */
             reason: string;
             /** Value */
@@ -19117,6 +19139,11 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: components["schemas"]["FilterProblem"][];
             /** Total */
             total: number;
         };
@@ -20743,18 +20770,6 @@ export interface components {
             values: string[];
         };
         /**
-         * ParsedProblem
-         * @description A filter whose value nothing could act on, and why, so the chip can say so.
-         */
-        ParsedProblem: {
-            /** Field */
-            field: string;
-            /** Reason */
-            reason: string;
-            /** Value */
-            value: string;
-        };
-        /**
          * ParsedQuery
          * @description What a typed query means, told by the one parser so the client needs no second one.
          */
@@ -20765,10 +20780,16 @@ export interface components {
              */
             clauses: components["schemas"]["ParsedClause"][];
             /**
+             * Filters
+             * @description How many filters these words are, as a search's limit counts them.
+             * @default 0
+             */
+            filters: number;
+            /**
              * Problems
              * @default []
              */
-            problems: components["schemas"]["ParsedProblem"][];
+            problems: components["schemas"]["FilterProblem"][];
             /**
              * Terms
              * @default {}

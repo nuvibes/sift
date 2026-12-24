@@ -13,6 +13,7 @@ from sift.kernel.access import (
     FolderDepth,
 )
 from sift.kernel.access.filing_address import Filing
+from sift.kernel.wire import ProblemKind
 
 
 class Field(StrEnum):
@@ -250,6 +251,8 @@ class Problem(NamedTuple):
     field: str
     value: str
     reason: str
+    #: `too_many` is about the whole search: it names no field or value, and `reason` is a sentence.
+    kind: ProblemKind = "value"
 
 
 class Op(StrEnum):
@@ -339,6 +342,12 @@ class Query:
 
     #: The History lines this request is filtered to:
     filings: tuple[Filing, ...] = ()
+
+    #: The kinds of file the SCREEN holds itself to, beside what a person chose: not counted.
+    screen_media: tuple[str, ...] = ()
+
+    #: The reading stopped at `MAX_TERMS`, so `where` is not what was asked for.
+    cut_off: bool = False
 
     def leaves(self) -> tuple[Term | Presence, ...]:
         """Every filter in the tree, whatever it is nested inside."""

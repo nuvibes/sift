@@ -247,7 +247,7 @@ async def typed_as_shown(
 async def names_only_gone(compiler: FilterCompiler, viewer: Viewer, query: str) -> bool:
     """Whether a kept filter over files filters by named things alone, and every one is gone."""
     asked = parse(QueryParams(query))
-    if asked.text or asked.filings:
+    if asked.text or asked.filings or asked.cut_off:
         return False
     if not all(isinstance(one, Term) and one.field in ENTITY_FIELDS for one in asked.leaves()):
         return False

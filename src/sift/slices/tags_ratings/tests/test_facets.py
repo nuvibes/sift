@@ -34,6 +34,7 @@ def test_the_tags_wall_counts_tags_by_category(client: TestClient) -> None:
             {"value": "PLACE", "count": 2, "label": None},
             {"value": "MOOD", "count": 1, "label": None},
         ],
+        "problems": [],
     }
 
 

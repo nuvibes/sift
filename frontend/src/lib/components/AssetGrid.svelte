@@ -38,6 +38,7 @@
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
+	import SearchRefused from '$lib/components/shell/SearchRefused.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { wallHeld } from '$lib/components/entity/TabLayer.svelte';
 	import type { IconName } from '$lib/design/icons';
@@ -453,24 +454,16 @@
 
 	/* Load the page showing whenever its start, the question or how many rows a page holds changes;
 	   the last is what makes a resize fetch more from the same place. The load is untracked, or it
-	   would depend on what it writes. The last load's question and start tell a new measure from a
-	   new question (`Grid.answeredEmpty`). */
-	let loadedFor = '';
-	let loadedFrom: PageStart | null = null;
-
+	   would depend on what it writes. */
 	$effect(() => {
 		void order.asked;
 		void order.askedOrder;
 		void grid.pageRows;
 		const at = start;
 		untrack(() => {
-			const question = `${order.asked}\n${order.askedOrder}`;
-			const measureOnly = question === loadedFor && at === loadedFrom;
-			loadedFor = question;
-			loadedFrom = at;
-			// A page that answered nothing answers nothing at every size.
-			if (measureOnly && grid.answeredEmpty) return;
-			void grid.fit(order.fullQuery, at, measureOnly).then(rememberWhereWeAre);
+			const asked = grid.ask(`${order.asked}\n${order.askedOrder}`, order.fullQuery, at);
+			if (asked === null) return;
+			void asked.then(rememberWhereWeAre);
 			// Back to the top for a new page: its previous scroll position means nothing.
 			if (scroller) scroller.scrollTop = 0;
 		});
@@ -661,12 +654,14 @@
 			<!-- A filter whose value could not be read matches nothing, and the page says which and why
 			     rather than captioning an empty wall as if the library held no such file. Keyed by
 			     position too: the same bad term twice is two equal problems. -->
-			{#each grid.problems as problem, at (`${at}:${problem.field}:${problem.value}`)}
+			{#each grid.problems.filter((one) => one.kind !== 'too_many') as problem, at (`${at}:${problem.field}:${problem.value}`)}
 				<Problem message="{problem.field}:{problem.value} couldn't be read: {problem.reason}." />
 			{/each}
 
 			{#if grid.failed}
 				<p class="note">{grid.failed}</p>
+			{:else if grid.refused && grid.nothingToDraw}
+				<SearchRefused reason={grid.refused} {icon} />
 			{:else if grid.nothingToDraw && capture.imports.length === 0}
 				<!-- The wall IS the screen, so its empty state is a page's: the glyph, the sentence
 				     and the one action that ends it. -->

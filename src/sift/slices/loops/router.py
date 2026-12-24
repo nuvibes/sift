@@ -26,6 +26,7 @@ from sift.kernel.paging import resume_at
 from sift.kernel.reach import OUT_OF_REACH, OUT_OF_REACH_MANY
 from sift.kernel.seams import FilterEngine
 from sift.kernel.serving import keeps, serve_file
+from sift.kernel.wire import filter_problems
 from sift.kernel.wiring import Part, part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.loops.models import (
@@ -189,6 +190,7 @@ async def list_loops(
         total=page.total,
         limit=limit,
         offset=offset,
+        problems=filter_problems(engine.problems(request.query_params)),
     )
 
 

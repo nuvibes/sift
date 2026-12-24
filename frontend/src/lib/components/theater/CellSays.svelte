@@ -75,6 +75,8 @@
 			{:else if cell.state === 'nothing_here' && !cell.source.trim()}
 				<!-- Set to everything: the cell's setting is not what left it empty. -->
 				{nothingYet(session.isAdmin)}
+			{:else if cell.state === 'nothing_here' && cell.refusal}
+				{cell.refusal}
 			{:else if cell.state === 'nothing_here'}
 				No files match this cell's filters.
 			{:else}

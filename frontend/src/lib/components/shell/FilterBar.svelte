@@ -63,6 +63,7 @@
 	} from './filter-bar.svelte';
 	import { countsAhead } from './facet-counts.svelte';
 	import { partsOf, sameFilters, taken, written } from '$lib/search/query-parts';
+	import { filtersIn } from './filter-limit';
 	import FilterChip from './FilterChip.svelte';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
@@ -184,7 +185,7 @@
 
 	/* What the server made of the typed query. Fetched rather than split up here, for the reason
 	 * this whole file gives: the client has no parser and must never grow one. */
-	let parsed = $state<ParsedQuery>({ text: '', clauses: [], terms: {}, problems: [] });
+	let parsed = $state<ParsedQuery>({ text: '', clauses: [], terms: {}, problems: [], filters: 0 });
 
 	$effect(() => {
 		const asked = describing.read().get('q') ?? '';
@@ -196,6 +197,26 @@
 		return () => {
 			current = false;
 		};
+	});
+
+	/* How many filters the words of an open edit are, asked when that edit has words of its own. */
+	let draftTyped = $state(0);
+	$effect(() => {
+		const asked = editingHere === null ? '' : (keptDraft.read().get('q') ?? '');
+		let current = true;
+		void parseQuery(asked).then((answer) => {
+			if (current) draftTyped = answer.filters ?? 0;
+		});
+		return () => {
+			current = false;
+		};
+	});
+
+	/* What the panel's search carries, the screen's own filter and the target's included, as the
+	   server will count it. */
+	const carried = $derived.by(() => {
+		const typed = editingHere === null ? (parsed.filters ?? 0) : draftTyped;
+		return filtersIn(panelQuery, typed) + filtersIn(panelWithin, 0);
 	});
 
 	/** Why a clause's value could not be read, when the server said so. Found by field and value,
@@ -306,6 +327,13 @@
 		}
 		describing.write(wanted);
 	}
+
+	$effect(() => {
+		screenBar.clearAll = clearAll;
+		return () => {
+			screenBar.clearAll = null;
+		};
+	});
 
 	/*
 	 * The username this wall is filtered to by `?username=`: not a word of the query language (the
@@ -620,6 +648,7 @@
 		foot={savedFoot}
 		pointing={columnsPoint}
 		within={panelWithin}
+		{carried}
 		fixed={tools.fixed}
 	/>
 {/snippet}
