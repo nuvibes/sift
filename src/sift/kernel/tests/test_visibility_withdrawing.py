@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 import structlog
 
+from sift.kernel import changes
 from sift.kernel.access import (
     NO_FILTER,
     AllOf,
@@ -24,6 +25,7 @@ from sift.kernel.access import (
     Role,
     Viewer,
     Where,
+    shown_to,
     viewer_leftover,
     viewer_orders,
     viewer_words,
@@ -32,14 +34,18 @@ from sift.kernel.access import (
     visibility_refill,
     visibility_withdrawing,
 )
+from sift.kernel.access.kept_counts import FILED
 from sift.kernel.access.repository.asset_orders import THEIR_ORDERS
 from sift.kernel.access.search_index import index_on
 from sift.kernel.access.visibility_withdrawing import FOLDER, SITE, withdrawn_first
+from sift.kernel.changes import About
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
+from sift.kernel.content.library import LibraryStore
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
+from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.tests.test_visibility_moved_recorded import (
     _GRANT,
@@ -480,3 +486,90 @@ async def test_a_library_from_before_takes_the_new_triggers_without_writing_a_ro
     assert not [line for line in said if "rebuil" in line["event"] or "repair" in line["event"]]
     await _press(moving, None)
     await _whole(moving)
+
+
+#: Every kind a write asks about: the ones with a page, and a mark on one file.
+_ASKED = (*FILED, "loop")
+
+
+async def _shown_each(one: Moving) -> dict[tuple[str, str], frozenset[str]]:
+    """Which of the guests each thing is shown to, as a write asks it, where any is."""
+    database, guests = one.database, {guest.id for guest in one.guests}
+    rows = await database.fetch_all("SELECT DISTINCT kind, object_id FROM viewer_entity_counts")
+    told = {}
+    async with database.write() as connection:
+        for kind, thing in {(str(row[0]), str(row[1])) for row in rows if row[0] in _ASKED}:
+            shown = await shown_to.things_shown_to(connection, kind, [thing])
+            assert shown is not None
+            told[kind, thing] = shown.users & guests
+    return {thing: users for thing, users in told.items() if users}
+
+
+async def _filed(database: Database) -> None:
+    """The pages that give back what a User is still shown another way; the counts stay owed."""
+    while await database.fetch_one(visibility_deferred.NEXT_FILING) is not None:
+        await visibility_refill.next_page(database)
+
+
+async def test_who_a_thing_is_shown_to_is_the_same_while_a_loss_is_owed_as_once_it_is_paid(
+    moving: Moving,
+) -> None:
+    lost, kept = min(moving.files), max(moving.files)
+    async with moving.database.write() as connection:
+        for mark, asset_id in (("of-lost", lost), ("of-kept", kept)):
+            await connection.execute(
+                "INSERT INTO loops (id, asset_id, start_ms, end_ms, name, created_by, created_at)"
+                " SELECT ?, ?, 0, 1, '', id, 0 FROM users WHERE role = 'admin' LIMIT 1",
+                (mark, asset_id),
+            )
+        await connection.execute(_GRANT, (new_id(), "item", kept, moving.guests[0].id))
+    before = await _shown_each(moving)
+    await _press(moving, None)
+    await _filed(moving.database)
+
+    while_owed = await _shown_each(moving)
+    async with moving.database.write() as connection:
+        several = await shown_to.things_shown_to(connection, "loop", ["of-lost", "of-kept"])
+
+    assert await moving.database.fetch_all("SELECT 1 FROM visibility_owing")
+    await _to_the_end(moving.database)
+    assert await _shown_each(moving) == while_owed
+    everyone, still = {one.id for one in moving.guests}, {moving.guests[0].id}
+    assert before["loop", "of-lost"] == everyone and ("loop", "of-lost") not in while_owed
+    assert while_owed["loop", "of-kept"] == while_owed["site", moving.site] == still
+    assert several is not None and several.users & everyone == still
+
+
+async def test_a_folder_moved_out_of_a_shared_one_is_told_to_who_saw_it_and_nobody_else(
+    library: Library, tmp_path: Path
+) -> None:
+    _lib, database = library
+    folder, parent, _top, files = await _folder(database)
+    lost = await _guests(database, "folder", parent, 2)
+    (shown,) = await _guests(database, "folder", folder, 1)
+    (stranger,) = await _guests(database, "item", new_id(), 1)
+    await database.execute(
+        "INSERT INTO folders (id, root_id, rel_path, name)"
+        " SELECT ?, root_id, '', '' FROM folders WHERE id = ?",
+        (new_id(), folder),
+    )
+    settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
+    store = LibraryStore(database, settings)
+    moved = await store.get_folder(folder)
+    assert moved is not None
+    bus = changes.ChangeBus()
+    changes.listens(bus)
+    try:
+        sockets = {one.id: bus.subscribe(one.id) for one in (*lost, shown, stranger)}
+        assert await store.move_folder(moved, "aside", actor=Actor.sift("folder")) is not None
+        told = {one: socket.take(as_admin=False).about for one, socket in sockets.items()}
+    finally:
+        changes.listens(None)
+    assert await database.fetch_all("SELECT 1 FROM visibility_owing")
+    assert not await _rows(database, lost[0]) & files and files <= await _rows(database, shown)
+    # The pages tell each who lost it; the move itself, whoever is still shown it.
+    assert told == {
+        **{one.id: (About.LIBRARY,) for one in lost},
+        shown.id: (About.ARRIVALS,),
+        stranger.id: (),
+    }

@@ -398,8 +398,31 @@ def with_a_file(reader: str | None = None) -> str:
     return two_texts(_OWING, _TABLES[CountsOf.THING].name, owed, reader)
 
 
+def with_any_file_now(things: str, *, reader: str, kind: str) -> str:
+    """What a statement writes in place of `kept_counts` to ask which `things`, a list it binds, all
+    of one `kind` it binds, have a file for its reader (`permitted > 0`). While anyone is owed a
+    loss, a reader who is has each thing walked to the first file still theirs, and any other their
+    count read: what is owed is not summed."""
+    walked = " ".join(f"WHEN '{one}' THEN {_any_file(one)}" for one in (*FILED, _ONE_FILE))
+    counted = (
+        "EXISTS (SELECT 1 FROM viewer_entity_counts k WHERE k.user_id = c.user_id"  # noqa: S608
+        f" AND k.kind = {kind} AND k.object_id = c.object_id AND k.permitted > 0)"
+    )
+    owed = (
+        f"(SELECT c.user_id, {kind} AS kind, c.object_id, 1 AS permitted"  # noqa: S608
+        f" FROM (SELECT {reader} AS user_id, value AS object_id FROM json_each({things})) c"
+        f" WHERE CASE WHEN EXISTS (SELECT 1 FROM {_OWING} g WHERE g.user_id = c.user_id)"
+        f" THEN CASE {kind} {walked} ELSE {counted} END ELSE {counted} END)"
+    )
+    return two_texts(_OWING, _TABLES[CountsOf.THING].name, owed, reader)
+
+
+#: The kind whose things are each a mark on one file, with no list of files to walk.
+_ONE_FILE: Final = "loop"
+
+
 def _any_file(kind: str, *, shown: bool = False) -> str:
-    filed, column = FILED[kind]
+    filed, column = ("loops", "id") if kind == _ONE_FILE else FILED[kind]
     only = " AND v.concealed = 0" if shown else ""
     return splice(_ANY_FILE, FILED=filed, COLUMN=column, SHOWN=only)
 
