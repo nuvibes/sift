@@ -314,7 +314,7 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		why: 'a setup step, before any library'
 	},
 	{
-		/* A request's swap moves with the jobs; a new request or an answer rings messages too. */
+		/* A request's swap moves with the jobs; a guest's own requests are rung by messages alone. */
 		screen: 'routes/swap/+page.svelte',
 		file: 'routes/swap/+page.svelte',
 		via: [

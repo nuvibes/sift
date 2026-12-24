@@ -13,8 +13,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling
+from sift.kernel.audience import EVERY_ADMIN, Audience
+from sift.kernel.changes import About, announce, announce_now, telling
 from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import VIA_SWAP, Subject
@@ -89,6 +89,8 @@ _END = (
     "UPDATE swap_sessions SET state = ?, end_reason = ?, ended_at = ?"
     " WHERE id = ? AND state IN ('waiting', 'connected', 'offered', 'transferring')"
 )
+#: The guest whose request opened a swap: nobody for any other swap.
+ASKED_BY = "SELECT user_id FROM swap_requests WHERE session_id = ?"
 _REMEMBER_PARTNER = (
     "INSERT INTO swap_partners (device, first_at, last_at, last_session) VALUES (?, ?, ?, ?)"
     " ON CONFLICT (device) DO UPDATE SET last_at = excluded.last_at,"
@@ -508,7 +510,17 @@ class SessionStore:
                 subject=Subject(kind="swap", id=session_id),
                 payload=json.dumps(ended),
             )
+            for asker in await connection.execute_fetchall(ASKED_BY, (session_id,)):
+                announce(Audience.of_user(str(asker["user_id"])), About.MESSAGES)
             return True
+
+    async def tell_asker(self, session_id: str) -> None:
+        """The token or the code changed, which no row holds: the guest whose request opened this
+        swap reads their request again. Told at those and at the end alone, so the guest's
+        connection says nothing of a swap that their own request does not."""
+        asker = await self._db.fetch_one(ASKED_BY, (session_id,))
+        if asker is not None:
+            announce_now(Audience.of_user(str(asker["user_id"])), About.MESSAGES)
 
     # --- the devices met --------------------------------------------------------------------------
 

@@ -72,9 +72,10 @@
 		}
 	}
 	onMount(() => void read());
-	/* An answer, a new request or a withdrawal posts a message, which rings this bell. */
+	/* Rung for an answer, a new request or a withdrawal, and for the guest who asked when their
+	 * swap's token or code changes or the swap ends: a guest is never sent the jobs bell. */
 	whenChanged(messageChanges, () => void read());
-	/* The swap a request opened moves on with the jobs. */
+	/* For an admin, the swap a request opened moves on with the jobs. */
 	whenChanged(jobChanges, () => void read());
 
 	/* The link's request, looked for by the last read, and the one already brought into view. */

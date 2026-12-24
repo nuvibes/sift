@@ -51,6 +51,7 @@ from sift.slices.swap.request_things import (
     files_asked,
     seen_things,
 )
+from sift.slices.swap.store import ASKED_BY
 
 if TYPE_CHECKING:  # pragma: no cover
     from sift.slices.swap.session import SwapSessions
@@ -212,7 +213,6 @@ _EVERY = (
     " r.asked_at DESC, r.id DESC LIMIT :limit OFFSET :offset"
 )
 _EVERY_TOTAL = "SELECT COUNT(*) AS total FROM swap_requests"
-_ASKED_BY = "SELECT user_id FROM swap_requests WHERE session_id = ?"
 _ONE = (
     "SELECT r.id, r.user_id, u.username, u.disabled, r.asked_at, r.expires_at, r.state,"
     " r.answered_at, r.session_id, s.state AS session_state"
@@ -621,7 +621,7 @@ class SwapRequests:
         offer is made: those approved that its guest may still see, so a file unshared or hidden
         since Approve does not go and one added to a thing since does not either. Any other
         swap's picks go as they are."""
-        row = await self._db.fetch_one(_ASKED_BY, (session_id,))
+        row = await self._db.fetch_one(ASKED_BY, (session_id,))
         if row is None:
             return chosen, None
         approved = sorted(self._approved.get(session_id, ()))
@@ -630,7 +630,7 @@ class SwapRequests:
     async def sent_whole(self, session_id: str, asset_ids: Sequence[str]) -> None:
         """Keep the files a swap opened for a request sent whole, for the guest who asked. A swap
         nobody asked for has no guest, and keeps nothing."""
-        row = await self._db.fetch_one(_ASKED_BY, (session_id,))
+        row = await self._db.fetch_one(ASKED_BY, (session_id,))
         if row is not None:
             await sent_to_guests.keep(
                 self._db, str(row["user_id"]), session_id, list(asset_ids), self._now()

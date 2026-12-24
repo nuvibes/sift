@@ -344,6 +344,7 @@ class HostSession(_Sending, _Live):
             # The code is shown once the row says connected, so a screen never draws a code
             # beside a session that still reads as waiting.
             self.code = joined.code
+            await self.owner.store.tell_asker(self.id)
             await self.listen(conn)
             return
         if not (self.code_matched.done() and self.peer_matched.done()):
@@ -459,6 +460,8 @@ class HostSession(_Sending, _Live):
             moved.address, moved.port, self.secret, token.expires, token.host_device, token.server
         )
         log.info("swap.token_remade", swap=self.short_id, joined=self.control is not None)
+        if self.code is None:
+            await self.owner.store.tell_asker(self.id)
         if self.control is not None:
             with contextlib.suppress(Exception):
                 await self.control.send(

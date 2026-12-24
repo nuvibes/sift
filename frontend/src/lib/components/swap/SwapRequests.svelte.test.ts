@@ -45,6 +45,7 @@ vi.mock('$lib/components/organize/Thumb.svelte', async () => ({
 
 import { goto } from '$app/navigation';
 import { ApiError } from '$lib/api/client';
+import { messageChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import Page from './SwapRequests.svelte';
 
@@ -493,4 +494,34 @@ it('opens the swap an Approve started, and only offers that swap to an admin who
 	expect(said.action?.label).toBe('Open the swap');
 	said.action?.run();
 	expect(goto).toHaveBeenCalledExactlyOnceWith('/swap?session=S2');
+});
+
+it('moves an open request from its token to the code, and then to Done, as the bell rings', async () => {
+	held.admin = false;
+	const one = (state: string, more: object = {}) =>
+		page({
+			id: 'r1',
+			state,
+			asked_at: AT,
+			files: files(file('a1')),
+			token: null,
+			code: null,
+			...more
+		});
+	held.mine.mockResolvedValue(one('open', { token: 'SIFT-TOKEN' }));
+	const drawn = await draw();
+	expect(drawn.textContent).toContain('SIFT-TOKEN');
+
+	held.mine.mockResolvedValue(one('moving', { code: 'WXMZO3' }));
+	messageChanges.changed();
+	await settle();
+	expect(drawn.textContent).toContain('WXMZO3');
+	expect(drawn.textContent).not.toContain('SIFT-TOKEN');
+	expect(words(drawn, '.state')).toContain('In progress');
+
+	held.mine.mockResolvedValue(one('done'));
+	messageChanges.changed();
+	await settle();
+	expect(words(drawn, '.state')).toContain('Done');
+	expect(drawn.textContent).not.toContain('WXMZO3');
 });

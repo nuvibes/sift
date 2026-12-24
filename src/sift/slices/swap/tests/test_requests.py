@@ -8,6 +8,7 @@ The swap it opens is a real one on loopback (`test_session`'s stand-ins): nothin
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
@@ -20,11 +21,12 @@ from fastapi import FastAPI
 from structlog.testing import capture_logs
 
 import sift.main  # noqa: F401 (every component registers its tables on import)
-from sift.kernel import messages, wiring
+from sift.kernel import changes, messages, wiring
 from sift.kernel.access import Concealment, Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import history_of_asset
 from sift.kernel.access.history_feed import presses_recent
+from sift.kernel.changes import About, ChangeBus, Subscription
 from sift.kernel.db import Database
 from sift.kernel.front_door import TOO_FAST
 from sift.kernel.ids import new_id
@@ -34,11 +36,23 @@ from sift.slices.auth import csrf_protect, current_viewer, master_key
 from sift.slices.messages.sentences import HOLDS, held_by, names_of, sentence_of
 from sift.slices.sharing.service import SharingService
 from sift.slices.swap import lock, requests, router_requests
+from sift.slices.swap.handshake import REASON_DONE
 from sift.slices.swap.models import Chosen
 from sift.slices.swap.router import router
 from sift.slices.swap.router_requests import REQUESTS, answers
 from sift.slices.swap.session import SESSIONS, SwapSessions
-from sift.slices.swap.tests.test_session import _MASTER, _Hoster, _sessions
+from sift.slices.swap.tests.test_session import (
+    _ADDRESS,
+    _MASTER,
+    _PORT,
+    _Context,
+    _Hosted,
+    _Hoster,
+    _join_host,
+    _sessions,
+    _until,
+)
+from sift.slices.swap.token import parse
 from sift.testing.fixtures import Actors, World, create_user, hide, plain_files
 from sift.testing.steps import Counted
 
@@ -695,6 +709,63 @@ async def test_a_decline_with_no_file_left_names_its_guest(rig: Rig) -> None:
     assert (await _press(rig, asked, "decline")).status_code == 204
     assert (await rig.listed())[0]["declined_by"] is None, "said of no admin rather than guessed"
     assert await _acts(rig) == [("swap_declined", None, {guest.id})]
+
+
+def _heard(window: Subscription) -> tuple[About, ...]:
+    return window.take(as_admin=False).about
+
+
+async def test_the_asker_alone_is_told_when_their_token_code_or_end_comes(
+    rig: Rig, tmp_path: Path
+) -> None:
+    """Each bell comes once what it is about can be read, and at nothing else the swap does."""
+    guest, admin = rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(rig.world.solo)).json()["id"]
+    rig.as_(admin)
+    opened = await rig.client.post(
+        f"/api/swap/requests/{asked}/approve", json={"tunnel_id": "tunnel-host"}
+    )
+    session_id = opened.json()["session_id"]
+    rig.as_(guest)
+
+    async def mine() -> tuple[str, str | None, str | None]:
+        (one,) = await rig.listed("/mine")
+        return one["state"], one["token"], one["code"]
+
+    hoster = cast(_Hoster, rig.sessions.hoster)
+    bus = ChangeBus()
+    changes.listens(bus)
+    asker, other = bus.subscribe(guest.id), bus.subscribe(new_id())
+    try:
+        _state, first, _code = await mine()
+        await hoster.on_moved(_Hosted(_ADDRESS, _PORT + 1))
+        assert _heard(asker) == (About.MESSAGES,)
+        state, token, _code = await mine()
+        assert state == "open" and token is not None and token != first
+
+        context = _Context(session_id, tmp_path / "ws")
+        running = asyncio.create_task(rig.sessions.run(context))  # type: ignore[arg-type]
+        assert hoster.target is not None
+        secret = parse(token, rig.sessions.now()).secret
+        conn, joined = await _join_host(hoster.target, secret)
+        await _until(lambda: About.MESSAGES in _heard(asker))
+        assert await mine() == ("moving", None, joined.code)
+
+        # A step or a count of the swap changes nothing the asker's request says.
+        await rig.sessions.store.move(session_id, "transferring")
+        await rig.sessions.store.add_sent(session_id, files=1)
+        assert _heard(asker) == ()
+
+        live = rig.sessions.live(session_id)
+        assert live is not None
+        await live.end(REASON_DONE)
+        assert _heard(asker) == (About.MESSAGES,)
+        assert await mine() == ("done", None, None)
+        assert _heard(other) == (), "another guest hears nothing of it"
+        await running
+        conn.close()
+    finally:
+        changes.listens(None)
 
 
 async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> None:
