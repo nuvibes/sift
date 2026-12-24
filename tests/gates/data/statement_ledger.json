@@ -1155,7 +1155,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 136,
+   "count": 137,
    "why": "The same read as select:asset_locations#0dfe7fa6 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#0dfe7fa6 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for scrub strips (a video or sound with a length): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 141 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#254628e3": {
@@ -1164,7 +1164,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 150,
+   "count": 152,
    "why": "The same read as select:asset_locations#89742260 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#89742260 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for previews (everything but a still picture): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 156 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#4bb546f6": {
@@ -1173,7 +1173,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 43,
+   "count": 42,
    "why": "the files the new Smart Search models could not describe, counted on the pane while a library moves to them"
   },
   "select:asset_locations#4cef1b74": {
@@ -1286,7 +1286,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 125
+   "count": 126
   },
   "select:asset_locations#d68a36fe": {
    "stage": "db.write",
@@ -1692,7 +1692,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1262
+   "count": 1266
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1751,7 +1751,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1274,
+   "count": 1278,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -3945,7 +3945,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1274,
+   "count": 1278,
    "why": "whether any kept count is waiting to be built, the same read as before asking one set more (Enriched by): 32 steps at both sizes"
   },
   "select:visibility_by_column#fc1f621a": {
@@ -4092,7 +4092,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2548,
+   "count": 2556,
    "why": "whether a share is still being filed, asked with who is signed in: one row by its key"
   },
   "select:visibility_owed#84436425": {
@@ -4128,7 +4128,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1274,
+   "count": 1278,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#ded483bc": {
@@ -4155,7 +4155,7 @@
     "20000": 64,
     "80000": 64
    },
-   "count": 1274,
+   "count": 1278,
    "why": "whether any background page is owed, now also asking whether a folder's newest file is still to be found: a seek on each of two partial indexes more"
   },
   "select:visibility_undecided#4dc2c78d": {
@@ -4164,7 +4164,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2548,
+   "count": 2556,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
   },
   "select:visibility_was_list#b43a310c": {
@@ -4289,7 +4289,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1274,
+   "count": 1278,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {

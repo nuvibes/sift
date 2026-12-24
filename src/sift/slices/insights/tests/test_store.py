@@ -15,7 +15,7 @@ import pytest
 
 from sift.kernel.db import Database
 from sift.slices.insights import store
-from sift.slices.insights.metrics import ANYTHING
+from sift.slices.insights.metrics import DAY_PLAYS
 from sift.slices.insights.store import DayRow, count_day
 from sift.slices.insights.tests.conftest import DAY, World, at
 
@@ -187,7 +187,7 @@ class _Counting:
         return await self.db.fetch_one(sql, params)
 
     async def fetch_all(self, sql: str, params: Any = ()) -> Any:
-        if sql == ANYTHING:
+        if sql == DAY_PLAYS:
             self.counted += 1
         return await self.db.fetch_all(sql, params)
 

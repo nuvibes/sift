@@ -793,6 +793,22 @@ async def test_a_hidden_file_takes_its_cards_with_it_while_locked(world: World) 
     assert top_file.hidden_things == [harbour]
 
 
+async def test_a_file_hidden_since_the_recap_was_made_is_not_named_while_locked(
+    world: World,
+) -> None:
+    """The name is the wall's question asked now: the day's rows still say the file was shown."""
+    _, lantern = await a_month_of_files(world, harbour_hidden=True)
+    recap_id = await made(world)
+    await world.set_hidden(lantern, True)
+    locked = await open_as(world, recap_id, reader(world, unlocked=False))
+    assert card(locked, "first_last") is None
+    assert card(locked, "new_favourite") is None
+    assert "lantern" not in locked.model_dump_json()
+    unlocked = await open_as(world, recap_id, reader(world, unlocked=True))
+    said = card(unlocked, "first_last")
+    assert said is not None and "lantern.jpg" in said
+
+
 async def test_a_deck_holds_at_most_its_cards_and_always_closes(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

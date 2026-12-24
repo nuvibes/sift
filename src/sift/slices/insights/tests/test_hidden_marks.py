@@ -15,7 +15,7 @@ import pytest
 
 from sift.kernel.db import Database
 from sift.slices.insights import rollup, store
-from sift.slices.insights.metrics import ANYTHING, METRICS, STATEMENTS
+from sift.slices.insights.metrics import DAY_PLAYS, METRICS, STATEMENTS
 from sift.slices.insights.store import HIDDEN_MARK, DayRow
 from sift.slices.insights.tests.conftest import DAY, World, at
 from sift.testing.steps import Counted
@@ -106,12 +106,12 @@ async def test_only_the_day_a_hidden_file_was_viewed_is_counted_again(world: Wor
         (DAY.isoformat(), "viewed_ms"): MINUTE,
         (NEXT.isoformat(), "viewed_ms"): 0,
     }
-    assert asked.asked.count(ANYTHING) == 1
+    assert asked.asked.count(DAY_PLAYS) == 1
     # Shown again, both days are as they were filed.
     await _hide(world, first, hidden=False)
     asked = _Asked(world.db)
     assert set((await _read(asked, world, ["viewed_ms"])).values()) == {0}
-    assert asked.asked.count(ANYTHING) == 0
+    assert asked.asked.count(DAY_PLAYS) == 0
     assert asked.asked.count(store._NOT_SHOWN) == 1
 
 
@@ -168,7 +168,7 @@ async def test_a_file_only_imported_that_day_counts_in_its_figure_and_no_other(
     asked = _Asked(world.db)
     read = await _read(asked, world, ["viewed_ms", "files_added"], DAY)
     assert read == {(DAY.isoformat(), "viewed_ms"): 0, (DAY.isoformat(), "files_added"): 1}
-    assert ANYTHING not in asked.asked
+    assert DAY_PLAYS not in asked.asked
 
 
 async def test_a_day_filed_without_its_marks_is_counted_again(world: World) -> None:
@@ -179,7 +179,7 @@ async def test_a_day_filed_without_its_marks_is_counted_again(world: World) -> N
     await world.bump_stamp()
     asked = _Asked(world.db)
     await _read(asked, world, ["viewed_ms"], DAY)
-    assert asked.asked.count(ANYTHING) == 1
+    assert asked.asked.count(DAY_PLAYS) == 1
 
 
 async def test_a_file_hidden_while_its_day_is_counted_leaves_a_mark_that_does_not_stand(
@@ -211,7 +211,7 @@ async def test_a_day_with_nothing_in_it_is_filed_without_marks(world: World) -> 
 
 async def test_a_hide_costs_the_days_it_touched(world: World) -> None:
     """Twelve days of sittings and one file of one day hidden: under a third of the steps of
-    splitting every day again."""
+    counting every day again."""
     days = [DAY + timedelta(days=n) for n in range(12)]
     clips = [await world.add_file("video") for _ in days]
     for clip, day in zip(clips, days, strict=True):
@@ -224,8 +224,10 @@ async def test_a_hide_costs_the_days_it_touched(world: World) -> None:
     read = await _read(one, world, asked, days[-1])
     assert {day for (day, _), hidden in read.items() if hidden} == {days[5].isoformat()}
     await world.run("DELETE FROM insight_days WHERE metric = ?", (HIDDEN_MARK,))
+    assert await _read(_Asked(world.db), world, asked, days[-1]) == read
     every = Counted(world.db.path)
-    assert await _read(every, world, asked, days[-1]) == read
+    for day in days:
+        await store.count_day(every.fetch_all, world.user, day, asked)
     assert one.steps * 3 < every.steps
 
 

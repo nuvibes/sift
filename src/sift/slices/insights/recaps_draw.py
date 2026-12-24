@@ -479,9 +479,10 @@ async def _open_all(
         else await _hidden_parts(database, viewer.id, periods)
     )
     parts = iter(found)
+    held = await _files_held(database, viewer, [cards for _, period, cards in kept if period])
     out: list[_Opened] = []
     for row, period, cards in kept:
-        hidden = next(parts) if period is not None else {}
+        hidden = _without(cards, next(parts), held) if period is not None else {}
         drawn = _draw(cards, period, viewer, hidden, today, frozenset(row.left_out))
         if drawn is not None:
             if not only_counting:
@@ -489,6 +490,41 @@ async def _open_all(
                 await _coloured(database, viewer, today, cards, drawn.cards, row.left_out)
             out.append(_Opened(row, period, drawn))
     return out
+
+
+async def _files_held(
+    database: Database, viewer: Viewer, recaps: Sequence[Sequence[KeptCard]]
+) -> frozenset[str]:
+    """The files these recaps name that a locked reader is not shown now, from one read."""
+    if viewer.show_hidden:
+        return frozenset()
+    named = {
+        one.id
+        for cards in recaps
+        for card in cards
+        if card.recipe is not None
+        for one in card.recipe.named
+        if one.kind == "asset"
+    }
+    return await store.not_shown_now(database.fetch_all, viewer.id, named)
+
+
+def _without(
+    cards: Sequence[KeptCard], hidden: Mapping[str, int], held: frozenset[str]
+) -> Mapping[str, int]:
+    """The hidden parts, with every figure that names a held file hidden whole: a name is the
+    wall's question asked now, whatever the day's rows still say."""
+    if not held:
+        return hidden
+    whole = {
+        name: card.recipe.sources[name]
+        for card in cards
+        if card.recipe is not None
+        for one in card.recipe.named
+        if one.id in held
+        for name in _naming(one, card.recipe)
+    }
+    return {**hidden, **whole}
 
 
 async def _coloured(

@@ -6,7 +6,8 @@ from __future__ import annotations
 import json
 import time
 from bisect import bisect_right
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Container, Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import date, timedelta
 from hashlib import blake2b
@@ -24,17 +25,22 @@ from sift.kernel.memo import MarkedMemo
 from sift.kernel.sql_splice import splice
 from sift.slices.insights.metrics import (
     ANYTHING,
+    BY_HIDEABLE_THING,
     DAY_OPINION_FILES,
     DAY_PLAYS,
     DAY_RAN_ON_FILES,
+    FROM_HIDDEN_VIEWS,
     FROM_WALLS,
+    KEYED_BY_SITTINGS,
     METRICS,
     METRICS_VERSION,
     MINUTES,
     NEVER_HIDDEN,
     NO_SITTING,
+    PER_FILE,
     WORK,
     rows_of,
+    split_file_key,
     walls_of,
 )
 
@@ -129,18 +135,52 @@ SELECT f.value AS asset_id
 )
 
 
+#: A file in the library that this User is not shown now: the question a wall asks of it.
+_NOT_SHOWN_NOW = splice(
+    """
+SELECT f.value AS asset_id
+  FROM json_each(:files) f
+ WHERE {{STILL_HERE}}
+   AND NOT EXISTS (SELECT 1 FROM viewer_assets va
+                    WHERE va.user_id = :user AND va.asset_id = f.value AND va.concealed = 0)
+""",
+    STILL_HERE=STILL_HERE.format(file="f.value"),
+)
+
+
+async def not_shown_now(fetch: Fetch, user_id: str, files: Iterable[str]) -> frozenset[str]:
+    """Which of these files are in the library and not shown to this User now."""
+    wanted = sorted(set(files))
+    if not wanted:
+        return frozenset()
+    rows = await fetch(_NOT_SHOWN_NOW, {"user": user_id, "files": json.dumps(wanted)})
+    return frozenset(str(row["asset_id"]) for row in rows)
+
+
+def _views(sittings: Iterable[Row]) -> list[str]:
+    """The sittings that were views, by the player's own rule."""
+    return [
+        str(row["id"])
+        for row in sittings
+        if counts_as_a_view(str(row["media_type"]), row["length_ms"], int(row["watched_ms"]))
+    ]
+
+
 async def views_of_the_day(fetch: Fetch, user_id: str, day: date) -> tuple[list[str], set[str]]:
     """The day's sittings that were views, by the player's own rule, and every sitting's files."""
     start, end = day_bounds(day)
     rows = await fetch(DAY_PLAYS, {"user": user_id, "start": start, "end": end})
-    views: list[str] = []
-    files: set[str] = set()
-    for row in rows:
-        if row["asset_id"] is not None:
-            files.add(str(row["asset_id"]))
-        if counts_as_a_view(str(row["media_type"]), row["length_ms"], int(row["watched_ms"])):
-            views.append(str(row["id"]))
-    return views, files
+    return _views(rows), {str(row["asset_id"]) for row in rows if row["asset_id"] is not None}
+
+
+async def _files_beside(fetch: Fetch, base: Mapping[str, object]) -> set[str]:
+    """The files a day's figures ask the vault about without a sitting of that day: those its
+    opinions were about, and those the evening ran on into (`metrics_visits.LATEST_FINISH`)."""
+    return {
+        str(row["asset_id"])
+        for statement in (DAY_OPINION_FILES, DAY_RAN_ON_FILES)
+        for row in await fetch(statement, base)
+    }
 
 
 #: Which of a list of files the User may see now, those in Hidden only where asked for.
@@ -190,12 +230,7 @@ async def count_day(
     if not anything["anything"] and not await rows_of("files_added", fetch, base):
         return []
     views, files = await views_of_the_day(fetch, user_id, day)
-    for row in await fetch(DAY_OPINION_FILES, base):
-        files.add(str(row["asset_id"]))
-    # The evening's run past midnight is this day's too (`metrics_visits.LATEST_FINISH`).
-    for row in await fetch(DAY_RAN_ON_FILES, base):
-        files.add(str(row["asset_id"]))
-    hidden = await hidden_files(fetch, user_id, day, files)
+    hidden = await hidden_files(fetch, user_id, day, files | await _files_beside(fetch, base))
     params = {**base, "views": json.dumps(views), "hidden": json.dumps(hidden)}
     if not FROM_WALLS.isdisjoint(asked):
         params["walls"] = await walls_of(fetch, params)
@@ -230,10 +265,11 @@ HIDDEN_MARK: Final = "hidden_mark"
 #: The mark of the files opened the next day, which only the latest finish reads.
 RAN_ON: Final = "ran_on"
 _RAN_ON_METRICS: Final = frozenset({"latest_finish"})
-#: Which rule a day's split was made by. Raised when a metric starts to have a hidden part; a day
-#: filed by an earlier one has its `WORK` counted again wherever it is read.
+#: Which rule a day's split was made by. Raised when the rule is corrected: the helper splits a day
+#: of an earlier one again, and one from before `WORK_RULE` has its `WORK` counted where it is read.
 RULE: Final = "rule"
-SPLIT_RULE: Final = 2
+SPLIT_RULE: Final = 3
+WORK_RULE: Final = 2
 
 #: Every file a span's figures ask the vault about and the User is not shown now. A download whose
 #: file has gone is named by its own id.
@@ -394,13 +430,123 @@ SELECT EXISTS (SELECT 1 FROM viewer_assets va WHERE va.user_id = :user AND va.co
 """
 
 
-async def fresh_hidden(fetch: Fetch, user_id: str, day: date, metrics: Iterable[str]) -> Fresh:
-    """Which part of each of these metrics' rows of one day is hidden now, counted afresh; a
-    metric in `NEVER_HIDDEN` is not counted."""
-    moved = set(metrics) - NEVER_HIDDEN
+#: Which of these things, of any kind, the User has hidden.
+_HIDDEN_THINGS = """
+SELECT k.value AS id
+  FROM json_each(:things) k
+ WHERE EXISTS (SELECT 1 FROM person_user_state h
+                WHERE h.person_id = k.value AND h.user_id = :user AND h.hidden = 1)
+    OR EXISTS (SELECT 1 FROM site_user_state h
+                WHERE h.site_id = k.value AND h.user_id = :user AND h.hidden = 1)
+    OR EXISTS (SELECT 1 FROM tag_user_state h
+                WHERE h.tag_id = k.value AND h.user_id = :user AND h.hidden = 1)
+    OR EXISTS (SELECT 1 FROM collection_user_state h
+                WHERE h.collection_id = k.value AND h.user_id = :user AND h.hidden = 1)
+"""
+
+
+def _a_wall_may_be_hidden(sittings: Iterable[Row], hidden: Container[str], start: int) -> bool:
+    """Whether a wall may be all hidden: a hidden file played on it, and none that is shown began
+    to play on it this day."""
+    touched: set[str] = set()
+    shown: set[str] = set()
+    for row in sittings:
+        if row["wall"] is None or row["asset_id"] is None:
+            continue
+        if str(row["asset_id"]) in hidden:
+            touched.add(str(row["wall"]))
+        elif int(row["started_at"]) >= start and int(row["watched_ms"]) > 0:
+            shown.add(str(row["wall"]))
+    return not touched <= shown
+
+
+def _rows_by_files(
+    stored: Iterable[DayRow], files: Container[str], hidden: Container[str]
+) -> dict[tuple[str, str], int]:
+    """The hidden part of each `PER_FILE` row whose file the day still names: all of it or none."""
+    asked = ((row, split_file_key(row.key)[1]) for row in stored if row.metric in PER_FILE)
+    return {
+        (row.metric, row.key): row.whole if file in hidden else 0
+        for row, file in asked
+        if file in files
+    }
+
+
+async def _unsettled(
+    fetch: Fetch,
+    user_id: str,
+    stored: Iterable[DayRow],
+    found: Mapping[tuple[str, str], int],
+    *,
+    sat: bool,
+) -> set[str]:
+    """The metrics with a row the hidden views do not settle: one filed with a hidden part they
+    give none for, its key perhaps gone, and one of a thing the User has hidden whole."""
+    unsettled: set[str] = set()
+    partly: dict[str, set[str]] = {}
+    for row in stored:
+        part = found.get((row.metric, row.key))
+        if part is None and row.hidden and not (sat and row.metric in KEYED_BY_SITTINGS):
+            unsettled.add(row.metric)
+        elif row.metric in BY_HIDEABLE_THING and (part or 0) < row.whole:
+            partly.setdefault(row.key, set()).add(row.metric)
+    if partly:
+        things = {"user": user_id, "things": json.dumps(sorted(partly))}
+        for one in await fetch(_HIDDEN_THINGS, things):
+            unsettled |= partly[str(one["id"])]
+    return unsettled
+
+
+async def _sat_hidden(
+    fetch: Fetch, user_id: str, day: date, stored: Iterable[DayRow], metrics: AbstractSet[str]
+) -> dict[tuple[str, str], int]:
+    """The hidden part now of these stored rows of one day, by (metric, key), from the views of
+    its hidden files alone. A metric with a row those cannot settle is counted over the whole day;
+    a row with no answer keeps the part it was filed with."""
+    start, end = day_bounds(day)
+    base = {"user": user_id, "start": start, "end": end}
+    sittings = await fetch(DAY_PLAYS, base)
+    files = {str(row["asset_id"]) for row in sittings if row["asset_id"] is not None}
+    files |= await _files_beside(fetch, base)
+    listed = await hidden_files(fetch, user_id, day, files)
+    hidden = frozenset(listed)
+    views = _views(row for row in sittings if row["asset_id"] in hidden)
+    params = {**base, "views": json.dumps(views), "hidden": json.dumps(listed), "walls": "[]"}
+    walled = _a_wall_may_be_hidden(sittings, hidden, start)
+    if walled:
+        params["walls"] = await walls_of(fetch, params)
+    summed = metrics & FROM_HIDDEN_VIEWS
+    counted = await _counted(fetch, day, sorted(summed), params) if views or walled else []
+    found = {(row.metric, row.key): row.hidden for row in counted}
+
+    asked = [row for row in stored if row.metric in metrics]
+    out = _rows_by_files(asked, files, hidden)
+    sums = [row for row in asked if row.metric in summed]
+    out |= {(row.metric, row.key): found.get((row.metric, row.key), 0) for row in sums}
+    whole = metrics - FROM_HIDDEN_VIEWS - PER_FILE
+    whole |= await _unsettled(fetch, user_id, sums, found, sat=bool(sittings))
+    if whole:
+        out = {where: part for where, part in out.items() if where[0] not in whole}
+        params["views"] = json.dumps(_views(sittings))
+        if not (walled or FROM_WALLS.isdisjoint(whole)):
+            params["walls"] = await walls_of(fetch, params)
+        for row in await _counted(fetch, day, sorted(whole), params):
+            out[(row.metric, row.key)] = row.hidden
+    return out
+
+
+async def fresh_hidden(
+    fetch: Fetch, user_id: str, day: date, stored: Iterable[DayRow], metrics: Iterable[str]
+) -> Fresh:
+    """Which part of each of these metrics' stored rows of one day is hidden now, counted afresh;
+    a metric in `NEVER_HIDDEN` is not counted."""
+    moved = frozenset(metrics) - NEVER_HIDDEN
     if not moved:
         return Fresh({}, {})
-    counted = await count_day(fetch, user_id, day, moved)
+    counted = await count_day(fetch, user_id, day, moved & NO_SITTING)
+    hidden = {(row.metric, row.key): row.hidden for row in counted}
+    if sat := moved - NO_SITTING:
+        hidden |= await _sat_hidden(fetch, user_id, day, stored, sat)
     shown: dict[str, dict[str, int] | None] = {}
     if work := moved & WORK:
         (one,) = await fetch(_HIDES_A_FILE, {"user": user_id})
@@ -409,7 +555,7 @@ async def fresh_hidden(fetch: Fetch, user_id: str, day: date, metrics: Iterable[
         left = shown.get(row.metric)
         if left is not None:
             left[row.key] = row.whole - row.hidden
-    return Fresh({(row.metric, row.key): row.hidden for row in counted}, shown)
+    return Fresh(hidden, shown)
 
 
 async def resplit(
@@ -422,7 +568,7 @@ async def resplit(
     """The stored rows of one day with their `hidden` worked out again now, or only these
     metrics' rows."""
     again = {row.metric for row in stored} if metrics is None else metrics
-    fresh = await fresh_hidden(fetch, user_id, day, again)
+    fresh = await fresh_hidden(fetch, user_id, day, stored, again)
     return _split_with(stored, fresh)
 
 
@@ -460,7 +606,7 @@ async def _read_split(
     fresh = await _memo_of(_READ_SPLITS, database).get(
         (user_id, day.isoformat(), metrics),
         str(stamp),
-        lambda: fresh_hidden(database.fetch_all, user_id, day, metrics),
+        lambda: fresh_hidden(database.fetch_all, user_id, day, stored, metrics),
     )
     return _split_with(stored, fresh)
 
@@ -497,7 +643,7 @@ async def _split_now(
         again: frozenset[str] = frozenset()
         if day in stale:
             again = moved(day, asked, kept, marks)
-        elif kept.get((day, RULE)) != SPLIT_RULE:
+        elif kept.get((day, RULE), 0) < WORK_RULE:
             again = asked & WORK
         if again:
             when = date.fromisoformat(day)

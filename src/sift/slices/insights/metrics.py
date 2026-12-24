@@ -141,7 +141,10 @@ SELECT p.id AS id,
        p.asset_id AS asset_id,
        p.duration_ms AS watched_ms,
        COALESCE(p.kind, 'video') AS media_type,
-       p.length_ms AS length_ms
+       p.length_ms AS length_ms,
+       p.started_at AS started_at,
+       CASE WHEN COALESCE(p.screen, '') = 'theater'
+            THEN COALESCE(p.theater_session, '') END AS wall
   FROM plays p
  WHERE p.user_id = :user AND p.started_at >= :start - 86400 AND p.started_at < :end
    AND MAX(p.made_at, p.started_at + p.duration_ms / 1000) >= :start
@@ -270,6 +273,56 @@ WORK: Final = frozenset(
 #: The metrics no sitting names: `store.hidden_marks` leaves them out, so a stale day always counts
 #: them again, and none needs the day's views.
 NO_SITTING: Final = frozenset({"files_added", "files_added:site"}) | WORK
+
+
+#: The metrics whose hidden part is a sum over the views of hidden files and the hidden walls, so
+#: those alone give it.
+FROM_HIDDEN_VIEWS: Final = frozenset(
+    {
+        "viewed_ms",
+        "viewed_ms:kind",
+        "viewed_ms:hour",
+        "viewed_ms:weekday",
+        "sittings",
+        "sittings:kind",
+        "files_viewed",
+        "files_viewed:kind",
+        "theater_ms:wall",
+        "theater_files",
+        "viewed_ms:person",
+        "files_viewed:person",
+        "viewed_ms:site",
+        "viewed_ms:tag",
+        "viewed_ms:collection",
+        "viewed_ms:photo_set",
+        "viewed_ms:song",
+    }
+)
+
+#: Of those, the ones whose keys come from the sittings alone: a key with no hidden view has no
+#: hidden part. Any other key may be gone with its link, and then keeps the part it was filed with.
+KEYED_BY_SITTINGS: Final = frozenset(
+    {
+        "viewed_ms",
+        "viewed_ms:kind",
+        "viewed_ms:weekday",
+        "sittings",
+        "sittings:kind",
+        "files_viewed",
+        "files_viewed:kind",
+    }
+)
+
+#: The metrics keyed by a thing a User can hide, which hides all of its row.
+BY_HIDEABLE_THING: Final = frozenset(
+    {
+        "viewed_ms:person",
+        "files_viewed:person",
+        "viewed_ms:site",
+        "viewed_ms:tag",
+        "viewed_ms:collection",
+    }
+)
 
 
 async def walls_of(fetch: Fetch, params: Mapping[str, Any]) -> str:
