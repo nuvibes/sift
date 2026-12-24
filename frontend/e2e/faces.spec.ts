@@ -319,9 +319,6 @@ test('a tab pressed on a person does not lose the wall the trail comes back to',
 test('three tabs pressed on a person are one history entry: Back leaves the page', async ({
 	page
 }) => {
-	// Red on the hosted Windows runner while green on four pinned cores: the Back lands on the
-	// person page there. Read from its photograph on that runner before it returns.
-	test.fixme(!!process.env.CI, 'the hosted runner keeps the person page after Back');
 	await setFaces(page, true);
 	await twoPeople(page);
 
@@ -330,9 +327,17 @@ test('three tabs pressed on a person are one history entry: Back leaves the page
 	await expect(page).toHaveURL(/\/organize\/known-people\/idp1/);
 
 	const tabs = page.getByRole('navigation', { name: 'What to show' });
-	for (const name of ['Confirmed', 'Recognized by Sift', 'Needs your input']) {
-		await tabs.getByRole('link', { name }).click();
-		await expect(page).toHaveURL(new RegExp(`/organize/known-people/idp1\\?show=`));
+	// Each tab is waited for by its own address: a press still navigating writes over a Back.
+	const shown = {
+		Confirmed: 'confirmed',
+		'Recognized by Sift': 'matched',
+		'Needs your input': 'suggested'
+	};
+	for (const [name, show] of Object.entries(shown)) {
+		const tab = tabs.getByRole('link', { name });
+		await tab.click();
+		await expect(tab).toHaveAttribute('aria-current', 'page');
+		await expect(page).toHaveURL(new RegExp(`/organize/known-people/idp1\\?show=${show}$`));
 	}
 
 	await page.goBack();

@@ -510,8 +510,10 @@ class SessionStore:
                 subject=Subject(kind="swap", id=session_id),
                 payload=json.dumps(ended),
             )
-            for asker in await connection.execute_fetchall(ASKED_BY, (session_id,)):
-                announce(Audience.of_user(str(asker["user_id"])), About.MESSAGES)
+            asked = list(await connection.execute_fetchall(ASKED_BY, (session_id,)))
+            if asked:
+                # One request opens one swap.
+                announce(Audience.of_user(str(asked[0]["user_id"])), About.MESSAGES)
             return True
 
     async def tell_asker(self, session_id: str) -> None:
