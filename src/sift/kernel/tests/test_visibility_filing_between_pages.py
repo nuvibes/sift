@@ -93,7 +93,7 @@ async def _differences(database: Database) -> list[tuple[str, str, str | None, i
 
 
 async def _answers_are_true(database: Database, said: str) -> None:
-    """Every User's answer for every file is the one the rules give it, whatever a count says."""
+    """For every file, the answer each User has is the one the rules give it, whatever a count says."""
     wrong = [one for one in await _differences(database) if one[0] in _OF_AN_ANSWER]
     assert wrong == [], f"{said}: {wrong[:6]}"
 

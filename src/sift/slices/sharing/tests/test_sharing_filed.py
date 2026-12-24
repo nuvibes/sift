@@ -216,8 +216,9 @@ async def test_only_a_press_that_files_defers_and_a_stop_is_filed_at_boot(
     await _every_page(database)
     await database.execute("DELETE FROM acl_grants WHERE object_id = ?", (root,))
     assert await _rows_wrong(database) == set() and await _filing(database) == 0
-    marked = await database.fetch_all("SELECT user_id, after FROM visibility_refill")
-    assert [(row["user_id"], row["after"]) for row in marked] == [(guest, "")]
+    owed = await database.fetch_all("SELECT user_id FROM visibility_owing")
+    assert [row["user_id"] for row in owed] == [guest]
+    assert await database.fetch_one("SELECT 1 FROM visibility_refill") is None
 
     # Pressed and stopped before a page: the boot files it whole and leaves nobody deferring.
     _held_back(service, monkeypatch)
