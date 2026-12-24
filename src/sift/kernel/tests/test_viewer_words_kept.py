@@ -6,9 +6,21 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+import pytest
 import structlog
 
-from sift.kernel.access import Effect, ObjectType, Repository, Role, index_assets, viewer_words
+from sift.kernel.access import (
+    AllOf,
+    AssetFilter,
+    Effect,
+    ObjectType,
+    Repository,
+    Role,
+    Viewer,
+    Where,
+    index_assets,
+    viewer_words,
+)
 from sift.kernel.db import Connection, Database
 from sift.kernel.forgetting import forget_everywhere
 from sift.kernel.ids import new_id
@@ -196,3 +208,107 @@ async def test_an_index_kept_by_the_triggers_of_version_1_is_not_written_again(
     assert sum(await _held(temp_db, files[1])) == 1
     async with temp_db.write() as connection:
         assert await viewer_words.differences(connection) == []
+
+
+_COLUMNS = ", ".join(viewer_words.COLUMNS)
+_READ = ", ".join(f"f.{column}" for column in viewer_words.COLUMNS)
+
+
+def _of_version_1(name: str, head: str, body: str) -> tuple[str, str]:
+    """A row's trigger as version 1 wrote it: a statement for each index, run for every row."""
+    each = " ".join(
+        body.replace("<<T>>", viewer_words.table(slot)).replace("<<N>>", str(slot)) + ";"
+        for slot in range(1, viewer_words.SLOTS + 1)
+    )
+    return f"DROP TRIGGER {name}", f"CREATE TRIGGER {name} {head} BEGIN {each} END"
+
+
+_VERSION_1 = (
+    *_of_version_1(
+        "viewer_words_shown",
+        "AFTER INSERT ON viewer_assets WHEN EXISTS"
+        " (SELECT 1 FROM viewer_word_slots s WHERE s.user_id = NEW.user_id)",
+        f"INSERT INTO <<T>> (rowid, asset_id, {_COLUMNS}) SELECT r.fts_rowid, r.asset_id, {_READ}"  # noqa: S608
+        " FROM viewer_word_slots s CROSS JOIN assets_fts_rows r ON r.asset_id = NEW.asset_id"
+        " CROSS JOIN assets_fts f ON f.rowid = r.fts_rowid"
+        " WHERE s.slot = <<N>> AND s.user_id = NEW.user_id",
+    ),
+    *_of_version_1(
+        "viewer_words_unshown",
+        "AFTER DELETE ON viewer_assets WHEN EXISTS"
+        " (SELECT 1 FROM viewer_word_slots s WHERE s.user_id = OLD.user_id)",
+        "DELETE FROM <<T>> WHERE rowid IN (SELECT r.fts_rowid FROM viewer_word_slots s"
+        " CROSS JOIN assets_fts_rows r ON r.asset_id = OLD.asset_id"
+        " WHERE s.slot = <<N>> AND s.user_id = OLD.user_id)",
+    ),
+)
+
+
+async def _found(access: Repository, viewer: Viewer) -> set[str]:
+    asked = AssetFilter(where=AllOf((Where("text_match"),)), text="zqxw")
+    page = await access.visible_assets(viewer, limit=50, asset_filter=asked, sort="relevance")
+    assert page.total == len(page.items)
+    return {item.asset.id for item in page.items}
+
+
+@pytest.mark.parametrize("kept_by", ["version 1", "this build", "version 1 brought forward"])
+async def test_a_viewer_is_shown_the_same_words_whichever_triggers_keep_them(
+    access: Repository, actors: Actors, temp_db: Database, kept_by: str
+) -> None:
+    """A viewer holding an index and one holding none, each given and then losing a file with
+    words indexed and a file with none, which asks nothing of any index."""
+    holds, waits = actors.guest, await create_user(temp_db, Role.GUEST)
+    while await temp_db.fetch_one(_WAITING) is None:
+        waits = await create_user(temp_db, Role.GUEST)
+    waiting = [str(row["id"]) for row in await temp_db.fetch_all(_WAITING)]
+    assert waiting == [waits.id]
+    if kept_by != "this build":
+        async with temp_db.write() as connection:
+            for statement in _VERSION_1:
+                await connection.execute(statement)
+    if kept_by == "version 1 brought forward":
+        async with temp_db.write() as connection:
+            await viewer_words.initialize(connection, 1)
+    root_id = new_id()
+    await temp_db.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
+        (root_id, "root", "/library", _EPOCH),
+    )
+    worded, stays, bare = [await _file(temp_db, root_id, f"zqxw {n}.mp4") for n in "abc"]
+    await index_assets(temp_db, asset_ids=[worded, stays])
+    for viewer in (holds, waits):
+        for asset_id in (worded, stays, bare):
+            await access.grant(ObjectType.ITEM, asset_id, viewer.id, Effect.SHARE)
+    for viewer in (holds, waits):
+        assert await _found(access, viewer) == {worded, stays}
+    assert [sum(await _held(temp_db, one)) for one in (worded, stays, bare)] == [1, 1, 0]
+
+    await access.revoke(ObjectType.ITEM, bare, holds.id, Effect.SHARE)
+    await access.revoke(ObjectType.ITEM, bare, waits.id, Effect.SHARE)
+    await access.revoke(ObjectType.ITEM, worded, waits.id, Effect.SHARE)
+    assert await _found(access, holds) == {worded, stays}
+    assert await _found(access, waits) == {stays}
+
+    await access.revoke(ObjectType.ITEM, worded, holds.id, Effect.SHARE)
+    for viewer in (holds, waits):
+        assert await _found(access, viewer) == {stays}
+    assert [sum(await _held(temp_db, one)) for one in (worded, stays, bare)] == [0, 1, 0]
+    async with temp_db.write() as connection:
+        assert await viewer_words.differences(connection) == []
+
+
+async def test_a_row_taken_from_a_viewer_with_no_index_costs_the_guard_alone(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    """Handed to the step as well, each row adds over 20 steps more."""
+    guest = actors.guest.id
+    files = await _shared(access, temp_db, guest, 40)
+    async with temp_db.write() as connection:
+        await connection.execute("DELETE FROM viewer_word_slots")
+        guarded = await _steps_a_row_taken(connection, guest, len(files))
+    # In a write of its own: a schema change undone to a savepoint is read again whole, and counted.
+    await temp_db.execute("DROP TRIGGER viewer_words_unshown")
+    async with temp_db.write() as connection:
+        away = await _steps_a_row_taken(connection, guest, len(files))
+        await viewer_words.rebuild(connection)
+    assert 0 < guarded - away < 20

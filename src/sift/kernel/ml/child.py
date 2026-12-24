@@ -26,13 +26,14 @@ import dataclasses
 import io
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
 import threading
 import time
 import weakref
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import IO, TYPE_CHECKING, Any
 
 import numpy as np
@@ -75,14 +76,20 @@ _CHILD_LOG = get_logger("sift.kernel.ml.worker")
 _LEVELS = frozenset({"debug", "info", "warning", "error", "critical"})
 
 
-def relay_line(line: str, pid: int | None) -> None:
-    """One line the child wrote to its errors, into this log: a record as it was written, and
-    anything else (a traceback, the runtime's own words) as `ml.child.said`."""
+def _record(line: str | bytes) -> dict[str, Any] | None:
+    """The worker's own log record this line holds, or None for anything else."""
     try:
         record = json.loads(line)
     except ValueError:
-        record = None
-    if not isinstance(record, dict) or not isinstance(record.get("event"), str):
+        return None
+    return record if isinstance(record, dict) and isinstance(record.get("event"), str) else None
+
+
+def relay_line(line: str, pid: int | None) -> None:
+    """One line the child wrote to its errors, into this log: a record as it was written, and
+    anything else (a traceback, the runtime's own words) as `ml.child.said`."""
+    record = _record(line)
+    if record is None:
         _CHILD_LOG.warning("ml.child.said", child_pid=pid, line=line)
         return
     event = record.pop("event")
@@ -93,26 +100,61 @@ def relay_line(line: str, pid: int | None) -> None:
     said(event, child_pid=pid, **record)
 
 
-def text_of(raw: bytes) -> str:
-    """One line of the child's errors as text. A native library may write UTF-16 there: its
-    lines carry a NUL in every second byte, and the last one lands at the head of the next line."""
-    raw = raw.removesuffix(b"\n")
-    if raw.startswith(codecs.BOM_UTF16_LE):
-        return raw[2:].decode("utf-16-le", "backslashreplace")
-    if raw.startswith(b"\x00"):
-        raw = raw[1:]
-    if b"\x00" in raw:
-        return raw.decode("utf-16-le", "backslashreplace")
-    return raw.decode("utf-8", "backslashreplace")
+#: What may be a record at the end of a line: one object, and the worker's log writes only ASCII.
+_OBJECT_AT_THE_END = re.compile(rb'\{"[ -~]*\}\r?\n?\Z')
 
 
-def _parts(raw: bytes) -> list[bytes]:
-    """The line whole, or a native library's wide words with no line end of their own and the
-    plain record written behind them, apart."""
-    end = raw.rfind(b"\x00") + 1
-    if end and raw.startswith(b'{"', end) and raw.rstrip().endswith(b"}"):
-        return [raw[:end], raw[end:]]
-    return [raw]
+def _wide(said: bytes) -> bool:
+    """Whether these are a native library's words, written in UTF-16, not the worker's UTF-8."""
+    return b"\x00" in said[1:] or said.startswith(codecs.BOM_UTF16_LE)
+
+
+def _lead(said: bytes) -> int:
+    """1 where wide words begin one byte in, else 0: a Latin letter's NUL is its second byte."""
+    return int(said[::2].count(0) > said[1::2].count(0))
+
+
+def _text_of(said: bytes) -> str:
+    """A whole line's bytes as text; what can't be read is escaped, never dropped."""
+    if not _wide(said):
+        return said.removeprefix(b"\x00").decode("utf-8", "backslashreplace")
+    lead = _lead(said)
+    before = said[:lead].strip(b"\x00").decode("utf-8", "backslashreplace")
+    words = said[lead:].decode("utf-16-le", "backslashreplace")
+    return before + words.removeprefix("\ufeff")
+
+
+def _record_behind(said: bytes) -> int:
+    """Where a record starts behind words with no line end of their own; 0 where none does."""
+    found = _OBJECT_AT_THE_END.search(said)
+    if found is None or not found.start() or _record(found[0]) is None:
+        return 0
+    return found.start()
+
+
+def lines_of(pipe: IO[bytes]) -> Iterator[str]:
+    """The child's errors as lines, each in the encoding it was written in.
+
+    A wide newline is two bytes, and a wide letter can hold a newline's byte, so a wide line ends
+    only at a whole newline. A record ends whatever came before it."""
+    held = b""
+    while raw := pipe.readline():
+        said, held = held + raw, b""
+        if at := _record_behind(said):
+            yield _text_of(said[:at])
+            said = said[at:]
+        elif _wide(said) and said.endswith(b"\n"):
+            if (len(said) - _lead(said)) % 2 == 0:
+                held = said
+                continue
+            # The newline's own second byte, or the rest of a letter.
+            said += (after := pipe.read(1))
+            if after not in (b"", b"\x00"):
+                held = said
+                continue
+        yield _text_of(said)
+    if held:
+        yield _text_of(held)
 
 
 def relay(pipe: IO[bytes] | None, pid: int | None) -> None:
@@ -120,11 +162,10 @@ def relay(pipe: IO[bytes] | None, pid: int | None) -> None:
     if pipe is None:
         return
     with contextlib.suppress(OSError, ValueError):
-        for raw in iter(pipe.readline, b""):
-            for part in _parts(raw):
-                line = text_of(part).strip()
-                if line:
-                    relay_line(line, pid)
+        for said in lines_of(pipe):
+            line = said.strip()
+            if line:
+                relay_line(line, pid)
 
 
 #: The module the child runs. Named here and nowhere else, so the parent and the worker cannot

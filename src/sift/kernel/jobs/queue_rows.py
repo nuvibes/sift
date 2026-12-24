@@ -84,7 +84,7 @@ class JobFailedPermanently(Exception):
     """Raised by a handler for a failure no retry can fix (a folder not plugged in, a file that
     does not decode): the job goes straight to `failed`, and its words are what the screen says."""
 
-    #: An outcome the library already explains (its file is gone), not a fault: said at info.
+    #: An outcome the library already explains (its file is gone), not a fault: said at debug.
     expected = False
 
     for_a_person = True

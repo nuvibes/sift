@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +14,12 @@ import pytest
 
 from sift.kernel import subprocess as sp
 from sift.kernel.config import Settings
+from sift.kernel.hardware import HardwareReport
 from sift.kernel.long_lived import in_a_job
 from sift.kernel.ml import child as ml_child
+from sift.kernel.ml import steps
 from sift.kernel.ml.runtime import DeviceUnavailable
+from sift.kernel.ml.weights import WeightStore
 from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
 
 pytestmark = pytest.mark.skipif(not ON_WINDOWS, reason="the job calls are Windows' own")
@@ -81,3 +85,40 @@ def test_the_device_question_s_child_runs_only_once_its_job_holds_it(
 
     assert ran_first == [False]
     assert held[:1] == [True]
+
+
+def _start_the_model_process(folder: Path) -> None:
+    settings = Settings(data_dir=folder / "data", cache_dir=folder / "cache")
+    machine = HardwareReport(
+        cpu_count=4,
+        total_ram_bytes=8 << 30,
+        worker_concurrency=3,
+        cuda=False,
+        rocm=False,
+        transcode_encoders=(),
+        warnings=(),
+    )
+    ml_child.ChildRunner(WeightStore(settings, "probe"), machine)._start()
+
+
+@pytest.mark.parametrize(
+    ("module", "start"),
+    [(ml_child, _start_the_model_process), (steps, lambda _folder: steps.start_worker())],
+    ids=["the model process", "a preparation process"],
+)
+def test_a_model_s_process_runs_only_once_its_job_holds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module: Any, start: Callable[[Path], None]
+) -> None:
+    mark = tmp_path / "ran"
+    ran_first = _late(monkeypatch, mark)
+    monkeypatch.setattr(module, "launch_prefix", lambda _priority: [])
+    monkeypatch.setattr(
+        module, "worker_command", lambda *_args: [REAL_PYTHON, "-c", _MARK, str(mark), "0"]
+    )
+
+    # It ends without answering, once it has been let run.
+    with pytest.raises(DeviceUnavailable):
+        start(tmp_path)
+
+    assert ran_first == [False]
+    assert mark.exists()

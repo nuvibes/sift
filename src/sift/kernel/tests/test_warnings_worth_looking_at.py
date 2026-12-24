@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A warning is something a person running Sift should look at: a job whose file is gone, and a
-file deleted between a folder's listing and its read, are outcomes said at info."""
+file deleted between a folder's listing and its read, are outcomes said below a warning."""
 
 from __future__ import annotations
 
