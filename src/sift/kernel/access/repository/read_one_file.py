@@ -36,6 +36,8 @@ from sift.kernel.content import (
     location_from_row,
     params_key,
 )
+from sift.kernel.content.opened import OpenedFile
+from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.serving import art_version
 
 
@@ -211,6 +213,25 @@ class OneFileReads(RepositoryCore):
                 try:
                     return await self._content.path_of(location)
                 except ArchiveRefused:
+                    continue
+        return None
+
+    async def open_to_watch(
+        self, viewer: Viewer, asset_id: str, *, listed: list[float] | None = None
+    ) -> OpenedFile | None:
+        """`locate`, with the file opened: its check, its size and its bytes are one open. A copy
+        that does not open passes to the next. The caller closes it (`OpenedFile.let_go`)."""
+        if await self.open_asset(viewer, asset_id) is None:
+            return None
+        rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
+        if listed is not None:
+            listed.append(time.perf_counter())
+        for row in rows:
+            location = location_from_row(row)
+            if location.status is LocationStatus.PRESENT:
+                try:
+                    return await self._content.open_to_watch(location)
+                except (ArchiveRefused, OSError, StoppedAnswering):
                     continue
         return None
 

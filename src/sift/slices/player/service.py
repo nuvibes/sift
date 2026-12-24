@@ -11,15 +11,19 @@ import asyncio
 import math
 import re
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import BinaryIO, NamedTuple
+from typing import NamedTuple
+
+from fastapi.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from sift.kernel import lanes
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset
+from sift.kernel.content.opened import OpenedFile, open_path
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, JobState
 from sift.kernel.log import get_logger
 from sift.kernel.media import Accelerator, Encoder
@@ -121,15 +125,31 @@ def capped(span: ByteRange, header: str | None, limit: int) -> ByteRange:
     return ByteRange(start=span.start, end=span.start + limit - 1, size=span.size)
 
 
-def _opened_at(path: Path, offset: int) -> BinaryIO:
-    """Open a file and seek to the range's start, off the loop in one hop."""
-    handle = path.open("rb")
-    handle.seek(offset)
-    return handle
+class Sent(StreamingResponse):
+    """A response read from a file already open, let go however the response ends, also where not
+    one byte of it was asked for."""
+
+    def __init__(
+        self,
+        opened: OpenedFile,
+        chunks: AsyncIterator[bytes],
+        *,
+        status_code: int,
+        media_type: str,
+        headers: Mapping[str, str],
+    ) -> None:
+        super().__init__(chunks, status_code=status_code, media_type=media_type, headers=headers)
+        self._opened = opened
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._opened.let_go()
 
 
-async def read_range(
-    path: Path,
+async def read_opened(
+    opened: OpenedFile,
     span: ByteRange,
     *,
     gone: Callable[[], Awaitable[bool]] | None = None,
@@ -138,39 +158,45 @@ async def read_range(
     """Stream exactly the requested bytes in bounded chunks, each read on a thread.
 
     A read on the event loop stalls every other stream; `gone` stops a read nobody waits for. One
-    its storage stops answering (`lanes.StoppedAnswering`) ends the response there.
+    its storage stops answering (`lanes.StoppedAnswering`) ends the response there. Whoever opened
+    the file closes it.
     """
-    remaining = span.length
+    sent = 0
+    while sent < span.length:
+        if gone is not None and await gone():
+            return
+        wanted = min(tuning.STREAM_CHUNK_BYTES, span.length - sent)
+        reading = partial(on_serving_thread, opened.read, span.start + sent, wanted)
+        try:
+            chunk = await lanes.answer(opened.path, reading)
+        except lanes.StoppedAnswering:
+            log.warning("player.stream_stopped_answering", sent=sent)
+            return
+        if not chunk:
+            return
+        sent += len(chunk)
+        if played is not None:
+            played()
+        yield chunk
+
+
+async def read_range(
+    path: Path, span: ByteRange, *, played: Callable[[], None] | None = None
+) -> AsyncIterator[bytes]:
+    """`read_opened` of the file at `path`, closed by the time the last byte is sent."""
     try:
-        opened = await lanes.answer(path, partial(on_serving_thread, _opened_at, path, span.start))
+        opened = await lanes.answer(path, partial(on_serving_thread, open_path, path))
     except lanes.StoppedAnswering:
         log.warning("player.stream_stopped_answering", sent=0)
         return
-    out = False
     try:
-        while remaining > 0:
-            if gone is not None and await gone():
-                return
-            wanted = min(tuning.STREAM_CHUNK_BYTES, remaining)
-            out = True
-            try:
-                chunk = await lanes.answer(path, partial(on_serving_thread, opened.read, wanted))
-            except lanes.StoppedAnswering:
-                log.warning("player.stream_stopped_answering", sent=span.length - remaining)
-                return
-            out = False
-            if not chunk:
-                return
-            remaining -= len(chunk)
-            if played is not None:
-                played()
+        async for chunk in read_opened(opened, span, played=played):
             yield chunk
     finally:
-        if out:
-            # A read still out holds the handle's lock, and a close here would wait on the loop.
-            asyncio.get_running_loop().run_in_executor(None, opened.close)
-        else:
-            opened.close()
+        closing = opened.let_go()
+        # A read still out holds the file, and waiting for its close would wait for the read.
+        if not opened.reading:
+            await asyncio.shield(closing)
 
 
 def plan_query(plan: policy.Plan) -> str:
@@ -540,6 +566,24 @@ SERVICE: Part[PlayerService] = Part("player")
 SLOW_FIRST_BYTES_SECONDS = 0.4
 
 
+#: How long a library folder is doubted after a file in it would not open.
+DOUBTED_SECONDS = 60.0
+
+#: By library folder, when a file in it last would not open.
+_DOUBTED: dict[str, float] = {}
+
+
+def doubt(folders: Iterable[str]) -> None:
+    """A file in these library folders would not open, so a plan looks before it promises one."""
+    now = time.monotonic()
+    _DOUBTED.update(dict.fromkeys(folders, now))
+
+
+def doubted(folders: Iterable[str]) -> bool:
+    now = time.monotonic()
+    return any(now - _DOUBTED.get(one, -math.inf) < DOUBTED_SECONDS for one in folders)
+
+
 class OpenMarks(NamedTuple):
     """When each step before a stream's first bytes ended, as `time.perf_counter` read it."""
 
@@ -550,9 +594,8 @@ class OpenMarks(NamedTuple):
     derived: float
     #: Where its copies are.
     listed: float
-    #: The copy's path checked against its folder.
-    located: float
-    sized: float
+    #: The copy checked against its folder, opened, and its size known.
+    held: float
 
 
 def _ms(seconds: float) -> float:
@@ -573,20 +616,35 @@ async def watched(
 
 
 def said_if_slow(path: Path, marks: OpenMarks) -> None:
-    """Where slow first bytes went: finding the file, in its four steps, asking its size, and
-    the first read."""
+    """Where slow first bytes went: finding the file, in its three steps, opening it, and the
+    first read. Only the last two ask the file's storage anything."""
     now = time.perf_counter()
     if now - marks.asked < SLOW_FIRST_BYTES_SECONDS:
         return
     log.info(
         "player.stream_slow",
         first_bytes_ms=_ms(now - marks.asked),
-        found_ms=_ms(marks.located - marks.asked),
+        found_ms=_ms(marks.listed - marks.asked),
         access_ms=_ms(marks.opened - marks.asked),
         derivative_ms=_ms(marks.derived - marks.opened),
         locate_ms=_ms(marks.listed - marks.derived),
-        confine_ms=_ms(marks.located - marks.listed),
-        size_ms=_ms(marks.sized - marks.located),
-        read_ms=_ms(now - marks.sized),
+        open_ms=_ms(marks.held - marks.listed),
+        read_ms=_ms(now - marks.held),
         remote=lanes.storage_for(path).remote,
+    )
+
+
+def plan_said_if_slow(asked: float, opened: float, decided: float, looked: float | None) -> None:
+    """Where a slow plan went, which a start waits for before its stream is asked for. `looked` is
+    when the file's storage had said whether it can be read, None where it was not asked."""
+    now = time.perf_counter()
+    if now - asked < SLOW_FIRST_BYTES_SECONDS:
+        return
+    log.info(
+        "player.plan_slow",
+        plan_ms=_ms(now - asked),
+        access_ms=_ms(opened - asked),
+        decide_ms=_ms(decided - opened),
+        lookup_ms=None if looked is None else _ms(looked - decided),
+        rest_ms=_ms(now - (decided if looked is None else looked)),
     )

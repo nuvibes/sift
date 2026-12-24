@@ -825,7 +825,8 @@ async def test_reading_stops_when_the_client_has_gone(tmp_path: Path) -> None:
     An abandoned read holds a thread from the pool the API and every other stream share, so the
     cost of finishing it is paid by whoever asks for something next.
     """
-    from sift.slices.player.service import read_range
+    from sift.kernel.content.opened import open_path
+    from sift.slices.player.service import read_opened
 
     path = tmp_path / "clip.bin"
     path.write_bytes(b"x" * (4 * tuning.STREAM_CHUNK_BYTES))
@@ -840,7 +841,7 @@ async def test_reading_stops_when_the_client_has_gone(tmp_path: Path) -> None:
         return asked > 2
 
     collected = 0
-    async for chunk in read_range(path, span, gone=gone):
+    async for chunk in read_opened(open_path(path), span, gone=gone):
         collected += len(chunk)
 
     assert collected == 2 * tuning.STREAM_CHUNK_BYTES
@@ -849,7 +850,8 @@ async def test_reading_stops_when_the_client_has_gone(tmp_path: Path) -> None:
 
 async def test_a_read_that_is_still_wanted_runs_to_the_end(tmp_path: Path) -> None:
     """The other half of the check above: being asked must not be what stops it."""
-    from sift.slices.player.service import read_range
+    from sift.kernel.content.opened import open_path
+    from sift.slices.player.service import read_opened
 
     path = tmp_path / "clip.bin"
     path.write_bytes(b"x" * 100)
@@ -860,7 +862,7 @@ async def test_a_read_that_is_still_wanted_runs_to_the_end(tmp_path: Path) -> No
         return False
 
     collected = b""
-    async for chunk in read_range(path, span, gone=gone):
+    async for chunk in read_opened(open_path(path), span, gone=gone):
         collected += chunk
 
     assert collected == b"x" * 100

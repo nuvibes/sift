@@ -25,7 +25,7 @@ from sift.kernel.wiring import QUEUE, part_of_app
 from sift.slices.player import policy, tuning
 from sift.slices.player.cache import SegmentCache
 from sift.slices.player.service import PlayerService, SegmentUnavailable
-from sift.slices.player.tests.conftest import ANCIENT, Library, sign_in, write
+from sift.slices.player.tests.conftest import ANCIENT, REFUSED, Library, sign_in, write
 from sift.slices.player.tests.conftest import asset as an_asset
 from sift.slices.player.tests.conftest import db_path as _db_path
 from sift.slices.player.transcode import render
@@ -289,19 +289,20 @@ def test_a_file_gone_from_a_folder_that_answers_is_said_to_be_gone(
     client: TestClient, library: Library, idle_workers: None
 ) -> None:
     """Moved away since the last scan: the browser's refusal of its address must not be read as a
-    codec it cannot play, so the plan says the copy cannot be read, and which scan will find it."""
+    codec it cannot play, so the plan asked for after it says the copy cannot be read, and which
+    scan will find it."""
     sign_in(client)
     asset_id = library.id_of("h264")
     for kept in (library.media / "clips").glob("h264-*"):
         kept.unlink()
 
-    gone = client.post(f"/api/assets/{asset_id}/playback", json=ANCIENT).json()
+    gone = client.post(f"/api/assets/{asset_id}/playback", json=REFUSED).json()
     assert gone["unreadable"] == "gone"
     assert gone["scan_queued"] is False
 
     queue = part_of_app(client.app, QUEUE)  # type: ignore[arg-type]
     client.portal.call(queue.enqueue, "scan", {"root_id": library.root})  # type: ignore[union-attr]
-    coming = client.post(f"/api/assets/{asset_id}/playback", json=ANCIENT).json()
+    coming = client.post(f"/api/assets/{asset_id}/playback", json=REFUSED).json()
     assert coming["scan_queued"] is True
 
 
@@ -312,7 +313,7 @@ def test_a_file_on_a_folder_that_does_not_answer_is_said_to_be_away(
     asset_id = library.id_of("h264")
     shutil.rmtree(library.media)
 
-    plan = client.post(f"/api/assets/{asset_id}/playback", json=ANCIENT).json()
+    plan = client.post(f"/api/assets/{asset_id}/playback", json=REFUSED).json()
 
     assert plan["unreadable"] == "away"
 

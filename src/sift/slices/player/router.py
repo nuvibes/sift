@@ -10,20 +10,29 @@ from __future__ import annotations
 import asyncio
 import os
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse
 from pydantic import Field
 
 from sift.kernel import lanes, places, places_kept, places_served, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.attention import PLAYED
-from sift.kernel.content import Asset, ContentStore, DerivativeKind, UserStateStore, VerdictProduct
+from sift.kernel.content import (
+    Asset,
+    ContentStore,
+    DerivativeKind,
+    Location,
+    LocationStatus,
+    UserStateStore,
+    VerdictProduct,
+)
+from sift.kernel.content.opened import OpenedFile, open_path, open_to_watch
 from sift.kernel.front_door import on_sifts_own_device
 from sift.kernel.ingress import media_name
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, registered_families
@@ -48,10 +57,14 @@ from sift.slices.player.service import (
     ByteRange,
     OpenMarks,
     PlayerService,
+    Sent,
     byte_range,
     capped,
+    doubt,
+    doubted,
     plan_query,
-    read_range,
+    plan_said_if_slow,
+    read_opened,
     watched,
 )
 
@@ -123,18 +136,41 @@ def _plan_url(base: str, plan: policy.Plan) -> str:
     return f"{base}/hls/index.m3u8{plan_query(plan)}"
 
 
-async def _where_it_is(
-    access: Repository, viewer: Viewer, content: ContentStore, queue: JobQueue, asset_id: str
-) -> tuple[Asset, Path | None, Literal["gone", "away"] | None, bool]:
-    """The file as it will be sent (`policy.as_served`), or the 404 `stream` would give; a file
-    recorded where it no longer is fails like one the browser cannot decode, so it is said."""
+async def _recorded(
+    access: Repository, viewer: Viewer, content: ContentStore, asset_id: str
+) -> tuple[Asset, Path | None, tuple[str, ...]]:
+    """The file, its repaired copy and the folders its copies are in, or the 404 `stream` would
+    give, off Sift's own records."""
     asset = await _open(access, viewer, asset_id)
     repaired = await access.locate_derivative(viewer, asset.id, DerivativeKind.REMUX)
-    if repaired is None and await access.locate(viewer, asset.id) is None:
-        raise _missing()
-    unreadable = None if repaired is not None else await _unreadable(content, asset.id)
-    scan_queued = unreadable is not None and await _scan_queued(content, queue, asset.id)
-    return asset, repaired, unreadable, scan_queued
+    present = await _present(content, asset.id)
+    if repaired is None and all(one.inside_an_archive for one in present):
+        # A picture in an archive is there only when the archive gives it up.
+        held = await access.open_to_watch(viewer, asset.id) if present else None
+        if held is None:
+            raise _missing()
+        held.let_go()
+    return asset, repaired, tuple(one.root_id for one in present)
+
+
+async def _present(content: ContentStore, asset_id: str) -> list[Location]:
+    copies = await content.locations(asset_id)
+    return [one for one in copies if one.status is LocationStatus.PRESENT]
+
+
+async def _looked_for(
+    content: ContentStore, queue: JobQueue, asset_id: str, folders: Sequence[str]
+) -> tuple[Literal["gone", "away"] | None, bool, float]:
+    """Why the file cannot be read, whether a scan for it is queued, and when its storage had said.
+
+    Not asked for a file played as it is, whose own stream answers, unless a file in its folder
+    would not open lately (`doubted`): the player then asks again, and Theater steps over the rest."""
+    unreadable = await _unreadable(content, asset_id)
+    looked = time.perf_counter()
+    if unreadable is not None:
+        doubt(folders)
+    queued = unreadable is not None and await _scan_queued(content, queue, asset_id)
+    return unreadable, queued, looked
 
 
 @router.post("/assets/{asset_id}/playback", dependencies=[Depends(csrf_protect)])
@@ -154,9 +190,9 @@ async def plan_playback(
 
     `fallback`: the element refused the file as planned, so it is converted.
     """
-    asset, repaired, unreadable, scan_queued = await _where_it_is(
-        access, viewer, content, queue, asset_id
-    )
+    asked = time.perf_counter()
+    asset, repaired, folders = await _recorded(access, viewer, content, asset_id)
+    opened = time.perf_counter()
     client = _client_of(capabilities)
     settings = part_of(request, SETTINGS)
     hardware = part_of(request, HARDWARE)
@@ -179,6 +215,11 @@ async def plan_playback(
     )
     del settings  # the plan needs none of it; kept explicit so the dependency is not re-added
 
+    decided = time.perf_counter()
+    unreadable, scan_queued, looked = None, False, None
+    if repaired is None and (plan.route is not policy.Route.DIRECT or doubted(folders)):
+        unreadable, scan_queued, looked = await _looked_for(content, queue, asset.id, folders)
+
     plan = await _unread(request, content, asset, plan, viewer)
     _say_planned(asset, capabilities, client, plan, fallback=fallback)
 
@@ -188,6 +229,7 @@ async def plan_playback(
     # Through the same rule that stored it, so a raised minimum applies now.
     state = await user_state.state_of(asset_id, viewer.id)
     resume_ms = await _resume_where(request, viewer.id, asset, state.resume_ms)
+    plan_said_if_slow(asked, opened, decided, looked)
 
     return PlaybackPlan(
         route=plan.route.value,
@@ -532,29 +574,55 @@ async def stream(
     repaired = await access.locate_derivative(viewer, asset.id, DerivativeKind.REMUX)
     derived = time.perf_counter()
     listed: list[float] = []
-    path = repaired or await access.locate(viewer, asset.id, listed=listed)
-    if path is None:
+    if repaired is None:
+        held = await access.open_to_watch(viewer, asset.id, listed=listed)
+    else:
+        held = await _kept_opened(repaired)
+    if held is None:
+        doubt([one.root_id for one in await _present(part_of(request, wiring.CONTENT), asset.id)])
         raise _missing()
-    # From here, so the size asked of a share is not behind an import's reads either.
-    lanes.looked_at(path)
-    located = time.perf_counter()
-
+    marks = OpenMarks(asked, opened, derived, (listed or [derived])[0], time.perf_counter())
     try:
-        stat = await lanes.answer(path, partial(on_serving_thread, path.stat))
+        return await _streamed(request, access, viewer, asset, held, marks, repaired is not None)
+    except BaseException:
+        held.let_go()
+        raise
+
+
+async def _kept_opened(path: Path) -> OpenedFile | None:
+    """A copy Sift keeps, open; None for one that is not there."""
+    try:
+        return await open_to_watch(path, partial(open_path, path))
     except (OSError, lanes.StoppedAnswering):
-        raise _missing() from None
-    found = listed[0] if listed else located
-    marks = OpenMarks(asked, opened, derived, found, located, time.perf_counter())
+        return None
 
-    blanks, copy = (None, None) if viewer.is_admin else await _unplaced(request, path, stat)
+
+async def _streamed(
+    request: Request,
+    access: Repository,
+    viewer: Viewer,
+    asset: Asset,
+    held: OpenedFile,
+    marks: OpenMarks,
+    repaired: bool,
+) -> Response:
+    """The answer that sends an open file, which it closes; one that sends nothing closes it now."""
+    blanks, copy = (
+        (None, None) if viewer.is_admin else await _unplaced(request, held.path, held.stat)
+    )
     if copy is not None:
-        path, stat = copy, await on_serving_thread(copy.stat)
+        held.let_go()
+        kept = await _kept_opened(copy)
+        if kept is None:
+            raise _missing()
+        held = kept
 
-    size = stat.st_size
+    size = held.stat.st_size
     raw_range = request.headers.get("range")
     try:
         span = byte_range(raw_range, size)
     except ValueError:
+        held.let_go()
         return Response(
             status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
             headers={"Content-Range": f"bytes */{size}", **_CACHE_PRIVATE},
@@ -568,25 +636,33 @@ async def stream(
     played = PLAYED.now if asset.media_type == "video" else None
 
     def sent(span: ByteRange) -> AsyncIterator[bytes]:
-        read = read_range(path, span, gone=request.is_disconnected, played=played)
-        held = _while_allowed(read, request, access, viewer, asset.id)
-        return watched(path, places_served.blanked(held, span.start, blanks), marks)
+        read = read_opened(held, span, gone=request.is_disconnected, played=played)
+        allowed = _while_allowed(read, request, access, viewer, asset.id)
+        return watched(held.path, places_served.blanked(allowed, span.start, blanks), marks)
 
     if span is None:
         headers["Content-Length"] = str(size)
         whole = byte_range(f"bytes=0-{size - 1}", size) if size else None
         if whole is None:
+            held.let_go()
             return Response(
                 status_code=status.HTTP_200_OK,
                 headers=headers,
                 media_type=media_type,
             )
-        return StreamingResponse(sent(whole), media_type=media_type, headers=headers)
+        return Sent(
+            held,
+            sent(whole),
+            status_code=status.HTTP_200_OK,
+            media_type=media_type,
+            headers=headers,
+        )
 
     span = capped(span, raw_range, tuning.MAX_OPEN_RANGE_BYTES)
     headers["Content-Range"] = span.content_range
     headers["Content-Length"] = str(span.length)
-    return StreamingResponse(
+    return Sent(
+        held,
         sent(span),
         status_code=status.HTTP_206_PARTIAL_CONTENT,
         media_type=media_type,

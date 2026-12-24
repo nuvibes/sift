@@ -7,17 +7,18 @@ import asyncio
 import json
 import os
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from sift.kernel import lanes
-from sift.kernel.archives import extract_member
+from sift.kernel.archives import ArchiveRefused, extract_member
 from sift.kernel.changes import announce_arrival, who_may_see_these_files
 from sift.kernel.content.identity_local_copies import LocalCopies, _handed_out
 from sift.kernel.content.identity_models import Carrier, Location, LocationStatus, location_from_row
 from sift.kernel.content.identity_paths import _confine_to_root, check_rel_path
+from sift.kernel.content.opened import OpenedFile, open_in_root, open_path, open_to_watch
 from sift.kernel.content.placeless import STRANDED
 from sift.kernel.content.still_there import still_there
 from sift.kernel.content.transfers import folder_moving, moving_at
@@ -220,6 +221,23 @@ _STILL_RECORDED = (
 )
 
 _ROOT_PATH = "SELECT abs_path FROM library_roots WHERE id = ?"
+
+
+#: The upkeep under way that nobody waits for: the loop itself holds a task only weakly.
+_UPKEEP: set[asyncio.Task[None]] = set()
+
+
+def _later(work: Coroutine[Any, Any, None]) -> None:
+    """Run `work` behind an answer already given; what it fails on is logged, never raised."""
+    task = asyncio.create_task(work, name="content.cache_keep")
+    _UPKEEP.add(task)
+    task.add_done_callback(_kept)
+
+
+def _kept(task: asyncio.Task[None]) -> None:
+    _UPKEEP.discard(task)
+    if not task.cancelled() and (failed := task.exception()) is not None:
+        log.warning("content.cache_not_kept", error=type(failed).__name__)
 
 
 class KnownPlace(NamedTuple):
@@ -746,36 +764,64 @@ class Places(LocalCopies):
     async def container_path_of(self, location: Location) -> Path:
         """The file on disk that HOLDS this location's bytes (for an archive member, the ARCHIVE),
         producing nothing: "is it still on disk?" asked of `path_of` would find a cached copy."""
+        candidate, root = await self._recorded(location)
+        # A symlink inside the root can still lead out of it, so the resolved path is confined and
+        # opened; resolving reads the disk, so it runs on the SERVING threads.
+        return await on_serving_thread(_confine_to_root, candidate, root, location.id)
+
+    async def open_to_watch(self, location: Location) -> OpenedFile:
+        """The file `path_of` answers, opened and checked in one trip to its storage."""
+        if location.inside_an_archive:
+            path = await self._materialised(location, waited_on=True)
+            return await open_to_watch(path, partial(open_path, path))
+        candidate, root = await self._recorded(location)
+        return await open_to_watch(candidate, partial(open_in_root, candidate, root, location.id))
+
+    async def _recorded(self, location: Location) -> tuple[Path, Path]:
+        """The path a row records and its library folder, before the disk is asked anything."""
         row = await self._db.fetch_one(_ROOT_PATH, (location.root_id,))
         if row is None:
             raise LookupError(f"location {location.id} points at a root that no longer exists")
 
         root = Path(str(row["abs_path"]))
-        candidate = root / check_rel_path(location.archive_rel_path or location.rel_path)
-        # A symlink inside the root can still lead out of it, so the resolved path is confined and
-        # opened; resolving reads the disk, so it runs on the SERVING threads.
-        return await on_serving_thread(_confine_to_root, candidate, root, location.id)
+        return root / check_rel_path(location.archive_rel_path or location.rel_path), root
 
-    async def _materialised(self, location: Location) -> Path:
+    async def _materialised(self, location: Location, *, waited_on: bool = False) -> Path:
         """One picture pulled out of its archive into the cache, when a reader needs it: a cache,
         never an unpacking. Filed under the ASSET's id (minted per set of bytes), so a copy already
         there is correct. The archive is confined as every read is; `extract_member` re-proves the
-        member's name. The pull is a read of the archive's storage, so it takes a place in its lane.
+        member's name. The pull is a read of the archive's storage, so it takes a place in its lane;
+        one somebody is waiting to see (`waited_on`) is read as a stream is, outside it, and is
+        answered before the cache is held to its budget.
         """
         archive = await self.container_path_of(location)
         member = location.member_path or ""
         destination = (
             self._settings.cache_dir / self.ARCHIVE_CACHE / location.asset_id / Path(member).name
         )
-        if await asyncio.to_thread(destination.is_file):
+        look = on_serving_thread if waited_on else asyncio.to_thread
+        if await look(destination.is_file):
             return _handed_out(destination)
-        written = await lanes.read_moving(
-            archive,
-            lambda moved: extract_member(
+
+        def pull(moved: lanes.Moved) -> int:
+            return extract_member(
                 archive, member, destination, cache_dir=self._settings.cache_dir, moved=moved
-            ),
-        )
-        lanes.note_read(archive, written)
+            )
+
+        if waited_on:
+            moved = lanes.Moved(lanes.NO_PROGRESS_SECONDS)
+            try:
+                async with lanes.watching(archive):
+                    await lanes.answer(archive, lambda: on_serving_thread(pull, moved), moved)
+            except ArchiveRefused:
+                # A pass that pulled the same picture first may be reading it, which on Windows
+                # refuses the rename onto it.
+                if not await on_serving_thread(destination.is_file):
+                    raise
+            _handed_out(destination)
+            _later(self._keep(self.ARCHIVE_CACHE, self.ARCHIVE_CACHE_BUDGET, destination))
+            return destination
+        lanes.note_read(archive, await lanes.read_moving(archive, pull))
         _handed_out(destination)
         # Only after writing a NEW one: on every hit, a free read would become a directory walk.
         await self._keep(self.ARCHIVE_CACHE, self.ARCHIVE_CACHE_BUDGET, destination)

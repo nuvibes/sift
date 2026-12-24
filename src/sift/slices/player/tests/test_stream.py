@@ -27,6 +27,7 @@ from sift.kernel import lanes
 from sift.kernel.attention import Played
 from sift.kernel.content import Location, identity_places
 from sift.kernel.content.mounts import Storage
+from sift.kernel.content.opened import OpenedFile
 from sift.kernel.ids import new_id
 from sift.slices.player import tuning
 from sift.slices.player.tests.conftest import MODERN, Library, db_path, sign_in, write
@@ -477,10 +478,6 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
         answer = staticmethod(lanes.answer)
 
         @staticmethod
-        def looked_at(path: Path) -> None:
-            marks.append("asked")
-
-        @staticmethod
         @contextlib.asynccontextmanager
         async def watching(path: Path) -> AsyncIterator[None]:
             marks.append("open")
@@ -501,26 +498,26 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
     monkeypatch.setattr(_SERVICE, "lanes", Lanes)
     monkeypatch.setattr(_SERVICE, "log", Log)
     monkeypatch.setattr(_SERVICE, "SLOW_FIRST_BYTES_SECONDS", 0.0)
-    checked = identity_places.Places.path_of
+    monkeypatch.setattr(lanes, "looked_at", lambda _path: marks.append("asked"))
+    checked = identity_places.Places.open_to_watch
 
-    async def slow_check(self: identity_places.Places, location: Location) -> Path:
+    async def slow_check(self: identity_places.Places, location: Location) -> OpenedFile:
         await asyncio.sleep(0.05)
         return await checked(self, location)
 
-    monkeypatch.setattr(identity_places.Places, "path_of", slow_check)
+    monkeypatch.setattr(identity_places.Places, "open_to_watch", slow_check)
 
     assert client.get(f"/api/assets/{asset_id}/stream", headers=headers).status_code in (200, 206)
 
     assert marks == ["asked", "open", "closed"]
     (slow,) = [one for one in said if one["event"] == "player.stream_slow"]
-    parts = [float(str(slow[name])) for name in ("found_ms", "size_ms", "read_ms")]
+    parts = [float(str(slow[name])) for name in ("found_ms", "open_ms", "read_ms")]
     assert slow["remote"] is False and min(parts) >= 0
     assert abs(sum(parts) - float(str(slow["first_bytes_ms"]))) < 1
-    # The open in its four steps, the slow one named.
+    # Finding it in its three steps, and the open, the slow one here, on its own.
     steps = [float(str(slow[name])) for name in ("access_ms", "derivative_ms", "locate_ms")]
-    confine = float(str(slow["confine_ms"]))
-    assert min(steps) >= 0 and confine >= 50
-    assert abs(sum(steps) + confine - float(str(slow["found_ms"]))) <= 0.2
+    assert min(steps) >= 0 and parts[1] >= 50
+    assert abs(sum(steps) - parts[0]) <= 0.2
 
 
 def test_a_stream_with_quick_first_bytes_says_nothing(
@@ -547,7 +544,7 @@ async def test_a_watched_stream_says_its_first_bytes_once(
         yield b"a"
         yield b"b"
 
-    marks = _SERVICE.OpenMarks(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    marks = _SERVICE.OpenMarks(0.0, 0.0, 0.0, 0.0, 0.0)
     out = [chunk async for chunk in _SERVICE.watched(tmp_path / "f.mp4", chunks(), marks)]
     assert out == [b"a", b"b"]
     assert said == [marks]

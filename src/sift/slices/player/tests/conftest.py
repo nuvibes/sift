@@ -353,6 +353,9 @@ MODERN = {
 #: What an old browser reports: H.264 in MP4 and nothing else. The transcode case.
 ANCIENT = {"video_codecs": ["h264"], "audio_codecs": ["aac"], "containers": ["mp4"]}
 
+#: What the player says once the browser has refused an H.264 file it was sent: all but that codec.
+REFUSED = {**MODERN, "video_codecs": ["hevc", "av1", "vp9"]}
+
 #: Decodes HEVC, cannot read Matroska. The remux case, and the reason tier 2 exists.
 NO_MATROSKA = {
     "video_codecs": ["h264", "hevc"],
