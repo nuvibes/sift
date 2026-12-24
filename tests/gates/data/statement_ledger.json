@@ -4338,7 +4338,7 @@
     "80000": 2944
    },
    "count": 1,
-   "why": "The same write a merge of people made before its files move, renamed because its hint on person_id is gone: measured on a library-sized copy, the unique key of a file and a person answers it by the files that move, in fewer steps (52,783 against 55,805 for a person of 9,669 files into one of 15,688)"
+   "why": "The same write a merge of people made before its files move, renamed because its hint on person_id is gone: on a library-sized copy the unique key of a file and a person answers it by the files that move, in fewer steps (52,783 against 55,805 for a person of 9,669 files into one of 15,688)"
   },
   "update:asset_people#924adca5": {
    "stage": "db.write",
@@ -5548,7 +5548,8 @@
    "scans": [
     "assets"
    ],
-   "why": "the acts held back near a page of History, in the same form: the files with no place read from the kept list instead of a walk of every file"
+   "why": "the acts held back near a page of History, in the same form: the files with no place read from the kept list instead of a walk of every file; priced by how many files have no place, which grows with the library",
+   "per": "library"
   },
   "with:json_each#aa932273": {
    "stage": "db.read",
@@ -5873,7 +5874,8 @@
    "scans": [
     "assets"
    ],
-   "why": "History's page for an admin: the files with no place are read from the kept list, and the files themselves are walked only while a filing is in progress; it replaces the page that walked every file on every page"
+   "why": "History's page for an admin: the files with no place are read from the kept list, and the files themselves are walked only while a filing is in progress; priced by how many files have no place, which grows with the library",
+   "per": "library"
   },
   "with:viewer_entity_counts#034c9667": {
    "stage": "db.read",
