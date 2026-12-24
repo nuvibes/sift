@@ -29,6 +29,7 @@ from sift.kernel.access import (
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_site, press_files_page
+from sift.kernel.changes import told_whole
 from sift.kernel.covers import CoveredEvent, history_covered
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
@@ -346,10 +347,12 @@ async def update_site(
             await service.refuse_a_site_loop(site_id, body.parent)
         except SiteLoop:
             raise _site_loop() from None
-    updated = await service.update_site(viewer, site_id, body.name)
-    if updated.name != body.name:
-        raise _site_name_taken(body.name)
-    await _write_site_details(service, viewer, site_id, body, sent)
+    # One save, several writes: whoever is shown the Site is told once, with what it took from them.
+    with told_whole(await service.who_sees_site(site_id)):
+        updated = await service.update_site(viewer, site_id, body.name)
+        if updated.name != body.name:
+            raise _site_name_taken(body.name)
+        await _write_site_details(service, viewer, site_id, body, sent)
     # A site's name and its other names are indexed on every file attributed to a username on it,
     # and this route can walk to those files through the usernames. Neither write moves one of
     # them, so reading afterwards gives the same answer.

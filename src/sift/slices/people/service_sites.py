@@ -18,6 +18,7 @@ from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.access.entity_facets import tag_seen_binds
 from sift.kernel.access.sites import SITE_WITHIN
 from sift.kernel.access.visibility_withdrawing import SITE, withdrawn_first
+from sift.kernel.audience import Audience
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content.user_state import OpinionKind
 from sift.kernel.cover_frame import CoverFrame
@@ -436,6 +437,11 @@ class SiteRecordMixin(PeopleBase):
                     subject=Subject(kind="site", id=site_id, name=named.get(site_id)),
                     payload=json.dumps(moved),
                 )
+
+    async def who_sees_site(self, site_id: str) -> Audience:
+        """Every admin and each user shown any of the Site's files."""
+        async with self._db.read() as connection:
+            return await whoever_sees("site", site_id)(connection)
 
     async def refuse_a_site_loop(self, site_id: str, wanted: str) -> None:
         """Raise `SiteLoop` when filing this Site under `wanted` would make a loop. Writes nothing."""

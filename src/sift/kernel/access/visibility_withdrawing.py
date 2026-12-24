@@ -26,7 +26,13 @@ from sift.kernel.access import (
 )
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.audience import Audience
-from sift.kernel.changes import About, announce_now, announce_taken, answers_moved
+from sift.kernel.changes import (
+    About,
+    announce_now,
+    announce_taken,
+    answers_moved,
+    told_whole,
+)
 from sift.kernel.db_writer import (
     PRESS_FIRST_PAGE,
     PRESS_HOLD_TARGET_MS,
@@ -176,11 +182,12 @@ async def withdrawn_first(
         moves = await _moves(database, kind, asked)
         users = await _told(database, kind, asked) if moves else []
         rows = await database.fetch_all(_READS[kind][1], asked) if users else []
-        if len(rows) >= TAKEN_IN_PLACE:
-            await _take(database, kind, asked, users, [str(row["asset_id"]) for row in rows])
-        if moves and await _another_waits(database, kind, asked):
-            await _read_the_waiting(database)
-        yield
+        with told_whole(Audience.of(users)):
+            if len(rows) >= TAKEN_IN_PLACE:
+                await _take(database, kind, asked, users, [str(row["asset_id"]) for row in rows])
+            if moves and await _another_waits(database, kind, asked):
+                await _read_the_waiting(database)
+            yield
         if 0 < len(rows) < TAKEN_IN_PLACE:
             # Taken by the write just made, which names nobody whose files it leaves owed.
             for about in (About.LIBRARY, About.TAKEN):

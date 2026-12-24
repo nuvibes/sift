@@ -9,8 +9,15 @@ import asyncio
 import secrets
 import time
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Iterable,
+    Iterator,
+    Sequence,
+)
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import StrEnum
@@ -358,8 +365,11 @@ class ChangeBus:
         about: About,
         *,
         picture: bool = False,
+        later: frozenset[str] = frozenset(),
     ) -> None:
-        """Mark this change waiting for everyone it moved; each connection sends on its beat."""
+        """Mark this change waiting for everyone it moved; each connection sends on its beat. The
+        users `later` are told by `tell_later`: their marks move now, so nothing kept for them is
+        read from before the change."""
         self._published += 1
         self._by_subject[about] += 1
         self._pictures += picture
@@ -371,7 +381,14 @@ class ChangeBus:
             self._told_admins += 1
             for subscription in self._everyone():
                 subscription.note(about, admins_only=True)
-        for user_id in audience.users:
+        for user_id in audience.users - later:
+            for subscription in self._by_user.get(user_id, ()):
+                subscription.note(about, admins_only=False)
+
+    def tell_later(self, user_id: str, subjects: Iterable[About]) -> None:
+        """What `publish` kept from this user, told to the connections they have now: one opened
+        since is told too."""
+        for about in subjects:
             for subscription in self._by_user.get(user_id, ()):
                 subscription.note(about, admins_only=False)
 
@@ -479,6 +496,55 @@ def answers_moved(audience: Audience) -> None:
     """These users' kept answers let go once this write commits, and nothing sent: for a part of
     some work whose last part announces it."""
     after_commit(lambda: _let_go(audience.users))
+
+
+class _Held:
+    """What some work in several writes has yet to tell the users it takes files from."""
+
+    __slots__ = ("kept", "over", "users")
+
+    def __init__(self) -> None:
+        #: How many `told_whole` of this work name each user.
+        self.users: Counter[str] = Counter()
+        self.kept: dict[str, set[About]] = {}
+        self.over = False
+
+
+#: The work this task is part of, while it tells some users once (`told_whole`). A task started
+#: inside it is part of it.
+_HELD: ContextVar[_Held | None] = ContextVar("sift_changes_held", default=None)
+
+
+@contextmanager
+def told_whole(audience: Audience) -> Iterator[None]:
+    """Around work that takes files from these users in several writes: a ring of its own in the
+    middle has their screens read and draw a part of it, so they are told once, by
+    `announce_taken` or at the end. Only what this work rings waits: another write's ring to the
+    same user passes, and so does whatever else they are told (a message, a command). Their marks
+    move with the end, for a browser that was away."""
+    bus = _LISTENER
+    if bus is None or not audience.users:
+        yield
+        return
+    held = _HELD.get()
+    outermost = held is None or held.over
+    if held is None or held.over:
+        held = _Held()
+        _HELD.set(held)
+    held.users.update(audience.users)
+    try:
+        yield
+    finally:
+        held.users.subtract(audience.users)
+        done = [one for one in audience.users if held.users[one] <= 0]
+        for user_id in done:
+            del held.users[user_id]
+            bus.tell_later(user_id, held.kept.pop(user_id, ()))
+        if outermost:
+            # Never a reset: an abandoned write may end in another context.
+            held.over = True
+            _HELD.set(None)
+        bus.moved(done)
 
 
 def _let_go(users: frozenset[str]) -> None:
@@ -611,10 +677,27 @@ def _deliver(audience: Audience, about: About, *, picture: bool = False) -> None
     bus = _LISTENER
     if bus is None:
         return
+    later = _kept_back(bus, audience, about)
     if picture:
-        bus.publish(audience, about, picture=True)
+        bus.publish(audience, about, picture=True, later=later)
     else:
-        bus.publish(audience, about)
+        bus.publish(audience, about, later=later)
+
+
+def _kept_back(bus: ChangeBus, audience: Audience, about: About) -> frozenset[str]:
+    """The users this ring is kept from for now: those the work ringing it tells once. Something
+    taken from one tells them everything kept so far."""
+    held = _HELD.get()
+    if held is None or about not in OF_THE_LIBRARY:
+        return frozenset()
+    theirs = frozenset(one for one in audience.users if one in held.users)
+    if about is About.TAKEN:
+        for user_id in theirs:
+            bus.tell_later(user_id, held.kept.pop(user_id, ()))
+        return frozenset()
+    for user_id in theirs:
+        held.kept.setdefault(user_id, set()).add(about)
+    return theirs
 
 
 def _deliver_opinion(user_id: str, opinion: AssetOpinion) -> None:
