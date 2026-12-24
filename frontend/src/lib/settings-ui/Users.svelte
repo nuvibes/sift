@@ -14,6 +14,7 @@
 		ConfirmDialog,
 		FormCard,
 		Note,
+		Panel,
 		PasswordInput,
 		PasswordStrength,
 		MoreAbout,
@@ -461,20 +462,22 @@
 			/>
 
 			{#if generated}
-				<div class="generated">
-					<p class="username">{generated.user.username}</p>
-					<p class="password">{generated.password}</p>
-					<p class="note">
-						This password appears only now. If you lose the password, reset it from the guest's row
-						below.
-					</p>
-					<span class="actions">
-						<Button tone="ghost" icon="content_copy" onclick={() => void copyPassword()}>
-							Copy password
-						</Button>
-						<Button tone="ghost" onclick={() => (generated = null)}>Done</Button>
-					</span>
-				</div>
+				<Panel inset="lg" corner="md" floating>
+					<div class="generated">
+						<p class="username">{generated.user.username}</p>
+						<p class="password">{generated.password}</p>
+						<p class="note">
+							This password appears only now. If you lose the password, reset it from the guest's
+							row below.
+						</p>
+						<span class="actions">
+							<Button tone="ghost" icon="content_copy" onclick={() => void copyPassword()}>
+								Copy password
+							</Button>
+							<Button tone="ghost" onclick={() => (generated = null)}>Done</Button>
+						</span>
+					</div>
+				</Panel>
 			{/if}
 		</SettingGroup>
 
@@ -522,26 +525,31 @@
 			</div>
 
 			{#if invited}
-				<div class="generated apart">
-					<p class="username">Invite link for {invited.user.username}</p>
-					<p class="password">{invited.link.link}</p>
-					<p class="note">
-						Copy the link now, because it appears only once and works once, for a week. Send it
-						privately, because anyone holding the link can set {invited.user.username}'s password.
-					</p>
-					<MoreAbout text="Creating a new invite link for this guest ends this one." />
-					{#if invited.link.homeOnly}
-						<Note tone="caution">
-							No public address is set in Privacy and Security, so this link only opens on this
-							network.
-						</Note>
-					{/if}
-					<span class="actions">
-						<Button tone="ghost" icon="content_copy" onclick={() => void copyLink()}>
-							Copy link
-						</Button>
-						<Button tone="ghost" onclick={() => (invited = null)}>Done</Button>
-					</span>
+				<div class="apart">
+					<Panel inset="lg" corner="md" floating>
+						<div class="generated">
+							<p class="username">Invite link for {invited.user.username}</p>
+							<p class="password">{invited.link.link}</p>
+							<p class="note">
+								Copy the link now, because it appears only once and works once, for a week. Send it
+								privately, because anyone holding the link can set {invited.user.username}'s
+								password.
+							</p>
+							<MoreAbout text="Creating a new invite link for this guest ends this one." />
+							{#if invited.link.homeOnly}
+								<Note tone="caution">
+									No public address is set in Privacy and Security, so this link only opens on this
+									network.
+								</Note>
+							{/if}
+							<span class="actions">
+								<Button tone="ghost" icon="content_copy" onclick={() => void copyLink()}>
+									Copy link
+								</Button>
+								<Button tone="ghost" onclick={() => (invited = null)}>Done</Button>
+							</span>
+						</div>
+					</Panel>
 				</div>
 			{/if}
 		</SettingGroup>
@@ -661,10 +669,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius-md);
-		border: 1px solid var(--sift-line);
-		background: var(--sift-surface-2);
+		min-inline-size: 0;
 	}
 
 	.apart {

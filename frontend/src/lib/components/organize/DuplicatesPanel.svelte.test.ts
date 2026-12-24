@@ -460,7 +460,7 @@ describe('the mark, which is the whole inversion', () => {
 		/* Both say "Identical", which is the likeness vocabulary doing its job: the two are equally
 		   alike and the METHOD that measured them is not something a reader has to decode. What is
 		   under test here is that both cards are DRAWN, which the count above is. */
-		expect(shown.querySelectorAll('.closeness')).toHaveLength(2);
+		expect(shown.querySelectorAll('.groups header .chip')).toHaveLength(2);
 	});
 
 	it('says what a group would cost: how many go, and what that frees', () => {

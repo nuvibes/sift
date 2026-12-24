@@ -624,7 +624,7 @@
 	/* `Avatar` takes whatever it is given. */
 	.picture :global(.avatar) {
 		flex: none;
-		inline-size: 5.5rem;
+		inline-size: var(--answer-picture);
 		border-radius: var(--radius-sm);
 	}
 
@@ -688,7 +688,7 @@
 	 */
 	.row :global(.avatar) {
 		flex: none;
-		inline-size: 5.5rem;
+		inline-size: var(--answer-picture);
 		border-radius: var(--radius-sm);
 	}
 

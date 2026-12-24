@@ -28,9 +28,7 @@ export const CARDS = {
 	'lib/components/entity/EntityCard.svelte': { flat: [], why: 'a card on the People wall' },
 	'lib/components/FacesInThis.svelte': { flat: [], why: "a face's card on a file" },
 	'lib/components/insights/RecapCard.svelte': { flat: [], why: 'a recap card kept hidden' },
-	'lib/settings-ui/UnlockSecrets.svelte': { flat: [], why: 'the locked card in Settings' },
 	'lib/library/AddFolder.svelte': { flat: [], why: 'the add-a-folder card' },
-	'routes/people/+page.svelte': { flat: [], why: 'the question card on People' },
 	'routes/downloads/DownloadDetail.svelte': { flat: [], why: "a download's detail card" },
 	'lib/settings-ui/ThemeChoices.svelte': {
 		flat: ['.accents :global(.accent)'],
@@ -67,7 +65,6 @@ export const EXCUSED = {
 	'lib/components/shell/FacetPanel.svelte':
 		"the panel's own line about its filters, kept in sight while the panel scrolls under it",
 	'lib/components/shell/FilterBar.svelte': 'the bar and its floating editor',
-	'lib/components/shell/SearchSuggestions.svelte': 'a popover',
 	'lib/components/common/TipCard.svelte': 'a popover: a Notice or a tour step over the page',
 	'lib/components/theater/CellControls.svelte': "a bar's floating panel",
 	'lib/library/FolderPicker.svelte': 'a chooser inside a sheet',
@@ -75,7 +72,6 @@ export const EXCUSED = {
 	'lib/settings-ui/RecognitionNote.svelte': "a note's ground inside a settings row",
 	'lib/settings-ui/SettingsShell.svelte': "the chosen section in a dialog's list",
 	'lib/settings-ui/Tunnels.svelte': 'a drop zone',
-	'lib/settings-ui/Users.svelte': 'a well holding a generated password',
 	'routes/library-location/+page.svelte': 'a well holding a folder path'
 };
 

@@ -285,7 +285,7 @@
 		 * The stage is 16:9 of the width it gets, derived, or every video letterboxes; capped on a
 		 * short window.
 		 */
-		--sheet-gutter: 10px;
+		--sheet-gutter: var(--scroll-bar);
 		/* A whole pixel, so the rounded clip does not end inside one. */
 		--stage-height: round(
 			down,

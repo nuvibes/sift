@@ -305,7 +305,6 @@
 <style>
 	.sql {
 		font-family: var(--sift-font-mono, ui-monospace, monospace);
-		font-size: 0.78rem;
 		font-weight: 400;
 		word-break: break-word;
 	}

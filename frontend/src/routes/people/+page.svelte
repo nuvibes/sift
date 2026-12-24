@@ -8,7 +8,14 @@
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { goto } from '$app/navigation';
 	/* The People screen: who is in this library, as a wall of faces. */
-	import { Button, Chip, Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
+	import {
+		Button,
+		Chip,
+		Panel,
+		Selection,
+		TileGesture,
+		VerbMenuItems
+	} from '$lib/components/common';
 	import { dropTarget } from '$lib/components/common/drag-assign.svelte';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
 	import EntityWallFlows from '$lib/components/entity/EntityWallFlows.svelte';
@@ -486,25 +493,31 @@
 <!-- The prompt that grows the alias list, and the reason the search box is worth having. -->
 {#if matches !== null && matches.length === 0 && session.isAdmin && people.items.length > 0}
 	<div class="prompt">
-		{#if aliasTarget}
-			<p>
-				Add "{searched}" as another name for <strong>{aliasTarget.name}</strong>?
-			</p>
-			<div class="answer">
-				<Button tone="primary" onclick={() => addAsAlias(aliasTarget!)}>Yes, add the name</Button>
-				<Button onclick={() => (aliasTarget = null)}>No</Button>
-			</div>
-		{:else if candidates.length > 0}
-			<p class="hint">Is "{searched}" another name for someone already here?</p>
-			<ul class="candidates">
-				{#each candidates as person (person.id)}
-					<!--
+		<Panel corner="md">
+			<div class="inside">
+				{#if aliasTarget}
+					<p>
+						Add "{searched}" as another name for <strong>{aliasTarget.name}</strong>?
+					</p>
+					<div class="answer">
+						<Button tone="primary" onclick={() => addAsAlias(aliasTarget!)}>
+							Yes, add the name
+						</Button>
+						<Button onclick={() => (aliasTarget = null)}>No</Button>
+					</div>
+				{:else if candidates.length > 0}
+					<p class="hint">Is "{searched}" another name for someone already here?</p>
+					<ul class="candidates">
+						{#each candidates as person (person.id)}
+							<!--
 						A person is a LABEL somebody applied, so these are pills rather than buttons.
 					-->
-					<li><Chip onselect={() => (aliasTarget = person)}>{person.name}</Chip></li>
-				{/each}
-			</ul>
-		{/if}
+							<li><Chip onselect={() => (aliasTarget = person)}>{person.name}</Chip></li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+		</Panel>
 	</div>
 {/if}
 
@@ -517,11 +530,10 @@
 <style>
 	.prompt {
 		margin: 0 var(--space-4);
-		padding: var(--space-3);
-		/* The card's light, its edge under this transparent border (see `--sift-card`). */
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		background: var(--sift-card);
+	}
+
+	.inside {
+		min-inline-size: 0;
 	}
 
 	.prompt p {

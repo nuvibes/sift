@@ -6,6 +6,7 @@
 	 * without a confirm naming the count and the bytes. */
 	import {
 		Button,
+		Chip,
 		ConfirmDialog,
 		Empty,
 		Note,
@@ -532,7 +533,7 @@
 					<DecisionCard unsettled={group.too_big}>
 						<header>
 							<!-- Not Badge: closeness is neither a job nor a severity. -->
-							<span class="closeness">{describeCloseness(group)}</span>
+							<Chip>{describeCloseness(group)}</Chip>
 							<span class="shape data">{shapeOf(group)}</span>
 						</header>
 
@@ -766,14 +767,6 @@
 		color: var(--sift-accent-text);
 	}
 
-	.closeness {
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--sift-surface-3);
-		color: var(--sift-ink);
-		font: var(--text-body-sm);
-	}
-
 	.shape {
 		color: var(--sift-ink-3);
 		font: var(--text-micro);
@@ -823,7 +816,7 @@
 
 	/* Square and uncropped, as nothing may be hidden when choosing a copy to delete. */
 	.file :global(img.whole) {
-		max-block-size: 160px;
+		max-block-size: var(--card);
 	}
 
 	.name,

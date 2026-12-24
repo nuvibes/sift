@@ -774,7 +774,7 @@
 		position: relative;
 		display: flex;
 		width: 100%;
-		/* A destination is 38px tall or not drawn, never squashed by the column. */
+		/* A destination is a whole row or not drawn, never squashed by the column. */
 		flex: none;
 	}
 
@@ -788,7 +788,7 @@
 		gap: var(--space-3);
 		/* Fill the row, so the empty space after a short label answers too. */
 		width: 100%;
-		height: 38px;
+		height: var(--rail-row);
 		padding-inline: var(--space-2);
 		border-radius: var(--radius-md);
 		color: var(--sidebar-foreground);
@@ -896,7 +896,7 @@
 	/* The way out of rearranging: the full width of the rail. */
 	.rail :global(.done) {
 		inline-size: 100%;
-		block-size: 38px;
+		block-size: var(--rail-row);
 		margin-block-start: var(--space-2);
 	}
 

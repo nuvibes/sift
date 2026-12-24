@@ -270,7 +270,7 @@
 		min-block-size: 100%;
 	}
 
-	/* As app.css paints its scrollbar: ten wide, two inset, transparent track. */
+	/* As app.css paints its scrollbar: as wide, two inset, transparent track. */
 	:global(.scroll-bar) {
 		display: flex;
 		touch-action: none;
@@ -286,13 +286,13 @@
 	}
 
 	:global(.scroll-bar.vertical) {
-		inline-size: 10px;
+		inline-size: var(--scroll-bar);
 		border-inline-start: 1px solid transparent;
 	}
 
 	:global(.scroll-bar.horizontal) {
 		flex-direction: column;
-		block-size: 10px;
+		block-size: var(--scroll-bar);
 		border-block-start: 1px solid transparent;
 	}
 

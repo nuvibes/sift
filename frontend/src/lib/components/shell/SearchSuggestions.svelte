@@ -18,6 +18,7 @@
 	 */
 	import { counted } from '$lib/entity/entity-counts';
 	import { Button } from '$lib/components/common';
+	import Panel from '$lib/components/common/Panel.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -103,106 +104,109 @@
 {#if showing}
 	<!-- The list comes out from under the top bar as Sort by and the Filter panel do (`fromBar`). -->
 	<div class="popover" transition:fromBar class:wide bind:this={popover} style:--shift="{shift}px">
-		<!-- A heading is a `role="presentation"` item: a listbox may own options and nothing else, or
+		<!-- `sm`, so the lit row's ground never touches the list's edge. -->
+		<Panel inset="sm" corner="md" elevated="low">
+			<!-- A heading is a `role="presentation"` item: a listbox may own options and nothing else, or
 		     `aria-activedescendant` loses its chain. -->
-		<Scroller>
-			<ul class="hits" id="search-suggestions" role="listbox" aria-label="Suggestions">
-				<!-- Keyed by position: two people with one name is the ordinary case, and a duplicate key
+			<Scroller>
+				<ul class="hits" id="search-suggestions" role="listbox" aria-label="Suggestions">
+					<!-- Keyed by position: two people with one name is the ordinary case, and a duplicate key
 				     blanks the list. -->
-				{#each searchBox.rows as row, index (index)}
-					{@const kind = rowKind(row)}
-					{@const heading = headingAt(index)}
-					{#if heading}
-						<li class="head section-label" role="presentation">
-							<span>{heading}</span>
-							{#if heading === 'Recent'}
-								<!-- `quiet`: a word that acts on a heading, as Clear all after chips is, with
+					{#each searchBox.rows as row, index (index)}
+						{@const kind = rowKind(row)}
+						{@const heading = headingAt(index)}
+						{#if heading}
+							<li class="head section-label" role="presentation">
+								<span>{heading}</span>
+								{#if heading === 'Recent'}
+									<!-- `quiet`: a word that acts on a heading, as Clear all after chips is, with
 								     no slab and no underline until pointed at. `link` is a run inside a
 								     sentence and wears its underline always. -->
-								<Button tone="quiet" onmousedown={onclearrecent}>Clear</Button>
+									<Button tone="quiet" onmousedown={onclearrecent}>Clear</Button>
+								{/if}
+							</li>
+						{/if}
+						<li class:recent={row.kind === 'recent'}>
+							<!-- tabindex=-1: focus stays on the input, the combobox pattern. -->
+							<button
+								type="button"
+								id="search-suggestion-{index}"
+								role="option"
+								tabindex="-1"
+								aria-selected={index === searchBox.highlighted}
+								class:on={index === searchBox.highlighted}
+								class:more={row.kind === 'more'}
+								onmousedown={(event) => {
+									/* mousedown: the input blurs on mousedown and the list would be gone
+								   before a click landed. */
+									event.preventDefault();
+									onchoose(row);
+								}}
+							>
+								<!-- The kind's name on hover and as the glyph's own name. -->
+								<Tooltip label={kind.name}>
+									<Icon name={kind.icon} size={16} label={kind.name} />
+								</Tooltip>
+
+								{#if row.kind === 'filter'}
+									<!-- The label first (whatever put the row on the list), the hint unmarked, and the
+								     example carrying the token, the short thing to type. -->
+									<span class="token">{@render marked(row.filter.label)}</span>
+									<span class="value">{row.filter.hint}</span>
+									<span class="detail">{@render marked(row.filter.example)}</span>
+									<!-- A filter set by a click says where, in place of an id nobody types. -->
+									{#if row.filter.set_from}<span class="detail">{row.filter.set_from}</span>{/if}
+								{:else if row.kind === 'match'}
+									<!-- A line of text rather than a chip: most suggestions are not picked, and a
+								     wall of faces is the work somebody came to this box to avoid. -->
+									<span class="value">{@render marked(row.match.value)}</span>
+									{#if row.match.detail}<span class="detail">{row.match.detail}</span>{/if}
+									<!-- The asker's own count: what picking it would give them. -->
+									{#if row.match.count !== null && row.match.count !== undefined}
+										<span class="count">{counted(row.match.count)}</span>
+									{/if}
+									<!-- A row that leaves the page says so. -->
+									{#if leaves(row)}
+										<span class="goes" aria-hidden="true">
+											<Icon name="arrow_forward" size={16} />
+										</span>
+									{/if}
+								{:else if row.kind === 'more'}
+									<!-- How many pressing this will show, from the row itself. -->
+									<span class="value">Show {counted(row.reveals)} more</span>
+								{:else if row.kind === 'text'}
+									<!-- Unmarked: this row IS what was typed. -->
+									<span class="value">{row.query}</span>
+									<span class="detail">Search for these words</span>
+								{:else}
+									<span class="value">{@render marked(row.remembered.label)}</span>
+									{#if leaves(row)}
+										<span class="goes" aria-hidden="true">
+											<Icon name="arrow_forward" size={16} />
+										</span>
+									{/if}
+								{/if}
+							</button>
+							<!-- A sibling of the row: a button inside a button is markup browsers take apart. -->
+							{#if row.kind === 'recent'}
+								{@const remembered = row.remembered}
+								<span class="remove">
+									<Tooltip label="Remove from recent searches">
+										<Button
+											tone="ghost"
+											icon="close"
+											tabindex={-1}
+											aria-label="Remove {remembered.label} from recent searches"
+											onmousedown={(event: MouseEvent) => onremoverecent(event, remembered)}
+										/>
+									</Tooltip>
+								</span>
 							{/if}
 						</li>
-					{/if}
-					<li class:recent={row.kind === 'recent'}>
-						<!-- tabindex=-1: focus stays on the input, the combobox pattern. -->
-						<button
-							type="button"
-							id="search-suggestion-{index}"
-							role="option"
-							tabindex="-1"
-							aria-selected={index === searchBox.highlighted}
-							class:on={index === searchBox.highlighted}
-							class:more={row.kind === 'more'}
-							onmousedown={(event) => {
-								/* mousedown: the input blurs on mousedown and the list would be gone
-								   before a click landed. */
-								event.preventDefault();
-								onchoose(row);
-							}}
-						>
-							<!-- The kind's name on hover and as the glyph's own name. -->
-							<Tooltip label={kind.name}>
-								<Icon name={kind.icon} size={16} label={kind.name} />
-							</Tooltip>
-
-							{#if row.kind === 'filter'}
-								<!-- The label first (whatever put the row on the list), the hint unmarked, and the
-								     example carrying the token, the short thing to type. -->
-								<span class="token">{@render marked(row.filter.label)}</span>
-								<span class="value">{row.filter.hint}</span>
-								<span class="detail">{@render marked(row.filter.example)}</span>
-								<!-- A filter set by a click says where, in place of an id nobody types. -->
-								{#if row.filter.set_from}<span class="detail">{row.filter.set_from}</span>{/if}
-							{:else if row.kind === 'match'}
-								<!-- A line of text rather than a chip: most suggestions are not picked, and a
-								     wall of faces is the work somebody came to this box to avoid. -->
-								<span class="value">{@render marked(row.match.value)}</span>
-								{#if row.match.detail}<span class="detail">{row.match.detail}</span>{/if}
-								<!-- The asker's own count: what picking it would give them. -->
-								{#if row.match.count !== null && row.match.count !== undefined}
-									<span class="count">{counted(row.match.count)}</span>
-								{/if}
-								<!-- A row that leaves the page says so. -->
-								{#if leaves(row)}
-									<span class="goes" aria-hidden="true">
-										<Icon name="arrow_forward" size={16} />
-									</span>
-								{/if}
-							{:else if row.kind === 'more'}
-								<!-- How many pressing this will show, from the row itself. -->
-								<span class="value">Show {counted(row.reveals)} more</span>
-							{:else if row.kind === 'text'}
-								<!-- Unmarked: this row IS what was typed. -->
-								<span class="value">{row.query}</span>
-								<span class="detail">Search for these words</span>
-							{:else}
-								<span class="value">{@render marked(row.remembered.label)}</span>
-								{#if leaves(row)}
-									<span class="goes" aria-hidden="true">
-										<Icon name="arrow_forward" size={16} />
-									</span>
-								{/if}
-							{/if}
-						</button>
-						<!-- A sibling of the row: a button inside a button is markup browsers take apart. -->
-						{#if row.kind === 'recent'}
-							{@const remembered = row.remembered}
-							<span class="remove">
-								<Tooltip label="Remove from recent searches">
-									<Button
-										tone="ghost"
-										icon="close"
-										tabindex={-1}
-										aria-label="Remove {remembered.label} from recent searches"
-										onmousedown={(event: MouseEvent) => onremoverecent(event, remembered)}
-									/>
-								</Tooltip>
-							</span>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</Scroller>
+					{/each}
+				</ul>
+			</Scroller>
+		</Panel>
 	</div>
 {/if}
 
@@ -212,14 +216,6 @@
 		z-index: var(--z-popover);
 		inset-inline: 0;
 		top: calc(100% + var(--space-1));
-		display: grid;
-		grid-template-rows: minmax(0, auto);
-		/* So the lit row's ground never touches the list's edge. */
-		padding: var(--space-2);
-		background: var(--sift-surface-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
-		box-shadow: var(--elev-2);
 	}
 
 	.popover.wide {
@@ -230,7 +226,7 @@
 		translate: var(--shift) 0;
 	}
 
-	/* The ceiling is on the box that scrolls; the popover is a grid so it resolves to a height. */
+	/* The ceiling is on the box that scrolls; the panel is a grid so it resolves to a height. */
 	.popover :global(.scroll-root) {
 		max-block-size: var(--drop-list-cap);
 	}
@@ -250,12 +246,10 @@
 		list-style: none;
 	}
 
-	/*
-	 * A gutter only while the scrollbar shows, so it never covers a row's far end. The bar is 10px
-	 * held 4px off the edge, so 16 leaves daylight; if either grows this must too.
-	 */
+	/* A gutter only while the scrollbar shows, so it never covers a row's far end: the bar, its
+	   margin off the edge, and daylight. */
 	.popover :global(.scroll-root:has(.scroll-bar[data-state='visible']) .hits) {
-		padding-inline-end: var(--space-4);
+		padding-inline-end: calc(var(--scroll-bar) + var(--space-1) + var(--space-half));
 	}
 
 	.hits li {

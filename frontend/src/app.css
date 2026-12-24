@@ -645,6 +645,8 @@
 	--tracking-display: -0.03em;
 	--tracking-h2: -0.02em;
 	--tracking-micro: 0.07em;
+	/* The space between two words of a sentence whose parts are laid out as a row. */
+	--word-gap: 0.25em;
 
 	/* --- A slider's own geometry. -----------------------------------------------------------------
 	 *
@@ -663,6 +665,8 @@
 	 */
 	--slider-track: 4px;
 	--slider-thumb: 12px;
+	/* A scrollbar's width, the browser's own and the painted one; what makes room for one reads it. */
+	--scroll-bar: 10px;
 	/* !! THE EXPRESSION THAT TURNS A FRACTION INTO A PLACE ON THE TRACK IS NOT HERE, AND CANNOT BE.
 	 *
 	 * `--slider-at: calc(var(--slider-thumb) / 2 + (100% - var(--slider-thumb)) *
@@ -698,6 +702,8 @@
 	   between the two so the wall and the stylesheet cannot come to disagree. */
 	--grid-gutter: 8px;
 	--rail-width: 208px;
+	/* One row of the rail: a destination, and the press that ends rearranging. */
+	--rail-row: 38px;
 	/* A drawer that slides in beside or over the page: its width at the right edge, its height at
 	   the bottom. Named here so a drawer is one size wherever one opens. */
 	--drawer-width: 22rem;
@@ -1251,6 +1257,8 @@
 	--chart-mark-gap: 2px;
 	--chart-key-mark: 10px;
 	--list-cover: 32px;
+	/* A stash-box answer's picture, listed and once chosen: big enough to tell two people apart. */
+	--answer-picture: 5.5rem;
 	/* A recap card, stood up the way a phone is held and a story is read: this wide, 9:16. And the
 	 * picture at the head of the first row of a list, the one it leads with. */
 	--story-width: 360px;
@@ -2053,8 +2061,8 @@ h3 {
 }
 
 *::-webkit-scrollbar {
-	width: 10px;
-	height: 10px;
+	width: var(--scroll-bar);
+	height: var(--scroll-bar);
 }
 
 /* Transparent, not a colour: a scrolling box sits on several different surfaces across the app

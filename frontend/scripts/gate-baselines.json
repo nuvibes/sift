@@ -57,11 +57,11 @@
 	},
 	"design-fence": {
 		"svg": 0,
-		"literal-length": 8,
-		"box": 40,
+		"literal-length": 5,
+		"box": 32,
 		"inline-style": 0,
 		"unframed-routes": 0,
-		"literal-size": 63
+		"literal-size": 55
 	},
 	"one-time-format": {
 		"written": 0
@@ -149,7 +149,7 @@
 			"frontend/scripts/lib/anchored-globals.js": 48.5,
 			"frontend/scripts/lib/build-freshness.js": 53,
 			"frontend/scripts/lib/button-glyphs.js": 36.3,
-			"frontend/scripts/lib/card-fill.js": 31,
+			"frontend/scripts/lib/card-fill.js": 31.8,
 			"frontend/scripts/lib/code-shape.js": 36.6,
 			"frontend/scripts/lib/copy.js": 31.8,
 			"frontend/scripts/lib/coverage-ratchet.js": 65.3,

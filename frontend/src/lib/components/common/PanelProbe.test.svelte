@@ -7,11 +7,19 @@
 		tone?: PanelTone;
 		edge?: boolean;
 		floating?: boolean;
-		elevated?: boolean;
+		elevated?: boolean | 'low';
+		inset?: 'lg';
 		words?: string;
 	}
 
-	let { tone, edge, floating, elevated, words = 'Something worth reading.' }: Props = $props();
+	let {
+		tone,
+		edge,
+		floating,
+		elevated,
+		inset,
+		words = 'Something worth reading.'
+	}: Props = $props();
 </script>
 
 {#if floating !== undefined || elevated !== undefined}
@@ -21,5 +29,5 @@
 {:else if tone !== undefined}
 	<Panel {tone}>{words}</Panel>
 {:else}
-	<Panel>{words}</Panel>
+	<Panel {inset}>{words}</Panel>
 {/if}

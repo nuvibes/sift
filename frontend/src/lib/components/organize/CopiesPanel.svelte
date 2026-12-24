@@ -3,8 +3,10 @@
 	 * the total above; nothing is deleted without a confirm naming the path and what it frees. */
 	import {
 		Button,
+		Chip,
 		ConfirmDialog,
 		Empty,
+		Panel,
 		Pressable,
 		Problem,
 		Skeleton,
@@ -228,77 +230,83 @@
 				{@const keeper = view.copyKeeperOf(asset)}
 				<!-- Named so a board still can point at this row (`_copy_anchor`). -->
 				<li class="group" id="copy-{asset.asset_id}">
-					<header>
-						<!-- Always Identical: the same bytes. -->
-						<span class="closeness">Identical</span>
-						<span class="shape data">{shapeOf(asset)}</span>
-					</header>
+					<Panel tone="recessed" corner="md" inset="lg">
+						<div class="inside">
+							<header>
+								<!-- Always Identical: the same bytes. -->
+								<Chip>Identical</Chip>
+								<span class="shape data">{shapeOf(asset)}</span>
+							</header>
 
-					<div class="files">
-						{#each asset.copies as copy (copy.location_id)}
-							<div class="file" class:keeping={copy.location_id === keeper}>
-								<Pressable
-									class="preview"
-									feedback="none"
-									radius="sm"
-									onclick={() => openAsset(asset.asset_id, [])}
-									aria-label="Open {copy.filename}"
-								>
-									<!--
+							<div class="files">
+								{#each asset.copies as copy (copy.location_id)}
+									<div class="file" class:keeping={copy.location_id === keeper}>
+										<Pressable
+											class="preview"
+											feedback="none"
+											radius="sm"
+											onclick={() => openAsset(asset.asset_id, [])}
+											aria-label="Open {copy.filename}"
+										>
+											<!--
 									The same picture on every tile; the path tells them apart.
 									`Thumb` leaves the ground for a missing still.
 									-->
-									<Thumb kind="asset" id={asset.asset_id} art={asset.art} fit="whole" />
-								</Pressable>
+											<Thumb kind="asset" id={asset.asset_id} art={asset.art} fit="whole" />
+										</Pressable>
 
-								<p class="name"><FileName name={copy.filename} /></p>
-								<!--
+										<p class="name"><FileName name={copy.filename} /></p>
+										<!--
 								The whole path, never `rel_path`, which names a Hidden folder.
 								-->
-								<p class="where"><PathText path={copy.path ?? copy.filename} /></p>
-								<!-- Shape and length off the asset, the same for every copy. -->
-								<p class="facts data">
-									{formatBytes(copy.size_bytes)}{formatDimensions(asset.width, asset.height)
-										? ` \u00b7 ${formatDimensions(asset.width, asset.height)}`
-										: ''}{asset.duration_ms ? ` \u00b7 ${formatDuration(asset.duration_ms)}` : ''}
-								</p>
+										<p class="where"><PathText path={copy.path ?? copy.filename} /></p>
+										<!-- Shape and length off the asset, the same for every copy. -->
+										<p class="facts data">
+											{formatBytes(copy.size_bytes)}{formatDimensions(asset.width, asset.height)
+												? ` \u00b7 ${formatDimensions(asset.width, asset.height)}`
+												: ''}{asset.duration_ms
+												? ` \u00b7 ${formatDuration(asset.duration_ms)}`
+												: ''}
+										</p>
 
-								{#if copy.location_id === keeper}
-									<p class="kept"><Icon name="check_circle" /> Keeping this one</p>
-								{:else}
-									<div class="acts">
-										<!--
+										{#if copy.location_id === keeper}
+											<p class="kept"><Icon name="check_circle" /> Keeping this one</p>
+										{:else}
+											<div class="acts">
+												<!--
 										The override writes nothing; the page press writes
 										(`copyKeeperOf`).
 										-->
 
-										<Button
-											tone="ghost"
-											disabled={momentary(view.busy)}
-											aria-label="Keep {copy.filename} instead"
-											onclick={() => view.chooseCopy(asset, copy.location_id)}
-										>
-											Keep this one instead
-										</Button>
-										<Hint
-											onlyWhy
-											heading="Delete this copy"
-											sentence={asset.copies.length > 1 ? '' : GREYED.onlyCopy}
-										>
-											<Button
-												tone="ghost"
-												icon="delete"
-												onclick={() => askToRelease(asset, copy)}
-												disabled={view.busy || asset.copies.length < 2}
-											>
-												Delete this copy
-											</Button>
-										</Hint>
+												<Button
+													tone="ghost"
+													disabled={momentary(view.busy)}
+													aria-label="Keep {copy.filename} instead"
+													onclick={() => view.chooseCopy(asset, copy.location_id)}
+												>
+													Keep this one instead
+												</Button>
+												<Hint
+													onlyWhy
+													heading="Delete this copy"
+													sentence={asset.copies.length > 1 ? '' : GREYED.onlyCopy}
+												>
+													<Button
+														tone="ghost"
+														icon="delete"
+														onclick={() => askToRelease(asset, copy)}
+														disabled={view.busy || asset.copies.length < 2}
+													>
+														Delete this copy
+													</Button>
+												</Hint>
+											</div>
+										{/if}
 									</div>
-								{/if}
+								{/each}
 							</div>
-						{/each}
-					</div>
+						</div>
+					</Panel>
 				</li>
 			{/each}
 		</ul>
@@ -354,11 +362,8 @@
 		gap: var(--space-4);
 	}
 
-	.group {
-		border: 1px solid var(--sift-line);
-		border-radius: var(--radius-md);
-		padding: var(--space-4);
-		background: var(--sift-surface-1);
+	.inside {
+		min-inline-size: 0;
 	}
 
 	.group header {
@@ -369,14 +374,6 @@
 		margin-block-end: var(--space-4);
 	}
 
-	.closeness {
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-full);
-		background: var(--sift-surface-3);
-		color: var(--sift-ink);
-		font: var(--text-body-sm);
-	}
-
 	.shape {
 		color: var(--sift-ink-3);
 		font: var(--text-micro);
@@ -385,7 +382,9 @@
 	/* `auto-fit`, so tiles fill the row. */
 	.files {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 300px));
+		/* One tile's width: the picture on it is never taller. */
+		--card: 300px;
+		grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), var(--card)));
 		justify-content: start;
 		gap: var(--space-4);
 	}
@@ -431,7 +430,7 @@
 
 	/* `Thumb` draws it square and uncropped: nothing may be hidden when choosing a copy. */
 	.file :global(.preview img) {
-		max-block-size: 300px;
+		max-block-size: var(--card);
 	}
 
 	.name,

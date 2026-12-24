@@ -24,12 +24,12 @@
 	interface Props {
 		children: Snippet;
 		tone?: PanelTone;
-		/** Room inside: `sm` controls, `md` words, `xs` menu rows (concentric with `lg`). */
-		inset?: 'xs' | 'sm' | 'md';
+		/** Room inside: `xs` menu rows, `sm` controls, `md` words, `lg` a thing with its own parts. */
+		inset?: 'xs' | 'sm' | 'md' | 'lg';
 		/** The corner. `lg` for a panel on the page, `md` for one inside something else. */
 		corner?: 'md' | 'lg';
-		/** Lifted off the page with a shadow, for a panel that floats over content. Floats too. */
-		elevated?: boolean;
+		/** Lifted off the page with a shadow; `low` for one hung from the bar beside it. Floats too. */
+		elevated?: boolean | 'low';
 		/** Over the screen (a bar's panel): the flat card tone, no light of its own. */
 		floating?: boolean;
 		/** The hairline edge. A card on a wall of cards has none: the ground is its boundary. */
@@ -58,8 +58,9 @@
 
 <div
 	class="panel {tone} inset-{inset} corner-{corner} gap-{gap}"
-	class:elevated
-	class:floating={floating || elevated}
+	class:elevated={Boolean(elevated)}
+	class:low={elevated === 'low'}
+	class:floating={floating || Boolean(elevated)}
 	class:edgeless={!edge}
 	class:row
 	role={label ? 'group' : undefined}
@@ -112,6 +113,10 @@
 		padding: var(--space-3);
 	}
 
+	.inset-lg {
+		padding: var(--space-4);
+	}
+
 	.corner-md {
 		border-radius: var(--radius-md);
 	}
@@ -122,6 +127,10 @@
 
 	.elevated {
 		box-shadow: var(--elev-3);
+	}
+
+	.elevated.low {
+		box-shadow: var(--elev-2);
 	}
 
 	.edgeless {

@@ -44,6 +44,11 @@ describe('the box', () => {
 	it('stands raised unless it is told otherwise', () => {
 		expect(tones(render())).toContain('raised');
 	});
+
+	it('takes the widest inset where it holds a thing with its own parts', () => {
+		expect(tones(render({ inset: 'lg' }))).toContain('inset-lg');
+		expect(source).toMatch(/\.inset-lg \{\s*padding: var\(--space-4\);/);
+	});
 });
 
 describe('the caution tone', () => {
@@ -88,6 +93,13 @@ describe("the card's light", () => {
 	it('is not worn by a panel floating over the screen, or one lifted off it', () => {
 		expect(tones(render({ floating: true }))).toContain('floating');
 		expect(tones(render({ elevated: true }))).toContain('floating');
+	});
+
+	it('is not worn by one hung low, whose shadow is the lower one', () => {
+		const low = tones(render({ elevated: 'low' }));
+		expect(low).toEqual(expect.arrayContaining(['floating', 'elevated', 'low']));
+		expect(tones(render({ elevated: true }))).not.toContain('low');
+		expect(source).toMatch(/\.elevated\.low \{\s*box-shadow: var\(--elev-2\);/);
 	});
 
 	it('is the ground of the standing form, and the floating form keeps the flat tone', () => {

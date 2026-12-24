@@ -10,7 +10,7 @@
 	import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 	import { page } from '$app/state';
 	import type { CheckState } from '$lib/components/common/Checkbox.svelte';
-	import { Button, Chip, Select, TextInput } from '$lib/components/common';
+	import { Button, Chip, Panel, Select, TextInput } from '$lib/components/common';
 	import FacetPanel from '$lib/components/shell/FacetPanel.svelte';
 	import SavedFilters from './SavedFilters.svelte';
 	import { OpeningFilter, wallOf } from './opening-filter.svelte';
@@ -763,23 +763,27 @@
 
 		{#if live && editing === at && draft !== null}
 			<!-- In the flow of the bar, so the results underneath stay visible while they change. -->
-			<div class="editor" role="group" aria-label="Edit this filter">
-				<label>
-					<span>Match</span>
-					<Select
-						value={draft.how}
-						options={MATCHES}
-						label="How this filter matches"
-						onValueChange={(next) => draft && (draft.how = next)}
-					/>
-				</label>
-				{#if draft.how !== 'present' && draft.how !== 'empty'}
-					<label>
-						<span>Values</span>
-						<TextInput bind:value={draft.values} placeholder="beach, sunset" />
-					</label>
-				{/if}
-				<Button tone="primary" onclick={() => applyEdit(at)}>Apply</Button>
+			<div>
+				<Panel corner="md" elevated="low" label="Edit this filter">
+					<div class="editor">
+						<label>
+							<span>Match</span>
+							<Select
+								value={draft.how}
+								options={MATCHES}
+								label="How this filter matches"
+								onValueChange={(next) => draft && (draft.how = next)}
+							/>
+						</label>
+						{#if draft.how !== 'present' && draft.how !== 'empty'}
+							<label>
+								<span>Values</span>
+								<TextInput bind:value={draft.values} placeholder="beach, sunset" />
+							</label>
+						{/if}
+						<Button tone="primary" onclick={() => applyEdit(at)}>Apply</Button>
+					</div>
+				</Panel>
 			</div>
 		{/if}
 	{/each}
@@ -1043,11 +1047,6 @@
 		display: flex;
 		align-items: flex-end;
 		gap: var(--space-3);
-		padding: var(--space-3);
-		border: 1px solid var(--sift-line);
-		border-radius: var(--radius-md);
-		background: var(--sift-surface-2);
-		box-shadow: var(--elev-2);
 	}
 
 	.editor label {

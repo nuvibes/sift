@@ -195,7 +195,7 @@
 		display: inline-flex;
 		align-items: baseline;
 		flex-wrap: wrap;
-		gap: 0.25em;
+		gap: var(--word-gap);
 		flex: 1;
 		min-inline-size: 0;
 		overflow-wrap: anywhere;

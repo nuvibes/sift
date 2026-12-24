@@ -771,7 +771,7 @@
 	.said {
 		display: inline-flex;
 		align-items: baseline;
-		gap: 0.25em;
+		gap: var(--word-gap);
 		flex-wrap: wrap;
 		min-width: 0;
 		margin-inline-end: auto;
