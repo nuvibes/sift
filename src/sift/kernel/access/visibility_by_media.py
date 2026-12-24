@@ -356,11 +356,13 @@ BY_LINK = Fill("visibility_by_link", visibility_by_link.SOURCES)
 BY_LINK_PLACE = Fill("visibility_by_link_place", visibility_by_link.PLACE_SOURCES)
 #: Photo Sets by name.
 BY_SET_NAME = Fill("visibility_by_set_name", visibility_by_link.SET_NAME_SOURCES)
+#: How each file came to be enriched.
+BY_ENRICHED = Fill("visibility_by_enriched", visibility_by_link.ENRICHED_SOURCES)
 #: The sets the version 40 step added.
 BY_LINK_FILLS = (BY_LINK, BY_LINK_PLACE, BY_SET_NAME)
-FILLS = (BY_MEDIA, BY_FILE, BY_THING, BY_MEASURE, BY_COLUMN, *BY_LINK_FILLS)
+FILLS = (BY_MEDIA, BY_FILE, BY_THING, BY_MEASURE, BY_COLUMN, *BY_LINK_FILLS, BY_ENRICHED)
 #: The sets a rename makes stale: each keeps counts by a name.
-STALED_BY_A_NAME = (BY_COLUMN, BY_LINK_PLACE, BY_SET_NAME)
+STALED_BY_A_NAME = (BY_COLUMN, BY_LINK_PLACE, BY_SET_NAME, BY_ENRICHED)
 
 CREATE = BY_MEDIA.sql(_CREATE)
 WHOLE = BY_MEDIA.sql(_WHOLE)
@@ -384,7 +386,16 @@ _ANY_STALE_NOW = " UNION ALL ".join(fill.sql(_STALE_NOW) for fill in STALED_BY_A
 LINK_WHOLE_NOW = BY_LINK.sql(_WHOLE_NOW)
 LINK_PLACE_WHOLE_NOW = BY_LINK_PLACE.sql(_WHOLE_NOW)
 SET_NAME_WHOLE_NOW = BY_SET_NAME.sql(_WHOLE_NOW)
+ENRICHED_WHOLE_NOW = BY_ENRICHED.sql(_WHOLE_NOW)
+#: What a word a file is enriched under changing or going makes stale.
+ENRICHED_STALED = BY_ENRICHED.sql(_STALED)
 _COLUMN_HOLDS = BY_COLUMN.sql(_HOLDS)
+
+
+def _also_enriched() -> tuple[vt.Watched, ...]:
+    """The tables the enriched kind reads beside the one it is kept on."""
+    ways, first = visibility_by_link.WAYS, _KEPT_ON[visibility_by_link.ENRICHED][0]
+    return tuple(ways[table].on for table in sorted(ways) if table != first)
 
 
 def kinds() -> tuple[Counted, ...]:
@@ -400,6 +411,7 @@ def kinds() -> tuple[Counted, ...]:
             _KEPT_ON[kind][1],
             keys=_KEPT_ON[kind][2],
             distinct=kind in _ONCE_A_FILE,
+            also=_also_enriched() if kind == visibility_by_link.ENRICHED else (),
         )
         for fill in FILLS
         for kind in fill.sources
@@ -452,10 +464,19 @@ _FILLED = {fill.marker: _fill_statements(fill) for fill in FILLS}
 FILL_STATEMENTS = _FILLED[BY_MEDIA.marker]
 
 
+def enriched_now() -> Counted:
+    """The enriched kind over every way known now, and its fill with it."""
+    visibility_by_link.ENRICHED_SOURCES[visibility_by_link.ENRICHED] = (
+        visibility_by_link.enriched_source()
+    )
+    _FILLED[BY_ENRICHED.marker] = _fill_statements(BY_ENRICHED)
+    return next(one for one in kinds() if one.kind == visibility_by_link.ENRICHED)
+
+
 async def mark_unfilled(connection: Connection, fill: Fill = BY_MEDIA) -> None:
     """A step's first half, safe to run again: the set's marker, at nothing held unless a rebuild
     already made its counts whole (`BY_MEDIA` version 21, `BY_FILE` 23, `BY_THING` 25,
-    `BY_MEASURE` 31, `BY_COLUMN` 34, `BY_LINK_FILLS` 40)."""
+    `BY_MEASURE` 31, `BY_COLUMN` 34, `BY_LINK_FILLS` 40, `BY_ENRICHED` 41)."""
     await connection.execute(fill.sql(_CREATE))
     await connection.execute(fill.sql(_UNFILLED))
 

@@ -204,36 +204,6 @@ class Arrivals(StoreCore):
                 now=self._now(),
             )
 
-    async def place_unread(
-        self,
-        asset_id: str,
-        *,
-        root_id: str,
-        rel_path: str,
-        folder_id: str | None,
-        size_bytes: int,
-        mtime: int,
-    ) -> Location | None:
-        """`ingest` for a file known without a read of it: the asset's new place, announced as an
-        arrival. None where the asset ended meanwhile."""
-        rel_path = check_rel_path(rel_path)
-        async with self._db.write() as connection:
-            if not list(await connection.execute_fetchall(_ASSET_BY_ID, (asset_id,))):
-                return None
-            location = await self._add_location(
-                connection,
-                asset_id=asset_id,
-                root_id=root_id,
-                folder_id=folder_id,
-                rel_path=rel_path,
-                size_bytes=size_bytes,
-                mtime=mtime,
-                now=self._now(),
-            )
-            announce_arrival()
-        log.info("content.placed_unread", asset_id=asset_id, location_id=location.id)
-        return location
-
     async def get(self, asset_id: str) -> Asset | None:
         row = await self._db.fetch_one(_ASSET_BY_ID, (asset_id,))
         return None if row is None else asset_from_row(row)

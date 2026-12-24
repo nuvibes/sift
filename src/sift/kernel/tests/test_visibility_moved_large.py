@@ -67,16 +67,9 @@ async def _owed(database: Database) -> int:
     return int(row["n"])
 
 
-async def _owed_of(database: Database, files: set[str]) -> int:
-    """How many of `files` have a count owed past the write."""
-    rows = await database.fetch_all("SELECT DISTINCT asset_id FROM visibility_owed WHERE owed = 1")
-    return len(files & {str(row["asset_id"]) for row in rows})
-
-
 async def _lost_in_the_write(database: Database, guest: str, lost: set[str]) -> None:
-    """What a guest lost is taken in the write that moved it and their counts dropped with it, so
-    no count of theirs reads above their rows; the pages behind it end exact."""
-    assert await _owed_of(database, lost) == 0
+    """What a guest lost is taken in the write that moved it and owed to their counts by it, so no
+    count of theirs reads above their rows; the pages behind it end exact."""
     assert await _shown(database, guest, lost) == set()
     assert await _over(database, guest) == []
     await _paged(database, guest, lost)

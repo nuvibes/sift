@@ -33,6 +33,7 @@ from sift.kernel.access.repository.assets import (
     _WHERE_OPEN,
     DRIVE_LIBRARY,
     DRIVE_VERDICT,
+    _counted_rows,
     _ordered_by,
     assets_count_query,
     ranked_by_its_list,
@@ -93,18 +94,14 @@ def shuffled_query(where: str, *, continued: bool = False, started: bool = False
     """A shuffled page read position by position, each naming one row (`_shuffled_row`): the walk
     counts the shown rows as it goes and stops at the page's last. Nothing is ordered by the
     statement, which an engine may answer by reading every position first: each row carries its
-    position (`SHUFFLED_AT`) for `shuffled_rows`. A `started` page begins at `:shuffle_start`."""
+    position for `shuffled_rows`. It sets out on a row never shown, so the filter is written once."""
     start = _AFTER_POSITION if continued else _STARTED_AT if started else "0"
     columns = _COLUMNS.replace(_TOTAL_COLUMN, "")
     return (
         _CTES  # noqa: S608
         + ",\nshuffled(position, before, shown) AS (\nSELECT "
         + start
-        + ", 0, "
-        + _shown_at(start, where)
-        + " WHERE "
-        + start
-        + " <= :shuffle_mask"
+        + " - 1, 0, 0"
         + "\nUNION ALL SELECT position + 1, before + shown, "
         + _shown_at("position + 1", where)
         + "\n  FROM shuffled"
@@ -264,6 +261,41 @@ def rows_query(where: str, drive: str) -> str:
         + where
         + _CONDITIONS
     )
+
+
+#: Every file a viewer is shown, their ids as one text (`_ROWS`), for a wall nothing narrows.
+THEIR_IDS = (
+    "SELECT group_concat(v.asset_id) AS ids FROM viewer_assets v"
+    " WHERE v.user_id = :viewer AND (:reveal = 1 OR v.concealed = 0)"
+)
+
+
+def their_ids_query(where: str, *, theirs: bool) -> str:
+    """The ids of every file a viewer may see through the filter, as one text, and their bytes as
+    a total counts them, from the rows `assets_count_query` counts."""
+    return (
+        _CTES
+        + "\nSELECT group_concat(a.id) AS ids,"
+        + " COALESCE(SUM(CASE WHEN :reveal_named = 1 OR v.concealed = 0"
+        + " THEN a.size_bytes END), 0) AS total_bytes"
+        + _counted_rows(where, None, theirs=theirs)
+    )
+
+
+#: The rows of the files in `:listed_ids`, each read by its key under every rule of a page, in no
+#: order.
+LISTED_ROWS = (
+    _CTES
+    + _COLUMNS_AT
+    + _COLUMNS.replace(_TOTAL_COLUMN, "")
+    + "\n  FROM json_each(:listed_ids) listed\n  CROSS JOIN assets a ON a.id = listed.value"
+    + _DRIVES[DRIVE_LIBRARY][1]
+    + _WHERE_AT
+    + _WHERE_OPEN
+    + "1"
+    + _CONDITIONS
+    + "\n"
+)
 
 
 def sorted_drive(permitted: int, library: int) -> str:

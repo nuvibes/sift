@@ -7,9 +7,9 @@ While a file waits, whatever reads its members as the counts hold them reads the
 as it was first, so a write to the file meanwhile counts the move once. One move waits at a time:
 a move put back leaves waiting the files the first one had counted; any other move, and a Site,
 Username or folder going, first reads what the waiting one left. Where a grant or a hide names a
-Site or folder the files enter or leave, its Users' rows of the files are taken in the write, their
-counts refilled and the files filed again for them (`visibility_deferred`): less until the last
-page, never more.
+Site or folder the files enter or leave, its Users' rows of the files are taken in the write, the
+files owed to their counts (`visibility_owing`) and filed again for them (`visibility_deferred`):
+less until the last page, never more.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from sift.kernel.access import visibility_owing
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.access.sites import FILES_SITES_REACH
 from sift.kernel.access.visibility_deferred import GLOBAL
@@ -83,10 +84,11 @@ USERNAME, SITE, FOLDER, PERSON = "username", "site", "folder", "person"
 WAS = "was"
 
 # Each table a move changes, read as it was: the one row the move wrote takes its old value back.
+# One SELECT: a statement may read it many times over (`visibility_due`).
 _THEN = (
-    "(SELECT id, CASE WHEN id = (SELECT object_id FROM visibility_move WHERE kind = '<<KIND>>')"
-    " THEN (SELECT was FROM visibility_move WHERE kind = '<<KIND>>') ELSE <<COLUMN>> END"
-    " AS <<COLUMN>> FROM <<TABLE>>)"
+    "(SELECT th.id, CASE WHEN mo.kind IS NULL THEN th.<<COLUMN>> ELSE mo.was END AS <<COLUMN>>"
+    " FROM <<TABLE>> th LEFT JOIN visibility_move mo ON mo.kind = '<<KIND>>'"
+    " AND mo.object_id = th.id)"
 )
 _AS_IT_WAS = {
     "usernames": vt._filled(_THEN, KIND=USERNAME, COLUMN="site_id", TABLE="usernames"),
@@ -258,14 +260,13 @@ _MOVE = (
     "DELETE FROM visibility_move_ancestry WHERE EXISTS (<<THIS>> AND was IS <<NOW>>)",
     "UPDATE visibility_move SET was = <<WAS>>"
     " WHERE kind = '<<KIND>>' AND object_id = NEW.id AND was IS <<NOW>>",
-    # Whoever a grant or a hide tells of it: the files filed again for them, their counts
-    # refilled and their rows of the files taken, as a large narrowing's are. The filing names
+    # Whoever a grant or a hide tells of it: the files filed again for them, owed to their
+    # counts, and their rows of the files taken, as a large narrowing's are. The filing names
     # them to the two statements after it, so who is told is read once.
     "INSERT INTO visibility_filing (user_id, object_type, object_id)"
     " SELECT user_id, <<FILED>>, <<UNDER>> FROM (<<TOLD>>) WHERE EXISTS (<<THIS>>)"
     " ON CONFLICT DO UPDATE SET after = ''",
-    "INSERT INTO visibility_step_refill (user_id) SELECT user_id FROM (<<FILING>>)"
-    " WHERE EXISTS (<<THIS>>)",
+    *visibility_owing.lost("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)"),
     "DELETE FROM viewer_assets WHERE user_id IN (SELECT user_id FROM (<<FILING>>))"
     " AND asset_id IN (SELECT asset_id FROM (<<FILES>>)) AND EXISTS (<<THIS>>)",
 )

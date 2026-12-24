@@ -12,13 +12,16 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import wraps
+from typing import Any, cast
 
 from sift.kernel.access.constraints import SEES_EVERY_FILE
 from sift.kernel.access.default_covers import ART_MARKS
 from sift.kernel.access.filter_parts import from_theirs
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS as ADMIN_FACETS
+from sift.kernel.access.repository.asset_facets import FACET_HAS, FACET_PRESENCE
 from sift.kernel.access.repository.asset_facets import FACET_LABELS as FACET_LABELS
 from sift.kernel.access.repository.asset_facets import FACETS as FACETS
 from sift.kernel.access.repository.asset_facets import FACETS_RENAMED as FACETS_RENAMED
@@ -48,10 +51,11 @@ from sift.kernel.access.repository.asset_orders import seek_sides as seek_sides
 from sift.kernel.access.repository.asset_orders import shuffle_binds as shuffle_binds
 from sift.kernel.access.repository.asset_orders import shuffle_bits as shuffle_bits
 from sift.kernel.access.repository.asset_orders import shuffle_of as shuffle_of
+from sift.kernel.access.repository.their_facets import THEIR_FACETS
 from sift.kernel.access.sites import concealed_from_above
 from sift.kernel.access.visibility import WAITING_FACES_KIND
 from sift.kernel.access.visibility_verdict import ANY_COPY_MISSING, CONCEALED_BY_THIS_FILE
-from sift.kernel.db import point_read
+from sift.kernel.db import HeldRead, point_read
 from sift.kernel.sql_splice import splice
 
 # The statement: fixed text, the filter, then the concealment rules and the order. Only the
@@ -290,16 +294,25 @@ _RELEVANCE_BY_LIST = (
 )
 
 
-def ranked_by_its_list[**Asked](build: Callable[Asked, str]) -> Callable[Asked, str]:
+def _by_its_list(statement: str) -> str:
+    return statement.replace(_RELEVANCE_BY_INDEX, _RELEVANCE_BY_LIST)
+
+
+def ranked_by_its_list[**Asked, Built: str | HeldRead](
+    build: Callable[Asked, Built],
+) -> Callable[Asked, Built]:
     """A statement whose filter reads a viewer's ranked matches takes its relevance from them:
     the word index's own ranking reads every match in the library, theirs only their own."""
 
     @wraps(build)
-    def built(*args: Asked.args, **kwargs: Asked.kwargs) -> str:
-        statement = build(*args, **kwargs)
-        if RANKED_LIST not in statement:
-            return statement
-        return statement.replace(_RELEVANCE_BY_INDEX, _RELEVANCE_BY_LIST)
+    def built(*args: Asked.args, **kwargs: Asked.kwargs) -> Built:
+        one: Any = build(*args, **kwargs)
+        if isinstance(one, HeldRead):
+            if RANKED_LIST in one.select:
+                one = replace(one, given=_by_its_list(one.given), read=_by_its_list(one.read))
+        elif RANKED_LIST in one:
+            one = _by_its_list(one)
+        return cast(Built, one)
 
     return built
 
@@ -553,6 +566,18 @@ def kept_columns(arms: Sequence[tuple[str, str, str, str]]) -> tuple[str, ...]:
     return ("id", *sorted(read - {"id"}))
 
 
+#: Every column of a file any column of the panel reads: what the table `kept` is made with.
+KEPT_TABLE = kept_columns(
+    [
+        (joins, value, FACET_LABELS.get(facet, ""), concealed_value(facet))
+        for facets in (FACETS, THEIR_FACETS)
+        for facet, (joins, value) in facets.items()
+    ]
+    + [("", "", "", has) for has in FACET_HAS.values()]
+    + [("", "", "", kept) for _, kept in FACET_PRESENCE.values()]
+)
+
+
 def _counts_rows(joins: str, value: str, label: str, extra: str) -> bool:
     """Whether an arm's rows are each a file once: the kept rows alone, nothing joined to them."""
     return not joins and _reads_kept_only(value, label, extra)
@@ -589,22 +614,21 @@ def facet_columns_query(
     *,
     total: bool = False,
     theirs: bool = False,
-) -> str:
+    also: str = "",
+) -> HeldRead:
     """Several `facet_query` columns of one filter from one walk: the files it keeps are read
-    once into `kept`, and each arm `(joins, value, label, extra)` groups them as `facet_query`
+    once into `kept`, held outside the statement so its filter is written in it once, not once a
+    column, and each arm `(joins, value, label, extra)` groups them as `facet_query`
     would, under `:column_<n>`, its rows its own `:limit`. `total` adds how many files it keeps,
     under the next `:column_<n>`. Every rule is applied in `kept`, so an arm counts no file the
     page would not show; an arm that reads only the kept columns groups them without the file's
     row or its rules again, and with no join counts its rows, as `kept` holds each file once.
-    `theirs` reads the viewer's own files first, as `facet_query` does.
+    `theirs` reads the viewer's own files first, as `facet_query` does. `also` is one more arm.
     """
     columns = kept_columns(arms)
     from_at, counted = _THEIR_FILES if theirs else (_FROM_AT, _COUNTED_JOINS)
     kept = (
-        _CTES
-        + ",\nkept("
-        + ", ".join(columns)
-        + ") AS MATERIALIZED (\nSELECT "
+        "\nSELECT "
         + ", ".join("a." + column for column in columns)
         + from_at
         + counted
@@ -612,7 +636,6 @@ def facet_columns_query(
         + _WHERE_OPEN
         + where
         + _CONDITIONS
-        + "\n)"
     )
     read = [
         f"\nSELECT * FROM (SELECT :column_{n} AS facet_key, "
@@ -643,7 +666,9 @@ def facet_columns_query(
             f"\nSELECT :column_{len(arms)} AS facet_key, NULL AS facet_value,"
             " COUNT(*) AS files, NULL AS facet_label FROM kept"
         )
-    return kept + "\nUNION ALL".join(read)
+    if also:
+        read.append(also)
+    return HeldRead("kept", KEPT_TABLE, columns, _CTES, kept, "\nUNION ALL".join(read))
 
 
 #: The orders an index walks, so a page stops at its last row; no index holds the shuffle's key.
@@ -661,12 +686,13 @@ _MERGED_RANKINGS = (
     "\nUNION ALL SELECT asset_id, 0, NULL, NULL, score FROM semantic"
 )
 
-#: A ranked page's rows joined to their own scores, which the page carries.
-_PAGE_SCORES = "\n  JOIN paged pg ON pg.paged_id = a.id"
+#: A ranked page's rows, each beside its own scores, which the page carries.
+_FROM_PAGED = "\n  FROM paged pg\n  CROSS JOIN assets a ON a.id = pg.paged_id"
 
-#: The files a ranked page's walk kept, read once for the page's order and once for its total.
-_KEPT_FILES = (
-    ",\nkept_files(id, added_at, shown_bytes) AS MATERIALIZED (\nSELECT a.id, a.added_at,"
+#: The files a ranked page's walk kept, held for the page's order and for its total.
+KEPT_FILES_TABLE = ("id", "added_at", "shown_bytes", "score")
+KEPT_FILES_READ = (
+    "\nSELECT a.id, a.added_at,"
     " CASE WHEN :reveal_named = 1 OR v.concealed = 0 THEN a.size_bytes END"
 )
 
@@ -711,8 +737,19 @@ def _sorts_ids_first(sort: str, *, arranged: bool) -> bool:
     return arranged or sort not in _INDEX_ORDERED | THEIR_WALKS
 
 
+def in_one_statement[**Asked](build: Callable[Asked, str | HeldRead]) -> Callable[Asked, str]:
+    """A read as the one statement it answers as."""
+
+    @wraps(build)
+    def built(*args: Asked.args, **kwargs: Asked.kwargs) -> str:
+        page = build(*args, **kwargs)
+        return page.sql if isinstance(page, HeldRead) else page
+
+    return built
+
+
 @ranked_by_its_list
-def assets_query(
+def page_query(
     sort: str,
     where: str,
     *,
@@ -723,16 +760,17 @@ def assets_query(
     outer: str | None = None,
     narrowed: bool = False,
     members: bool = False,
-) -> str:
+) -> str | HeldRead:
     """The visible-assets statement, filtered by `where` and ordered by `sort`.
 
     The resolve, the filter in its parentheses, then the permission rules and the window, so a
     filter can only narrow. `drive` names the side walked first (`drive_for`). `continued` starts
     after `:after_key` and `:after_id`, here so the count, which takes `where` alone, never does.
     An order no index walks, or a `narrowed` page, sorts the ids first, then reads those rows
-    alone under `outer` (by default `where`), as the first step applied all of it. A narrowed page
-    of the library walks its order's own index (`walks_order`); one of few files, `members`, is
-    read the way the planner finds them and sorted.
+    alone under `outer`, if anything: the first step applied all of `where`, and a filter written
+    twice takes twice the engine's room. A narrowed page of the library walks its order's own
+    index (`walks_order`); one of few files, `members`, is read the way the planner finds them
+    and sorted. A ranked page is a held read (`_ranked_page`).
     """
     columns = _COLUMNS if counted else _COLUMNS.replace(_TOTAL_COLUMN, "")
     from_at, joins = _DRIVES[drive]
@@ -746,12 +784,12 @@ def assets_query(
     tail = _WHERE_AT + _WHERE_OPEN + narrowing + _CONDITIONS + ordered + _PAGE_TAIL
     if counted or not (narrowed or _sorts_ids_first(sort, arranged=arranged)):
         return _CTES + _COLUMNS_AT + columns + from_at + joins + tail
-    # The second read keeps every rule and the order, so it can only drop a row, never add one. A
-    # narrowed page's ids already passed its filter, which would only build its members again.
-    again = "1" if narrowed else where if outer is None else outer
+    # The second read keeps every rule and the order, so it can only drop a row, never add one. The
+    # ids already passed the filter, which would only build its members again.
+    again = "1" if narrowed or outer is None else outer
     if sort in _MERGED_ORDERS and not arranged:
         kept = from_at + joins.replace(_RANKED_JOINS, "") + _WHERE_AT + _WHERE_OPEN + narrowing
-        return _ranked_page(sort, kept + _CONDITIONS, columns, again)
+        return _ranked_page(sort, KEPT_FILES_READ + kept + _CONDITIONS, columns, again)
     walked = from_at + (
         # A ranking is a list without an index: the walk keeps its true size before it.
         joins.replace(LIBRARY_WALK_PINNED, "")
@@ -779,7 +817,10 @@ def assets_query(
     )
 
 
-def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
+assets_query = in_one_statement(page_query)
+
+
+def _ranked_page(sort: str, kept: str, columns: str, again: str) -> HeldRead:
     """A page in a ranking's order (`_MERGED_ORDERS`): the files the walk keeps and the rankings'
     rows sorted together by id, each file's scores read off its own group, so no ranking is
     searched once per file; the page's rows then read their scores off the page alone, and each
@@ -787,10 +828,8 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
     merged = _MERGED_ORDERS[sort][0]
     return _page_off_scores(
         sort,
-        _CTES
-        + _KEPT_FILES
-        + kept
-        + "\n),\npaged(paged_id, rl_score, sm_score) AS (\nSELECT merged.id,"
+        kept,
+        ",\npaged(paged_id, rl_score, sm_score) AS (\nSELECT merged.id,"
         " MIN(merged.rl_score), MIN(merged.sm_score) FROM ("
         + "\nSELECT id, 1 AS kept, added_at, NULL AS rl_score, NULL AS sm_score FROM kept_files"
         + _MERGED_RANKINGS
@@ -800,6 +839,8 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
         + ")",
         columns + _KEPT_TOTALS,
         again,
+        given=_CTES,
+        held=KEPT_FILES_TABLE[:3],
     )
 
 
@@ -807,35 +848,40 @@ def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
 _BY_THEIR_SCORES = _rescored(RELEVANCE, ("score", "NULL"), "added_at", "id")
 
 
-def scored_page(kept: str, *, totals: bool) -> str:
-    """A page in Closest match order sorted from `kept`, the CTEs down to a `kept_files` whose
-    rows carry their scores and passed the filter; `totals` where they are the whole wall's."""
+def scored_page(kept: str, *, totals: bool, given: str = _CTES) -> str | HeldRead:
+    """A page in Closest match order sorted from `kept`, a SELECT over `given` whose rows carry
+    their scores and passed the filter; `totals` where they are the whole wall's, which reads
+    them twice."""
     paged = (
         ",\npaged(paged_id, rl_score, sm_score) AS (\nSELECT id, score, NULL FROM kept_files"
         "\n ORDER BY\n" + _BY_THEIR_SCORES + _PAGE_TAIL + ")"
     )
     columns = _COLUMNS.replace(_TOTAL_COLUMN, "") + (_KEPT_TOTALS if totals else "")
-    return _page_off_scores(RELEVANCE, kept + paged, columns, "1")
+    held = KEPT_FILES_TABLE
+    page = _page_off_scores(RELEVANCE, kept, paged, columns, "1", given=given, held=held)
+    return page if totals else page.sql
 
 
-def _page_off_scores(sort: str, paged: str, columns: str, again: str) -> str:
-    """The rows of a page whose ids and scores `paged` names, under every rule again."""
-    return (
-        paged
+def _page_off_scores(
+    sort: str, kept: str, paged: str, columns: str, again: str, *, given: str, held: tuple[str, ...]
+) -> HeldRead:
+    """The rows of a page whose ids and scores `paged` names, under every rule again. `paged` is
+    read once, and the files `kept` holds are held: each use writes the whole filter in again."""
+    read = (
+        given
+        + paged
         + _COLUMNS_AT
         + columns
-        + _FROM_AT
-        + _JOINS.replace(_RANKED_JOINS, _PAGE_SCORES)
+        + _FROM_PAGED
+        + _JOINS.replace(_RANKED_JOINS, "")
         + _WHERE_AT
         + _WHERE_OPEN
         + again
-        + _SEEK_OPEN
-        + _PAGED_IDS
-        + _SEEK_CLOSE
         + _CONDITIONS
         + "\n ORDER BY\n"
         + _MERGED_ORDERS[sort][1]
     )
+    return HeldRead("kept_files", KEPT_FILES_TABLE, held, given, kept, read)
 
 
 def assets_count_query(where: str, drive: str | None = None, *, theirs: bool = False) -> str:

@@ -12,7 +12,9 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import AssetFilter, Repository, Where
-from sift.kernel.db import Database
+from sift.kernel.db import Database, HeldRead
+from sift.kernel.db_held import table_for
+from sift.kernel.db_two_texts import Choosing
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_columns_of_kinds import _ways, library
 from sift.testing.fixtures import Actors, World
@@ -64,25 +66,30 @@ async def _site_library(
 
 async def _walked(
     temp_db: Database, access: Repository, viewer: Any, world: World, monkeypatch: Any
-) -> list[tuple[str, Any]]:
+) -> list[tuple[str | HeldRead, Any]]:
     """The statements one panel under the Site and a second Site sends that group files, with
     their binds. Under one Site alone the columns are read off the counts kept under it; under
     two, no kept count holds the answer and the files are walked."""
-    sent: list[tuple[str, Any]] = []
-    fetch_all = temp_db.fetch_all
+    sent: list[tuple[str | HeldRead, Any]] = []
+    fetch_all, fetch_held = temp_db.fetch_all, temp_db.fetch_held
 
     async def heard(sql: Any, *args: Any, **kwargs: Any) -> Any:
         sent.append((str(getattr(sql, "sql", sql)), args[0] if args else None))
         return await fetch_all(sql, *args, **kwargs)
 
+    async def held_once(held: HeldRead, params: Any) -> Any:
+        sent.append((held, params))
+        return await fetch_held(held, params)
+
     with monkeypatch.context() as patched:
         patched.setattr(temp_db, "fetch_all", heard)
+        patched.setattr(temp_db, "fetch_held", held_once)
         await access.facet_columns(
             viewer,
             list(_PANEL),
             asset_filter=AssetFilter(where=Where("sites", (world.site, new_id()))),
         )
-    return [(sql, params) for sql, params in sent if "facet_value" in sql]
+    return [(one, params) for one, params in sent if "facet_value" in str(getattr(one, "sql", one))]
 
 
 async def test_a_panel_under_a_site_is_one_walk_of_its_files(
@@ -97,8 +104,8 @@ async def test_a_panel_under_a_site_is_one_walk_of_its_files(
     await _site_library(temp_db, access, world, actors)
     for viewer in _ways(actors)[:3]:
         grouped = await _walked(temp_db, access, viewer, world, monkeypatch)
-        assert len(grouped) == 1, [sql[-200:] for sql, _ in grouped]
-        assert "kept(id" in grouped[0][0]
+        assert len(grouped) == 1, grouped
+        assert isinstance(grouped[0][0], HeldRead)
 
 
 async def test_each_arm_walks_its_links_from_the_kept_files_under_real_statistics(
@@ -109,8 +116,9 @@ async def test_each_arm_walks_its_links_from_the_kept_files_under_real_statistic
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     await _site_library(temp_db, access, world, actors)
-    [(walk, params)] = await _walked(temp_db, access, actors.admin, world, monkeypatch)
-    connection = sqlite3.connect(temp_db.path)
+    [(held, params)] = await _walked(temp_db, access, actors.admin, world, monkeypatch)
+    assert isinstance(held, HeldRead)
+    connection = sqlite3.connect(temp_db.path, factory=Choosing)
     try:
         connection.execute("ANALYZE")
         for table, index, stat in _REAL:
@@ -118,17 +126,24 @@ async def test_each_arm_walks_its_links_from_the_kept_files_under_real_statistic
             connection.execute("INSERT INTO sqlite_stat1 VALUES (?, ?, ?)", (table, index, stat))
         connection.commit()
         connection.execute("ANALYZE sqlite_schema")
-        # nosemgrep: sift-no-string-built-sql
-        steps = [str(row[3]) for row in connection.execute("EXPLAIN QUERY PLAN " + walk, params)]
+        table_for(connection, held)
+        plans = [
+            # nosemgrep: sift-no-string-built-sql
+            [str(row[3]) for row in connection.execute("EXPLAIN QUERY PLAN " + sql, params)]
+            for sql in (held.fill, held.read)
+        ]
     finally:
         connection.close()
     # A link table read whole is a walk of the library's links per column, and the kept files
     # sought through an index built for them means the walk started from the links.
     links = ("SCAN fxa", "SCAN fxl", "SCAN fxc", "SEARCH a USING AUTOMATIC")
-    assert not [step for step in steps if step.startswith(links)], steps
-    # The verdict and the file's row are read once, where the files are kept; each arm reads the
-    # kept files first.
-    assert sum(step.startswith("SEARCH v ") for step in steps) == 1, steps
-    assert sum(step.startswith("SEARCH a ") for step in steps) == 1, steps
-    arms = [n for n, step in enumerate(steps) if step.startswith("CO-ROUTINE (subquery")]
-    assert arms and sum(step == "SCAN a" for step in steps) == len(arms), steps
+    kept, read = plans
+    assert not [step for step in kept + read if step.startswith(links)], plans
+    # The verdict and the file's row are read once, where the files are kept, and by no arm.
+    for once in ("SEARCH v ", "SEARCH a "):
+        assert sum(step.startswith(once) for step in kept) == 1, kept
+        assert not [step for step in read if step.startswith(once)], read
+    # Every arm walks the kept files once: the columns, their Has rows, the folders, the total.
+    arms = held.read.split("\nUNION ALL\n")
+    walks = [step for step in read if step in ("SCAN a", "SCAN kept")]
+    assert len(walks) == len(arms) == 12, read

@@ -181,6 +181,11 @@ def _bridged(near: str, far: str) -> str:
     )
 
 
+def _other(pair: str, one: str) -> str:
+    """The file a pair holds beside `one`."""
+    return f"CASE WHEN {pair}.a_id = {one} THEN {pair}.b_id ELSE {pair}.a_id END"
+
+
 def _person(test: str) -> str:
     return _seen("asset_people ap", test, "people p ON p.id = ap.person_id")
 
@@ -551,14 +556,14 @@ PREDICATES: dict[str, str] = {
     # THE FILES SHARING A SONG WITH ONE FILE, one hop, as the Same music strip draws them; the file
     # bridged through must be visible, or a hidden file would be described out of visible ones.
     "same_music": (
-        "a.id IN (WITH d(id) AS (SELECT b_id FROM music_pairs WHERE a_id = {0}"  # noqa: S608
-        " UNION SELECT a_id FROM music_pairs WHERE b_id = {1}),"
-        " bridge(id) AS (SELECT d.id FROM d WHERE EXISTS (SELECT 1 FROM viewer_assets va"
-        " WHERE va.user_id = :viewer AND va.asset_id = d.id AND va.concealed = 0)),"
-        " g(id) AS (SELECT id FROM d"
-        " UNION SELECT p.b_id FROM music_pairs p JOIN bridge b ON p.a_id = b.id"
-        " UNION SELECT p.a_id FROM music_pairs p JOIN bridge b ON p.b_id = b.id)"
-        f" SELECT g.id FROM users u CROSS JOIN g WHERE {SEES_EVERY_FILE} AND g.id <> {{2}}"
+        # A pair is read once, from either side, by its keys: read twice, the whole table was walked.
+        f"a.id IN (WITH d(id) AS (SELECT {_other('m', '{0}')} FROM music_pairs m"  # noqa: S608
+        " WHERE m.a_id = {0} OR m.b_id = {1})"
+        " SELECT g.id FROM users u CROSS JOIN (SELECT id FROM d"
+        f" UNION SELECT {_other('p', 'b.id')} FROM d b CROSS JOIN viewer_assets va"
+        " ON va.user_id = :viewer AND va.asset_id = b.id AND va.concealed = 0"
+        " CROSS JOIN music_pairs p ON p.a_id = b.id OR p.b_id = b.id) g"
+        f" WHERE {SEES_EVERY_FILE} AND g.id <> {{2}}"
         " UNION ALL SELECT sv.asset_id FROM users u CROSS JOIN viewer_assets sv WHERE u.id = :viewer"
         f" AND NOT ({SEES_EVERY_FILE}) AND sv.user_id = :viewer AND sv.asset_id <> {{2}}"
         " AND (EXISTS (SELECT 1 FROM music_pairs mx WHERE mx.a_id = MIN(sv.asset_id, {2})"

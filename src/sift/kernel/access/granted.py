@@ -26,8 +26,8 @@ _USER = splice(
 SELECT u.id, u.username, u.role,
        COALESCE(s.permitted, 0) AS permitted, COALESCE(s.concealed, 0) AS concealed
   FROM users u LEFT JOIN {{KEPT}} s ON s.user_id = u.id
- WHERE u.id = ?""",
-    KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader=None),
+ WHERE u.id = ?1""",
+    KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader="?1"),
 )
 
 _BY_KIND = """

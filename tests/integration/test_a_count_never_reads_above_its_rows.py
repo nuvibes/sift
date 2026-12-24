@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A thing shared with a guest and taken from them, by each writer that can take it: right after
-the write no kept count of theirs is above the files they are shown.
+the write no count of theirs, read as every screen reads it, is above the files they are shown.
 
 A count above its rows says files exist that the guest may not see. Cross-slice, as the rule is:
 the press, a merge and four deletes, each through its own service."""
@@ -21,6 +21,7 @@ from sift.slices.people import merge_paged, site_merge
 from sift.slices.people.service import PeopleService
 from sift.slices.sharing import SharingService
 from sift.slices.tags_ratings.service import TagService
+from sift.testing import counts_read
 from sift.testing.fixtures import Actors
 from sift.testing.writes import count_of, some_files
 
@@ -48,11 +49,6 @@ _COPY = (
     " VALUES (?, ?, 'root', NULL, ?, ?, 0, 0)"
 )
 _ROWS = "SELECT COUNT(*) AS n FROM viewer_assets WHERE user_id = ?"
-_HIGHEST = (
-    "SELECT MAX(n) AS n FROM (SELECT COALESCE(MAX(permitted), 0) AS n FROM viewer_entity_counts"
-    " WHERE user_id = :user UNION ALL SELECT COALESCE(MAX(permitted), 0) FROM viewer_stats"
-    " WHERE user_id = :user)"
-)
 
 _KEPT = "the-one-kept"
 _GOING = "the-one-going"
@@ -179,6 +175,6 @@ async def _nothing(_service: SharingService) -> None:
 
 
 async def _highest(db: Database, user: str) -> int:
-    row = await db.fetch_one(_HIGHEST, {"user": user})
-    assert row is not None
-    return int(row["n"])
+    async with db.read() as connection:
+        told = await counts_read.read(connection, user)
+    return max(counts[0] for name, counts in told.items() if name[0] in ("library", "thing"))

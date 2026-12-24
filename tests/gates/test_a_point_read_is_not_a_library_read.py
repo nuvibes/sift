@@ -13,7 +13,10 @@ beside the sweep lane, is the written-down answer to what grows with the library
 from __future__ import annotations
 
 import ast
+import asyncio
 import re
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -27,6 +30,8 @@ from sift.kernel.db import (
     PointRead,
     registered_point_reads,
 )
+from sift.kernel.db_two_texts import texts_of
+from sift.testing.statement_ledger import plan_of, rewound, scanned
 
 pytestmark = pytest.mark.gate
 
@@ -73,26 +78,33 @@ def _scanned_library_tables(plan: list[str], statement: str) -> set[str]:
     return found
 
 
-async def _plan(tmp_path: Path, statement: str, params: dict[str, object]) -> list[str]:
-    """The query plan for `statement`, against a fresh database carrying Sift's real schema.
+async def _with_its_schema(path: Path) -> None:
+    database = Database(path)
+    await database.connect()
+    try:
+        await database.initialize_schema()
+    finally:
+        await database.close()
+
+
+@pytest.fixture(scope="module")
+def library(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """An empty library carrying Sift's real schema, which every plan here is read from."""
+    path = tmp_path_factory.mktemp("plans") / "plan.sqlite3"
+    asyncio.run(_with_its_schema(path))
+    return path
+
+
+def _plan(library: Path, statement: str, params: object) -> list[str]:
+    """The query plan for `statement`, against a database carrying Sift's real schema.
 
     The real schema, because the indexes that exist decide a plan. Empty of rows, because the gate
     is about the shape the planner is FORCED into: one that needed rows would pass on a small
     library and fail on a big one.
     """
-    database = Database(tmp_path / "plan.sqlite3")
-    await database.connect()
-    try:
-        await database.initialize_schema()
-        # EXPLAIN QUERY PLAN takes a STATEMENT, not a value, so it cannot be a placeholder. The
-        # statement is a module constant; `params` still bind as they do in production.
-        rows = await database.fetch_all(
-            "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
-            params,
-        )
-        return [str(row["detail"]) for row in rows]
-    finally:
-        await database.close()
+    plan = plan_of(library, statement, params)
+    assert plan, f"the statement was not explained, so nothing is known of it: {statement}"
+    return plan
 
 
 def _params(asset_id: str | None) -> dict[str, object]:
@@ -115,7 +127,7 @@ def _params(asset_id: str | None) -> dict[str, object]:
     }
 
 
-async def test_the_per_asset_check_never_walks_the_library(tmp_path: Path) -> None:
+def test_the_per_asset_check_never_walks_the_library(library: Path) -> None:
     """The point form answers about one file, so it may seek and may not sweep.
 
     The plan, not a timing: a millisecond threshold fails on a busy build machine and passes on a
@@ -123,7 +135,7 @@ async def test_the_per_asset_check_never_walks_the_library(tmp_path: Path) -> No
     """
     where, _bound = NO_FILTER.predicate()
     statement = point_query(where)
-    plan = await _plan(tmp_path, statement, _params("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
+    plan = _plan(library, statement, _params("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
     walked = _scanned_library_tables(plan, statement)
     assert not walked, (
         "the per-asset permission check walks "
@@ -132,18 +144,18 @@ async def test_the_per_asset_check_never_walks_the_library(tmp_path: Path) -> No
     )
 
 
-async def test_the_per_asset_check_seeks_the_asset_by_its_primary_key(tmp_path: Path) -> None:
+def test_the_per_asset_check_seeks_the_asset_by_its_primary_key(library: Path) -> None:
     """The point form reaches the asset row by its id, which not scanning the library alone does
     not prove: the two can come apart."""
     where, _bound = NO_FILTER.predicate()
-    plan = await _plan(tmp_path, point_query(where), _params("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
+    plan = _plan(library, point_query(where), _params("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
     assert any(step.startswith("SEARCH a ") for step in plan), (
         "the per-asset check no longer seeks the asset by id. The usual cause is an id predicate "
         "written as `(:asset_id IS NULL OR a.id = :asset_id)`, which no index can answer."
     )
 
 
-async def test_the_page_walks_the_sort_index_and_materialises_nothing(tmp_path: Path) -> None:
+def test_the_page_walks_the_sort_index_and_materialises_nothing(library: Path) -> None:
     """A page of the grid walks one index and probes the stored verdict; it builds no set first.
 
     One SCAN, the sort index on `assets`, and no MATERIALIZE or automatic index over anything that
@@ -151,7 +163,7 @@ async def test_the_page_walks_the_sort_index_and_materialises_nothing(tmp_path: 
     """
     where, _bound = NO_FILTER.predicate()
     statement = assets_query(DEFAULT_SORT, where, arranged=False, counted=False)
-    plan = await _plan(tmp_path, statement, _params(None))
+    plan = _plan(library, statement, _params(None))
     walked = _scanned_library_tables(plan, statement)
     assert walked == {"assets"}, f"the page walks {sorted(walked)}; it should walk assets alone"
     names = _names_for(statement)
@@ -169,7 +181,7 @@ _ONE_ASSET_NAME = "_ONE_ASSET"
 
 #: A bound value in a statement, positional or named, so bindings are derived from the statement
 #: rather than from a list of example values that would drift.
-_BINDING = re.compile(r"\?|:([A-Za-z_][A-Za-z0-9_]*)")
+_BINDING = re.compile(r"\?(\d*)|:([A-Za-z_][A-Za-z0-9_]*)")
 
 
 def _nothing_bound(statement: str) -> dict[str, None] | tuple[None, ...]:
@@ -177,20 +189,30 @@ def _nothing_bound(statement: str) -> dict[str, None] | tuple[None, ...]:
 
     The plan is the same as with realistic values: there are no `sqlite_stat` tables to weigh them.
     """
-    named = {name for name in _BINDING.findall(statement) if name}
+    found = _BINDING.findall(statement)
+    named = {name for _number, name in found if name}
     if named:
         return dict.fromkeys(named)
-    return (None,) * len(_BINDING.findall(statement))
+    # `?2` is the second value however often it is written.
+    numbers = [int(number) for number, _name in found if number]
+    return (None,) * (max(numbers) if numbers else len(found))
 
 
-async def _plan_of(tmp_path: Path, statement: str) -> list[str]:
+def _plan_of(library: Path, statement: str) -> list[str]:
     """The query plan for a statement, binding nothing to everything it binds."""
-    return await _plan(tmp_path, statement, _nothing_bound(statement))
+    return _plan(library, statement, _nothing_bound(statement))
 
 
 def _declared() -> list[PointRead]:
     """Every statement declared constant-time, in a stable order."""
     return sorted(registered_point_reads().values(), key=lambda read: read.name)
+
+
+def test_a_point_read_of_two_texts_is_judged_by_both() -> None:
+    """The check below reads every text such a read may run, so there are some to read."""
+    both = [read.name for read in _declared() if texts_of(read.sql)[1]]
+    assert "access.viewer_stats" in both
+    assert "access.entity_count" in both
 
 
 def test_something_is_actually_declared_a_point_read() -> None:
@@ -201,23 +223,55 @@ def test_something_is_actually_declared_a_point_read() -> None:
     )
 
 
+@pytest.fixture(scope="module")
+def views(library: Path) -> dict[str, str]:
+    """Every view of the library, by name."""
+    with closing(sqlite3.connect(library)) as connection:
+        rows = connection.execute("SELECT name, sql FROM sqlite_schema WHERE type = 'view'")
+        return {str(name): str(sql) for name, sql in rows}
+
+
+def _walked_in_views(library: Path, statement: str, views: dict[str, str]) -> set[str]:
+    """The library-sized tables walked by the views a statement reads, which its own text never
+    names."""
+    text, read = statement, set[str]()
+    while more := {name for name in views if re.search(rf"\b{name}\b", text)} - read:
+        read |= more
+        text = "\n".join([statement, *(views[name] for name in read)])
+    if not read:
+        return set()
+    walked_from = rewound(library, statement, _nothing_bound(statement))
+    return set(scanned(_plan_of(library, statement), text, walked_from))
+
+
+#: What the text for a reader still owed files walks, in a view of what is owed. On a thread, and
+#: only while they are owed: to be taken out of here, never added to.
+_WALKED_ON_A_THREAD = {"access.facet_presence": {"folder_ancestry"}}
+
+
 @pytest.mark.parametrize("declared", _declared(), ids=lambda read: read.name)
-async def test_a_declared_point_read_never_walks_the_library(
-    tmp_path: Path, declared: PointRead
+def test_a_declared_point_read_never_walks_the_library(
+    library: Path, views: dict[str, str], declared: PointRead
 ) -> None:
     """Every statement allowed onto the event loop answers about one subject, from its plan.
 
     A point read runs where nothing else can until it finishes, so one that walks a library-sized
-    table would stall the application while still returning one row.
+    table would stall the application while still returning one row. A read of two texts is judged
+    by both; the one that reads what is owed runs on a thread (`_inline`), and seeks each file.
     """
-    plan = await _plan_of(tmp_path, declared.sql)
-    walked = _scanned_library_tables(plan, declared.sql)
-    assert not walked, (
-        f"the point read {declared.name!r} walks "
-        + ", ".join(sorted(walked))
-        + ": it runs on the event loop, so it must seek. Either narrow it or stop declaring it "
-        "one with point_read."
-    )
+    on_the_loop, on_a_thread = texts_of(declared.sql)
+    for text in (*on_the_loop, *on_a_thread):
+        walked = _scanned_library_tables(_plan_of(library, text), text)
+        walked |= _walked_in_views(library, text, views)
+        if text in on_a_thread:
+            assert walked >= _WALKED_ON_A_THREAD.get(declared.name, set()), "it no longer walks"
+            walked -= _WALKED_ON_A_THREAD.get(declared.name, set())
+        assert not walked, (
+            f"the point read {declared.name!r} walks "
+            + ", ".join(sorted(walked))
+            + ": it runs on the event loop, so it must seek. Either narrow it or stop declaring "
+            f"it one with point_read. The text that walks: {text}"
+        )
 
 
 #: Where the per-asset resolve lives, named, so a search that found nothing cannot pass silently.

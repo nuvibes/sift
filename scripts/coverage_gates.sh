@@ -665,6 +665,12 @@ _cov_db() {
     --cov=sift.kernel.db_damage --cov=sift.kernel.db_engine --cov=sift.kernel.db_repair \
     --cov=sift.kernel.db_repair_run
 }
+# Rows held for one read on its own connection: a row left behind is told to the next reader.
+_cov_db_held() { _cov src/sift/kernel/tests/test_db_held.py --cov=sift.kernel.db_held; }
+# Which of two texts a statement runs: the wrong one tells a reader what they have lost.
+_cov_db_two_texts() { _cov src/sift/kernel/tests/test_db_two_texts.py --cov=sift.kernel.db_two_texts; }
+# Whether forgetting where a file was would show it to somebody it is kept from.
+_cov_kept_from() { _cov src/sift/slices/library_roots/tests/test_a_move_leaves_no_old_place.py --cov=sift.kernel.content.kept_from; }
 # What Sift writes down about itself, which is the only thing anybody has to go on when it is
 # misbehaving on a machine nobody can log in to. Two halves are load-bearing and neither shows when
 # it is wrong: the redaction, where a missed branch puts somebody's filesystem into a file that gets
@@ -1024,6 +1030,9 @@ COV_LABELS=(
   "coverage: photo set floor gate"
   "coverage: pass presses gate"
   "coverage: use history gate"
+  "coverage: held read gate"
+  "coverage: two texts gate"
+  "coverage: kept from gate"
 )
 COV_FNS=(
   _cov_destination
@@ -1168,6 +1177,9 @@ COV_FNS=(
   _cov_kernel_photo_sets
   _cov_presses
   _cov_use_history
+  _cov_db_held
+  _cov_db_two_texts
+  _cov_kept_from
 )
 
 # A gate declared without a label (or the reverse) would silently vanish from the loop and leave the

@@ -25,6 +25,7 @@ from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_link import SET_NAME, duration_band, release_year
 from sift.kernel.access.visibility_by_media import (
     COLUMN_WHOLE_NOW,
+    ENRICHED_WHOLE_NOW,
     FILE_WHOLE_NOW,
     LINK_WHOLE_NOW,
     MEASURE_WHOLE_NOW,
@@ -741,7 +742,13 @@ STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAM
     "media": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="media"),
     # By name, as `in:` reads it. A shut vault leaves out a hidden folder's own name, so where
     # placeholders show what it holds the column is counted from the page's statement instead.
-    "in": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="place"),
+    "in": _column(
+        _KEYED_COLUMN.replace(
+            _OF_ONE_KIND, kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'place'")
+        ),
+        SHOWN=_SHOWN,
+        KIND="place",
+    ),
     "filetype": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="filetype"),
     "sites": _stored("sites"),
     "vcodec": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="vcodec"),
@@ -751,7 +758,7 @@ STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAM
     "nationality": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="nationality"),
     **{
         facet: _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND=facet)
-        for facet in ("acodec", "released", "duration")
+        for facet in ("acodec", "released", "duration", "enriched")
     },
 }
 
@@ -780,6 +787,7 @@ FILLED_LATER: dict[str, str] = {
     "acodec": LINK_WHOLE_NOW,
     "released": LINK_WHOLE_NOW,
     "duration": LINK_WHOLE_NOW,
+    "enriched": ENRICHED_WHOLE_NOW,
 }
 
 #: The columns whose counts kept per kind, under one thing, of what was viewed and whole by name

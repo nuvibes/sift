@@ -10,9 +10,12 @@ table kept by real triggers in the world fixture rather than something a fake co
 
 from __future__ import annotations
 
+import re
 import struct
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, cast
 
@@ -20,7 +23,9 @@ import numpy as np
 import pytest
 
 from sift.kernel import chromaprint
-from sift.kernel.access import Effect, ObjectType, Repository
+from sift.kernel.access import AssetFilter, Effect, ObjectType, Repository
+from sift.kernel.access.constraints import same_music_where
+from sift.kernel.access.repository.assets import assets_count_query
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About
@@ -552,6 +557,35 @@ async def test_the_group_answers_to_the_viewer_and_never_bridges_through_a_hidde
     assert await store.same_music_of(admin, world.solo, reveal=True) == [world.twin]
     # Sift's own acts see the whole group whatever anybody has hidden.
     assert await store.music_group(world.solo) == [world.twin, world.loose]
+
+
+async def test_the_filter_keeps_the_files_the_strip_draws(
+    temp_db: Database, access: Repository, actors: Actors, world: World
+) -> None:
+    """From every file of a chain, whichever side of its pairs it is on, and by keys alone."""
+    fourth = await _fourth(temp_db, world)
+    chain = [world.solo, world.twin, world.loose, fourth]
+    await _chain(temp_db, [(one, other, 0.1) for one, other in pairwise(chain)])
+    store = MusicStore(temp_db)
+    for one in chain:
+        await access.grant(ObjectType.ITEM, one, actors.guest.id, Effect.SHARE)
+    for concealed in (None, world.twin):
+        if concealed is not None:
+            await hide(temp_db, "asset", concealed, actors.admin.id)
+        for viewer in (actors.admin, actors.guest):
+            for one in chain:
+                asked = AssetFilter(where=same_music_where(one))
+                page = await access.visible_assets(viewer, asset_filter=asked, limit=20)
+                drawn = await store.same_music_of(viewer.id, one)
+                assert {item.asset.id for item in page.items} == set(drawn), (viewer.role, one)
+    where, bound = AssetFilter(where=same_music_where(world.solo)).predicate()
+    statement = "EXPLAIN QUERY PLAN " + assets_count_query(where)
+    binds = defaultdict(lambda: None, bound, viewer=actors.admin.id)
+    async with temp_db.read() as connection:
+        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
+        rows = await (await connection.execute(statement, binds)).fetchall()
+    steps = [str(row["detail"]) for row in rows]
+    assert not [one for one in steps if re.match(r"SCAN [mp]\b", one)], steps
 
 
 async def test_the_route_answers_a_file_it_cannot_see_as_one_that_is_not_there(

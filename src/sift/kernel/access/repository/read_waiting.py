@@ -9,7 +9,7 @@ import json
 from collections.abc import Sequence
 
 from sift.kernel.access.constraints import NO_FILTER
-from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts, kept_from_counts
 from sift.kernel.access.repository.assets import (
     waiting_pile_count_query,
     waiting_pile_page_query,
@@ -26,28 +26,51 @@ from sift.kernel.sql_splice import splice
 #: unless it reveals it. The reading `waiting_pile_page_query` makes.
 _SEEN = "c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END"
 
+# The faces feature keeps these two from the counts by triggers, so they hold what the counts hold.
+_GROUPS_SEEN = (
+    "(SELECT c.user_id, c.object_id AS pile_id, fp.status, c.permitted AS open,"  # noqa: S608
+    " c.permitted - c.concealed AS shut FROM {{KEPT}} c JOIN face_piles fp ON fp.id = c.object_id"
+    " WHERE c.user_id = :viewer AND c.kind = '" + WAITING_FACES_KIND + "')"
+)
+_GROUPS_BY_SIZE = (
+    "(SELECT g.user_id, g.status, r.value AS revealed,"  # noqa: S608
+    " CASE r.value WHEN 1 THEN g.open ELSE g.shut END AS seen, COUNT(*) AS piles"
+    " FROM " + _GROUPS_SEEN + " g CROSS JOIN json_each('[0,1]') r"
+    " WHERE CASE r.value WHEN 1 THEN g.open ELSE g.shut END >= 1 GROUP BY 1, 2, 3, 4)"
+)
+_SEEN_ROWS, _SIZES_KEPT = (
+    kept_from_counts(table, made, *FILES, reader=":viewer", kind=f"'{WAITING_FACES_KIND}'")
+    for table, made in (("face_pile_seen", _GROUPS_SEEN), ("face_pile_sizes", _GROUPS_BY_SIZE))
+)
+
 #: The groups of one status this viewer sees any face of, split at `:at_least`, off the kept
 #: count of groups by size (`face_pile_sizes`): a row per size, never a row per group.
-_SIZES = """
+_SIZES = splice(
+    """
 SELECT COALESCE(SUM(CASE WHEN seen >= :at_least THEN piles END), 0) AS at_least,
        COALESCE(SUM(CASE WHEN seen < :at_least THEN piles END), 0) AS under
-  FROM face_pile_sizes
+  FROM {{SIZES}}
  WHERE user_id = :viewer AND status = :pile_status AND revealed = :reveal
-"""
+""",
+    SIZES=_SIZES_KEPT,
+)
 
 #: How many groups a page of them pages through, off the same kept sizes.
-_PILES_COUNTED = """
+_PILES_COUNTED = splice(
+    """
 SELECT COALESCE(SUM(piles), 0) AS total_count
-  FROM face_pile_sizes
+  FROM {{SIZES}}
  WHERE user_id = :viewer AND status = :pile_status AND revealed = :reveal
    AND seen >= :pile_floor AND (:pile_ceiling = 0 OR seen <= :pile_ceiling)
-"""
+""",
+    SIZES=_SIZES_KEPT,
+)
 
 #: One page of the groups, the most faces this viewer may see first, the id breaking ties: a walk
 #: of `face_pile_seen`'s index in this order, `{{SEEN}}` the vault's column, `{{TOP}}` the ceiling.
 _PAGE = """
 SELECT pile_id, {{SEEN}} AS visible
-  FROM face_pile_seen
+  FROM {{SEEN_ROWS}}
  WHERE user_id = :viewer AND status = :pile_status AND {{SEEN}} >= :pile_floor{{TOP}}
  ORDER BY {{SEEN}} DESC, pile_id
  LIMIT :limit OFFSET :offset
@@ -56,14 +79,14 @@ SELECT pile_id, {{SEEN}} AS visible
 #: Where one group sits on that page's wall, counting from one: the groups of more faces, off
 #: the kept sizes, and the groups of as many with a smaller id, off the index.
 _PLACE = """
-SELECT (SELECT COALESCE(SUM(z.piles), 0) FROM face_pile_sizes z
+SELECT (SELECT COALESCE(SUM(z.piles), 0) FROM {{SIZES}} z
          WHERE z.user_id = :viewer AND z.status = :pile_status AND z.revealed = :reveal
            AND z.seen > s.{{SEEN}} AND (:pile_ceiling = 0 OR z.seen <= :pile_ceiling))
-     + (SELECT COUNT(*) FROM face_pile_seen o
+     + (SELECT COUNT(*) FROM {{SEEN_ROWS}} o
          WHERE o.user_id = :viewer AND o.status = :pile_status AND o.{{SEEN}} = s.{{SEEN}}
            AND o.pile_id < s.pile_id)
      + 1 AS position
-  FROM face_pile_seen s
+  FROM {{SEEN_ROWS}} s
  WHERE s.user_id = :viewer AND s.pile_id = :pile_id AND s.status = :pile_status
    AND s.{{SEEN}} >= :pile_floor AND (:pile_ceiling = 0 OR s.{{SEEN}} <= :pile_ceiling)
 """
@@ -72,11 +95,16 @@ _CEILING = " AND {{SEEN}} <= :pile_ceiling"
 
 #: The statements by whether the vault's rows count (`reveal`) and whether a ceiling binds.
 _PAGES = {
-    (reveal, bounded): splice(_PAGE, SEEN=seen, TOP=splice(_CEILING, SEEN=seen) if bounded else "")
+    (reveal, bounded): splice(
+        _PAGE, SEEN_ROWS=_SEEN_ROWS, SEEN=seen, TOP=splice(_CEILING, SEEN=seen) if bounded else ""
+    )
     for reveal, seen in ((1, "open"), (0, "shut"))
     for bounded in (True, False)
 }
-_PLACES = {reveal: splice(_PLACE, SEEN=seen) for reveal, seen in ((1, "open"), (0, "shut"))}
+_PLACES = {
+    reveal: splice(_PLACE, SEEN_ROWS=_SEEN_ROWS, SIZES=_SIZES_KEPT, SEEN=seen)
+    for reveal, seen in ((1, "open"), (0, "shut"))
+}
 
 #: The faces of each of some groups this viewer may see; a group they see none of is absent.
 _SEEN_OF = splice(

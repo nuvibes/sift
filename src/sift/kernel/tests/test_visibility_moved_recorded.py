@@ -124,10 +124,14 @@ async def _paged(database: Database, shown: _Shown) -> int:
     return pages
 
 
-async def _recorded(database: Database, files: set[str]) -> None:
-    """The write recorded the move: exactly `files` wait, and it read no member and owed no pair."""
+async def _recorded(
+    database: Database, files: set[str], *, owed: frozenset[tuple[str, str]] = frozenset()
+) -> None:
+    """The write recorded the move: exactly `files` wait, it read no member, and it owes exactly
+    the pairs (User, file) it took rows of (`owed`)."""
     assert await _waiting(database) == files
-    assert await _number(database, "SELECT COUNT(*) FROM visibility_owed") == 0
+    pairs = await database.fetch_all("SELECT user_id, asset_id FROM visibility_owed")
+    assert {(str(row["user_id"]), str(row["asset_id"])) for row in pairs} == owed
     assert await _number(database, "SELECT COUNT(*) FROM visibility_members") == 0
     await _nothing_left(database)
 
@@ -699,7 +703,10 @@ async def test_a_move_a_guest_is_told_of_takes_their_rows_and_files_them_again(
     await _to_the_end(database)
     before = await _shown(database)
     await database.execute(_MOVE_USERNAME, (there, username))
-    await _recorded(database, files)
+    taken = frozenset((user, asset) for user, asset, _held in before if user == guest)
+    owed = frozenset(pair for pair in taken if pair[1] in files)
+    assert owed
+    await _recorded(database, files, owed=owed)
     assert not files & {asset for user, asset, _held in await _shown(database) if user == guest}
     assert "extra" not in {what for what, *_ in await _differences(database)}
     await _to_the_end(database)

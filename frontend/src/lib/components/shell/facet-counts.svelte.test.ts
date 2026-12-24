@@ -87,13 +87,15 @@ describe('asking', () => {
 		expect(store.answerTo(question('image'))).toBeDefined();
 	});
 
-	it('draws nothing for a question never asked, and an empty column for one refused', async () => {
+	it('draws nothing for a question never asked, and names the column of one refused', async () => {
 		const store = new FacetCountStore();
 		expect(store.answerTo(question())).toBeUndefined();
 		store.ask({ ...question(), facets: ['broken'] });
 		store.ask({ ...question(), facets: [] });
 		await settle();
-		expect(store.answerTo({ ...question(), facets: ['broken'] })).toEqual({ broken: [] });
+		expect(store.answerTo({ ...question(), facets: ['broken'] })).toEqual({});
+		expect(store.failedOf({ ...question(), facets: ['broken'] })).toEqual(['broken']);
+		expect(store.failedOf(question())).toEqual([]);
 	});
 });
 

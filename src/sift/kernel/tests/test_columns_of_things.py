@@ -28,6 +28,7 @@ from sift.kernel.access.repository.asset_facets import BY_THING_COLUMNS, BY_THIN
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.db import Database
+from sift.kernel.db_two_texts import Choosing
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.tests.test_columns_of_files import _filed, _Shelf, files_of
@@ -407,7 +408,7 @@ async def test_the_columns_under_a_thing_seek_their_range_under_a_real_librarys_
         "INSERT INTO sqlite_stat1 VALUES ('viewer_entity_counts', 'viewer_entity_counts',"
         " '29706 29706 400 1')"
     )
-    connection = sqlite3.connect(temp_db.path)
+    connection = sqlite3.connect(temp_db.path, factory=Choosing)
     try:
         connection.execute("ANALYZE sqlite_schema")
         for statement in _statements():
@@ -456,7 +457,7 @@ async def test_a_write_reads_the_counts_under_a_thing_from_the_files_it_names(
     for table, index, stat in _FEW_IN_COLLECTIONS:
         await temp_db.execute("DELETE FROM sqlite_stat1 WHERE tbl = ? AND idx = ?", (table, index))
         await temp_db.execute("INSERT INTO sqlite_stat1 VALUES (?, ?, ?)", (table, index, stat))
-    connection = sqlite3.connect(temp_db.path)
+    connection = sqlite3.connect(temp_db.path, factory=Choosing)
     try:
         connection.execute("ANALYZE sqlite_schema")
         for kind, (source, _file) in bt.SOURCES.items():

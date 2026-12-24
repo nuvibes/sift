@@ -13,10 +13,16 @@ import pytest
 
 from sift.kernel.access import Repository
 from sift.kernel.access.constraints import AssetFilter
-from sift.kernel.access.repository.assets import RELEVANCE, SIMILARITY, assets_query
+from sift.kernel.access.repository.assets import (
+    RANKED_LIST,
+    RELEVANCE,
+    SIMILARITY,
+    assets_query,
+    page_query,
+)
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.search_index import index_assets
-from sift.kernel.db import Database
+from sift.kernel.db import Database, HeldRead
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors
 from sift.testing.steps import Counted
@@ -98,3 +104,13 @@ def test_a_ranked_page_joins_no_ranking_to_the_files_it_walks() -> None:
         page = assets_query(sort, "\n1", arranged=False, counted=False)
         assert "LEFT JOIN relevance" not in page and "LEFT JOIN semantic" not in page
         assert "GROUP BY merged.id" in page
+
+
+def test_a_page_of_a_viewers_own_list_never_reads_the_librarys_ranking() -> None:
+    """Neither as its files are held nor as the page is sorted from them."""
+    theirs = f"\na.id IN (SELECT value FROM {RANKED_LIST})"  # noqa: S608
+    for where, by_index in ((theirs, False), ("\n1", True)):
+        page = page_query(RELEVANCE, where, arranged=False, counted=False)
+        assert isinstance(page, HeldRead)
+        for statement in (page.fill, page.read):
+            assert ("bm25(assets_fts)" in statement) is by_index

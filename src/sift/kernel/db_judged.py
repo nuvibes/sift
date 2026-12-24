@@ -25,6 +25,7 @@ from sift.kernel.db_readers import (
     StatementBudget,
     StatementRun,
 )
+from sift.kernel.db_two_texts import what_ran, with_it_empty
 from sift.kernel.log import Timing, timing_hook
 
 #: A run of bound values: `IN (?,?,?)` and `IN (?,?)` are one statement.
@@ -57,7 +58,7 @@ def statement_name(statement: str | PointRead) -> str:
     known = _NAMES.get(statement)
     if known is not None:
         return known
-    flat = " ".join(_SQL_COMMENT.sub(" ", statement).split())
+    flat = " ".join(_SQL_COMMENT.sub(" ", with_it_empty(statement)).split())
     shape = _PLACEHOLDER_RUN.sub("?", flat)
     digest = hashlib.blake2s(shape.encode("utf-8", "replace"), digest_size=4).hexdigest()
     head = shape.lstrip("(").split(None, 1)
@@ -94,6 +95,10 @@ _STEP_CELLS: dict[int, list[int]] = {}
 _STEPS_FROM: dict[int, tuple[int, int]] = {}
 
 
+#: The connection each judged statement runs on, by its timing's id.
+_RAN_ON: dict[int, object] = {}
+
+
 def _step_counter(cell: list[int]) -> Callable[[], int]:
     def count() -> int:
         cell[0] += STEP_EVERY
@@ -111,7 +116,9 @@ def _counting_cell(connection: object) -> list[int] | None:
 
 
 def _ran_on(timing: Timing, connection: object) -> None:
-    """Say which connection a judged statement runs on, so its steps can be counted."""
+    """Say which connection a judged statement runs on, so its steps can be counted and which of
+    two texts it ran is known."""
+    _RAN_ON[id(timing)] = connection
     cell = _STEP_CELLS.get(id(connection))
     if cell is not None:
         _STEPS_FROM[id(timing)] = (id(connection), cell[0])
@@ -149,17 +156,23 @@ def _judged(
     with (
         foreground.a_requests_statement(),
         timing_hook(
-            stage, sql=sql, statement=name, level="debug", slow_ms=_BUDGET.threshold_ms(name)
+            stage,
+            sql=with_it_empty(sql),
+            statement=name,
+            level="debug",
+            slow_ms=_BUDGET.threshold_ms(name),
         ) as timing,
     ):
         try:
             yield timing
         finally:
             steps = _steps_taken(timing)
+            ran, ending = what_ran(_RAN_ON.pop(id(timing), None), sql)
+            name += ending
     _BUDGET.observed(
         name,
         timing.ran_ms,
-        None if steps is None or maintenance else StatementRun(stage, name, steps, sql, params),
+        None if steps is None or maintenance else StatementRun(stage, name, steps, ran, params),
     )
 
 

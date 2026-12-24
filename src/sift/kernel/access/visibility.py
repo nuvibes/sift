@@ -12,15 +12,20 @@ from dataclasses import dataclass, replace
 from sift.kernel.access import (
     visibility_by_media,
     visibility_by_viewed,
+    visibility_due,
     visibility_made,
     visibility_moving,
     visibility_newest,
+    visibility_owing,
     visibility_panel,
     visibility_refill,
     visibility_settled,
     visibility_triggers,
     visibility_walls,
 )
+from sift.kernel.access.visibility_by_link import SLICE_TABLES, WAYS
+from sift.kernel.access.visibility_by_link import EnrichedWay as EnrichedWay
+from sift.kernel.access.visibility_by_link import NamedBy as NamedBy
 from sift.kernel.access.visibility_kinds import (
     _DROP_ONE_USER_KIND,
     _EVERY_USER,
@@ -104,6 +109,7 @@ from sift.kernel.access.visibility_tables import (
     _USER_STATS,
     _filled,
 )
+from sift.kernel.access.visibility_tables import Watched as Watched
 from sift.kernel.access.visibility_triggers import _changed as _changed
 from sift.kernel.access.visibility_triggers import _not_already_held as _not_already_held
 from sift.kernel.access.visibility_triggers import _trigger as _trigger
@@ -112,6 +118,7 @@ from sift.kernel.access.visibility_triggers import _watching as _watching
 from sift.kernel.access.visibility_verdict import _PLACE_ROWS, _VERDICT_ROWS
 from sift.kernel.db import (
     Connection,
+    DatabaseError,
     add_schema_dependency,
     after_boot,
     register_schema_initializer,
@@ -124,7 +131,28 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 40
+VERSION = 41
+
+
+def _agree_on_keys(new: Watched) -> None:
+    for held in (on for one in _counted for on in one.watched()):
+        if held.table == new.table and set(held.keys) != set(new.keys):
+            raise ValueError(f"counted kinds on {new.table!r} disagree about the table's keys")
+
+
+def register_enriched(way: EnrichedWay, *, component: str) -> None:
+    """A slice declares how a file comes to be enriched, off a table its `component` owns."""
+    if way.on.table in WAYS:
+        raise ValueError(f"a file is already known to be enriched off {way.on.table!r}")
+    if not way.on.keys:
+        raise ValueError(f"a way on {way.on.table!r} must declare the table's keys")
+    _agree_on_keys(way.on)
+    WAYS[way.on.table] = way
+    new = visibility_by_media.enriched_now()
+    _counted[[one.kind for one in _counted].index(new.kind)] = new
+    add_schema_dependency(COMPONENT, component)
+    _built.cache_clear()
+    _due_views.cache_clear()
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -134,12 +162,12 @@ def register_counted(new: Counted, *, component: str) -> None:
     if not new.keys:
         raise ValueError(f"a counted kind on {new.table!r} must declare the table's keys")
     # A second kind over a watched table shares its triggers (`_watching`), so the keys must agree.
-    for one in _counted:
-        if one.table == new.table and set(one.keys) != set(new.keys):
-            raise ValueError(f"counted kinds on {new.table!r} disagree about the table's keys")
+    for on in new.watched():
+        _agree_on_keys(on)
     _counted.append(new)
     add_schema_dependency(COMPONENT, component)
     _built.cache_clear()
+    _due_views.cache_clear()
 
 
 _FILL_STAGED_PLACES = _filled(_PLACE_ROWS, PLACES=_STAGED_PLACES)
@@ -416,6 +444,15 @@ def _body_of(ddl: str) -> str:
     return " ".join(re.split(r"\s(?:BEFORE|AFTER|INSTEAD OF)\s", ddl, maxsplit=1)[1].split())
 
 
+@functools.cache
+def _due_views() -> tuple[tuple[str, str], ...]:
+    kinds = counted()
+    by_kind = {one.kind: one for one in kinds}
+    pairs = [(by_kind[a], by_kind[b]) for a, b in PAIRED]
+    own = visibility_settled._own(kinds, pairs)
+    return tuple(visibility_due.views(kinds, pairs, own))
+
+
 async def _drop_triggers(connection: Connection) -> None:
     for statement in _built().drop_triggers:
         await connection.execute(statement)
@@ -425,6 +462,7 @@ async def _create_triggers(connection: Connection) -> None:
     # The steps read the refill's marker, and a filing is recorded in a table of its own, so
     # both are there before any trigger can fire.
     await connection.execute(visibility_refill.CREATE)
+    await connection.execute(visibility_owing.CREATE)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await connection.execute(visibility_settled.CREATE_READ)
     for table in visibility_moving.TABLES:
@@ -432,6 +470,7 @@ async def _create_triggers(connection: Connection) -> None:
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
+    await visibility_due.write_views(connection, _due_views())
     await visibility_made.record(connection)
 
 
@@ -569,6 +608,7 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
             (1, 40, _alone(functools.partial(by.mark_unfilled, fill=one)))
             for one in by.BY_LINK_FILLS
         ),
+        (1, 41, _alone(functools.partial(by.mark_unfilled, fill=by.BY_ENRICHED))),
         (1, 40, _alone(visibility_newest.add_columns)),
         (1, 15, _timed_columns),
         (1, 11, _alone(_size_the_counts)),
@@ -592,7 +632,18 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (37, 38, _alone(record_told_moves)),
         (38, 39, _alone(refill_who_lost_many)),
         (1, 40, _alone(keep_the_newest)),
+        (40, 41, _alone(owe_large_losses)),
     )
+
+
+async def owe_large_losses(connection: Connection) -> None:
+    """The version 41 step, safe to run again: the triggers rewritten so a write that takes many
+    files from a User owes them to the counts it leaves, and the views every read of the counts
+    takes them off by; and to keep how each file came to be enriched, filled after start-up. The
+    rules are the same, so nothing stored is read or moved; a refill under way goes on."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.large_losses_owed")
 
 
 async def keep_the_newest(connection: Connection) -> None:
@@ -818,8 +869,19 @@ async def _create_pair_counts(connection: Connection) -> None:
     await connection.execute(_CREATE_PARTNER_COUNTS)
 
 
+async def _every_way_declared(connection: Connection) -> None:
+    """Refuse the start where a table files are enriched off was not declared before it."""
+    for table in SLICE_TABLES:
+        if table not in WAYS and await column_exists(connection, table, "asset_id"):
+            raise DatabaseError(
+                f"{table!r} is in this library and no slice declared it before the library opened"
+                " (register_enriched): the files it enriched would not be counted"
+            )
+
+
 async def keep_true(connection: Connection) -> None:
     """Every boot: the triggers and the ancestry match this build, or every answer is rebuilt."""
+    await _every_way_declared(connection)
     rows = await connection.execute_fetchall(_TRIGGERS_PRESENT)
     present = {str(row[0]): _body_of(str(row[1])) for row in rows}
     wanted = {name: _body_of(ddl) for name, _table, ddl in _built().triggers}
@@ -838,6 +900,7 @@ async def keep_true(connection: Connection) -> None:
         await visibility_made.drop(connection, stale)
         await _drop_triggers(connection)
         await _create_triggers(connection)
+    await visibility_due.write_views(connection, _due_views())
     out_of_step = await connection.execute_fetchall(_ANCESTRY_CHECK)
     if out_of_step:
         log.warning("visibility.ancestry_repaired")

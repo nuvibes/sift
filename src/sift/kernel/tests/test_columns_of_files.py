@@ -23,6 +23,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.access.visibility_by_viewed import VIEWED_FILE_KINDS
 from sift.kernel.db import Database
+from sift.kernel.db_two_texts import Choosing
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.tests.test_columns_of_kinds import (
@@ -367,7 +368,7 @@ async def test_the_columns_seek_their_counts_under_a_real_librarys_statistics(
         "INSERT INTO sqlite_stat1 VALUES ('viewer_entity_counts', 'viewer_entity_counts',"
         " '29706 29706 400 1')"
     )
-    connection = sqlite3.connect(temp_db.path)
+    connection = sqlite3.connect(temp_db.path, factory=Choosing)
     try:
         connection.execute("ANALYZE sqlite_schema")
         statements = [

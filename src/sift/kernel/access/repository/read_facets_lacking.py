@@ -31,7 +31,11 @@ from sift.kernel.access.repository.read_facet_search import FacetSearch
 from sift.kernel.access.repository.read_folder_names import FolderNameCounts
 from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.access.visibility_by_media import LINK_PLACE_WHOLE_NOW, SET_NAME_WHOLE_NOW
+from sift.kernel.access.visibility_by_media import (
+    ENRICHED_WHOLE_NOW,
+    LINK_PLACE_WHOLE_NOW,
+    SET_NAME_WHOLE_NOW,
+)
 from sift.kernel.access.visibility_by_thing import ANY_THING
 from sift.kernel.sql_splice import splice
 
@@ -44,8 +48,8 @@ _HIDES_ONE: dict[str, str] = {
 
 #: Whether any file shown to a viewer carries a dimension at all (`has_<dimension>`).
 _ANY_CARRIES = splice(
-    "SELECT 1 FROM {{KEPT}} WHERE user_id = ? AND kind = ? AND object_id = 'any' AND permitted > 0",
-    KEPT=kept_counts(CountsOf.THING, "permitted", reader=None, object_id="'any'"),
+    "SELECT 1 FROM {{KEPT}} WHERE user_id = ?1 AND kind = ?2 AND object_id = 'any' AND permitted > 0",
+    KEPT=kept_counts(CountsOf.THING, "permitted", reader="?1", kind="?2", object_id="'any'"),
 )
 
 
@@ -54,7 +58,7 @@ class LackingColumns(FacetSearch, FolderNameCounts):
 
     async def _whole(self, marker: str) -> bool:
         """As every other marker's, but for the sets a rename makes stale, asked each time."""
-        if marker not in (LINK_PLACE_WHOLE_NOW, SET_NAME_WHOLE_NOW):
+        if marker not in (LINK_PLACE_WHOLE_NOW, SET_NAME_WHOLE_NOW, ENRICHED_WHOLE_NOW):
             return await super()._whole(marker)
         held = await self._db.fetch_one(marker)
         return held is not None and bool(held["done"])

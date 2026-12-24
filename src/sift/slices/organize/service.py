@@ -51,6 +51,7 @@ from sift.kernel.vocabulary import MOVE_QUEUE, RENAME_QUEUE
 from sift.kernel.wiring import Part
 from sift.slices.organize.asking import answered, ask, clear
 from sift.slices.organize.asking import rename as rename_file
+from sift.slices.organize.move_rows import move_row
 from sift.slices.organize.receipts import MoveKind, record_act
 from sift.slices.organize.receipts import rename_receipt as rename_receipt
 from sift.slices.organize.transfer import WORKING_SUFFIX as WORKING_SUFFIX
@@ -162,13 +163,6 @@ def claim_and_move(source: Path, destination: Path) -> None:
             "another program and that Sift is allowed to write to this folder."
         ) from failure
 
-
-_INSERT_MOVE = """
-INSERT INTO file_moves
-  (id, kind, location_id, asset_id, root_id, from_root_id, from_rel_path, from_folder_id,
-   to_rel_path, to_folder_id, moved_by, moved_by_sift, reason, moved_at, undone_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-"""
 
 _MOVE_ROW = "SELECT * FROM file_moves WHERE id = ?"
 
@@ -862,23 +856,16 @@ class Organizer:
         move_id = new_id()
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await connection.execute(
-                _INSERT_MOVE,
-                (
+                *move_row(
                     move_id,
-                    kind,
-                    after.id,
-                    after.asset_id,
-                    after.root_id,
-                    before.root_id,
-                    before.rel_path,
-                    before.folder_id,
-                    after.rel_path,
-                    after.folder_id,
-                    mover,
-                    1 if mover is None else 0,
-                    reason,
+                    before,
+                    after,
                     self.now(),
-                ),
+                    kind=kind,
+                    mover=mover,
+                    by_sift=mover is None,
+                    reason=reason,
+                )
             )
             if mover is not None and not batched:
                 await record_act(connection, move_id, before, after, kind=kind, by=mover)

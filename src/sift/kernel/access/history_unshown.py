@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_line import Event, Link, without_paths
-from sift.kernel.access.kept_counts import CountsOf, kept_counts
+from sift.kernel.access.kept_counts import with_a_file
 from sift.kernel.access.sentences import A_THING, KIND_BEFORE, Line, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, in_clause
@@ -24,7 +24,7 @@ if TYPE_CHECKING:  # pragma: no cover
 _SHOWN_OF = splice(
     "SELECT object_id FROM {{KEPT}}"
     " WHERE user_id = ? AND kind = ? AND permitted > 0 AND object_id IN (?*)",
-    KEPT=kept_counts(CountsOf.THING, "permitted", reader=None),
+    KEPT=with_a_file(),
 )
 
 

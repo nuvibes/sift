@@ -249,6 +249,15 @@
     "vis_recompute_fold_read_links",
     "vis_recompute_touch_links",
     "vis_recompute_user_links",
-    "vis_recompute_was_links"
+    "vis_recompute_was_links",
+    "vis_asset_stash_box_matches_delete",
+    "vis_asset_stash_box_matches_delete_before",
+    "vis_asset_stash_box_matches_insert",
+    "vis_asset_stash_box_matches_insert_before",
+    "vis_asset_stash_box_matches_update",
+    "vis_asset_stash_box_matches_update_before",
+    "vis_recompute_touch_asset_stash_box_matches",
+    "vis_stash_boxes_delete_before",
+    "vis_stash_boxes_slug"
   ]
 }

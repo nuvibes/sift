@@ -79,12 +79,12 @@ def heard() -> Iterator[list[StatementRun]]:
         statement_budget().heard = None
 
 
-async def _tag_of(database: Database, files: Sequence[str]) -> str:
+async def _tag_of(database: Database, files: Sequence[str], name: str = "many") -> str:
     tag = new_id()
     async with database.write() as connection:
         await connection.execute(
-            "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, 'many', 'many', 0)",
-            (tag,),
+            "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
+            (tag, name, name),
         )
         await connection.executemany(
             "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", [(f, tag) for f in files]
@@ -92,12 +92,14 @@ async def _tag_of(database: Database, files: Sequence[str]) -> str:
     return tag
 
 
-async def _collection_of(database: Database, owner: str, files: Sequence[str]) -> str:
+async def _collection_of(
+    database: Database, owner: str, files: Sequence[str], name: str = "shelf"
+) -> str:
     shelf = new_id()
     async with database.write() as connection:
         await connection.execute(
-            "INSERT INTO collections (id, name, owner_id, created_at) VALUES (?, 'shelf', ?, 0)",
-            (shelf, owner),
+            "INSERT INTO collections (id, name, owner_id, created_at) VALUES (?, ?, ?, 0)",
+            (shelf, name, owner),
         )
         await connection.executemany(
             "INSERT INTO collection_items (collection_id, asset_id, added_at) VALUES (?, ?, 0)",
@@ -201,6 +203,129 @@ async def test_one_file_taken_off_the_tag_before_its_page_is_decided(library: Li
         )
     await _paged(database, guest, both)
     assert await _seen(database, guest) == both
+
+
+async def _filing(database: Database) -> list[tuple[str, str]]:
+    rows = await database.fetch_all("SELECT object_type, object_id FROM visibility_filing")
+    return [(str(row["object_type"]), str(row["object_id"])) for row in rows]
+
+
+async def test_a_file_taken_off_the_tag_is_decided_by_the_write_that_takes_it(
+    heard: list[StatementRun], library: Library
+) -> None:
+    """The share is gone, so the tag names nobody: the filing alone would have read the file."""
+    _lib, database, guest, _files = library
+    tag, grant, both, alone = await _shared_twice(library)
+    await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
+    taken = "DELETE FROM asset_tags WHERE tag_id = ? AND asset_id = ?"
+    for one in (max(both), max(alone)):
+        heard.clear()
+        await database.execute(taken, (tag, one))
+        assert sum("visibility_step_decide" in run.sql for run in heard) == 1, "once a write"
+    assert await _seen(database, guest) == {max(both)}
+    assert await _filing(database) == [("tag", tag)]
+    await _paged(database, guest, both)
+    assert await _seen(database, guest) == both
+
+
+_COUNTED = (
+    "SELECT (SELECT COUNT(*) FROM viewer_assets WHERE user_id = ?1) AS n,"
+    " (SELECT COALESCE(SUM(permitted), 0) FROM viewer_stats WHERE user_id = ?1) AS kept"
+)
+
+
+async def test_a_share_beside_steady_writes_takes_the_pages_it_takes_alone(
+    library: Library,
+) -> None:
+    """A write to one file between every two pages: the share still reads its own files alone, and
+    no count is ever above the files the guest is shown."""
+    _lib, database, guest, files = library
+    tag = await _tag_of(database, files)
+    await _pressed(database, _GRANT, (new_id(), "tag", tag, guest))
+    paced, pages = _in_pages_of(500), 0
+    while await _filing(database):
+        await database.execute(
+            "UPDATE assets SET width = COALESCE(width, 0) + 1, height = 5 WHERE id = ?",
+            (files[-1 - pages],),
+        )
+        assert await _filing(database) == [("tag", tag)]
+        assert await visibility_refill.next_page(database, paced)
+        pages += 1
+        assert await _seen(database, guest) <= set(files)
+        row = await database.fetch_one(_COUNTED, (guest,))
+        assert row is not None and row["kept"] <= row["n"]
+    assert await _seen(database, guest) == set(files)
+    assert pages == len(files) // 500 + 2, "one page for the files over, one for the covers"
+    await _paged(database)
+
+
+async def test_a_file_taken_off_the_tag_with_every_user_refilling_is_decided(
+    library: Library,
+) -> None:
+    """A User past their refill has no pair recorded, so the write cannot name its files."""
+    _lib, database, guest, _files = library
+    tag, grant, both, _alone = await _shared_twice(library)
+    await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
+    async with database.write() as connection:
+        await connection.execute(
+            "INSERT INTO visibility_step_refill (user_id) SELECT id FROM users"
+        )
+    await database.execute(
+        "DELETE FROM asset_tags WHERE tag_id = ? AND asset_id = ?", (tag, max(both))
+    )
+    await _paged(database, guest, both)
+    assert await _seen(database, guest) == both
+
+
+async def _few(database: Database) -> int:
+    """The most files a write decides for every User beside a filing."""
+    users = await database.fetch_one("SELECT COUNT(*) AS n FROM users")
+    assert users is not None and users["n"] > 1
+    return (visibility_deferred.DEFER_FROM - 1) // int(users["n"])
+
+
+_TAKEN = "DELETE FROM asset_tags WHERE tag_id = ? AND asset_id IN (SELECT value FROM json_each(?))"
+
+
+async def test_only_as_many_files_as_a_press_decides_are_decided_by_the_write_that_takes_them(
+    library: Library,
+) -> None:
+    """As many pairs as are filed after a press, every User's counted, file the library instead."""
+    _lib, database, guest, _files = library
+    tag, grant, both, _alone = await _shared_twice(library)
+    await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
+    few = await _few(database)
+    last = sorted(both)[-2 * few - 1 :]
+    await database.execute(_TAKEN, (tag, json.dumps(last[:few])))
+    assert await _seen(database, guest) == set(last[:few])
+    assert await _filing(database) == [("tag", tag)]
+    await database.execute(_TAKEN, (tag, json.dumps(last[few:])))
+    assert await _filing(database) == [("global", "")]
+    await _paged(database, guest, both)
+    assert await _seen(database, guest) == both
+
+
+async def test_files_no_write_took_leave_the_filing_as_it_is_however_many(
+    library: Library,
+) -> None:
+    """The members an earlier write left owed are not this write's, and a hide takes no file."""
+    lib, database, _guest, files = library
+    tag, grant, _both, _alone = await _shared_twice(library)
+    hidden = await _tag_of(database, files[:3_000], "hidden")
+    await _settle(database)
+    await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
+    await database.execute(*hidden_row("tag", hidden, lib.admin))
+    assert await _filing(database) == [("tag", tag)]
+    wider = "UPDATE assets SET width = 7, height = 5 WHERE id IN (SELECT value FROM json_each(?))"
+    few = await _few(database)
+    for at in range(0, 3 * few, few):
+        await database.execute(wider, (json.dumps(files[at : at + few]),))
+        assert await _filing(database) == [("tag", tag)]
+    left = await database.fetch_one(
+        "SELECT COUNT(DISTINCT asset_id) AS n FROM visibility_members"
+        " JOIN visibility_owed USING (asset_id) WHERE owed = 1"
+    )
+    assert left is not None and left["n"] > few, "more than the last write's own"
 
 
 @pytest.mark.parametrize("shown_first", [True, False])
@@ -409,6 +534,36 @@ async def test_covers_are_picked_a_few_a_write_or_by_a_start(library: Library, s
     await _paged(database)
 
 
+async def _carried(database: Database, person: str, *files: str) -> None:
+    async with database.write() as connection:
+        await connection.execute(
+            "INSERT INTO people (id, name, created_at) VALUES (?, 'Ysolde Farrow', 0)", (person,)
+        )
+        await connection.executemany(
+            "INSERT INTO asset_people (asset_id, person_id, decided_at) VALUES (?, ?, ?)",
+            [(one, person, at) for at, one in enumerate(files)],
+        )
+
+
+async def test_a_cover_a_write_puts_in_hidden_beside_a_filing_is_picked_again_by_that_write(
+    library: Library,
+) -> None:
+    lib, database, guest, files = library
+    first, second = (await _pictures(database, files))[:2]
+    _tag, grant, _both, _alone = await _shared_twice(library)
+    shelf = await _collection_of(database, lib.admin, [first, second], "also")
+    await database.execute(_GRANT, (new_id(), "collection", shelf, guest))
+    await database.execute(*hidden_row("asset", first, guest))
+    await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
+    person = new_id()
+    await _carried(database, person, first, second)
+    assert first in await _seen(database, guest)
+    row = await database.fetch_one(
+        "SELECT cover_asset_id AS id FROM people WHERE id = ?", (person,)
+    )
+    assert row is not None and row["id"] == second
+
+
 async def test_a_cover_a_page_puts_in_hidden_is_picked_again_by_that_page(
     library: Library,
 ) -> None:
@@ -422,16 +577,13 @@ async def test_a_cover_a_page_puts_in_hidden_is_picked_again_by_that_page(
     grant = new_id()
     await _pressed(database, _GRANT, (grant, "tag", tag, guest))
     await _settle(database)
+    await _carried(database, person, first, second)
     await database.execute(*hidden_row("asset", first, guest))
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
-    async with database.write() as connection:
-        await connection.execute(
-            "INSERT INTO people (id, name, created_at) VALUES (?, 'Ysolde Farrow', 0)", (person,)
-        )
-        await connection.executemany(
-            "INSERT INTO asset_people (asset_id, person_id, decided_at) VALUES (?, ?, ?)",
-            [(one, person, at) for at, one in enumerate((first, second))],
-        )
+    await database.execute(
+        "UPDATE people SET cover_asset_id = ?1, cover_by_default = ?1 WHERE id = ?2",
+        (first, person),
+    )
     cover = "SELECT cover_asset_id AS id FROM people WHERE id = ?"
     was = await database.fetch_one(cover, (person,))
     assert was is not None and was["id"] == first, "in nobody's Hidden until its page"

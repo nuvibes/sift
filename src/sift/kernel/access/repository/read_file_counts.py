@@ -47,11 +47,11 @@ _VIEWER_STATS = point_read(
         " COALESCE(s.concealed_bytes, 0) AS concealed_bytes,"
         " (SELECT MAX(rowid) FROM assets) AS library, r.user_id IS NOT NULL AS refilling,"
         " {{LEAVING}} AS leaving"
-        " FROM (SELECT ? AS user_id) v"
+        " FROM (SELECT ?1 AS user_id) v"
         " LEFT JOIN {{KEPT}} s ON s.user_id = v.user_id"
         " LEFT JOIN visibility_refill r ON r.user_id = v.user_id"
         " WHERE s.user_id IS NOT NULL OR r.user_id IS NOT NULL",
-        KEPT=kept_counts(CountsOf.LIBRARY, *FILES, *BYTES, reader=None),
+        KEPT=kept_counts(CountsOf.LIBRARY, *FILES, *BYTES, reader="?1"),
         LEAVING=FILES_LEAVING,
     ),
 )
@@ -64,8 +64,8 @@ _ENTITY_COUNT = point_read(
     "access.entity_count",
     splice(
         "SELECT permitted, concealed, permitted_bytes, concealed_bytes FROM {{KEPT}}"
-        " WHERE user_id = ? AND kind = ? AND object_id = ?",
-        KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, reader=None),
+        " WHERE user_id = ?1 AND kind = ?2 AND object_id = ?3",
+        KEPT=kept_counts(CountsOf.THING, *FILES, *BYTES, reader="?1", kind="?2", object_id="?3"),
     ),
 )
 
@@ -319,7 +319,7 @@ def _narrowed(
     walked: bool = False,
 ) -> tuple[str, str | None, dict[str, object]]:
     """The filter's text and binds, its words read from `words` only if that is this viewer's list
-    for these words; and what a page's second read re-applies (None: all of it). `whole` for a
+    for these words; and what a page's second read re-applies (None: nothing). `whole` for a
     read of every file it keeps, `walked` for a page walked in its order (`AssetFilter.predicate`)."""
     parts = _conjuncts(asset_filter)
     listed = words.ids if words is not None and _stands_for(viewer, asset_filter, words) else None

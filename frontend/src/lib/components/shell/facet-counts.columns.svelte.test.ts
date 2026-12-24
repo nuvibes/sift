@@ -47,7 +47,7 @@ vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
 
 import type { FacetQuestion } from './facet-counts.svelte';
 
-const { FacetCountStore, columnGroups } = await import('./facet-counts.svelte');
+const { FacetCountStore, columnGroups, RE_ASKED_EVERY_MS } = await import('./facet-counts.svelte');
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
@@ -102,15 +102,37 @@ describe('asked together', () => {
 		expect(store.answerTo(asked)?.tags?.[0]?.value).toBe('tags-value');
 	});
 
-	it('draws empty columns for a refused request and keeps the other group', async () => {
+	it('says which columns were refused, holds none of them as empty, and keeps the other group', async () => {
 		sent.refused = ['media'];
 		const store = new FacetCountStore();
 		const asked = question({ media: 'video' });
 		store.ask(asked);
 		await settle();
 		const answer = store.answerTo(asked);
-		expect(answer?.media).toEqual([]);
+		expect(answer?.media).toBeUndefined();
+		expect(store.failedOf(asked)).toEqual(['media']);
 		expect(answer?.tags?.[0]?.count).toBe(3);
+	});
+
+	it('asks a refused question again when it is next asked, and a whole answer once', async () => {
+		vi.useFakeTimers();
+		try {
+			sent.refused = ['tags'];
+			const store = new FacetCountStore();
+			store.ask(question());
+			await vi.advanceTimersByTimeAsync(0);
+			expect(store.failedOf(question())).toEqual(FIVE);
+			sent.refused = [];
+			store.ask(question());
+			await vi.advanceTimersByTimeAsync(RE_ASKED_EVERY_MS);
+			expect(store.failedOf(question())).toEqual([]);
+			expect(store.answerTo(question())?.tags?.[0]?.count).toBe(3);
+			store.ask(question());
+			await vi.advanceTimersByTimeAsync(RE_ASKED_EVERY_MS);
+			expect(sent.calls).toHaveLength(2);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('asks another noun one column at a time', async () => {

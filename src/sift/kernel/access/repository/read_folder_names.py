@@ -21,6 +21,7 @@ from sift.kernel.access.repository.assets import DEFAULT_SORT, facet_query
 from sift.kernel.access.repository.folders import (
     FOLDER_FILES_KEPT,
     FOLDERS_ABOVE,
+    FOLDERS_HOLDING,
     FOLDERS_PER_NAME,
     NAMES_KEPT,
 )
@@ -258,15 +259,26 @@ class FolderNameCounts(FileCounts):
         counted.sort(key=lambda one: (-one[0], order[one[1]]))
         return [FacetCount(value=name, count=count) for count, name in counted[:limit]]
 
-    async def _names_kept(
-        self, viewer: Viewer, names: Mapping[str, Sequence[str]], said: Mapping[str, int] | None
-    ) -> dict[str, int]:
-        """The count by name of each name it says, from `said`, else its own kept count once those
-        hold every file; the other names are left out. A count kept by name says a name spelled
-        one way only and borne by no folder the viewer is not shown: any other name's count by
-        exact name is not what choosing it counts."""
-        if said is None and not await self._whole(COLUMN_WHOLE_NOW):
-            return {}
+    async def _names_said_whole(
+        self, viewer: Viewer, names: Mapping[str, Sequence[str]]
+    ) -> list[str]:
+        """The names a count kept by exact name says whole: spelled one way, and borne by none but
+        the folders given. For anybody but an admin only a folder holding a file they are shown is
+        asked about, as no other adds to their count: whether another folder bears a name is
+        nothing they are told, by an answer or by its time."""
+        if not viewer.is_admin:
+            rows = await self._db.fetch_all(FOLDERS_HOLDING, {"viewer": viewer.id})
+            holding = {str(row["folder_id"]): str(row["name"]) for row in rows}
+            bearing: dict[str, set[str]] = {}
+            for held, spelled in holding.items():
+                bearing.setdefault(spelled.casefold(), set()).add(held)
+            whole = []
+            for name, folders in names.items():
+                given = {held for held in folders if held in holding}
+                alike = all(holding[held] == name for held in given)
+                if alike and bearing.get(name.casefold(), set()) == given:
+                    whole.append(name)
+            return whole
         borne = {
             str(row["name"]): int(row["folders"])
             for row in await self._db.fetch_all(FOLDERS_PER_NAME)
@@ -274,11 +286,21 @@ class FolderNameCounts(FileCounts):
         spellings: dict[str, set[str]] = {}
         for spelled in borne:
             spellings.setdefault(spelled.casefold(), set()).add(spelled)
-        whole = [
+        return [
             name
             for name, folders in names.items()
             if spellings.get(name.casefold()) == {name} and borne[name] == len(set(folders))
         ]
+
+    async def _names_kept(
+        self, viewer: Viewer, names: Mapping[str, Sequence[str]], said: Mapping[str, int] | None
+    ) -> dict[str, int]:
+        """The count by name of each name it says, from `said`, else its own kept count once those
+        hold every file; the other names are left out (`_names_said_whole`): their count by
+        exact name is not what choosing them counts."""
+        if said is None and not await self._whole(COLUMN_WHOLE_NOW):
+            return {}
+        whole = await self._names_said_whole(viewer, names)
         if said is not None:
             return {name: said.get(name, 0) for name in whole}
         read: dict[str, int] = {}

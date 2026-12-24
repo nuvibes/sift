@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
+from sift.kernel.access import visibility_owing
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.db import Connection, Row
 
@@ -65,8 +66,8 @@ _DEFERRED = (
     " AND (SELECT COUNT(*) FROM (SELECT 1 FROM (<<PAIRS>>) LIMIT <<N>>)) >= <<N>>)"
 )
 
-# A narrowing filed later: the user's rows of its files taken away, their counts refilled
-# (`visibility_refill`), and each file then decided again by the filing.
+# A narrowing filed later: the user's rows of its files taken away, the files owed to
+# their counts (`visibility_owing`), and each file then decided again by the filing.
 _FILED_NOW = (
     "EXISTS (SELECT 1 FROM visibility_filing f WHERE f.user_id = <<ROW>>.subject_user_id"
     " AND f.object_type = <<ROW>>.object_type AND f.object_id = <<OBJECT>> AND f.after = '')"
@@ -77,10 +78,11 @@ _WITHDRAWN_STAGE = (
     " CROSS JOIN viewer_assets v ON v.user_id = p.user_id AND v.asset_id = p.asset_id"
     " WHERE <<NARROWING>> AND <<FILED_NOW>>"
 ).replace("<<FILED_NOW>>", _FILED_NOW)
-_WITHDRAWN_REFILL = (
-    "INSERT INTO visibility_step_refill (user_id) SELECT <<ROW>>.subject_user_id"
-    " WHERE <<NARROWING>> AND <<FILED_NOW>>"
-).replace("<<FILED_NOW>>", _FILED_NOW)
+_WITHDRAWN_OWED = visibility_owing.lost(
+    "= <<ROW>>.subject_user_id",
+    "SELECT asset_id FROM visibility_pending",
+    "<<NARROWING>> AND " + _FILED_NOW,
+)
 # The filing kept, started again where one was under way; a grant on the whole library under ''.
 GLOBAL = "global"
 _FILED_LATER = (
@@ -100,30 +102,6 @@ CLEAR_FILING = "DELETE FROM visibility_filing"
 #: (`default_covers.due`): after every id.
 FILES_DONE = "~"
 
-# A filing reads its files through its thing, so a file that left the thing before its page would
-# never be decided. Where a write may have taken one (members were read before they changed, or a
-# move other than the filing's own waits), the rest of the User's library is filed instead.
-_UNDER_WAY = "object_type <> 'global' AND after <> '" + FILES_DONE + "'"
-_MOVED_ELSEWHERE = (
-    "SELECT 1 FROM visibility_move m CROSS JOIN visibility_filing f"  # noqa: S608
-    " ON f.object_type = CASE m.kind WHEN 'folder' THEN 'folder' WHEN 'site' THEN 'site'"
-    " WHEN 'username' THEN 'site' END"
-    " WHERE f.after <> '" + FILES_DONE + "' AND f.object_id IS NOT CASE m.kind"
-    " WHEN 'username' THEN (SELECT site_id FROM usernames WHERE id = m.object_id)"
-    " ELSE m.object_id END"
-)
-MAY_HAVE_LEFT = (
-    "SELECT 1 WHERE EXISTS (SELECT 1 FROM visibility_filing WHERE " + _UNDER_WAY + ")"  # noqa: S608
-    " AND (EXISTS (SELECT 1 FROM visibility_members) OR EXISTS (" + _MOVED_ELSEWHERE + "))"
-)
-FILE_THE_REST = (
-    "INSERT INTO visibility_filing (user_id, object_type, object_id, after)"  # noqa: S608
-    " SELECT user_id, 'global', '', MIN(after) FROM visibility_filing WHERE "
-    + _UNDER_WAY
-    + " GROUP BY user_id ON CONFLICT (user_id, object_type, object_id) DO UPDATE"
-    " SET after = MIN(after, excluded.after)",
-    "DELETE FROM visibility_filing WHERE " + _UNDER_WAY,  # noqa: S608
-)
 _STAGE_FILED = (
     "INSERT INTO visibility_pending (user_id, asset_id)"
     " SELECT ?, a.id FROM json_each(?) j CROSS JOIN assets a ON a.id = j.value"

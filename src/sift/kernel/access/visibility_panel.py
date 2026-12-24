@@ -111,7 +111,7 @@ def kinds() -> tuple[Counted, ...]:
     )
 
 
-def triggers(halves: _Recompute, own: Counted | None) -> Panel:
+def triggers(halves: _Recompute, own: vt.Watched | None) -> Panel:
     """The panel's triggers and the shared give step without the version 13 sweeps.
 
     `own` is the watcher of `assets`, whose columns a file's own update moves with its size."""

@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import time
 from collections.abc import Awaitable, Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -13,14 +16,17 @@ from sift.kernel import lanes
 from sift.kernel.archives import extract_member
 from sift.kernel.changes import announce_arrival, who_may_see_these_files
 from sift.kernel.content.identity_local_copies import LocalCopies, _handed_out
-from sift.kernel.content.identity_models import Carrier, Location, location_from_row
+from sift.kernel.content.identity_models import Carrier, Location, LocationStatus, location_from_row
 from sift.kernel.content.identity_paths import _confine_to_root, check_rel_path
 from sift.kernel.content.placeless import STRANDED
+from sift.kernel.content.still_there import still_there
 from sift.kernel.content.transfers import folder_moving, moving_at
 from sift.kernel.db import Connection, in_clause
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.forgetting import forget_everywhere
 from sift.kernel.log import get_logger
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.paths import PathEscape
 from sift.kernel.threads import on_serving_thread
 
 log = get_logger(__name__)
@@ -168,12 +174,17 @@ _LOCATIONS_OF_ASSET = "SELECT * FROM asset_locations WHERE asset_id = ? ORDER BY
 
 _LOCATION_AT = "SELECT * FROM asset_locations WHERE root_id = ? AND rel_path = ?"
 
-#: Every place a file of this name, size and age is recorded, a seek on the folded-name index; an
-#: archive's pictures carry its age, not their own.
+#: Every place each of these files (name, size, age) is recorded, a seek a file on the folded-name
+#: index; an archive's pictures carry its age, not their own.
 _SAME_NAME_SIZE_AND_AGE = """
-SELECT * FROM asset_locations
- WHERE lower(filename) = lower(:name) AND filename = :name
-   AND size_bytes = :size AND mtime = :mtime AND archive_rel_path IS NULL
+SELECT w.key AS asked, l.*
+  FROM json_each(?) AS w
+ CROSS JOIN asset_locations AS l
+ WHERE lower(l.filename) = lower(json_extract(w.value, '$[0]'))
+   AND l.filename = json_extract(w.value, '$[0]')
+   AND l.size_bytes = json_extract(w.value, '$[1]')
+   AND l.mtime = json_extract(w.value, '$[2]')
+   AND l.archive_rel_path IS NULL
 """
 
 #: What a scan needs of every file one folder row holds, to leave an unchanged one alone.
@@ -202,6 +213,11 @@ SELECT l.rel_path, l.asset_id, l.mtime, l.status, a.probed_at IS NOT NULL AS pro
 
 _LOCATION_BY_ID = "SELECT * FROM asset_locations WHERE id = ?"
 
+#: Whether this file is still recorded here, asked in the write that takes the place away.
+_STILL_RECORDED = (
+    "SELECT 1 FROM asset_locations WHERE id = ? AND asset_id = ? AND root_id = ? AND rel_path = ?"
+)
+
 _ROOT_PATH = "SELECT abs_path FROM library_roots WHERE id = ?"
 
 
@@ -224,6 +240,33 @@ class ArchivePlace(NamedTuple):
     status: str
     probed: bool
     transient: bool
+
+
+class MovedFile(NamedTuple):
+    """A file another program moved: where it is now, and every place the disk proves it left, the
+    one it came from first."""
+
+    asset_id: str
+    root_id: str
+    rel_path: str
+    folder_id: str | None
+    size_bytes: int
+    mtime: int
+    left: Sequence[Location]
+
+
+#: The statement that records a file's move, given where it was, where it is and when.
+MoveRecord = Callable[[Location, Location, int], tuple[str, tuple[Any, ...]]]
+
+
+def _holds_anything(folder: Path) -> bool:
+    """Whether a library folder is there and holds anything. Blocking. An empty one is how a
+    drive that is not mounted looks."""
+    try:
+        with os.scandir(folder) as entries:
+            return next(entries, None) is not None
+    except OSError:
+        return False
 
 
 class Places(LocalCopies):
@@ -306,6 +349,132 @@ class Places(LocalCopies):
             where = (str(row["root_id"]), str(row["archive_rel_path"]))
             found.setdefault(where, []).append(str(row["asset_id"]))
         return found
+
+    async def place_unread(
+        self, moved: Sequence[MovedFile], *, pacer: PagePacer, record: MoveRecord | None = None
+    ) -> set[str]:
+        """Files another program moved, each given its new place without a read, a paced page per
+        write with its `record`: the paths placed. The rest are for the caller to read."""
+        placed: set[str] = set()
+        at = 0
+        while at < len(moved):
+            page = moved[at : at + pacer.size]
+            at += len(page)
+            async with self._db.write() as connection:
+                began = time.monotonic()
+                done = await self._place_page(connection, page, record)
+                if done:
+                    announce_arrival()
+            for one, location, kept in done:
+                placed.add(one.rel_path)
+                log.info(
+                    "content.placed_unread",
+                    asset_id=one.asset_id,
+                    location_id=location.id,
+                    kept=kept,
+                )
+            # A page cut short by the end of the files says nothing of a whole one.
+            if len(page) == pacer.size:
+                pacer.held((time.monotonic() - began) * 1000)
+            if at < len(moved):
+                await asyncio.sleep(pacer.pause)
+        return placed
+
+    async def _place_page(
+        self, connection: Connection, page: Sequence[MovedFile], record: MoveRecord | None
+    ) -> list[tuple[MovedFile, Location, int]]:
+        """One page of `place_unread` in the caller's write: each file placed, where, and how many
+        of the places it left were kept."""
+        # Here, not at the top: it reads the access layer, which reads this package.
+        from sift.kernel.content.kept_from import kept_from_somebody
+
+        now = self._now()
+        into: dict[tuple[str, str | None], list[str]] = {}
+        for one in page:
+            into.setdefault((one.root_id, one.folder_id), []).extend(was.id for was in one.left)
+        keeping = {
+            (root_id, folder_id): await kept_from_somebody(
+                connection, ids, root_id=root_id, folder_id=folder_id
+            )
+            for (root_id, folder_id), ids in into.items()
+        }
+        done: list[tuple[MovedFile, Location, int]] = []
+        for one in page:
+            kept = keeping[one.root_id, one.folder_id]
+            location = await self._place_one(connection, one, kept, now)
+            if location is None:
+                continue
+            if record is not None:
+                await connection.execute(*record(one.left[0], location, now))
+            done.append((one, location, sum(was.id in kept for was in one.left)))
+        return done
+
+    async def _place_one(
+        self, connection: Connection, one: MovedFile, kept: set[str], now: int
+    ) -> Location | None:
+        """One file at its new place, the places it left gone. One that keeps the file from
+        somebody the new folder does not stays, for the sweep to mark missing. None where the
+        place it came from is not its any more: a file ended, or placed elsewhere, meanwhile."""
+        left = [
+            was.id
+            for was in one.left
+            if list(
+                await connection.execute_fetchall(
+                    _STILL_RECORDED, (was.id, one.asset_id, was.root_id, was.rel_path)
+                )
+            )
+        ]
+        came_from = one.left[0].id
+        if came_from not in left:
+            return None
+        going = [was for was in left if was not in kept]
+        rel_path = check_rel_path(one.rel_path)
+        taken = list(await connection.execute_fetchall(_LOCATION_AT, (one.root_id, rel_path)))
+        if came_from in going and not taken:
+            going.remove(came_from)
+            name = rel_path.rsplit("/", 1)[-1]
+            rows = await connection.execute_fetchall(
+                _RELOCATE_LOCATION, (one.root_id, one.folder_id, rel_path, name, now, came_from)
+            )
+            location = location_from_row(next(iter(rows)))
+        else:
+            location = await self._add_location(
+                connection,
+                asset_id=one.asset_id,
+                root_id=one.root_id,
+                folder_id=one.folder_id,
+                rel_path=rel_path,
+                size_bytes=one.size_bytes,
+                mtime=one.mtime,
+                now=now,
+            )
+        for was in going:
+            await connection.execute_fetchall(_DELETE_LOCATION, (was,))
+        return location
+
+    async def proved_gone(self, location: Location) -> bool:
+        """Whether the disk says this copy is not there, in a library folder that answers and
+        holds something. Anything short of that is a no."""
+        row = await self._db.fetch_one(_ROOT_PATH, (location.root_id,))
+        if row is None:
+            return False
+        root = Path(str(row["abs_path"]))
+        try:
+            if await still_there(self, location, root):
+                return False
+            return await lanes.ask(root / "any", partial(_holds_anything, root))
+        except (lanes.StoppedAnswering, LookupError, OSError, ValueError, PathEscape):
+            return False
+
+    async def lost_beside(self, asset_id: str, going: Sequence[Location]) -> list[Location]:
+        """The other places of a file whose last copies on disk are `going`: each marked missing
+        and proved gone, so they end with it. None where any may still hold the file."""
+        ids = {one.id for one in going}
+        others = [one for one in await self.locations(asset_id) if one.id not in ids]
+        for one in others:
+            if one.status is not LocationStatus.MISSING or not await self.proved_gone(one):
+                return []
+        return others
 
     async def remove_location(self, location_id: str) -> bool:
         """Forget one place an asset sits, touching no file and never the asset
@@ -498,12 +667,13 @@ class Places(LocalCopies):
         row = await self._db.fetch_one(_LOCATION_AT, (root_id, rel_path))
         return None if row is None else location_from_row(row)
 
-    async def recorded_like(self, name: str, *, size_bytes: int, mtime: int) -> list[Location]:
-        """Every place a file of this name, size and age is recorded, in any library folder."""
-        rows = await self._db.fetch_all(
-            _SAME_NAME_SIZE_AND_AGE, {"name": name, "size": size_bytes, "mtime": mtime}
-        )
-        return [location_from_row(row) for row in rows]
+    async def recorded_like(self, files: Sequence[tuple[str, int, int]]) -> list[list[Location]]:
+        """For each of these files, by name, size and age, every place one like it is recorded, in
+        any library folder."""
+        found: list[list[Location]] = [[] for _ in files]
+        for row in await self._db.fetch_all(_SAME_NAME_SIZE_AND_AGE, (json.dumps(files),)):
+            found[row["asked"]].append(location_from_row(row))
+        return found
 
     async def moving_at(self, root_id: str, rel_path: str) -> bool:
         """Whether this path is one end of a move between disks in progress (`transfers`)."""

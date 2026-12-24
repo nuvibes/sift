@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A User's kept counts refilled after their press, a page of their files at a time.
 
-A press that shows a User less across many files (a large narrowing grant, a hide, a role taken
-away) settles their rows in the press, drops every count kept for them and marks them here at
-`after` ''. Their counts then hold exactly their files up to `after`: no write records a pair past
-it (`visibility_settled._RECORD`), and each page owes the next of their files as counted nowhere,
-so the fold of that write counts them. Until the last page their counts show less, never more.
+A press that takes every file a User has (an admin made a guest) drops every count kept for them
+and marks them here at `after` ''; one that takes many leaves the counts and owes them the files
+(`visibility_owing`). A marked User's counts hold exactly their files up to `after`: no write
+records a pair past it (`visibility_settled._RECORD`), and each page owes the next of their files
+as counted nowhere, so the fold of that write counts them. Until the last page their counts show
+less, never more.
 
 The pages owed after a press (a filing, a refill, a fold of owed files, a folder's newest file found
 again) run in the background, one write each, started by any write that leaves one owed.
@@ -54,6 +55,7 @@ STEP_BODY = (
     "INSERT INTO visibility_refill (user_id, after) VALUES (NEW.user_id, '')"
     " ON CONFLICT (user_id) DO UPDATE SET after = ''",
     "DELETE FROM visibility_owed WHERE user_id = NEW.user_id",
+    "DELETE FROM visibility_owing WHERE user_id = NEW.user_id",
     "DELETE FROM viewer_entity_counts WHERE user_id = NEW.user_id",
     "DELETE FROM viewer_wall_totals WHERE user_id = NEW.user_id",
     "DELETE FROM viewer_pair_counts WHERE user_id = NEW.user_id",

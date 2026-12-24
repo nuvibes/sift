@@ -165,7 +165,7 @@ class AssetPageResponse(Wire):
     total: int
     total_bytes: int | None = None
     #: A shuffled page's width, for the wall to send back with its seed on every later page; null
-    #: for any other order.
+    #: for any other order, and for anybody but an admin.
     shuffle_width: int | None = None
     limit: int
     offset: int

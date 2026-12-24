@@ -12,7 +12,14 @@ import json
 import re
 from collections.abc import Awaitable, Callable, Sequence
 
-from sift.kernel.access.visibility import WAITING_FACES_KIND, Counted, register_counted
+from sift.kernel.access.visibility import (
+    WAITING_FACES_KIND,
+    Counted,
+    EnrichedWay,
+    Watched,
+    register_counted,
+    register_enriched,
+)
 from sift.kernel.content.backlog import marks
 from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
 from sift.kernel.log import get_logger
@@ -818,6 +825,16 @@ register_counted(
         "face_tracks",
         "UPDATE OF asset_id, person_id, attribution",
         keys=(("id",),),
+    ),
+    component=COMPONENT,
+)
+
+# A face matched or agreed to; one only proposed has enriched nothing.
+register_enriched(
+    EnrichedWay(
+        "SELECT 'faces' AS via WHERE EXISTS (SELECT 1 FROM face_tracks ef WHERE ef.asset_id = en.id"
+        " AND +ef.person_id IS NOT NULL AND +ef.attribution IN ('matched', 'confirmed'))",
+        Watched("face_tracks", "UPDATE OF asset_id, person_id, attribution", keys=(("id",),)),
     ),
     component=COMPONENT,
 )

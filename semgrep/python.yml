@@ -90,6 +90,7 @@ rules:
         - src/sift/kernel/db_functions.py
         - src/sift/kernel/db_statistics.py
         - src/sift/kernel/db_capabilities.py
+        - src/sift/kernel/db_held.py
         - src/sift/kernel/db_hooks.py
         - src/sift/kernel/db_inline_reads.py
         - src/sift/kernel/db_upkeep.py
@@ -100,6 +101,7 @@ rules:
         - src/sift/kernel/db_library.py
         - src/sift/kernel/db_readers.py
         - src/sift/kernel/db_judged.py
+        - src/sift/kernel/db_two_texts.py
         - src/sift/kernel/tests/test_db.py
         - src/sift/kernel/tests/test_db_lead_and_inline_reads.py
         - src/sift/kernel/tests/test_db_blocking.py

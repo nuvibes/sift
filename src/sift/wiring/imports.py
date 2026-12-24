@@ -22,6 +22,7 @@ from sift.slices import (
     media_jobs,
     messages,
     music,
+    organize,
     performance,
     photo_sets,
     search,
@@ -221,6 +222,7 @@ def _register_library(
         # probes nothing; the extra copies run judges only the copies first seen since its last.
         settles_into=(suggestions.SUGGESTION_SCAN, dedup.EXTRA_COPIES),
         content=store.content,
+        record_move=organize.moved_outside,
     )
 
 

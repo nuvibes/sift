@@ -2,15 +2,19 @@
 """The counts a column of the Filter panel reads where few files carry a value: every column over
 the files carrying any person or any username (`visibility_by_thing.CARRYING`), so the column under
 No people or No Sites is the stored one less a range of rows; tags and collections per kind of file;
-each file's audio codec, release year and running time; and Photo Sets by name.
+each file's audio codec, release year and running time; Photo Sets by name; and how each file came to
+be enriched.
 
 Filled after start-up like the other sets (`visibility_by_media`).
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 from sift.kernel.access import visibility_by_thing
 from sift.kernel.access.filter_parts import guest_shelf
+from sift.kernel.access.visibility_tables import Watched
 
 
 def duration_band(ms: str) -> str:
@@ -99,6 +103,71 @@ SET_NAME_SOURCES: dict[str, tuple[str, str]] = {
     )
 }
 
+
+@dataclass(frozen=True)
+class NamedBy:
+    """The table and column a way's words are read from, and which rows of the way's own table
+    use the row `<<ROW>>` of it: a word changed or gone with files under it makes the set stale."""
+
+    table: str
+    column: str
+    used: str
+
+
+@dataclass(frozen=True)
+class EnrichedWay:
+    """One way a file is enriched: the words it gives the file `en.id`, as a SELECT of `via`, and
+    the table saying so."""
+
+    words: str
+    on: Watched
+    named_by: NamedBy | None = field(default=None)
+
+
+ENRICHED = "enriched"
+_FILED_KEYS = (("asset_id", "username_id"),)
+#: Every way there is, by its table: the kernel's own, and what the slices have registered.
+WAYS: dict[str, EnrichedWay] = {
+    way.on.table: way
+    for way in (
+        EnrichedWay(
+            "SELECT 'folder' AS via WHERE EXISTS (SELECT 1 FROM asset_people ep"
+            " WHERE ep.asset_id = en.id AND +ep.source = 'folder')",
+            Watched("asset_people", keys=(("asset_id", "person_id"),)),
+        ),
+        EnrichedWay(
+            "SELECT eu.source AS via FROM asset_usernames eu WHERE eu.asset_id = en.id"
+            " AND +eu.source IN ('folder', 'filename', 'watermark', 'metadata')",
+            Watched("asset_usernames", keys=_FILED_KEYS),
+        ),
+        EnrichedWay(
+            "SELECT 'acoustid' AS via WHERE EXISTS (SELECT 1 FROM song_files es"
+            " WHERE es.asset_id = en.id AND +es.source = 'acoustid')",
+            Watched("song_files", keys=(("asset_id",),)),
+        ),
+    )
+}
+
+#: The slices' tables a file's ways are read off: one in the library that no slice has declared
+#: would be uncounted, so the start refuses it (`visibility.keep_true`).
+SLICE_TABLES = ("asset_stash_box_matches", "face_tracks")
+
+
+def enriched_source() -> tuple[str, str]:
+    """A file once under each word a way gives it, and under `none` where none gives any. Each
+    way is asked of the one file, so a write reads its own files' rows and no other's."""
+    words = " UNION ALL ".join(WAYS[table].words for table in sorted(WAYS))
+    return (
+        "(SELECT en.id AS asset_id, ew.value AS enriched FROM assets en<<KEPT>>"  # noqa: S608
+        " CROSS JOIN json_each((SELECT CASE WHEN COUNT(*) THEN json_group_array(DISTINCT via)"
+        " ELSE '[\"none\"]' END FROM (" + words + "))) ew)",
+        "en.id",
+    )
+
+
+#: Held as it is now by `visibility_by_media.enriched_now`.
+ENRICHED_SOURCES: dict[str, tuple[str, str]] = {ENRICHED: enriched_source()}
+
 #: The kinds here counted per file, not per row.
 ONCE_A_FILE = frozenset({"media_has_tags", "media_has_collections", SET_NAME})
 
@@ -115,7 +184,9 @@ KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "released": ("assets", "UPDATE OF release_date", _FILE_KEYS),
     "duration": ("assets", "UPDATE OF duration_ms", _FILE_KEYS),
     SET_NAME: ("photo_set_items", "UPDATE", (("photo_set_id", "asset_id"),)),
+    # Its first way; the rest are watched beside it (`Counted.also`).
+    ENRICHED: ("asset_people", "UPDATE", (("asset_id", "person_id"),)),
 }
 
-#: Every kind of the three sets, read in a step of its own (`visibility_settled.split_kinds`).
-KINDS = frozenset({*SOURCES, *PLACE_SOURCES, *SET_NAME_SOURCES})
+#: Every kind of the four sets, read in a step of its own (`visibility_settled.split_kinds`).
+KINDS = frozenset({*SOURCES, *PLACE_SOURCES, *SET_NAME_SOURCES, ENRICHED})

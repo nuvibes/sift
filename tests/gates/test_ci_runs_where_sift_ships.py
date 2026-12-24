@@ -675,6 +675,9 @@ GATES = REPO / "tests" / "gates"
 #: `suite.yml`) rather than running on every push, each with what makes it slow. Listed rather than
 #: detected, so a new gate is placed on purpose: marked `unit`, or named here.
 WHOLE_RUN_ONLY: dict[str, str] = {
+    "test_every_statement_has_room_on_this_engine.py": "builds a library and compiles every statement",
+    "test_a_filtered_read_takes_every_filter_a_query_may_carry.py": "builds a library and runs every filtered read",
+    "test_a_panels_room_does_not_grow_with_its_filters.py": "builds a library and asks the panel under every filter",
     "test_a_guest_never_reads_an_admins_notes.py": "builds a library and asks every route",
     "test_outside_reads_no_disk_path.py": "builds a library and asks every read of it from outside",
     "test_not_yours_is_the_same_404.py": "builds the application and asks its routes as a guest",

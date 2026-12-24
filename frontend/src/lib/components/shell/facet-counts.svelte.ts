@@ -143,13 +143,13 @@ export function columnGroups(question: FacetQuestion): string[][] {
 /**
  * One group's columns, by the name each was asked under: an alias (`folder`) is answered under the
  * name it stands for (`in`), so a column the answer names that nobody asked for is the alias's.
- * A group that could not be filled draws empty columns; the other groups still hold.
+ * A group that could not be read answers null for each of its columns; the other groups still hold.
  */
 async function counted(
 	question: FacetQuestion,
 	facets: string[],
 	signal: AbortSignal
-): Promise<(readonly [string, FacetValue[]])[]> {
+): Promise<(readonly [string, FacetValue[] | null])[]> {
 	try {
 		const query = { ...columnQuery(question, facets[0]), limit: MOST_VALUES };
 		const columns =
@@ -175,8 +175,7 @@ async function counted(
 			return [facet, values] as const;
 		});
 	} catch {
-		// A column that could not be filled draws nothing; the rest still holds.
-		return facets.map((facet) => [facet, [] as FacetValue[]] as const);
+		return facets.map((facet) => [facet, null] as const);
 	}
 }
 
@@ -258,6 +257,8 @@ function bells(): string {
 
 interface Held {
 	counts: Record<string, FacetValue[]>;
+	/** The columns whose read failed: not empty ones, and in `counts` under no name. */
+	failed: readonly string[];
 	bells: string;
 	/** When the answer landed (`Date.now`), so the bells of an import re-ask it at a walking pace. */
 	at: number;
@@ -288,7 +289,12 @@ export class FacetCountStore {
 		return this.#held[keyOf(question)]?.counts;
 	}
 
-	/** Ask, unless the answer held is current or the same question is already out. */
+	/** The columns of this question whose read failed, which the panel says. */
+	failedOf(question: FacetQuestion): readonly string[] {
+		return this.#held[keyOf(question)]?.failed ?? [];
+	}
+
+	/** Ask, unless the answer held is current and whole or the same question is already out. */
 	ask(question: FacetQuestion): void {
 		untrack(() => this.#ask(question));
 	}
@@ -298,7 +304,8 @@ export class FacetCountStore {
 		const key = keyOf(question);
 		const now = bells();
 		const held = this.#held[key];
-		if (held?.bells === now || this.#asking === `${key}|${now}`) return;
+		const current = held?.bells === now && held.failed.length === 0;
+		if (current || this.#asking === `${key}|${now}`) return;
 		if (held !== undefined && Date.now() - held.at < RE_ASKED_EVERY_MS) {
 			this.#later = question;
 			this.#timer ??= setTimeout(
@@ -331,7 +338,15 @@ export class FacetCountStore {
 			);
 			/* A batch stopped for a newer question is nobody's answer, not a row of empty columns. */
 			if (abort.signal.aborted) return;
-			this.#keep(key, { counts: Object.fromEntries(answers.flat()), bells: now, at: Date.now() });
+			const read = answers.flat();
+			this.#keep(key, {
+				counts: Object.fromEntries(
+					read.flatMap(([facet, values]) => (values ? [[facet, values]] : []))
+				),
+				failed: read.flatMap(([facet, values]) => (values ? [] : [facet])),
+				bells: now,
+				at: Date.now()
+			});
 		} finally {
 			this.#abort = null;
 			this.#asked = null;

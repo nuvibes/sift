@@ -18,7 +18,7 @@ from sift.kernel.access.held_places import (
     gone_file_held,
 )
 from sift.kernel.access.history_events import NOTHING_HIDDEN
-from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import said_in_hidden
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
@@ -116,7 +116,7 @@ held_back AS MATERIALIZED (
     ANY_HELD=ANY_HELD,
     PATH_QUEUES=PATH_QUEUES,
     UNPLACED_HELD=UNPLACED_HELD,
-    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer"),
+    KEPT=said_in_hidden(),
 )
 
 # Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: a file in

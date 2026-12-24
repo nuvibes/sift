@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 
 from sift.kernel.access.constraints import PREDICATES, AllOf, AssetFilter, Where
-from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, any_shown, kept_counts
 from sift.kernel.access.merging import going
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.db import PointRead, point_read
@@ -201,17 +201,17 @@ def shown(kind: str, row: str) -> str:
 
 #: Whether a row carrying a tag itself is one of the tag's rows: the plain wall's rule for it (an
 #: admin sees every row, anybody else one with a file they may see), so a tag names no other row.
-_TAG_SHOWS = splice(
+_TAG_SHOWS = (
     "(:is_admin = 1 OR EXISTS (SELECT 1 FROM {{KEPT}} te"
     " WHERE te.user_id = :viewer AND te.kind = '{kind}' AND te.object_id = {row}"
-    " AND te.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE te.concealed END > 0))",
-    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'{kind}'", object_id="{row}"),
+    " AND te.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE te.concealed END > 0))"
 )
 
 
 def tag_shows(kind: str, row: str) -> str:
     """That rule for `kind`, `row` its id column."""
-    return _TAG_SHOWS.format(kind=kind, row=row)
+    kept = any_shown(kind, reader=":viewer")
+    return splice(_TAG_SHOWS, KEPT=kept).format(kind=kind, row=row)
 
 
 #: Its arm in a wall's membership test; `:own_tags` (`own_tags_of`) is NULL on every other wall.

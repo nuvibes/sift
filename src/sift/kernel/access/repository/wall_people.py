@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, any_shown, kept_counts
 from sift.kernel.access.merging import not_going
 from sift.kernel.access.repository.walls import (
     _NOTHING,
@@ -62,12 +62,8 @@ _A_USERNAME_SHOWS_ITS_PERSON = splice(
     " AND EXISTS (SELECT 1 FROM {{KEPT_PERSON}} pe"
     " WHERE pe.user_id = :viewer AND pe.kind = 'person' AND pe.object_id = {u}.person_id"
     " AND pe.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE pe.concealed END > 0))))",
-    KEPT_USERNAME=kept_counts(
-        CountsOf.THING, *FILES, reader=":viewer", kind="'username'", object_id="{u}.id"
-    ),
-    KEPT_PERSON=kept_counts(
-        CountsOf.THING, *FILES, reader=":viewer", kind="'person'", object_id="{u}.person_id"
-    ),
+    KEPT_USERNAME=any_shown("username", reader=":viewer"),
+    KEPT_PERSON=any_shown("person", reader=":viewer"),
     SITE_CONCEALED=SITE_CONCEALED.format(site="{u}.site_id"),
 )
 

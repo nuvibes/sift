@@ -33,8 +33,10 @@ LACKS_AUDIO_FINGERPRINT = (
 #: With the vault shut; no row is zero.
 _WAITING_FOR = splice(
     "SELECT permitted - concealed AS files FROM {{KEPT}}"
-    " WHERE user_id = ? AND kind = ? AND object_id = ?",
-    KEPT=kept_counts(CountsOf.THING, *FILES, reader=None),
+    " WHERE user_id = ?1 AND kind = ?2 AND object_id = ?3",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader="?1", kind=splice("'{{KIND}}'", KIND=WAITING_KIND)
+    ),
 )
 
 _ANY_WAITING = "SELECT 1 AS ok FROM music_waiting LIMIT 1"

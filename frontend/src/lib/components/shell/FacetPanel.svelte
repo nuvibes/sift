@@ -3,6 +3,7 @@
 	import { recallInterfaceState } from '$lib/shell/interface-state.svelte';
 	import { filterPins } from './filter-pins';
 	import BarPanel from '$lib/components/common/BarPanel.svelte';
+	import Problem from '$lib/components/common/Problem.svelte';
 	import { FIRST_FEW } from '$lib/components/common/first-few';
 	/* What the files on screen are made of, in columns with counts; it pushes the grid down, and a
 	 * click filters immediately. Every count is the server's. */
@@ -207,6 +208,17 @@
 		if (answer !== undefined) counts = answer;
 	});
 
+	/** The text a column's box asked the server for whose read failed. */
+	let unread = $state<Record<string, string>>({});
+
+	/** A column whose read failed says so: drawn empty, it would say there is nothing to pick. */
+	function couldNotRead(facet: string): boolean {
+		const text = (narrowing[facet] ?? '').trim();
+		return (
+			facetCounts.failedOf(question).includes(facet) || (text !== '' && unread[facet] === text)
+		);
+	}
+
 	/* Also asked for a question the bar did not ask, and on every bell. */
 	$effect(() => {
 		void libraryChanges.generation;
@@ -270,10 +282,13 @@
 				/* An answer to text typed over since is nobody's: it never replaces a newer one. */
 				matchingValues(now, facet, text, abort.signal).then(
 					(values) => {
-						if (!abort.signal.aborted)
-							found = { ...found, [facet]: { text, asked: round, values } };
+						if (abort.signal.aborted) return;
+						found = { ...found, [facet]: { text, asked: round, values } };
+						unread = { ...unread, [facet]: '' };
 					},
-					() => undefined
+					() => {
+						if (!abort.signal.aborted) unread = { ...unread, [facet]: text };
+					}
 				);
 			}
 		}, ASK_AFTER_MS);
@@ -485,6 +500,12 @@
 					/>
 				{/if}
 
+				{#if couldNotRead(facet)}
+					<Problem
+						message="{facetLabel(facet, subject)} couldn't be loaded. Reload the page to try again."
+					/>
+				{/if}
+
 				<!-- The column scrolls like every region; its ceiling is on this file's own box. -->
 				<div class="column-box">
 					<Scroller>
@@ -492,7 +513,7 @@
 							{#each [...heads(facet), ...shown(facet)] as row (row.value)}
 								{@render valueRow(facet, row)}
 							{/each}
-							{#if shown(facet).length === 0 && heads(facet).length === 0}
+							{#if shown(facet).length === 0 && heads(facet).length === 0 && !couldNotRead(facet)}
 								<!-- An empty column stays, so the panel never reshuffles. -->
 								<li class="none">
 									{asking

@@ -12,7 +12,7 @@ import re
 
 from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
 from sift.kernel.access.filter_parts import foreign_shelf
-from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import FILES, CountsOf, any_shown, kept_counts, owed_to_cards
 from sift.kernel.access.loop_reach import loop_id_shown
 from sift.kernel.access.merging import going, not_going
 from sift.kernel.access.photo_sets_deleting import not_being_deleted
@@ -68,6 +68,7 @@ from sift.kernel.access.repository.walls import ENTITY_SORT_SEEN as ENTITY_SORT_
 from sift.kernel.access.repository.walls import SONG_SORT_KEYS as SONG_SORT_KEYS
 from sift.kernel.access.repository.walls import _entity_sort as _entity_sort
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
+from sift.kernel.access.visibility_owed_cards import PAIRS_OF_CARDS
 from sift.kernel.sql_splice import splice
 
 # --- counting a wall of things along one dimension ----------------------------------------------
@@ -328,14 +329,14 @@ CARD_TAB_OF_KIND: dict[str, str] = {
 #: Whether the card `s.id` of kind `:kind` and one partner share an ALIVE pair for this viewer, by
 #: the same vault test the cell reads. A pair is stored once in one order, so both are probed; each
 #: is a primary-key or B-index point read and one of the two finds nothing. `{partner_kind}` and
-#: `{partner}` are filled with a quoted kind and a column of the statement, nothing else.
+#: `{partner}` are filled with a kind and a column of the statement, nothing else.
 _ALIVE_PAIR = splice(
     "(EXISTS (SELECT 1 FROM {{CARD_FIRST}} ap"
     " WHERE ap.user_id = :viewer AND ap.kind_a = :kind AND ap.id_a = s.id"
-    " AND ap.kind_b = {partner_kind} AND ap.id_b = {partner}"
+    " AND ap.kind_b = '{partner_kind}' AND ap.id_b = {partner}"
     " AND CASE WHEN :reveal = 1 THEN ap.permitted ELSE ap.permitted - ap.concealed END > 0)"
     " OR EXISTS (SELECT 1 FROM {{CARD_SECOND}} ap"
-    " WHERE ap.user_id = :viewer AND ap.kind_a = {partner_kind} AND ap.id_a = {partner}"
+    " WHERE ap.user_id = :viewer AND ap.kind_a = '{partner_kind}' AND ap.id_a = {partner}"
     " AND ap.kind_b = :kind AND ap.id_b = s.id"
     " AND CASE WHEN :reveal = 1 THEN ap.permitted ELSE ap.permitted - ap.concealed END > 0))",
     CARD_FIRST=kept_counts(
@@ -344,17 +345,19 @@ _ALIVE_PAIR = splice(
         reader=":viewer",
         kind_a=":kind",
         id_a="s.id",
-        kind_b="{partner_kind}",
+        kind_b="'{partner_kind}'",
         id_b="{partner}",
+        card="a",
     ),
     CARD_SECOND=kept_counts(
         CountsOf.PAIR,
         *FILES,
         reader=":viewer",
-        kind_a="{partner_kind}",
+        kind_a="'{partner_kind}'",
         id_a="{partner}",
         kind_b=":kind",
         id_b="s.id",
+        card="b",
     ),
 )
 
@@ -395,7 +398,7 @@ _ALIVE_PAIR = splice(
 #: and not a second copy of the permission rules: the rows are the verdict's own.
 _CARD_COUNTS = splice(
     """
-WITH RECURSIVE
+WITH RECURSIVE{{OWED_CARDS}}
 lineage(site_id, ancestor_id) AS ({{SITE_REACH}}),
 page(id) AS (SELECT value FROM json_each(:ids)),
 -- A SITE card as the sides of stored pairs: every username under it or under a label beneath it.
@@ -680,41 +683,46 @@ SELECT id, kind, SUM(n) AS n
         UNION ALL SELECT id, kind, n FROM within UNION ALL SELECT id, kind, n FROM taken)
  GROUP BY id, kind
 """,
-    USERNAME_FIRST=kept_counts(CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'username'"),
-    USERNAME_SECOND=kept_counts(CountsOf.PAIR, *FILES, reader=":viewer", kind_b="'username'"),
+    OWED_CARDS=owed_to_cards(PAIRS_OF_CARDS),
+    USERNAME_FIRST=kept_counts(
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'username'", card="a"
+    ),
+    USERNAME_SECOND=kept_counts(
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_b="'username'", card="b"
+    ),
     CARD_THEN_USERNAME=kept_counts(
-        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'username'"
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'username'", card="a"
     ),
     USERNAME_THEN_CARD=kept_counts(
-        CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'username'", kind_b=":kind"
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'username'", kind_b=":kind", card="b"
     ),
     CARD_THEN_LOOP=kept_counts(
-        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'loop'"
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'loop'", card="a"
     ),
     CARD_THEN_COLLECTION=kept_counts(
-        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'collection'"
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a=":kind", kind_b="'collection'", card="a"
     ),
     COLLECTION_THEN_CARD=kept_counts(
-        CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'collection'", kind_b=":kind"
+        CountsOf.PAIR, *FILES, reader=":viewer", kind_a="'collection'", kind_b=":kind", card="b"
     ),
-    PARTNERS=kept_counts(CountsOf.PARTNERS, "permitted", "shown", reader=":viewer", kind=":kind"),
+    PARTNERS=kept_counts(
+        CountsOf.PARTNERS, "permitted", "shown", reader=":viewer", kind=":kind", card=""
+    ),
     KEPT_LOOPS=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'loop'"),
-    KEPT_CHILD=kept_counts(
-        CountsOf.THING, *FILES, reader=":viewer", kind="'site'", object_id="ch.id"
-    ),
+    KEPT_CHILD=any_shown("site", reader=":viewer"),
     SITE_REACH=SITE_REACH,
     A_USERNAME_SHOWS_ITS_PERSON=_A_USERNAME_SHOWS_ITS_PERSON.format(u="ac"),
     SITE_CONCEALED_PARTNER=SITE_CONCEALED.format(site="r.partner"),
     SITE_CONCEALED_CHILD=SITE_CONCEALED.format(site="ch.id"),
-    ALIVE_PERSON=_ALIVE_PAIR.format(partner_kind="'person'", partner="h.person_id"),
-    ALIVE_TAG=_ALIVE_PAIR.format(partner_kind="'tag'", partner="h.tag_id"),
-    ALIVE_COLLECTION=_ALIVE_PAIR.format(partner_kind="'collection'", partner="h.collection_id"),
-    ALIVE_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="h.photo_set_id"),
-    ALIVE_DELETING_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="dx.photo_set_id"),
+    ALIVE_PERSON=_ALIVE_PAIR.format(partner_kind="person", partner="h.person_id"),
+    ALIVE_TAG=_ALIVE_PAIR.format(partner_kind="tag", partner="h.tag_id"),
+    ALIVE_COLLECTION=_ALIVE_PAIR.format(partner_kind="collection", partner="h.collection_id"),
+    ALIVE_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="photo_set", partner="h.photo_set_id"),
+    ALIVE_DELETING_SET=_ALIVE_PAIR.format(partner_kind="photo_set", partner="dx.photo_set_id"),
     OWN_SET_STANDS=not_being_deleted("ot.photo_set_id"),
     REACHED_SET_STANDS=not_being_deleted("r.partner"),
-    ALIVE_SONG=_ALIVE_PAIR.format(partner_kind="'song'", partner="h.song_id"),
-    ALIVE_TAG_LOOP=_ALIVE_PAIR.format(partner_kind="'loop'", partner="lt.loop_id"),
+    ALIVE_SONG=_ALIVE_PAIR.format(partner_kind="song", partner="h.song_id"),
+    ALIVE_TAG_LOOP=_ALIVE_PAIR.format(partner_kind="loop", partner="lt.loop_id"),
     PAIRED_LOOP_SHOWN=loop_id_shown("p.id_b"),
     REACHED_LOOP_SHOWN=loop_id_shown("r.partner"),
     TAG_LOOP_SHOWN=loop_id_shown("lt.loop_id"),
@@ -725,16 +733,16 @@ SELECT id, kind, SUM(n) AS n
     OWN_SITE=tag_shows("site", "ot.site_id"),
     OWN_COLLECTION=tag_shows("collection", "ot.collection_id"),
     OWN_PHOTO_SET=tag_shows("photo_set", "ot.photo_set_id"),
-    ALIVE_OWN_PERSON=_ALIVE_PAIR.format(partner_kind="'person'", partner="s.partner"),
-    ALIVE_OWN_COLLECTION=_ALIVE_PAIR.format(partner_kind="'collection'", partner="s.partner"),
-    ALIVE_OWN_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="s.partner"),
+    ALIVE_OWN_PERSON=_ALIVE_PAIR.format(partner_kind="person", partner="s.partner"),
+    ALIVE_OWN_COLLECTION=_ALIVE_PAIR.format(partner_kind="collection", partner="s.partner"),
+    ALIVE_OWN_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="photo_set", partner="s.partner"),
     REACHED_NOT_GOING=not_going("r.kind", "r.partner"),
     OWN_NOT_GOING=not_going("s.kind", "s.partner"),
     CHILD_NOT_GOING=not_going("'site'", "ch.id"),
     GOING_PERSON=going("'person'"),
     GOING_SONG=going("'song'"),
-    ALIVE_GOING_PERSON=_ALIVE_PAIR.format(partner_kind="'person'", partner="g.id"),
-    ALIVE_GOING_SONG=_ALIVE_PAIR.format(partner_kind="'song'", partner="g.id"),
+    ALIVE_GOING_PERSON=_ALIVE_PAIR.format(partner_kind="person", partner="g.id"),
+    ALIVE_GOING_SONG=_ALIVE_PAIR.format(partner_kind="song", partner="g.id"),
 )
 
 

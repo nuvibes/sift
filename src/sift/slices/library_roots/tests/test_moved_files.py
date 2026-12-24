@@ -23,6 +23,7 @@ from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests import test_read_once
 from sift.slices.library_roots.tests.conftest import RecordingReindexer
 from sift.slices.library_roots.tests.test_read_once import _OPENED
+from sift.slices.organize import moved_outside
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -60,7 +61,13 @@ def scan(
         if folder:
             payload["folder_id"] = (await library_store.upsert_folder(root.id, folder)).id
         context = await context_for(jobs.SCAN, payload)
-        await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+        await jobs.scan(
+            context,
+            settings=settings,
+            service=service,
+            reindexer=reindexer,
+            record_move=moved_outside,
+        )
         await context.queue.complete(context.job.id, context.worker_id)
         if probed:
             await temp_db.execute("UPDATE assets SET probed_at = 1 WHERE probed_at IS NULL")
@@ -102,11 +109,10 @@ async def test_a_moved_file_is_placed_from_the_rows_and_never_opened(
     after = await everywhere(temp_db)
     for name in NAMES:
         assert after[f"new/{name}"] == (before[f"old/{name}"][0], LocationStatus.PRESENT.value)
+        assert f"old/{name}" not in after, "a file that moved is recorded where it was"
     assert reindexer.told == []
-    # The place it left is the sweep's to judge, as before.
     await scan("old")
-    after = await everywhere(temp_db)
-    assert {after[f"old/{name}"][1] for name in NAMES} == {LocationStatus.MISSING.value}
+    assert await everywhere(temp_db) == after
     assert _OPENED == []
 
 
@@ -116,7 +122,9 @@ async def test_a_file_whose_old_place_was_marked_missing_first_is_known_too(
     await scan("old")
     await scan("new")
     assert _OPENED == []
-    assert (await everywhere(temp_db))[f"new/{NAMES[0]}"][1] == LocationStatus.PRESENT.value
+    after = await everywhere(temp_db)
+    assert after[f"new/{NAMES[0]}"][1] == LocationStatus.PRESENT.value
+    assert f"old/{NAMES[0]}" not in after
 
 
 async def test_the_next_scan_of_a_moved_file_finds_it_unchanged(moved: Path, scan: Scan) -> None:
@@ -185,14 +193,15 @@ async def test_a_moved_file_never_probed_is_read_for_the_passes_it_is_owed(
 
 
 async def test_an_old_place_that_does_not_answer_is_not_a_file_that_went(
-    moved: Path, scan: Scan, monkeypatch: pytest.MonkeyPatch
+    moved: Path, scan: Scan, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def silent(*_args: Any, **_kwargs: Any) -> bool:
         raise lanes.StoppedAnswering(moved, "nas")
 
-    monkeypatch.setattr("sift.slices.library_roots.moved_files.still_there", silent)
+    monkeypatch.setattr("sift.kernel.content.identity_places.still_there", silent)
     await scan("new")
     assert {path.name for path, _ in _OPENED} == set(NAMES)
+    assert {f"old/{name}" for name in NAMES} <= set(await everywhere(temp_db))
 
 
 async def test_a_file_that_ended_before_it_was_placed_is_read_as_a_new_one(
@@ -238,9 +247,10 @@ async def test_a_name_is_sought_on_its_index(temp_db: Database, root: Root) -> N
     from sift.kernel.content.identity_places import _SAME_NAME_SIZE_AND_AGE
 
     count = Counted(temp_db.path)
-    asked = {"name": "beach.jpg", "size": 1, "mtime": 1}
+    asked = ('[["beach.jpg", 1, 1]]',)
     # nosemgrep: sift-no-string-built-sql (a module constant)
     plan = await count.fetch_all("EXPLAIN QUERY PLAN " + _SAME_NAME_SIZE_AND_AGE, asked)
     assert [row["detail"] for row in plan] == [
-        "SEARCH asset_locations USING INDEX ix_loc_filename_folded (<expr>=?)"
+        "SCAN w VIRTUAL TABLE INDEX 1:",
+        "SEARCH l USING INDEX ix_loc_filename_folded (<expr>=?)",
     ]

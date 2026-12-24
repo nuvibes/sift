@@ -55,6 +55,7 @@ from sift.kernel.db_damage import (
     is_damage,
 )
 from sift.kernel.db_functions import register_on
+from sift.kernel.db_held import HeldRead, read_held
 from sift.kernel.db_hooks import (
     _AFTER_COMMIT as _AFTER_COMMIT,
 )
@@ -213,6 +214,7 @@ from sift.kernel.db_statistics import (
 from sift.kernel.db_statistics import (
     stale_tables as stale_tables,
 )
+from sift.kernel.db_two_texts import Choosing
 from sift.kernel.db_upkeep import _INSIDE_A_WRITE
 from sift.kernel.db_writer import (
     CHECKPOINT_INTERVAL_SECONDS,
@@ -284,6 +286,7 @@ __all__ = [
     "Database",
     "DatabaseError",
     "ExtensionLoader",
+    "HeldRead",
     "Initializer",
     "IntegrityError",
     "Invariant",
@@ -405,7 +408,7 @@ class Database(InlinePointReads, SchemaAtStart):
         self._open_connections: list[aiosqlite.Connection] = []
         self._extensions: frozenset[str] = frozenset()
         # The inline lane for point reads on a fast enough machine; None sends every read to a thread.
-        self._point: sqlite3.Connection | None = None
+        self._point: Choosing | None = None
         self._point_thread: int | None = None
         self._point_read_seconds = float("inf")
         # The cookie the inline connection last parsed at, and its parse in flight (`_inline`).
@@ -522,12 +525,14 @@ class Database(InlinePointReads, SchemaAtStart):
         if writer:
             path = str(self.path)
             connection: aiosqlite.Connection = await _JudgedWriter(
-                lambda: sqlite3.connect(path), _ITER_CHUNK
+                lambda: sqlite3.connect(path, factory=Choosing), _ITER_CHUNK
             )
         else:
             # Every connection but the writer is read-only at the file: it can never write, nor
             # checkpoint the log, even on close (`db_upkeep`).
-            connection = await aiosqlite.connect(_read_only_uri(self.path), uri=True)
+            connection = await aiosqlite.connect(
+                _read_only_uri(self.path), uri=True, factory=Choosing
+            )
         try:
             await self._set_up(connection, writer=writer)
             if self._closing:
@@ -920,7 +925,7 @@ class Database(InlinePointReads, SchemaAtStart):
         await screens_first(_IN_WRITE.get())
         sql = statement.sql if isinstance(statement, PointRead) else statement
         _refuse_writes(sql)
-        inline = self._inline(statement)
+        inline = self._inline(statement, params)
         with _judged("db.read", statement, sql, params) as timing:
             if inline is not None:
                 _ran_on(timing, inline)
@@ -940,11 +945,28 @@ class Database(InlinePointReads, SchemaAtStart):
                 timing.measured(rows=len(rows))
                 return rows
 
+    async def fetch_held(self, held: HeldRead, params: Params) -> list[Row]:
+        """A read whose rows are held once for all its parts (`db_held`), from one picture of the
+        library; judged as the one statement it answers as. Only the connection's own temporary
+        table is written: the library's file is open to it read-only."""
+        await screens_first(_IN_WRITE.get())
+        sql = held.sql
+        _refuse_writes(sql)
+        _refuse_writes(held.read)
+        with _judged("db.read", sql, sql, params) as timing:
+            async with self.read() as connection:
+                timing.acquired()
+                _ran_on(timing, connection)
+                run = connection._execute(read_held, connection._conn, held, params)  # type: ignore[no-untyped-call]
+                rows = list(await run)
+                timing.measured(rows=len(rows))
+                return rows
+
     async def fetch_one(self, statement: str | PointRead, params: Params = ()) -> Row | None:
         await screens_first(_IN_WRITE.get())
         sql = statement.sql if isinstance(statement, PointRead) else statement
         _refuse_writes(sql)
-        inline = self._inline(statement)
+        inline = self._inline(statement, params)
         with _judged("db.read", statement, sql, params) as timing:
             if inline is not None:
                 _ran_on(timing, inline)

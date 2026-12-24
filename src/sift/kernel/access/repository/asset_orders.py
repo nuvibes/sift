@@ -59,6 +59,22 @@ def shuffle_keys(rows: npt.NDArray[np.int64], binds: Mapping[str, int]) -> npt.N
     return x
 
 
+#: How much of an id a guest's shuffle keys: more than the length of any Sift gives.
+_ID_BYTES = 32
+
+
+def id_keys(ids: npt.NDArray[np.bytes_], seed: int | None) -> npt.NDArray[np.uint64]:
+    """Each file's key in the shuffle of anybody but an admin, from its own id and the seed. A
+    row number would tell them how many files were added between two of theirs. Two of a million
+    files share a key about once in forty million walls."""
+    high, low = shuffle_of(seed)
+    keys = np.full(ids.size, high << 32 | low, dtype=np.uint64)
+    parts = ids.astype(f"S{_ID_BYTES}").view("<u8").reshape(ids.size, _ID_BYTES // 8)
+    for part in parts.T:
+        keys = _each_drawn(keys ^ part)
+    return keys
+
+
 def _shuffled_row(position: str) -> str:
     """The row number at a position in the shuffle, as SQL: `_shuffle_key` undone step by step."""
     x = position
@@ -240,14 +256,26 @@ def shuffle_binds(seed: int | None, library: int | None) -> dict[str, int]:
     return binds
 
 
+#: The step and the two multipliers of a splitmix64 stream.
+_STEP, _FIRST, _SECOND = 0x9E3779B97F4A7C15, 0xBF58476D1CE4E5B9, 0x94D049BB133111EB
+
+
 def _drawn(state: int) -> tuple[int, int]:
     """The next state and number of a splitmix64 stream, so every round's numbers follow from the
     whole seed and two near seeds draw unrelated rounds."""
-    state = (state + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
+    state = (state + _STEP) & 0xFFFFFFFFFFFFFFFF
     z = state
-    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
-    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 30)) * _FIRST) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 27)) * _SECOND) & 0xFFFFFFFFFFFFFFFF
     return state, z ^ (z >> 31)
+
+
+def _each_drawn(states: npt.NDArray[np.uint64]) -> npt.NDArray[np.uint64]:
+    """`_drawn`'s number for each of many states, in arithmetic that wraps at 64 bits itself."""
+    z = states + np.uint64(_STEP)
+    z = (z ^ (z >> np.uint64(30))) * np.uint64(_FIRST)
+    z = (z ^ (z >> np.uint64(27))) * np.uint64(_SECOND)
+    return z ^ (z >> np.uint64(31))
 
 
 #: How to continue a page from the row before it, for the sorts an index answers: one seek from

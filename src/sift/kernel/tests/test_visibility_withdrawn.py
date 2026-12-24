@@ -22,6 +22,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.testing import counts_read
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 
 Library = tuple[FixtureLibrary, Database, Repository, str, str]
@@ -130,16 +131,9 @@ async def test_a_large_unshare_hides_at_once_and_files_back_what_another_grant_s
 
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
     # Immediately, before any page: no file row, no file served, no list holding a file taken back,
-    # and no count of the guest's counting one: their counts are dropped and refilled after it.
-    no_count_kept = await database.fetch_all(
-        "SELECT 1 FROM viewer_entity_counts WHERE user_id = ? UNION ALL"
-        " SELECT 1 FROM viewer_wall_totals WHERE user_id = ? UNION ALL"
-        " SELECT 1 FROM viewer_pair_counts WHERE user_id = ? UNION ALL"
-        " SELECT 1 FROM viewer_partner_counts WHERE user_id = ? UNION ALL"
-        " SELECT 1 FROM viewer_stats WHERE user_id = ? AND permitted > 0",
-        (guest, guest, guest, guest, guest),
-    )
-    assert no_count_kept == []
+    # and every count of the guest's read as their rows are, none dropped.
+    assert await counts_read.apart(database, guest) == {}
+    assert not await database.fetch_all("SELECT 1 FROM visibility_refill")
     no_file_row = await _seen_under(database, guest, root) == set()
     assert no_file_row
     sample = sorted(shown)[:: max(1, len(shown) // 50)]

@@ -28,15 +28,16 @@ from sift.kernel.access.repository.assets import (
     _CONDITIONS,
     _CTES,
     _JOINS,
-    _KEPT_FILES,
     _MINE_JOIN,
     _RANKED_JOINS,
     _VERDICT_JOIN,
     _WHERE_AT,
     _WHERE_OPEN,
+    KEPT_FILES_READ,
     LIBRARY_WALK_PINNED,
     RANKED_LIST,
     RELEVANCE,
+    in_one_statement,
     ranked_by_its_list,
     scored_page,
 )
@@ -50,11 +51,12 @@ from sift.kernel.access.repository.read_file_counts import (
     words_of,
 )
 from sift.kernel.access.visibility_settled import ANY_OWED
+from sift.kernel.db import HeldRead
 from sift.kernel.sql_splice import splice
 
 if TYPE_CHECKING:
     from sift.kernel.access.repository.read_files import _Page
-    from sift.kernel.db import Row
+    from sift.kernel.db import Params, Row
 
 _LIST_OPENS = "a.id IN ("
 
@@ -96,6 +98,9 @@ _ROW_IN_LIST = (
 )
 _FILE_IN_LIST = " AND ranked.value IN ({files})"
 
+#: How many lists are asked for a file before the word index is read: each is written in twice.
+_GUARDED = 4
+
 #: The joins after the file, in the order they are written, and no hint of a library walk lost.
 _SHOWN_JOINS = _JOINS.replace(_RANKED_JOINS, "").replace(
     _VERDICT_JOIN, "\n  CROSS" + _VERDICT_JOIN[2:] + LIBRARY_WALK_PINNED
@@ -105,25 +110,27 @@ _SHOWN_JOINS = _JOINS.replace(_RANKED_JOINS, "").replace(
 def _kept(score: str, reached: str, where: str) -> str:
     """The files a page is sorted from, each beside its score."""
     joins = _SHOWN_JOINS if "mine." in where else _SHOWN_JOINS.replace(_MINE_JOIN, "")
-    columns = _KEPT_FILES.replace("shown_bytes)", "shown_bytes, score)")
     seam = joins + _WHERE_AT + _WHERE_OPEN + where + _CONDITIONS
-    return columns + ", " + score + reached + seam + "\n)"
+    return KEPT_FILES_READ + ", " + score + reached + seam
 
 
 @ranked_by_its_list
-def closest_query(where: str, lists: tuple[str, ...], *, by_list: bool, totals: bool = True) -> str:
+def closest_query(
+    where: str, lists: tuple[str, ...], *, by_list: bool, totals: bool = True
+) -> str | HeldRead:
     """A page of the files passing `where` and holding the words, closest first, with its total
     where every match is asked (`totals`). `lists` are the filter's lists of files, tested before
-    a match is scored or its file read; one that is empty leaves the word index unread."""
+    a match is scored or its file read; one of the first that is empty leaves the word index
+    unread."""
     score, source, file = _BY_LIST if by_list else _BY_INDEX
     in_list = _FILE_IN_LIST if by_list else _ROW_IN_LIST
     tested = "".join(in_list.format(files=files) for files in lists)
     if not by_list:
-        some = " AND ".join(f"EXISTS ({files})" for files in lists)
+        some = " AND ".join(f"EXISTS ({files})" for files in lists[:_GUARDED])
         words = f"CASE WHEN {some} THEN :text_rank END" if lists else ":text_rank"
         source = source.format(words=words)
     reached = source + "\n  CROSS JOIN assets a ON a.id = " + file + tested
-    return scored_page(_CTES + _kept(score, reached, where), totals=totals)
+    return scored_page(_kept(score, reached, where), totals=totals)
 
 
 #: The words' matches scored by row number alone, and the score of the one `:nearest` places down.
@@ -134,7 +141,8 @@ _SCORED = (
 )
 
 
-def nearest_query() -> str:
+@in_one_statement
+def nearest_query() -> str | HeldRead:
     """The same page for words alone, of the matches scoring no worse than the one `:nearest`
     places down: whole where the page is full, as every file left out sorts after it."""
     reached = (
@@ -142,7 +150,7 @@ def nearest_query() -> str:
         " AND s.score <= COALESCE((SELECT score FROM furthest), s.score)"
         "\n  CROSS JOIN assets a ON a.id = f.asset_id"
     )
-    return scored_page(_CTES + _SCORED + _kept("s.score", reached, "1"), totals=False)
+    return scored_page(_kept("s.score", reached, "1"), totals=False, given=_CTES + _SCORED)
 
 
 #: How many files hold the words, and how many are indexed, for a viewer who sees every file.
@@ -281,8 +289,13 @@ class ClosestPages(FileCounts):
         statement = closest_query(
             where, tuple(texts), by_list=not page.viewer.is_admin, totals=among is None
         )
+        return await self._rows_of(statement, self._closest_params(page, room, bound))
+
+    async def _rows_of(self, page: str | HeldRead, params: Params) -> list[Row]:
+        if isinstance(page, HeldRead):
+            return await self._db.fetch_held(page, params)
         # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
-        return await self._db.fetch_all(statement, self._closest_params(page, room, bound))
+        return await self._db.fetch_all(page, params)
 
     async def _nearest(self, page: _Page, room: int) -> list[Row] | None:
         """A full page of words alone that match most of what this viewer is shown, read from the

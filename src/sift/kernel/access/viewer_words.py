@@ -260,8 +260,8 @@ def _stands_on() -> str:
         " CASE (SELECT w.slot FROM viewer_word_slots w WHERE w.user_id = s.user_id) "
         + held
         + " END AS written FROM "
-        + kept_counts(CountsOf.LIBRARY, *FILES, reader=None)
-        + " s WHERE s.user_id = ?"
+        + kept_counts(CountsOf.LIBRARY, *FILES, reader="?1")
+        + " s WHERE s.user_id = ?1"
     )
 
 

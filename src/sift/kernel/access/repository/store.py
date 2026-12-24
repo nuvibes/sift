@@ -22,7 +22,7 @@ from sift.kernel.access.repository.assets import (
 )
 from sift.kernel.access.repository.folders import (
     _SET_FOLDER_VAULT,
-    _VISIBLE_FOLDERS,
+    visible_folders_query,
 )
 from sift.kernel.access.repository.grants import (
     _DELETE_ITEM_GRANTS,
@@ -214,7 +214,7 @@ class Repository(
         if not _is_object_id(folder_id):
             return False
         rows = await self._db.fetch_all(
-            _VISIBLE_FOLDERS,
+            visible_folders_query(admin=viewer.is_admin, named=True),
             {
                 "viewer": viewer.id,
                 "is_admin": 1 if viewer.is_admin else 0,

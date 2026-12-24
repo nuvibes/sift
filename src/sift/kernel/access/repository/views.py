@@ -347,7 +347,8 @@ class AssetPage:
     #: The size of the files the total counts, for this viewer.
     total_bytes: int = 0
     #: A shuffled page's width (`shuffle_bits`), sent back with the seed for every later page of
-    #: the walk, so the walk stays one permutation as files arrive; None for any other order.
+    #: the walk, so the walk stays one permutation as files arrive; None for any other order, and
+    #: for anybody but an admin, whose shuffle no other file moves.
     shuffle_width: int | None = None
 
 

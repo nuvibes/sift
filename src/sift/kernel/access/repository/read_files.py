@@ -38,10 +38,10 @@ from sift.kernel.access.repository.assets import (
     ORDER_DRIVES,
     SEEKABLE_SORTS,
     assets_count_query,
-    assets_query,
     assets_reach_query,
     drive_for,
     hidden_drive_for,
+    page_query,
     seek_anchor,
     shuffle_bits,
 )
@@ -68,6 +68,7 @@ from sift.kernel.access.repository.read_file_counts import things_of as things_o
 from sift.kernel.access.repository.read_file_counts import words_of as words_of
 from sift.kernel.access.repository.read_file_facets import FileFacets
 from sift.kernel.access.repository.read_file_positions import FilePositions
+from sift.kernel.access.repository.read_their_shuffles import SHUFFLED, their_sort
 from sift.kernel.access.repository.views import (
     AssetPage,
     _asset_view,
@@ -86,8 +87,8 @@ _WORDS_STAND_ON = point_read(
     splice(
         "SELECT s.permitted, s.concealed,"
         " (SELECT d.block FROM assets_fts_data d WHERE d.id = 10) AS written"
-        " FROM {{KEPT}} s WHERE s.user_id = ?",
-        KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader=None),
+        " FROM {{KEPT}} s WHERE s.user_id = ?1",
+        KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader="?1"),
     ),
 )
 
@@ -388,6 +389,7 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
         `count_total` False leaves the total uncounted: the rows up to the page's end stand in.
         """
         limit = _page_size(limit, offset)
+        sort = their_sort(viewer, sort, photo_set_id)
         if collection_id is not None:
             # A collection's wall is its membership as the filter asks it, which a count is kept for.
             terms = (*_terms(asset_filter.where), Where("collections", (collection_id,)))
@@ -398,6 +400,8 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
         )
         if page is None:
             return AssetPage(items=[], total=0)
+        if sort == SHUFFLED and not viewer.is_admin:
+            return await self._their_shuffled_page(page)
         page = await self._pinned(replace(page, asked=_widened(page, shuffle_width)))
         # A shuffle is read position by position only over a share of the library it counts.
         shuffled = not page.arranged and page.asked.sort == "random" and count_total
@@ -697,8 +701,8 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
         pins_where, pins_drive = _theirs_first(
             viewer, asset_filter, pins_where, pins_bound, drive, members=True
         )
-        pinned = await self._db.fetch_all(
-            assets_query(asked.sort, pins_where, arranged=False, counted=False, drive=pins_drive),
+        pinned = await self._rows_of(
+            page_query(asked.sort, pins_where, arranged=False, counted=False, drive=pins_drive),
             self._asked_params(
                 viewer,
                 asked,
@@ -917,7 +921,7 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
             statement = shuffled_query(where, continued=continued, started=start is not None)
             started = {} if start is None else {"shuffle_start": start}
             return shuffled_rows(await self._db.fetch_all(statement, params | started))
-        walk = assets_query(
+        walk = page_query(
             asked.sort,
             where,
             arranged=arranged,
@@ -928,8 +932,7 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
             narrowed=narrowed,
             members=members,
         )
-        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
-        return await self._db.fetch_all(walk, params)
+        return await self._rows_of(walk, params)
 
     async def count_visible(self, viewer: Viewer, asset_filter: AssetFilter) -> int:
         """How many files this filter finds for this viewer: the Files wall's own total, no page,

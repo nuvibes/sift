@@ -69,6 +69,7 @@ from sift.slices.library_roots.walking import (
 )
 
 if TYPE_CHECKING:
+    from sift.kernel.content.identity_places import MoveRecord
     from sift.slices.library_roots.walking import Walk
 
 log = get_logger(__name__)
@@ -258,7 +259,13 @@ async def _decide_and_read(one: _ScanPass, root_id: str) -> None:
         await one.if_ended(error)
         raise
     finally:
-        log.info("library.scan_read", root_id=root_id, read=one.finished)
+        log.info(
+            "library.scan_read",
+            root_id=root_id,
+            files=one.finished,
+            read=one.read_whole,
+            settled_unread=len(one.moved.paths),
+        )
 
 
 async def scan(
@@ -269,6 +276,7 @@ async def scan(
     reindexer: ReindexSeam,
     archive_settled: ArchiveSettled | None = None,
     settles_into: Sequence[str] = (),
+    record_move: MoveRecord | None = None,
 ) -> None:
     """Walk a root, or one folder of it (`folder_id`), index what is new, and mark what has gone.
 
@@ -300,6 +308,7 @@ async def scan(
         named=named,
         walk=walk,
         reindexer=reindexer,
+        record_move=record_move,
     )
     if named is None:
         await one.settle_moved_folders()
@@ -576,11 +585,13 @@ def register_handlers(
     archive_settled: ArchiveSettled | None = None,
     settles_into: Sequence[str] = (),
     content: ContentStore | None = None,
+    record_move: MoveRecord | None = None,
 ) -> None:
     """Claim the job types this slice owns, once at boot, with what each handler needs bound in.
 
     `settles_into` names other features' whole-library passes a walk makes worth running, handed
-    down by the composition root because a slice never imports another."""
+    down by the composition root because a slice never imports another; `record_move` is the
+    organizer's record of a move, for one a scan finds another program made."""
     register_handler(
         SCAN,
         partial(
@@ -590,6 +601,7 @@ def register_handlers(
             reindexer=reindexer,
             archive_settled=archive_settled,
             settles_into=settles_into,
+            record_move=record_move,
         ),
         name="Scanning folder",
         family=Family.SCAN,

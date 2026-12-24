@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from sift.kernel.access.sites import FILES_SITES_REACH
 
 
@@ -12,6 +14,17 @@ def _filled(template: str, **names: str) -> str:
     for name, value in names.items():
         text = text.replace("<<" + name + ">>", value)
     return text
+
+
+@dataclass(frozen=True)
+class Watched:
+    """A table a counted kind reads: the update that can move it, the table's keys, and which of
+    its rows say anything, a condition on `<<ROW>>` (every row, where empty)."""
+
+    table: str
+    update: str = "UPDATE"
+    keys: tuple[tuple[str, ...], ...] = ()
+    row: str = ""
 
 
 # --- the tables ----------------------------------------------------------------------------

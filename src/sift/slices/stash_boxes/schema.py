@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import time
 
+from sift.kernel.access.visibility import EnrichedWay, NamedBy, Watched, register_enriched
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.ids import new_id
 from sift.kernel.migrations import check_allows, widen_a_check
@@ -307,4 +308,22 @@ register_schema_initializer(
     initialize_stash_boxes,
     depends_on=["identity", "catalog", "content"],
     baseline=15,
+)
+
+# A match applied by a box with a word; its box gone first, its match says nothing any more.
+register_enriched(
+    EnrichedWay(
+        "SELECT eb.slug AS via FROM asset_stash_box_matches em CROSS JOIN stash_boxes eb"
+        " ON eb.id = em.box_id WHERE em.asset_id = en.id AND +em.state = 'applied'"
+        " AND eb.slug <> ''",
+        Watched(
+            "asset_stash_box_matches",
+            "UPDATE OF asset_id, box_id, state",
+            keys=(("asset_id", "box_id"),),
+            row="<<ROW>>.state = 'applied'"
+            " AND EXISTS (SELECT 1 FROM stash_boxes WHERE id = <<ROW>>.box_id)",
+        ),
+        NamedBy("stash_boxes", "slug", "box_id = <<ROW>>.id AND state = 'applied'"),
+    ),
+    component=STASH_BOX_COMPONENT,
 )

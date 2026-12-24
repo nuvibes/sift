@@ -20,6 +20,7 @@ from sift.kernel.access.visibility_tables import (
     _STAGED_ROWS,
     _USER_SCOPE,
     SCOPE,
+    Watched,
     _filled,
 )
 
@@ -45,6 +46,12 @@ class Counted:
     distinct: bool = False
     #: Sum the size and running time too, for a kind that counts files.
     sized: bool = False
+    #: The other tables a source over several reads, each watched as its own is.
+    also: tuple[Watched, ...] = ()
+
+    def watched(self) -> tuple[Watched, ...]:
+        """Every table a change to which can move this kind's counts."""
+        return (Watched(self.table, self.update, self.keys), *self.also)
 
 
 def _members(one: Counted, rows: str, tail: str = "") -> str:

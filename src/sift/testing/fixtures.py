@@ -200,8 +200,8 @@ def clean_settings_registry() -> Iterator[None]:
 
 def historys_tables_are_whole() -> None:
     """Beside the tables History is kept in, those its filter reads: which files left, and from
-    whose Hidden. Read from what is loaded, so a test of neither imports no slice."""
-    if "sift.slices.workbench.schema" in sys.modules:
+    whose Hidden. A task's lines read the second too, with no History loaded."""
+    if "sift.kernel.access.held_places" in sys.modules:
         for slice_name in ("player", "theater", "insights"):
             import_module(f"sift.slices.{slice_name}.schema")
 

@@ -9,7 +9,7 @@ import threading
 from pathlib import Path
 
 from sift.kernel import db_functions
-from sift.kernel.db_base import PRAGMAS
+from sift.kernel.db_base import PRAGMAS, Params
 from sift.kernel.db_judged import STEP_EVERY, _counting_cell, _step_counter
 from sift.kernel.db_library import _read_only_uri
 from sift.kernel.db_readers import (
@@ -19,6 +19,7 @@ from sift.kernel.db_readers import (
     _parse_the_schema,
     time_a_point_read,
 )
+from sift.kernel.db_two_texts import Choosing, is_not_empty
 from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
@@ -28,7 +29,7 @@ class InlinePointReads:
     """The one connection point reads use on the loop's own thread, and when a read may take it."""
 
     path: Path
-    _point: sqlite3.Connection | None
+    _point: Choosing | None
     _point_thread: int | None
     _point_read_seconds: float
     _point_cookie: int | None
@@ -43,7 +44,11 @@ class InlinePointReads:
         # Not tied to this thread: its schema is parsed on a thread (`_parse_point_schema`).
         # Read-only at the file, so it can never write, nor checkpoint the log (`db_upkeep`).
         connection = sqlite3.connect(
-            _read_only_uri(self.path), uri=True, isolation_level=None, check_same_thread=False
+            _read_only_uri(self.path),
+            uri=True,
+            isolation_level=None,
+            check_same_thread=False,
+            factory=Choosing,
         )
         connection.execute("PRAGMA trusted_schema=OFF")
         connection.row_factory = sqlite3.Row
@@ -70,9 +75,10 @@ class InlinePointReads:
         """What one bounded read of this database measured at start-up, in seconds."""
         return self._point_read_seconds
 
-    def _inline(self, statement: str | PointRead) -> sqlite3.Connection | None:
+    def _inline(self, statement: str | PointRead, params: Params = ()) -> sqlite3.Connection | None:
         """The connection this statement may run on right here, or None to hand it to a thread: a
-        declared point read, a connection that exists, on its own thread, schema current."""
+        declared point read, a connection that exists, on its own thread, schema current, and of
+        two texts (`db_two_texts`) the one that seeks: the other reads every file owed."""
         if not isinstance(statement, PointRead):
             return None
         if self._point is None:
@@ -88,6 +94,8 @@ class InlinePointReads:
             self._point_parsing = asyncio.get_running_loop().create_task(
                 self._parse_point_schema(self._point)
             )
+            return None
+        if is_not_empty(self._point, statement.sql, params):
             return None
         return self._point
 

@@ -75,7 +75,8 @@ def test_an_order_no_index_walks_sorts_ids_before_it_reads_a_column() -> None:
             )
             assert sorted_ids in ids, f"{sort} sorts every column"
             assert "LIMIT :limit OFFSET :offset" in ids and "LIMIT" not in columns
-            assert assets._PAGED_IDS in columns, f"{sort} reads columns past its page"
+            from_the_page = "FROM paged pg" if sort in assets._MERGED_ORDERS else assets._PAGED_IDS
+            assert from_the_page in columns, f"{sort} reads columns past its page"
         else:
             assert "paged" not in page, f"{sort} has an index and needs no second read"
     arranged = assets_query("newest", _NOTHING_FILTERED, arranged=True, counted=False)

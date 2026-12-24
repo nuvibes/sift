@@ -19,6 +19,7 @@ from sift.kernel.jobs.queue_plans import PLAN_WRITE_BATCH, PlanStep
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam
 from sift.slices.library_roots.canceling import ask_again_after_cancel
+from sift.slices.library_roots.moved_files import MovedFiles
 from sift.slices.library_roots.moved_folders import _reconcile_folders
 from sift.slices.library_roots.scan_plan import kind_by_name
 from sift.slices.library_roots.service import LibraryService, TakenWhole
@@ -37,6 +38,7 @@ from sift.slices.library_roots.taking_in import (
 from sift.slices.library_roots.walking import _quiet_from
 
 if TYPE_CHECKING:
+    from sift.kernel.content.identity_places import MoveRecord
     from sift.slices.library_roots.jobs import ArchiveSettled
     from sift.slices.library_roots.walking import Walk, Walked
 
@@ -52,8 +54,9 @@ PLAN_FROM = 500
 
 
 #: The steps past a checkpoint that its claim may have opened before it stopped: a checkpoint is
-#: written every `PLAN_WRITE_BATCH` settled steps, and the reads take their places in the walk's
-#: order, a lane's width at a time. Only these are decided again on a restart.
+#: written every `PLAN_WRITE_BATCH` settled steps, the reads take their places in the walk's order, a
+#: lane's width at a time, and a moved file is placed at most `LOOKED_AT_TOGETHER` ahead of them.
+#: Only these are decided again on a restart.
 RECHECKED = 2 * PLAN_WRITE_BATCH
 
 
@@ -73,6 +76,7 @@ class _ScanPass:
         named: list[str] | None,
         walk: Walk,
         reindexer: ReindexSeam,
+        record_move: MoveRecord | None = None,
     ) -> None:
         self.context = context
         self.reindexer = reindexer
@@ -102,12 +106,23 @@ class _ScanPass:
         self.unread: Counter[str] = Counter()
         self.unread_bytes = 0
         self.opened = 0
+        # This claim's own files whose bytes were read.
+        self.read_whole = 0
         # A scan ends for the folder somebody pressed it on; any other only for its library folder.
         self.answers_for = under if named is None and context.job.requested_by else ROOT_REL_PATH
         # Prefixes of the folders that would not answer: nothing under one is read or judged.
         self.unjudged = {subtree_prefix(self.prefix + one) for one in walk.unlisted}
         self.went_quiet: set[str] = set()
         self.beat = Heartbeat(context)
+        self.moved = MovedFiles(
+            context,
+            service,
+            root_id=root_id,
+            folders=self.folders,
+            beat=self.beat,
+            unjudged=self.unjudged,
+            record=record_move,
+        )
         # The plan: the steps a claim before a restart settled are `base`; this claim's follow.
         self.base = 0
         self.planned = False
@@ -358,14 +373,16 @@ class _ScanPass:
                         taken_in=self.taken_in,
                         archive_settled=self.archive_settled,
                         beat=self.beat,
-                        decided=verdict,
+                        verdict=verdict,
                         to_probe=self.to_probe,
                         to_check=self.to_check,
                         folders=self.folders,
                         refused=self.refusals,
                         whole=self.whole,
+                        moved=self.moved,
                     )
                     self.opened += verdict.reads
+                    self.read_whole += verdict.reads and rel_path not in self.moved.paths
             except UnansweredFolder as quiet:
                 await self.stopped_answering(quiet.directory)
             except lanes.StoppedAnswering as quiet:
@@ -386,6 +403,9 @@ class _ScanPass:
     async def read(self) -> None:
         # The reads, a few at a time and first in the lane. The set is what each take-in CLAIMED.
         gate = asyncio.Semaphore(max(1, lanes.reads_at_once(self.root_abs)))
+        self.moved.expect(
+            (rel_path, item) for item, rel_path, verdict in self.decided if verdict is Verdict.READ
+        )
         # `gather`, so a take-in's refusal reaches the caller unwrapped.
         async with lanes.first():
             pending = [

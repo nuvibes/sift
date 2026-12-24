@@ -32,6 +32,7 @@ from sift.kernel.db_statistics import (
     stale_tables,
     uncounted_tables,
 )
+from sift.kernel.db_two_texts import Choosing
 from sift.kernel.db_upkeep import LogUpkeep
 from sift.kernel.log import get_logger, timing_hook
 
@@ -150,7 +151,7 @@ class SchemaAtStart(LogUpkeep):
 
     _writer: aiosqlite.Connection | None
     _statistics_at: float
-    _point: sqlite3.Connection | None
+    _point: Choosing | None
     _point_parsing: asyncio.Task[None] | None
     _after_boot: list[asyncio.Task[None]]
     #: Whether this start's statistics refresh waits for `refresh_owed_statistics`.

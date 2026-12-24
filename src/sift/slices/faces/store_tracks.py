@@ -143,8 +143,10 @@ _BOX_QUESTIONS_IN = splice(_BOX_QUESTIONS, MORE="  AND ap.asset_id IN (?*) ")
 
 #: One user's face counts, by person and how each face was named. See `Store.face_bands`.
 _FACE_BANDS = splice(
-    "SELECT object_id, permitted, concealed FROM {{KEPT}} WHERE user_id = ? AND kind = ?",
-    KEPT=kept_counts(CountsOf.THING, *FILES, reader=None),
+    "SELECT object_id, permitted, concealed FROM {{KEPT}} WHERE user_id = ?1 AND kind = ?2",
+    KEPT=kept_counts(
+        CountsOf.THING, *FILES, reader="?1", kind=splice("'{{KIND}}'", KIND=FACE_BAND_KIND)
+    ),
 )
 
 

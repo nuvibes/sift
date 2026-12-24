@@ -30,6 +30,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.repository.their_facets import stored_for
 from sift.kernel.content.schema import initialize_user_state
 from sift.kernel.db import Database
+from sift.kernel.db_two_texts import Choosing
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, World, hide
 from sift.testing.steps import Counted
@@ -189,7 +190,7 @@ class _Heard:
     """A plain connection that keeps every statement a read sends."""
 
     def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
+        self.connection = sqlite3.connect(path, factory=Choosing)
         self.connection.row_factory = sqlite3.Row
         self.sent: list[str] = []
 
@@ -197,6 +198,9 @@ class _Heard:
         sql = getattr(statement, "sql", statement)
         self.sent.append(sql)
         return self.connection.execute(sql, params).fetchall()
+
+    async def fetch_held(self, held: Any, params: Any) -> list[Any]:
+        return await self.fetch_all(held, params)
 
     async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
         rows = await self.fetch_all(statement, params)
@@ -389,7 +393,7 @@ async def test_a_column_kept_per_kind_seeks_its_kinds_under_a_real_librarys_stat
         "INSERT INTO sqlite_stat1 VALUES ('viewer_entity_counts', 'viewer_entity_counts',"
         " '29706 29706 400 1')"
     )
-    connection = sqlite3.connect(temp_db.path)
+    connection = sqlite3.connect(temp_db.path, factory=Choosing)
     try:
         connection.execute("ANALYZE sqlite_schema")
         for statement in (*BY_KIND_COLUMNS.values(), *BY_KIND_PRESENCE.values()):

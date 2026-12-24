@@ -57,7 +57,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger, timing_hook
-from sift.slices.library_roots.moved_files import placed_by_its_move
+from sift.slices.library_roots.moved_files import MovedFiles
 from sift.slices.library_roots.service import LibraryService, TakenWhole
 from sift.slices.library_roots.sweeping import _folder_for
 from sift.slices.library_roots.walking import _STILL_EXTENSIONS, NO_MOVES, Walked, _root_answer
@@ -197,12 +197,13 @@ async def _take_in(
     taken_in: list[str],
     archive_settled: ArchiveSettled | None = None,
     beat: Heartbeat,
-    decided: Verdict,
+    verdict: Verdict,
     to_probe: list[str],
     to_check: list[str],
     folders: dict[str, str],
     refused: dict[str, tuple[int, int]],
     whole: dict[str, TakenWhole] | None = None,
+    moved: MovedFiles,
 ) -> set[str]:
     """One file: the gate, the digest, the rows, and `probe`.
 
@@ -211,7 +212,6 @@ async def _take_in(
     relative to the ROOT, `item.rel_path` to wherever the walk started. Returns the location paths
     this claimed, which the sweep is judged against: one per file, one per picture of an archive.
     """
-    verdict = decided
     if verdict is Verdict.ARCHIVE_UNCHANGED:
         return await _claim_from_rows(
             context, rel_path=rel_path, root_id=root_id, archive_settled=archive_settled
@@ -234,9 +234,7 @@ async def _take_in(
         await _left_as_recorded(context, verdict, root_id=root_id, rel_path=rel_path)
         return {rel_path}
     folder_id = await _folder_for(context, root_id, rel_path, folders)
-    if await placed_by_its_move(
-        context, item, rel_path=rel_path, root_id=root_id, folder_id=folder_id, service=service
-    ):
+    if await moved.placed(rel_path):
         await _forget_refusal(service, refused, root_id=root_id, rel_path=rel_path)
         return {rel_path}
     async with _read_once(context, item, settings=settings) as copy:

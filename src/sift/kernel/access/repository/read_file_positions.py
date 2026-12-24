@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.repository.asset_orders import (
     RELEVANCE,
     shuffle_binds,
@@ -42,7 +43,6 @@ from sift.kernel.access.repository.assets import (
 )
 from sift.kernel.access.repository.read_file_counts import (
     _VIEWER_STATS,
-    FileCounts,
     WordMatches,
     _Asked,
     _library_of,
@@ -51,9 +51,15 @@ from sift.kernel.access.repository.read_file_counts import (
     _walk_library,
     listed_now,
 )
+from sift.kernel.access.repository.read_their_shuffles import (
+    SHUFFLED,
+    TheirShuffles,
+    their_sort,
+)
 from sift.kernel.access.repository.views import _is_object_id
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.db import Row
+from sift.kernel.access.visibility_settled import ANY_OWED
+from sift.kernel.db import Row, point_read
 from sift.kernel.sql_splice import splice
 
 if TYPE_CHECKING:
@@ -79,6 +85,19 @@ _KEYED_IN_MEMORY = frozenset({"random"})
 _IDS_OF_ROWS = "SELECT id FROM assets WHERE rowid IN (SELECT value FROM json_each(?))"
 
 
+# The viewer's kept total as it now stands, and whether a write still owes files to any total.
+_KEPT_NOW = point_read(
+    "access.kept_total_now",
+    splice(
+        "SELECT COALESCE(s.permitted, 0) AS permitted, COALESCE(s.concealed, 0) AS concealed,"
+        " EXISTS ({{OWED}}) AS owed"
+        " FROM (SELECT ? AS user_id) v LEFT JOIN {{KEPT}} s ON s.user_id = v.user_id",
+        KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader=None),
+        OWED=ANY_OWED,
+    ),
+)
+
+
 def _row_numbers(row: Row | None) -> npt.NDArray[np.int64]:
     """The row numbers one `row_numbers` text holds (`asset_positions.LIBRARY_ROWS`), none for no
     text."""
@@ -88,7 +107,7 @@ def _row_numbers(row: Row | None) -> npt.NDArray[np.int64]:
     return np.array(str(text).split(","), dtype=np.int64)
 
 
-class FilePositions(FileCounts):
+class FilePositions(TheirShuffles):
     """A file's place on a wall of files."""
 
     async def position_of(
@@ -113,8 +132,12 @@ class FilePositions(FileCounts):
         if not _is_object_id(asset_id):
             return None
 
+        sort = their_sort(viewer, sort, photo_set_id)
         stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
         asset_filter = listed_now(asset_filter, stats)
+        if sort == SHUFFLED and not viewer.is_admin:
+            wall = _Asked(sort, tag_id, collection_id, None, hidden_only, pinned_first, seed)
+            return await self._their_shuffled_place(viewer, asset_id, wall, asset_filter, words)
         # An admin's kind is listed off its index; anybody else's files are each asked theirs.
         listed = viewer.is_admin
         where, bound = asset_filter.predicate(whole=listed)
@@ -275,7 +298,7 @@ class FilePositions(FileCounts):
     ) -> int | None:
         """How many of the files `where` keeps come before this one under `order`, or None where
         it keeps no such file, counted on whichever side of it is the shorter walk; the far side is
-        the total less the near, less the file itself. Off an order's index each side walks every
+        the total less the near, less the file itself, while the total holds (`_from_the_end`). Off an order's index each side walks every
         file on it, kept or not, so the library's own files either side say which (`_nearer_side`)."""
         anchor = None
         if order in SEEKABLE_SORTS:
@@ -313,7 +336,8 @@ class FilePositions(FileCounts):
             if ahead <= total // 2:
                 return ahead
             far = await self._db.fetch_all(after, seek | {"cap": -1})
-            return total - int(far[0]["total_count"]) - 1
+            behind = int(far[0]["total_count"])
+            return await self._from_the_end(viewer, stats, total, behind, before, seek)
         nearer, library_before = await self._nearer_side(order, seek, _library_of(stats))
         side = await self._every_file_side(
             viewer, stats, asked, asset_filter, order, seek, nearer, library_before
@@ -321,7 +345,29 @@ class FilePositions(FileCounts):
         if side is None:
             counted = await self._db.fetch_all(before if nearer else after, seek | {"cap": -1})
             side = int(counted[0]["total_count"])
-        return side if nearer else total - side - 1
+        if nearer:
+            return side
+        return await self._from_the_end(viewer, stats, total, side, before, seek)
+
+    async def _from_the_end(
+        self,
+        viewer: Viewer,
+        stats: Row | None,
+        total: int,
+        after: int,
+        before: str,
+        seek: dict[str, object],
+    ) -> int:
+        """A file's place from how many come `after` it, or the files `before` it counted whole
+        where the total is not the wall's: files are owed to it, or it moved under the count."""
+        now = await self._db.fetch_one(_KEPT_NOW, (viewer.id,))
+        place = total - after - 1
+        read = (0, 0) if stats is None else (stats["permitted"], stats["concealed"])
+        kept = now is not None and not now["owed"] and (now["permitted"], now["concealed"]) == read
+        if kept and place >= 0:
+            return place
+        counted = await self._db.fetch_all(before, seek | {"cap": -1})
+        return int(counted[0]["total_count"])
 
     async def _nearer_side(
         self, order: str, seek: dict[str, object], library: int

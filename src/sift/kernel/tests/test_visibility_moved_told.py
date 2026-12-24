@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A move of many files that a grant or a hide tells a User of is recorded too: in its write that
-User's rows of the files are taken and their counts dropped, and the files are filed again for
-them in pages. Nobody else's rows move, no count of theirs is ever above a fresh one, no row is
+User's rows of the files are taken and what their counts are owed is recorded, and the files are
+filed again for them in pages. Nobody else's rows move, no count of theirs is ever above a fresh one, no row is
 ever one a fresh answer lacks, and after the last page the stored answers are whole."""
 
 from __future__ import annotations
@@ -62,12 +62,13 @@ async def _others(database: Database, user: str) -> set[tuple[str, str, int]]:
     return {row for row in await _shown(database) if row[0] != user}
 
 
-async def _taken(database: Database, user: str, files: set[str]) -> None:
-    """The write recorded the move, took the User's rows of its files, and left them refilling
-    with the files to file again: no count of theirs above their rows."""
-    await _recorded(database, files)
+async def _taken(database: Database, user: str, files: set[str], *, had_them: bool = True) -> None:
+    """The write recorded the move, took the User's rows of its files, and left them the files to
+    file again: their counts kept, and read as their rows are."""
+    owed = frozenset((user, one) for one in files) if had_them else frozenset()
+    await _recorded(database, files, owed=owed)
     assert not files & set(await _rows(database, user))
-    assert await database.fetch_all("SELECT 1 FROM visibility_refill WHERE user_id = ?", (user,))
+    assert not await database.fetch_all("SELECT 1 FROM visibility_refill")
     assert await database.fetch_all("SELECT 1 FROM visibility_filing WHERE user_id = ?", (user,))
     assert await _over(database, user) == []
 
@@ -105,7 +106,7 @@ async def test_a_username_leaving_a_shared_site_takes_the_guests_files_at_once_a
     assert not files & set(await _rows(database, guest))
     # And back: seen again only as the pages file them, whole at the end.
     await database.execute(_MOVE_USERNAME, (here, username))
-    await _taken(database, guest, files)
+    await _taken(database, guest, files, had_them=False)
     assert await _paged(database, guest, others) > 1
     assert files <= set(await _rows(database, guest))
 
@@ -119,7 +120,7 @@ async def test_a_site_given_a_shared_parent_and_losing_it_files_the_guest_both_w
     guest = await _guest(database, "site", parent)
     others = await _others(database, guest)
     await database.execute(_MOVE_SITE, (parent, site))
-    await _taken(database, guest, files)
+    await _taken(database, guest, files, had_them=False)
     assert await _paged(database, guest, others) > 1
     assert files <= set(await _rows(database, guest))
     await database.execute(_MOVE_SITE, (None, site))
@@ -141,7 +142,7 @@ async def test_a_folder_leaving_a_shared_folder_takes_the_guests_files_and_ends_
     assert await _paged(database, guest, others) > 1
     assert not files & set(await _rows(database, guest))
     await database.execute(_MOVE_FOLDER, (parent, folder))
-    await _taken(database, guest, files)
+    await _taken(database, guest, files, had_them=False)
     assert await _paged(database, guest, others) > 1
     assert files <= set(await _rows(database, guest))
 

@@ -18,8 +18,10 @@ from typing import TYPE_CHECKING
 from sift.kernel.access import (
     shown_to,
     tables_held,
+    visibility_beside,
     visibility_moving,
     visibility_newest,
+    visibility_owing,
     visibility_verdict,
 )
 from sift.kernel.access import visibility_tables as vt
@@ -28,16 +30,14 @@ from sift.kernel.access.visibility_deferred import (
     _FILED_LATER,
     _NOT_FILED_LATER,
     _PAGE_CALLS,
-    _WITHDRAWN_REFILL,
+    _WITHDRAWN_OWED,
     _WITHDRAWN_STAGE,
     CLEAR_FILING,
     CREATE_FILING,
     CREATE_MAY_DEFER,
     DEFER_FROM,
-    FILE_THE_REST,
     FILES_DONE,
     FILING_PAGE,
-    MAY_HAVE_LEFT,
     NEXT_FILING,
     NO_DEFER,
     file_page,
@@ -399,17 +399,18 @@ _LOST = (
     " WHERE o.owed = 0 AND o.concealed IS NOT NULL"
     " AND (v.asset_id IS NULL OR v.concealed > o.concealed)"
 )
-# A count never reads above the rows it counts, whatever wrote this. A User who lost many files has
-# their counts dropped here and refilled after the write, so they read low until the last page...
-_REFILL_WHO_LOST_MANY = (
-    "INSERT INTO visibility_step_refill (user_id) SELECT o.user_id"
+# A count never reads above the rows it counts, whatever wrote this. A User who lost many files is
+# named, so every read of their counts takes off what is owed (`visibility_owing`)...
+_NAME_WHO_LOST_MANY = (
+    "INSERT INTO visibility_owing (user_id) SELECT o.user_id"
     + _LOST
-    + " GROUP BY o.user_id HAVING COUNT(*) >= :many"
+    + " GROUP BY o.user_id HAVING COUNT(*) >= :many ON CONFLICT (user_id) DO NOTHING"
 )
-# ...and a file lost by anybody else is counted in the write, so only the files nobody lost are owed.
+# ...and a file lost by anybody else is counted in the write, so only the files nobody else lost are
+# owed.
 _OWE_TOUCHED = (
     "UPDATE visibility_owed SET owed = 1 WHERE owed = 0 AND asset_id NOT IN ("  # noqa: S608
-    "SELECT o.asset_id" + _LOST + ")"
+    "SELECT o.asset_id" + _LOST + " AND o.user_id NOT IN (SELECT user_id FROM visibility_owing))"
 )
 
 #: A page of owed files made due, for the fold after a large share and at boot.
@@ -608,6 +609,7 @@ def fold(
         *visibility_newest.FOLDED,
         _MEMBERS_PAID,
         _PAID,
+        visibility_owing.PAID,
     ]
     return [one.replace(ASSETS, assets) for one in made]
 
@@ -680,7 +682,7 @@ def kinds_over(
     kinds whose members read it and the other side of every pair they are in. Not a file's own
     row: every kind that sums a size reads it."""
 
-    tables = {one.table for one in kinds}
+    tables = {on.table for one in kinds for on in one.watched()}
     alone = sorted(tables - decided_by() - {"assets"} | tables & vt.PLAIN_MEMBERSHIPS.keys())
     made: dict[str, list[Counted]] = {}
     for table in alone:
@@ -872,25 +874,18 @@ OWED_FOLD_PAGE = 500
 
 
 async def decide_once(connection: Connection) -> bool:
-    """The answers of every file recorded in this write (`CREATE_UNDECIDED`) decided, and whether
-    any was: before anything in the write reads a stored answer, and before it commits. One read
-    when none was recorded."""
+    """The answers of every file recorded in this write (`CREATE_UNDECIDED`), or that it may have
+    taken from a filing's thing, decided, and whether any was: before anything in the write reads a
+    stored answer, and before it commits. Two reads when there is none."""
     if not await tables_held.holds(connection, "visibility_undecided"):
         return False
+    beside = await visibility_beside.keep_filings_whole(connection)
     if not await connection.execute_fetchall(ANY_UNDECIDED):
         return False
     await connection.execute(RUN_DECIDE)
+    if beside:
+        await visibility_beside.decided(connection)
     return True
-
-
-async def _keep_filings_whole(connection: Connection) -> None:
-    """A filing whose thing this write may have taken files from is made one of the whole library
-    (`FILE_THE_REST`). One read when none is under way."""
-    if not await tables_held.holds(connection, "visibility_move"):
-        return
-    if await connection.execute_fetchall(MAY_HAVE_LEFT):
-        for statement in FILE_THE_REST:
-            await connection.execute(statement)
 
 
 async def move_counts_once(connection: Connection) -> None:
@@ -904,14 +899,15 @@ async def _settled(connection: Connection) -> frozenset[str]:
     if not await tables_held.holds(connection, "visibility_owed"):
         return frozenset()
     # First: the fold below lets go of the members this reads.
-    await _keep_filings_whole(connection)
     await decide_once(connection)
     if not await connection.execute_fetchall(ANY_TOUCHED):
         return frozenset()
     moved = (await shown_to.moved_so_far(connection)).users
-    if await connection.execute_fetchall(_MANY_TOUCHED, {"most": OWED_FROM}):
+    many = await connection.execute_fetchall(_MANY_TOUCHED, {"most": OWED_FROM})
+    # A library not yet at the step that adds the table folds the write whole.
+    if many and await tables_held.holds(connection, "visibility_owing"):
         # nosemgrep: sift-no-string-built-sql (module constants)
-        await connection.execute(_REFILL_WHO_LOST_MANY, {"many": OWED_FROM})
+        await connection.execute(_NAME_WHO_LOST_MANY, {"many": OWED_FROM})
         # nosemgrep: sift-no-string-built-sql (module constants)
         await connection.execute(_OWE_TOUCHED)
         if not await connection.execute_fetchall(ANY_TOUCHED):
@@ -969,10 +965,18 @@ async def fold_what_is_owed(connection: Connection) -> None:
 async def start_empty(connection: Connection) -> None:
     """For a rebuild from the facts: the scratch tables there, and nothing owed, since every count
     is made from the rows."""
-    for table in (CREATE, *TABLES, CREATE_UNDECIDED, CREATE_READ, *visibility_moving.TABLES):
+    for table in (
+        CREATE,
+        *TABLES,
+        visibility_owing.CREATE,
+        CREATE_UNDECIDED,
+        CREATE_READ,
+        *visibility_moving.TABLES,
+    ):
         await connection.execute(table)
     cleared = (
         CLEAR_OWED,
+        visibility_owing.CLEAR,
         CLEAR_MEMBERS,
         CLEAR_MOVED,
         CLEAR_FILING,
@@ -1043,7 +1047,7 @@ def owing(
     taken = (
         vt._CLEAR_PENDING,
         _WITHDRAWN_STAGE.replace("<<PAIRS>>", withdrawn or pairs),
-        _WITHDRAWN_REFILL,
+        *_WITHDRAWN_OWED,
         vt._DELETE_STAGED,
     )
     return [

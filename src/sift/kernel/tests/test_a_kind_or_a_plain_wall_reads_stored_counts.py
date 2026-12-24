@@ -22,6 +22,7 @@ from sift.kernel.access import (
 from sift.kernel.access.constraints import ENTITY_FACETS
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
+from sift.kernel.db_two_texts import Choosing, what_ran
 from sift.kernel.tests.access_helpers import carry_the_song
 from sift.testing.fixtures import Actors, World, hide
 
@@ -62,17 +63,21 @@ def _ways(actors: Actors) -> list[Viewer]:
 
 
 class _Heard:
-    """A plain connection that keeps every statement a read sends."""
+    """A connection that keeps the text of every statement a read ran."""
 
     def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
+        self.connection = sqlite3.connect(path, factory=Choosing)
         self.connection.row_factory = sqlite3.Row
         self.sent: list[str] = []
 
     async def fetch_all(self, statement: Any, params: Any = ()) -> list[Any]:
         sql = getattr(statement, "sql", statement)
-        self.sent.append(sql)
-        return self.connection.execute(sql, params).fetchall()
+        rows = self.connection.execute(sql, params).fetchall()
+        self.sent.append(what_ran(self.connection, sql)[0])
+        return rows
+
+    async def fetch_held(self, held: Any, params: Any) -> list[Any]:
+        return await self.fetch_all(held, params)
 
     async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
         rows = await self.fetch_all(statement, params)

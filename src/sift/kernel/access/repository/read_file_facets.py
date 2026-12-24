@@ -85,7 +85,7 @@ from sift.kernel.access.repository.read_folder_names import (
     PLACES_ARM,
     PLACES_KEY,
 )
-from sift.kernel.access.repository.their_facets import facet_of, stored_for
+from sift.kernel.access.repository.their_facets import THEIR_FACETS, facet_of, stored_for
 from sift.kernel.access.repository.views import FacetCount, Folder
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -93,11 +93,16 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 #: Which partition each facet column counts, by the kind its counts are kept under.
 _PARTITION_COLUMNS = {"media": "media"}
 
-_KEPT_THINGS = kept_counts(CountsOf.THING, "permitted", reader=None)
+
+def _carries_any(kind: str) -> str:
+    kept = kept_counts(CountsOf.THING, "permitted", reader="?1", kind=f"'{kind}'")
+    # Module constants only.
+    return f"SELECT 1 FROM {kept} WHERE user_id = ?1 AND kind = '{kind}' AND permitted > 0 LIMIT 1"  # noqa: S608
+
+
 #: Whether any file shown to a viewer carries a dimension, off the counts kept of each thing.
 _CARRIES_ANY: dict[str, str] = {
-    dimension: f"SELECT 1 FROM {_KEPT_THINGS} WHERE user_id = ?"  # noqa: S608
-    f" AND kind = '{'username' if kind == 'site' else kind}' AND permitted > 0 LIMIT 1"
+    dimension: _carries_any("username" if kind == "site" else kind)
     for dimension, (_link, kind) in PRESENCE_LINKS.items()
 }
 
@@ -247,13 +252,12 @@ class FileFacets(LackingColumns):
         params |= {f"column_{n}": key for n, key in enumerate(keys)}
         params["limit"] = max(int(cast(int, column.params["limit"])) for column in columns)
         theirs = columns[0].theirs
-        query = facet_columns_query(where, arms, total=_TOTAL in keys, theirs=theirs)
         placed = [column.facet for column in columns if column.placed]
+        also = PLACES_ARM if placed else ""
+        held = facet_columns_query(where, arms, total=_TOTAL in keys, theirs=theirs, also=also)
         if placed:
-            query += ("\nUNION ALL" if keys else "") + PLACES_ARM
             params[PLACES_KEY] = placed[0]
-        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
-        rows = await self._db.fetch_all(query, params)
+        rows = await self._db.fetch_held(held, params)
         walked: dict[str, list[Any]] = {key: [] for key in (*keys, *placed)}
         for row in rows:
             walked[str(row["facet_key"])].append(row)
@@ -361,7 +365,7 @@ class FileFacets(LackingColumns):
     ) -> list[Any]:
         """The folder column off the counts kept by name for its question, read by `kept` with
         `params`: every value, each name then counted as choosing it filters (`_folder_rows`)."""
-        asked = column.asset_filter, column.asked.hidden_only, column.size
+        asked = column.asset_filter, column.asked.hidden_only, _read_size(viewer, column)
         return await self._folder_rows(
             viewer, *asked, (kept, {**params, "limit": _EVERY_VALUE}), folders=column.folders
         )
@@ -372,7 +376,7 @@ class FileFacets(LackingColumns):
         """The folder column from rows by exact name already read, every value: the stored counts,
         whole or less another walk's; each name then counted as choosing it filters
         (`_folder_rows`)."""
-        asked = column.asset_filter, column.asked.hidden_only, column.size
+        asked = column.asset_filter, column.asked.hidden_only, _read_size(viewer, column)
         return await self._folder_rows(
             viewer,
             *asked,
@@ -439,6 +443,9 @@ class FileFacets(LackingColumns):
         name is hidden lacks it, and a Has row leaves it out, which no stored count can tell: those
         files are concealed ones, counted apart (`_CONCEALED_LACKING`)."""
         less = _absent_term(asset_filter)
+        if facet in THEIR_FACETS and not viewer.is_admin:
+            # Its walk of the files carrying the dimension would read lists of the library's.
+            return None
         if less is None or not await self._stored_column(viewer, facet, NO_FILTER, None, locked):
             return None
         reveal = self._reveal_existence(viewer)
@@ -486,12 +493,10 @@ class FileFacets(LackingColumns):
             params |= column.params
         params |= bound | {"limit": _EVERY_VALUE}
         params |= {f"column_{n}": key for n, key in enumerate(keys)}
-        query = facet_columns_query(where, arms, total=True)
+        held = facet_columns_query(where, arms, total=True, also=PLACES_ARM if placed else "")
         if placed:
-            query += "\nUNION ALL" + PLACES_ARM
             params[PLACES_KEY] = _LESS + "in"
-        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
-        rows = await self._db.fetch_all(query, params)
+        rows = await self._db.fetch_held(held, params)
         walked: dict[str, list[Any]] = {key: [] for key in (*keys, *(_LESS + "in" for _ in placed))}
         for row in rows:
             walked[str(row["facet_key"])].append(row)
@@ -661,7 +666,7 @@ class FileFacets(LackingColumns):
             direct = column.asset_filter.folder_depth is FolderDepth.DIRECT
             borne = _names_borne(viewer, column.folders)
             named = await self._named_by_place(read, borne, direct=direct)
-            return named[: column.size]
+            return named[: _read_size(viewer, column)]
         if column.facet == "in":
             return await self._folders_read(viewer, column, read)
         return read

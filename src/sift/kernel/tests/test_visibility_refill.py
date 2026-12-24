@@ -17,10 +17,12 @@ from sift.kernel.access import (
     visibility_refill,
     visibility_settled,
 )
+from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.visibility_kinds import _every_kind_joined
 from sift.kernel.access.visibility_tables import _ENTITY_COUNT_ROWS_ONE, _USER_SCOPE, _filled
-from sift.kernel.db import Database, StatementRun, statement_budget
+from sift.kernel.db import Database, Row, StatementRun, statement_budget
 from sift.kernel.ids import new_id
+from sift.kernel.sql_splice import splice
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.library import hidden_row
 
@@ -60,6 +62,30 @@ def _fresh_rows() -> str:
     )
 
 
+async def _kept(database: Database, user: str) -> list[Row]:
+    """Each count of a thing as this User is told it: the table's own while nobody is owed."""
+    if await database.fetch_one("SELECT 1 FROM visibility_owing") is None:
+        return await database.fetch_all(
+            "SELECT kind, object_id, permitted, concealed FROM viewer_entity_counts"
+            " WHERE user_id = ?",
+            (user,),
+        )
+    found = []
+    for one in visibility.counted():
+        kind = splice("'{{KIND}}'", KIND=one.kind)
+        kept = kept_counts(CountsOf.THING, *FILES, reader=":user", kind=kind)
+        found += await database.fetch_all(
+            splice(
+                "SELECT kind, object_id, permitted, concealed FROM {{KEPT}}"
+                " WHERE user_id = :user AND kind = {{KIND}}",
+                KEPT=kept,
+                KIND=kind,
+            ),
+            {"user": user},
+        )
+    return found
+
+
 async def _over(database: Database, user: str) -> list[str]:
     """Each count kept for `user` above a fresh count of their rows, files or shown, or kept where
     a fresh count has none, and their total likewise."""
@@ -68,18 +94,19 @@ async def _over(database: Database, user: str) -> list[str]:
         for row in await database.fetch_all(_fresh_rows(), {"user": user})
     }
     over = []
-    for row in await database.fetch_all(
-        "SELECT kind, object_id, permitted, concealed FROM viewer_entity_counts WHERE user_id = ?",
-        (user,),
-    ):
+    for row in await _kept(database, user):
         files, held = fresh.get((str(row["kind"]), str(row["object_id"])), (0, 0))
         permitted, concealed = int(row["permitted"]), int(row["concealed"])
         if permitted > files or permitted - concealed > files - held:
             over.append(f"{row['kind']}/{row['object_id']}: {permitted}/{concealed}")
+    total = kept_counts(CountsOf.LIBRARY, "permitted", reader=":user")
     stats = await database.fetch_one(
-        "SELECT s.permitted - (SELECT COUNT(*) FROM viewer_assets v WHERE v.user_id = s.user_id)"
-        " AS more FROM viewer_stats s WHERE s.user_id = ?",
-        (user,),
+        splice(
+            "SELECT s.permitted - (SELECT COUNT(*) FROM viewer_assets v"
+            " WHERE v.user_id = s.user_id) AS more FROM {{KEPT}} s WHERE s.user_id = :user",
+            KEPT=total,
+        ),
+        {"user": user},
     )
     if stats is not None and stats["more"] > 0:
         over.append("total")
@@ -121,7 +148,7 @@ async def _root_files(database: Database, root: str) -> set[str]:
     return {str(row["asset_id"]) for row in found}
 
 
-async def test_a_large_hide_holds_back_at_once_and_refills_lower_until_exact(
+async def test_a_large_hide_holds_back_at_once_and_keeps_the_counts(
     library: Library,
 ) -> None:
     lib, database = library
@@ -130,15 +157,10 @@ async def test_a_large_hide_holds_back_at_once_and_refills_lower_until_exact(
     files = await _root_files(database, str(root["id"]))
     assert len(files) >= visibility_deferred.DEFER_FROM
     await database.execute(*hidden_row("root", str(root["id"]), lib.admin))
-    # Immediately: every row of the root's files held back, and no count kept for the admin.
+    # Immediately: every row of the root's files held back, and every count of the admin's kept.
     rows = await _rows(database, lib.admin)
     assert {rows[one] for one in files if one in rows} == {1}
-    assert (
-        await database.fetch_all(
-            "SELECT 1 FROM viewer_entity_counts WHERE user_id = ?", (lib.admin,)
-        )
-        == []
-    )
+    assert not await database.fetch_all("SELECT 1 FROM visibility_refill")
     assert not {"missing", "extra"} & {what for what, *_ in await _wrong(database)}
     assert await _paged(database, lib.admin) >= 2
     assert await _wrong(database) == []
@@ -258,12 +280,13 @@ async def test_a_write_during_a_refill_moves_no_count_past_it(library: Library) 
     """A tag given to files on both sides of the refill's marker: the counted side moves immediately,
     the side past it is counted by the pages, and nothing ends counted twice."""
     lib, database = library
-    root = await database.fetch_one(_LARGEST_ROOT)
-    assert root is not None
-    await database.execute(*hidden_row("root", str(root["id"]), lib.admin))
-    assert await visibility_refill.next_page(database)
-    marker = await database.fetch_one("SELECT after FROM visibility_refill")
-    assert marker is not None
+    # An admin made a guest and an admin again is filed, then counted, from nothing.
+    for role in ("guest", "admin"):
+        await database.execute("UPDATE users SET role = ? WHERE id = ?", (role, lib.admin))
+    marker = None
+    while marker is None or not marker["after"]:
+        assert await visibility_refill.next_page(database)
+        marker = await database.fetch_one("SELECT after FROM visibility_refill")
     below = await database.fetch_one(
         "SELECT asset_id FROM viewer_assets WHERE user_id = ? AND asset_id <= ? LIMIT 1",
         (lib.admin, marker["after"]),

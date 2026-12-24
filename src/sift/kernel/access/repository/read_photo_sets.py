@@ -12,7 +12,7 @@ from sift.kernel.access.constraints import (
     AssetFilter,
     EntityNarrowing,
 )
-from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import only_in_hidden
 from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.repository.entities import (
@@ -40,9 +40,7 @@ from sift.kernel.access.repository.walls import (
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 
-_KEPT_SET = kept_counts(
-    CountsOf.THING, *FILES, reader=":viewer", kind="'photo_set'", object_id="ps.id"
-)
+_KEPT_SET = only_in_hidden(reader=":viewer", kind="'photo_set'", object_id="ps.id")
 #: These sets' names, less any being deleted, and any this viewer may not be shown or keeps in a
 #: shut Hidden: a set hidden itself, or one whose every picture they may see is.
 _NAMES_OF_SHOWN = (

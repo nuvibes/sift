@@ -12,6 +12,7 @@ from sift.slices.organize.batch import (
     register_handlers,
 )
 from sift.slices.organize.changing import FolderChanger
+from sift.slices.organize.move_rows import moved_outside
 from sift.slices.organize.moving import (
     MOVE_FILES,
     MOVER,
@@ -58,6 +59,7 @@ __all__ = [
     "Organizer",
     "RuleStore",
     "check_filename",
+    "moved_outside",
     "register_handlers",
     "register_mover",
     "router",

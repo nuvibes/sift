@@ -24,9 +24,7 @@ from sift.kernel.access.repository.assets import (
 from sift.kernel.access.repository.entities import (
     entity_facet_query,
 )
-from sift.kernel.access.repository.folders import (
-    _VISIBLE_FOLDERS,
-)
+from sift.kernel.access.repository.folders import visible_folders_query
 from sift.kernel.access.repository.grants import (
     _AN_ADMIN,
     _USER_BY_ID,
@@ -265,8 +263,9 @@ class RepositoryCore:
         top_level: bool = False,
         places: Sequence[tuple[str, str]] | None = None,
     ) -> list[Folder]:
+        named = folder_id is not None or folder_ids is not None or places is not None
         rows = await self._db.fetch_all(
-            _VISIBLE_FOLDERS,
+            visible_folders_query(admin=viewer.is_admin, named=named),
             {
                 "viewer": viewer.id,
                 "is_admin": 1 if viewer.is_admin else 0,

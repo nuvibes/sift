@@ -26,6 +26,7 @@ from sift.kernel.access.repository import read_file_counts
 from sift.kernel.access.repository.asset_facets import FACET_PRESENCE, STORED_COLUMNS
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
+from sift.kernel.db_two_texts import Choosing
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import carry_the_song
 from sift.testing.fixtures import Actors, World, hide
@@ -171,7 +172,7 @@ class _Heard:
     """A plain connection that keeps every statement a read sends."""
 
     def __init__(self, path: Any) -> None:
-        self.connection = sqlite3.connect(path)
+        self.connection = sqlite3.connect(path, factory=Choosing)
         self.connection.row_factory = sqlite3.Row
         self.sent: list[str] = []
 
@@ -179,6 +180,9 @@ class _Heard:
         sql = getattr(statement, "sql", statement)
         self.sent.append(sql)
         return self.connection.execute(sql, params).fetchall()
+
+    async def fetch_held(self, held: Any, params: Any) -> list[Any]:
+        return await self.fetch_all(held, params)
 
     async def fetch_one(self, statement: Any, params: Any = ()) -> Any:
         rows = await self.fetch_all(statement, params)

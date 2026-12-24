@@ -13,6 +13,7 @@ from sift.kernel.access import AssetFilter, Repository, Where
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.browse.tests.conftest import Library, db_path, share, sign_in, write
+from sift.slices.search.filter_fields import MAX_TERMS
 from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.integration
@@ -96,6 +97,42 @@ def test_each_column_is_the_one_column_answer(client: TestClient, library: Libra
                 assert column == ones[column["facet"]], (role, query, column["facet"])
 
 
+#: The five the panel shows whose names a file is filed under, and as many as one request names.
+_FIVE = ("tags", "people", "sites", "collections", "photo_sets")
+_SIXTEEN = (
+    *_FIVE,
+    *("usernames", "songs", "in", "media", "filetype", "resolution"),
+    *("duration", "size", "orientation", "fav", "viewed"),
+)
+
+
+@pytest.mark.parametrize(("columns", "tags"), [(_FIVE, 7), (_FIVE, MAX_TERMS), (_SIXTEEN, 3)])
+def test_the_panel_answers_under_many_tags(
+    client: TestClient, library: Library, columns: tuple[str, ...], tags: int
+) -> None:
+    """A file carrying every tag filtered by is counted in each column, for an admin and a guest,
+    up to the most filters one query may carry."""
+    names = [f"tag{n}" for n in range(tags)]
+    _dress(client, library)
+    rows: list[tuple[str, tuple[Any, ...]]] = []
+    for name in names:
+        tag = new_id()
+        rows.append(("INSERT INTO tags (id, name, created_at) VALUES (?, ?, 0)", (tag, name)))
+        filed = "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"
+        rows.append((filed, (library.shared, tag)))
+    write(db_path(client), rows)
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+    share(client, library.shared, guest)
+    query = {"q": " ".join(f"tags:{name}" for name in names), "limit": "200"}
+    for role in ("admin", "guest"):
+        sign_in(client, role)
+        many = {one["facet"]: one["values"] for one in _many(client, list(columns), query)}
+        counted = {one["value"]: one["count"] for one in many["tags"]}
+        assert {name: counted.get(name) for name in names} == dict.fromkeys(names, 1), role
+        assert [one["label"] for one in many["people"] if one["label"]] == ["Juno Marsh"], role
+
+
 def test_a_repeated_column_is_answered_once_and_a_refused_one_refuses_all(
     client: TestClient, library: Library
 ) -> None:
@@ -126,11 +163,15 @@ async def test_the_walking_columns_of_one_filter_read_one_walk(
         (world.solo, actors.admin.id),
     )
     statements: list[str] = []
-    fetch_all = temp_db.fetch_all
+    fetch_all, fetch_held = temp_db.fetch_all, temp_db.fetch_held
 
     async def counted(sql: Any, *args: Any, **kwargs: Any) -> Any:
         statements.append(str(getattr(sql, "sql", sql)))
         return await fetch_all(sql, *args, **kwargs)
+
+    async def held_once(held: Any, params: Any) -> Any:
+        statements.append(held.sql)
+        return await fetch_held(held, params)
 
     landscape = AssetFilter(where=Where("orientation", ("landscape",)))
     # Not `rating`: it reads the files this user rated, a filter of its own (`_ONLY_MARKED`).
@@ -140,6 +181,7 @@ async def test_the_walking_columns_of_one_filter_read_one_walk(
         for facet in wanted
     }
     monkeypatch.setattr(temp_db, "fetch_all", counted)
+    monkeypatch.setattr(temp_db, "fetch_held", held_once)
     together = await access.facet_columns(actors.admin, wanted, asset_filter=landscape)
     assert together == alone
     assert all(alone[facet] for facet in wanted), alone

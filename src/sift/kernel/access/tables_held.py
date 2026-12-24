@@ -14,6 +14,7 @@ SETTLED_BY = (
     "workbench_totals_owed",
     "default_cover_owed",
     "visibility_owed",
+    "visibility_owing",
     "visibility_undecided",
     "visibility_move",
 )

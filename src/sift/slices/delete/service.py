@@ -705,9 +705,11 @@ class Deleter:
         ended: list[tuple[str, str | None]] = []
         try:
             for asset_id in sorted(copies):
+                here = [location for location, _ in copies[asset_id]]
+                lost = await self._content.lost_beside(asset_id, here)
                 for _, path in copies[asset_id]:
                     await asyncio.to_thread(_delete_file, path)
-                if await self._let_go(asset_id, [location for location, _ in copies[asset_id]]):
+                if await self._let_go(asset_id, [*here, *lost]):
                     ended.append((asset_id, names.get(asset_id)))
         finally:
             # One event per file that ENDED, with the folder as its object, where a later one would

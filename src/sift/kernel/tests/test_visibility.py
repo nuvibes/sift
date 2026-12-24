@@ -721,10 +721,26 @@ def test_two_kinds_over_one_table_are_one_watcher_on_both_kinds_columns() -> Non
     assert sorted(merged) == ["alone", "shared"]
     assert merged["shared"].update == "UPDATE OF asset_id, a, b"
     assert merged["shared"].keys == (("id",),)
-    assert merged["alone"] is lone
+    assert merged["alone"] == visibility.Watched("alone", keys=(("id",),))
     # A bare UPDATE watches every column, so it is what the merge keeps.
     every = visibility.Counted("four", "t", "d", "shared", keys=(("id",),))
     assert visibility._watching([first, every])["shared"].update == "UPDATE"
+
+
+def test_a_kind_over_several_tables_watches_each_and_only_its_rows_that_say_anything() -> None:
+    """A table another kind reads whole is watched whole; one read for a few rows alone, for those."""
+    keys = (("id",),)
+    applied = visibility.Watched("answers", "UPDATE OF state", keys, "<<ROW>>.state = 'applied'")
+    several = visibility.Counted("one", "t", "a", "first", keys=keys, also=(applied,))
+    assert visibility._watching([several])["answers"] == applied
+    whole = visibility.Counted("two", "t", "b", "answers", "UPDATE OF other", keys=keys)
+    for order in ([several, whole], [whole, several]):
+        merged = visibility._watching(order)
+        assert sorted(merged) == ["answers", "first"]
+        assert merged["answers"].row == ""
+        assert set(merged["answers"].update[len("UPDATE OF ") :].split(", ")) == {"state", "other"}
+    twice = visibility.Counted("three", "t", "c", "first", keys=keys, also=(applied,))
+    assert visibility._watching([several, twice])["answers"].row == applied.row
 
 
 def test_a_guard_cannot_be_built_over_no_keys() -> None:

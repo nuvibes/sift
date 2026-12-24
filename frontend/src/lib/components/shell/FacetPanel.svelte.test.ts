@@ -1032,6 +1032,57 @@ describe('what a column draws', () => {
 
 		expect(host!.querySelectorAll('.column').length, 'the empty columns were dropped').toBe(5);
 		expect(host!.textContent).toContain('Nothing to filter by here');
+		expect(host!.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it('says a column could not be loaded, and never that it holds nothing', async () => {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockRejectedValue(new Error('refused'));
+		draw({ subject: 'tag' });
+		await new Promise((settle) => setTimeout(settle, 0));
+		flushSync();
+
+		const said = [...host!.querySelectorAll('.column [role="alert"]')].map((one) =>
+			one.textContent!.trim()
+		);
+		expect(said).toHaveLength(5);
+		expect(new Set(said).size, 'each names its own column').toBe(5);
+		for (const one of said)
+			expect(one).toMatch(/^\S.* couldn't be loaded\. Reload the page to try again\.$/);
+		expect(host!.textContent).not.toContain('Nothing to filter by here');
+	});
+
+	it('says so for a box whose search was refused, until its text is typed over', async () => {
+		vi.useFakeTimers();
+		try {
+			const { api } = await import('$lib/api/client');
+			vi.mocked(api.get).mockImplementation(
+				byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+					if (options?.query?.match === 'zz') throw new Error('refused');
+					return { facet: String(options?.query?.facet ?? ''), values: [] };
+				}) as never
+			);
+			localStorage.setItem('sift.filters.columns.asset', 'tags');
+			draw();
+			await vi.advanceTimersByTimeAsync(0);
+			flushSync();
+			const box = host!.querySelector('.column input.narrow') as HTMLInputElement;
+			for (const [text, alerts] of [
+				['zz', 1],
+				['zzz', 0]
+			] as const) {
+				box.value = text;
+				box.dispatchEvent(new Event('input', { bubbles: true }));
+				flushSync();
+				/* Text just typed was refused by nobody yet. */
+				expect(host!.querySelectorAll('.column [role="alert"]').length, text).toBe(0);
+				await vi.advanceTimersByTimeAsync(200);
+				flushSync();
+				expect(host!.querySelectorAll('.column [role="alert"]').length, text).toBe(alerts);
+			}
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

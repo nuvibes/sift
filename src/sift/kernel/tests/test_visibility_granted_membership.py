@@ -421,10 +421,6 @@ async def test_a_write_stopped_after_a_filing_leaves_nothing_for_the_next(
     await _exact(temp_db, "the next write")
 
 
-_LARGEST_ROOT = (
-    "SELECT root_id AS id FROM asset_locations GROUP BY root_id"
-    " ORDER BY COUNT(DISTINCT asset_id) DESC LIMIT 1"
-)
 _AROUND = (
     "SELECT id FROM (SELECT id FROM assets WHERE id <= :at ORDER BY id DESC LIMIT 3)"
     " UNION ALL SELECT id FROM (SELECT id FROM assets WHERE id > :at ORDER BY id LIMIT 3)"
@@ -443,12 +439,13 @@ async def test_a_filing_on_both_sides_of_a_refill_ends_exact(
     await database.connect()
     try:
         await database.initialize_schema()
-        root = await database.fetch_one(_LARGEST_ROOT)
-        assert root is not None
-        await hide(database, "root", str(root["id"]), lib.admin)
-        assert await visibility_refill.next_page(database)
-        reached = await database.fetch_one("SELECT after FROM visibility_refill")
-        assert reached is not None
+        # An admin made a guest and an admin again is filed, then counted, from nothing.
+        for role in ("guest", "admin"):
+            await database.execute("UPDATE users SET role = ? WHERE id = ?", (role, lib.admin))
+        reached = None
+        while reached is None or not reached["after"]:
+            assert await visibility_refill.next_page(database)
+            reached = await database.fetch_one("SELECT after FROM visibility_refill")
         files = [str(row["id"]) for row in await database.fetch_all(_AROUND, {"at": reached[0]})]
         assert len(files) == 6
         for number, how in enumerate(("share", "restrict", "hidden")):

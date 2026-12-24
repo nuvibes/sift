@@ -15,11 +15,15 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobQueue, JobState, SystemCapabilities
 from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
 from sift.slices.library_roots import jobs, taking_in
+from sift.slices.library_roots.scan_pass import _ScanPass
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 from sift.testing.logs import uncached_log
 
 pytestmark = pytest.mark.usefixtures("handlers")
+
+#: No place for a scan, so one waits however it was asked for.
+SHARE_TAKEN = {jobs.SCAN: 0}
 
 
 def _files(directory: Path, *names: str) -> None:
@@ -47,9 +51,10 @@ async def _run_count(
     *,
     limits: dict[str, int] | None = None,
 ) -> JobContext:
-    """Claim the next job, which must be a count, and run it to the end."""
+    """Claim the next job, which must be a count, and run it to the end. A pressed scan is claimed
+    before its own count unless `limits` say its share is taken."""
     worker = new_id()
-    job = await job_queue.claim(worker, limits=limits)
+    job = await job_queue.claim(worker, limits={jobs.SCAN: 0, **(limits or {})})
     assert job is not None and job.type == jobs.SCAN_COUNT, job
     context = JobContext(job=job, worker_id=worker, queue=job_queue, capabilities=capabilities)
     await jobs.count_scan(context, service=service)
@@ -96,13 +101,13 @@ async def test_the_count_ahead_is_the_count_the_scan_then_makes(
     draw(root_path / "kept.png", "testsrc2=size=32x32:rate=1")
     draw(root_path / "album/one.png", "testsrc2=size=48x32:rate=1")
     first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
-    await _run_count(job_queue, capabilities, service)
+    await _run_count(job_queue, capabilities, service, limits=SHARE_TAKEN)
     await _run_scan(job_queue, capabilities, settings, service, reindexer, first)
     draw(root_path / "album/two.png", "testsrc2=size=40x32:rate=1")
     shutil.copy(root_path / "kept.png", root_path / "album/copy.png")
 
     again = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
-    await _run_count(job_queue, capabilities, service)
+    await _run_count(job_queue, capabilities, service, limits=SHARE_TAKEN)
     ahead = await job_queue.get(again)
     assert ahead is not None and ahead.units == 2
     await _run_scan(job_queue, capabilities, settings, service, reindexer, again)
@@ -163,6 +168,66 @@ async def test_three_folders_are_counted_while_another_folders_read_holds_the_sc
         (JobState.QUEUED, 3),
     ]
     assert await job_queue.claim("after", limits=share) is None, "a scan passed the share"
+
+
+async def test_a_pressed_scan_is_claimed_before_its_count_and_says_its_total_before_it_reads(
+    monkeypatch: pytest.MonkeyPatch,
+    job_queue: JobQueue,
+    capabilities: SystemCapabilities,
+    service: LibraryService,
+    settings: Settings,
+    reindexer: RecordingReindexer,
+    root: Root,
+    root_path: Path,
+) -> None:
+    for n in range(3):
+        draw(root_path / f"still-{n}.png", f"testsrc2=size={32 + 8 * n}x32:rate=1")
+    scan_id = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by="someone")
+    said: list[tuple[int, int, float]] = []
+    read = _ScanPass.read
+
+    async def before_the_first_file(one: _ScanPass) -> None:
+        scan = await job_queue.get(scan_id)
+        unread = await job_queue.files_to_read([jobs.SCAN])
+        assert scan is not None
+        said.append((scan.units, unread.uncounted, sum(unread.by_kind.values())))
+        # The count beside it finds the scan running and lists nothing.
+        context = await _run_count(job_queue, capabilities, service)
+        counted = await job_queue.get(context.job.id)
+        assert counted is not None and counted.note is None
+        await read(one)
+
+    monkeypatch.setattr(_ScanPass, "read", before_the_first_file)
+    await _run_scan(job_queue, capabilities, settings, service, reindexer, scan_id)
+
+    assert said == [(3, 0, 3.0)]
+
+
+async def test_a_pressed_scan_waiting_behind_another_is_counted_ahead(
+    job_queue: JobQueue,
+    capabilities: SystemCapabilities,
+    service: LibraryService,
+    library_store: LibraryStore,
+    tmp_path: Path,
+) -> None:
+    """One scan at a time: the second folder's total is on its row while the first is read."""
+    share = {jobs.SCAN: 1}
+    scans = []
+    for n, name in enumerate(("one", "two"), start=1):
+        root = await _root(library_store, tmp_path, name)
+        _files(Path(root.abs_path), *(f"clip-{i}.mp4" for i in range(n + 1)))
+        scans.append(
+            await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by="someone")
+        )
+    first = await job_queue.claim("reading", limits=share)
+    assert first is not None and first.id == scans[0]
+
+    for _ in scans:
+        await _run_count(job_queue, capabilities, service, limits=share)
+
+    waiting = await job_queue.get(scans[1])
+    assert waiting is not None and (waiting.state, waiting.units) == (JobState.QUEUED, 3)
+    assert (await job_queue.files_to_read([jobs.SCAN])).by_kind == {"video": 3.0}
 
 
 async def test_one_folder_is_counted_at_a_time(

@@ -14,7 +14,7 @@ from sift.kernel.access.filter_parts import (
     THEIR_KEPT_LOCAL_HERE,
     from_theirs,
 )
-from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import KEPT_READ
 from sift.kernel.access.repository.asset_facets import _UNDER, FACETS
 from sift.kernel.access.sites import NETWORK_OF, SITE_REACH, concealed_from_above
 
@@ -124,8 +124,8 @@ _UNDER_ASKED: dict[str, str] = {
 }
 
 
-#: The counts every stored column reads from.
-_KEPT = kept_counts(CountsOf.THING, *FILES, reader=":viewer")
+#: Where a stored column goes over its counts.
+_COUNTS_AT = re.compile(f"FROM ({KEPT_READ}) c\n", re.S)
 
 
 def _shared_from_theirs(statement: str) -> str:
@@ -146,10 +146,7 @@ def counts_first(statement: str) -> str:
     """A stored column's statement for anybody but an admin: from their own count rows to the
     thing each names, never from every thing the library holds to a count (`THEIR_FILES` says
     why the one-row list leads)."""
-    led = statement.replace(
-        f"FROM {_KEPT} c\n",
-        f"FROM json_each('[0]') lead CROSS JOIN {_KEPT} c\n",
-    )
+    led = _COUNTS_AT.sub(r"FROM json_each('[0]') lead CROSS JOIN \1 c\n", statement)
     if _SHARED_NAMES in led:
         led = _shared_from_theirs(led)
     return concealed_from_above(from_theirs(led))

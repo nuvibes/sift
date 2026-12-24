@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from sift.kernel.access import groups
 from sift.kernel.access.held_places import FOLDER_HELD, ROOT_HELD
 from sift.kernel.access.history_names import names_now
-from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.kept_counts import only_in_hidden
 from sift.kernel.access.viewer import Effect, ObjectType, Viewer
 from sift.kernel.db import Database, Row
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -95,7 +95,7 @@ SELECT w.kind, w.id FROM wanted w
 """,
     ROOT_HELD=splice(ROOT_HELD, ROOT="w.id"),
     FOLDER_HELD=splice(FOLDER_HELD, FOLDER="w.id"),
-    KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="w.kind", object_id="w.id"),
+    KEPT=only_in_hidden(reader=":viewer", kind="w.kind", object_id="w.id"),
 )
 
 

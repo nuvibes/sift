@@ -311,8 +311,8 @@ async def test_no_folder_answers_with_a_file_just_lost(tmp_path: Path, lose: Any
 async def test_no_folder_answers_with_a_file_of_a_library_folder_just_lost(
     tmp_path: Path, press: str
 ) -> None:
-    """A whole library folder hidden, or its share taken back: the user's counts are dropped, and
-    each folder's newest with them, until the pages count them again."""
+    """A whole library folder hidden, or its share taken back: the user's counts are kept, and each
+    folder's newest file is walked for where the row still names one just lost."""
     lib = await fixture_library(6_000, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)
     user = lib.guests[-1]
@@ -339,6 +339,7 @@ async def test_no_folder_answers_with_a_file_of_a_library_folder_just_lost(
         now = await _shown(database, user)
         assert len(before - now) >= visibility_settled.OWED_FROM
         assert await _answered(database, user) <= now
+        await _reads_true(database, (user,), press + ", still owed")
         await _paged(database)
         await _exact(database, press)
         await _reads_true(database, (user,), press)
