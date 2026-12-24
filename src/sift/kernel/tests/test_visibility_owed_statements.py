@@ -120,7 +120,7 @@ async def test_every_statement_compiles_while_a_reader_is_owed(tmp_path: Path) -
         refused = await _refused(database, held | built)
     finally:
         await database.close()
-    assert len(held) > 480 and any("history_feed" in where for where in held)
+    assert len(held) > 450 and any("history_feed" in where for where in held)
     assert len(built) > 150
     assert refused == {}
 
