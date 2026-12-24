@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move that takes many files from Users takes them first, a page a write, and is recorded after.
+"""What a move would hold the writer for is done before it, a page a write, and it is recorded after:
+the files it takes from Users taken, and the files an earlier move left waiting read.
 
 Its own write takes whatever a User still has of the files it moves, whoever makes it
 (`visibility_moving`); for several Users of a large Site that alone holds the writer for a second.
@@ -26,7 +27,12 @@ from sift.kernel.access import (
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, announce_now, announce_taken, answers_moved
-from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PagePacer
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
 from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
@@ -73,6 +79,7 @@ def _reads(kind: str) -> tuple[str, str, str]:
 
 
 _READS = {kind: _reads(kind) for kind in _PARENT}
+_ANOTHER_WAITS = {kind: _bound(visibility_moving.another_waits(kind)) for kind in _PARENT}
 
 _USERS = "SELECT value FROM json_each(:users)"
 _FILES = "SELECT value FROM json_each(:files)"
@@ -87,13 +94,21 @@ _TAKE = (
 )
 
 
-async def _told(database: Database, kind: str, asked: dict[str, object]) -> list[Row]:
-    """Users whose answers the move can change; nobody where it moves nothing. What it was
-    and whom it tells are kept in `asked` for the statements after."""
+async def _moves(database: Database, kind: str, asked: dict[str, object]) -> bool:
+    """Whether the thing is there under another parent, which is kept in `asked`."""
     held = await database.fetch_one(_PARENT[kind], {"id": asked["id"]})
     if held is None or held["was"] == asked["now"]:
-        return []
+        return False
     asked["was"] = held["was"]
+    return True
+
+
+async def _another_waits(database: Database, kind: str, asked: dict[str, object]) -> bool:
+    return await database.fetch_one(_ANOTHER_WAITS[kind], asked) is not None
+
+
+async def _told(database: Database, kind: str, asked: dict[str, object]) -> list[Row]:
+    """Users whose answers the move can change, kept in `asked` for the statements after."""
     users = await database.fetch_all(_READS[kind][0], asked)
     asked["users"] = json.dumps([str(row["user_id"]) for row in users])
     return users
@@ -131,22 +146,40 @@ async def _take(
     log.info("visibility.withdrawn", kind=kind, users=len(users), files=len(files))
 
 
+async def _read_the_waiting(database: Database) -> None:
+    pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+    pages, more = 0, True
+    while more:
+        async with database.write() as connection:
+            began = time.monotonic()
+            more = await visibility_moving.read_page(connection, pacer.size)
+        pacer.held((time.monotonic() - began) * 1000)
+        pages += more
+    log.info("visibility.waiting_read", pages=pages)
+
+
 @asynccontextmanager
 async def withdrawn_first(
     database: Database, kind: str, object_id: str, parent_id: str | None
 ) -> AsyncIterator[None]:
     """Around the write giving a Site or a folder another parent, once nothing can refuse it: the
-    files it takes from Users taken first, and no page run meanwhile, which would give them back."""
+    files it takes from Users taken first, then the files another move left waiting read, and no
+    page run meanwhile, which would give the taken ones back."""
     asked: dict[str, object] = {"id": object_id, "now": parent_id, "kept": 1}
-    if not await _told(database, kind, asked):
+    if not await _moves(database, kind, asked) or not (
+        await _told(database, kind, asked) or await _another_waits(database, kind, asked)
+    ):
         yield
         return
     async with visibility_refill.no_page_runs(database):
         # Read again: another press may have made the same move meanwhile.
-        users = await _told(database, kind, asked)
+        moves = await _moves(database, kind, asked)
+        users = await _told(database, kind, asked) if moves else []
         rows = await database.fetch_all(_READS[kind][1], asked) if users else []
         if len(rows) >= TAKEN_IN_PLACE:
             await _take(database, kind, asked, users, [str(row["asset_id"]) for row in rows])
+        if moves and await _another_waits(database, kind, asked):
+            await _read_the_waiting(database)
         yield
         if 0 < len(rows) < TAKEN_IN_PLACE:
             # Taken by the write just made, which names nobody whose files it leaves owed.

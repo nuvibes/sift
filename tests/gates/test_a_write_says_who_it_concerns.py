@@ -96,6 +96,7 @@ _SAYS = (*_ANNOUNCES, *_WRAPPERS)
 #: screen draws it, which is the question that has no other way of being asked. A screen left stale
 #: is never an entry: the write announces, or its caller does, and the reason names which.
 SILENT: dict[str, str] = {
+    "kernel.access.visibility_withdrawing._read_the_waiting": "the files a move left waiting read ahead of the next one; no answer and no count changes, and the move's own write announces",
     "auth.rekey.change": "saved secrets sealed again under a new key and the key locked again; no screen draws a sealed value or the key",
     "kernel.content.identity_derivatives.copy_played": "the time a repaired copy was last played, read only by the task that deletes unplayed copies; no screen draws it",
     "performance.rates.remember_failed": "why a benchmark failed and for which folders, read only to decide whether a Build asks for another; no screen draws it",

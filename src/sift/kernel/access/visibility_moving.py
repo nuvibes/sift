@@ -461,3 +461,21 @@ async def page(connection: Connection, limit: int) -> bool:
         return False
     await connection.execute(RUN_WAS)
     return True
+
+
+def another_waits(kind: str) -> str:
+    """Whether a move of this kind reads what a waiting one left before it is recorded."""
+    put_back = vt._filled(_PUT_BACK, KIND=kind, NOW="NEW.now", QUIET=told_of(kind).quiet)
+    return f"SELECT 1 WHERE EXISTS ({ANY_WAITING}) AND NOT ({put_back})"
+
+
+# Whole: the answers stand, so nobody lost a file here and no count reads above its rows.
+_LEFT_OWED = "UPDATE visibility_owed SET owed = 1 WHERE owed = 0"
+
+
+async def read_page(connection: Connection, limit: int) -> bool:
+    """`page` in a write of its own that moves no count: the files read are left owed, so what it
+    costs is the reading alone."""
+    read = await page(connection, limit)
+    await connection.execute(_LEFT_OWED)
+    return read

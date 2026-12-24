@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -556,6 +557,67 @@ async def test_a_folder_leaving_a_shared_one_is_taken_first_and_a_move_nobody_lo
     assert files <= await _rows(database, guest)
     async with withdrawn_first(database, FOLDER, "no-such-folder", top):
         pass
+
+
+async def _still_waiting(database: Database) -> int:
+    row = await database.fetch_one("SELECT COUNT(*) AS n FROM visibility_move_files")
+    assert row is not None
+    return int(row["n"])
+
+
+def _read_first(said: Sequence[Mapping[str, object]]) -> list[object]:
+    return [line["pages"] for line in said if line["event"] == "visibility.waiting_read"]
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+async def test_a_move_made_while_another_waits_reads_what_it_left_a_page_a_write(
+    moving: Moving, monkeypatch: pytest.MonkeyPatch, stopped: bool
+) -> None:
+    database = moving.database
+    folder, _parent, top, files = await _folder(database)
+    await _press(moving, None)
+    waiting = [await _still_waiting(database)]
+    assert waiting == [len(moving.files)]
+
+    async def look() -> None:
+        waiting.append(await _still_waiting(database))
+        for guest in moving.guests:
+            assert await _over(database, guest.id) == []
+        if stopped and len(waiting) == 3:
+            raise RuntimeError("stopped")
+
+    with monkeypatch.context() as patched, structlog.testing.capture_logs() as said:
+        _after_each_write(database, patched, look)
+        with pytest.raises(RuntimeError) if stopped else nullcontext():
+            async with withdrawn_first(database, FOLDER, folder, top), database.write() as made:
+                await made.execute(_MOVE_FOLDER, (top, folder))
+    if stopped:
+        assert waiting[-1] == len(moving.files) - 2 * _PAGE
+    else:
+        # Nothing of the first move is left to the write that records the second.
+        *read, recorded = waiting
+        assert all(was - now <= _PAGE for was, now in pairwise(read)) and read[-1] == 0
+        assert recorded == len(files) and _read_first(said) == [7]
+        # Read and no more: what each was counted by is kept for the pages that move the counts.
+        kept = await database.fetch_all("SELECT DISTINCT asset_id FROM visibility_members")
+        assert moving.files <= {str(row[0]) for row in kept}
+        assert await database.fetch_one("SELECT 1 FROM visibility_move WHERE kind = 'folder'")
+    for guest in moving.guests:
+        assert await _agree(moving, guest) == set()
+    await _whole(moving)
+
+
+async def test_a_move_put_back_and_a_save_that_moves_nothing_read_nothing_first(
+    moving: Moving,
+) -> None:
+    await _press(moving, None)
+    with structlog.testing.capture_logs() as said:
+        await _press(moving, None)
+        assert await _still_waiting(moving.database) == len(moving.files)
+        await _press(moving, moving.parent)
+    assert _read_first(said) == [] and await _still_waiting(moving.database) == 0
+    await _whole(moving)
+    assert await _agree(moving, moving.guests[0]) == moving.files
 
 
 async def test_a_library_from_before_takes_the_new_triggers_without_writing_a_row_again(
