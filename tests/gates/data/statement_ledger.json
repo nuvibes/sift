@@ -794,7 +794,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 592
+   "count": 581
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -802,7 +802,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 592
+   "count": 581
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -1158,7 +1158,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 114
+   "count": 112
   },
   "select:asset_locations#18b701b0": {
    "stage": "db.read",
@@ -1174,7 +1174,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 139,
+   "count": 137,
    "why": "The same read as select:asset_locations#0dfe7fa6 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#0dfe7fa6 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for scrub strips (a video or sound with a length): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 141 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#254628e3": {
@@ -1183,7 +1183,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 154,
+   "count": 151,
    "why": "The same read as select:asset_locations#89742260 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#89742260 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for previews (everything but a still picture): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 156 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
   "select:asset_locations#4bb546f6": {
@@ -1192,7 +1192,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 44,
+   "count": 43,
    "why": "the files the new Smart Search models could not describe, counted on the pane while a library moves to them"
   },
   "select:asset_locations#4cef1b74": {
@@ -1201,7 +1201,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 44,
+   "count": 43,
    "why": "the Smart Search pane's waiting count builds its kept term a page at a time, the files given up on left out by a seek each: priced by the page"
   },
   "select:asset_locations#63c0aa2f": {
@@ -1245,7 +1245,7 @@
     "20000": 29328,
     "80000": 29280
    },
-   "count": 100,
+   "count": 98,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
@@ -1271,7 +1271,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 91
+   "count": 90
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1287,7 +1287,7 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 93,
+   "count": 91,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#bdb2e859": {
@@ -1305,7 +1305,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 128
+   "count": 126
   },
   "select:asset_locations#d68a36fe": {
    "stage": "db.write",
@@ -1313,7 +1313,7 @@
     "20000": 26080,
     "80000": 26016
    },
-   "count": 102,
+   "count": 100,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1331,7 +1331,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 206,
+   "count": 202,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -1361,6 +1361,15 @@
     "80000": 16
    },
    "count": 3
+  },
+  "select:asset_person_refusals#e4ebc79b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "How many rows of asset_person_refusals name the person going: asked once as a merge starts, so its task knows how many paced pages that table needs before the last write. One indexed count, no row read"
   },
   "select:asset_replay_heat#f2c76f84": {
    "stage": "db.read",
@@ -1711,7 +1720,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1288
+   "count": 1268
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1770,7 +1779,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1300,
+   "count": 1280,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -1860,7 +1869,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2
+   "count": 3
   },
   "select:duplicate_groups_kept#a7cfa15c": {
    "stage": "db.read",
@@ -1879,6 +1888,42 @@
    },
    "count": 1,
    "why": "the files a person is on through faces counted before a merge, by the person's id; flat with the library"
+  },
+  "select:face_confirmations#9ef0e4cb": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "How many rows of face_confirmations name the person going: asked once as a merge starts, so its task knows how many paced pages that table needs before the last write. One indexed count, no row read"
+  },
+  "select:face_references#49b558b6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "How many rows of face_references name the person going: asked once as a merge starts, so its task knows how many paced pages that table needs before the last write. One indexed count, no row read"
+  },
+  "select:face_rejected#c3283357": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "How many rows of face_rejected name the person going: asked once as a merge starts, so its task knows how many paced pages that table needs before the last write. One indexed count, no row read"
+  },
+  "select:face_rejections#a767653d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "How many rows of face_rejections name the person going: asked once as a merge starts, so its task knows how many paced pages that table needs before the last write. One indexed count, no row read"
   },
   "select:face_tracks#11b9355b": {
    "stage": "db.read",
@@ -3034,6 +3079,15 @@
    "count": 1,
    "why": "the schema read at the start names two more tables, nine more triggers and 105 more views: the files a reader is owed after a share or a hide over many files, and the kept count by who enriched a file"
   },
+  "select:sqlite_master#0dba87f9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 5424,
+    "80000": 5424
+   },
+   "count": 1,
+   "why": "Whether History's table exists yet, asked before the count of the acts of the one going: a library that has recorded nothing has no such table, and the count would fail on it"
+  },
   "select:sqlite_master#173624b6": {
    "stage": "db.write",
    "steps": {
@@ -3872,7 +3926,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1300,
+   "count": 1280,
    "why": "whether any kept count is waiting to be built, the same read as before asking one set more (Enriched by): 32 steps at both sizes"
   },
   "select:visibility_by_column#fc1f621a": {
@@ -4028,7 +4082,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2600,
+   "count": 2560,
    "why": "whether a share is still being filed, asked with who is signed in: one row by its key"
   },
   "select:visibility_owed#84436425": {
@@ -4064,7 +4118,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1300,
+   "count": 1280,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#ded483bc": {
@@ -4083,7 +4137,7 @@
     "20000": 64,
     "80000": 64
    },
-   "count": 1300,
+   "count": 1280,
    "why": "whether any background page is owed, now also asking whether a file taken from a User has keys or words to clear: the first row of one more table"
   },
   "select:visibility_refill#bb2e9832": {
@@ -4100,7 +4154,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 2600,
+   "count": 2560,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
   },
   "select:visibility_was_list#b43a310c": {
@@ -4211,6 +4265,15 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
+  "select:workbench_decisions#cbd5e54f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 112,
+    "80000": 80
+   },
+   "count": 1,
+   "why": "How many rows of History name the one going, as what an act was done with and as what it was about: asked once as a merge starts, to choose its task and size its pages of acts. Two indexed counts"
+  },
   "select:workbench_press_totals#075d4a74": {
    "stage": "db.read",
    "steps": {
@@ -4225,7 +4288,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1300,
+   "count": 1280,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -4268,15 +4331,6 @@
    },
    "count": 1
   },
-  "update:asset_people#22cff55b": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 2784,
-    "80000": 2784
-   },
-   "count": 1,
-   "why": "a merge moving a person's files: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 816 steps more at 20,000 files and 816 at 80,000, so the added cost is by the files the write touches and not by the library"
-  },
   "update:asset_people#924adca5": {
    "stage": "db.write",
    "steps": {
@@ -4285,6 +4339,15 @@
    },
    "count": 1,
    "why": "a merge moving a person's files: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 2,944 steps more at 20,000 files and 3,120 at 80,000, so the added cost is by the files the write touches and not by the library"
+  },
+  "update:asset_people#fbd5d6af": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 2944,
+    "80000": 2944
+   },
+   "count": 1,
+   "why": "The same write a merge of people already made before its files move (a file both were on keeps the placement a person chose), with the person going named so that it is found by the files that move and never by a walk of the files of the one kept"
   },
   "update:asset_person_refusals#955c7858": {
    "stage": "db.write",
@@ -4715,15 +4778,14 @@
    },
    "count": 1
   },
-  "update:workbench_decision_subjects#dabd60bd": {
+  "update:workbench_decision_subjects#fa04fe38": {
    "stage": "db.write",
    "steps": {
-    "20000": 27520,
-    "80000": 105936
+    "20000": 3664,
+    "80000": 2448
    },
    "count": 1,
-   "per": "library",
-   "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+   "why": "The same write a merge already made as its last (the acts about the one going follow it to the one kept, the merge's own event apart), with its NOT IN written as NOT EXISTS so the pages that now move these acts before the last write and the last write share one rule"
   },
   "update:workbench_decisions#79e6a7aa": {
    "stage": "db.write",

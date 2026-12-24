@@ -57,9 +57,10 @@ _TABLES: tuple[_Moves, ...] = (
         move="UPDATE OR IGNORE asset_people SET person_id = ? WHERE person_id = ?",
         sweep="DELETE FROM asset_people WHERE person_id = ?",
         count="SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?",
-        # A file both were on keeps the survivor's row; a person's placement wins over Sift's.
+        # A file both were on keeps the survivor's row; a person's placement wins over Sift's. The
+        # `+`: by the files that move, never by a walk of the survivor's.
         before=(
-            "UPDATE asset_people SET source = NULL WHERE person_id = ? AND source IS NOT NULL "
+            "UPDATE asset_people SET source = NULL WHERE +person_id = ? AND source IS NOT NULL "
             "AND asset_id IN (SELECT asset_id FROM asset_people WHERE person_id = ? "
             "AND source IS NULL)"
         ),
@@ -484,24 +485,33 @@ async def weigh(
     )
 
 
+async def take_cover(connection: Connection, *, losing: str, keeping: str) -> None:
+    """The cover somebody chose for the one going, on a survivor with none; else its first file's,
+    which walks every file it has where none is a picture."""
+    await connection.execute(_TAKE_COVER_FROM, {"keeping": keeping, "losing": losing})
+    await assign_if_empty(connection, "person", keeping)
+
+
 async def _one_into(
-    connection: Connection, *, losing: str, keeping: str, name: str
+    connection: Connection, *, losing: str, keeping: str, name: str, covered: bool = False
 ) -> list[object]:
-    """One person folded into another, inside a transaction somebody else opened."""
+    """One person folded into another, inside a transaction somebody else opened. `covered` where
+    `take_cover` has run since the files came over; a file still to come asks it again."""
     await gone_from_hidden.keep(connection, "person", losing)
     await alias_sources.carry(connection, "person", losing)
     for table in _TABLES:
         if table.before is not None:
             await connection.execute(table.before, (keeping, losing))
-        await connection.execute(table.move, (keeping, losing))
+        moved = await connection.execute(table.move, (keeping, losing))
+        if table.what == "files" and moved.rowcount > 0:
+            covered = False
         if table.sweep is not None:
             await connection.execute(table.sweep, (losing,))
     # Before the delete, in the same transaction: no table above moves the row's own facts.
     where = {"keeping": keeping, "losing": losing}
     await connection.execute(_FILL_BLANKS_FROM, where)
-    await connection.execute(_TAKE_COVER_FROM, where)
-    # A survivor still without a cover gets its first file's, after the carry.
-    await assign_if_empty(connection, "person", keeping)
+    if not covered:
+        await take_cover(connection, losing=losing, keeping=keeping)
     await follow(connection, kind="person", losing=losing, keeping=keeping, name=name)
     await _keep_the_name(connection, name=name, on=keeping, of=losing)
     return list(await connection.execute_fetchall(_REMOVE, (losing,)))

@@ -94,7 +94,8 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
     assert await count_of(temp_db, _ON, (going,)) == FILES
 
     writes = Writes(temp_db, monkeypatch)
-    writes.fail_at = 3
+    # The first write says whose Hidden held the one going; each after it is a page.
+    writes.fail_at = 4
     with pytest.raises(RuntimeError):
         await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved)
     # Two pages landed, each its own write; the one going is still there, and still marked.
@@ -268,16 +269,16 @@ async def test_a_large_merge_of_sites_folds_a_twin_and_moves_the_rest_a_page_a_w
     assert await merging.touching(temp_db, SITE, [going])
 
     writes = Writes(temp_db, monkeypatch)
-    writes.fail_at = 2
+    writes.fail_at = 3
     with pytest.raises(RuntimeError):
         await merge_paged.carry_out(temp_db, access, SITE, kept, moved=moved)
     # One page of the twin's files moved onto the username that survives.
     assert await count_of(temp_db, _FILED_UNDER, (twin,)) == 5 - PAGE
     assert await count_of(temp_db, _SITES, (going,)) == 1
 
-    # The next run: the twin's last files in two writes and a look that finds none, then the
-    # usernames with no twin, the first in a write of its own.
-    writes.opened, writes.fail_at = 0, 5
+    # The next run: the twin's last files in two writes and a look that finds none, the twin
+    # itself, then the usernames with no twin, the first in a write of its own.
+    writes.opened, writes.fail_at = 0, 7
     with pytest.raises(RuntimeError):
         await merge_paged.carry_out(temp_db, access, SITE, kept, moved=moved)
     assert await count_of(temp_db, _USERNAMES_ON, (kept,)) == 2

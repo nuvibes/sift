@@ -4,16 +4,20 @@ kind word follow it.
 
 An act that follows keeps its words, which name the one that went, so `merged_lines` keeps what each
 was of before: whoever's Hidden held that one is not told the act while theirs is locked.
+
+A merge of one with many acts moves them a page a write first (`follow_page`), and its last write
+takes what is left the same way.
 """
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Mapping
 from typing import Final
 
 from sift.kernel.access.held_places import gone_held
-from sift.kernel.db import Connection, register_schema_initializer
+from sift.kernel.db import Connection, Database, register_schema_initializer
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import table_exists
 from sift.kernel.sql_splice import splice
@@ -38,6 +42,31 @@ MERGED_HELD: Final = splice(
     """EXISTS (SELECT 1 FROM merged_lines was
                     WHERE was.decision_id = d.id AND {{HELD}})""",
     HELD=gone_held("was.kind", "was.thing_id"),
+)
+
+# Of the acts about the one going, those that follow it: the merge's own event never does, and an act
+# about both keeps a row for each.
+_ABOUT_FOLLOWS = """kind = :kind AND subject_id = :losing
+   AND NOT EXISTS (SELECT 1 FROM workbench_decisions own
+                    WHERE own.id = decision_id AND own.verb = 'merged')"""
+_KEEP_ABOUT = (
+    "INSERT OR IGNORE INTO merged_lines (kind, thing_id, decision_id)"
+    " SELECT kind, subject_id, decision_id FROM workbench_decision_subjects"
+    " WHERE kind = :kind AND subject_id = :losing"
+)
+_MOVE_ABOUT = splice(
+    "UPDATE OR IGNORE workbench_decision_subjects"
+    " SET subject_id = :keeping, name = COALESCE(name, :name) WHERE {{FOLLOWS}}",
+    FOLLOWS=_ABOUT_FOLLOWS,
+)
+_DONE_WITH = " WHERE object_kind = :kind AND object_id = :losing"
+_KEEP_DONE_WITH = (
+    "INSERT OR IGNORE INTO merged_lines (kind, thing_id, decision_id)"
+    " SELECT object_kind, object_id, id FROM workbench_decisions"
+)
+_MOVE_DONE_WITH = (
+    "UPDATE workbench_decisions"
+    " SET object_id = :keeping, object_name = COALESCE(object_name, :name)"
 )
 
 #: Every store that names a person or a Site by an id and a kind word, with what a merge does to it,
@@ -65,31 +94,10 @@ FOLLOWS: tuple[tuple[str, str], ...] = (
         "stash_box_undecided",
         "DELETE FROM stash_box_undecided WHERE subject = :kind AND local_id = :losing",
     ),
-    (
-        "workbench_decision_subjects",
-        "INSERT OR IGNORE INTO merged_lines (kind, thing_id, decision_id)"
-        " SELECT kind, subject_id, decision_id FROM workbench_decision_subjects"
-        " WHERE kind = :kind AND subject_id = :losing",
-    ),
-    (
-        "workbench_decision_subjects",
-        "UPDATE OR IGNORE workbench_decision_subjects"
-        " SET subject_id = :keeping, name = COALESCE(name, :name)"
-        " WHERE kind = :kind AND subject_id = :losing"
-        " AND decision_id NOT IN (SELECT id FROM workbench_decisions WHERE verb = 'merged')",
-    ),
-    (
-        "workbench_decisions",
-        "INSERT OR IGNORE INTO merged_lines (kind, thing_id, decision_id)"
-        " SELECT object_kind, object_id, id FROM workbench_decisions"
-        " WHERE object_kind = :kind AND object_id = :losing",
-    ),
-    (
-        "workbench_decisions",
-        "UPDATE workbench_decisions"
-        " SET object_id = :keeping, object_name = COALESCE(object_name, :name)"
-        " WHERE object_kind = :kind AND object_id = :losing",
-    ),
+    ("workbench_decision_subjects", _KEEP_ABOUT),
+    ("workbench_decision_subjects", _MOVE_ABOUT),
+    ("workbench_decisions", _KEEP_DONE_WITH + _DONE_WITH),
+    ("workbench_decisions", _MOVE_DONE_WITH + _DONE_WITH),
     (
         "opinions",
         "UPDATE opinions SET subject_id = :keeping WHERE subject_kind = :kind AND subject_id = :losing",
@@ -165,6 +173,93 @@ async def follow(
             present[table] = await table_exists(connection, table)
         if present[table]:
             await connection.execute(statement, bound)
+
+
+# --- a page of the acts at a time -----------------------------------------------------------------
+
+_THESE = " AND rowid IN (SELECT value FROM json_each(:acts))"
+# The `+` keeps the planner off the index of what an act was done with, which holds more than the two
+# columns: by it each page would walk every act of the one going to find its own.
+_DONE_WITH_THESE = " WHERE +object_kind = :kind AND +object_id = :losing" + _THESE
+_NEXT_DONE_WITH = (
+    "SELECT rowid FROM workbench_decisions"
+    " WHERE object_kind = :kind AND object_id = :losing LIMIT :most"
+)
+# An act already about the one kept too has no row to move, so it is no page's.
+_NEXT_ABOUT = splice(
+    """SELECT rowid FROM workbench_decision_subjects WHERE {{FOLLOWS}}
+   AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects both
+                    WHERE both.decision_id = workbench_decision_subjects.decision_id
+                      AND both.kind = :kind AND both.subject_id = :keeping)
+ LIMIT :most""",
+    FOLLOWS=_ABOUT_FOLLOWS,
+)
+_ACT_PAGES: Final = (
+    (_NEXT_DONE_WITH, _KEEP_DONE_WITH + _DONE_WITH_THESE, _MOVE_DONE_WITH + _DONE_WITH_THESE),
+    (_NEXT_ABOUT, _KEEP_ABOUT + _THESE, _MOVE_ABOUT + _THESE),
+)
+_ACTS_OF: Final = """
+SELECT (SELECT COUNT(*) FROM workbench_decisions WHERE object_kind = :kind AND object_id = :losing)
+     + (SELECT COUNT(*) FROM workbench_decision_subjects
+         WHERE kind = :kind AND subject_id = :losing) AS n
+"""
+_RECORD_THERE = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workbench_decisions'"
+
+
+async def acts_of(database: Database, kind: str, losing: str) -> int:
+    """How many rows of the record name this one: what the pages below have to move."""
+    if await database.fetch_one(_RECORD_THERE) is None:
+        return 0
+    (row,) = await database.fetch_all(_ACTS_OF, {"kind": kind, "losing": losing})
+    return int(row["n"])
+
+
+async def follow_page(
+    connection: Connection, *, kind: str, losing: str, keeping: str, name: str | None, most: int
+) -> int:
+    """At most `most` acts naming the one going re-pointed to the survivor, in the caller's
+    transaction, as `follow` re-points them all; how many, and 0 once none is left. The Hidden
+    that held the one going has to be on record by then (`gone_from_hidden.goes`)."""
+    if not await table_exists(connection, "workbench_decisions"):
+        return 0
+    bound = {"kind": kind, "losing": losing, "keeping": keeping, "name": name, "most": most}
+    for following, keep, move in _ACT_PAGES:
+        rows = [int(row[0]) for row in await connection.execute_fetchall(following, bound)]
+        if rows:
+            acts = {**bound, "acts": json.dumps(rows)}
+            await connection.execute(keep, acts)
+            await connection.execute(move, acts)
+            return len(rows)
+    return 0
+
+
+# A survivor deleted while its merge ran: the acts already re-pointed to it name the one going again.
+_NEXT_MOVED = (
+    "SELECT decision_id FROM merged_lines WHERE kind = :kind AND thing_id = :losing LIMIT :most"
+)
+_COME_BACK: Final = (
+    "UPDATE workbench_decisions SET object_id = :losing"
+    " WHERE id IN (SELECT value FROM json_each(:acts))"
+    " AND +object_kind = :kind AND +object_id = :keeping",
+    "UPDATE OR IGNORE workbench_decision_subjects SET subject_id = :losing"
+    " WHERE decision_id IN (SELECT value FROM json_each(:acts))"
+    " AND kind = :kind AND +subject_id = :keeping",
+    "DELETE FROM merged_lines WHERE kind = :kind AND thing_id = :losing"
+    " AND decision_id IN (SELECT value FROM json_each(:acts))",
+)
+
+
+async def come_back_page(
+    connection: Connection, *, kind: str, losing: str, keeping: str, most: int
+) -> int:
+    """At most `most` acts of the one that stays after all, taken back from the survivor that has
+    gone; how many, and 0 once none is left."""
+    bound = {"kind": kind, "losing": losing, "keeping": keeping, "most": most}
+    acts = [str(row[0]) for row in await connection.execute_fetchall(_NEXT_MOVED, bound)]
+    if acts:
+        for statement in _COME_BACK:
+            await connection.execute(statement, {**bound, "acts": json.dumps(acts)})
+    return len(acts)
 
 
 def tables_that_follow() -> frozenset[str]:

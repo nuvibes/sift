@@ -10,8 +10,8 @@ backup from before it is put back with it.
 
 A trigger on each table writes them, whoever deletes. A write that takes the files off a thing
 before the thing itself calls `keep` first, while they still say what its counts were: its rows are
-not `held` until the delete itself makes them so. An Undo that puts a thing back under its own id,
-and a merge that lets one go, call `forget`.
+not `held` until the delete itself makes them so, or a merge under way does (`goes`). An Undo that
+puts a thing back under its own id, and a merge that lets one go, call `forget`.
 
 A merge leaves names behind (`alias_sources`), so `keep_never_shown` keeps, as `held` 2, each guest
 no file of the one going is shared with. History, which asks for 1, is not told of it.
@@ -312,6 +312,7 @@ END
 
 _SEEN: Final = {kind: _seen_since(kind, ":thing") for kind in THINGS}
 _KEEP: Final = {kind: _keep_thing(kind, ":thing", "0") for kind in THINGS}
+_GOES_NOW: Final = {kind: splice(_GOES, KIND=kind, THING=":thing") for kind in THINGS}
 _FORGET = (
     "DELETE FROM gone_from_hidden WHERE user_id IN (SELECT id FROM users)"
     " AND kind = ? AND thing_id = ?"
@@ -328,6 +329,14 @@ async def keep(connection: Connection, kind: str, *things: str) -> None:
     for thing in things:
         await connection.execute(_SEEN[kind], {"thing": thing})
         await connection.execute(_KEEP[kind], {"thing": thing})
+
+
+async def goes(connection: Connection, kind: str, *things: str) -> None:
+    """What `keep` wrote of each of these is held from now on, as its delete would make it: a
+    merge under way re-points its acts, and its files say no more, before it is deleted."""
+    await keep(connection, kind, *things)
+    for thing in things:
+        await connection.execute(_GOES_NOW[kind], {"thing": thing})
 
 
 # Whoever could open none of its files, hidden from them or not: they never knew of it.

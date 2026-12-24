@@ -87,7 +87,8 @@ async def _cut_after(
         database, losing=[pair.going], keeping=pair.kept, actor=pair.actor
     )
     writes = Writes(database, monkeypatch)
-    writes.fail_at = pages + 1
+    # The first write says whose Hidden held the one going.
+    writes.fail_at = pages + 2
     with pytest.raises(RuntimeError):
         await merge_paged.carry_out(database, access, PERSON, pair.kept, moved=_moved)
     writes.fail_at = 0
@@ -162,7 +163,7 @@ async def test_the_grants_of_the_one_going_are_forgotten_once_its_files_have_mov
     assert writes.opened == 1
     assert await count_of(temp_db, _GRANTS_ON, (pair.going,)) == 1
     writes.opened = 0
-    writes.fail_at = 2
+    writes.fail_at = 3
     with pytest.raises(RuntimeError):
         await merge_paged.carry_out(temp_db, access, PERSON, pair.kept, moved=_moved)
     assert await count_of(temp_db, _GRANTS_ON, (pair.going,)) == 1

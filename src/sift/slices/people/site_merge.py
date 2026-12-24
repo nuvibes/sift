@@ -435,6 +435,13 @@ async def weigh_many(
     return replace(total, facts=len(filled), filled=filled)
 
 
+async def fold_twin(connection: Connection, *, gone: str, keep: str) -> None:
+    """One username folded onto its twin: its files, the blanks it fills, then its row."""
+    await connection.execute(_MOVE_ATTRIBUTIONS, (keep, gone))
+    await connection.execute(_FILL_TWIN, {"keep": keep, "gone": gone})
+    await connection.execute(_DROP_USERNAME, (gone,))
+
+
 async def _fold_usernames(connection: Connection, *, losing: str, keeping: str) -> None:
     """Fold the losing site's usernames onto the survivor: files first, then the row's blanks, then the
     row, since `asset_usernames` cascades.
@@ -443,10 +450,7 @@ async def _fold_usernames(connection: Connection, *, losing: str, keeping: str) 
         await connection.execute_fetchall(_TWINNED, {"losing": losing, "keeping": keeping})
     )
     for row in twins:
-        gone, keep = str(row["gone_id"]), str(row["keep_id"])
-        await connection.execute(_MOVE_ATTRIBUTIONS, (keep, gone))
-        await connection.execute(_FILL_TWIN, {"keep": keep, "gone": gone})
-        await connection.execute(_DROP_USERNAME, (gone,))
+        await fold_twin(connection, gone=str(row["gone_id"]), keep=str(row["keep_id"]))
     await connection.execute(_MOVE_USERNAMES, (keeping, losing))
 
 

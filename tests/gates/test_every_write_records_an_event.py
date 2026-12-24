@@ -166,7 +166,9 @@ NOT_AN_ACT: dict[str, str] = {
     # A merge records each fold one level up, in the same transaction.
     "slices.people.merge._one_into": "one step of a merge; merge_many records each fold in the same transaction",
     "slices.people.site_merge._one_into": "one step of a merge; merge_many records each fold in the same transaction",
-    "slices.people.site_merge._fold_usernames": "one step of a merge; merge_many records each fold in the same transaction",
+    # In the last write, or a write of its own before it where a task carries the merge out.
+    "slices.people.merge.take_cover": "one step of a merge; merge_many records each fold in the same transaction, a large merge at its press",
+    "slices.people.site_merge.fold_twin": "one step of a merge; merge_many records each fold in the same transaction, a large merge at its press",
     # Credentials: nothing anybody can act on (as `test_a_write_says_who_it_concerns.py` says).
     "slices.auth.everyone.put_back": "the restoring admin's own credentials, carried over a restore",
     "slices.auth.service._admit": "stamps a session; a credential, not a list",

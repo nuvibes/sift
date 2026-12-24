@@ -196,7 +196,10 @@ async def merge_several_sites(
     await _free_to_merge(database, queue, SITE, [body.into, *going])
     actor = Actor.user(viewer.id)
     before = await weigh_sites(database, losing=going, keeping=body.into)
-    large = before is not None and before.files > MOST_SITE_FILES_WHILE_WAITING
+    rows = sum([await merge_paged.rows_of(database, SITE, one) for one in going])
+    large = rows > merge_paged.MOST_WHILE_WAITING or (
+        before is not None and before.files > MOST_SITE_FILES_WHILE_WAITING
+    )
     try:
         if large:
             begun = await merge_paged.begin_sites(
