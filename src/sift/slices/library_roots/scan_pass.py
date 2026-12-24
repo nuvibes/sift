@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence, Set
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -58,6 +58,22 @@ PLAN_FROM = 500
 #: lane's width at a time, and a moved file is placed at most `LOOKED_AT_TOGETHER` ahead of them.
 #: Only these are decided again on a restart.
 RECHECKED = 2 * PLAN_WRITE_BATCH
+
+
+def _steps_of(
+    decided: Sequence[tuple[Walked, str, Verdict]], base: int, read_before: Set[str]
+) -> list[PlanStep]:
+    return [
+        PlanStep(
+            seq=base + seq,
+            rel_path=rel_path,
+            size=item.size,
+            mtime_ns=item.mtime_ns,
+            kind=kind_by_name(item, verdict),
+            verdict=(Verdict.READ if rel_path in read_before else verdict).value,
+        )
+        for seq, (item, rel_path, verdict) in enumerate(decided)
+    ]
 
 
 class _ScanPass:
@@ -287,17 +303,8 @@ class _ScanPass:
             await queue.drop_plan_from(job.id, self.base, self.stale_steps)
         # A file taken in before the restart is still one this walk read, whatever it reads as now.
         read_before = set(self.taken_before)
-        steps = [
-            PlanStep(
-                seq=self.base + seq,
-                rel_path=rel_path,
-                size=item.size,
-                mtime_ns=item.mtime_ns,
-                kind=kind_by_name(item, verdict),
-                verdict=(Verdict.READ if rel_path in read_before else verdict).value,
-            )
-            for seq, (item, rel_path, verdict) in enumerate(self.decided)
-        ]
+        # On a thread: one object per file of the walk. Nothing adds to `decided` meanwhile.
+        steps = await asyncio.to_thread(_steps_of, self.decided, self.base, read_before)
         self.planned = await queue.write_plan(job.id, self.context.worker_id, steps)
         log.info("library.scan_planned", root_id=self.root_id, steps=len(steps), settled=self.base)
 

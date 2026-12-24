@@ -44,15 +44,11 @@ _Item = tuple[str, int | None]
 
 
 def _parent_of(rel_path: str) -> str:
-    """What holds this path, with the library's own folder spelled the way it is stored."""
-    parent = str(PurePosixPath(rel_path).parent)
-    return ROOT_REL_PATH if parent == "." else parent
+    """What holds this path, with the library's own folder spelled the way it is stored.
 
-
-def _anything_under(rel_path: str, paths: Iterable[str]) -> bool:
-    """Whether any known path sits inside this one: such a folder is never matched as empty."""
-    prefix = rel_path + "/"
-    return any(one.startswith(prefix) for one in paths)
+    Split as text, for a path a walk or a row spells: this runs once for every file of a walk."""
+    parent, slash, _name = rel_path.rpartition("/")
+    return parent if slash else ROOT_REL_PATH
 
 
 async def _recorded_in(

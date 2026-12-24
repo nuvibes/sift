@@ -5,6 +5,7 @@ cancel leaves owed."""
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -585,3 +586,29 @@ def test_a_slice_given_no_content_store_listens_for_no_canceled_walk(
     )
     assert heard == []
     assert jobs.SCAN in registered_handlers()
+
+
+async def test_the_steps_of_a_plan_are_built_off_the_loop(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    reindexer: RecordingReindexer,
+    small_plan: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pictures(root_path, 2)
+    ran_on: list[int] = []
+    real = scan_pass._steps_of
+
+    def noted(*args: Any) -> Any:
+        ran_on.append(threading.get_ident())
+        return real(*args)
+
+    monkeypatch.setattr(scan_pass, "_steps_of", noted)
+
+    context = await context_for(jobs.SCAN, {"root_id": root.id})
+    await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+
+    assert len(ran_on) == 1 and ran_on[0] != threading.get_ident()
