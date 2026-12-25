@@ -3,12 +3,14 @@
 
     python .github/scripts/shard_tests.py <index> <count>   the files of shard <index> of <count>
     python .github/scripts/shard_tests.py --alone           the files that run in a job of their own
+    python .github/scripts/shard_tests.py --deal <index> <count> <file>...
+                                                            that share of the files named
 
-Round-robin over the sorted list of every test file under pytest's `testpaths`, so every file lands
-in exactly one shard with nothing to keep up to date: a new test file or a new slice is in a shard
-the moment it exists, and the files of one large directory are spread across all of them rather
-than handed to one. Balanced by file count, not by duration; a file slow enough to dominate a
-shard goes in ALONE and gets a job of its own.
+Every test file under pytest's `testpaths` lands in exactly one shard with nothing to keep up to
+date: a new test file or a new slice is in a shard the moment it exists. The shards are dealt by
+how long each file takes, so they end together: a run is as long as its longest shard. The times
+are in scripts/test_file_seconds.tsv; a file with no line there counts as the middle one. A file
+slow enough to dominate a shard goes in ALONE and gets a job of its own.
 """
 
 from __future__ import annotations
@@ -22,6 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 #: Files run in a job of their own rather than in a shard, each because it alone is a large part of
 #: the suite's wall clock.
 ALONE = ("tests/gates/test_authz_matrix.py",)
+
+#: How long each test file took on a hosted runner: seconds, a tab, the file.
+SECONDS = ROOT / "scripts" / "test_file_seconds.tsv"
 
 
 def declared_testpaths(root: Path = ROOT) -> tuple[str, ...]:
@@ -42,11 +47,47 @@ def collected_files(root: Path = ROOT) -> list[str]:
     return sorted(found)
 
 
-def shard(files: list[str], index: int, count: int) -> list[str]:
-    """Shard `index` of `count`: every `count`-th file, starting at `index`, less the ALONE ones."""
+def recorded_seconds(path: Path = SECONDS) -> dict[str, float]:
+    """Each file's recorded seconds. No file of times, or a line that is not one, is no time."""
+    if not path.is_file():
+        return {}
+    found: dict[str, float] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        seconds, _, name = line.partition("\t")
+        try:
+            found[name.strip()] = float(seconds)
+        except ValueError:
+            continue
+    return found
+
+
+def deal(
+    files: list[str], index: int, count: int, seconds: dict[str, float] | None = None
+) -> list[str]:
+    """Share `index` of `count`: the longest file first, each to whichever share is lightest so
+    far, the lower number on a tie. The same answer on every machine, and every file in one share.
+    """
     if count < 1 or not 0 <= index < count:
         raise ValueError(f"shard {index} of {count} does not exist")
-    return [name for name in files if name not in ALONE][index::count]
+    known = recorded_seconds() if seconds is None else seconds
+    timed = sorted(known[name] for name in files if name in known)
+    # The middle recorded time, for a file nobody has timed yet.
+    middle = timed[len(timed) // 2] if timed else 1.0
+    loads = [0.0] * count
+    mine: list[str] = []
+    for name in sorted(files, key=lambda one: (-known.get(one, middle), one)):
+        lightest = loads.index(min(loads))
+        loads[lightest] += known.get(name, middle)
+        if lightest == index:
+            mine.append(name)
+    return sorted(mine)
+
+
+def shard(
+    files: list[str], index: int, count: int, seconds: dict[str, float] | None = None
+) -> list[str]:
+    """Shard `index` of `count` of the suite: its share of every file but the ALONE ones."""
+    return deal([name for name in files if name not in ALONE], index, count, seconds)
 
 
 def main(argv: list[str]) -> int:
@@ -54,6 +95,8 @@ def main(argv: list[str]) -> int:
         chosen = list(ALONE)
     elif len(argv) == 2 and all(one.isdigit() for one in argv):
         chosen = shard(collected_files(), int(argv[0]), int(argv[1]))
+    elif len(argv) > 3 and argv[0] == "--deal" and all(one.isdigit() for one in argv[1:3]):
+        chosen = deal(sorted(set(argv[3:])), int(argv[1]), int(argv[2]))
     else:
         sys.stderr.write(__doc__ or "")
         return 2

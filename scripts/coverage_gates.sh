@@ -26,8 +26,11 @@
 #   scripts/coverage_gates.sh            run every coverage gate, report, exit with the failure count
 #   scripts/coverage_gates.sh --jobs     print the concurrency budget and exit
 #   scripts/coverage_gates.sh --shard K/N [--list]
-#                                        run (or list) only shard K of N: the gates whose position
-#                                        in COV_LABELS, counted from nought, leaves K-1 over N
+#                                        run (or list) only shard K of N, dealt by how long each
+#                                        gate takes (cov_take_shard below)
+#   scripts/coverage_gates.sh --whole DIR
+#                                        hold each gate that runs in parts to 100% over the
+#                                        measurements its parts left under DIR (COV_PARTS)
 #
 # Sourced, it defines COV_LABELS / COV_FNS (the gates, in order), run_cov_gates (fan out and wait)
 # and the results the caller formats: COV_RCS, COV_SECS and the captured output under COV_DIR.
@@ -145,6 +148,64 @@ sift_ci_load_warning() {
 # is taken from the combined result, not from one worker's share.
 COV_INNER="${COV_INNER:-4}"
 
+# ---------------------------------------------------------------------------------------------
+# A gate in parts. A gate cannot be dealt across shards, so one that is longer than a shard's even
+# share sets the length of the whole run. Its test files are dealt into N parts by how long each
+# takes (.github/scripts/shard_tests.py --deal), every part is a gate in the lists below and
+# measures its share without being held to a figure, and leaves its measurements under COV_PARTS.
+# The 100% is taken from the parts combined, which is the figure the one gate reported: by
+# run_cov_gates when every part ran here, and by `--whole DIR` in a job of its own when the parts
+# ran in different shards. A part whose whole is taken nowhere fails, and says so.
+#
+# COV_PART_GATES names each such gate with its count; the names are the files' under COV_PARTS.
+# ---------------------------------------------------------------------------------------------
+COV_PART_GATES=("access 3")
+
+cov_parts_of() {  # cov_parts_of <name>: how many parts the gate runs in
+  local one
+  for one in "${COV_PART_GATES[@]}"; do
+    if [ "${one% *}" = "$1" ]; then printf '%s\n' "${one#* }"; return 0; fi
+  done
+  return 1
+}
+
+cov_part() {  # cov_part <name> <k> <n> <test-path>... <--cov=...>...
+  local name="$1" k="$2" n="$3" one tests=() rest=() mine=()
+  shift 3
+  for one in "$@"; do
+    case "$one" in --*) rest+=("$one") ;; *) tests+=("$one") ;; esac
+  done
+  _find_uv || return 2
+  mapfile -t mine < <("$UV" run python .github/scripts/shard_tests.py --deal "$(( k - 1 ))" "$n" "${tests[@]}")
+  if [ "${#mine[@]}" -eq 0 ]; then
+    echo "part $k of $n of the $name gate has no test file to run" >&2
+    return 2
+  fi
+  if [ -z "${COVERAGE_FILE:-}" ] || [ -z "${COV_PARTS:-}" ]; then
+    echo "a part of the $name gate measures nothing on its own: run it through run_cov_gates" >&2
+    return 2
+  fi
+  cov_measured 0 "${mine[@]}" "${rest[@]}" || return
+  mkdir -p "$COV_PARTS" && cp "$COVERAGE_FILE" "$COV_PARTS/$name.$k-of-$n"
+}
+
+cov_whole() {  # cov_whole <name> <dir>: the gate's parts under <dir>, combined and held to 100%
+  local name="$1" dir="$2" n k found parts=()
+  n="$(cov_parts_of "$name")" || return 2
+  _find_uv || return 2
+  for (( k = 1; k <= n; k++ )); do
+    found="$(find "$dir" -type f -name "$name.$k-of-$n" | head -1)"
+    if [ -z "$found" ]; then
+      echo "part $k of $n of the $name gate left no measurements under $dir" >&2
+      return 1
+    fi
+    parts+=("$found")
+  done
+  local whole="$dir/$name.whole"
+  COVERAGE_FILE="$whole" "$UV" run coverage combine --keep "${parts[@]}" || return
+  COVERAGE_FILE="$whole" "$UV" run coverage report --show-missing --fail-under=100
+}
+
 # A virtual environment puts its executables in `bin/` on POSIX and in `Scripts/` with an `.exe`
 # on Windows; a fallback that knew only the first could never fire on the platform Sift ships on.
 # Shared by the whole run and by a gate sourced alone.
@@ -164,7 +225,11 @@ _find_uv() {
   export UV
 }
 
-_cov() {  # _cov <test-path>... <--cov=...>...
+_cov() { cov_measured 100 "$@"; }  # _cov <test-path>... <--cov=...>...
+
+cov_measured() {  # cov_measured <percent the run is held to> <test-path>... <--cov=...>...
+  local under="$1"
+  shift
   _find_uv || return 2
   local split=()
   [ "$COV_INNER" -gt 1 ] && split=(-n "$COV_INNER")
@@ -181,7 +246,7 @@ _cov() {  # _cov <test-path>... <--cov=...>...
   # a failed test to be run again; unset, as on a checkout, the first failure is the result.
   local more=()
   [ -n "${COV_PYTEST_ARGS:-}" ] && read -ra more <<<"$COV_PYTEST_ARGS"
-  "$UV" run pytest "$@" "${split[@]}" "${more[@]}" --cov-branch --cov-report=term-missing --cov-fail-under=100
+  "$UV" run pytest "$@" "${split[@]}" "${more[@]}" --cov-branch --cov-report=term-missing --cov-fail-under="$under"
   rc=$?
   if [ -n "$own" ]; then
     unset COVERAGE_FILE
@@ -286,8 +351,12 @@ _access_tests() { grep -lE 'sift\.kernel\.access' src/sift/kernel/tests/test_*.p
 # slice (a studio's page, a song's wall, a tag's tree, a Site's filing, a refusal's weight): measured
 # by per-test coverage contexts over every slice test, not guessed, so the gate reads tested code
 # as tested.
-_cov_access() {
-  _cov $(_access_tests) src/sift/slices/people/tests/test_site_merge.py \
+#
+# In three parts: on its own it is the longest gate by half, and a run is as long as its longest
+# shard. See cov_part above.
+access_part() {  # access_part <k>
+  cov_part access "$1" "$(cov_parts_of access)" \
+    $(_access_tests) src/sift/slices/people/tests/test_site_merge.py \
     src/sift/slices/people/tests/test_merge.py src/sift/slices/people/tests/test_enrich.py \
     src/sift/slices/people/tests/test_merge_task.py \
     src/sift/slices/people/tests/test_facets.py src/sift/slices/sharing/tests/test_sharing.py \
@@ -307,6 +376,9 @@ _cov_access() {
     src/sift/slices/search/tests/test_forget_gone.py \
     --cov=sift.kernel.access
 }
+_cov_access_1() { access_part 1; }
+_cov_access_2() { access_part 2; }
+_cov_access_3() { access_part 3; }
 # The one place any external tool is started. Everything heavy Sift does happens on the far side of
 # this file (ffmpeg, ffprobe, the downloaders), so an untested branch here is not a coverage
 # statistic either: it is a tool left running after the work it belonged to was abandoned, or a
@@ -903,7 +975,9 @@ COV_LABELS=(
   "coverage: content identity gate"
   "coverage: library store gate"
   "coverage: perceptual hash gate"
-  "coverage: access rules gate"
+  "coverage: access rules gate, part 1 of 3"
+  "coverage: access rules gate, part 2 of 3"
+  "coverage: access rules gate, part 3 of 3"
   "coverage: wiring and secrets gate"
   "coverage: subprocess gate"
   "coverage: public net gate"
@@ -1050,7 +1124,9 @@ COV_FNS=(
   _cov_content
   _cov_library
   _cov_perceptual
-  _cov_access
+  _cov_access_1
+  _cov_access_2
+  _cov_access_3
   _cov_wiring
   _cov_subprocess
   _cov_public_net
@@ -1295,6 +1371,9 @@ run_cov_gates() {
   COV_DIR="$(mktemp -d)"
   COV_RCS=()
   COV_SECS=()
+  # Given by a caller that takes the whole of a gate in parts itself, from another job.
+  local parts_given="${COV_PARTS:-}"
+  export COV_PARTS="${COV_PARTS:-$COV_DIR/parts}"
 
   for (( i = 0; i < n; i++ )); do
     # Hold the line at the budget: start a gate only once a running one has finished.
@@ -1315,6 +1394,38 @@ run_cov_gates() {
     fi
     COV_RCS+=("$rc")
     COV_SECS+=("$secs")
+  done
+  cov_wholes_here "$parts_given"
+  # This run's own folder is gone with the run: the next one is not a caller that gave it.
+  [ -z "$parts_given" ] && unset COV_PARTS
+  return 0
+}
+
+# Each gate in parts that ran here: its whole, reported under its last part. All of its parts here
+# is the whole taken now; some of them with nowhere given to keep them is a figure nobody takes.
+cov_wholes_here() {  # cov_wholes_here <the COV_PARTS the caller gave, or nothing>
+  local given="$1" one name count i last here rc
+  for one in "${COV_PART_GATES[@]}"; do
+    name="${one% *}"
+    count="${one#* }"
+    last=""
+    here=0
+    for (( i = 0; i < ${#COV_FNS[@]}; i++ )); do
+      if [[ "${COV_FNS[$i]}" =~ ^_cov_${name}_[0-9]+$ ]]; then
+        last=$i
+        here=$(( here + 1 ))
+      fi
+    done
+    [ -z "$last" ] && continue
+    rc=0
+    if [ "$here" -eq "$count" ]; then
+      cov_whole "$name" "$COV_PARTS" >> "$COV_DIR/$last.out" 2>&1 || rc=$?
+    elif [ -z "$given" ]; then
+      printf 'only %s of the %s parts of the %s gate ran here and COV_PARTS names nowhere to keep them, so its 100%% is taken nowhere\n' \
+        "$here" "$count" "$name" >> "$COV_DIR/$last.out"
+      rc=1
+    fi
+    if [ "$rc" -ne 0 ] && [ "${COV_RCS[$last]}" = "0" ]; then COV_RCS[last]=$rc; fi
   done
 }
 
@@ -1345,6 +1456,16 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   if [ "${1:-}" = "--jobs" ]; then
     sift_ci_jobs
     exit 0
+  fi
+
+  if [ "${1:-}" = "--whole" ]; then
+    [ -d "${2:-}" ] || { echo "coverage_gates.sh: --whole wants the folder the parts were kept in" >&2; exit 2; }
+    failed=0
+    for one in "${COV_PART_GATES[@]}"; do
+      printf '>> coverage: the %s gate, its %s parts together\n' "${one% *}" "${one#* }"
+      cov_whole "${one% *}" "$2" || failed=$(( failed + 1 ))
+    done
+    exit "$failed"
   fi
 
   if [ "${1:-}" = "--shard" ]; then

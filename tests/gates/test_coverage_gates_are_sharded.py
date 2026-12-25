@@ -12,15 +12,22 @@ end together. Three ways a gate stops running without anything going red, each h
 
 And the two ways the dealing stops being worth having: a recorded time naming a gate that is gone,
 and shards that no longer end together.
+
+A gate longer than a shard's share runs in parts, and is held to its figure over the parts
+together. The ways that stops being the same gate are held here too: a part that is not in the
+lists, parts that do not cover the gate's files once each, and a whole that nothing takes.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml
 
 from tests.gates import posix_bash
 
@@ -153,3 +160,86 @@ def test_a_data_file_already_chosen_is_the_one_a_gate_measures_into() -> None:
     handed, after = _cov_with_a_stub_uv("export COVERAGE_FILE=chosen/data.cov;")
     assert handed == "chosen/data.cov"
     assert after == "after=chosen/data.cov"
+
+
+# ------------------------------------------------------------------------------ a gate in parts
+
+
+def _part_gates() -> dict[str, int]:
+    """Each gate that runs in parts, with how many."""
+    return {
+        name: int(count)
+        for name, count in (one.split() for one in _bash("printf '%s\\n' \"${COV_PART_GATES[@]}\""))
+    }
+
+
+def test_every_part_of_a_gate_in_parts_is_a_gate_in_the_lists() -> None:
+    functions = _bash("printf '%s\\n' \"${COV_FNS[@]}\"")
+    parts = _part_gates()
+    assert parts, "no gate runs in parts, and this file still holds one to it"
+    for name, count in parts.items():
+        listed = sorted(one for one in functions if re.fullmatch(rf"_cov_{name}_\d+", one))
+        assert listed == [f"_cov_{name}_{k}" for k in range(1, count + 1)], name
+        assert _bash(f"cov_parts_of {name}") == [str(count)]
+
+
+def test_the_parts_of_a_list_of_files_are_every_file_once() -> None:
+    """The parts are dealt by the suite's own dealer, which the shards are held to as well."""
+    spec = importlib.util.spec_from_file_location(
+        "shard_tests_under_test", REPO / ".github" / "scripts" / "shard_tests.py"
+    )
+    assert spec is not None and spec.loader is not None
+    shards = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(shards)
+    files = [f"t/test_{at}.py" for at in range(11)]
+    timed = {"t/test_3.py": 90.0, "t/test_7.py": 40.0, "t/test_9.py": 1.0}
+    for seconds in ({}, timed):
+        parts = [shards.deal(files, index, 3, seconds) for index in range(3)]
+        assert sorted(one for part in parts for one in part) == sorted(files)
+        assert all(parts)
+    alone = shards.deal(files, 0, 3, timed)
+    assert "t/test_3.py" in alone and "t/test_7.py" not in alone, "the two longest share a part"
+
+
+def _wholes(functions: str, given: str) -> list[str]:
+    """What `cov_wholes_here` leaves, with the whole itself replaced by a line that says it ran."""
+    return _bash(
+        'COV_DIR="$(mktemp -d)"; COV_PART_GATES=("slow 2"); '
+        f"COV_FNS=({functions}); COV_RCS=(); "
+        'for at in "${!COV_FNS[@]}"; do COV_RCS+=(0); : > "$COV_DIR/$at.out"; done; '
+        'cov_whole() { echo "whole of $1"; }; '
+        f'cov_wholes_here "{given}"; '
+        'echo "rcs=${COV_RCS[*]}"; cat "$COV_DIR"/*.out; rm -rf "$COV_DIR"'
+    )
+
+
+def test_a_gates_whole_is_taken_where_every_part_ran() -> None:
+    assert _wholes("_cov_other _cov_slow_1 _cov_slow_2", "") == ["rcs=0 0 0", "whole of slow"]
+
+
+def test_parts_kept_for_another_job_are_left_to_it() -> None:
+    assert _wholes("_cov_slow_1 _cov_other", "kept/here") == ["rcs=0 0"]
+
+
+def test_a_part_whose_whole_nothing_takes_fails() -> None:
+    """One shard run by hand: its part passes on any figure, so it must not read as the gate."""
+    rcs, said = _wholes("_cov_slow_2 _cov_other", "")
+    assert rcs == "rcs=1 0"
+    assert "only 1 of the 2 parts of the slow gate ran here" in said
+
+
+def test_the_suite_keeps_each_shards_parts_and_one_job_takes_the_whole() -> None:
+    jobs: dict[str, Any] = yaml.safe_load(SUITE.read_text(encoding="utf-8"))["jobs"]
+    shard = "\n".join(str(step.get("run", "")) for step in jobs["coverage"]["steps"])
+    assert 'COV_PARTS="$RUNNER_TEMP/coverage-parts"' in shard
+    kept = [
+        step["with"]
+        for step in jobs["coverage"]["steps"]
+        if "upload-artifact" in str(step.get("uses"))
+    ]
+    assert [one["name"] for one in kept] == ["coverage-parts-${{ matrix.shard }}"]
+    whole = jobs["coverage-whole"]
+    assert whole["needs"] == ["coverage"] and whole["runs-on"] == jobs["coverage"]["runs-on"]
+    steps = "\n".join(str(step.get("run", "")) for step in whole["steps"])
+    assert "--pattern 'coverage-parts-*'" in steps
+    assert 'coverage_gates.sh --whole "$RUNNER_TEMP/coverage-parts"' in steps
