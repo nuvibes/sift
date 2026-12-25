@@ -17,9 +17,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 
 import sift.slices.workbench.schema  # noqa: F401  (a write records an event in its table)
 from sift.kernel import lanes, uncached
+from sift.kernel.archives import ArchiveRefused
 from sift.kernel.content import identity_paths, identity_places, opened
 from sift.kernel.content.identity import ContentStore
 from sift.kernel.content.identity_paths import _confine_to_root
@@ -255,6 +257,35 @@ async def test_a_file_that_opens_after_nobody_waits_is_closed_off_the_loop(
     assert closed_on[0] is not threading.current_thread()
 
 
+async def test_a_file_that_would_not_open_after_nobody_waits_is_let_be(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    begun, go, settled = threading.Event(), threading.Event(), asyncio.Event()
+    raised: list[dict[str, Any]] = []
+    asyncio.get_running_loop().set_exception_handler(lambda _loop, said: raised.append(said))
+
+    def gone_meanwhile() -> OpenedFile:
+        begun.set()
+        go.wait(EVENTUALLY_SECONDS)
+        raise FileNotFoundError
+
+    unclaimed = opened._unclaimed
+
+    def noted(done: asyncio.Future[OpenedFile]) -> None:
+        settled.set()
+        unclaimed(done)
+
+    monkeypatch.setattr(opened, "_unclaimed", noted)
+    waiting = asyncio.create_task(open_to_watch(tmp_path / "clip.mp4", gone_meanwhile))
+    assert await asyncio.to_thread(begun.wait, EVENTUALLY_SECONDS)
+    waiting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+    go.set()
+    await asyncio.wait_for(settled.wait(), EVENTUALLY_SECONDS)
+    assert raised == []
+
+
 def test_what_is_no_file_is_nothing_there(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     clip = tmp_path / "clip.mp4"
     clip.write_bytes(b"x")
@@ -343,3 +374,56 @@ async def test_a_picture_somebody_waits_for_is_pulled_past_a_full_lane_and_the_c
         assert not identity_places._UPKEEP
     finally:
         lanes.install(None)
+
+
+async def test_a_recorded_file_is_opened_at_its_own_path(
+    content_store: ContentStore, library_root: LibraryRoot, settings: Any
+) -> None:
+    target = place("accepted.jpg", library_root, "one.jpg")
+    ingested = await content_store.ingest(
+        checked(target, settings), root_id=library_root.id, rel_path="one.jpg"
+    )
+
+    shown = await content_store.open_to_watch(ingested.location)
+    try:
+        assert shown.read(0, 1 << 20) == target.read_bytes()
+    finally:
+        shown.close()
+
+
+async def test_a_picture_is_shown_from_its_archive_and_one_not_in_it_is_refused(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    picture = (FIXTURES / "accepted.jpg").read_bytes()
+    with zipfile.ZipFile(library_root.path / "shoot.zip", "w") as writing:
+        writing.writestr("001.jpg", picture)
+    scratch = tmp_path / "001.jpg"
+    scratch.write_bytes(picture)
+    ingested = await content_store.ingest(
+        checked(scratch, settings),
+        root_id=library_root.id,
+        rel_path="shoot.zip/001.jpg",
+        archive_rel_path="shoot.zip",
+        member_path="001.jpg",
+    )
+
+    with pytest.raises(ArchiveRefused):
+        await content_store.open_to_watch(replace(ingested.location, member_path="002.jpg"))
+
+    kept, settled = identity_places._kept, asyncio.Event()
+
+    def noted(task: asyncio.Task[None]) -> None:
+        kept(task)
+        settled.set()
+
+    monkeypatch.setattr(identity_places, "_kept", noted)
+    with capture_logs() as logs:
+        shown = await content_store.open_to_watch(ingested.location)
+        assert shown.read(0, len(picture)) == picture
+        shown.close()
+        await asyncio.wait_for(settled.wait(), EVENTUALLY_SECONDS)
+    assert "content.cache_not_kept" not in [one["event"] for one in logs]

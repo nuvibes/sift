@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from .conftest import Library, sign_in, visible_ids
@@ -24,11 +25,27 @@ def _group(client: TestClient, name: str, *guests: str) -> str:
     return group_id
 
 
-def _give(client: TestClient, group_id: str, kind: str, thing: str, effect: str = "share") -> Any:
+def _give(
+    client: TestClient, group_id: str, kind: str, thing: str | None, effect: str = "share"
+) -> Any:
     body = {"group_id": group_id, "object_type": kind, "object_id": thing, "effect": effect}
     answer = client.put(f"{GROUPS}/grants", json=body)
     assert answer.status_code == 200, answer.text
     return answer.json()
+
+
+def _history(client: TestClient) -> list[str]:
+    feed = client.get("/api/ledger", params={"limit": 10})
+    assert feed.status_code == 200, feed.text
+    return ["".join(piece["text"] for piece in one["pieces"]) for one in feed.json()["items"]]
+
+
+def _told(client: TestClient, username: str) -> list[str]:
+    """What a guest's messages say, newest first; the client is left signed in as the admin."""
+    sign_in(client, "guest", username=username)
+    messages = client.get("/api/messages").json()["messages"]
+    sign_in(client, "admin")
+    return [str(one["what"]) for one in messages]
 
 
 def _guests(client: TestClient) -> tuple[str, str, str]:
@@ -198,22 +215,155 @@ def test_history_says_who_made_a_group_and_names_the_one_guest_added(
     inside, also, third = _guests(client)
     group = _group(client, "Zebrafinch", inside)
 
-    def lines() -> list[str]:
-        feed = client.get("/api/ledger", params={"limit": 10})
-        assert feed.status_code == 200, feed.text
-        return ["".join(piece["text"] for piece in one["pieces"]) for one in feed.json()["items"]]
-
-    assert "You created the group Zebrafinch" in lines()
+    assert "You created the group Zebrafinch" in _history(client)
     # One guest is named: "1 user" would say nobody.
-    assert "You added guest inside to the group Zebrafinch" in lines()
+    assert "You added guest inside to the group Zebrafinch" in _history(client)
 
     added = client.put(f"{GROUPS}/{group}/members", json={"user_ids": [also, third]})
     assert added.status_code == 200, added.text
-    assert "You added 3 guests to the group Zebrafinch" in lines()
+    assert "You added 3 guests to the group Zebrafinch" in _history(client)
 
     renamed = client.put(f"{GROUPS}/{group}", json={"name": "Waxwing"})
     assert renamed.status_code == 200, renamed.text
-    assert "You renamed the group Zebrafinch to Waxwing" in lines()
+    assert "You renamed the group Zebrafinch to Waxwing" in _history(client)
     # The same name again is no rename, and writes no line.
     client.put(f"{GROUPS}/{group}", json={"name": "Waxwing"})
-    assert sum(line.startswith("You renamed the group") for line in lines()) == 1
+    assert sum(line.startswith("You renamed the group") for line in _history(client)) == 1
+
+
+def test_a_guest_who_joins_is_told_of_each_thing_the_group_shares_and_once(
+    client: TestClient, library: Library
+) -> None:
+    inside, _, _ = _guests(client)
+    group = _group(client, "Zebrafinch")
+    _give(client, group, "tag", library.tag)
+    _give(client, group, "person", library.person)
+    _give(client, group, "global", None)
+    _give(client, group, "item", library.second, "restrict")
+    assert _told(client, "inside") == []
+
+    member = f"{GROUPS}/{group}/members"
+    assert client.put(member, json={"user_ids": [inside]}).status_code == 200
+    told = _told(client, "inside")
+    # Three things shared; the file kept from the group is not named to them.
+    assert sorted(told) == [
+        "You were given access to seeded person",
+        "You were given access to seeded tag",
+        "You were given access to the whole library",
+    ]
+
+    # Somebody already in it is not added again: no message, and no line on History.
+    said = _history(client)
+    again = client.put(member, json={"user_ids": [inside]})
+    assert [one["username"] for one in again.json()["members"]] == ["inside"]
+    assert _told(client, "inside") == told
+    assert _history(client) == said
+
+
+def test_taking_out_a_guest_who_is_not_in_the_group_changes_nothing(
+    client: TestClient, library: Library
+) -> None:
+    inside, _, outside = _guests(client)
+    group = _group(client, "Zebrafinch", inside)
+    _give(client, group, "tag", library.tag)
+    said = _history(client)
+
+    answer = client.delete(f"{GROUPS}/{group}/members/{outside}")
+
+    assert answer.status_code == 200, answer.text
+    assert [one["username"] for one in answer.json()["members"]] == ["inside"]
+    assert _history(client) == said
+    assert _seen_by(client, "inside") == [library.first]
+
+
+def test_every_press_on_a_group_that_is_not_there_says_so(
+    client: TestClient, library: Library
+) -> None:
+    inside, _, _ = _guests(client)
+    grant = {
+        "group_id": "missing",
+        "object_type": "tag",
+        "object_id": library.tag,
+        "effect": "share",
+    }
+    answers = [
+        client.put(f"{GROUPS}/missing/members", json={"user_ids": [inside]}),
+        client.delete(f"{GROUPS}/missing/members/{inside}"),
+        client.post(f"{GROUPS}/grants/revoke", json=grant),
+    ]
+    assert [one.status_code for one in answers] == [404] * 3
+    assert len({one.json()["detail"] for one in answers}) == 1
+
+
+def test_a_group_is_refused_a_grant_that_could_match_nothing(
+    client: TestClient, library: Library
+) -> None:
+    inside, _, _ = _guests(client)
+    group = _group(client, "Zebrafinch", inside)
+    said = _history(client)
+    for kind, thing in (("tag", None), ("global", library.tag)):
+        grant = {"group_id": group, "object_type": kind, "object_id": thing, "effect": "share"}
+        named = {"object_type": kind} | ({} if thing is None else {"object_id": thing})
+        refused = [
+            client.put(f"{GROUPS}/grants", json=grant),
+            client.post(f"{GROUPS}/grants/revoke", json=grant),
+            client.get(f"{GROUPS}/on", params=named),
+        ]
+        assert [one.status_code for one in refused] == [422] * 3, kind
+        assert len({one.json()["detail"] for one in refused}) == 1, kind
+    assert client.get(f"{GROUPS}/{group}").json()["things"] == 0
+    assert _history(client) == said
+    assert _seen_by(client, "inside") == []
+
+
+@pytest.mark.parametrize("press", ["remove", "share"])
+def test_a_group_another_admin_removed_during_the_press_is_said_to_be_gone(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch, press: str
+) -> None:
+    inside, _, _ = _guests(client)
+    group = _group(client, "Zebrafinch", inside)
+    said = _history(client)
+    access = client.app.state.sharing._access  # type: ignore[attr-defined]
+    read = access.lost_with_group
+
+    async def removed_after_the_read(group_id: str) -> Any:
+        found = await read(group_id)
+        await access.remove_group(group_id)
+        return found
+
+    monkeypatch.setattr(access, "lost_with_group", removed_after_the_read)
+    if press == "remove":
+        answer = client.delete(f"{GROUPS}/{group}")
+    else:
+        grant = {"object_type": "tag", "object_id": library.tag, "effect": "share"}
+        answer = client.put(f"{GROUPS}/grants", json={"group_id": group, **grant})
+
+    assert answer.status_code == 404, answer.text
+    # No line for a press that did nothing; the lines from before say the group has gone.
+    assert len(_history(client)) == len(said)
+    assert _told(client, "inside") == []
+
+
+def test_lifting_a_restrict_leaves_the_message_of_what_the_group_shares(
+    client: TestClient, library: Library
+) -> None:
+    inside, _, _ = _guests(client)
+    group = _group(client, "Zebrafinch")
+    _give(client, group, "tag", library.tag)
+    withheld = {
+        "object_type": "tag",
+        "object_id": library.tag,
+        "subject_user_id": inside,
+        "effect": "restrict",
+    }
+    assert client.put("/api/sharing", json=withheld).status_code == 200
+    added = client.put(f"{GROUPS}/{group}/members", json={"user_ids": [inside]})
+    assert added.status_code == 200, added.text
+    assert _seen_by(client, "inside") == []
+
+    (left,) = client.post("/api/sharing/revoke", json=withheld).json()
+
+    assert (left["effect"], left["direct"]) == ("share", False)
+    assert _seen_by(client, "inside") == [library.first]
+    [told] = _told(client, "inside")
+    assert "seeded tag" in told

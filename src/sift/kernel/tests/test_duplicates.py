@@ -100,6 +100,18 @@ async def test_videos_nothing_has_fingerprinted_are_counted(
     assert await reads.awaiting_fingerprint() == 1
 
 
+async def test_one_waiting_video_is_named_until_every_video_has_been_looked_at(
+    db: Database, reads: DuplicateReads
+) -> None:
+    await add_asset(db, "a-picture", media_type="image", videohash=None)
+    await add_asset(db, "done")
+    await db.execute("UPDATE assets SET oshash = 'abc' WHERE id = 'done'")
+    assert await reads.awaiting_one() is None
+
+    await add_asset(db, "waiting")
+    assert await reads.awaiting_one() == "waiting"
+
+
 async def test_a_photograph_is_never_waiting_on_a_video_fingerprint(
     db: Database, reads: DuplicateReads
 ) -> None:

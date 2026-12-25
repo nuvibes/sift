@@ -680,3 +680,74 @@ async def test_files_gone_from_disk_are_counted_and_left_to_their_task(
     assert job_of(GoneFiles.name) == CLEAR_GONE
     assert await GoneFiles(resources).run() == 0
     assert (await GoneFiles(resources).survey()).count == 1
+
+
+async def test_only_a_file_with_no_copy_left_is_named_by_its_last_one(
+    resources: Resources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The places of the rest are not read."""
+    here, gone, nowhere = [
+        await _asset(resources, placed=True),
+        await _asset(resources, placed=True),
+        await _asset(resources, placed=False),
+    ]
+    await resources.database.execute(
+        "UPDATE asset_locations SET status = 'missing', filename = 'old.jpg' WHERE asset_id = ?",
+        (gone,),
+    )
+    asked: list[list[str]] = []
+    real = ContentStore.locations_of
+
+    async def noted(self: ContentStore, asset_ids: list[str]) -> Any:
+        asked.append(asset_ids)
+        return await real(self, asset_ids)
+
+    monkeypatch.setattr(ContentStore, "locations_of", noted)
+
+    assert await tidy.names_of(resources, [here]) == {here: "a.jpg"}
+    assert asked == []
+    assert await tidy.names_of(resources, [here, gone, nowhere]) == {here: "a.jpg", gone: "old.jpg"}
+    assert asked == [[gone, nowhere]]
+
+
+def test_a_kept_count_is_too_old_to_delete_from_after_an_hour() -> None:
+    def counted(at: int | None) -> Leftovers:
+        return Leftovers(
+            name="x", title="X", detail="", lost="", noun="file", nouns="files", count=1,
+            surveyed_at=at,
+        )  # fmt: skip
+
+    limit = _EPOCH + tidy.SURVEY_FRESH_FOR
+    assert not tidy.is_stale(counted(_EPOCH), now=limit)
+    assert tidy.is_stale(counted(_EPOCH), now=limit + 1)
+    assert not tidy.is_stale(counted(None), now=limit + 1), "counted just now"
+    # Against the clock, where no moment is handed.
+    assert tidy.is_stale(counted(_EPOCH))
+    assert not tidy.is_stale(counted(int(time.time())))
+
+
+async def test_what_one_costly_tidying_would_remove_is_its_last_survey(
+    resources: Resources,
+) -> None:
+    _WALKED.clear()
+    walks = _Walks(resources)
+    assert (await tidy.current(resources, walks)).count is None
+    await remember_survey(resources, walks)
+    assert (await tidy.current(resources, walks)).count == 7
+    assert _WALKED == ["walks-the-disk"], "read once, by the survey"
+
+
+async def test_the_records_with_no_file_are_paged_by_id_without_the_recent_ones(
+    resources: Resources,
+) -> None:
+    old = sorted([await _asset(resources, placed=False) for _ in range(3)])
+    fresh = await _asset(resources, placed=False)
+    await _asset(resources, placed=True)
+    await resources.database.execute(
+        "UPDATE assets SET stranded_at = ? WHERE id = ?", (int(time.time()) - 60, fresh)
+    )
+
+    stranded = StrandedAssets(resources)
+    assert await stranded.files("", 2) == old[:2]
+    assert await stranded.files(old[1], 2) == old[2:]
+    assert await stranded.files(old[2], 2) == []

@@ -1812,3 +1812,125 @@ def test_the_shell_hears_its_word_in_one_write(monkeypatch: pytest.MonkeyPatch) 
     log_module.tell_the_shell("sift.listening")
 
     assert writes == ["sift.listening\n", "<flush>"]
+
+
+# --- what a recording asks of the log ---------------------------------------------------------------
+
+
+@pytest.fixture
+def recording_ended() -> Iterator[None]:
+    """Whatever a recording turned on is off again, and the root logger is as it was."""
+    chosen = log_module._chosen_detailed
+    with log_module.root_handed_back():
+        yield
+        log_module.set_write_sink(None)
+        log_module.tag_requests(False)
+        log_module.hold_detailed(False)
+        log_module._chosen_detailed = chosen
+
+
+@pytest.mark.parametrize("chosen", [False, True], ids=["ordinary", "detailed"])
+def test_a_recording_holds_full_detail_and_then_the_setting_stands_again(
+    chosen: bool, recording_ended: None
+) -> None:
+    configure_logging("INFO")
+    log_module.apply_log_preferences(detailed=chosen, per_file_bytes=1024)
+    setting = log_module.root_level()
+    assert setting == (logging.DEBUG if chosen else logging.INFO)
+
+    log_module.hold_detailed(True)
+    assert log_module.root_level() == logging.DEBUG
+    # A setting saved while it runs does not end the hold.
+    log_module.apply_log_preferences(detailed=False, per_file_bytes=1024)
+    assert log_module.root_level() == logging.DEBUG
+
+    log_module.apply_log_preferences(detailed=chosen, per_file_bytes=1024)
+    log_module.hold_detailed(False)
+    assert log_module.root_level() == setting
+
+
+class _Heard(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(record.getMessage())
+
+
+def test_a_listener_hears_each_line_scrubbed_until_it_stops(recording_ended: None) -> None:
+    configure_logging("INFO")
+    ears = _Heard()
+    log = get_logger("recorded")
+
+    log_module.listen(ears, True)
+    assert log_module.listening(_Heard) == [ears]
+    log.info("sign.in", password="hunter2")
+    log_module.listen(ears, False)
+    log.info("after.it")
+
+    assert log_module.listening(_Heard) == []
+    [line] = ears.lines
+    assert "sign.in" in line and "hunter2" not in line
+
+
+def test_the_root_handed_back_closes_only_what_was_added(tmp_path: Path) -> None:
+    root = logging.getLogger()
+    level, before = root.level, log_module.root_handlers()
+    added = logging.FileHandler(tmp_path / "added.log")
+
+    with pytest.raises(RuntimeError), log_module.root_handed_back():
+        root.setLevel(logging.CRITICAL)
+        root.handlers[:] = [added]
+        raise RuntimeError("the start failed")
+
+    assert (root.level, log_module.root_handlers()) == (level, before)
+    assert added.stream is None
+
+
+def test_a_request_s_lines_carry_its_id_only_while_a_recording_runs(
+    recording_ended: None,
+) -> None:
+    configure_logging("INFO")
+    ears = _Heard()
+    log_module.listen(ears, True)
+    log = get_logger("answering")
+
+    with log_module.request_tagged("0123456789abcdef"):
+        log.info("not.recorded")
+    log_module.tag_requests(True)
+    with log_module.request_tagged("0123456789abcdef"):
+        log.info("recorded")
+    log.info("between.requests")
+
+    assert ["0123456789abcdef" in line for line in ears.lines] == [False, True, False]
+
+
+def test_a_write_block_is_reported_to_whoever_records_and_never_fails_the_write(
+    recording_ended: None,
+) -> None:
+    heard: list[tuple[float, float, float]] = []
+    asked: list[float] = []
+
+    def angry(began: float, _got: float, _ended: float) -> None:
+        asked.append(began)
+        raise RuntimeError("no")
+
+    log_module.report_write_block(0.0, 0.1, 0.2)
+    log_module.set_write_sink(lambda *block: heard.append(block))
+    log_module.report_write_block(1.0, 2.0, 3.0)
+    log_module.set_write_sink(angry)
+    log_module.report_write_block(4.0, 5.0, 6.0)
+    log_module.set_write_sink(None)
+    log_module.report_write_block(7.0, 8.0, 9.0)
+
+    assert (heard, asked) == ([(1.0, 2.0, 3.0)], [4.0])
+
+
+def test_a_job_says_the_most_memory_any_one_of_its_tools_used() -> None:
+    cost = log_module.JobCost(began=0.0)
+    cost.launched(0.0, 0.1, 0)
+    assert cost.summary(ended=1.0)["tool_peak_memory_mb"] is None
+    cost.launched(0.1, 0.2, 0, 300 << 20)
+    cost.launched(0.2, 0.3, 0, 5 << 20)
+    assert cost.summary(ended=1.0)["tool_peak_memory_mb"] == 300

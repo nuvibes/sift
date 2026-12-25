@@ -31,6 +31,7 @@ from sift.kernel.content.identity import (
     lacks_derivative,
     lacks_fingerprint,
 )
+from sift.kernel.content.identity_counts import wanted_by_both, wanted_inside
 from sift.kernel.content.schema import CONTENT_COMPONENT, LIBRARY_COMPONENT
 from sift.kernel.db import Connection, Database, registered_components
 from sift.kernel.ids import new_id
@@ -735,6 +736,47 @@ async def test_a_folder_that_refuses_a_piece_of_work_takes_its_files_out_of_ever
     narrowed = replace(lacking, product=thumbs, within=within)
     assert await store.count_lacking([lacking]) == Lacking(each=(3,), files=3)
     assert await store.count_lacking([narrowed]) == Lacking(each=(2,), files=2)
+
+
+async def test_folders_that_turn_work_on_count_their_files_and_no_others(
+    content_store: ContentStore, library_root: LibraryRoot, temp_db: Database
+) -> None:
+    """With the library's own answer off. A piece of work that two choices turn on wants a file
+    that is in a folder of each, and a copy that has gone missing still counts as there."""
+    video = next(media for media in ALLOWED_MEDIA if media.kind is Kind.VIDEO)
+    allowing = new_id()
+    await temp_db.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'yes', '/yes', 0)",
+        (allowing,),
+    )
+    for digest, roots in (
+        ("allowed", (allowing,)),
+        ("both", (allowing, library_root.id)),
+        ("outside", (library_root.id,)),
+    ):
+        asset, _ = await content_store.upsert_asset(digest=digest, media=video, size_bytes=1)
+        for root in roots:
+            await content_store.add_location(asset_id=asset.id, root_id=root, rel_path=digest)
+    await temp_db.execute(
+        "UPDATE asset_locations SET status = 'missing' WHERE rel_path = 'allowed'"
+    )
+
+    assert wanted_inside([]) is None
+    assert wanted_inside([[], []]) is None
+    one_key = wanted_inside([[allowing]])
+    assert await content_store.asset_count(one_key) == 2
+    two_keys = wanted_inside([[allowing], [library_root.id]])
+    assert await content_store.asset_count(two_keys) == 1
+
+    refusing = identity.wanted_outside([[library_root.id]])
+    assert wanted_by_both(None, None) is None
+    assert wanted_by_both(one_key, None) == one_key
+    assert wanted_by_both(None, refusing) == refusing
+    # The refusing folder's own files go, and the one also in the allowing folder stays.
+    assert await content_store.asset_count(refusing) == 2
+    either = wanted_inside([[allowing, library_root.id]])
+    assert await content_store.asset_count(either) == 3
+    assert await content_store.asset_count(wanted_by_both(either, refusing)) == 2
 
 
 async def test_an_arriving_files_fingerprints_write_no_line_of_their_own(

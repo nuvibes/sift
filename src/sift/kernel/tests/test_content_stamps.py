@@ -15,6 +15,8 @@ asserts the migration turned it into itself.
 
 from __future__ import annotations
 
+import json
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -25,8 +27,9 @@ from blake3 import blake3
 # workbench's own table, so a database built without that component has nowhere to put it.
 # Imported for the registration, nothing else.
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel.changes import About
 from sift.kernel.config import Settings
-from sift.kernel.content import hashing
+from sift.kernel.content import hashing, identity_probes
 from sift.kernel.content import schema as content_schema
 from sift.kernel.content.identity import (
     PROBE_VERSION,
@@ -421,3 +424,87 @@ async def test_the_files_with_sound_are_counted_apart_from_the_library(
         await store.add_location(asset_id=asset_id, root_id=library_root.id, rel_path=asset_id)
     assert await store.wanting_count("music") == 1
     assert await store.asset_count() == 2
+
+
+# --- a video whose pixels are not square
+
+
+def _reading(ratio: str) -> ProbeKeep:
+    """A kept answer of a 720 by 576 video whose pixels have this ratio."""
+    video = {"codec_type": "video", "width": 720, "height": 576, "sample_aspect_ratio": ratio}
+    said = json.dumps({"format": {}, "streams": [video]}, separators=(",", ":"))
+    return ProbeKeep(body=zlib.compress(said.encode()), tool="ffprobe")
+
+
+async def _drawn_squeezed(store: ContentStore, temp_db: Database) -> str:
+    """A video stored at the size of its pixels, with its own still and a loop's."""
+    asset_id = await _one_video(temp_db)
+    await temp_db.execute("UPDATE assets SET width = 720, height = 576 WHERE id = ?", (asset_id,))
+    for params in ({}, {"at_ms": 400}):
+        await store.add_derivative(
+            asset_id, DerivativeKind.THUMB, extension="jpg", params=params, size_bytes=1
+        )
+    return asset_id
+
+
+async def _size_and_recipes(temp_db: Database, asset_id: str) -> tuple[int, int, set[int]]:
+    row = await temp_db.fetch_one("SELECT width, height FROM assets WHERE id = ?", (asset_id,))
+    assert row is not None
+    made = await temp_db.fetch_all(
+        "SELECT recipe_version FROM derivatives WHERE asset_id = ?", (asset_id,)
+    )
+    return row["width"], row["height"], {one["recipe_version"] for one in made}
+
+
+_CURRENT = RECIPE_VERSIONS[DerivativeKind.THUMB]
+
+
+async def test_the_catch_up_owes_every_picture_of_a_video_drawn_squeezed(
+    store: ContentStore, temp_db: Database
+) -> None:
+    wide = await _drawn_squeezed(store, temp_db)
+    square = await _drawn_squeezed(store, temp_db)
+
+    await store.keep_probe(wide, _reading("64:45"), width=1024, height=576)
+    await store.keep_probe(square, _reading("1:1"), width=720, height=576)
+
+    assert await _size_and_recipes(temp_db, wide) == (1024, 576, {0})
+    assert await store.stills_owed_again(wide) == [400]
+    assert await _size_and_recipes(temp_db, square) == (720, 576, {_CURRENT})
+    assert await store.stills_owed_again(square) == []
+
+
+async def test_a_new_reading_owes_the_pictures_made_at_another_size(
+    store: ContentStore, temp_db: Database
+) -> None:
+    asset_id = await _drawn_squeezed(store, temp_db)
+
+    await store.record_probe(asset_id, width=1024, height=576, keep=_reading("64:45"))
+    assert await _size_and_recipes(temp_db, asset_id) == (1024, 576, {0})
+
+    # The same answer again owes nothing: the size its pictures are made at already stands.
+    await temp_db.execute("UPDATE derivatives SET recipe_version = ?", (_CURRENT,))
+    await store.record_probe(asset_id, width=1024, height=576, keep=_reading("64:45"))
+    assert await _size_and_recipes(temp_db, asset_id) == (1024, 576, {_CURRENT})
+
+
+async def test_a_size_stored_squeezed_is_put_right_once_from_the_kept_reading(
+    store: ContentStore, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asset_id = await _drawn_squeezed(store, temp_db)
+    kept = _reading("64:45")
+    await temp_db.execute(
+        "INSERT INTO asset_probes (asset_id, probe_version, probed_at, tool, body)"
+        " VALUES (?, 1, 1, ?, ?)",
+        (asset_id, kept.tool, kept.body),
+    )
+    told: list[object] = []
+    monkeypatch.setattr(identity_probes, "announce", lambda _to, about: told.append(about))
+    monkeypatch.setattr(identity_probes, "announce_picture", lambda _to: told.append("picture"))
+
+    assert await store.take_shown_size(asset_id) is True
+    assert await _size_and_recipes(temp_db, asset_id) == (1024, 576, {0})
+    assert told == ["picture", About.LIBRARY], "open screens draw it again"
+
+    assert await store.take_shown_size(asset_id) is False
+    assert len(told) == 2

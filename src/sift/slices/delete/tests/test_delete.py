@@ -16,6 +16,7 @@ import pytest
 # The event tables belong to the workbench slice, registered here.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
+from sift.kernel.access.job_lines import MOST_KEPT
 from sift.kernel.content import ContentStore, DerivativeKind
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -36,6 +37,7 @@ from sift.slices.delete.service import (
     remove_directory,
 )
 from sift.testing.fixtures import hide
+from sift.testing.writes import some_files
 
 from .conftest import Library, RecordingPlaybackCache
 
@@ -1134,3 +1136,24 @@ async def test_a_later_stretch_keeps_the_sentence_an_earlier_one_gave(
 
     assert allowed == [one.asset.id]
     assert (tally.skipped, tally.reason, tally.many) == (2, "Said first.", "Said first, of many.")
+
+
+async def test_past_the_most_a_row_names_every_file_kept_is_still_counted(
+    temp_db: Database, deleter: Deleter, managed: Library, admin: Viewer
+) -> None:
+    """Files moved out of their folder with Sift not looking: the answer names the first of them
+    with why, as many as a row may name, and counts them all."""
+    chosen = await some_files(temp_db, MOST_KEPT + 2)
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename,"
+            " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 0, 0)",
+            [(new_id(), one, managed.root.id, f"{one}.jpg", f"{one}.jpg") for one in chosen],
+        )
+
+    done = await deleter.remove_many(chosen, mode="disk", actor=admin)
+
+    assert (done.removed, done.skipped, done.moved) == (0, MOST_KEPT + 2, MOST_KEPT + 2)
+    assert done.why == dict.fromkeys(chosen[:MOST_KEPT], "moved")
+    assert done.stayed == tuple(chosen[:MOST_KEPT])
+    assert done.kept == dict.fromkeys(chosen, "moved")

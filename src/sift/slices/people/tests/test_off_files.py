@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -32,7 +33,7 @@ from sift.slices.people.tests.conftest import (
     write,
 )
 from sift.slices.workbench.store import Store as WorkbenchStore
-from sift.testing.fixtures import World, create_user
+from sift.testing.fixtures import World, create_user, hide
 from sift.testing.writes import Writes, some_files
 
 pytestmark = [pytest.mark.integration]
@@ -459,6 +460,31 @@ async def test_an_undo_after_the_person_was_deleted_says_why_nothing_goes_back(
 
     assert answered == Reversal(put_back=0, of=1, said=GONE_SAID)
     assert await temp_db.fetch_all("SELECT 1 FROM asset_people") == []
+
+
+async def test_an_undo_while_the_person_is_in_a_locked_hidden_moves_nothing_and_says_nothing(
+    temp_db: Database, access: Repository
+) -> None:
+    told = _Told()
+    off, ledger, admin, ada = await _built(temp_db, access, told)
+    [file] = await some_files(temp_db, 1)
+    await PeopleService(temp_db, access).assign([file], [ada], actor=Actor.user(admin.id))
+    done = await off.take_off(admin, ada, ADA, [file])
+    receipt = await ledger.decision(done.decision_id)
+    assert receipt is not None
+    await hide(temp_db, "person", ada, admin.id)
+    told.files.clear()
+
+    # A bare no: a sentence here would tell of somebody the reader is not shown.
+    assert await off.reverse(admin, receipt.id, receipt.payload) is False
+    assert await temp_db.fetch_all("SELECT 1 FROM asset_people") == []
+    assert told.files == []
+
+    # Nothing was used up: with Hidden open the same undo puts her back.
+    opened = replace(admin, show_hidden=True)
+    assert await off.reverse(opened, receipt.id, receipt.payload) is True
+    [row] = await temp_db.fetch_all("SELECT asset_id FROM asset_people")
+    assert row["asset_id"] == file
 
 
 async def test_a_file_in_hidden_is_counted_and_never_named(

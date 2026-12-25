@@ -42,6 +42,7 @@ from sift.kernel.content.hashing import (
     hash_file,
     identity_file,
     identity_ranges,
+    whole_digest_of,
 )
 from sift.kernel.content.identity import (
     ContentStore,
@@ -151,6 +152,15 @@ async def test_a_file_that_grew_since_its_identity_was_checked_is_refused(tmp_pa
         handle.write(b"more")
     with pytest.raises(FileStillChanging):
         await identity_file(proof)
+
+
+async def test_a_known_file_is_digested_whole_and_refused_at_another_size(tmp_path: Path) -> None:
+    target = tmp_path / "clip.mp4"
+    target.write_bytes(b"every byte of it")
+
+    assert await whole_digest_of(target, 16) == real_blake3(b"every byte of it").hexdigest()
+    with pytest.raises(FileStillChanging):
+        await whole_digest_of(target, 15)
 
 
 @pytest.mark.regression

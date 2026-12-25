@@ -379,6 +379,44 @@ async def test_a_survivor_removed_part_way_frees_the_ones_going(
     assert not await merging.touching(temp_db, PERSON, [going])
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("before", ["survivor removed", "an earlier run finished"])
+async def test_a_task_with_nothing_left_to_merge_says_so_and_reads_no_file_again(
+    temp_db: Database, access: Repository, job_queue: JobQueue, clean_handlers: None, before: str
+) -> None:
+    service, admin, going, kept = await _two_people(temp_db, access)
+    reindexed = _Reindexed()
+    merge_task.register(
+        database=temp_db,
+        access=access,
+        service=service,
+        reindexer=reindexed,  # type: ignore[arg-type]
+    )
+    await merge_paged.begin_people(
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+    )
+    await merge_task.start(job_queue, PERSON, kept, actor_id=admin.id)
+
+    async def moved(_rows: int) -> None:
+        return None
+
+    removed = before == "survivor removed"
+    if removed:
+        await temp_db.execute("DELETE FROM people WHERE id = ?", (kept,))
+    else:
+        assert await merge_paged.carry_out(temp_db, access, PERSON, kept, moved=moved) == 1
+    job = await job_queue.claim("worker")
+    assert job is not None
+    context = JobContext(job=job, worker_id="worker", queue=job_queue)
+
+    await registered_handlers()[merge_task.MERGE_PEOPLE](context)
+
+    assert context.noted == "Nothing to merge."
+    assert reindexed.queued == []
+    # The files are on whoever is left, all of them.
+    assert await count_of(temp_db, _ON, (going if removed else kept,)) == FILES
+
+
 def test_a_large_merge_of_sites_answers_with_its_task(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -306,6 +306,25 @@ async def test_every_registered_queue_says_whether_its_decisions_are_final(
         assert isinstance(registered.reversible, bool)
 
 
+def test_undo_is_offered_only_where_the_decision_can_be_taken_back() -> None:
+    """A whole queue can be final, or one decision of it, told apart by what it wrote down."""
+
+    class SomeAreFinal(Receipts):
+        def is_final(self, payload: str) -> bool:
+            return payload == "deleted"
+
+    bench = Workbench()
+    bench.register(FakeQueue("folders"))
+    bench.register(FakeQueue("erased", reversible=False))
+    bench.register_reverser(SomeAreFinal("copies"))
+
+    assert not bench.is_final("folders", "deleted")
+    assert bench.is_final("erased", "")
+    assert bench.is_final("copies", "deleted")
+    assert not bench.is_final("copies", "kept")
+    assert not bench.is_final("nothing-like-that", "deleted")
+
+
 def test_a_payload_is_read_as_a_record_and_anything_else_holds_nothing() -> None:
     assert payload_held('{"asset_id": "a1", "count": 2}') == {"asset_id": "a1", "count": 2}
     assert payload_held("{not json") == {}

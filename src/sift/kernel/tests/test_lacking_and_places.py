@@ -6,10 +6,13 @@ fails)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from sift.kernel.content import ContentStore, DerivativeKind, backlog
 from sift.kernel.content.backlog import Term
+from sift.kernel.content.identity_places import _holds_anything
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_backlog_counts import _file, _picture, _terms
@@ -159,6 +162,111 @@ async def test_a_folder_s_files_are_known_by_path_and_no_move_is_in_progress(
     assert list(known) == ["trip/a.png"] and known["trip/a.png"].probed
     assert not await content_store.moving_at(library_root.id, "trip/a.png")
     assert not await content_store.folder_moving(library_root.id)
+
+
+async def test_a_folder_s_archives_are_listed_with_their_pictures_on_disk(
+    temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    folder = new_id()
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, rel_path, name) VALUES (?, ?, 'trip', 'trip')",
+        (folder, library_root.id),
+    )
+    shoot: list[str] = []
+    for name in ("02", "01"):
+        picture, place = await _place(
+            temp_db,
+            library_root,
+            f"trip/shoot.zip/{name}.png",
+            archive="trip/shoot.zip",
+            folder_id=folder,
+        )
+        await temp_db.execute(
+            "UPDATE asset_locations SET first_seen_at = ? WHERE id = ?", (len(shoot), place)
+        )
+        shoot.append(picture)
+    other, _ = await _place(
+        temp_db, library_root, "trip/b.zip/01.png", archive="trip/b.zip", folder_id=folder
+    )
+    await _place(
+        temp_db,
+        library_root,
+        "trip/gone.zip/01.png",
+        archive="trip/gone.zip",
+        folder_id=folder,
+        status="missing",
+    )
+    await _place(temp_db, library_root, "trip/plain.png", folder_id=folder)
+    await _place(temp_db, library_root, "top.zip/01.png", archive="top.zip")
+
+    assert await content_store.archives_in(folder) == {
+        (library_root.id, "trip/shoot.zip"): shoot,
+        (library_root.id, "trip/b.zip"): [other],
+    }
+
+
+async def test_files_are_matched_together_each_by_its_name_size_and_age(
+    temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    _, first = await _place(temp_db, library_root, "a/one.png")
+    _, copy = await _place(temp_db, library_root, "b/one.png")
+    _, second = await _place(temp_db, library_root, "a/two.png")
+    await _place(temp_db, library_root, "set.zip/one.png", archive="set.zip")
+    await temp_db.execute("UPDATE asset_locations SET mtime = 7")
+
+    found = await content_store.recorded_like(
+        [("two.png", 10, 7), ("one.png", 11, 7), ("one.png", 10, 8), ("one.png", 10, 7)]
+    )
+
+    assert [{one.id for one in places} for places in found] == [
+        {second},
+        set(),
+        set(),
+        {first, copy},
+    ]
+
+
+async def test_a_copy_is_proved_gone_only_in_a_folder_that_answers_and_holds_something(
+    temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    _, place = await _place(temp_db, library_root, "a.png", status="missing")
+    was = await content_store.location(place)
+    assert was is not None
+
+    assert not await content_store.proved_gone(was), "an empty folder is a drive not mounted"
+    (library_root.path / "other.png").write_bytes(b"x")
+    assert await content_store.proved_gone(was)
+    assert not await content_store.proved_gone(replace(was, root_id=new_id()))
+    assert not await content_store.proved_gone(replace(was, rel_path="../a.png"))
+    (library_root.path / "a.png").write_bytes(b"x")
+    assert not await content_store.proved_gone(was), "it is there"
+
+    away = library_root.path / "unplugged"
+    await temp_db.execute("UPDATE library_roots SET abs_path = ?", (str(away),))
+    assert not await content_store.proved_gone(was)
+    assert not _holds_anything(away)
+
+
+async def test_the_other_copies_end_with_the_last_ones_only_when_each_is_proved_gone(
+    temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    (library_root.path / "going.png").write_bytes(b"x")
+    asset_id, _ = await _place(temp_db, library_root, "going.png")
+    going = await content_store.locations(asset_id)
+    assert await content_store.lost_beside(asset_id, going) == []
+
+    for name in ("one.png", "two.png"):
+        await _place(temp_db, library_root, name, status="missing", asset_id=asset_id)
+    lost = await content_store.lost_beside(asset_id, going)
+    assert sorted(one.rel_path for one in lost) == ["one.png", "two.png"]
+
+    (library_root.path / "two.png").write_bytes(b"x")
+    assert await content_store.lost_beside(asset_id, going) == [], "one is on disk after all"
+    (library_root.path / "two.png").unlink()
+    await temp_db.execute(
+        "UPDATE asset_locations SET status = 'present' WHERE rel_path = 'two.png'"
+    )
+    assert await content_store.lost_beside(asset_id, going) == [], "one is not marked missing"
 
 
 async def test_the_files_a_forget_ends_are_recorded_in_its_own_write(

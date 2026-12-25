@@ -10,13 +10,14 @@ from typing import Any
 
 import pytest
 
-from sift.kernel.content import ContentStore, Location
+from sift.kernel.content import ContentStore, Location, identity_places
 from sift.kernel.content.identity_places import MovedFile
 from sift.kernel.db import Database, IntegrityError
 from sift.kernel.db_judged import _JudgedWriter
 from sift.kernel.db_writer import PagePacer
+from sift.kernel.ids import new_id
 from sift.kernel.ingress import ALLOWED_MEDIA
-from sift.testing.fixtures import LibraryRoot
+from sift.testing.fixtures import Actors, LibraryRoot, hide
 
 pytestmark = pytest.mark.integration
 
@@ -161,3 +162,79 @@ async def test_a_file_takes_the_place_an_earlier_one_of_its_page_left(
         first.id: "new/0.mp4",
         second.id: first.rel_path,
     }
+
+
+async def test_a_file_placed_elsewhere_meanwhile_is_left_to_be_read(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (was,) = await recorded(content_store, library_root, 1)
+    told: list[None] = []
+    monkeypatch.setattr(identity_places, "announce_arrival", lambda: told.append(None))
+    written: list[str] = []
+
+    def record(left: Location, now: Location, at: int) -> tuple[str, tuple[Any, ...]]:
+        written.append(f"{left.rel_path} to {now.rel_path}")
+        return "SELECT 1", ()
+
+    first = await content_store.place_unread(to_new([was]), pacer=Told(1), record=record)
+    again = await content_store.place_unread(
+        [moved(was, "elsewhere/0.mp4")], pacer=Told(1), record=record
+    )
+
+    assert (first, again) == ({"new/0.mp4"}, set())
+    assert written == ["old/0.mp4 to new/0.mp4"]
+    assert len(told) == 1, "screens are told of files placed, not of a page that placed none"
+    rows = await temp_db.fetch_all("SELECT rel_path FROM asset_locations")
+    assert [row["rel_path"] for row in rows] == ["new/0.mp4"]
+
+
+async def test_a_short_page_says_nothing_of_how_long_a_whole_one_holds(
+    content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    pacer = Told(2)
+    await content_store.place_unread(
+        to_new(await recorded(content_store, library_root, 3)), pacer=pacer
+    )
+    assert len(pacer.told) == 1
+
+
+async def test_every_place_a_file_left_goes_when_it_takes_its_new_one(
+    content_store: ContentStore, library_root: LibraryRoot, temp_db: Database
+) -> None:
+    """Onto a path recorded for another file too: the disk holds the moved one there now."""
+    first, second = await recorded(content_store, library_root, 2)
+    copy = await content_store.add_location(
+        asset_id=first.asset_id, root_id=library_root.id, rel_path="copy.mp4", size_bytes=1, mtime=0
+    )
+
+    onto = moved(first, second.rel_path)._replace(left=[first, copy])
+    assert await content_store.place_unread([onto], pacer=Told(1)) == {second.rel_path}
+
+    rows = await temp_db.fetch_all("SELECT asset_id, rel_path FROM asset_locations")
+    assert [tuple(row) for row in rows] == [(first.asset_id, second.rel_path)]
+
+
+async def test_a_place_that_hides_its_file_stays_when_the_file_moves_out_of_it(
+    content_store: ContentStore, library_root: LibraryRoot, temp_db: Database, actors: Actors
+) -> None:
+    """Else the move alone would show the file to somebody it is hidden from."""
+    (was,) = await recorded(content_store, library_root, 1)
+    folder = new_id()
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, rel_path, name) VALUES (?, ?, 'old', 'old')",
+        (folder, library_root.id),
+    )
+    await temp_db.execute("UPDATE asset_locations SET folder_id = ?", (folder,))
+    await hide(temp_db, "folder", folder, actors.admin.id)
+
+    assert await content_store.place_unread(to_new([was]), pacer=Told(1)) == {"new/0.mp4"}
+
+    rows = await temp_db.fetch_all("SELECT id, asset_id, rel_path FROM asset_locations")
+    assert {(row["asset_id"], row["rel_path"]) for row in rows} == {
+        (was.asset_id, "old/0.mp4"),
+        (was.asset_id, "new/0.mp4"),
+    }
+    assert was.id in {row["id"] for row in rows if row["rel_path"] == "old/0.mp4"}
