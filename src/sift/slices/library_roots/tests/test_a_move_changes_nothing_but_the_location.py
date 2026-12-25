@@ -67,6 +67,7 @@ MOVES_THIS = {
     "viewer_entity_counts": "how many files each person sees in each place, counted again",
     "viewer_wall_totals": "how many files each person sees in each place, counted again",
     "viewer_order_keys": "the keys a guest's pages are sorted by, kept again for the new place",
+    "viewer_leftover": "what a large take left to clear, cleared by the pages after a write",
     "visibility_places": "the places visibility is decided by",
     "visibility_owed": "visibility worked out again for the new place",
     "visibility_pending": "visibility worked out again for the new place",
