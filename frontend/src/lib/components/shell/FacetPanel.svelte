@@ -50,7 +50,7 @@
 	import { stage } from './stage.svelte';
 	import type { Pointing } from './screen-bar.svelte';
 	import { PRESENCE_COLUMNS } from './filter-bar.svelte';
-	import { cardsSaid, greyedOn } from './filter-types';
+	import { cardsSaid, emptyColumnSaid, greyedOn } from './filter-types';
 	import { filtersFull } from './filter-limit';
 	import { session } from '$lib/shell/session.svelte';
 	import { GREYED } from '$lib/tips/greyed';
@@ -560,7 +560,9 @@
 										? 'Counting\u2026'
 										: isSpan
 											? matching(total)
-											: 'Nothing to filter by here'}
+											: (narrowing[facet] ?? '').trim()
+												? 'Nothing matches what you typed.'
+												: emptyColumnSaid(subject, facet)}
 								</li>
 							{/if}
 						</ul>

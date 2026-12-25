@@ -276,6 +276,104 @@ export function cardsSaid(subject: Subject, count: number): string {
 	return `${count.toLocaleString()} ${count === 1 ? NOUN[subject] : NOUNS[subject]}`;
 }
 
+/** A column every card has a value in: empty only where the wall is. */
+const EVERY_CARD = null;
+
+type Lacks = string | null;
+
+/* What a card with no value in a column lacks, after "No file here", by filter type; a wall whose
+ * column is about something else has its own words. `filter-types.test.ts` holds every column to it. */
+const LACKS: Record<string, Lacks | Partial<Record<Subject, Lacks>>> = {
+	media: EVERY_CARD,
+	tags: EVERY_CARD,
+	people: EVERY_CARD,
+	in: 'is in a folder you can see',
+	rating: EVERY_CARD,
+	fav: EVERY_CARD,
+	o_count: EVERY_CARD,
+	viewed: EVERY_CARD,
+	loops: EVERY_CARD,
+	resolution: 'has a known resolution',
+	duration: 'has a duration',
+	size: 'has a known file size',
+	sites: { asset: EVERY_CARD, download: 'has a Site' },
+	collections: EVERY_CARD,
+	photo_sets: EVERY_CARD,
+	songs: EVERY_CARD,
+	filetype: 'has a known file type',
+	vcodec: 'has a known video codec',
+	acodec: 'has a known audio codec',
+	orientation: 'has a known orientation',
+	enriched: EVERY_CARD,
+	created: {
+		asset: EVERY_CARD,
+		person: 'was created by you, Sift or a stash-box',
+		site: 'was created by you, Sift or a stash-box',
+		tag: 'was created by you, Sift or a stash-box',
+		collection: 'was created by you or Sift',
+		photo_set: 'was created by you or Sift',
+		song: 'was created by you or Sift'
+	},
+	/* Directly: a card can still be shared through something it is in. */
+	sharing: {
+		asset: EVERY_CARD,
+		person: 'is shared or restricted directly',
+		site: 'is shared or restricted directly',
+		tag: 'is shared or restricted directly',
+		collection: 'is shared or restricted directly',
+		photo_set: 'is shared or restricted directly',
+		song: 'is shared or restricted directly'
+	},
+	enrichment: {
+		asset: EVERY_CARD,
+		person: 'is linked to a stash-box',
+		site: 'is linked to a stash-box',
+		tag: 'is linked to a stash-box'
+	},
+	left_out: 'has failed',
+	released: 'has a release date',
+	network: { asset: 'is from a Site in a network', site: 'is in a network' },
+	gender: { asset: 'has a person with a known gender', person: 'has a known gender' },
+	hair: { asset: 'has a person with a known hair color', person: 'has a known hair color' },
+	eyes: { asset: 'has a person with a known eye color', person: 'has a known eye color' },
+	ethnicity: { asset: 'has a person with a known ethnicity', person: 'has a known ethnicity' },
+	nationality: {
+		asset: 'has a person with a known nationality',
+		person: 'has a known nationality'
+	},
+	breasts: { asset: 'has a person with a known breast type', person: 'has a known breast type' },
+	height: { asset: 'has a person with a known height', person: 'has a known height' },
+	age: { asset: 'has a person with a known age', person: 'has a known age' },
+	career_start_year: {
+		asset: 'has a person with a known career start',
+		person: 'has a known career start'
+	},
+	pmv_creator: EVERY_CARD,
+	usernames: { asset: 'has a username', person: EVERY_CARD, site: EVERY_CARD },
+	cover: EVERY_CARD,
+	disagrees: EVERY_CARD,
+	category: 'has a category',
+	part_of: 'is part of another tag',
+	whose: EVERY_CARD,
+	artists: { asset: 'has a song with an artist', song: 'has an artist' }
+};
+
+/** Whether a column says why it is empty in words of its own, for the test that every one does. */
+export function lacksSaid(subject: Subject, column: Facet): Lacks | undefined {
+	const lacks = LACKS[typeOf(column)];
+	return lacks !== null && typeof lacks === 'object' ? lacks[subject] : lacks;
+}
+
+/** Why a column has nothing to pick. "here", as the filters already chosen decide it too. */
+export function emptyColumnSaid(subject: Subject, key: string): string {
+	const column = BY_SUBJECT[subject].find((one) => one.key === key);
+	const lacks = column && lacksSaid(subject, column);
+	if (lacks === undefined) return 'Nothing to filter by here.';
+	return lacks === null
+		? `No ${NOUNS[subject]} here to filter.`
+		: `No ${NOUN[subject]} here ${lacks}.`;
+}
+
 /** A filter that could mean something here and is not built yet: said, never left out. */
 export const NOT_YET = 'not on this page yet';
 

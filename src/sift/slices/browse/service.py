@@ -32,6 +32,7 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.entity_facets import ENTITY_AMONG_MOST
 from sift.kernel.access.repository.asset_facets import CODED_FACETS, SEARCHED_NAMES, folders_named
+from sift.kernel.access.repository.read_file_counts import sharing_stands_on
 from sift.kernel.access.repository.read_files import WordMatches, things_of, words_of
 from sift.kernel.access.repository.read_one_file import FileRecord
 from sift.kernel.audience import Audience
@@ -325,6 +326,7 @@ class BrowseService:
             viewer.show_hidden,
             viewer.concealment,
             await self._access.words_stand_on(viewer),
+            sharing_stands_on(asset_filter, facet),
             facet,
             hidden_only,
             limit,

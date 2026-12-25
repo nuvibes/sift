@@ -606,10 +606,9 @@ def test_a_wall_is_told_which_products_its_left_out_terms_ask_about() -> None:
     assert left_out_products(parse_tokens("tags:beach")) == ()
 
 
-def test_a_sharing_state_reads_as_a_question_about_this_file() -> None:
-    """`sharing:` asks what was decided on this file, not what reaches it from a root."""
-    shared = Where("shared_here")
-    restricted = Where("restricted_here")
+def test_a_sharing_state_reads_as_the_two_halves_of_the_mark() -> None:
+    shared = Where("shared")
+    restricted = Where("restricted")
     assert scalar(Term(Field.SHARING, "shared"), now=NOW) == shared
     assert scalar(Term(Field.SHARING, "restricted"), now=NOW) == restricted
     assert scalar(Term(Field.SHARING, "none"), now=NOW) == AllOf((Not(shared), Not(restricted)))

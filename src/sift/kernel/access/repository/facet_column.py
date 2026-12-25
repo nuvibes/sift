@@ -37,13 +37,15 @@ from sift.kernel.access.repository.read_file_counts import (
 )
 from sift.kernel.access.repository.their_facets import facet_of, stored_for
 from sift.kernel.access.repository.views import Folder
+from sift.kernel.access.shared_files import BOTH_WAYS
 from sift.kernel.access.viewer import Viewer
 
 #: The columns where a file holds any value but one only with a mark of the viewer's or a Loop:
 #: the condition that is exactly those files, and the value every other file holds. Where the
 #: wall's total is stored, the marked files are grouped and the rest is the total less them.
-_MARKED_REST = {
+_MARKED_REST: dict[str, tuple[str | None, str]] = {
     "fav": ("favorite", "no"),
+    "rating": ("rated", "none"),
     "o_count": ("o_counted", "0"),
     "viewed": ("opened", "none"),
     "loops": ("looped", "none"),
@@ -51,6 +53,8 @@ _MARKED_REST = {
     # Kept local or asked at least once is every file with another value.
     "enrichment": ("asked_or_local", "never"),
     "created": ("made_here", "library"),
+    # No condition: the column's own join lists them (`_lists_its_files`).
+    "sharing": (None, "none"),
 }
 
 #: Every value of a column, read whole where one column is taken from another.
@@ -227,11 +231,16 @@ def _counts_total(column: _Column) -> bool:
     )
 
 
-def _read_as(facet: str, where: str, label: str, stored: bool, theirs: bool) -> str:
-    """A column's statement: its stored counts, or the files the filter keeps grouped by it."""
+def _read_as(
+    facet: str, where: str, label: str, stored: bool, theirs: bool, *, listed: bool = False
+) -> str:
+    """A column's statement: its stored counts, or the files the filter keeps grouped by it,
+    with `listed` those of its own join alone (`_lists_its_files`)."""
     if stored:
         return stored_for(STORED_COLUMNS[facet], theirs=theirs)
     joins, value = facet_of(facet, theirs=theirs)
+    if listed:
+        joins = joins.replace("LEFT JOIN", "JOIN", 1)
     # A concealed value never reaches the group; its files count under their other values.
     return facet_query(
         where, joins=joins, value=value, label=label, extra=concealed_value(facet), theirs=theirs
@@ -253,7 +262,8 @@ def _marked_rest(
     anybody but an admin only where the marked files are found among their own."""
     if facet not in _MARKED_REST or words is not None or label or kept != _Kept():
         return None
-    if theirs and _MARKED_REST[facet][0] in _ROW_LEAVES:
+    marked = _MARKED_REST[facet][0]
+    if theirs and (marked is None or marked in _ROW_LEAVES):
         return None
     if _constrains(asset_filter.where) and not (whole and len(stored) == 1):
         return None
@@ -268,10 +278,33 @@ def _part_way(facet: str, asset_filter: AssetFilter) -> bool:
 
 def _marked_files(facet: str, rest: str | None, asset_filter: AssetFilter) -> AssetFilter:
     """The files a column groups: with a `rest`, the marked ones alone."""
-    if rest is None:
+    marked = _MARKED_REST[facet][0] if rest is not None else None
+    if marked is None:
         return asset_filter
-    part_way = _part_way(facet, asset_filter)
-    return asset_filter.also(Where("resuming" if part_way else _MARKED_REST[facet][0]))
+    return asset_filter.also(Where("resuming" if _part_way(facet, asset_filter) else marked))
+
+
+def _lists_its_files(facet: str, rest: str | None) -> bool:
+    """Whether a column's marked files are listed by its own join, read alone from that list: a
+    condition as well would list them twice."""
+    return rest is not None and _MARKED_REST[facet][0] is None
+
+
+#: How many values the Sharing status column is read as, before `sharing_apart`.
+_SHARING_READ = 4
+
+
+def sharing_apart(rows: Sequence[Any]) -> list[dict[str, Any]]:
+    """Sharing status with each file both shared and restricted counted under the two,
+    ordered as a column is."""
+    files = {str(row["facet_value"]): int(row["files"]) for row in rows}
+    both = files.pop(BOTH_WAYS, 0)
+    if both:
+        files |= {way: files.get(way, 0) + both for way in ("shared", "restricted")}
+    return [
+        {"facet_value": value, "files": count}
+        for value, count in sorted(files.items(), key=lambda one: (-one[1], one[0]))
+    ]
 
 
 def _has_is_kept(facet: str, locked: bool, stored: bool, kept: _Kept) -> bool:
@@ -293,6 +326,8 @@ def _from_its_links(column: _Column) -> _Column:
 
 def _read_size(viewer: Viewer, column: _Column) -> int:
     """How many rows to read for a column: every value where they are cut after reading."""
+    if column.facet == "sharing":
+        return max(column.size, _SHARING_READ)
     return _EVERY_VALUE if _told_apart(viewer, column.facet) else column.size
 
 

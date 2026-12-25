@@ -81,7 +81,9 @@ async def shareable_users(
 ) -> list[ShareableUserResponse]:
     """Everybody a grant could name, for the picker beside the share control."""
     return [
-        ShareableUserResponse(id=user.id, username=user.username, role=user.role)
+        ShareableUserResponse(
+            id=user.id, username=user.username, role=user.role, disabled=user.disabled
+        )
         for user in await service.users()
     ]
 
@@ -114,8 +116,8 @@ async def grant_sources(
     # Which of them decided the answer, asked of the resolver rather than a second copy of it.
     standing: dict[str, Effect] = {}
     for subject_user_id in {source.subject_user_id for source in sources}:
-        # Read from the row: a hand-made viewer would set its own role.
-        subject = await access.load_viewer(subject_user_id)
+        # `load_viewer` has no answer for a guest whose sign-in is off, and what is set still stands.
+        subject = await access.grantee(subject_user_id)
         reaches = subject is not None and await _reaches(access, subject, object_type, object_id)
         standing[subject_user_id] = Effect.SHARE if reaches else Effect.RESTRICT
 

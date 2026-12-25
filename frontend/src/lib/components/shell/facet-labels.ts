@@ -45,7 +45,14 @@ const LABELS: Record<string, Record<string, string>> = {
 		continue: 'Continue watching'
 	},
 	// The tile's own two words, capitalised as on its badge.
-	sharing: { shared: 'Shared', restricted: 'Restricted' },
+	sharing: {
+		shared: 'Shared',
+		restricted: 'Restricted',
+		none: 'Not shared',
+		any: 'Shared or restricted'
+	},
+	/* Beside the stars (`ratingLabel`). */
+	rating: { none: 'Not rated', any: 'Rated' },
 	orientation: { landscape: 'Landscape', portrait: 'Portrait', square: 'Square' },
 	// Whole facts on the rows, as `viewed` says them, because "yes" under a heading is read twice.
 	fav: { yes: 'Favorite', no: 'Not a favorite' },
@@ -310,13 +317,13 @@ export function facetValueLabel(facet: string, value: string): string {
 	if (made) return madeLabel(made.via, made.act);
 	if (facet === 'created' && SIFT_MADE_BY.has(value))
 		return value === 'stash' ? SIFT_FROM_A_STASH_BOX_ANSWER : madeLabel(value);
+	const said = LABELS[facet]?.[value];
+	if (said !== undefined) return said;
 	if (facet === 'rating') return ratingLabel(value);
 	if (facet === 'o_count') return oCountLabel(value);
 	if (facet === 'duration') return durationBandLabel(value);
 	if (facet === 'size') return sizeBandLabel(value);
 	if (facet === 'added') return addedLabel(value);
-	const said = LABELS[facet]?.[value];
-	if (said !== undefined) return said;
 	const named = NAMED_BY_THE_SERVER.get(nameKey(facet, value));
 	if (named !== undefined) return named;
 	if (NAMED_COUNTRIES.has(facet)) return countryName(value);
@@ -414,7 +421,7 @@ export function countsUp(facet: string): boolean {
 	return COUNTED_UP.has(facet);
 }
 
-/** A stored rating as this account's stars; `none` and `any` are their own answer. */
+/** A stored rating as this account's stars. */
 function ratingLabel(value: string): string {
 	const stored = Number(value);
 	if (!Number.isInteger(stored)) return value;

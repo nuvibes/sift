@@ -28663,6 +28663,10 @@
       "ShareableUserResponse": {
         "description": "A user the share control can offer.",
         "properties": {
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -28679,7 +28683,8 @@
         "required": [
           "id",
           "username",
-          "role"
+          "role",
+          "disabled"
         ],
         "title": "ShareableUserResponse",
         "type": "object"

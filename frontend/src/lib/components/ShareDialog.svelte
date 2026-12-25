@@ -10,7 +10,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
-	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { loadCounts } from '$lib/entity/related.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
@@ -169,6 +169,19 @@
 				if (!same(recorded, current)) recorded = current;
 				if (!same(sources, from)) sources = from;
 				if (!same(concealing, hiddenBy)) concealing = hiddenBy;
+			})
+			.catch(() => {
+				// The panel as drawn stays.
+			});
+	});
+
+	/* A guest's sign-in turned on or off rings the settings bell alone. */
+	whenChanged(settingChanges, () => {
+		const asked = about;
+		if (!open) return;
+		void fetchUsers()
+			.then((everybody) => {
+				if (about === asked) users = everybody;
 			})
 			.catch(() => {
 				// The panel as drawn stays.
@@ -598,13 +611,21 @@
 									Restrict
 								</Button>
 							</span>
+							{#if user.disabled}
+								<p class="signin-off">
+									This guest's sign-in is turned off, so they see nothing until you turn on sign-in
+									in <SettingLink section="users">User Management</SettingLink>.
+								</p>
+							{/if}
 							<!-- Taking off their own share while a group still gives it changes nothing
 							     they see: said under the row, with the press that does. -->
 							{#each stillThrough(user) as one (one.group_id)}
 								<p class="still">
 									<span>
-										{user.username} still sees this through the group {one.name}. To stop that,
-										remove
+										{user.disabled
+											? `This is still shared with ${user.username}`
+											: `${user.username} still sees this`} through the group {one.name}. To stop
+										that, remove
 										{user.username} from the group in
 										<SettingLink section="users">User Management</SettingLink>, or stop sharing with
 										the whole group.
@@ -710,6 +731,14 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
+		margin: 0;
+		font: var(--text-body-sm);
+		color: var(--sift-ink-2);
+	}
+
+	/* Under the row too, the sentence alone. */
+	.signin-off {
+		flex: 1 0 100%;
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-2);

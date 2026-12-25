@@ -46,8 +46,8 @@ vi.mock('$lib/library/guest-groups', async () => {
 });
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
-const SAM: ShareableUser = { id: 'u2', username: 'sam', role: 'guest' };
-const LEE: ShareableUser = { id: 'u3', username: 'lee', role: 'guest' };
+const SAM: ShareableUser = { id: 'u2', username: 'sam', role: 'guest', disabled: false };
+const LEE: ShareableUser = { id: 'u3', username: 'lee', role: 'guest', disabled: false };
 const TARGET: ShareTarget = { type: 'tag', id: 't1', label: 'beach' };
 const FRIENDS: GuestGroup = { id: 'g1', name: 'Friends', members: 2, things: 1, only: null };
 const FAMILY: GuestGroup = { id: 'g2', name: 'Family', members: 1, things: 0, only: null };

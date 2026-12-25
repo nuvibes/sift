@@ -31,7 +31,7 @@ from sift.kernel.access.repository.assets import (
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_by_media import COLUMN_WHOLE_NOW
-from sift.kernel.changes import mark_for
+from sift.kernel.changes import mark_for, mark_of_every_view
 from sift.kernel.db import Row, point_read
 from sift.kernel.sql_splice import splice
 
@@ -190,6 +190,22 @@ def _asks_rows(node: Node) -> bool:
     if isinstance(node, AllOf | AnyOf):
         return any(_asks_rows(part) for part in node.parts)
     return node.key in _ROW_LEAVES
+
+
+def _asks_sharing(node: Node) -> bool:
+    if isinstance(node, Not):
+        return _asks_sharing(node.part)
+    if isinstance(node, AllOf | AnyOf):
+        return any(_asks_sharing(part) for part in node.parts)
+    return node.key in ("shared", "restricted")
+
+
+def sharing_stands_on(asset_filter: AssetFilter, facet: str | None = None) -> str | None:
+    """What a kept answer about who files are shared with is of besides its asker's own mark,
+    which a guest's share does not move; None for any other question."""
+    if facet == "sharing" or _asks_sharing(asset_filter.where):
+        return mark_of_every_view()
+    return None
 
 
 def _constrains(node: Node) -> bool:
@@ -511,6 +527,7 @@ class FileCounts(RepositoryCore):
             asked.hidden_only,
             asked.tag_id,
             asked.collection_id,
+            sharing_stands_on(asset_filter),
             # A digest, as a guest's words bind every file they match.
             hashlib.blake2b(
                 repr(

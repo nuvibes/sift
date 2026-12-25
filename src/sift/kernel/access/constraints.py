@@ -51,6 +51,7 @@ from sift.kernel.access.query_words import fts_contains as fts_contains
 from sift.kernel.access.query_words import fts_match as fts_match
 from sift.kernel.access.query_words import fts_patterns
 from sift.kernel.access.query_words import like_anywhere as like_anywhere
+from sift.kernel.access.shared_files import RESTRICTED_FILES, SHARED_FILES
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.tag_tree import TAG_REACHES, TAGS_UNDER
 from sift.kernel.content.user_state import RESUMING
@@ -417,15 +418,9 @@ PREDICATES: dict[str, str] = {
         "a.id IN (SELECT o.subject_id FROM opinions o WHERE o.user_id = :viewer"
         " AND o.subject_kind = 'asset' AND o.kind = 'favorite' AND o.after = 1)"
     ),
-    # Made on THIS FILE: a restricted root would put the whole library under `sharing:restricted`.
-    "shared_here": (
-        "EXISTS (SELECT 1 FROM acl_grants g WHERE g.object_type = 'item'"
-        " AND g.object_id = a.id AND g.effect = 'share')"
-    ),
-    "restricted_here": (
-        "EXISTS (SELECT 1 FROM acl_grants g WHERE g.object_type = 'item'"
-        " AND g.object_id = a.id AND g.effect = 'restrict')"
-    ),
+    # By any route, as the tile's mark says it; an admin's question alone.
+    "shared": "a.id IN (" + SHARED_FILES + ")",
+    "restricted": "a.id IN (" + RESTRICTED_FILES + ")",
     # Presence of a thing this viewer is shown. The negations are the curation queues.
     **{
         f"has_{name}": f"(EXISTS (SELECT 1 FROM {link} WHERE pl.asset_id = a.id)"  # noqa: S608
@@ -562,10 +557,6 @@ PREDICATES: dict[str, str] = {
     "carries_duration": "a.id IN (SELECT cd.id FROM assets cd WHERE cd.duration_ms IS NOT NULL)",
     "carries_left_out": (
         "a.id IN (SELECT cv.asset_id FROM file_verdicts cv WHERE cv.transient = 0)"
-    ),
-    "carries_sharing": (
-        "a.id IN (SELECT cg.object_id FROM acl_grants cg WHERE cg.object_type = 'item'"
-        " AND cg.effect IN ('share', 'restrict'))"
     ),
     "carries_network": "a.id IN (SELECT cn.asset_id" + IN_A_NETWORK + ")",
     "asked_or_local": "a.id IN (" + _ASKED_OR_LOCAL + ")",
@@ -933,7 +924,8 @@ class _Emitter:
                 value for part in node.parts if isinstance(part, Where) for value in part.values
             )
             return self.emit(Where("media_type", kinds))
-        return "(" + joiner.join(self.emit(part) for part in node.parts) + ")"
+        # A condition asked twice is written once, or a search full of a long one is refused.
+        return "(" + joiner.join(self.emit(part) for part in dict.fromkeys(node.parts)) + ")"
 
 
 #: What an emitted filter may be made of, read by the test that proves it.

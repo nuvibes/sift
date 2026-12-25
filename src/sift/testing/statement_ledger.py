@@ -333,14 +333,25 @@ def _file_reads(asset: str, video: str) -> dict[str, str]:
 
 def _facet_reads(lib: FixtureLibrary) -> dict[str, str]:
     """The Filter panel's reads: single columns, and its columns five together as it asks them,
-    the page it opens on and the next, and the opening page on a Username's wall."""
+    the page it opens on and the next, the one with Sharing status, and the opening page on a
+    Username's wall."""
     reads = {
         f"GET /api/assets/facets {facet}": f"/api/assets/facets?facet={facet}"
-        for facet in ("media", "rating", "tags", "people", "sites", "collections", "photo_sets")
+        for facet in (
+            "media",
+            "rating",
+            "tags",
+            "people",
+            "sites",
+            "collections",
+            "photo_sets",
+            "sharing",
+        )
     }
     for page, facets, wall in (
         ("opening", ("media", "tags", "people", "in", "rating"), ""),
         ("next", ("fav", "o_count", "viewed", "loops", "resolution"), ""),
+        ("sharing", ("sharing", "enrichment", "left_out", "released", "network"), ""),
         ("username", ("media", "tags", "people", "in", "rating"), f"&username={lib.username}"),
     ):
         asked = "&".join(f"facet={facet}" for facet in facets)
@@ -360,6 +371,12 @@ def _walls(lib: FixtureLibrary) -> dict[str, str]:
         "GET /api/assets favorites": "/api/assets?fav=yes&sort=newest&limit=100&offset=0",
         "GET /api/assets recent": "/api/assets?viewed=yes&sort=viewed&limit=100&offset=0",
         "GET /api/assets hidden": "/api/assets?hidden=true&sort=newest&limit=100&offset=0",
+        "GET /api/assets shared": "/api/assets?sharing=shared&sort=newest&limit=100&offset=0",
+        "GET /api/assets restricted": (
+            "/api/assets?sharing=restricted&sort=newest&limit=100&offset=0"
+        ),
+        "GET /api/assets not shared": "/api/assets?sharing=none&sort=newest&limit=100&offset=0",
+        "GET /api/assets not rated": "/api/assets?rating=none&sort=newest&limit=100&offset=0",
         "GET /api/assets person": f"/api/assets?people={lib.person}&sort=newest&limit=100&offset=0",
         "GET /api/assets small person": (
             f"/api/assets?people={lib.small_person}&sort=newest&limit=100&offset=0"

@@ -235,3 +235,37 @@ async def test_a_kept_answer_is_the_answer_read_afresh(
             if after[at_guest] != before[at_guest]:
                 assert told[at_guest], f"{said}: a guest whose answers moved was told nothing"
                 assert now[at_guest] != marks[at_guest], f"{said}: their mark stood still"
+
+
+@pytest.mark.parametrize("effect", [Effect.SHARE, Effect.RESTRICT])
+async def test_a_grant_to_a_guest_moves_what_an_admin_is_told_of_sharing(
+    library: _Library, effect: Effect
+) -> None:
+    """The column, a panel read with it, a column filtered by it and a carried total."""
+    admin, guest = library.admin, library.guests[0]
+    for file in library.files[:3]:
+        await library.access.grant(ObjectType.ITEM, file, guest.id, effect)
+    decided = AssetFilter(where=Where("shared" if effect is Effect.SHARE else "restricted"))
+
+    async def told(service: BrowseService) -> tuple[object, ...]:
+        plain: dict[str, Any] = {"asset_filter": AssetFilter(), "hidden_only": False, "limit": 20}
+        return (
+            await service.facets(admin, "sharing", **plain),
+            await service.facet_columns(admin, ["sharing", "media"], **plain),
+            await service.facets(admin, "media", **plain | {"asset_filter": decided}),
+        )
+
+    async def carried(service: BrowseService) -> int:
+        first = await service.page(admin, limit=1, offset=0, asset_filter=decided)
+        await library.access.grant(ObjectType.ITEM, library.files[5], guest.id, effect)
+        after = first.items[0].asset.id
+        page = await service.page(admin, limit=1, offset=0, asset_filter=decided, after=after)
+        return page.total
+
+    before = await told(library.kept)
+    for change in (library.access.grant, library.access.revoke):
+        await change(ObjectType.ITEM, library.files[4], guest.id, effect)
+        now = await told(library.kept)
+        assert now == await told(library._service())
+        assert (now == before) is (change == library.access.revoke)
+    assert await carried(library.kept) == 4

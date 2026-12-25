@@ -68,10 +68,12 @@ def test_rating_and_favorites_are_the_viewers_own(client: TestClient, library: L
     )
 
     assert _facets(client, "people", "fav") == [("no", 2), ("yes", 1)]
-    assert _facets(client, "people", "rating") == [("4", 1)]
+    assert _facets(client, "people", "rating") == [("none", 2), ("4", 1)]
+    wall = client.get("/api/people", params={"rating": "none", "limit": "50"})
+    assert sorted(one["id"] for one in wall.json()["items"]) == sorted([seen, unseen])
     sign_in(client, "guest")
     assert _facets(client, "people", "fav") == [("no", 1), ("yes", 1)]
-    assert _facets(client, "people", "rating") == [("8", 1)]
+    assert _facets(client, "people", "rating") == [("8", 1), ("none", 1)]
     wall = client.get("/api/people", params={"fav": "yes", "rating": "8", "limit": "50"})
     assert wall.status_code == 200, wall.text
     assert [one["id"] for one in wall.json()["items"]] == [seen]

@@ -52,6 +52,7 @@ from sift.kernel.access.repository.facet_column import (
     _from_its_links,
     _has_is_kept,
     _Kept,
+    _lists_its_files,
     _marked_files,
     _marked_rest,
     _names_borne,
@@ -62,6 +63,7 @@ from sift.kernel.access.repository.facet_column import (
     _shown_folders,
     _told_apart,
     _unlimited,
+    sharing_apart,
 )
 from sift.kernel.access.repository.facets_by_kind import BY_KIND_COLUMNS, BY_KIND_PRESENCE
 from sift.kernel.access.repository.read_facet_search import HIDES_A_FOLDER
@@ -121,10 +123,6 @@ _CONCEALED_UNNAMED: dict[str, str] = {
     for dimension in PRESENCE_LINKS
 }
 
-#: The columns only a file this viewer marked has a value in, and the condition that is exactly
-#: those files: the rating column joins the viewer's own row where a rating is set (`FACETS`).
-_ONLY_MARKED = {"rating": "rated"}
-
 #: The columns only some files have a value in, by a link or a measure of their own, and the
 #: condition that is every file that could have one, a list read off an index. Where those are few
 #: against the files kept, they are listed first (`_linked_first`); any other file has no value.
@@ -132,7 +130,7 @@ _ONLY_LINKED = {
     **{word: "carries_" + word for word in PERSON_COLUMNS},
     "usernames": "carries_usernames",
     "artists": "carries_artists",
-    **{word: "carries_" + word for word in ("duration", "left_out", "sharing", "network")},
+    **{word: "carries_" + word for word in ("duration", "left_out", "network")},
 }
 
 
@@ -259,9 +257,6 @@ class FileFacets(LackingColumns):
         """How one column is read: decided from the stored counts, not yet read."""
         reveal = self._reveal_existence(viewer)
         asked = _Asked(DEFAULT_SORT, None, None, None, hidden_only, False, None)
-        if facet in _ONLY_MARKED:
-            # Only a file this viewer marked has a value here, so their marks are read first.
-            asset_filter = asset_filter.also(Where(_ONLY_MARKED[facet]))
         opened = words is None and _only_opened(asset_filter)
         # Placeholders behind a shut vault: a hidden name is left out, its files still counted.
         locked = reveal == 1 and not self._reveal_named(viewer)
@@ -288,10 +283,12 @@ class FileFacets(LackingColumns):
         size = max(1, min(limit, MAX_PAGE_SIZE))
         rest = _marked_rest(facet, label, kept, asset_filter, stored, whole, words, theirs)
         grouped = _marked_files(facet, rest, asset_filter)
+        listed = _lists_its_files(facet, rest)
+        grouping = not (empty or bare or listed or stored_column)
         # A list of every file of a kind is the library's, so only an admin's read takes one.
         where, _, bound = _narrowed(viewer, grouped, words, whole=not (links_first or theirs))
         # The folder column reads every name, each then counted as choosing it filters.
-        size_read = _EVERY_VALUE if rest is not None or facet == "in" else size
+        size_read = _EVERY_VALUE if rest is not None or facet in ("in", "sharing") else size
         folders, shown = await self._folder_binds(viewer, facet)
         params = shown | self._asked_params(
             viewer, asked, reveal=reveal, limit=size_read, offset=0, pinned_first=False, bound=bound
@@ -302,11 +299,11 @@ class FileFacets(LackingColumns):
             theirs=theirs,
             words=words,
             folders=folders,
-            query=_read_as(facet, where, label, stored_column, theirs),
+            query=_read_as(facet, where, label, stored_column, theirs, listed=listed),
             params=params,
             size=size,
             cut=cut,
-            walks=not (empty or bare) and kept == _Kept() and cut is None and not stored_column,
+            walks=grouping and kept == _Kept() and cut is None,
             bare=bare,
             subtree=_counts_below(facet, stored_column, words, asset_filter),
             empty=empty,
@@ -463,6 +460,8 @@ class FileFacets(LackingColumns):
             rows = [row for row in rows if str(row["facet_value"]) in seen][: column.size]
         if column.rest is not None:
             rows = await self._with_rest(viewer, column, rows)
+        if facet == "sharing":
+            rows = sharing_apart(rows)[: column.size]
         counted = [
             FacetCount(
                 value=str(row["facet_value"]),
@@ -541,7 +540,8 @@ class FileFacets(LackingColumns):
         )
         marked.append((total - sum(files for files, _ in marked), cast(str, column.rest)))
         ordered = sorted((one for one in marked if one[0] > 0), key=lambda one: (-one[0], one[1]))
-        return [{"facet_value": value, "files": files} for files, value in ordered[: column.size]]
+        size = _read_size(viewer, column)
+        return [{"facet_value": value, "files": files} for files, value in ordered[:size]]
 
     async def _column_rows(
         self, viewer: Viewer, column: _Column, walked: Mapping[str, Sequence[Any]]

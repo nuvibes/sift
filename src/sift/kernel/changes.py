@@ -297,6 +297,8 @@ class ChangeBus:
         self._every_view = secrets.token_hex(4)
         #: How many announcements went to every admin, who may be told how much happens.
         self._told_admins = 0
+        #: How many times any one user's mark moved.
+        self._tellings = 0
 
     @property
     def mark(self) -> str:
@@ -312,8 +314,14 @@ class ChangeBus:
         told = f"{self._boot}:{self._told.get(user_id, '0')}{self._every_view}"
         return f"{told}.{self._told_admins}" if admin else told
 
+    def mark_of_every_view(self) -> str:
+        """Where what every user may see stands, for an answer about others' views (who a file is
+        shared with). Never sent to a browser: it counts."""
+        return f"{self._boot}:{self._every_view}.{self._tellings}"
+
     def _tell(self, user_id: str) -> None:
         self._told[user_id] = secrets.token_hex(4)
+        self._tellings += 1
 
     def moved(self, users: Iterable[str]) -> None:
         """What these users may see moved in a write that told them nothing: their marks move,
@@ -426,6 +434,11 @@ def current_mark() -> str | None:
 def mark_for(user_id: str, *, admin: bool) -> str | None:
     """`ChangeBus.mark_for`, or None so a reader with no bus keeps nothing."""
     return None if _LISTENER is None else _LISTENER.mark_for(user_id, admin=admin)
+
+
+def mark_of_every_view() -> str | None:
+    """Like `ChangeBus.mark_of_every_view`, or None when nothing is listening."""
+    return None if _LISTENER is None else _LISTENER.mark_of_every_view()
 
 
 def mark_of(subjects: Iterable[About], *, pictures: bool = True) -> str | None:

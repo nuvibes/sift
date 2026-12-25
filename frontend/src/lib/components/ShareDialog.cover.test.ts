@@ -42,7 +42,7 @@ vi.mock('$lib/entity/related.svelte', async (importOriginal) => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 
-const GUEST: ShareableUser = { id: 'u2', username: 'quillmoss', role: 'guest' };
+const GUEST: ShareableUser = { id: 'u2', username: 'quillmoss', role: 'guest', disabled: false };
 const FILE: ShareTarget = { type: 'item', id: 'a1', label: 'marram.mp4' };
 const GROUP: GuestGroup = { id: 'g1', name: 'dune walkers', members: 1, things: 1, only: null };
 const GIVEN: GroupGrant = { group_id: 'g1', name: 'dune walkers', effect: 'share', members: 1 };

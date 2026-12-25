@@ -151,6 +151,8 @@ class ShareableUserResponse(Wire):
     id: str
     username: str
     role: str
+    #: Their sign-in is turned off, so they see nothing whatever is shared with them.
+    disabled: bool
 
 
 class GrantedKind(Wire):

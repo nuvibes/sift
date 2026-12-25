@@ -123,6 +123,9 @@ const DIMENSIONS = readFileSync(
 	'utf8'
 );
 
+/** The start of every sentence a column with nothing in it says (`emptyColumnSaid`). */
+const EMPTY = /\bNo (files?|tags?) here |Nothing to filter by here/;
+
 describe('what the panel asks the server for', () => {
 	it("counts every column within the target's own narrowing, that column's own included", async () => {
 		/* A theater cell that plays video and GIF offers no photographs in its Media column: its
@@ -1017,7 +1020,13 @@ describe('what a column draws', () => {
 		flushSync();
 
 		expect(host!.querySelectorAll('.column').length, 'the empty columns were dropped').toBe(5);
-		expect(host!.textContent).toContain('Nothing to filter by here');
+		expect([...host!.querySelectorAll('.column')].map((one) => one.textContent)).toEqual([
+			expect.stringContaining('No tag here has a category.'),
+			expect.stringContaining('No tag here is part of another tag.'),
+			expect.stringContaining('No tags here to filter.'),
+			expect.stringContaining('No tags here to filter.'),
+			expect.stringContaining('No tag here was created by you, Sift or a stash-box.')
+		]);
 		expect(host!.querySelector('[role="alert"]')).toBeNull();
 	});
 
@@ -1035,7 +1044,7 @@ describe('what a column draws', () => {
 		expect(new Set(said).size, 'each names its own column').toBe(5);
 		for (const one of said)
 			expect(one).toMatch(/^\S.* couldn't be loaded\. Reload the page to try again\.$/);
-		expect(host!.textContent).not.toContain('Nothing to filter by here');
+		expect(host!.textContent).not.toMatch(EMPTY);
 	});
 
 	it('says so for a box whose search was refused, until its text is typed over', async () => {
@@ -1375,7 +1384,7 @@ describe('a search that holds all the filters it can', () => {
 		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 		expect(host?.querySelector('.limit')?.textContent?.trim()).toBe(REASON);
-		expect(host?.textContent).not.toContain('Nothing to filter by here');
+		expect(host?.textContent).not.toMatch(EMPTY);
 	});
 
 	it('says the search is full where every column shown was answered', async () => {
@@ -1395,7 +1404,7 @@ describe('a search that holds all the filters it can', () => {
 		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 		expect(host?.querySelector('.limit')?.textContent).toContain(FULL);
-		expect(host?.textContent).not.toContain('Nothing to filter by here');
+		expect(host?.textContent).not.toMatch(EMPTY);
 		unmount(drawn!);
 		host?.remove();
 
@@ -1403,7 +1412,7 @@ describe('a search that holds all the filters it can', () => {
 		draw({ lead: ['tags'], carried: 3 });
 		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
-		expect(host?.textContent).toContain('Nothing to filter by here');
+		expect(host?.textContent).toMatch(EMPTY);
 	});
 
 	/* The line is there from the start, or the last tick would push its own row off the pointer. */
@@ -1429,7 +1438,7 @@ describe('a search that holds all the filters it can', () => {
 	it("draws the server's sentence for a refused search, and calls no column empty", async () => {
 		await drawHolding(4, true);
 		expect(host?.querySelector('.limit')?.textContent?.trim()).toBe(REASON);
-		expect(host?.textContent).not.toContain('Nothing to filter by here');
+		expect(host?.textContent).not.toMatch(EMPTY);
 		expect(host?.textContent).not.toContain("couldn't be loaded");
 	});
 });

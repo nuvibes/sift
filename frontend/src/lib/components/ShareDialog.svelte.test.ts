@@ -60,8 +60,8 @@ vi.mock('$lib/entity/related.svelte', async () => {
 	return { ...actual, loadCounts: counts.loadCounts };
 });
 
-const ADMIN: ShareableUser = { id: 'u1', username: 'kate', role: 'admin' };
-const GUEST: ShareableUser = { id: 'u2', username: 'sam', role: 'guest' };
+const ADMIN: ShareableUser = { id: 'u1', username: 'kate', role: 'admin', disabled: false };
+const GUEST: ShareableUser = { id: 'u2', username: 'sam', role: 'guest', disabled: false };
 
 const TARGET: ShareTarget = { type: 'item', id: 'a1', label: 'holiday.mp4' };
 const OTHER: ShareTarget = { type: 'item', id: 'a2', label: 'birthday.mp4' };

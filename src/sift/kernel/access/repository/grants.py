@@ -23,6 +23,9 @@ _USER_BY_ID = point_read(
     "SELECT id, role, cache_stamp FROM users WHERE id = ? AND disabled = 0",
 )
 
+# The user a grant names, their sign-in on or off.
+_GRANTEE = point_read("access.grantee", "SELECT id, role FROM users WHERE id = ?")
+
 # One admin, for a pass that runs as nobody: the oldest enabled, so the answer does not wander
 # between runs.
 _AN_ADMIN = "SELECT id FROM users WHERE role = 'admin' AND disabled = 0 ORDER BY id LIMIT 1"

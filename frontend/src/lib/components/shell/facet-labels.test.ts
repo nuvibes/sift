@@ -185,6 +185,12 @@ describe('what a value reads as', () => {
 		expect(facetValueLabel('duration', '5m..<20m')).toBe('5m..<20m');
 	});
 
+	it('names the files with no stars and the files shared with nobody', () => {
+		expect(facetValueLabel('rating', 'none')).toBe('Not rated');
+		expect(facetValueLabel('rating', '6')).not.toBe('Not rated');
+		expect(facetValueLabel('sharing', 'none')).toBe('Not shared');
+	});
+
 	it('reads an O count as a number of times, and a kept range as its words', () => {
 		expect(facetValueLabel('o_count', '0')).toBe('Never');
 		expect(facetValueLabel('o_count', '1')).toBe('Once');

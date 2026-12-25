@@ -159,7 +159,7 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.SHARING,
         "Sharing status",
-        "Shared or restricted on the file itself",
+        "Shared with a guest, restricted, or neither",
         "sharing:shared",
     ),
     FilterHelp(Field.DURATION, "Duration", "How long a video runs", "duration:2m+"),

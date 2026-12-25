@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The columns few files have a value in (Duration, Failed, Sharing status, Network) list those
+"""The columns few files have a value in (Duration, Failed, Network) list those
 files first, and a guest whose files carry nothing of a dimension is not walked for its column:
 the same answers the walk of every file gives, for every viewer, whatever the library's size."""
 
@@ -26,7 +26,7 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-_LISTED = ["duration", "left_out", "sharing", "network"]
+_LISTED = ["duration", "left_out", "network"]
 _VIDEOS = AssetFilter(where=Where("media_type", ("video",)))
 _IMAGES = AssetFilter(where=Where("media_type", ("image",)))
 
@@ -86,14 +86,13 @@ async def test_the_listed_columns_answer_as_the_walk_for_every_viewer(
         if hide_network:
             await hide(temp_db, "site", ids["network"], actors.admin.id)
         for viewer in viewers:
-            facets = [one for one in _LISTED if viewer.is_admin or one != "sharing"]
             for asked in (NO_FILTER, _VIDEOS, _IMAGES):
                 for hidden in (False, True):
                     told: Any = {"asset_filter": asked, "hidden_only": hidden, "limit": 50}
-                    listed = await access.facet_columns(viewer, facets, **told)
+                    listed = await access.facet_columns(viewer, _LISTED, **told)
                     with monkeypatch.context() as walked:
                         walked.setattr(read_file_facets, "_ONLY_LINKED", linked)
-                        assert listed == await access.facet_columns(viewer, facets, **told), (
+                        assert listed == await access.facet_columns(viewer, _LISTED, **told), (
                             viewer,
                             asked,
                             hidden,
@@ -102,7 +101,6 @@ async def test_the_listed_columns_answer_as_the_walk_for_every_viewer(
     said = {facet: {one.value: one.count for one in rows} for facet, rows in opened.items()}
     assert said["duration"] == {"0s..<1m": 1, "1m..<3m": 2}
     assert said["left_out"] == {"faces": 2, "previews": 1}
-    assert said["sharing"] == {"shared": 1, "restricted": 1}
     assert list(said["network"]) == [ids["network"]]
 
 

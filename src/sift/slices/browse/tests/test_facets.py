@@ -713,6 +713,9 @@ ON CONFLICT DO NOTHING
 """
 
 
+_SHARING_VALUES = ("shared", "restricted", "none")
+
+
 def _restrict(client: TestClient, asset_id: str, user_id: str) -> None:
     write(db_path(client), [(_RESTRICT_ITEM, (new_id(), asset_id, user_id))])
 
@@ -729,7 +732,9 @@ def _another_guest(client: TestClient) -> str:
     return user_id
 
 
-def test_sharing_counts_what_was_decided_on_the_file(client: TestClient, library: Library) -> None:
+def test_sharing_counts_what_was_decided_of_every_file(
+    client: TestClient, library: Library
+) -> None:
     guest = sign_in(client, "guest")
     admin = sign_in(client, "admin")
     share(client, library.shared, guest)
@@ -749,7 +754,7 @@ def test_a_file_shared_with_several_people_counts_once(
     share(client, library.shared, first)
     share(client, library.shared, _another_guest(client))
 
-    assert _facets(client, "sharing") == {"shared": 1}
+    assert _facets(client, "sharing") == {"shared": 1, "none": 1}
 
 
 def test_a_file_both_shared_and_withheld_is_under_both(
@@ -763,17 +768,64 @@ def test_a_file_both_shared_and_withheld_is_under_both(
     share(client, library.shared, first)
     _restrict(client, library.shared, _another_guest(client))
 
-    assert _facets(client, "sharing") == {"shared": 1, "restricted": 1}
+    assert _facets(client, "sharing") == {"shared": 1, "restricted": 1, "none": 1}
 
 
 def test_a_row_selects_exactly_the_files_it_counted(client: TestClient, library: Library) -> None:
-    """Clicking a facet row writes the matching filter, so the count and the screen have to agree.
-    They are two different pieces of SQL reading one table, which is where they would drift."""
+    """Clicking a facet row writes the matching filter, so the count and the screen have to agree."""
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     share(client, library.shared, guest)
 
-    assert _facets(client, "sharing")["shared"] == _reachable(client, q="sharing:shared")
+    column = _facets(client, "sharing")
+    assert set(column) == {"shared", "none"}
+    for value, count in column.items():
+        assert count == _reachable(client, q=f"sharing:{value}"), value
+
+
+def test_a_press_in_the_sharing_sheet_moves_the_column_and_its_filters(
+    client: TestClient, library: Library
+) -> None:
+    """A total read a moment before the press is not the one shown after it."""
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+
+    def told() -> dict[str, int]:
+        column = _facets(client, "sharing")
+        walls = {one: _reachable(client, q=f"sharing:{one}") for one in _SHARING_VALUES}
+        assert {one: files for one, files in walls.items() if files} == column
+        return column
+
+    def press(path: str, effect: str) -> None:
+        grant = {
+            "object_type": "item",
+            "object_id": library.shared,
+            "subject_user_id": guest,
+            "effect": effect,
+        }
+        method = "PUT" if path == "/api/sharing" else "POST"
+        pressed = client.request(method, path, json=grant)
+        assert pressed.status_code < 300, pressed.text
+
+    assert told() == {"none": 2}
+    press("/api/sharing", "share")
+    assert told() == {"none": 1, "shared": 1}
+    press("/api/sharing", "restrict")
+    assert told() == {"none": 1, "restricted": 1}
+    press("/api/sharing/revoke", "restrict")
+    press("/api/sharing/revoke", "share")
+    assert told() == {"none": 2}
+
+
+def test_not_rated_is_every_file_less_the_rated_ones(client: TestClient, library: Library) -> None:
+    """Offered before anything is rated, and choosing it finds the files it counts."""
+    sign_in(client, "admin")
+    total = _reachable(client)
+    assert _facets(client, "rating") == {"none": total}
+    rated = client.put(f"/api/assets/{library.shared}/rating", json={"rating": 6})
+    assert rated.status_code < 300, rated.text
+    assert _facets(client, "rating") == {"none": total - 1, "6": 1}
+    assert _reachable(client, q="rating:none") == total - 1
 
 
 # --- orientation ---------------------------------------------------------------------------------
@@ -1356,6 +1408,18 @@ def test_a_scalar_facet_carries_no_label(client: TestClient, library: Library) -
     _filed_by(client, library.shared, _person_like(client, "Marlo Venn", hair_color="BLONDE"), None)
 
     assert _facet_rows(client, "hair") == [{"value": "BLONDE", "count": 1, "label": None}]
+
+
+@pytest.mark.parametrize("value", ["shared", "restricted", "none", "any"])
+def test_a_guest_who_types_a_sharing_filter_is_shown_nothing(
+    client: TestClient, library: Library, value: str
+) -> None:
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+    share(client, library.shared, guest)
+    sign_in(client, "guest")
+    assert _reachable(client) == 1
+    assert _reachable(client, q=f"sharing:{value}") == 0
 
 
 def test_a_guest_may_narrow_by_what_the_people_in_it_are_like(

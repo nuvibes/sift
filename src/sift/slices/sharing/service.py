@@ -84,7 +84,7 @@ _SHARED_KINDS: dict[ObjectType, str] = {
 
 #: Names come from here, not the kernel's grants query: the resolver needs no usernames.
 # By id, as the user list orders: a wall-clock second can go backwards and a ULID cannot.
-_USERNAMES = "SELECT id, username, role FROM users ORDER BY id"
+_USERNAMES = "SELECT id, username, role, disabled FROM users ORDER BY id"
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +107,7 @@ class ShareableUser:
     id: str
     username: str
     role: str
+    disabled: bool
 
 
 class SharingService:
@@ -130,7 +131,12 @@ class SharingService:
         """Everybody a grant could be made to, admins included and marked, in list order."""
         rows = await self._db.fetch_all(_USERNAMES)
         return [
-            ShareableUser(id=str(row["id"]), username=str(row["username"]), role=str(row["role"]))
+            ShareableUser(
+                id=str(row["id"]),
+                username=str(row["username"]),
+                role=str(row["role"]),
+                disabled=bool(row["disabled"]),
+            )
             for row in rows
         ]
 

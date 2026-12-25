@@ -24631,6 +24631,8 @@ export interface components {
          * @description A user the share control can offer.
          */
         ShareableUserResponse: {
+            /** Disabled */
+            disabled: boolean;
             /** Id */
             id: string;
             /** Role */

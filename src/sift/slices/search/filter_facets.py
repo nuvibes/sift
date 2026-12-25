@@ -299,10 +299,10 @@ _EITHER_WORDS = frozenset({"any", "yes", "either"})
 
 
 def _sharing(value: str) -> Constraint:
-    """`sharing:` as a condition. See the two predicates it uses for what it does and does not ask."""
+    """`sharing:` as a condition: what the tile's mark says, by any route."""
     text = value.strip().lower()
-    shared = Where("shared_here")
-    restricted = Where("restricted_here")
+    shared = Where("shared")
+    restricted = Where("restricted")
     if text in _SHARED_WORDS:
         return shared
     if text in _RESTRICTED_WORDS:

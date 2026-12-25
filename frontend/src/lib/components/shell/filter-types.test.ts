@@ -13,7 +13,9 @@ import {
 	BY_SUBJECT,
 	FILTER_TYPE_IDS,
 	NOT_YET,
+	emptyColumnSaid,
 	greyedOn,
+	lacksSaid,
 	means,
 	reasonRank,
 	declaredWhy,
@@ -120,6 +122,29 @@ function everySource(dir: string): string[] {
 		return /\.(ts|svelte)$/.test(name) && !/\.test\./.test(name) ? [path] : [];
 	});
 }
+
+describe('why a column has nothing in it', () => {
+	it.each(WALLS)('every counted column on the %s wall has its own sentence', (subject) => {
+		for (const one of BY_SUBJECT[subject].filter((column) => !column.retired && !column.span)) {
+			expect(lacksSaid(subject, one), one.key).not.toBeUndefined();
+			expect(emptyColumnSaid(subject, one.key), one.key).toMatch(/^No [\x20-\x7e]+ here [^.]+\.$/);
+		}
+	});
+
+	it('says what the cards lack, and that there are none where every card has a value', () => {
+		expect(emptyColumnSaid('asset', 'duration')).toBe('No file here has a duration.');
+		expect(emptyColumnSaid('asset', 'left_out')).toBe('No file here has failed.');
+		expect(emptyColumnSaid('asset', 'rating')).toBe('No files here to filter.');
+		expect(emptyColumnSaid('asset', 'gender')).toBe(
+			'No file here has a person with a known gender.'
+		);
+		expect(emptyColumnSaid('person', 'gender')).toBe('No person here has a known gender.');
+		expect(emptyColumnSaid('person', 'sharing')).toBe(
+			'No person here is shared or restricted directly.'
+		);
+		expect(emptyColumnSaid('asset', 'never-a-column')).toBe('Nothing to filter by here.');
+	});
+});
 
 describe('the list is the only place a wall declares its filters', () => {
 	it('no other module declares a column or a list of them', () => {

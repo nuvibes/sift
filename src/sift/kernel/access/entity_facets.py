@@ -184,14 +184,15 @@ def _favorite(table: str, key: str, alias: str) -> EntityFacet:
 
 
 def _rating(table: str, key: str, alias: str) -> EntityFacet:
-    """This viewer's stars, one row per rating given, as the file wall's Rating column."""
+    """This viewer's stars, one row per rating given and `none` for the rest, as the file wall's
+    Rating column."""
     return EntityFacet(
-        value="CAST(fxr.rating AS TEXT)",
+        value="COALESCE(CAST(fxr.rating AS TEXT), 'none')",
         joins=f"\n  LEFT JOIN {table} fxr ON fxr.{key} = {alias}.id AND fxr.user_id = :viewer",
         narrow=(
-            f"EXISTS (SELECT 1 FROM {table} nr WHERE nr.{key} = {alias}.id"  # noqa: S608
-            " AND nr.user_id = :viewer AND CAST(nr.rating AS TEXT) IN"
-            " (SELECT value FROM json_each({})))"
+            f"COALESCE((SELECT CAST(nr.rating AS TEXT) FROM {table} nr"  # noqa: S608
+            f" WHERE nr.{key} = {alias}.id AND nr.user_id = :viewer), 'none')"
+            " IN (SELECT value FROM json_each({}))"
         ),
     )
 

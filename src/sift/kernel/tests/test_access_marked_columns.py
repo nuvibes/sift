@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The columns a file leaves its one value only by a mark of the viewer's or a Loop (Favorites, O
-count, View status, Loops) are read on a stored total from the marked files alone, the rest under
+"""The columns a file leaves its one value only by a mark of the viewer's or a Loop (Favorites, Rating,
+O count, View status, Loops) are read on a stored total from the marked files alone, the rest under
 that value: the same answers the files' own grouping gives, for every viewer, at a cost that
 follows the marks, not the library."""
 
@@ -25,7 +25,7 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-_MARKED = ["fav", "o_count", "viewed", "loops"]
+_MARKED = ["fav", "rating", "o_count", "viewed", "loops"]
 _FACETS = [*_MARKED, "media"]
 
 
@@ -76,12 +76,13 @@ async def _library(temp_db: Database, actors: Actors, plain: int, tag: str = "")
             for user, shift in ((actors.admin.id, 0), (actors.guest.id, 1)):
                 at = index + shift
                 await c.execute(
-                    "INSERT INTO asset_user_state (asset_id, user_id, favorite, o_count,"
-                    " last_viewed_at, resume_ms, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0)",
+                    "INSERT INTO asset_user_state (asset_id, user_id, favorite, rating, o_count,"
+                    " last_viewed_at, resume_ms, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
                     (
                         asset_id,
                         user,
                         int(at % 2 == 0),
+                        (None, 4, 9)[at % 3],
                         (0, 1, 3, 1)[at % 4],
                         at if at % 3 != 2 else None,
                         200000 if at % 5 == 1 else None,
@@ -175,7 +176,7 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_marked_columns_cost_the_marks_not_the_library(
     actors: Actors, temp_db: Database, tmp_path: Path, concealment: Concealment
 ) -> None:
-    """Flat: five times the unmarked files cost the four columns nothing more."""
+    """Flat: five times the unmarked files cost the columns nothing more."""
     ids = await _library(temp_db, actors, plain=100)
     await hide(temp_db, "tag", ids["tag"], actors.admin.id)
     viewer = replace(actors.admin, concealment=concealment)

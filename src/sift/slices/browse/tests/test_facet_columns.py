@@ -174,7 +174,6 @@ async def test_the_walking_columns_of_one_filter_read_one_walk(
         return await fetch_held(held, params)
 
     landscape = AssetFilter(where=Where("orientation", ("landscape",)))
-    # Not `rating`: it reads the files this user rated, a filter of its own (`_ONLY_MARKED`).
     wanted = ["tags", "people", "in", "orientation", "fav"]
     alone = {
         facet: await access.facet_counts(actors.admin, facet, asset_filter=landscape)

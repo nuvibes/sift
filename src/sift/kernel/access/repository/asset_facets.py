@@ -21,6 +21,7 @@ from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.merging import not_going
 from sift.kernel.access.photo_sets_deleting import not_being_deleted
+from sift.kernel.access.shared_files import SHARING_OF_FILES, SHARING_WORD
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_link import SET_NAME, duration_band, release_year
 from sift.kernel.access.visibility_by_media import (
@@ -151,13 +152,12 @@ FACETS: dict[str, tuple[str, str]] = {
     # The track a file is set to, as a name: not lowered, and a locked tile counts under none, as
     # its track can name a hidden song.
     "music": ("", "CASE WHEN :reveal_named = 1 OR v.concealed = 0 THEN a.music END"),
-    # What was decided on THIS FILE, the question `sharing:` asks of the same table. A file shared
-    # with one user and withheld from another is under both rows; `COUNT(DISTINCT a.id)` counts it
-    # once in each. Admin-only, at the route (`ADMIN_FACETS`).
+    # What the tile's mark says, by any route, from the lists `sharing:` filters by. A file shared
+    # with one guest and withheld from another is `both` here, then counted under each
+    # (`sharing_apart`). Admin-only, at the route (`ADMIN_FACETS`).
     "sharing": (
-        "\n  JOIN acl_grants fx ON fx.object_type = 'item' AND fx.object_id = a.id"
-        " AND fx.effect IN ('share', 'restrict')",
-        "CASE fx.effect WHEN 'share' THEN 'shared' ELSE 'restricted' END",
+        "\n  LEFT JOIN (" + SHARING_OF_FILES + ") fx ON fx.asset_id = a.id",
+        SHARING_WORD,
     ),
     # The O counter, per user, one row per count (`o_count:3` is the filter). A LEFT join: a file
     # this user never touched has no state row and counts under nought.
@@ -165,12 +165,11 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  LEFT JOIN asset_user_state fxo ON fxo.asset_id = a.id AND fxo.user_id = :viewer",
         "CAST(COALESCE(fxo.o_count, 0) AS TEXT)",
     ),
-    # Stars are per user: the asking viewer's own row and nobody else's.
+    # Stars are per user: the asking viewer's own row and nobody else's. A LEFT join, as `o_count`
+    # takes one: a file they never rated is under `none`.
     "rating": (
-        # CROSS JOIN: the files drive the opinions (fresh planner statistics turned it round).
-        "\n  CROSS JOIN asset_user_state fx ON fx.asset_id = a.id AND fx.user_id = :viewer"
-        " AND fx.rating IS NOT NULL",
-        "CAST(fx.rating AS TEXT)",
+        "\n  LEFT JOIN asset_user_state fxr ON fxr.asset_id = a.id AND fxr.user_id = :viewer",
+        "COALESCE(CAST(fxr.rating AS TEXT), 'none')",
     ),
     # Opened or not, per user, off `last_viewed_at` as `viewed:` reads it. A LEFT join, because
     # "not opened" is the absence of a state row. Three states and a file is in exactly one:
@@ -441,8 +440,6 @@ LINKED_ROWS = {
     " WHERE duration_ms IS NOT NULL LIMIT :most)",
     "left_out": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM file_verdicts"
     " WHERE transient = 0 LIMIT :most)",
-    "sharing": "SELECT COUNT(*) AS n FROM (SELECT 1 FROM acl_grants"
-    " WHERE object_type = 'item' LIMIT :most)",
     "network": "SELECT COUNT(*) AS n FROM (SELECT 1" + IN_A_NETWORK + " LIMIT :most)",  # noqa: S608
 }
 

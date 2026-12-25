@@ -17,6 +17,7 @@ from sift.kernel.access.repository.grants import (
     _GRANT_SOURCES_FOR_ASSET,
     _GRANT_SOURCES_FOR_FOLDER,
     _GRANT_SOURCES_FOR_OBJECT,
+    _GRANTEE,
     _GRANTS_OF_USER,
     _GRANTS_ON_OBJECT,
     _VAULT_SOURCES_FOR_ASSET,
@@ -32,7 +33,7 @@ from sift.kernel.access.repository.views import (
     _is_object_id,
 )
 from sift.kernel.access.sites import SITE_REACH
-from sift.kernel.access.viewer import ConcealerType, Effect, ObjectType, Viewer
+from sift.kernel.access.viewer import ConcealerType, Effect, ObjectType, Role, Viewer
 from sift.kernel.db import in_clause
 from sift.kernel.ids import is_id
 from sift.kernel.sql_splice import splice
@@ -73,6 +74,12 @@ SELECT w.site_id AS object_id,
 
 class GrantReads(RepositoryCore):
     """The reads of the grants themselves."""
+
+    async def grantee(self, user_id: str) -> Viewer | None:
+        """The user a grant was made to, as a viewer, whether or not their sign-in is turned off:
+        for telling an admin what is set, never for answering a request, which is `load_viewer`'s."""
+        row = await self._db.fetch_one(_GRANTEE, (user_id,))
+        return None if row is None else Viewer(id=str(row["id"]), role=Role(row["role"]))
 
     async def grants_of(self, subject_user_id: str) -> list[Grant]:
         rows = await self._db.fetch_all(_GRANTS_OF_USER, (subject_user_id,))

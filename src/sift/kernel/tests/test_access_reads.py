@@ -130,6 +130,8 @@ VIEWERLESS_ENTRY_POINTS = {
     "load_viewer": "builds the viewer from a user id; there is none to be handed yet",
     "viewer_read": "builds the viewer from the user row a session's own read just joined; there is"
     " none to be handed yet, and it reads nothing",
+    "grantee": "builds the viewer a grant names, for the admin's sharing panel to say what is set;"
+    " it answers for a guest whose sign-in is off, so no request is served as one",
     "an_admin": "names the user a pass nobody pressed reads the library as; it is how such a"
     " pass gets a viewer at all",
     "is_concealed": (

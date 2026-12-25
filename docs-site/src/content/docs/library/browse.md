@@ -41,7 +41,7 @@ Most columns are what their names say, such as Media type, Tags, People, Folder,
 - **View status**: whether you have watched or opened the file.
 - **Enriched by**: what filled in a file without you, such as a stash-box, a face, a folder name or a watermark.
 - **Created by**: where the file came from, such as a download, a swap, a library folder, or Sift compressing or editing it.
-- **Sharing status**: who the file is shared with. Only an admin sees this column.
+- **Sharing status**: whether a guest can see the file (**Shared**), is kept from it (**Restricted**), or neither (**Not shared**). Only an admin sees this column.
 - **Asked a stash-box**: when a stash-box was last asked about the file, or that it's kept local.
 - **Failed**: what Sift couldn't create for the file, such as its thumbnail, hover preview or facial fingerprints.
 - **Network**: the network the file's Site belongs to.

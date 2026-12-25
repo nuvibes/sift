@@ -685,6 +685,19 @@ async def test_where_a_grant_was_made_is_answered_for_every_kind_of_object(
     assert await access.grant_sources(ObjectType.FOLDER, None) == []
 
 
+async def test_only_the_sharing_panel_answers_for_a_turned_off_guest(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    """`grantee` names a guest whose sign-in is off; `load_viewer`, which every request is served
+    through, does not."""
+    await temp_db.execute("UPDATE users SET disabled = 1 WHERE id = ?", (actors.guest.id,))
+    named = await access.grantee(actors.guest.id)
+    assert named is not None
+    assert (named.id, named.is_admin, named.show_hidden) == (actors.guest.id, False, False)
+    assert await access.load_viewer(actors.guest.id) is None
+    assert await access.grantee("nobody") is None
+
+
 async def test_an_entity_is_seen_through_a_file_under_it_with_nothing_said_about_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:

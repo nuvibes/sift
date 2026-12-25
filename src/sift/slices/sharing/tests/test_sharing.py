@@ -784,6 +784,55 @@ def test_where_it_came_from_answers_about_a_person(client: TestClient, library: 
     }
 
 
+def test_a_turned_off_sign_in_changes_nothing_the_panel_says_is_set(
+    client: TestClient, library: Library, reach: Reach
+) -> None:
+    """What reaches a thing, and which of it is in force, reads the same with the guest's sign-in
+    off as on, and the list of guests says whose is off."""
+    guest = sign_in(client, "guest", username="sharing-turned-off")
+    sign_in(client, "admin")
+    for kind, thing, effect in (
+        ("person", library.person, "share"),
+        ("folder", library.folder, "share"),
+        ("tag", library.tag, "restrict"),
+        ("site", reach.network, "share"),
+        ("photo_set", reach.photo_set, "share"),
+    ):
+        assert (
+            _share(
+                client,
+                object_type=kind,
+                object_id=thing,
+                subject_user_id=guest,
+                effect=effect,
+            )
+            == 200
+        )
+    asked = (
+        ("item", library.first),
+        ("item", library.second),
+        ("folder", library.folder),
+        ("person", library.person),
+        ("tag", library.tag),
+        ("site", reach.network),
+        ("photo_set", reach.photo_set),
+    )
+
+    def off() -> dict[str, bool]:
+        return {one["id"]: one["disabled"] for one in client.get("/api/sharing/users").json()}
+
+    before = {one: _sources(client, *one) for one in asked}
+    assert ("tag", "seeded tag", True) in before["item", library.first]
+    assert ("folder", True) in [(kind, told) for kind, _, told in before["item", library.second]]
+    assert off()[guest] is False
+
+    turned = client.put(f"/api/auth/users/{guest}/disabled", json={"disabled": True})
+    assert turned.status_code == 200, turned.text
+
+    assert {one: _sources(client, *one) for one in asked} == before
+    assert [one for one, is_off in off().items() if is_off] == [guest]
+
+
 # --- where a file's yes comes from, through the things above it -------------------------------
 
 
