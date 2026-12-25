@@ -14,6 +14,7 @@ from sift.kernel import media
 from sift.kernel.config import Settings
 from sift.kernel.media_seek import seek_once_graph
 from sift.kernel.media_shape import Shape, shape_of, shown_apart, unequal_shape
+from sift.testing.tools import stand_in_tool
 
 pytestmark = pytest.mark.unit
 
@@ -63,6 +64,16 @@ def test_the_ratio_is_applied_before_the_quarter_turn(turn: int) -> None:
     shape = shape_of(_video("64:45", turn=turn))
     assert shape == Shape(decoded=(576, 720), shown=(576, 1024))
     assert shape_of(_video("64:45", turn=180)) == _WIDE
+
+
+def test_a_turn_is_found_behind_side_data_that_states_none() -> None:
+    """An HDR phone clip lists its light levels beside the matrix that turns it."""
+    light = {"side_data_type": "Content light level metadata", "max_content": 1000}
+    matrix = {"side_data_type": "Display Matrix", "rotation": -90}
+    upright = {**_video("64:45"), "side_data_list": [light]}
+    assert shape_of(upright) == _WIDE
+    turned = {**_video("64:45"), "side_data_list": [light, matrix]}
+    assert shape_of(turned) == Shape(decoded=(576, 720), shown=(576, 1024))
 
 
 @pytest.mark.parametrize(
@@ -201,3 +212,40 @@ async def test_filters_and_the_step_come_from_the_kept_reading(
     assert await media.square_pixels(clip, settings=settings) == _STEP
     asked = _raw((1024, 576))
     assert await media.filters_for(clip, asked, settings=settings) == f"{_STEP}crop=10:10:0:0"
+
+
+@pytest.mark.parametrize(
+    ("shown", "filters"), [(True, f"{_STEP}scale=160:-2"), (False, "scale=160:-2")]
+)
+async def test_pictures_to_look_at_are_written_square_and_pictures_to_measure_as_stored(
+    settings: Settings, tmp_path: Path, shown: bool, filters: str
+) -> None:
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"x")
+    said = {"format": {"format_name": "mov"}, "streams": [{**_video("64:45"), "time_base": "1/25"}]}
+    await media.remember_reading(clip, said)
+    tool = stand_in_tool(
+        tmp_path / "bin",
+        "ffmpeg",
+        """
+        import sys
+        from pathlib import Path
+        argv = sys.argv[1:]
+        Path(argv[-1]).write_text(argv[argv.index("-vf") + 1])
+        """,
+    )
+    into = tmp_path / "out"
+    into.mkdir()
+    (tile,) = await media.moments_to_files(
+        clip,
+        [media.Moment(("-ss", "1.000"))],
+        into=into,
+        suffix=".jpg",
+        filters="scale=160:-2",
+        output=[],
+        shown=shown,
+        settings=settings.model_copy(update={"ffmpeg_path": tool}),
+        time_limit=30,
+    )
+    assert tile is not None
+    assert tile.read_text() == filters

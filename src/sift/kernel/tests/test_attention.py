@@ -316,6 +316,35 @@ def test_a_negative_stand_in_fails_the_boot(
         _stand_in_from_the_environment(monkeypatch, tmp_path, "-1")
 
 
+def test_a_person_using_sift_holds_the_pool_at_its_share_as_the_beat_or_its_stand_in_says(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The beat a page sends is what counts until the stand-in is set, which says so in the log."""
+    now = [100.0]
+    monkeypatch.setattr(attention, "USED", attention.Used(clock=lambda: now[0]))
+    monkeypatch.delenv("SIFT_ATTENTION_FAKE_USED_MS", raising=False)
+    _stand_in_from_the_environment(monkeypatch, tmp_path, None)
+    reader = Attention(_Input(None), since_used=attention.seconds_since_used)
+    assert reader.workers(8, step_back=True) == 8
+    attention.USED.now()
+    now[0] += 5
+    assert attention.seconds_since_used() == 5.0
+    assert reader.workers(8, step_back=True) == 2
+    assert reader.cause == "using"
+
+    monkeypatch.setenv("SIFT_ATTENTION_FAKE_USED_MS", "600000")
+    _stand_in_from_the_environment(monkeypatch, tmp_path, None)
+    attention._warn_used_stand_in.cache_clear()
+    uncached_log(monkeypatch, attention)
+    with capture_logs() as logs:
+        assert attention.seconds_since_used() == 600.0
+        assert reader.workers(8, step_back=True) == 8
+    assert _holding(reader) is False
+    # Said once, not at every reading.
+    said = [one for one in logs if one["event"] == "attention.used_stand_in"]
+    assert [one["since_used_ms"] for one in said] == [600_000]
+
+
 def _turbo_mode(reader: Attention) -> bool:
     return reader.turbo_mode
 

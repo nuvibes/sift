@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from sift.kernel.attribution import FolderFaces, FolderStamp
+from sift.kernel.attribution import FacesUnnamed, FolderFaces, FolderStamp
 
 pytestmark = pytest.mark.unit
 
@@ -43,6 +43,28 @@ def test_nothing_here_can_be_edited_after_it_is_made() -> None:
     found = FolderFaces(looked_at=1)
     with pytest.raises(AttributeError):
         found.looked_at = 2  # type: ignore[misc]
+
+
+def test_a_row_taken_off_a_file_is_kept_whole_with_its_file_and_its_face() -> None:
+    """An Undo puts these rows back, so each keeps every column, and a claim on the file as a whole
+    says it had no face."""
+    gone = FacesUnnamed()
+    track: dict[str, object] = {"table": "face_tracks", "id": "face-1", "confidence": 0.7}
+    gone.keep(track, "file-1", "face-1")
+    gone.keep({"table": "face_asset_people", "created_at": 5}, "file-1", None)
+
+    assert gone.kept == [
+        {
+            "table": "face_tracks",
+            "id": "face-1",
+            "confidence": 0.7,
+            "asset": "file-1",
+            "face": "face-1",
+        },
+        {"table": "face_asset_people", "created_at": 5, "asset": "file-1", "face": None},
+    ]
+    assert "asset" not in track, "the row it was handed was written into"
+    assert FacesUnnamed().kept == []
 
 
 def test_the_stamp_is_a_short_string_that_moves_when_any_part_of_it_does() -> None:

@@ -8,12 +8,15 @@ from collections.abc import AsyncIterator
 import pytest
 
 from sift.kernel.http import (
+    SECURE_SESSION_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
     chunk_bytes,
     is_https,
     is_local_request,
     origin_is_allowed,
     reached_over_the_local_network,
     read_capped,
+    session_token_in,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
@@ -33,6 +36,24 @@ pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 )
 def test_is_https(scheme: str, forwarded: str, expected: bool) -> None:
     assert is_https(scheme, forwarded) is expected
+
+
+@pytest.mark.parametrize(
+    ("cookies", "token"),
+    [
+        ({SESSION_COOKIE_NAME: "home"}, "home"),
+        ({SECURE_SESSION_COOKIE_NAME: "outside"}, "outside"),
+        # Another host of the domain can plant the plain name, never the HTTPS one.
+        ({SESSION_COOKIE_NAME: "planted", SECURE_SESSION_COOKIE_NAME: "outside"}, "outside"),
+        # Signed out: the browser may still send the name with nothing in it.
+        ({SESSION_COOKIE_NAME: ""}, None),
+        ({"theme": "dark"}, None),
+    ],
+)
+def test_a_planted_cookie_never_stands_in_for_the_https_session(
+    cookies: dict[str, str], token: str | None
+) -> None:
+    assert session_token_in(cookies) == token
 
 
 class _Body:

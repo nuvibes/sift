@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from sift.kernel import media
+from sift.kernel import subprocess as tools
 from sift.kernel.config import Settings
 from sift.kernel.media import Moment
 from sift.kernel.subprocess import Priority
@@ -566,6 +567,64 @@ async def test_a_moment_the_tool_refuses_outright_is_none_in_its_place(
         time_limit=30,
     )
     assert read == [b"\x07\x07", None, b"\x07\x07"]
+
+
+@pytest.mark.parametrize(
+    ("said", "raised"),
+    [("clip.mp4: Input/output error", True), ("Invalid data found when processing input", False)],
+)
+async def test_a_moment_the_storage_failed_to_read_is_raised_to_a_caller_that_tries_again(
+    tmp_path: Path, settings: Settings, said: str, raised: bool
+) -> None:
+    """Kept as None it would read as a file with no picture. Bytes no decoder reads are that, and
+    a caller that does not try again gets None for both."""
+    tool = stand_in_tool(
+        tmp_path / "bin",
+        "ffmpeg",
+        f"""
+        import sys
+        sys.stderr.write({said!r}); sys.exit(1)
+        """,
+    )
+
+    async def read(*, raise_unread: bool) -> list[bytes | None]:
+        return await media.raw_moments(
+            SOURCE,
+            _moments(1),
+            filters="scale=1:2",
+            pixel_format="gray",
+            frame_bytes=2,
+            settings=settings.model_copy(update={"ffmpeg_path": tool}),
+            time_limit=30,
+            raise_unread=raise_unread,
+        )
+
+    assert await read(raise_unread=False) == [None]
+    if raised:
+        with pytest.raises(media.FFmpegError, match="Input/output error"):
+            await read(raise_unread=True)
+    else:
+        assert await read(raise_unread=True) == [None]
+
+
+async def test_a_moment_that_ran_out_of_time_is_raised_to_a_caller_that_tries_again(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def hangs(*_args: object, **_kwargs: object) -> bytes:
+        raise tools.TookTooLong("'ffmpeg' took too long and was stopped")
+
+    monkeypatch.setattr(tools, "capture", hangs)
+    with pytest.raises(media.FFmpegError, match="took too long"):
+        await media.raw_moments(
+            SOURCE,
+            _moments(1),
+            filters="scale=1:2",
+            pixel_format="gray",
+            frame_bytes=2,
+            settings=settings,
+            time_limit=30,
+            raise_unread=True,
+        )
 
 
 # --- One decode for every moment of every consumer ------------------------------------------------

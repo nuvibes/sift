@@ -19,6 +19,7 @@ from sift.kernel.jobs import JobQueue
 from sift.kernel.reach import VAULT_LOCKED
 from sift.kernel.sizes import size_said
 from sift.slices.media_edit import service as service_module
+from sift.slices.media_edit import tuning
 from sift.slices.media_edit.models import CompressRequest
 from sift.slices.media_edit.refusals import NotAllowed, NotFound, Refused
 from sift.slices.media_edit.service import CompressService, Target
@@ -441,6 +442,30 @@ async def test_a_copy_is_written_down_with_what_it_was_made_from(
     }
 
 
+async def test_a_file_with_no_recorded_size_is_estimated_without_calling_the_estimate_unsure(
+    compressor: CompressService,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    targets: dict[str, Any],
+) -> None:
+    """An old row may hold no size: there is nothing to say its picture spends more than usual."""
+    ingested = await add_file(managed, "clip.mp4")
+    await _pretend_it_is_a_long_video(compressor, ingested.asset.id)
+    targets[KEY_FOR_PRESET[Preset.LARGE]] = 8000
+    request = CompressRequest(asset_ids=[ingested.asset.id], preset=Preset.LARGE)
+
+    (sized,) = (await compressor.preflight(request, viewer=admin)).files
+    assert (sized.reachable, sized.estimate_unsure) == (True, True)
+    await compressor._db.execute(
+        "UPDATE assets SET size_bytes = NULL WHERE id = ?", (ingested.asset.id,)
+    )
+    (unsized,) = (await compressor.preflight(request, viewer=admin)).files
+
+    assert (unsized.reachable, unsized.estimate_unsure) == (True, False)
+    assert unsized.predicted_bytes == sized.predicted_bytes is not None
+
+
 # --- the sample ---------------------------------------------------------------------------------
 
 
@@ -460,6 +485,31 @@ async def test_a_sample_is_queued_for_a_video(
     job = await job_queue.get(started.job_id)
     assert job is not None
     assert job.type == "compress_sample"
+
+
+@pytest.mark.parametrize(
+    ("acodec", "sound"), [("aac", tuning.ASSUMED_AUDIO_BITS_PER_SECOND * 8040 // 8), (None, 0)]
+)
+async def test_a_sample_says_what_the_whole_files_sound_weighs_and_nothing_for_a_silent_one(
+    compressor: CompressService,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    acodec: str | None,
+    sound: int,
+) -> None:
+    """The sample has no sound, so its size is scaled up and this is added."""
+    ingested = await add_file(managed, "clip.mp4")
+    await _pretend_it_is_a_long_video(compressor, ingested.asset.id)
+    await compressor._db.execute(
+        "UPDATE assets SET acodec = ? WHERE id = ?", (acodec, ingested.asset.id)
+    )
+    started = await compressor.sample(
+        ingested.asset.id,
+        CompressRequest(asset_ids=[ingested.asset.id], preset=Preset.SMALL),
+        viewer=admin,
+    )
+    assert started.sound_bytes == sound
 
 
 async def test_a_sample_of_a_photograph_is_refused(
