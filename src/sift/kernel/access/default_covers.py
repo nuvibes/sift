@@ -163,7 +163,19 @@ _OWED_ENTITIES = (
     " ON f.asset_id = o.asset_id"
 )
 
-_ANY_OWED = "SELECT 1 FROM default_cover_owed LIMIT 1"
+#: From this many recorded files the things lead: found by its files, a thing costs a seek for each
+#: file recorded; found by its cover, a read of the thing and of its files down to one recorded.
+MANY_OWED = 4_000
+
+#: The same things, for a write that recorded many files: a thing whose cover is in Hidden, with a
+#: recorded file under it. The unary plus keeps its own index: led by the files, each thing would
+#: ask after every file recorded.
+_HOLDS_OWED = (
+    "EXISTS (SELECT 1 FROM {{FILED_ON}} f WHERE f.{{COLUMN}} = {{TABLE}}.id"
+    " AND +f.asset_id IN (SELECT asset_id FROM default_cover_owed))"
+)
+
+_OWED_UP_TO = "SELECT COUNT(*) AS n FROM (SELECT 1 FROM default_cover_owed LIMIT ?)"
 _CLEAR_OWED = "DELETE FROM default_cover_owed"
 
 _EMPTY = (
@@ -691,7 +703,7 @@ async def pictures_only(connection: Connection) -> dict[str, int]:
 _PICK_AGAIN = (
     "UPDATE {{TABLE}} SET cover_asset_id = ({{FIRST}}), cover_by_default = ({{FIRST}}),"
     " cover_at_ms = NULL, cover_frame = NULL{{FACE}}"
-    " WHERE {{WHO}} AND {{IS_DEFAULT}} AND {{HIDDEN}}"
+    " WHERE {{WHO}} AND {{IS_DEFAULT}} AND {{HIDDEN}}{{AMONG}}"
     " AND ({{FIRST}}) IS NOT {{TABLE}}.cover_asset_id{{TAIL}}"
 )
 
@@ -700,9 +712,11 @@ _PICKED_IN_HIDDEN = (
 )
 
 
-def _pick_again(kind: _Kind, who: str, tail: str = "") -> str:
+def _pick_again(kind: _Kind, who: str, tail: str = "", *, among: str = "") -> str:
+    """Of the things `who`, or, asked once the cover is known to be in Hidden, those `among`."""
     return splice(
         _PICK_AGAIN,
+        AMONG=among,
         TAIL=tail,
         TABLE=kind.table,
         FIRST=_first(kind),
@@ -731,6 +745,25 @@ def _picks_owed() -> tuple[str, ...]:
     )
 
 
+@functools.cache
+def _picks_owed_by_many() -> tuple[str, ...]:
+    """The same picks where the write recorded `MANY_OWED` files or more."""
+    return tuple(
+        _pick_again(
+            kind,
+            "1 = 1",
+            among=" AND "
+            + splice(
+                _HOLDS_OWED,
+                FILED_ON=kind.filed_on,
+                COLUMN=kind.entity_of_new.removeprefix("NEW."),
+                TABLE=kind.table,
+            ),
+        )
+        for kind in _KINDS
+    )
+
+
 async def _holds_owed(connection: Connection) -> bool:
     return await tables_held.holds(connection, "default_cover_owed")
 
@@ -742,9 +775,10 @@ async def pick_again_once(connection: Connection) -> None:
         return
     # First: an answer decided now records the file it moved in or out of Hidden.
     await _answers_decided(connection)
-    if not await connection.execute_fetchall(_ANY_OWED):
+    [counted] = await connection.execute_fetchall(_OWED_UP_TO, (MANY_OWED,))
+    if not counted[0]:
         return
-    for statement in _picks_owed():
+    for statement in _picks_owed() if counted[0] < MANY_OWED else _picks_owed_by_many():
         await connection.execute(statement)
     await connection.execute(_CLEAR_OWED)
 

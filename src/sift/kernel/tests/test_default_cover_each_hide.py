@@ -51,12 +51,15 @@ async def _fresh(database: Database) -> list[str]:
     return found
 
 
+_COVERS = (
+    "SELECT 'person/' || id AS id, cover_asset_id FROM people UNION ALL"
+    " SELECT 'photo_set/' || id, cover_asset_id FROM photo_sets UNION ALL"
+    " SELECT 'collection/' || id, cover_asset_id FROM collections"
+)
+
+
 async def _covers(database: Database) -> dict[str, str | None]:
-    rows = await database.fetch_all(
-        "SELECT 'person/' || id AS id, cover_asset_id FROM people UNION ALL"
-        " SELECT 'photo_set/' || id, cover_asset_id FROM photo_sets UNION ALL"
-        " SELECT 'collection/' || id, cover_asset_id FROM collections"
-    )
+    rows = await database.fetch_all(_COVERS)
     return {str(row["id"]): row["cover_asset_id"] for row in rows}
 
 
@@ -117,3 +120,41 @@ async def test_step_97_makes_the_record_again_without_a_key(library: Library) ->
         await connection.execute("INSERT INTO default_cover_owed VALUES ('a'), ('a')")
         await connection.execute("DELETE FROM default_cover_owed")
     assert [row[0] for row in made] == [default_covers.CREATE_OWED.replace(" IF NOT EXISTS", "")]
+
+
+_LARGEST_ROOT = (
+    "SELECT root_id FROM asset_locations GROUP BY root_id"
+    " ORDER BY COUNT(DISTINCT asset_id) DESC LIMIT 1"
+)
+
+
+async def test_a_large_hide_picks_the_same_covers_led_by_the_things(library: Library) -> None:
+    lib, database = library
+    before = await _covers(database)
+    seen: list[list[tuple[str, str | None]]] = []
+    steps: list[int] = []
+    async with database.write() as connection:
+        [largest] = await connection.execute_fetchall(_LARGEST_ROOT)
+        await connection.execute(*hidden_row("root", str(largest[0]), lib.admin))
+        [owed] = await connection.execute_fetchall("SELECT COUNT(*) FROM default_cover_owed")
+        assert owed[0] >= default_covers.MANY_OWED
+        for picks in (default_covers._picks_owed(), default_covers._picks_owed_by_many()):
+            await connection.execute("SAVEPOINT led")
+            counted = 0
+
+            def count() -> int:
+                nonlocal counted
+                counted += 1
+                return 0
+
+            await connection.set_progress_handler(count, 100)
+            for statement in picks:
+                await connection.execute(statement)
+            await connection.set_progress_handler(lambda: 0, 0)
+            steps.append(counted)
+            rows = await connection.execute_fetchall(_COVERS)
+            seen.append(sorted((str(row[0]), row[1]) for row in rows))
+            await connection.execute("ROLLBACK TO led")
+            await connection.execute("RELEASE led")
+    assert seen[0] == seen[1] != sorted(before.items())
+    assert steps[1] < steps[0]

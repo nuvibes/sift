@@ -633,14 +633,12 @@ _MANY_COUNTED = (
 
 # A hide of many files: each of the user's rows of them held back immediately, as the verdict would
 # hold back anything hidden by itself, a place or a membership, and the files owed to the counts.
+# Said of every hide: of few it finds none left, as the verdict before it holds back every file
+# a hidden place or membership reaches. A verdict that left one shown would have it held back
+# here with nothing owed for it.
 _CONCEALED = (
     "UPDATE viewer_assets SET concealed = 1 WHERE user_id = <<ROW>>.user_id AND concealed = 0"
-    " AND asset_id IN (SELECT asset_id FROM visibility_pending)"
-)
-# The files of a large hide, found once for the two; none where it is of few.
-_LARGE = (
-    "INSERT INTO visibility_pending (user_id, asset_id)"
-    " SELECT DISTINCT user_id, asset_id FROM (<<PAIRS>>) WHERE <<WHEN>>"
+    " AND <<ROW>>.hidden = 1 AND asset_id IN (<<FILES>>)"
 )
 
 # A show of many files, filed after its press as a widening grant is: held back until decided.
@@ -650,7 +648,8 @@ _FILED_SHOWN = (
     " ON CONFLICT DO UPDATE SET after = ''"
 )
 
-_UNLESS = "SELECT * FROM (<<PAIRS>>) WHERE NOT (<<WHEN>>)"
+# All or none, as a limit of -1 or 0: a filter walks every file of a large hide to keep none.
+_UNLESS = "<<PAIRS>> LIMIT (<<WHEN>>) - 1"
 
 _KIND_OF = {"root_user_state": "root", "folder_user_state": "folder"} | {
     table: kind for kind, (table, _column) in _HIDING_TABLES.items()
@@ -671,14 +670,12 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
         return _filled(_MANY_COUNTED, ROW=row, KIND=kind, COLUMN=column)
 
     def hide(row: str, when: str) -> list[str]:
-        large = "EXISTS (SELECT 1 FROM visibility_pending)"
-        files = "SELECT asset_id FROM visibility_pending"
+        # Read twice and never staged: a staged row costs as much as the one it hides. A list holds
+        # a file once however often it is named, so it is not made distinct first.
+        files = reach(row).replace(f"SELECT DISTINCT {row}.user_id AS user_id,", "SELECT", 1)
         return [
-            _CLEAR_PENDING,
-            _filled(_LARGE, PAIRS=reach(row), WHEN=when),
-            *visibility_owing.lost(f"= {row}.user_id", files, large, still_theirs=True),
-            _filled(_CONCEALED, ROW=row),
-            _CLEAR_PENDING,
+            *visibility_owing.lost(f"= {row}.user_id", files, when, still_theirs=True),
+            _filled(_CONCEALED, ROW=row, FILES=files),
         ]
 
     def show(row: str, when: str) -> str:
@@ -690,18 +687,12 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
     hiding = "NEW.hidden = 1 AND " + many("NEW")
     showing = "OLD.hidden = 1 AND " + many("OLD")
     same = "OLD.user_id = NEW.user_id AND OLD." + column + " = NEW." + column
-    hides, shows = (
-        "OLD.hidden IS NOT 1 AND NEW.hidden = 1",
-        "NEW.hidden IS NOT 1 AND OLD.hidden = 1",
-    )
-    hidden_now, shown_now, either = (
-        f"{same} AND ({which}) AND {many('NEW')}" for which in (hides, shows, f"{hides} OR {shows}")
-    )
     read = ("hidden", "user_id", column)
     update = [
-        *few(reach("OLD") + " UNION ALL " + reach("NEW"), either),
-        show("NEW", shown_now),
-        *hide("NEW", hidden_now),
+        # An update fires for a change alone, so of the same thing it is a hide or a show.
+        *few(reach("OLD") + " UNION ALL " + reach("NEW"), f"{same} AND {many('NEW')}"),
+        show("NEW", f"{same} AND OLD.hidden = 1 AND {many('NEW')}"),
+        *hide("NEW", hiding),
     ]
     named = [
         ("insert", "INSERT", [*few(reach("NEW"), hiding), *hide("NEW", hiding)], ""),

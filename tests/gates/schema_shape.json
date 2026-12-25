@@ -16,7 +16,7 @@
     "user_state": 9,
     "music": 6,
     "stash_boxes": 21,
-    "visibility": 43,
+    "visibility": 44,
     "gone_from_hidden": 1,
     "importing": 1,
     "player": 7,
@@ -4909,7 +4909,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "d15de8c9567d51cf03ad30d2b18b83f844358179e6bb54a0ea6fed3eb8070720"
+        "digest": "c557e92f41ffc5592c8ed1c8688e344f65a65637dbb79388594547ca11bcc528"
       }
     ]
   }

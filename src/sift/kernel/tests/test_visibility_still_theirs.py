@@ -99,8 +99,8 @@ async def test_a_count_is_not_priced_by_how_many_files_a_take_left_owed(
 async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
     library: Library, moving: Moving
 ) -> None:
-    """The step to visibility 43, on a library that still owes a take: its owing readers have no
-    way of reading kept beside them, and are read from what is owed as they were."""
+    """The steps from visibility 42, on a library that still owes a take: its owing readers have
+    no way of reading kept beside them, and are read from what is owed as they were."""
     _lib, database = library
     await _press(moving, None)
     kept = "SELECT * FROM viewer_entity_counts ORDER BY user_id, kind, object_id"
@@ -115,9 +115,12 @@ async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
         moved = connection.total_changes
         with structlog.testing.capture_logs() as said:
             await visibility.initialize(connection, 42)
-        # The one row is the record of the triggers this build wrote.
-        assert connection.total_changes == moved + 1
-    assert [line["event"] for line in said] == ["visibility.owed_read_from_their_files"]
+        # Each of the two steps writes the triggers and records them: one row, twice.
+        assert connection.total_changes == moved + 2
+    assert [line["event"] for line in said] == [
+        "visibility.owed_read_from_their_files",
+        "visibility.hides_unstaged",
+    ]
     assert [tuple(row) for row in await database.fetch_all(kept)] == before
     read = await database.fetch_all("SELECT theirs FROM visibility_owing")
     assert read and {row["theirs"] for row in read} == {0}

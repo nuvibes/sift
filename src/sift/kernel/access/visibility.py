@@ -132,7 +132,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 43
+VERSION = 44
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -639,7 +639,17 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (40, 41, _alone(owe_large_losses)),
         (41, 42, _alone(leave_what_is_taken)),
         (1, 43, _alone(read_what_is_still_theirs)),
+        (42, 44, _alone(hide_without_staging)),
     )
+
+
+async def hide_without_staging(connection: Connection) -> None:
+    """The version 44 step, safe to run again: the triggers rewritten so a hide of many files writes
+    each file's row and what is owed of it, and no list of them first. A hide leaves the same rows,
+    so nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.hides_unstaged")
 
 
 async def read_what_is_still_theirs(connection: Connection) -> None:

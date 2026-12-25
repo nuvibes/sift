@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator, Iterable
 from pathlib import Path
 
 import pytest
+import structlog
 
 from sift.kernel.access import (
     Repository,
@@ -17,9 +18,12 @@ from sift.kernel.access import (
     Viewer,
     visibility,
     visibility_deferred,
+    visibility_made,
+    visibility_owing,
     visibility_refill,
     visibility_settled,
 )
+from sift.kernel.access import visibility_triggers as vt
 from sift.kernel.access.kept_counts import (
     FILED,
     FILES,
@@ -32,9 +36,10 @@ from sift.kernel.access.kept_counts import (
     with_a_file,
 )
 from sift.kernel.access.visibility_owed_places import PLACES_OWED
+from sift.kernel.access.visibility_tables import _CLEAR_PENDING, _filled
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
 from sift.testing import counts_read
@@ -537,3 +542,211 @@ async def test_every_sample_taken_as_the_pages_run_is_the_last_one(
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     await _ends_true(database)
     await _exact(database, lib.admin)
+
+
+_STILL_SHOWN = (
+    "SELECT COUNT(*) AS n FROM viewer_assets v WHERE v.user_id = ? AND v.concealed = 0"
+    " AND v.asset_id IN (SELECT asset_id FROM asset_locations WHERE root_id = ?)"
+)
+
+
+@pytest.mark.parametrize("before", ["never hidden", "hidden once"])
+async def test_a_large_hide_shows_nothing_from_its_answer_on_and_stages_no_file(
+    library: Library, before: str
+) -> None:
+    """Before any page has run: nothing of the folder is shown and every count is exact. Each file
+    is written three times: its row, what is owed of it, and the covers it may move."""
+    lib, database, root = library
+    if before == "hidden once":
+        for hidden in (True, False):
+            async with database.write() as connection:
+                await connection.execute(*hidden_row("root", root, lib.admin, hidden=hidden))
+            while await visibility_refill.next_page(database):
+                pass
+    held = await database.fetch_one(_STILL_SHOWN, (lib.admin, root))
+    assert held is not None and held["n"] >= visibility_deferred.DEFER_FROM
+    async with database.write() as connection:
+        changes = connection.total_changes
+        await connection.execute(*hidden_row("root", root, lib.admin))
+        # The rest is the folder's own row and the reader named as owed.
+        assert connection.total_changes - changes <= 3 * held["n"] + 2
+    left = await database.fetch_one(_STILL_SHOWN, (lib.admin, root))
+    assert left is not None and left["n"] == 0
+    assert await _owing(database) == {lib.admin}
+    await _exact(database, lib.admin, *lib.guests)
+
+
+_LISTED = (
+    "INSERT INTO visibility_pending (user_id, asset_id)"
+    " SELECT DISTINCT user_id, asset_id FROM (<<PAIRS>>) WHERE <<WHEN>>"
+)
+_LISTED_CONCEALED = (
+    "UPDATE viewer_assets SET concealed = 1 WHERE user_id = <<ROW>>.user_id AND concealed = 0"
+    " AND asset_id IN (SELECT asset_id FROM visibility_pending)"
+)
+
+
+def _hiding_at_version_42(
+    halves: visibility._Recompute, table: str, column: str, members: str
+) -> vt._Named:
+    """`visibility_triggers._hiding_large` as version 42 wrote it: a large hide's files listed
+    first."""
+    kind = vt._KIND_OF[table]
+
+    def reach(row: str) -> str:
+        return members.format(user=row + ".user_id", object=row + "." + column)
+
+    def many(row: str) -> str:
+        if kind == "root":
+            return vt._MANY.replace("<<PAIRS>>", reach(row))
+        return _filled(vt._MANY_COUNTED, ROW=row, KIND=kind, COLUMN=column)
+
+    def hide(row: str, when: str) -> list[str]:
+        large = "EXISTS (SELECT 1 FROM visibility_pending)"
+        files = "SELECT asset_id FROM visibility_pending"
+        return [
+            _CLEAR_PENDING,
+            _filled(_LISTED, PAIRS=reach(row), WHEN=when),
+            *visibility_owing.lost(f"= {row}.user_id", files, large, still_theirs=True),
+            _filled(_LISTED_CONCEALED, ROW=row),
+            _CLEAR_PENDING,
+        ]
+
+    def show(row: str, when: str) -> str:
+        return _filled(vt._FILED_SHOWN, ROW=row, KIND=kind, COLUMN=column, WHEN=when)
+
+    def few(pairs: str, unless: str) -> list[str]:
+        kept = "SELECT * FROM (<<PAIRS>>) WHERE NOT (<<WHEN>>)"
+        return halves.whole(_filled(kept, PAIRS=pairs, WHEN=unless))
+
+    hiding, showing = f"NEW.hidden = 1 AND {many('NEW')}", f"OLD.hidden = 1 AND {many('OLD')}"
+    same = f"OLD.user_id = NEW.user_id AND OLD.{column} = NEW.{column}"
+    hides = "OLD.hidden IS NOT 1 AND NEW.hidden = 1"
+    shows = "NEW.hidden IS NOT 1 AND OLD.hidden = 1"
+    hidden_now, shown_now, either = (
+        f"{same} AND ({which}) AND {many('NEW')}" for which in (hides, shows, f"{hides} OR {shows}")
+    )
+    read = ("hidden", "user_id", column)
+    update = [
+        *few(reach("OLD") + " UNION ALL " + reach("NEW"), either),
+        show("NEW", shown_now),
+        *hide("NEW", hidden_now),
+    ]
+    named = [
+        ("insert", "INSERT", [*few(reach("NEW"), hiding), *hide("NEW", hiding)], ""),
+        ("delete", "DELETE", [*few(reach("OLD"), showing), show("OLD", showing)], ""),
+        ("update", "UPDATE OF " + ", ".join(read), update, vt._changed(read)),
+    ]
+    return [
+        (f"vis_{table}_{verb}", vt._trigger(f"vis_{table}_{verb}", event, table, body, when=when))
+        for verb, event, body, when in named
+    ]
+
+
+async def _at_version(database: Database, version: int) -> None:
+    """The library with the triggers versions 42 and 43 wrote, at that version."""
+    with pytest.MonkeyPatch.context() as older:
+        older.setattr(vt, "_hiding_large", _hiding_at_version_42)
+        visibility._built.cache_clear()
+        async with database.write() as connection:
+            await visibility._drop_triggers(connection)
+            await visibility._create_triggers(connection)
+            await connection.execute(
+                "UPDATE schema_version SET version = ? WHERE component = 'visibility'", (version,)
+            )
+    visibility._built.cache_clear()
+
+
+async def _triggers(database: Database) -> dict[str, str]:
+    rows = await database.fetch_all(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'vis\\_%'"
+        " ESCAPE '\\'"
+    )
+    return {str(row["name"]): visibility._body_of(str(row["sql"])) for row in rows}
+
+
+#: What a hide writes, and the counts a recount would write.
+_KEPT_ROWS = tuple(
+    splice("SELECT * FROM {{TABLE}}", TABLE=table)
+    for table in (
+        "viewer_assets",
+        "visibility_owed",
+        "visibility_owing",
+        "visibility_members",
+        "visibility_filing",
+        "visibility_pending",
+        "default_cover_owed",
+        "viewer_entity_counts",
+        "viewer_stats",
+    )
+)
+_LARGEST = (
+    "SELECT object_id FROM viewer_entity_counts WHERE user_id = ? AND kind = ?"
+    " ORDER BY permitted DESC, object_id LIMIT 1"
+)
+_Rows = list[list[str]]
+
+
+async def _kept_rows(connection: Connection) -> _Rows:
+    return [
+        sorted(repr(tuple(row)) for row in await connection.execute_fetchall(read))
+        for read in _KEPT_ROWS
+    ]
+
+
+async def _rows_each_hide_leaves(database: Database, user: str, root: str) -> dict[str, _Rows]:
+    """The rows as they stand, then after a hide, a show and a hide again of the largest thing of
+    each kind; every one is taken back."""
+    left = {}
+    async with database.write() as connection:
+        left["nothing hidden"] = await _kept_rows(connection)
+        for kind in vt._KIND_OF.values():
+            found = await connection.execute_fetchall(_LARGEST, (user, kind))
+            thing = root if kind == "root" else str(next(iter(found))[0])
+            await connection.execute("SAVEPOINT pressed")
+            for press, hidden in (("hide", True), ("show", False), ("hide again", True)):
+                await connection.execute(*hidden_row(kind, thing, user, hidden=hidden))
+                left[f"{press} {kind}"] = await _kept_rows(connection)
+            await connection.execute("ROLLBACK TO pressed")
+            await connection.execute("RELEASE pressed")
+    return left
+
+
+_STEP_43, _STEP_44 = "visibility.owed_read_from_their_files", "visibility.hides_unstaged"
+
+
+async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
+    library: Library,
+) -> None:
+    """The version 44 step, from 42 and from 43: the triggers rewritten as the library opens, every
+    stored row kept."""
+    lib, database, root = library
+    # Every total one too many: a recount would put it right.
+    await database.execute("UPDATE viewer_stats SET permitted = permitted + 1")
+    await _at_version(database, 42)
+    older = await _triggers(database)
+    before = await _rows_each_hide_leaves(database, lib.admin, root)
+
+    built = {name: visibility._body_of(ddl) for name, _table, ddl in visibility.triggers()}
+    differ = {name for name, body in built.items() if older[name] != body}
+    assert older.keys() == built.keys() and len(differ) == 3 * len(vt._KIND_OF)
+    for at, steps in ((42, [_STEP_43, _STEP_44]), (43, [_STEP_44]), (visibility.VERSION, [])):
+        if at == 43:
+            await _at_version(database, at)
+        await database.close()
+        with structlog.testing.capture_logs() as said:
+            database = await _opened(lib.path)
+        try:
+            events = [line["event"] for line in said if line["event"].startswith("visibility.")]
+            assert events == steps
+            assert await database.schema_version("visibility") == visibility.VERSION
+            assert await _triggers(database) == built
+            async with database.write() as connection:
+                assert await visibility_made.by_a_build(connection)
+            if steps:
+                after = await _rows_each_hide_leaves(database, lib.admin, root)
+                assert [name for name, rows in before.items() if after[name] != rows] == []
+        except BaseException:
+            await database.close()
+            raise
+    await database.close()
