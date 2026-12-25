@@ -397,9 +397,15 @@ _LOST = (
 # A count never reads above the rows it counts, whatever wrote this. A User who lost many files is
 # named, so every read of their counts takes off what is owed (`visibility_owing`)...
 _NAME_WHO_LOST_MANY = (
-    "INSERT INTO visibility_owing (user_id) SELECT o.user_id"
+    "INSERT INTO visibility_owing (user_id, theirs) SELECT o.user_id, "
+    + vt._filled(
+        visibility_owing.FEWER_LEFT,
+        WEIGHED="2 * SUM(v.asset_id IS NULL) + SUM(v.asset_id IS NOT NULL)",
+        WHO="o.user_id",
+    )
     + _LOST
-    + " GROUP BY o.user_id HAVING COUNT(*) >= :many ON CONFLICT (user_id) DO NOTHING"
+    + " GROUP BY o.user_id HAVING COUNT(*) >= :many"
+    " ON CONFLICT (user_id) DO UPDATE SET theirs = MAX(theirs, excluded.theirs)"
 )
 # ...and a file lost by anybody else is counted in the write, so only the files nobody else lost are
 # owed.
@@ -984,6 +990,8 @@ async def create_step_views(
         if table.startswith(RECOMPUTE):
             step = table.removeprefix(RECOMPUTE)
             create = visibility_moving.CREATE_STEP if step in moved else _CREATE_STEP
+            if step == visibility_owing.STEP:
+                create = visibility_owing.CREATE_STEP
             await connection.execute(vt._filled(create, STEP=step))
 
 

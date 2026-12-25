@@ -258,6 +258,7 @@
     "vis_asset_stash_box_matches_update_before",
     "vis_recompute_touch_asset_stash_box_matches",
     "vis_stash_boxes_delete_before",
-    "vis_stash_boxes_slug"
+    "vis_stash_boxes_slug",
+    "vis_recompute_owing"
   ]
 }

@@ -132,7 +132,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 42
+VERSION = 43
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -464,6 +464,8 @@ async def _create_triggers(connection: Connection) -> None:
     # both are there before any trigger can fire.
     await connection.execute(visibility_refill.CREATE)
     await connection.execute(visibility_owing.CREATE)
+    # A table from before a User's way of reading was kept beside them: the triggers write it.
+    await _add_columns(connection, "visibility_owing", visibility_owing.COLUMNS)
     await connection.execute(viewer_leftover.CREATE)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await connection.execute(visibility_settled.CREATE_READ)
@@ -636,7 +638,18 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 40, _alone(keep_the_newest)),
         (40, 41, _alone(owe_large_losses)),
         (41, 42, _alone(leave_what_is_taken)),
+        (1, 43, _alone(read_what_is_still_theirs)),
     )
+
+
+async def read_what_is_still_theirs(connection: Connection) -> None:
+    """The version 43 step, safe to run again: how each owing User is read is kept beside them,
+    the triggers rewritten to decide it as they owe, and the views of what is owed to read it. A
+    User owing from before is read from what is owed, as before. Nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    await visibility_due.write_views(connection, _due_views())
+    log.info("visibility.owed_read_from_their_files")
 
 
 async def leave_what_is_taken(connection: Connection) -> None:

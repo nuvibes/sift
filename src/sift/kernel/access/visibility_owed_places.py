@@ -10,12 +10,9 @@ from __future__ import annotations
 
 from typing import Final
 
-from sift.kernel.access.visibility_due import ANCESTRY_THEN
+from sift.kernel.access.visibility_due import ANCESTRY_THEN, OWED, THEIRS
 from sift.kernel.sql_splice import splice
 
-_OWED: Final = (
-    "visibility_owing g CROSS JOIN visibility_owed o ON +o.user_id = g.user_id AND +o.owed = 1"
-)
 _READ: Final = (
     " LEFT JOIN visibility_members r ON r.asset_id = o.asset_id AND r.side = 0"
     " AND r.object_id = '' AND r.kind = '#'"
@@ -23,7 +20,12 @@ _READ: Final = (
 _FILLED: Final = "CROSS JOIN visibility_by_column bm ON bm.done = 1 OR pl.asset_id <= bm.upto"
 
 # `moved` is how far each file moves the counts, as in `visibility_due`. A file with a second copy
-# is once under a name both are under, so it is walked for by itself.
+# is once under a name both are under, so it is walked for by itself. For a reader read from the
+# files still theirs it is each of those, and the counts as they are kept are taken off.
+# The counts they have, as `visibility_due.KEPT_OF_THEIRS`.
+_KEPT: Final = (
+    "visibility_owing g CROSS JOIN viewer_entity_counts c ON c.user_id = g.user_id AND g.theirs = 1"
+)
 PLACES_OWED: Final = splice(
     """WITH moved(asset_id, n, c) AS MATERIALIZED (
   SELECT asset_id, there - (was IS NOT NULL AND NOT apart), now - (NOT apart) * COALESCE(was, 0)
@@ -35,6 +37,7 @@ PLACES_OWED: Final = splice(
             LEFT JOIN visibility_move_files w ON w.asset_id = o.asset_id
            WHERE g.user_id = :viewer)
    WHERE changed OR apart
+  UNION ALL SELECT o.asset_id, 1, o.concealed FROM {{THEIRS}} WHERE g.user_id = :viewer
 ), copy(asset_id, folder_id, n, c, single) AS MATERIALIZED (
   SELECT t.asset_id, pl.folder_id, t.n, t.c, NOT EXISTS (
            SELECT 1 FROM asset_locations x WHERE x.asset_id = t.asset_id AND x.id <> pl.id)
@@ -49,8 +52,8 @@ SELECT object_id, SUM(n) AS permitted, SUM(c) AS concealed FROM (
    CROSS JOIN folder_ancestry pn ON pn.folder_id = u.folder_id
    CROSS JOIN folders pf ON pf.id = pn.ancestor_id
   UNION ALL
-  SELECT DISTINCT o.asset_id, pf.name, -1, -o.concealed FROM visibility_move_files w
-   CROSS JOIN visibility_owed o ON o.asset_id = w.asset_id AND o.user_id = :viewer AND +o.owed = 1{{READ}}
+  SELECT DISTINCT o.asset_id, pf.name, -1, -o.concealed FROM {{OWED}}
+   CROSS JOIN visibility_move_files w ON w.asset_id = o.asset_id AND g.user_id = :viewer{{READ}}
    CROSS JOIN asset_locations pl ON pl.asset_id = o.asset_id
    CROSS JOIN {{ANCESTRY_THEN}} pn ON pn.folder_id = pl.folder_id
    CROSS JOIN folders pf ON pf.id = pn.ancestor_id
@@ -61,8 +64,13 @@ SELECT object_id, SUM(n) AS permitted, SUM(c) AS concealed FROM (
    CROSS JOIN visibility_members b ON b.asset_id = o.asset_id AND b.side = 0 AND b.kind = 'place'
    WHERE EXISTS (SELECT 1 FROM visibility_members) AND g.user_id = :viewer
      AND o.concealed IS NOT NULL AND b.n != 0
+  UNION ALL
+  SELECT '', c.object_id, -c.permitted, -c.concealed FROM {{KEPT_OF_THEIRS}} AND c.kind = 'place'
+   WHERE g.user_id = :viewer
 ) GROUP BY object_id""",
-    OWED=_OWED,
+    OWED=OWED,
+    THEIRS=THEIRS,
+    KEPT_OF_THEIRS=_KEPT,
     READ=_READ,
     FILLED=_FILLED,
     ANCESTRY_THEN=ANCESTRY_THEN,

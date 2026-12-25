@@ -266,7 +266,8 @@ _MOVE = (
     "INSERT INTO visibility_filing (user_id, object_type, object_id)"
     " SELECT user_id, <<FILED>>, <<UNDER>> FROM (<<TOLD>>) WHERE EXISTS (<<THIS>>)"
     " ON CONFLICT DO UPDATE SET after = ''",
-    *visibility_owing.lost("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)"),
+    # Few files: the pages before the move took the rest.
+    *visibility_owing.lost("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)", taking="0"),
     viewer_leftover.leave("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)"),
     "DELETE FROM viewer_assets WHERE user_id IN (SELECT user_id FROM (<<FILING>>))"
     " AND asset_id IN (SELECT asset_id FROM (<<FILES>>)) AND EXISTS (<<THIS>>)",

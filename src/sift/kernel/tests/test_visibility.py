@@ -28,6 +28,7 @@ from sift.kernel.access import (
     Repository,
     sites,
     visibility,
+    visibility_due,
     visibility_newest,
     visibility_settled,
     visibility_verdict,
@@ -1036,6 +1037,8 @@ async def test_a_library_at_version_ten_is_given_its_sizes(
     await temp_db.execute("UPDATE assets SET size_bytes = ? WHERE id = ?", (7_000, world.solo))
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)
+        # The views of what is owed read these columns: a library that old has none of them.
+        await visibility_due.write_views(connection, ())
         for table in ("viewer_stats", "viewer_entity_counts"):
             for column in ("permitted_bytes", "concealed_bytes"):
                 # Fixed names from the loop above: nothing from outside reaches the text.
@@ -1134,6 +1137,8 @@ async def test_a_library_at_version_fourteen_is_given_its_running_times(
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)
+        # The views of what is owed read these columns: a library that old has none of them.
+        await visibility_due.write_views(connection, ())
         for column in ("permitted_ms", "concealed_ms"):
             # Fixed names from the loop above: nothing from outside reaches the text.
             # nosemgrep: sift-no-string-built-sql

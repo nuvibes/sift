@@ -941,6 +941,7 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
             ("user", user_step(halves)),
             *user_part_steps(halves),
             (visibility_refill.STEP, list(visibility_refill.STEP_BODY)),
+            (visibility_owing.STEP, list(visibility_owing.STEP_BODY)),
             *visibility_settled.steps(),
             *halves.moving,
         ):

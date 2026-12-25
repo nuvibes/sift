@@ -51,13 +51,21 @@ def by_value(kind: str) -> bool:
     return kind in WITH_A_PAGE or kind == "media" or kind.startswith(PRESENCE)
 
 
-# The owing readers' files not folded yet (`o`), the answer the counts hold beside the one now
-# (`v`), and whether a touch read their members before they changed (`r`). One read of what is
-# owed, theirs or nearly all of it: the + keeps the engine from sorting it into an index first.
-_FILES = (
+#: The files owed to each owing reader (`o`); or, for a reader the write left fewer files than it
+#: owes (`visibility_owing.theirs`), every file still theirs (`o`). One read of what is owed,
+#: theirs or nearly all of it: the + keeps the engine from sorting it into an index first.
+OWED = (
     "visibility_owing g CROSS JOIN visibility_owed o ON +o.user_id = g.user_id AND +o.owed = 1"
-    " LEFT JOIN viewer_assets v ON v.user_id = o.user_id AND v.asset_id = o.asset_id"
+    " AND g.theirs = 0"
 )
+THEIRS = "visibility_owing g CROSS JOIN viewer_assets o ON o.user_id = g.user_id AND g.theirs = 1"
+#: The counts they have, which the files still theirs are read in place of.
+KEPT_OF_THEIRS = (
+    "visibility_owing g CROSS JOIN viewer_entity_counts c ON c.user_id = g.user_id AND g.theirs = 1"
+)
+# Beside each file owed: the answer the counts hold and the one now (`v`), and whether a touch read
+# its members before they changed (`r`).
+_FILES = OWED + (" LEFT JOIN viewer_assets v ON v.user_id = o.user_id AND v.asset_id = o.asset_id")
 _SIZED_FILES = _FILES + " LEFT JOIN assets a ON a.id = o.asset_id"
 _MARKED = (
     " LEFT JOIN visibility_members r ON r.asset_id = o.asset_id AND r.side = 0"
@@ -105,6 +113,39 @@ def _quoted(kinds: Sequence[str]) -> str:
 
 def _mark(one: Counted, own: frozenset[str]) -> str:
     return f"'#{one.kind if one.kind in own else ''}'"
+
+
+# --- the files still theirs ------------------------------------------------------------------------
+
+# What the counts are from the files a reader still has: each file once under each thing it is in,
+# less the counts as they are kept.
+_STILL = (
+    " UNION ALL SELECT user_id, '<<KIND>>', object_id, 1, concealed, <<B>>, <<B>> * concealed,"
+    " <<T>>, <<T>> * concealed FROM (SELECT <<DISTINCT>>g.user_id AS user_id, o.asset_id AS file,"
+    " o.concealed AS concealed, m.<<COLUMN>> AS object_id<<SIZES>> FROM <<THEIRS>>"
+    " CROSS JOIN <<SOURCE>> m ON m.asset_id = o.asset_id<<SIZED>>)"
+)
+_LESS_KEPT = (
+    " UNION ALL SELECT g.user_id, c.kind, c.object_id, -c.permitted, -c.concealed,"  # noqa: S608
+    " -c.permitted_bytes, -c.concealed_bytes, -c.permitted_ms, -c.concealed_ms"
+    f" FROM {KEPT_OF_THEIRS} AND c.kind = '<<KIND>>'"
+)
+
+
+def _still(one: Counted) -> str:
+    """Of one kind, for a reader read from the files still theirs."""
+    return vt._filled(
+        _STILL + _LESS_KEPT,
+        KIND=one.kind,
+        COLUMN=one.column,
+        SOURCE=one.source,
+        DISTINCT="DISTINCT " if one.distinct else "",
+        THEIRS=THEIRS,
+        SIZES=f", {_SIZE} AS size, {_TIME} AS ran" if one.sized else "",
+        SIZED=" CROSS JOIN assets a ON a.id = o.asset_id" if one.sized else "",
+        B="size" if one.sized else "0",
+        T="ran" if one.sized else "0",
+    )
 
 
 # --- one kind -------------------------------------------------------------------------------------
@@ -246,6 +287,10 @@ def _side(template: str, n: str, c: str, one: Counted, **marks: str) -> str:
 
 def _due(one: Counted, own: frozenset[str]) -> str:
     """What is owed of one kind, by reader and thing."""
+    return _of_what_is_owed(one, own) + _still(one)
+
+
+def _of_what_is_owed(one: Counted, own: frozenset[str]) -> str:
     if one.kind == "site":
         return _due_sites(one, own)
     if _is_plain(one) and not visibility_moving.moved_by([one]):
@@ -264,7 +309,8 @@ def _due_of(kinds: Sequence[Counted], own: frozenset[str]) -> str:
     """What is owed of these kinds together, by reader, kind and thing."""
     plain = [one for one in kinds if _is_plain(one) and one.sized]
     others = [one for one in kinds if one not in plain]
-    return _plain_together(plain, own) + " UNION ALL " + _any_of(others)
+    still = "".join(map(_still, plain))
+    return _plain_together(plain, own) + still + " UNION ALL " + _any_of(others)
 
 
 # --- several kinds in one SELECT ------------------------------------------------------------------
@@ -298,6 +344,12 @@ _PAIRS = (
     " CROSS JOIN visibility_members bb ON bb.asset_id = o.asset_id AND bb.side = 0"
     " AND bb.kind IN (<<SECOND>>)"
     " WHERE b.kind || ' ' || bb.kind IN (<<PAIRED>>) AND o.concealed IS NOT NULL"
+    # The files still theirs, less the counts as they are kept.
+    " UNION ALL SELECT g.user_id, <<KIND0>>, <<OBJECT0>>, <<KIND1>>, <<OBJECT1>>, 1, o.concealed"
+    " FROM <<ROWS>> CROSS JOIN <<THEIRS>><<TABLES>>"
+    " WHERE <<OBJECT0>> IS NOT NULL AND <<OBJECT1>> IS NOT NULL"
+    " UNION ALL SELECT g.user_id, c.kind_a, c.id_a, c.kind_b, c.id_b, -c.permitted, -c.concealed"
+    " FROM <<ROWS>> CROSS JOIN <<KEPT>> AND c.kind_a = <<KIND0>> AND c.kind_b = <<KIND1>>"
 )
 
 
@@ -326,8 +378,10 @@ def _together(rows: Sequence[Sequence[Counted]], own: frozenset[str]) -> dict[st
         marks[f"KIND{at}"] = f"CASE {' '.join(kinds)} END"
         marks[f"OBJECT{at}"] = "COALESCE(" + ", ".join([*tables, "NULL"]) + ")"
     read = " ".join(f"WHEN '{_row(row)}' THEN {_mark(row[0], own)}" for row in rows)
+    tables_alone = "".join(joins)
     joins.append(_MARKED.replace("<<MARK>>", f"CASE k.value {read} END"))
     return marks | {
+        "TABLES": tables_alone,
         "JOINS": "".join(joins),
         "ROWS": _rows(rows),
         "CHANGED": _CHANGED.replace("<<APART>>", _IS_READ),
@@ -356,6 +410,8 @@ def _pairs_due(pairs: Sequence[tuple[Counted, Counted]], own: frozenset[str]) ->
         _PAIRS,
         **_together(pairs, own),
         FILES=_FILES,
+        THEIRS=THEIRS,
+        KEPT=KEPT_OF_THEIRS.replace("viewer_entity_counts", "viewer_pair_counts"),
         PAIRED=_quoted([_row(pair) for pair in pairs]),
         FIRST=_quoted(sorted({pair[0].kind for pair in pairs})),
         SECOND=_quoted(sorted({pair[1].kind for pair in pairs})),
@@ -374,7 +430,15 @@ _OF_LIBRARY = vt._filled(
     " AS permitted_bytes, SUM(COALESCE(v.concealed, 0) * <<SIZE>>"
     " - COALESCE(o.concealed, 0) * <<WAS>>) AS concealed_bytes FROM <<FILES>>"
     " LEFT JOIN visibility_members b ON b.asset_id = o.asset_id AND b.side = 0 AND b.kind = ''"
-    " AND b.object_id = '' GROUP BY g.user_id",
+    " AND b.object_id = '' GROUP BY g.user_id"
+    # The files still theirs, less the counts as they are kept.
+    " UNION ALL SELECT g.user_id, COUNT(*), SUM(o.concealed), SUM(<<SIZE>>),"
+    " SUM(<<SIZE>> * o.concealed) FROM <<THEIRS>> CROSS JOIN assets a ON a.id = o.asset_id"
+    " GROUP BY g.user_id"
+    " UNION ALL SELECT g.user_id, -c.permitted, -c.concealed, -c.permitted_bytes,"
+    " -c.concealed_bytes FROM <<KEPT>>",
+    THEIRS=THEIRS,
+    KEPT=KEPT_OF_THEIRS.replace("viewer_entity_counts", "viewer_stats"),
     WAS="COALESCE(b.bytes, a.size_bytes, 0)",
     SIZE=_SIZE,
     FILES=_SIZED_FILES,

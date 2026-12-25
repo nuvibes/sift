@@ -117,9 +117,10 @@ async def _under_way(database: Database, lib: FixtureLibrary) -> None:
         await connection.execute(_DELETING, (lib.photo_set,))
 
 
+@pytest.mark.parametrize("theirs", [0, 1], ids=["from what is owed", "from their files"])
 @pytest.mark.parametrize("under_way", [False, True], ids=["alone", "merging and deleting"])
 async def test_every_card_and_photo_set_read_answers_as_it_will_once_all_is_paid(
-    library: Library, under_way: bool
+    library: Library, under_way: bool, theirs: int
 ) -> None:
     lib, database, repository, root = library
     if under_way:
@@ -129,6 +130,8 @@ async def test_every_card_and_photo_set_read_answers_as_it_will_once_all_is_paid
 
     await database.execute(*hidden_row("root", root, lib.admin))
     assert await database.fetch_one("SELECT 1 FROM visibility_owing") is not None
+    # Read one way to the last page, whichever the hide chose.
+    await database.execute("UPDATE visibility_owing SET theirs = ?", (theirs,))
     samples = [
         {name: await _told(database, repository, one, pages) for name, one in readers.items()}
     ]

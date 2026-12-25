@@ -176,6 +176,38 @@ async def _paged(database: Database, *users: str, most: int = 1_000, each: int =
     return pages
 
 
+async def _few_each(database: Database) -> None:
+    """Every owing reader read from what is owed, whichever way its press chose."""
+    await database.execute("UPDATE visibility_owing SET theirs = 0")
+
+
+_HELD_BY = "SELECT permitted FROM viewer_stats WHERE user_id = ?"
+_SAID_TO_HOLD = "UPDATE viewer_stats SET permitted = ? WHERE user_id = ?"
+_READ_FROM = "SELECT theirs FROM visibility_owing WHERE user_id = ?"
+
+
+@pytest.mark.parametrize(("times", "theirs"), [(1, 1), (2, 0)], ids=["all", "half"])
+async def test_a_reader_is_read_from_their_files_where_a_hide_holds_all_of_them_back(
+    library: Library, times: int, theirs: int
+) -> None:
+    """A file held back is still theirs: their files are the smaller read only where every one of
+    them is owed. The counts are only told here what the reader holds, so nothing is read from
+    them after."""
+    lib, database, root = library
+    hidden = await database.fetch_one(_SHOWN_IN_ROOT, (lib.admin, root))
+    assert hidden is not None and hidden["n"] >= visibility_deferred.DEFER_FROM
+    await database.execute(_SAID_TO_HOLD, (times * hidden["n"], lib.admin))
+    await database.execute(*hidden_row("root", root, lib.admin))
+    read = await database.fetch_one(_READ_FROM, (lib.admin,))
+    assert read is not None and read["theirs"] == theirs
+
+
+_SHOWN_IN_ROOT = (
+    "SELECT COUNT(*) AS n FROM viewer_assets v WHERE v.user_id = ? AND v.concealed = 0"
+    " AND v.asset_id IN (SELECT asset_id FROM asset_locations WHERE root_id = ?)"
+)
+
+
 async def _ends_true(database: Database) -> None:
     assert await _owing(database) == set()
     async with database.write() as connection:
@@ -351,6 +383,7 @@ async def test_a_folders_name_is_owed_the_same_whichever_way_it_is_added_up(
     """Files with several copies, waiting on a move, and read before they changed."""
     lib, database, root = library
     await database.execute(*hidden_row("root", root, lib.admin))
+    await _few_each(database)
     assert await _places_agree(database, lib.admin) > 1
     owed = [str(row["asset_id"]) for row in await database.fetch_all(_OWED_FILES)]
     copies = await database.fetch_all(

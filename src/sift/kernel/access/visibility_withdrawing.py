@@ -90,7 +90,7 @@ _ANOTHER_WAITS = {kind: _bound(visibility_moving.another_waits(kind)) for kind i
 _USERS = "SELECT value FROM json_each(:users)"
 _FILES = "SELECT value FROM json_each(:files)"
 _TAKE = (
-    *visibility_owing.lost(f"IN ({_USERS})", _FILES, "1"),
+    *visibility_owing.lost(f"IN ({_USERS})", _FILES, "1", the_thing=True),
     viewer_leftover.leave(f"IN ({_USERS})", _FILES, "1"),
     vt._filled(
         "DELETE FROM viewer_assets WHERE user_id IN (<<USERS>>) AND asset_id IN (<<FILES>>)",
@@ -138,6 +138,7 @@ async def _take(
             if at == 0:
                 await connection.execute(_READS[kind][2], asked)
             bound = {"users": asked["users"], "files": json.dumps(page)}
+            bound |= {"kind": kind, "id": asked["id"]}
             for statement in _TAKE:
                 # nosemgrep: sift-no-string-built-sql (module constants)
                 await connection.execute(statement, bound)
