@@ -19,7 +19,7 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, Audience
@@ -365,11 +365,8 @@ class ChangeBus:
         about: About,
         *,
         picture: bool = False,
-        later: frozenset[str] = frozenset(),
     ) -> None:
-        """Mark this change waiting for everyone it moved; each connection sends on its beat. The
-        users `later` are told by `tell_later`: their marks move now, so nothing kept for them is
-        read from before the change."""
+        """Mark this change waiting for everyone it moved; each connection sends on its beat."""
         self._published += 1
         self._by_subject[about] += 1
         self._pictures += picture
@@ -381,7 +378,7 @@ class ChangeBus:
             self._told_admins += 1
             for subscription in self._everyone():
                 subscription.note(about, admins_only=True)
-        for user_id in audience.users - later:
+        for user_id in audience.users:
             for subscription in self._by_user.get(user_id, ()):
                 subscription.note(about, admins_only=False)
 
@@ -678,10 +675,15 @@ def _deliver(audience: Audience, about: About, *, picture: bool = False) -> None
     if bus is None:
         return
     later = _kept_back(bus, audience, about)
+    if later:
+        # Told later (`ChangeBus.tell_later`). Their marks move now: nothing kept for them is read
+        # from before the change.
+        audience = replace(audience, users=audience.users - later)
+        bus.moved(later)
     if picture:
-        bus.publish(audience, about, picture=True, later=later)
+        bus.publish(audience, about, picture=True)
     else:
-        bus.publish(audience, about, later=later)
+        bus.publish(audience, about)
 
 
 def _kept_back(bus: ChangeBus, audience: Audience, about: About) -> frozenset[str]:
