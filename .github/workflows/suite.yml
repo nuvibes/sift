@@ -42,17 +42,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Seven shards of about equal length, dealt by recorded time (.github/scripts/shard_tests.py),
-  # so every file is in exactly one shard and a new one needs no edit here. The count is the
-  # length of this list and nothing else.
+  # Thirteen shards of about equal length, dealt by recorded time
+  # (.github/scripts/shard_tests.py), so every file is in exactly one shard and a new one needs no
+  # edit here. The count is the length of this list and nothing else: the tests are about 36 hours
+  # of one core's work, a runner has four, and thirteen puts a shard near 45 minutes.
   tests:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 70
     permissions:
       contents: read
     env:
@@ -102,15 +103,16 @@ jobs:
           name: authz
 
   # The per-module gates at 100%, declared once in scripts/coverage_gates.sh for this job and
-  # scripts/ci-local.sh alike, in ten shards dealt by how long each gate takes
+  # scripts/ci-local.sh alike, in sixteen shards dealt by how long each gate takes
   # (scripts/coverage_gate_seconds.tsv), so the shards end together: every gate is in exactly one
   # shard and a new one needs no edit here (tests/gates/test_coverage_gates_are_sharded.py holds
   # the list, the times and this matrix to that). A gate longer than a shard's share runs in
   # parts, dealt like any other, and `coverage-whole` below holds it to the figure.
-  # Ten, with seven test shards: the gates are over six hours of one runner's work and a
-  # shard's gates take about their sum however many run together, so the longest shard sets the
-  # run's length; an account runs twenty jobs at a time, and seven, ten and the three single jobs
-  # are twenty. The count is the length of this list, and the `/10` below says the same number.
+  # Sixteen: the gates are over twelve hours of one runner's work and a shard's gates take about
+  # their sum however many run together, so sixteen puts a shard near 48 minutes. An account runs
+  # twenty jobs at a time and these with the test shards are more, so the last of them wait for a
+  # runner and the run takes about the work divided by twenty. The count is the length of this
+  # list, and the `/16` below says the same number.
   # SIFT_CI_JOBS hands them the whole runner: the script's default holds cores back for other
   # work on a shared machine, and a runner has none.
   coverage:
@@ -118,9 +120,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 80
     permissions:
       contents: read
     env:
@@ -146,7 +148,7 @@ jobs:
           COV_PYTEST_ARGS="--reruns 2 -rR --outcomes $RUNNER_TEMP/outcomes" SIFT_CI_JOBS="$(nproc)" \
             COV_TIMES_FILE="$RUNNER_TEMP/outcomes/shard.gate-seconds" \
             COV_PARTS="$RUNNER_TEMP/coverage-parts" \
-            bash scripts/coverage_gates.sh --shard "${{ matrix.shard }}/10"
+            bash scripts/coverage_gates.sh --shard "${{ matrix.shard }}/16"
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() }}
         with:

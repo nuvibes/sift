@@ -4,7 +4,7 @@ name: hunt
 # jobs, started together, with no test run again. The last job lists every test that failed in
 # any copy with how many copies it failed in, in its summary and as the artifact `failed-tests`.
 #
-# Dispatched by hand and by nothing else: a hunt is forty-five jobs at the default five copies.
+# Dispatched by hand and by nothing else: a hunt is seventy-five jobs at the default five copies.
 # An account runs twenty at a time, so the rest wait their turn.
 
 on:
@@ -49,7 +49,7 @@ jobs:
           echo "list=[$(seq -s, 1 "$COPIES")]" >> "$GITHUB_OUTPUT"
           echo "count=$COPIES" >> "$GITHUB_OUTPUT"
 
-  # The suite's seven shards, once for each copy. A matrix of two lists numbers its jobs across
+  # The suite's thirteen shards, once for each copy. A matrix of two lists numbers its jobs across
   # both, so the shard's place is its own entry here and not the job's index.
   tests:
     needs: copies
@@ -57,7 +57,7 @@ jobs:
       fail-fast: false
       matrix:
         copy: ${{ fromJSON(needs.copies.outputs.list) }}
-        shard: [0, 1, 2, 3, 4, 5, 6]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -72,7 +72,7 @@ jobs:
       - name: This shard
         run: |
           set -euo pipefail
-          mapfile -t files < <(uv run python .github/scripts/shard_tests.py "${{ matrix.shard }}" 7)
+          mapfile -t files < <(uv run python .github/scripts/shard_tests.py "${{ matrix.shard }}" 13)
           uv run pytest -n auto --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() }}
