@@ -82,10 +82,9 @@ describe('the caution tone', () => {
 	});
 });
 
-describe("the card's light", () => {
-	/* A panel standing on the page wears the light; one floating over the screen keeps the flat
-	   tone, because a floating thing with a light of its own reads as a second lamp. The rule keys
-	   on `floating`, so the class is what has to be right. */
+describe("the card's ground", () => {
+	/* A panel standing on the page wears the card's ground; one floating over the screen keeps the
+	   card tone. The rule keys on `floating`, so the class is what has to be right. */
 	it('is worn by a raised panel standing on the page', () => {
 		expect(tones(render())).not.toContain('floating');
 	});

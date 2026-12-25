@@ -2,11 +2,10 @@
 // and where the file is, so the unit suite can hand it lines and watch it refuse them.
 //
 // A CARD is a thing that stands on the page as an object: an Insights card, an Organize board
-// card, a person's card on the wall, a Settings choice. It wears the card's light, the one value
+// card, a person's card on the wall, a Settings choice. It wears the card's ground, the one value
 // `--sift-card` (or `--sift-card-fill` where it has no edge), declared once in `app.css`. Every
-// other ground in the card tone stays flat: a menu, a popover, a sheet, a dialog, a field, a chip,
-// a well holding a value, the shell's own furniture. A floating thing with a light of its own
-// reads as a second lamp in the room.
+// other ground keeps the card tone: a menu, a popover, a sheet, a dialog, a field, a chip,
+// a well holding a value, the shell's own furniture.
 //
 // So every file that paints the flat card tone (`background: var(--sift-surface-2)`) is named
 // here, either as a card (and then the flat tone is refused in it, but for a rule that is named
@@ -81,7 +80,7 @@ const GALLERY = /^routes\/design\//;
 /** The card tone painted flat: the ground a card no longer wears. */
 const FLAT = /\bbackground(?:-color)?\s*:\s*var\(\s*--sift-surface-2\s*\)/;
 
-/** The card's light, read. */
+/** The card's ground, read. */
 const LIT = /var\(\s*--sift-card(?:-fill)?\s*\)/;
 
 /**
@@ -124,7 +123,7 @@ export function unlitCardsIn(code, where) {
 				what: `a card painted in the flat card tone (\`${rule.selector}\`): ${card.why}`
 			}));
 		if (!LIT.test(code)) {
-			refused.push({ line: 1, what: `a card that never wears the card's light: ${card.why}` });
+			refused.push({ line: 1, what: `a card that never wears the card's ground: ${card.why}` });
 		}
 		return refused;
 	}

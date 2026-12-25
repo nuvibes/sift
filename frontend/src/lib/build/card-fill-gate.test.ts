@@ -1,6 +1,6 @@
 /** What the card-fill gate refuses, driven with lines written for the purpose.
  *
- * `scripts/check_card_fill.js` holds every card to the card's light (`--sift-card`) and every
+ * `scripts/check_card_fill.js` holds every card to the card's ground (`--sift-card`) and every
  * other ground in the card tone to a named reason, and the shell's screen to the page's light.
  */
 
@@ -28,9 +28,9 @@ describe('the card-fill gate', () => {
 		expect(faults(code, A_CARD)).toEqual([expect.stringContaining('the flat card tone (`.card`)')]);
 	});
 
-	it('refuses a card that never reads the light', () => {
+	it("refuses a card that never reads the card's ground", () => {
 		expect(faults('.card { background: var(--sift-accent-bg); }', A_CARD)).toEqual([
-			expect.stringContaining("never wears the card's light")
+			expect.stringContaining("never wears the card's ground")
 		]);
 	});
 
@@ -41,7 +41,7 @@ describe('the card-fill gate', () => {
 	});
 
 	it.each([
-		['a card wearing the light', '.card { background: var(--sift-card); }', A_CARD],
+		["a card wearing the card's ground", '.card { background: var(--sift-card); }', A_CARD],
 		[
 			'a card with no edge wearing the fill',
 			'.card { background: var(--sift-card-fill); }',

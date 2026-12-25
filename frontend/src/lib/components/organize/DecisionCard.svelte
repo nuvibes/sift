@@ -102,7 +102,7 @@ the card's own button or link. -->
 		overflow-wrap: anywhere;
 	}
 
-	/* The state layer for a card that opens something, over its light. */
+	/* The state layer for a card that opens something, over its fill. */
 	.card.opens {
 		cursor: pointer;
 		transition:
@@ -122,7 +122,7 @@ the card's own button or link. -->
 		--sift-line: var(--sift-card-hover-line);
 	}
 
-	/* A press settles it back onto the wall, the pressed layer on its light. */
+	/* A press settles it back onto the wall, the pressed layer on its fill. */
 	.card.opens:active:not(:has(a:active, button:active)) {
 		transform: none;
 	}

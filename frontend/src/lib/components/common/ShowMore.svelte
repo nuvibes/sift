@@ -34,9 +34,11 @@
 		/** What the rows are, plural ("devices"), said after the count; unset under a heading
 		 * that already names them. */
 		noun?: string;
+		/** Off where the count would crowd the list, as under a filter's values. */
+		count?: boolean;
 	}
 
-	let { of: stepping, noun }: Props = $props();
+	let { of: stepping, noun, count = true }: Props = $props();
 
 	const step = $derived(nextStep(stepping));
 	const folds = $derived(stepping.shown > FIRST_FEW);
@@ -88,9 +90,11 @@
 		{#if folds}
 			<Button tone="ghost" data-step="fewer" onclick={() => void fewer()}>Show fewer</Button>
 		{/if}
-		<span class="count" aria-live="polite">
-			{counted(stepping.shown)} of {counted(stepping.total)}{noun ? ` ${noun}` : ''}
-		</span>
+		{#if count}
+			<span class="count" aria-live="polite">
+				{counted(stepping.shown)} of {counted(stepping.total)}{noun ? ` ${noun}` : ''}
+			</span>
+		{/if}
 	</div>
 {/if}
 

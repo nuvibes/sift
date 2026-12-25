@@ -154,17 +154,35 @@ export function rememberExportWay(way: ExportWay): void {
 	remember(EXPORT_WAY, way);
 }
 
-/* The filter types pinned first in one wall's add-a-filter list, in the order pinned. */
-const PINNED_FILTERS = 'filters.pinned.';
+/* The filter types pinned first in every add-a-filter list, in the order pinned. */
+const PINNED_FILTERS = 'filters.pinned';
 
-export function pinnedFilterTypes(wall: string): string[] {
-	return valueOf(`${PINNED_FILTERS}${wall}`)
+/* Where each wall kept its own pins before they became one list; read until the first change. */
+const PINNED_BY_WALL = [
+	'asset',
+	'person',
+	'site',
+	'tag',
+	'collection',
+	'photo_set',
+	'song',
+	'download'
+].map((wall) => `${PINNED_FILTERS}.${wall}`);
+
+const listed = (key: string): string[] =>
+	valueOf(key)
 		.split(',')
-		.filter((key) => key !== '');
+		.filter((one) => one !== '');
+
+export function pinnedFilterTypes(): string[] {
+	const pinned = listed(PINNED_FILTERS);
+	return pinned.length > 0 ? pinned : [...new Set(PINNED_BY_WALL.flatMap(listed))];
 }
 
-export function rememberPinnedFilterTypes(wall: string, keys: readonly string[]): void {
-	remember(`${PINNED_FILTERS}${wall}`, keys.join(','));
+export function rememberPinnedFilterTypes(keys: readonly string[]): void {
+	remember(PINNED_FILTERS, keys.join(','));
+	// An emptied list must not fall back on what a wall once kept.
+	for (const key of PINNED_BY_WALL) if (valueOf(key) !== '') remember(key, '');
 }
 
 /* Which end of Theater's bar the Audio player stands at: `left` unless the account said `right`. */

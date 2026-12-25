@@ -394,15 +394,15 @@ async def test_the_withdrawn_hint_keys_are_refused_like_any_other_unknown_key(
     assert await service.interface(users.admin) == {}
 
 
-async def test_each_wall_keeps_its_own_pinned_filter_types_in_the_order_pinned(
+async def test_pinned_filter_types_are_one_list_and_a_walls_old_list_can_be_cleared(
     service: SettingsService, users: Users
 ) -> None:
     await service.arrange(users.admin, {"filters.pinned.person": "rating,tags"})
-    await service.arrange(users.admin, {"filters.pinned.asset": "size"})
-    assert await service.interface(users.admin) == {
-        "filters.pinned.person": "rating,tags",
-        "filters.pinned.asset": "size",
-    }
+    await service.arrange(users.admin, {"filters.pinned": "rating,tags,size"})
+    await service.arrange(users.admin, {"filters.pinned.person": ""})
+    assert await service.interface(users.admin) == {"filters.pinned": "rating,tags,size"}
+    with pytest.raises(SettingError):
+        await service.arrange(users.admin, {"filters.pinned": "size; drop"})
     with pytest.raises(UnknownSetting):
         await service.arrange(users.admin, {"filters.pinned.folder": "size"})
     with pytest.raises(SettingError):

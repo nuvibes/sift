@@ -239,68 +239,26 @@
 	--sift-line: var(--p-line);
 	--sift-line-strong: var(--p-line-strong);
 
-	/* THE LIGHT ON A CARD: a card is a touch lighter at its top-left and a touch darker at its
-	 * bottom-right, as if lit from that corner, and its hairline catches the light along the top
-	 * and the left and is lost into the fill along the foot and the right.
-	 *
-	 * DERIVED FROM THE BASE'S OWN STEPS, never a colour per base: the lit end is the card tone
-	 * moved toward the next step up (the input tone), the shaded end is the card tone moved toward
-	 * the canvas, so each base's spread is a share of its own ladder and a fifth base gets its
-	 * light with nothing written for it.
-	 *
-	 * MIXED IN OKLAB, the same lightness as OKLCH without the hue: Chromium reads a grey as faint
-	 * as midnight's card (chroma under about 0.02) as having no hue at all, so a mix of two of them
-	 * in OKLCH comes out with chroma and no hue, which it paints at hue zero: a red card.
-	 *
-	 * The shares put about 0.034 of OKLCH lightness between the two ends on every base (seven or
-	 * eight levels of 255), the spread of the picture of dark cards this follows. The lift is the
-	 * smaller half (about 0.013 up, 0.020 down): the lighter end costs every word on a card a
-	 * little contrast, and chrome's error red on a card has the least to give. The middle of a card
-	 * stays within a level of the card tone, so the surface steps keep their meaning.
-	 *
-	 * ONE VALUE FOR THE WHOLE GROUND, `--sift-card`: the fill inside the border and the edge under
-	 * a transparent border, two layers of one `background`. A card that has no border shows the
-	 * fill alone. `contrast.test.ts` measures every pair it holds on the card tone against BOTH
-	 * ends of the fill, so the lighter end is held to the same floors as the flat tone.
-	 *
-	 * ONLY FOR THINGS THAT STAND ON THE PAGE. A menu, a popover, a sheet, a dialog, a field, a
-	 * chip, the rail and the top bar stay flat: a floating thing with a light of its own reads as
-	 * a second lamp in the room. `scripts/check_card_fill.js` holds the list of cards. */
+	/* A CARD'S GROUND: one colour, the card tone moved toward the input tone. Mixed in OKLab, because
+	 * Chromium gives a mix of two near greys in OKLCH no hue and paints it red. */
 	--sift-card-lit: color-mix(in oklab, var(--sift-surface-2) 65%, var(--sift-surface-3));
-	--sift-card-shade: color-mix(in oklab, var(--sift-surface-2) 70%, var(--sift-bg));
-	--sift-card-fill: linear-gradient(to bottom right, var(--sift-card-lit), var(--sift-card-shade));
-	--sift-card-edge: linear-gradient(to bottom right, var(--sift-line), var(--sift-card-shade));
+	/* Layers of one `background`: the edge shows under a transparent border, and a card with no
+	 * border takes the fill alone. A layer has to be an image, so one colour is written as a
+	 * gradient between itself and itself. `scripts/check_card_fill.js` holds the list of cards. */
+	--sift-card-fill: linear-gradient(var(--sift-card-lit), var(--sift-card-lit));
+	--sift-card-edge: linear-gradient(var(--sift-line), var(--sift-line));
 	--sift-card: var(--sift-card-fill) padding-box, var(--sift-card-edge) border-box;
-	/* A CARD UNDER THE POINTER: the same light lifted on the base's own ladder, the lit end on the
-	 * input step and the shaded end halfway between the card step and it, laid OVER the card's
-	 * light as a picture (a `background-color` would be painted under the fill and never seen).
-	 * Laid over `--sift-card`, or over `--sift-card-fill` on a card with no edge.
-	 *
-	 * NOT THE INK MIXED IN. The state layer every flat control takes (`--layer-hover`) is the near
-	 * white ink at 8%, and over a card it washes the base's hue out: midnight's blue card goes a
-	 * neutral grey under the pointer, lighter than its own hairline, so a chip's outline on it
-	 * disappears and a caption on it falls to 3.99:1. Read from the ladder, the lift keeps each
-	 * base's own hue, and its lit end is no lighter than the input step, where every ink a card
-	 * carries is already measured.
-	 *
-	 * Under a press the light goes flat on the input step, the card pushed in.
-	 *
-	 * And the hairlines on it step up with it: a card that takes this hover also sets
-	 * `--sift-line` to `--sift-card-hover-line` for what stands on it, so a chip's outline or a
-	 * rule keeps its edge against the lifted ground. `contrast.test.ts` measures both. */
-	--sift-card-hover-layer: linear-gradient(
-		to bottom right,
-		var(--sift-surface-3),
-		color-mix(in oklab, var(--sift-surface-3) 50%, var(--sift-surface-2))
-	);
+	/* Under the pointer and under a press, a card is the input step, laid over its fill: the ink's
+	 * own hover layer would wash the base's hue out. A card that takes the hover also sets
+	 * `--sift-line` to `--sift-card-hover-line`, so a hairline on it keeps its edge. */
+	--sift-card-hover-layer: linear-gradient(var(--sift-surface-3), var(--sift-surface-3));
 	--sift-card-press-layer: linear-gradient(var(--sift-surface-3), var(--sift-surface-3));
 	--sift-card-hover-line: var(--sift-line-strong);
 
-	/* The same light on the page's ground, about a third as strong: the canvas moved toward the
-	 * rail's step at the top-left and toward black at the bottom-right, about 0.011 of lightness
-	 * end to end. Painted by the shell's screen, which does not scroll, so a long wall moves under
-	 * a ground that stays put. Not where an entity's blurred cover is the ground: there the
-	 * picture is. */
+	/* A slight light on the page's ground: the canvas moved toward the rail's step at the top-left
+	 * and toward black at the bottom-right, about 0.011 of lightness end to end. Painted by the
+	 * shell's screen, which does not scroll, so a long wall moves under a ground that stays put.
+	 * Not where an entity's blurred cover is the ground: there the picture is. */
 	--sift-page-lit: color-mix(in oklab, var(--sift-bg) 86%, var(--sift-surface-1));
 	--sift-page-shade: color-mix(in oklab, var(--sift-bg) 96%, black);
 	--sift-page-fill: linear-gradient(to bottom right, var(--sift-page-lit), var(--sift-page-shade));
@@ -1395,10 +1353,10 @@
 	--sidebar-ring: var(--sift-accent);
 }
 
-/* The light on a card and on the page, put out where somebody has asked for less: in forced
- * colours the system paints every ground and a picture laid over it would survive the override,
- * and a screen asking for less transparency is asking for plainer surfaces. Both get the flat
- * tones. The same five selectors as the block above, so a swatch re-resolves here too. */
+/* A card's ground and the page's light, put back to the flat tones where somebody has asked for
+ * less: in forced colours the system paints every ground and a picture laid over it would survive
+ * the override, and a screen asking for less transparency is asking for plainer surfaces. The same
+ * five selectors as the block above, so a swatch re-resolves here too. */
 @media (forced-colors: active), (prefers-reduced-transparency: reduce) {
 	:root,
 	[data-base],
@@ -1406,8 +1364,7 @@
 	[data-face-display],
 	[data-face-body] {
 		--sift-card-fill: linear-gradient(var(--sift-surface-2), var(--sift-surface-2));
-		--sift-card-edge: linear-gradient(var(--sift-line), var(--sift-line));
-		/* The flat tone inside, the flat hairline under the border: the card unlit. */
+		/* The hairline as a colour, not a picture, under the border. */
 		--sift-card: var(--sift-card-fill) padding-box, var(--sift-line);
 		--sift-page-fill: var(--sift-bg);
 	}
@@ -2089,6 +2046,11 @@ h3 {
    scrolls both ways. */
 *::-webkit-scrollbar-corner {
 	background: transparent;
+}
+
+/* A picture still waiting for its address: a browser outlines an image that has none. */
+img:not([src]) {
+	visibility: hidden;
 }
 
 /*

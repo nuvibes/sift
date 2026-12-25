@@ -81,7 +81,7 @@
 		background: var(--sift-surface-2);
 	}
 
-	/* A card on the page, lit top-left; the edge is a layer under a transparent border. */
+	/* A card on the page; the edge is a layer under a transparent border. */
 	.raised:not(.floating) {
 		border-color: transparent;
 		background: var(--sift-card);

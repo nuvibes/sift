@@ -1,4 +1,4 @@
-// Every card wears the card's light, and the shell's screen wears the page's.
+// Every card wears the card's ground, and the shell's screen wears the page's light.
 //
 // The rule and the two lists (the cards, and the flat grounds excused with their reasons) are in
 // `lib/card-fill.js`, which the unit suite drives with planted lines
@@ -40,7 +40,7 @@ for (const what of unlitScreenIn(
 
 if (offenders.length > 0) {
 	console.error(
-		`\n  ${offenders.length} card ground(s) without the light:\n    ` +
+		`\n  ${offenders.length} ground(s) that are not the card's or the page's:\n    ` +
 			offenders.join('\n    ') +
 			"\n  Instead: a card's ground is `var(--sift-card)` (or `--sift-card-fill` with no edge);" +
 			' a ground that is not a card is excused in `scripts/lib/card-fill.js` with its reason.\n'
@@ -49,6 +49,6 @@ if (offenders.length > 0) {
 }
 
 console.log(
-	`Card fill: ${Object.keys(CARDS).length} cards wear the light, ` +
-		`${Object.keys(EXCUSED).length} flat grounds are excused, and the screen wears the page's.`
+	`Card fill: ${Object.keys(CARDS).length} cards wear the card's ground, ` +
+		`${Object.keys(EXCUSED).length} flat grounds are excused, and the screen wears the page's light.`
 );

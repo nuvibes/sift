@@ -19,8 +19,8 @@ const ACCENTS = ['blue', 'magenta', 'red', 'gold', 'green', 'cyan'] as const;
 
 type Block = { selector: string; declarations: Map<string, string> };
 
-/** The block that puts the card's and the page's light out for forced colours and for less
- * transparency. */
+/** The block that puts the card and the page back to the flat tones for forced colours and for
+ * less transparency. */
 const FLAT_FALLBACK =
 	/@media[^{]*(?:forced-colors|prefers-reduced-transparency)[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g;
 
@@ -747,10 +747,7 @@ describe('every colour pair the components actually draw', () => {
 			for (const { front, back, where } of drawn()) {
 				// Set by a class on an ancestor, so it has no one value here. See the note above.
 				if (!variables.has(front) || !variables.has(back)) continue;
-				// A card's or the page's light is two colours, and the words on it have to read at
-				// both ends of it.
-				const light = LIGHTS[back];
-				for (const behind of light ? ends(light, variables) : [colourOf(back, variables)]) {
+				for (const behind of groundsOf(back, variables)) {
 					// A scrim needs compositing this cannot infer. See the note above.
 					if (behind.a < 1) continue;
 					const ratio = contrastRatio(colourOf(front, variables), behind);
@@ -819,7 +816,7 @@ describe('the decoration-only ink', () => {
 	});
 });
 
-// --- the light on a card, and on the page ------------------------------------------------------
+// --- the ground of a card, and the light on the page -------------------------------------------
 
 /** OKLab to an sRGB colour, the inverse of `oklab` above. */
 function fromOklab([L, a, b]: [number, number, number]): Rgba {
@@ -869,32 +866,46 @@ function ends(fill: string, variables: Map<string, string>): [Rgba, Rgba] {
 
 const lightness = (colour: Rgba) => oklab(colour)[0];
 
-/** The grounds that are a light rather than a colour, each with the gradient whose two ends are
- *  what a word on it is measured against. */
-const LIGHTS: Record<string, string> = {
-	'--sift-card': '--sift-card-fill',
-	'--sift-card-fill': '--sift-card-fill',
-	'--sift-page-fill': '--sift-page-fill'
-};
+/** The one colour a card's layer paints. A layer is an image, so it is a gradient, and a second
+ *  colour or a direction in it is refused. */
+function oneColour(layer: string, variables: Map<string, string>): Rgba {
+	const declared = variables.get(layer);
+	expect(declared, `no ${layer}`).toBeDefined();
+	const stops = declared!.match(
+		/^linear-gradient\(\s*var\((--[\w-]+)\),\s*var\((--[\w-]+)\)\s*\)$/
+	);
+	expect(stops, `${layer} is one colour from edge to edge: ${declared}`).not.toBeNull();
+	expect(stops![2], `${layer} is one colour from edge to edge`).toBe(stops![1]);
+	const value = resolve_(stops![1], variables);
+	return value.startsWith('color-mix(') ? mixedTwo(value) : parseColour(value);
+}
 
-describe('the light on a card, and on the page', () => {
+/** Every colour a word on a ground can stand on: both ends of the page's light, a card's one fill,
+ *  or the colour the ground is. */
+function groundsOf(back: string, variables: Map<string, string>): Rgba[] {
+	if (back === '--sift-page-fill') return ends(back, variables);
+	if (back === '--sift-card' || back === '--sift-card-fill')
+		return [oneColour('--sift-card-fill', variables)];
+	return [colourOf(back, variables)];
+}
+
+describe('the ground of a card, and the light on the page', () => {
 	for (const base of BASES) {
 		for (const accent of ACCENTS) {
-			it(`holds every floor of the card tone at both ends of the card on ${base} with ${accent}`, () => {
+			it(`holds every floor of the card tone on the card's fill, and the canvas's on the page's light, on ${base} with ${accent}`, () => {
 				const variables = variablesFor(base, accent);
 				const failures: string[] = [];
-				const grounds: [string, string, Rgba[]][] = [
-					['--sift-surface-2', '--sift-card-fill', ends('--sift-card-fill', variables)],
-					['--sift-bg', '--sift-page-fill', ends('--sift-page-fill', variables)]
-				];
-				for (const [tone, fill, stops] of grounds) {
+				for (const [tone, fill] of [
+					['--sift-surface-2', '--sift-card-fill'],
+					['--sift-bg', '--sift-page-fill']
+				]) {
 					for (const pair of PAIRS.filter((one) => one.back === tone && !one.under)) {
 						const front = colourOf(pair.front, variables);
-						for (const [at, back] of stops.entries()) {
+						for (const back of groundsOf(fill, variables)) {
 							const ratio = contrastRatio(composite(front, back), back);
 							if (ratio < pair.floor) {
 								failures.push(
-									`${pair.front} on the ${at === 0 ? 'lit' : 'shaded'} end of ${fill} is ${ratio.toFixed(2)}:1, under ${pair.floor}:1: ${pair.why}`
+									`${pair.front} on ${fill} is ${ratio.toFixed(2)}:1, under ${pair.floor}:1: ${pair.why}`
 								);
 							}
 						}
@@ -906,52 +917,47 @@ describe('the light on a card, and on the page', () => {
 	}
 
 	for (const base of BASES) {
-		it(`is visible but slight on ${base}, and the page's a third of the card's`, () => {
+		it(`is visible but slight on ${base}'s page, and the card stands off it`, () => {
 			const variables = variablesFor(base, 'blue');
 			const tone = lightness(colourOf('--sift-surface-2', variables));
 			const canvas = lightness(colourOf('--sift-bg', variables));
-			const [lit, shade] = ends('--sift-card-fill', variables).map(lightness);
+			const card = lightness(oneColour('--sift-card-fill', variables));
 			const [pageLit, pageShade] = ends('--sift-page-fill', variables).map(lightness);
 
-			// Lighter at the top-left and darker at the bottom-right of the card tone, so the
-			// middle of a card is still the card tone and the surface steps keep their meaning.
-			expect(lit).toBeGreaterThan(tone);
-			expect(shade).toBeLessThan(tone);
-			// The reference's spread: about 0.034 of OKLCH lightness end to end, seven or eight
-			// levels of 255.
-			expect(lit - shade).toBeGreaterThan(0.02);
-			expect(lit - shade).toBeLessThan(0.05);
-			// The card's darkest corner still stands off the page.
-			expect(shade - canvas).toBeGreaterThan(0.03);
-			// The page's light about a third of the card's, either side of the canvas.
+			// Between the card tone and the input step, so the surface steps keep their order.
+			expect(card).toBeGreaterThan(tone);
+			expect(card).toBeLessThan(lightness(colourOf('--sift-surface-3', variables)));
+			// The card stands off the page where the page is lightest.
+			expect(card - pageLit).toBeGreaterThan(0.03);
+			// The page's light runs either side of the canvas, about 0.011 end to end.
 			expect(pageLit).toBeGreaterThan(canvas);
 			expect(pageShade).toBeLessThan(canvas);
-			const third = (pageLit - pageShade) / (lit - shade);
-			expect(third).toBeGreaterThan(0.2);
-			expect(third).toBeLessThan(0.5);
+			expect(pageLit - pageShade).toBeGreaterThan(0.007);
+			expect(pageLit - pageShade).toBeLessThan(0.017);
 		});
 	}
 
-	it('catches the light along the edge, from the hairline into the shaded end', () => {
-		const variables = variablesFor('midnight', 'blue');
-		expect(variables.get('--sift-card-edge')).toBe(
-			'linear-gradient(to bottom right, var(--sift-line), var(--sift-card-shade))'
-		);
+	it.each(BASES)('is one colour across a card on %s: the fill, the edge and the hover', (base) => {
+		const variables = variablesFor(base, 'blue');
+		oneColour('--sift-card-fill', variables);
+		oneColour('--sift-card-hover-layer', variables);
+		oneColour('--sift-card-press-layer', variables);
+		expect(oneColour('--sift-card-edge', variables)).toEqual(colourOf('--sift-line', variables));
 		expect(variables.get('--sift-card')).toBe(
 			'var(--sift-card-fill) padding-box, var(--sift-card-edge) border-box'
 		);
 	});
 
-	it('refuses a light mixed in OKLCH, which Chromium paints red on midnight', () => {
+	it('refuses a ground mixed in OKLCH, which Chromium paints red on midnight', () => {
 		const variables = variablesFor('midnight', 'blue');
 		const card = resolve_('--sift-surface-2', variables);
 		const canvas = resolve_('--sift-bg', variables);
 		expect(() => mixedTwo(`color-mix(in oklch, ${card} 70%, ${canvas})`)).toThrow(/oklab/);
 	});
 
-	it('would notice a light too bright for a caption', () => {
+	it('would notice a card too bright for a caption', () => {
 		// A gate that has only ever passed says nothing about whether it can fail: the same arithmetic,
-		// with the lit end moved all the way to the chip tone, takes the caption grey under its floor.
+		// with the card moved all the way to the chip tone, takes the caption grey under its floor.
 		const variables = variablesFor('midnight', 'blue');
 		const chip = mixedTwo(
 			`color-mix(in oklab, ${resolve_('--sift-surface-4', variables)} 100%, ${resolve_('--sift-surface-3', variables)})`
@@ -979,40 +985,6 @@ describe('the light on a card, and on the page', () => {
 
 // --- a card under the pointer ------------------------------------------------------------------
 
-/** The stops a hover or press layer paints, read through its gradient: each a surface step. */
-function layerStops(name: string, variables: Map<string, string>): Rgba[] {
-	const declared = variables.get(name);
-	expect(declared, `no ${name}`).toBeDefined();
-	expect(declared!.startsWith('linear-gradient('), `${name} is a picture over the light`).toBe(
-		true
-	);
-	/* The gradient's arguments, split at its own commas (a mix inside one has commas of its
-	   own), the direction left out. */
-	const inside = declared!.slice('linear-gradient('.length, -1);
-	const parts: string[] = [];
-	let depth = 0;
-	let from = 0;
-	for (let at = 0; at < inside.length; at++) {
-		if (inside[at] === '(') depth += 1;
-		else if (inside[at] === ')') depth -= 1;
-		else if (inside[at] === ',' && depth === 0) {
-			parts.push(inside.slice(from, at).trim());
-			from = at + 1;
-		}
-	}
-	parts.push(inside.slice(from).trim());
-	const stops = parts.filter((part) => !part.startsWith('to '));
-	expect(stops.length, `${name} paints measured stops`).toBeGreaterThan(0);
-	return stops.map((stop) => {
-		const one = stop.match(/^var\(\s*(--[\w-]+)\s*\)$/);
-		if (one) return colourOf(one[1], variables);
-		const mix = stop.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, inner: string) =>
-			resolve_(inner, variables)
-		);
-		return mixedTwo(mix);
-	});
-}
-
 const chroma = (colour: Rgba): number => Math.hypot(oklab(colour)[1], oklab(colour)[2]);
 
 describe('a card under the pointer', () => {
@@ -1020,22 +992,17 @@ describe('a card under the pointer', () => {
 		for (const accent of ACCENTS) {
 			it(`lifts the card in ${base}'s own hue and holds the card's floors with ${accent}`, () => {
 				const variables = variablesFor(base, accent);
-				const [restLit, restShade] = ends('--sift-card-fill', variables);
-				const [lit, shade] = layerStops('--sift-card-hover-layer', variables);
+				const rest = oneColour('--sift-card-fill', variables);
+				const lifted = oneColour('--sift-card-hover-layer', variables);
 				const failures: string[] = [];
 
-				// A lift: each end lighter than the same end at rest, lit from the same corner.
-				if (lightness(lit) <= lightness(restLit)) failures.push('the lit end did not lift');
-				if (lightness(shade) <= lightness(restShade)) failures.push('the shaded end did not lift');
-				if (lightness(lit) <= lightness(shade)) failures.push('the light turned round');
+				if (lightness(lifted) <= lightness(rest)) failures.push('the card did not lift');
 				// The base's own hue, never washed toward a neutral grey: no less colour than at rest.
-				if (chroma(lit) < chroma(restLit) - 0.001)
-					failures.push(`the lit end lost its hue (${chroma(lit).toFixed(4)})`);
-				if (chroma(shade) < chroma(restShade) - 0.001)
-					failures.push(`the shaded end lost its hue (${chroma(shade).toFixed(4)})`);
+				if (chroma(lifted) < chroma(rest) - 0.001)
+					failures.push(`the card lost its hue (${chroma(lifted).toFixed(4)})`);
 
 				// Everything a card carries still reads on it, under the pointer and under a press.
-				const grounds = [lit, shade, ...layerStops('--sift-card-press-layer', variables)];
+				const grounds = [lifted, oneColour('--sift-card-press-layer', variables)];
 				for (const pair of PAIRS.filter((one) => one.back === '--sift-surface-2' && !one.under)) {
 					const front = colourOf(pair.front, variables);
 					const floor = pair.front === '--sift-bad-text' ? ELEMENT : pair.floor;
@@ -1046,17 +1013,12 @@ describe('a card under the pointer', () => {
 				}
 
 				// A hairline on it (a chip's outline) keeps at least the edge it has at rest.
-				const line = colourOf('--sift-line', variables);
-				const lifted = colourOf('--sift-card-hover-line', variables);
-				for (const [over, rest] of [
-					[lit, restLit],
-					[shade, restShade]
-				]) {
-					if (contrastRatio(lifted, over) < contrastRatio(line, rest))
-						failures.push(
-							`a hairline on the lifted card is ${contrastRatio(lifted, over).toFixed(2)}:1 against ${contrastRatio(line, rest).toFixed(2)}:1 at rest`
-						);
-				}
+				const atRest = contrastRatio(colourOf('--sift-line', variables), rest);
+				const stepped = contrastRatio(colourOf('--sift-card-hover-line', variables), lifted);
+				if (stepped < atRest)
+					failures.push(
+						`a hairline on the lifted card is ${stepped.toFixed(2)}:1 against ${atRest.toFixed(2)}:1 at rest`
+					);
 				expect(failures, `${base}/${accent}`).toEqual([]);
 			});
 		}
@@ -1064,12 +1026,12 @@ describe('a card under the pointer', () => {
 
 	it("would notice the ink's state layer, which greys midnight's card and swallows its hairline", () => {
 		const variables = variablesFor('midnight', 'blue');
-		const [restLit] = ends('--sift-card-fill', variables);
+		const rest = oneColour('--sift-card-fill', variables);
 		const ink = { ...colourOf('--sift-ink', variables), a: 0.08 };
-		const washed = composite(ink, restLit);
-		expect(chroma(washed)).toBeLessThan(chroma(restLit) - 0.001);
+		const washed = composite(ink, rest);
+		expect(chroma(washed)).toBeLessThan(chroma(rest) - 0.001);
 		const line = colourOf('--sift-line', variables);
-		expect(contrastRatio(line, washed)).toBeLessThan(contrastRatio(line, restLit));
+		expect(contrastRatio(line, washed)).toBeLessThan(contrastRatio(line, rest));
 	});
 
 	it('steps the hairlines up wherever a card takes the hover', () => {

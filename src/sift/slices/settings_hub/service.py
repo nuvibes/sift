@@ -56,7 +56,8 @@ FREQUENT_KINDS: tuple[str, ...] = ("collection", "photo_set", "person", "site", 
 #: Stops a client that does not trim from turning the row into a scratchpad.
 FREQUENT_KEPT = 50
 
-#: The walls whose add-a-filter list a user can pin filter types to the top of, one list each.
+#: The walls that each kept a list of pinned filter types before one list replaced them: a
+#: client reads them once and clears them.
 FILTER_WALLS: tuple[str, ...] = (
     "asset",
     "person",
@@ -150,7 +151,8 @@ INTERFACE_KEYS: dict[str, Callable[[str], bool]] = {
     "theater.audio_side": _left_or_right,
     #: Withdrawn keys are left out so an old client writing them is refused.
     **{f"frequent.{kind}": _picked_list for kind in FREQUENT_KINDS},
-    #: The filter types pinned first in a wall's add-a-filter list, in the order pinned.
+    #: The filter types pinned first in every add-a-filter list, in the order pinned.
+    "filters.pinned": _token_list,
     **{f"filters.pinned.{wall}": _token_list for wall in FILTER_WALLS},
     **SEEN_KEYS,
 }

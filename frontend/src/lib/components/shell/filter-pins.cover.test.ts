@@ -1,23 +1,23 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const kept = vi.hoisted(() => new Map<string, readonly string[]>());
+const kept = vi.hoisted(() => ({ pins: [] as readonly string[] }));
 vi.mock('$lib/shell/interface-state.svelte', () => ({
-	pinnedFilterTypes: (wall: string) => [...(kept.get(wall) ?? [])],
-	rememberPinnedFilterTypes: (wall: string, keys: readonly string[]) => kept.set(wall, keys)
+	pinnedFilterTypes: () => [...kept.pins],
+	rememberPinnedFilterTypes: (keys: readonly string[]) => (kept.pins = keys)
 }));
 
 import { filterPins } from './filter-pins';
 
 const OPTIONS = ['tags', 'rating', 'added'].map((value) => ({ value }));
 
-beforeEach(() => kept.clear());
+beforeEach(() => (kept.pins = []));
 
-it('pins to the end of the wall it is on, leads the list with them, and takes one out again', () => {
-	const files = filterPins('asset');
+it('pins to the end, leads the list with them, and takes one out again', () => {
+	const files = filterPins();
 	files.toggle('added');
 	files.toggle('rating');
 
-	expect(kept.get('asset')).toEqual(['added', 'rating']);
+	expect(kept.pins).toEqual(['added', 'rating']);
 	expect(files.pinned('added')).toBe(true);
 	expect(files.pinned('tags')).toBe(false);
 	expect(files.order(OPTIONS).map((one) => one.value)).toEqual(['added', 'rating', 'tags']);
@@ -27,9 +27,14 @@ it('pins to the end of the wall it is on, leads the list with them, and takes on
 	expect(files.order(OPTIONS).map((one) => one.value)).toEqual(['rating', 'tags', 'added']);
 });
 
-it("leaves another wall's pins alone", () => {
-	filterPins('asset').toggle('rating');
+it('is the same list on every page, and skips a pin a page does not offer', () => {
+	filterPins().toggle('rating');
+	filterPins().toggle('duration');
 
-	expect(filterPins('person').pinned('rating')).toBe(false);
-	expect(filterPins('person').order(OPTIONS)).toEqual(OPTIONS);
+	expect(filterPins().pinned('rating')).toBe(true);
+	expect(
+		filterPins()
+			.order(OPTIONS)
+			.map((one) => one.value)
+	).toEqual(['rating', 'tags', 'added']);
 });

@@ -78,19 +78,28 @@ describe('who an export of faces starts with', () => {
 	});
 });
 
-describe('the filter types pinned on a wall', () => {
-	it('come back in the order pinned, apart from every other wall', async () => {
+describe('the pinned filter types', () => {
+	it('come back in the order pinned, one list for every page', async () => {
 		await reopened();
 
-		rememberPinnedFilterTypes('people', ['tag', 'site']);
-		rememberPinnedFilterTypes('files', ['rating']);
+		rememberPinnedFilterTypes(['tag', 'site']);
 		await reopened();
 
-		expect(pinnedFilterTypes('people')).toEqual(['tag', 'site']);
-		expect(pinnedFilterTypes('files')).toEqual(['rating']);
-		rememberPinnedFilterTypes('people', []);
-		expect(pinnedFilterTypes('people')).toEqual([]);
-		expect(pinnedFilterTypes('files')).toEqual(['rating']);
+		expect(pinnedFilterTypes()).toEqual(['tag', 'site']);
+		expect(account['filters.pinned']).toBe('tag,site');
+	});
+
+	it('start from what each wall once kept, and stop reading those at the first change', async () => {
+		account = { 'filters.pinned.asset': 'rating,tags', 'filters.pinned.person': 'tags,site' };
+		await reopened();
+		expect(pinnedFilterTypes()).toEqual(['rating', 'tags', 'site']);
+
+		rememberPinnedFilterTypes([]);
+		expect(pinnedFilterTypes()).toEqual([]);
+		await reopened();
+		expect(pinnedFilterTypes()).toEqual([]);
+		expect(account['filters.pinned.asset']).toBe('');
+		expect(account['filters.pinned.person']).toBe('');
 	});
 });
 
