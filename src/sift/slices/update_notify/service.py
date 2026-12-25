@@ -71,7 +71,7 @@ class Release:
     version: str
     notes: str
     page: str = ""
-    """The release's own page, https only, or empty. The one address the notes may link to."""
+    """The release's own page, https only, or empty. A page the notes may link to."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +88,7 @@ class UpdateReport:
     """What the running version brought; empty unless it is the newest release a check read."""
 
     release_page: str
-    """Where the release these notes describe is published, or empty: the one link they may keep."""
+    """Where the release these notes describe is published, or empty: a link they may keep."""
 
     last_checked: int
     dismissed: bool

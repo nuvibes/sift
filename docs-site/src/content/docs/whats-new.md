@@ -24,18 +24,18 @@ What's new lists what each release of Sift changes for you, newest first. To see
   its fifth page went from 1.4 seconds to 0.29 under Image (80% less), and from 1.4 seconds to 0.06
   under No tags (96% less). 0.2.5 listed the fifth page as a known limit.
 - `55354ed82` **A folder's Properties no longer read every file under the folder.** On 312,000 files
-  that is about 2,600 steps in the database, down from about 4.1 million (over 99% fewer).
+  that's about 2,600 steps in the database, down from about 4.1 million (over 99% fewer).
 - `4bc18d889` **Recaps open in about 57% less time after you hide something.** That's the first time
   you open them, and the figures are the same.
-- `5fb2b7d1d` **Recaps open sooner right after you hide a whole library folder.** With
-  208,000 files in the folder, they went from 2.2 seconds to 0.9 (58% less). The first time after
-  Sift starts can still take about 2 seconds.
+- `5fb2b7d1d` **Recaps open sooner right after you hide a whole library folder.** With 208,000 files
+  in the folder, they went from 2.2 seconds to 0.9 (58% less). The first time after Sift starts can
+  still take about 2 seconds.
 - `4d34776c4` **Sift no longer stalls while a scan works out which folders were renamed.** With 900
   renamed folders, Sift's slowest answer during that step went from 1.5 seconds to under 0.1 (96%
   less).
-- `059e48bbe` **History opens sooner.** On a quiet computer its read went from 633 ms to 400 ms
-  (37% less), and with eight tasks running from 1,263 ms to 860 ms (32% less). One person's History
-  went from 291 ms to 128 ms (56% less).
+- `059e48bbe` **History opens sooner.** On a quiet computer its read went from 633 ms to 400 ms (37%
+  less), and with eight tasks running from 1,263 ms to 860 ms (32% less). One person's History went
+  from 291 ms to 128 ms (56% less).
 
 **Large changes**
 
@@ -54,8 +54,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
   measured in a library with five guests.
 - `a8a4fed8e` **Hiding or showing a folder of many files takes about a second.** The counts catch up
   after it.
-- `395a0b544` **Hiding a large library folder writes each file once.** For a folder of about
-  208,000 files, the hide went from 992 ms to 809 ms (18% less).
+- `395a0b544` **Hiding a large library folder writes each file once.** For a folder of about 208,000
+  files, the hide went from 992 ms to 809 ms (18% less).
 - `81fcfab16` **Moving a large Site or folder out of one shared with guests no longer holds Sift
   up.** For 38,928 files and five guests, the move answers in 2.0 seconds where it took 15.9 (88%
   less), and other saves no longer wait behind it. The guests lose the files before the move is
@@ -63,14 +63,16 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `88d96ffad` **A guest's open screens empty within half a second of a large move out of a shared
   Site.** After 39,550 files were moved away from a guest with five screens open, two screens still
   showed them 4 to 6 seconds later and their filter panel took 58 seconds to load. The screens now
-  empty within 0.4 seconds, and the panel loads in about 1.
-- `a1d586228` **Merging two people or Sites no longer stops other saves when the one merged away
-  has a long History.** With 1,500 History entries on it, every other save waited 32 to 35 seconds,
-  and that wait is gone. For two people on 10,000 files each, the longest wait fell from about 1.5
+  empty within 0.4 seconds, and the panel loads in about 1 (98% less).
+- `a1d586228` **Merging two people or Sites no longer stops other saves when the one merged away has
+  a long History.** With 1,500 History entries on it, every other save waited 32 to 35 seconds, and
+  that wait is gone. For two people on 10,000 files each, the longest wait fell from about 1.5
   seconds to under 0.4, which 0.2.5 listed as a known limit.
 
 **Scanning and tasks**
 
+- `several commits` **A drive or share that stops answering no longer holds up other work.** Tasks
+  that read it wait and continue when it answers again. No file is marked missing for it.
 - `1bb3fdfa1` **A scan you start goes ahead of other work.** It used to wait behind a scan already
   running and behind files queued earlier.
 - `312acb526` **At a start, Sift looks for changed files before it runs other tasks.** The check
@@ -81,8 +83,6 @@ What's new lists what each release of Sift changes for you, newest first. To see
   files is written in one go, with 39 to 46% fewer writes.
 - `387e67016` **Time left is closer to the real finish.** On a recorded 11-hour task, it held the
   real finish in 71% of minutes, up from 30%.
-- `several commits` **A drive or share that stops answering no longer holds up other work.** Tasks
-  that read it wait and continue when it answers again. No file is marked missing for it.
 - `64011e032` **Copies created for playback are deleted after 7 days without a play.** The file in
   your library is never changed.
 
@@ -111,7 +111,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `several commits` **Things have the same name on every screen.** Help now says what each setting
   does and why you'd use it.
 - `several commits` **Messages name the one file, person or folder they're about.** This covers
-  deleting, moving, importing, downloading, sharing and swapping.
+  deleting, moving, importing, downloading, sharing, swapping and merging.
 - `a7b0ff2db` **A filter type you pin is pinned on every page.** Each page kept its own pins. The
   ones you already pinned are kept.
 - `a7b0ff2db` **Cards are one flat color.** A card used to shade from its top-left corner to its
@@ -149,8 +149,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `f75e016cc` **A Loop opened in Theater plays only the part you saved.** Two Loops of one video
   take two cells.
 - `959a8cf3e` **A cell's menu has Clip, Screenshot and Quality.**
-- `a4dea5525` **Keep on top moves the mini player into a separate window.** It's in the Sift app,
-  and the window stays above your other programs.
+- `a4dea5525` **Keep on top moves the mini player into a separate window.** In the Sift app, that
+  window stays above your other programs.
 
 **Faces**
 
@@ -214,6 +214,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
   Sift used to stay unlocked. It now asks again every 15 seconds.
 - `1449ff4a6` **A Site's card no longer counts another User's Loops and Collections.** A guest with
   Hidden unlocked could see the wrong number.
+- `78cb01824` **While Hidden is locked, adding a song with a hidden song's name no longer gives back
+  the hidden song.**
 
 **Security**
 
@@ -233,84 +235,115 @@ What's new lists what each release of Sift changes for you, newest first. To see
   second.** Its picture could stay on their screen for up to 10 seconds. The file itself was refused
   throughout.
 - `67e94641e` **Moving many files out of a shared Site tells a guest's open screens once.** With
-  five of their screens open, the save took 6.6 seconds and now takes about 1.
+  five of their screens open, the save went from 6.6 seconds to about 1 (85% less).
 - `8ddf9aed8` **A page still loading when files are taken from a guest is loaded again.** It could
   draw the tiles of files that had just been taken. The files themselves were refused throughout.
+- `48d02fd3b` **The Sharing window shows what's set for a guest whose sign-in is turned off.** It
+  also says they see nothing until you turn it on.
+- `78cb01824` **A sharing choice you haven't applied yet stays when the page updates.** It used to
+  be cleared.
 
 **Swaps**
 
 - `66662fc02` **On a swap's offer, you can tick a file that only looks like one of yours.** The file
   that is exactly yours stays unticked.
+- `78cb01824` **A swap that's cut off says whose library the added files are in.** A device that
+  only sent files used to say they were added to your library.
 
 **Library and scanning**
 
-- `af08cb047` **Scan no longer says nothing is waiting when it can't reach a folder.** It names each
-  folder, with a link to [Settings > Folders](/settings/library).
 - `d3d6d0c0e` **Change location refuses a folder that can't be written in, before anything moves.**
   A new library is refused there too, and inside a library folder.
 - `6d6982fd4` **A folder Sift isn't allowed to write in is no longer treated as writable.** Sift now
   says so when you add the folder, and refuses a rename or an edit there with the reason.
+- `af08cb047` **Scan no longer says nothing is waiting when it can't reach a folder.** It names each
+  folder, with a link to [Settings > Folders](/settings/library).
+- `78cb01824` **A file that couldn't be deleted goes back on the page, and Sift says it couldn't be
+  removed.**
 - `6f81a94c4` **Move folder says plainly that Sift has no Undo for the move.** The dialog, called
   Change location in 0.2.5, used to say you could undo it by changing the location back, which Sift
   doesn't allow.
-- `a8508612c` **A folder created during a scan keeps its record.**
+- `a8508612c` **A folder you create during a scan is no longer taken for one that's gone.** The scan
+  had listed your folders before you created it, so Sift could drop its record of the new one.
 - `674cd60cb` **An archive with a picture Sift refuses is no longer unpacked at every scan.**
 - `5143e5137` **A ZIP file's Photo Set stays deleted.** It used to come back at the next scan.
 - `e7c90d3de` **Videos with non-square pixels keep their shape in thumbnails and previews.**
   Generate creates the pictures of files you already have again, once.
 - `1a9e6cf9f` **If Sift can't run ffmpeg, the task says so.** Files used to be marked unreadable for
   it.
+- `78cb01824` **An imported picture is tried again after a failed read.** When its drive or share
+  didn't answer in time, Sift used to leave the picture without a fingerprint.
 - `e591dc4c4` **Import settings for one folder work when the library's are off.**
 
 **Browse, filters and search**
 
 - `3de491276` **A slow save no longer lands on the next thing you open.** Tags, notes or artists
   could be saved to the wrong person, Site or song.
+- `b5371c144` **The Folder filter counts every file in a folder and in the folders below it.** Under
+  a person, a Site or Viewed it used to count only the files directly in each folder, which 0.2.5
+  listed as a known limit.
+- `48d02fd3b` **Sharing status in the filter panel offers Shared, Restricted and Not shared.** It
+  counts files shared in any way, where it used to count only those shared one by one. On 352,027
+  files with 27.6% shared, its first load takes 0.23 to 0.33 seconds, Shared opens in 0.33 and Not
+  shared in 0.39.
 - `238eb836a` **A Collection filtered down to no files no longer reloads without stopping.**
 - `238eb836a` **A search takes up to 32 filters, and says so at the limit.**
 - `e3f3505fc` **Taking back an excluded tag keeps "all of these".** The filter used to turn into
   "any of these", which found far more files.
 - `176b6c185` **A file Sift can't reach is marked on every wall.** Collections used to say
   Importing.
-- `b5371c144` **The Folder filter counts every file in a folder and in the folders below it.** Under
-  a person, a Site or Viewed it used to count only the files directly in each folder, which 0.2.5
-  listed as a known limit.
+- `48d02fd3b` **Rating always offers Not rated, and an empty column says why it's empty.**
+- `78cb01824` **On a phone, Filter and sort opens on the screen.** It used to open below the bottom
+  edge.
+- `78cb01824` **You can sort a search by Newest first.** Choosing it used to change nothing.
+- `78cb01824` **The Added filter takes a day before 1970 on Windows.** It used to fail.
 
 **Faces and Smart Search**
 
-- `c0613a037` **A face you answered No to isn't asked about again.** It used to come back when you
-  reloaded the page.
-- `1aaeaf65d` **The small groups in Organize no longer hold up the rest of Sift.** You can keep
-  working while the pictures load.
 - `e3872d665` **Deleting a group of faces deletes every face in the group.** Only the first 12 were
   deleted before, and the rest stayed.
+- `c0613a037` **A face you answered No to isn't asked about again.** It used to come back when you
+  reloaded the page.
 - `0854ec5f4` **A switch to new Smart Search models that you cancel stays canceled.** Describe again
   starts it again.
+- `1aaeaf65d` **The small groups in Organize no longer hold up the rest of Sift.** You can keep
+  working while the pictures load.
 
 **Player and Theater**
 
 - `959a8cf3e` **A change of Quality plays the video instead of leaving a blank picture.**
-- `0579dfcf4` **A menu opened from the player's bar stays open.**
-- `ea2f26e71` **Theater skips a file that was moved.** If it can't reach any, it says the drive may
-  be disconnected.
+- `66244332a` **Theater starts a video on a busy network share in less than half the time.** With 16
+  other readers on the share, press to playing went from 2.4 seconds to 1.1 (55% less).
+- `ea2f26e71` **Theater skips a file that was moved.** If it can't reach any, it says the files may
+  have been moved or their drive may not be connected.
+- `66244332a` **A picture inside an archive opens without waiting behind an import.** Of 120 opens
+  during an import, 8 took over a second before and none after. The usual wait fell from 276 ms to
+  100 ms (64% less).
+- `0579dfcf4` **A menu opened from the player's bar stays open.** The bar used to hide after a
+  second and close the menu with it.
 - `1a9e6cf9f` **Player and Theater shortcuts wait while a dialog is open.** Pressing a letter such
   as R in a dialog, outside a text box, used to change Repeat on the player behind it.
-- `66244332a` **Theater starts a video on a busy network share in less than half the time.** With
-  16 other readers on the share, press to playing went from 2.4 seconds to 1.1 (55% less).
-- `66244332a` **A picture inside an archive opens without waiting behind an import.** Of 120 opens
-  during an import, 8 took over a second before and none after. The usual wait fell from 276 ms
-  to 100 ms (64% less).
 
 **Tasks, Insights and backups**
 
+- `d0710abc0` **Deleting a page of extra copies deletes every copy on the page.** It stopped after
+  24 without saying so.
+- `a4dea5525` **Cleanup asks you to count again before it deletes from a count more than an hour
+  old.** The question used to quote a count that could be days old, so the number deleted could
+  differ.
 - `63730d6ad` **Eco mode for other programs no longer steps back for work Windows does for Sift.**
-  With only Sift working, what it counted as other programs fell from 19.8% of the processor to
-  2.4% (88% less). A heavy program started beside it was still caught within 5 seconds.
-- `5cb8254cf` **Generate's Time left shows a time within seconds.** On a run of 300 videos it
-  said Calculating until the end, and it now shows a range after 5 seconds. 0.2.5 listed this as a
-  known limit.
+  With only Sift working, what it counted as other programs fell from 19.8% of the processor to 2.4%
+  (88% less). A heavy program started beside it was still caught within 5 seconds.
+- `5cb8254cf` **Generate's Time left shows a time within seconds.** On a run of 300 videos it said
+  Calculating until the end, and it now shows a range after 5 seconds. 0.2.5 listed this as a known
+  limit.
 - `b921bac8d` **Generate's Time left holds the real finish inside its range.** On a run of 900
   videos with 8 minutes left it read 98 to 166 seconds, and it now reads 359 to 607.
+- `7409ab35b` **Compress names a copy by its real size when it can't reach the size you chose, and
+  History says so.** The file's name used to state the size you asked for, even when the copy was
+  larger.
+- `78cb01824` **Compress waits about 10 minutes for its sample.** It used to give up after about a
+  minute, and a busy computer can take longer than that.
 - `8c49468b5` **Activity's counts agree with each other.** Canceling one task no longer marks
   another as canceled.
 - `727deebc4` **A drive that can't be measured isn't measured again at every start.** Each try
@@ -320,14 +353,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `51f68a0fb` **Duplicate in Backup always shows its sizes.**
 - `d624903e4` **A failed task says why in one whole sentence.** It used to show a fragment, or a
   tool's own text.
-- `d0710abc0` **Deleting a page of extra copies deletes every copy on the page.** It stopped after
-  24 without saying so.
-- `a4dea5525` **Cleanup asks you to count again before it deletes from a count more than an hour
-  old.** The question used to quote a count that could be days old, so the number deleted could
-  differ.
-- `7409ab35b` **Compress names a copy by its real size when it can't reach the size you chose, and
-  History says so.** The file's name used to state the size you asked for, even when the copy was
-  larger.
+- `78cb01824` **A window left open tells you when Sift runs a later benchmark.** It used to stop
+  listening after the first one. The benchmark's notes now say up to 10 minutes, where one said 5.
 
 ### 🗑️ Removals
 
@@ -348,8 +375,10 @@ Still slower than a second:
   for a person on 20,000 files, and about 5 s for a Site on 3,000.
 - A move made while Sift is still finishing an earlier large move out of a shared Site or folder:
   about 28 s.
-- When a large move leaves a guest some of the files through another share, their open screens
-  show none of those files for about 10 seconds.
+- With nearly every file shared with a guest (349,882 of 352,027), opening Shared in the filter
+  panel takes about 1.1 s, and the first load of Sharing status about 0.9 s.
+- When a large move leaves a guest some of the files through another share, their open screens show
+  none of those files for about 10 seconds.
 
 Also:
 
@@ -357,12 +386,14 @@ Also:
   seconds to open on a 16-thread computer. Eco mode, which Sift uses while you're working, keeps
   every screen inside a second at about 58% of turbo's pace.
 - Generate's Time left shows nothing once it reads under a minute.
+- For most of a minute after a very large share, the Sharing status counts can differ from the files
+  they open.
 - Intel graphics cards aren't supported. Without an NVIDIA or AMD card, Sift runs its models on the
   CPU.
-- While Hidden is locked, History can also leave out an older entry that was never in Hidden. This
-  happens when Sift has no record of whether it was.
-- After a folder is deleted while a folder above it is in Hidden, showing the upper folder again
-  doesn't bring back the History lines that name the deleted folder until Hidden is unlocked.
+- While Hidden is locked, History can also leave out an older entry that was never in Hidden, when
+  Sift has no record of whether it was.
+- If you delete a folder inside one that's in Hidden and later show the upper folder again, History
+  lines that name the deleted folder stay out until Hidden is unlocked.
 
 ## 0.2.5 - 2026-12-19
 

@@ -64,7 +64,7 @@ def publish(client: TestClient, release: Release | None) -> None:
 
 
 def test_the_check_surfaces_the_release_notes_and_its_page(client: TestClient) -> None:
-    """What the Updates screen draws: the version, the notes, and the one page they may link to.
+    """What the Updates screen draws: the version, the notes, and the release's own page.
     There is no command to paste: installing is the desktop application's, on a press."""
     sign_in(client, "admin")
     page = "https://releases.example/sift/tag/v99.0.0"

@@ -307,6 +307,18 @@ def test_the_github_cli_is_the_one_release_gh_names(monkeypatch: pytest.MonkeyPa
         release.gh_program()
 
 
+def test_the_notes_reach_the_github_cli_with_the_line_endings_they_have(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("RELEASE_GH", sys.executable)
+    notes = "one\n\u2728 two\n"
+    said = "import sys; print(ascii(sys.stdin.buffer.read())); print('second')"
+
+    done = release.run_gh(["-c", said], notes, where=tmp_path)
+
+    assert done == (0, f"{notes.encode()!r}\nsecond\n", "")
+
+
 COMMIT = "c0ffee" * 6 + "c0ff"
 
 

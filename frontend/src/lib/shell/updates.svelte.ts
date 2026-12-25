@@ -17,6 +17,10 @@ import { isNewer } from '$lib/shell/version-order';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { sayAgo } from '$lib/shell/when';
 
+/** Where every change of every release is listed. The release script reads it here too, so the
+ *  notes it shortens link to the one address drawn as a link. */
+export const WHATS_NEW_PAGE = 'https://nuvibes.github.io/sift/whats-new/';
+
 export interface UpdateState {
 	current_version: string;
 	latest_version: string | null;
@@ -25,7 +29,7 @@ export interface UpdateState {
 	notes: string;
 	/** The release notes of the version that runs, where the last check read them; else empty. */
 	installed_notes: string;
-	/** The release's own page, https only, or empty. The one address the notes may link to. */
+	/** The release's own page, https only, or empty. The notes may link to it. */
 	release_page: string;
 	/** Unix time of the last attempt, or 0 if none has happened. */
 	last_checked: number;
@@ -124,7 +128,8 @@ export function describeLastChecked(at: number, now: number = Date.now()): strin
  * Published as Markdown and drawn as a small, fixed subset of it: headings, paragraphs, lists, bold
  * and code. The result is a tree of plain strings the screen puts into text nodes, so nothing in a
  * release body can become markup: an HTML tag in the notes is shown as the characters it is. A
- * link is drawn as a link only when it points at the release's own page; any other is its words.
+ * link is drawn as a link only when it points at the release's own page or at What's new; any
+ * other is its words.
  */
 
 /** A run of text inside a block. */
@@ -143,7 +148,7 @@ const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const FENCE = /^\s{0,3}(```|~~~)/;
 const RULE = /^\s{0,3}(?:[-*_]\s*){3,}$/;
 
-/** Read release notes into blocks. `page` is the one address a link may keep. */
+/** Read release notes into blocks. `page` is the release's own page. */
 export function notesBlocks(markdown: string, page: string): NotesBlock[] {
 	const blocks: NotesBlock[] = [];
 	const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
@@ -216,7 +221,7 @@ const LINK = /^!?\[([^\]\n]*)\]\(\s*<?([^)\s>]*)>?(?:\s+"[^"\n]*")?\s*\)/;
 const LINK_WINDOW = 2048;
 
 /**
- * The runs of one line of text: bold, code, a link to the release page, and plain text.
+ * The runs of one line of text: bold, code, a link the notes may keep, and plain text.
  *
  * One pass. A marker with no closer is remembered as having none, so text full of lone `**` costs
  * one search in all rather than one per marker.
@@ -271,8 +276,8 @@ export function inlineRuns(text: string, page: string): NotesInline[] {
 			if (link !== null) {
 				const words = link[1] as string;
 				const href = link[2] as string;
-				if (ch !== '!' && page !== '' && href === page)
-					keep({ kind: 'link', text: words || href, href });
+				const kept = href === WHATS_NEW_PAGE || (page !== '' && href === page);
+				if (ch !== '!' && kept) keep({ kind: 'link', text: words || href, href });
 				else plain += words;
 				at += link[0].length;
 				continue;

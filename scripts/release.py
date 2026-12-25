@@ -35,7 +35,16 @@ import release_origin
 import release_signing
 from release_arguments import TOOLS_DIR_VARIABLE, arguments
 from release_artefacts import ARTEFACT, INTERMEDIATE, KEEP_RELEASES, OURS, put_on_the_desktop
-from release_changelog import UNRELEASED, changelog_covers, notes_for, read_changelog, release_notes
+from release_changelog import (
+    UNRELEASED,
+    changelog_covers,
+    full_list_page,
+    notes_for,
+    notes_limit,
+    read_changelog,
+    release_notes,
+    updates_notes,
+)
 from release_common import (
     DESKTOP,
     MANIFEST,
@@ -101,9 +110,12 @@ __all__ = [
     "ShellRun",
     "_check_a_gpl_tool_declares_its_source",
     "cpp_runtime_pin",
+    "full_list_page",
     "linker_version",
     "newest_linked",
+    "notes_limit",
     "release_notes",
+    "updates_notes",
     "wheel_dlls_refused",
     "whole_cpp_runtime",
 ]
@@ -564,21 +576,23 @@ def signed_release(version: str = VERSION, folder: Path = ARTIFACTS) -> list[Pat
 
 
 def run_gh(args: list[str], stdin: str | None, *, where: Path = ARTIFACTS) -> GhRun:
-    """Run the GitHub CLI from the artefacts folder, files by bare name; a `.bat` needs a shell."""
+    """Run the GitHub CLI from the artefacts folder, files by bare name; a `.bat` needs a shell.
+    Bytes both ways: Windows would write each line ending as two characters."""
     argv = [gh_program(), *args]
     script = sys.platform == "win32" and argv[0].lower().endswith((".cmd", ".bat"))
     done = subprocess.run(
         subprocess.list2cmdline(argv) if script else argv,
         cwd=where,
         shell=script,
-        input=stdin,
+        input=None if stdin is None else stdin.encode("utf-8"),
         capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
         check=False,
     )
-    return GhRun(done.returncode, done.stdout or "", done.stderr or "")
+    said, wrong = (
+        out.decode("utf-8", errors="replace").replace("\r\n", "\n")
+        for out in (done.stdout, done.stderr)
+    )
+    return GhRun(done.returncode, said, wrong)
 
 
 def publish_steps(

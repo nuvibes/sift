@@ -6,6 +6,7 @@ import {
 	describeLastChecked,
 	inlineRuns,
 	notesBlocks,
+	WHATS_NEW_PAGE,
 	type UpdateState
 } from './updates.svelte';
 
@@ -196,7 +197,7 @@ describe('when the check last ran', () => {
 });
 
 /* The notes are published as Markdown and drawn from a small subset of it, as plain strings: nothing
-   in a release body can become markup, and the only link kept is to the release's own page. */
+   in a release body can become markup, and the only links kept are to the release's own page and to What's new. */
 describe('the release notes', () => {
 	const PAGE = 'https://releases.example/sift/tag/v1.5.0';
 
@@ -254,6 +255,20 @@ describe('the release notes', () => {
 
 	it('keeps no link at all when there is no release page', () => {
 		expect(inlineRuns(`[the notes](${PAGE})`, '')).toEqual([{ kind: 'text', text: 'the notes' }]);
+	});
+
+	it('keeps the link to the full list, with or without a release page', () => {
+		const line = `The full list at [here](${WHATS_NEW_PAGE}) has 2 more changes.`;
+		for (const page of [PAGE, '']) {
+			expect(inlineRuns(line, page)).toEqual([
+				{ kind: 'text', text: 'The full list at ' },
+				{ kind: 'link', text: 'here', href: WHATS_NEW_PAGE },
+				{ kind: 'text', text: ' has 2 more changes.' }
+			]);
+		}
+		expect(inlineRuns(`[here](${WHATS_NEW_PAGE}x)`, PAGE)).toEqual([
+			{ kind: 'text', text: 'here' }
+		]);
 	});
 
 	it('draws an image as its words and fetches nothing', () => {
