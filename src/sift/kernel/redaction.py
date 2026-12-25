@@ -206,55 +206,16 @@ def _own_username() -> str | None:
     return name
 
 
-# Machine names that identify nobody, where hiding one would eat ordinary text: common names, and
-# every word of a mounted route, which a gate keeps whole.
-_ORDINARY_WORDS = frozenset(
-    """
-    accelerator accept action again alias aliases alikes allow answers anyway apply approve
-    archive arrangement arrangements artist artists aside asset assets auth automatic
-    available back backup benchmark boxes bring browse build bulk cancel canceled capture
-    carry change changes check claim clear clipboard code codes collection collections columns
-    commands compress computer config confirm connection connections contents controller
-    controllers count cover coverage creator crop database debian decision decisions decline
-    dedup delete desktop details device diagnosis disabled disagreements dismiss download
-    downloads duplicate edit enrich enrichment entity entry event everyone export faces facets
-    facts failed favorite fetch fields file filed filenames files filings fingerprints
-    firewall first folder folders forget frame from generate glance granted grants group
-    groups guest hardware health held hidden history home icons identified ignore import
-    importing index insights interface invite items jobs join keep kept kind known laptop last
-    latest ledger left libraries library link linked links listed live local localhost
-    location lock login logout logs look lookup loop loops losing m3u8 made many master
-    matches media members memberships merge message messages method migration mine mode models
-    move moved moves music name named names naming nas notes offer offers office open opened
-    opens optimize options organize outgoing pack packs parse partners password past path
-    pause people performance person photo picture pile place placed plan playback player
-    preflight prepare preview previews probe progress properties quarantine quiet random
-    raspberrypi rating read reads rebuild recap recaps receipts reclaim recognise recognition
-    record recording records references refresh refuse refused regroup reject rejections
-    related release remote remove rename renames rendition repair replays report request
-    requests rescan reset resolve restart restore resume retry revoke root roots routes rule
-    rules running runs same sample samples save saved scan schedule scope screen screens
-    search secrets seen segment self semantic send sent server session sessions sets settings
-    settle setup shared sharing sift sign similar site sites sizes slug song songs sources
-    sprite start starters stash status steps stop storage stream strength subject subscription
-    subscriptions suggest suggestions supported survey swap switch tags take task tasks test
-    theater things thumb thumbnails tidy token tools track tracks tunnel tunnels turbo ubuntu
-    undecided undo unlock unmarked unread update user username usernames users vault version
-    video view visits waiting watching watermarks weigh weights where which windows with
-    withdraw work workbench zips
-    """.split()  # noqa: SIM905 (one word a line would be longer than the module)
-)
-
-
 def _own_hostname() -> str | None:
-    """The machine's name, unless short, an ordinary word or a container's hex id."""
+    """The machine's name, unless short, generic or a container's hex id."""
     try:
         name = socket.gethostname()
     except OSError:
         return None
 
     base = name.split(".")[0]
-    if len(base) < 4 or base.lower() in _ORDINARY_WORDS:
+    generic = {"localhost", "sift", "server", "nas", "ubuntu", "debian", "raspberrypi"}
+    if len(base) < 4 or base.lower() in generic:
         return None
     if len(base) == 12 and all(c in "0123456789abcdef" for c in base.lower()):
         return None

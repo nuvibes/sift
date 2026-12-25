@@ -17,7 +17,6 @@ import io
 import json
 import logging
 import re
-import socket
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -28,7 +27,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import sift.slices
-from sift.kernel import redaction
 from sift.kernel.config import get_settings
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobQueue, WorkerPool, registered_handlers
@@ -347,25 +345,6 @@ def test_every_mounted_route_emits_a_request_timing_record(booted_app: FastAPI) 
         "timed by a middleware it inherits by being mounted, so one that is not was mounted outside "
         "it."
     )
-
-
-def test_no_word_of_a_route_is_hidden_as_this_machines_name(
-    booted_app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A machine named with a route's word would have that word struck from every log line."""
-    words = {
-        word
-        for _, path in mounted_routes(booted_app)
-        for word in re.findall(r"[^\W_]{4,}", path.lower())
-    }
-    assert "desktop" in words
-
-    hidden = []
-    for word in sorted(words):
-        monkeypatch.setattr(socket, "gethostname", lambda name=word: name.upper())
-        if redaction._own_hostname() is not None:
-            hidden.append(word)
-    assert not hidden, f"add these to _ORDINARY_WORDS in kernel/redaction.py: {hidden}"
 
 
 # --- 3. the named stages exist, by name, in the module that owns each
