@@ -7,9 +7,10 @@ import ctypes
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from structlog.testing import capture_logs
@@ -165,12 +166,163 @@ def refused_folder(tmp_path: Path) -> Iterator[Path]:
         permission(folder, "/remove:d", EVERYONE)
 
 
+class _Privilege(ctypes.Structure):
+    _fields_ = [
+        ("Count", ctypes.c_uint32),
+        ("Luid", ctypes.c_uint32 * 2),
+        ("Attributes", ctypes.c_uint32),
+    ]
+
+
+class _Token:
+    """This process's own Windows token: whether it is elevated, and its two privileges that open
+    any file for backup or restore."""
+
+    BACKUP, RESTORE = "SeBackupPrivilege", "SeRestorePrivilege"
+    ENABLED = 0x2
+
+    def __init__(self) -> None:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
+        self.api = ctypes.WinDLL("advapi32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
+        self.close = kernel32.CloseHandle
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        self.handle = ctypes.c_void_p()
+        ADJUST_AND_QUERY = 0x28
+        process = ctypes.c_void_p(kernel32.GetCurrentProcess())
+        assert self.api.OpenProcessToken(process, ADJUST_AND_QUERY, ctypes.byref(self.handle))
+
+    def __enter__(self) -> _Token:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close(self.handle)
+
+    def _asked(self, kind: int) -> bytes:
+        size = ctypes.c_uint32()
+        self.api.GetTokenInformation(self.handle, kind, None, 0, ctypes.byref(size))
+        found = ctypes.create_string_buffer(size.value)
+        assert self.api.GetTokenInformation(self.handle, kind, found, size, ctypes.byref(size))
+        return found.raw
+
+    def elevated(self) -> bool:
+        ELEVATION = 20
+        return any(self._asked(ELEVATION))
+
+    def _luid(self, name: str) -> bytes:
+        luid = (ctypes.c_uint32 * 2)()
+        assert self.api.LookupPrivilegeValueW(None, name, ctypes.byref(luid))
+        return bytes(luid)
+
+    def attributes(self, name: str) -> int | None:
+        """The privilege's attributes, or None where the token does not hold it."""
+        PRIVILEGES = 3
+        luid, held = self._luid(name), self._asked(PRIVILEGES)
+        for at in range(4, 4 + 12 * int.from_bytes(held[:4], "little"), 12):
+            if held[at : at + 8] == luid:
+                return int.from_bytes(held[at + 8 : at + 12], "little")
+        return None
+
+    def turn(self, name: str, *, on: bool) -> None:
+        """Turn a privilege the token already holds on or off; Windows grants none here."""
+        luid = (ctypes.c_uint32 * 2).from_buffer_copy(self._luid(name))
+        asked = _Privilege(1, luid, self.ENABLED if on else 0)
+        assert self.api.AdjustTokenPrivileges(
+            self.handle, False, ctypes.byref(asked), 0, None, None
+        )
+
+    def facts(self) -> str:
+        def said(name: str) -> str:
+            found = self.attributes(name)
+            if found is None:
+                return f"{name} absent"
+            return f"{name} {'enabled' if found & self.ENABLED else 'present, not enabled'}"
+
+        elevated = "elevated" if self.elevated() else "not elevated"
+        return f"this process is {elevated}; {said(self.BACKUP)}; {said(self.RESTORE)}"
+
+
+def token_facts() -> str:
+    with _Token() as token:
+        return token.facts()
+
+
+@pytest.fixture
+def past_permissions() -> Iterator[None]:
+    """The backup and restore privileges on, where this process holds them."""
+    with _Token() as token:
+        before = {name: token.attributes(name) for name in (token.BACKUP, token.RESTORE)}
+        if None in before.values():
+            pytest.skip(
+                "Not proved here: that a refused folder stays refused while the backup and restore "
+                f"privileges are on. It needs a process that holds both, and {token.facts()}. That "
+                "the answer agrees with a real write without them is proved by the test above."
+            )
+        try:
+            for name in before:
+                token.turn(name, on=True)
+            assert all((token.attributes(name) or 0) & token.ENABLED for name in before)
+            yield
+        finally:
+            for name, was in before.items():
+                token.turn(name, on=bool((was or 0) & token.ENABLED))
+
+
+def really_creates(folder: Path, making: paths.Making) -> bool:
+    """Whether Windows lets this process create one in there, found by creating it."""
+    new = folder / "created"
+    try:
+        if making == "file":
+            new.write_text("x")
+            new.unlink()
+        else:
+            new.mkdir()
+            new.rmdir()
+    except PermissionError:
+        return False
+    return True
+
+
+MAKINGS: tuple[paths.Making, ...] = ("file", "folder")
+
+
+def answers_as_a_real_write(folder: Path) -> None:
+    """Asked of the folder as it is, then with everyone stopped adding anything to it."""
+    folder.mkdir()
+    for making in MAKINGS:
+        assert is_writable(folder, making=making) is True
+        assert really_creates(folder, making) is True
+
+    permission(folder, "/deny", f"{EVERYONE}:(WD,AD)")
+    try:
+        assert really_creates(folder, "file") is False
+        for making in MAKINGS:
+            said, done = is_writable(folder, making=making), really_creates(folder, making)
+            assert said is done, f"a new {making}: said {said}, found {done}; {token_facts()}"
+    finally:
+        permission(folder, "/remove:d", EVERYONE)
+
+
+@WINDOWS_ONLY
+def test_the_answer_is_the_one_a_real_write_gets(tmp_path: Path) -> None:
+    answers_as_a_real_write(tmp_path / "asked")
+
+
+@WINDOWS_ONLY
+@pytest.mark.usefixtures("past_permissions")
+def test_a_process_that_may_back_up_any_file_gets_the_answer_its_writes_get(
+    tmp_path: Path,
+) -> None:
+    """Those privileges pass a folder's permissions only for an open made for backup, which
+    creating a file is not."""
+    answers_as_a_real_write(tmp_path / "asked")
+
+
 @WINDOWS_ONLY
 def test_a_folder_windows_permissions_refuse_is_not_writable(refused_folder: Path) -> None:
     with pytest.raises(PermissionError):
         (refused_folder / "new.txt").write_text("x")
 
-    assert paths.writability(refused_folder) == "not_allowed"
+    assert paths.writability(refused_folder) == "not_allowed", token_facts()
     assert is_writable(refused_folder) is False
     assert is_writable(refused_folder, making="folder") is True
     with pytest.raises(NotWritable, match="isn't allowed to write in this folder"):
@@ -224,48 +376,72 @@ def test_a_file_is_not_a_folder_to_write_in(tmp_path: Path) -> None:
     assert is_writable(file) is False
 
 
-class _Opens:
-    """`CreateFileW`, which takes a return type like the real one."""
+class _Call:
+    """One of ntdll's functions, which takes argument and return types like the real one."""
 
-    def __init__(self, handle: int) -> None:
-        self.handle = handle
-        self.asked: list[int] = []
+    def __init__(self, answer: Callable[..., int]) -> None:
+        self.answer = answer
 
-    def __call__(self, _path: str, access: int, *_rest: object) -> int:
-        self.asked.append(access)
-        return self.handle
+    def __call__(self, *args: Any) -> int:
+        return self.answer(*args)
 
 
-class _Kernel32:
-    def __init__(self, handle: int) -> None:
-        self.CreateFileW = _Opens(handle)
+class _Ntdll:
+    """Windows opening a folder, or refusing with a code."""
+
+    def __init__(self, *, handle: int | None, code: int, reads_path: bool) -> None:
+        self.asked: list[tuple[int, int]] = []
         self.closed: list[int | None] = []
+        self.names_held = 0
 
-    def CloseHandle(self, handle: ctypes.c_void_p) -> int:
-        self.closed.append(handle.value)
-        return 1
+        def named(*_args: Any) -> int:
+            self.names_held += reads_path
+            return int(reads_path)
+
+        def freed(*_args: Any) -> int:
+            self.names_held -= 1
+            return 0
+
+        def opened(into: Any, access: int, *rest: Any) -> int:
+            self.asked.append((access, rest[6]))
+            into._obj.value = handle
+            return 0 if handle is not None else -1
+
+        def let_go(handle: Any) -> int:
+            self.closed.append(handle.value)
+            return 0
+
+        self.RtlDosPathNameToNtPathName_U = _Call(named)
+        self.RtlFreeUnicodeString = _Call(freed)
+        self.NtCreateFile = _Call(opened)
+        self.NtClose = _Call(let_go)
+        self.RtlNtStatusToDosError = _Call(lambda _status: code)
 
 
 def windows_answers(
-    monkeypatch: pytest.MonkeyPatch, *, handle: int | None = None, code: int = 0
-) -> _Kernel32:
-    """Windows opening the folder, or refusing with this code."""
-    kernel32 = _Kernel32(ctypes.c_void_p(-1).value or 0 if handle is None else handle)
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    handle: int | None = None,
+    code: int = 0,
+    reads_path: bool = True,
+) -> _Ntdll:
+    ntdll = _Ntdll(handle=handle, code=code, reads_path=reads_path)
     monkeypatch.setattr(paths, "_WINDOWS", True)
     monkeypatch.setattr(paths, "_volume_readonly", lambda _path: False)
-    monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: kernel32, raising=False)
-    monkeypatch.setattr(ctypes, "get_last_error", lambda: code, raising=False)
-    return kernel32
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: ntdll, raising=False)
+    return ntdll
 
 
 def test_a_folder_windows_opens_for_writing_is_writable_and_let_go(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    kernel32 = windows_answers(monkeypatch, handle=44)
+    """A new folder is asked about with backup intent, as Windows creates one; a file is not."""
+    ntdll = windows_answers(monkeypatch, handle=44)
     assert paths.writability(tmp_path) == "writable"
     assert paths.writability(tmp_path, making="folder") == "writable"
-    assert kernel32.CreateFileW.asked == [0x2, 0x4]
-    assert kernel32.closed == [44, 44]
+    assert ntdll.asked == [(0x2, 0x1), (0x4, 0x4001)]
+    assert ntdll.closed == [44, 44]
+    assert ntdll.names_held == 0
 
 
 @pytest.mark.parametrize(
@@ -281,10 +457,12 @@ def test_a_folder_windows_opens_for_writing_is_writable_and_let_go(
 def test_what_windows_answers_decides_and_the_unexpected_refuses_with_its_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, said: str, logged: bool
 ) -> None:
-    windows_answers(monkeypatch, code=code)
+    ntdll = windows_answers(monkeypatch, code=code)
     with capture_logs() as logs:
         assert paths.writability(tmp_path) == said
     assert [one["code"] for one in logs] == ([code] if logged else [])
+    assert ntdll.closed == []
+    assert ntdll.names_held == 0
 
 
 def test_a_check_windows_cannot_make_refuses_and_says_why_in_the_log(
@@ -299,6 +477,16 @@ def test_a_check_windows_cannot_make_refuses_and_says_why_in_the_log(
     with capture_logs() as logs:
         assert paths.writability(tmp_path) == "not_allowed"
     assert [one["error"] for one in logs] == ["no such library"]
+
+
+def test_a_path_windows_cannot_read_is_never_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ntdll = windows_answers(monkeypatch, handle=44, reads_path=False)
+    with capture_logs() as logs:
+        assert paths.writability(tmp_path) == "not_allowed"
+    assert [one["error"] for one in logs] == ["Windows cannot read this path"]
+    assert ntdll.asked == []
 
 
 def test_a_drive_that_goes_silent_during_the_check_reads_as_silent(

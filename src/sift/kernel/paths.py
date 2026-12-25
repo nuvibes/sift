@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import stat
 import sys
 from collections.abc import Mapping
+from ctypes import wintypes
 from pathlib import Path
 from typing import Literal
 
@@ -64,9 +66,6 @@ def _volume_readonly(path: Path) -> bool | None:
 
 def _windows_volume_is_readonly(path: Path) -> bool | None:
     """The same question on Windows, from the volume's own read-only flag; None unanswered."""
-    import ctypes
-    from ctypes import wintypes
-
     FILE_READ_ONLY_VOLUME = 0x0008_0000
     try:
         # Asked first, so a deleted folder is unanswered as on POSIX.
@@ -97,6 +96,10 @@ Making = Literal["file", "folder"]
 #: The Windows right each one needs.
 _RIGHT_TO_ADD: Mapping[Making, int] = {"file": 0x2, "folder": 0x4}
 
+#: How the folder is opened to ask: as a folder, and for a new folder with backup intent too,
+#: since Windows creates folders that way and files without it.
+_OPENED_AS: Mapping[Making, int] = {"file": 0x1, "folder": 0x4001}
+
 #: Windows' refusals: access denied, a write-protected disk, and a share's own no.
 _NOT_ALLOWED = frozenset({5, 19, 65})
 
@@ -111,32 +114,78 @@ def _may_create(path: Path, making: Making) -> bool:
     return os.access(path, os.W_OK)
 
 
+#: NtCreateFile's two structures, made once: ctypes keeps every pointer type it is given.
+class _UnicodeString(ctypes.Structure):
+    _fields_ = [
+        ("Length", wintypes.USHORT),
+        ("MaximumLength", wintypes.USHORT),
+        ("Buffer", ctypes.c_void_p),
+    ]
+
+
+class _ObjectAttributes(ctypes.Structure):
+    _fields_ = [
+        ("Length", wintypes.ULONG),
+        ("RootDirectory", wintypes.HANDLE),
+        ("ObjectName", ctypes.POINTER(_UnicodeString)),
+        ("Attributes", wintypes.ULONG),
+        ("SecurityDescriptor", ctypes.c_void_p),
+        ("SecurityQualityOfService", ctypes.c_void_p),
+    ]
+
+
 def _windows_may_create(path: Path, making: Making) -> bool:
     """Windows' own permission check, made by opening the folder with the right to add to it.
-    `os.access` says yes there for every folder. Deleting inside is not asked for: the ordinary
-    Modify permission lacks that right, and gives it on each file instead."""
-    import ctypes
-    from ctypes import wintypes
-
+    `os.access` says yes there for every folder. Asked of NtCreateFile because CreateFileW opens a
+    folder only for backup, which lets an elevated Sift past permissions its writes are held to.
+    Deleting inside is not asked for: Modify gives that on each file instead."""
+    OBJ_CASE_INSENSITIVE = 0x40
     SHARE_ALL = 0x7
-    OPEN_EXISTING = 3
-    FILE_FLAG_BACKUP_SEMANTICS = 0x0200_0000
+    FILE_OPEN = 1
+    pointer, ulong = ctypes.c_void_p, wintypes.ULONG
     try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
-        kernel32.CreateFileW.restype = wintypes.HANDLE
-        handle = kernel32.CreateFileW(
-            str(path),
-            _RIGHT_TO_ADD[making],
-            SHARE_ALL,
-            None,
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS,
-            None,
-        )
-        if handle not in (None, wintypes.HANDLE(-1).value):
-            kernel32.CloseHandle(wintypes.HANDLE(handle))
+        ntdll = ctypes.WinDLL("ntdll")  # type: ignore[attr-defined, unused-ignore]
+        ntdll.RtlDosPathNameToNtPathName_U.argtypes = [wintypes.LPCWSTR, pointer, pointer, pointer]
+        ntdll.RtlDosPathNameToNtPathName_U.restype = wintypes.BOOLEAN
+        ntdll.RtlFreeUnicodeString.argtypes = [pointer]
+        ntdll.RtlFreeUnicodeString.restype = None
+        ntdll.NtCreateFile.argtypes = [
+            *(pointer, ulong, pointer, pointer, pointer),
+            *(ulong, ulong, ulong, ulong, pointer, ulong),
+        ]
+        ntdll.NtCreateFile.restype = ctypes.c_long
+        ntdll.NtClose.argtypes = [wintypes.HANDLE]
+        ntdll.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
+        ntdll.RtlNtStatusToDosError.restype = ulong
+
+        name = _UnicodeString()
+        if not ntdll.RtlDosPathNameToNtPathName_U(str(path), ctypes.byref(name), None, None):
+            raise OSError("Windows cannot read this path")
+        try:
+            asked = _ObjectAttributes(
+                ctypes.sizeof(_ObjectAttributes), None, ctypes.pointer(name), OBJ_CASE_INSENSITIVE
+            )
+            handle = wintypes.HANDLE()
+            answer = (ctypes.c_void_p * 2)()
+            status = ntdll.NtCreateFile(
+                ctypes.byref(handle),
+                _RIGHT_TO_ADD[making],
+                ctypes.byref(asked),
+                ctypes.byref(answer),
+                None,
+                0,
+                SHARE_ALL,
+                FILE_OPEN,
+                _OPENED_AS[making],
+                None,
+                0,
+            )
+        finally:
+            ntdll.RtlFreeUnicodeString(ctypes.byref(name))
+        if status >= 0:
+            ntdll.NtClose(handle)
             return True
-        code = ctypes.get_last_error()  # type: ignore[attr-defined, unused-ignore]
+        code = ntdll.RtlNtStatusToDosError(status)
     except (OSError, AttributeError, ValueError, ctypes.ArgumentError) as error:
         log.warning("paths.write_check_failed", path_name=path.name, error=str(error))
         return False
