@@ -558,7 +558,7 @@ it('says a merge done at the press by name, and one handed to a task as begun', 
 	await tick();
 	flushSync();
 	expect(said).toHaveBeenCalledOnce();
-	expect(wordsOf(said.mock.calls[0][0])).toBe('Merged Jane into Jane Doe');
+	expect(wordsOf(said.mock.calls[0][0])).toBe(`Merged ${people[0].name} into ${people[1].name}`);
 	expect(said.mock.calls[0][0]).toContainEqual(thing('person', 'p-2', 'Jane Doe'));
 	said.mockClear();
 
