@@ -345,6 +345,28 @@ async def test_a_check_names_the_file_it_misses_and_lists_several_but_never_one_
     assert missing.words == "2 files missing"
 
 
+async def test_a_check_counts_every_file_it_misses_and_keeps_the_names_of_the_first_few(
+    library_store: LibraryStore,
+    relocations: Relocations,
+    temp_db: Database,
+    tmp_path: Path,
+    scan: Callable[[Root], Awaitable[None]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, old = await _library(library_store, temp_db, tmp_path, scan)
+    new = tmp_path / "new" / "Stash"
+    shutil.copytree(old, new)
+    for number in range(4):
+        (new / "Movies" / "set" / f"p{number}.png").unlink()
+    monkeypatch.setattr(relocation_check, "MOST_LISTED", 3)
+
+    check_id = await _checked(relocations, root, old, new)
+
+    (folder,) = relocations.get(check_id).folders  # type: ignore[union-attr]
+    assert folder.missing == 4
+    assert len(folder.missing_files) == 3
+
+
 async def test_a_place_holding_other_files_of_the_same_names_and_sizes_is_refused(
     library_store: LibraryStore,
     relocations: Relocations,

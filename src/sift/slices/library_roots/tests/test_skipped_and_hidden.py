@@ -190,6 +190,16 @@ def test_a_skipped_file_whose_own_entry_is_in_hidden_is_not_listed(
     assert "own.heic" not in _listed(idle_client)
 
 
+def test_with_no_library_folder_an_open_hidden_lists_nothing(idle_client: TestClient) -> None:
+    give_pin(idle_client.app.state.database.path, sign_in(idle_client, "admin"))  # type: ignore[attr-defined]
+    _open(idle_client)
+
+    answer = idle_client.get(QUARANTINE)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["left_alone"] == []
+
+
 def test_a_guest_is_refused_the_list(idle_client: TestClient, root: str) -> None:
     sign_in(idle_client, "guest")
     refused = idle_client.get(QUARANTINE)

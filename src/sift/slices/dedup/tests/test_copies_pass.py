@@ -5,6 +5,7 @@ Every file here is under `tmp_path`; what a test asserts about the disk is the d
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -15,12 +16,20 @@ import pytest
 
 from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.content.hashing import whole_digest_of
 from sift.kernel.db import Connection, Database
-from sift.kernel.library_write import LibraryWriteRefused
-from sift.slices.dedup import copies_reads
+from sift.kernel.library_write import LibraryWriteRefused, check_may_change
+from sift.kernel.workbench import DOER, Recorded
+from sift.slices.dedup import copies_pass, copies_reads
 from sift.slices.dedup.copies_pass import REMOVED_QUEUE, ExtraCopies, Tally
 from sift.slices.dedup.copies_undo import CopiesRemoved
-from sift.slices.dedup.service import RECLAIM_QUEUE
+from sift.slices.dedup.service import (
+    RECLAIM_QUEUE,
+    DedupError,
+    HeldOpen,
+    NotAllowed,
+    RemovalRefused,
+)
 from sift.slices.dedup.tests.conftest import Library
 from sift.testing.fixtures import create_user
 from sift.wiring.file_actions import _RemovalSeam
@@ -406,3 +415,378 @@ async def test_the_panel_lists_each_copy_left_with_its_place_and_reason(
     last = await service.last()
     assert last is not None and (last.removed, last.left) == (0, {"changed": 1})
     assert receipts.written == []
+
+
+async def test_the_count_goes_on_past_one_page_and_leaves_out_a_copy_that_would_stay(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    library_store: LibraryStore,
+    access: Repository,
+    temp_db: Database,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _ = copies
+    await _two_copies(add_file, managed, temp_db)
+    second = await _second_library(library_store, tmp_path)
+    await add_file(managed, "old.png", "accepted.png")
+    await add_file(second, "new.png", "accepted.png")
+    await add_file(managed, "a/old.webm", "accepted.webm")
+    await add_file(managed, "b/new.webm", "accepted.webm")
+    guest = await create_user(temp_db, Role.GUEST)
+    await access.grant(ObjectType.ROOT, second.root.id, guest.id, Effect.SHARE)
+    monkeypatch.setattr(copies_pass, "COUNT_PAGE_FILES", 1)
+
+    counted = await service.count()
+
+    assert (counted.copies, counted.files) == (2, 2)
+    assert await service.files_stored_twice() == 3
+
+
+async def test_a_pass_told_to_stop_ends_after_its_page_and_goes_on_from_there(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _ = copies
+    await _two_copies(add_file, managed, temp_db)
+    await add_file(managed, "a/one.png", "accepted.png")
+    await add_file(managed, "b/two.png", "accepted.png")
+    monkeypatch.setattr(copies_pass, "PAGE_FILES", 1)
+    judged: list[int] = []
+
+    async def stop(count: int) -> bool:
+        judged.append(count)
+        return False
+
+    tally = Tally()
+    assert not await service.run(mode="sift", actor=admin, since=None, tally=tally, progress=stop)
+    assert (judged, tally.removed) == ([1], 1)
+
+    # What a restart carries is the same tally, and the file already judged is not judged again.
+    carried = Tally.from_carried(json.loads(json.dumps(tally.carried())))
+    assert carried == tally
+    assert await service.run(mode="sift", actor=admin, since=None, tally=carried)
+    assert (carried.removed, len(carried.files), len(carried.places)) == (2, 2, 2)
+
+
+def test_a_tally_carried_across_a_restart_keeps_only_what_can_be_read() -> None:
+    held = {
+        "removed": 1,
+        "freed": 9,
+        "files": ["f1"],
+        "left": {"l1": ["f2", "changed"], "l2": "broken"},
+        "places": [["r", "b/new.mp4"], "broken"],
+        "after": "f1",
+    }
+    assert Tally.from_carried(held) == Tally(
+        removed=1,
+        freed=9,
+        files={"f1"},
+        left={"l1": ("f2", "changed")},
+        places=[("r", "b/new.mp4")],
+        after="f1",
+    )
+    assert Tally.from_carried({"left": [], "places": {}}) == Tally()
+
+
+async def test_the_mode_turned_on_is_kept_with_who_and_the_mark_moves(
+    copies: tuple[ExtraCopies, Receipts], admin: Viewer
+) -> None:
+    service, _ = copies
+    assert await service.last() is None
+    since = await service.arm("disk", admin)
+    await service.move_since(since + 60)
+
+    armed = await service.armed()
+    assert armed is not None
+    assert (armed.mode, armed.by_user, armed.since) == ("disk", admin.id, since + 60)
+    # On, and nothing has run yet.
+    assert await service.last() is None
+
+
+async def test_a_run_after_a_scan_that_judged_nothing_keeps_the_last_report(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+) -> None:
+    service, receipts = copies
+    await _two_copies(add_file, managed, temp_db)
+    await service.arm("sift", admin)
+    tally = Tally()
+    await service.run(mode="sift", actor=admin, since=None, tally=tally)
+    await service.finish(tally, mode="sift", actor=admin, pressed=True)
+
+    await service.finish(Tally(), mode="sift", actor=admin, pressed=False)
+    last = await service.last()
+    assert last is not None and last.removed == 1
+    assert len(receipts.written) == 1
+
+    await service.finish(Tally(), mode="sift", actor=admin, pressed=True)
+    last = await service.last()
+    assert last is not None and last.removed == 0
+
+
+async def test_every_copy_left_is_kept_however_many_writes_it_takes(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _ = copies
+    await service.arm("sift", admin)
+    added = [await add_file(managed, f"{n}/clip.mp4") for n in range(3)]
+    monkeypatch.setattr(copies_pass, "LEFT_PER_WRITE", 1)
+    tally = Tally(left={one.location.id: (one.asset.id, "changed") for one in added})
+
+    await service.finish(tally, mode="sift", actor=admin, pressed=True)
+
+    left, total = await service.left_page(offset=0, limit=20)
+    assert total == 3
+    assert [one.rel_path for one in left] == ["0/clip.mp4", "1/clip.mp4", "2/clip.mp4"]
+
+
+@pytest.mark.parametrize(
+    ("raised", "reason"),
+    [
+        (HeldOpen("A program has it open."), "in_use"),
+        (NotAllowed("This folder is read-only."), "refused"),
+        (RemovalRefused("The disk said no."), "refused"),
+    ],
+)
+async def test_a_copy_the_remover_refuses_stays_with_the_reason(
+    temp_db: Database,
+    content_store: ContentStore,
+    add_file: Callable[..., Any],
+    managed: Library,
+    admin: Viewer,
+    raised: DedupError,
+    reason: str,
+) -> None:
+    class Refusing:
+        async def remove(self, asset_id: str, **_: Any) -> None:
+            raise raised
+
+    asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
+    service = ExtraCopies(temp_db, content_store, Refusing())
+    tally = Tally()
+    await service.run(mode="disk", actor=admin, since=None, tally=tally)
+
+    assert tally.removed == 0
+    assert tally.left == {newer: (asset_id, reason)}
+
+
+@pytest.mark.parametrize(
+    ("unread", "reason"), [("a/old.mp4", "kept_unreadable"), ("b/new.mp4", "changed")]
+)
+async def test_a_copy_that_cannot_be_read_to_its_end_deletes_nothing(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+    unread: str,
+    reason: str,
+) -> None:
+    service, _ = copies
+    asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
+    real = whole_digest_of
+
+    async def digest(path: Path, expected: int) -> str:
+        if path.as_posix().endswith(unread):
+            raise OSError("the disk stopped answering")
+        return await real(path, expected)
+
+    monkeypatch.setattr(copies_pass, "whole_digest_of", digest)
+    tally = Tally()
+    await service.run(mode="disk", actor=admin, since=None, tally=tally)
+
+    assert (managed.path / "b" / "new.mp4").exists()
+    assert tally.left == {newer: (asset_id, reason)}
+
+
+async def test_a_file_gone_from_sift_while_it_was_judged_deletes_nothing(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    content_store: ContentStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _ = copies
+    asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
+
+    async def gone(_asset_id: str) -> None:
+        return None
+
+    monkeypatch.setattr(content_store, "get", gone)
+    tally = Tally()
+    await service.run(mode="disk", actor=admin, since=None, tally=tally)
+
+    assert (managed.path / "b" / "new.mp4").exists()
+    assert tally.left == {newer: (asset_id, "changed")}
+
+
+@pytest.mark.parametrize("how", ["no_age", "not_there"])
+async def test_a_copy_whose_file_cannot_be_checked_stays_in_sift(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    how: str,
+) -> None:
+    """With no age on record, or nothing at its path, nobody can say it is the file Sift knew."""
+    service, _ = copies
+    asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
+    if how == "no_age":
+        await temp_db.execute("UPDATE asset_locations SET mtime = NULL WHERE id = ?", (newer,))
+    else:
+        (managed.path / "b" / "new.mp4").unlink()
+    tally = Tally()
+    await service.run(mode="sift", actor=admin, since=None, tally=tally)
+
+    assert await _places(temp_db, asset_id) == ["a/old.mp4", "b/new.mp4"]
+    assert tally.left == {newer: (asset_id, "changed")}
+
+
+async def test_a_missing_copy_is_neither_removed_nor_counted_as_left(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+) -> None:
+    service, _ = copies
+    asset_id, _, _ = await _two_copies(add_file, managed, temp_db)
+    lost = await add_file(managed, "c/lost.mp4")
+    await temp_db.execute(
+        "UPDATE asset_locations SET status = 'missing' WHERE id = ?", (lost.location.id,)
+    )
+    tally = Tally()
+    await service.run(mode="sift", actor=admin, since=None, tally=tally)
+
+    assert await _places(temp_db, asset_id) == ["a/old.mp4", "c/lost.mp4"]
+    assert (tally.removed, tally.left) == (1, {})
+
+
+async def test_a_path_that_leads_out_of_its_library_is_never_followed(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+) -> None:
+    service, _ = copies
+    asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
+    outside = managed.path.parent / "outside.mp4"
+    outside.write_bytes((managed.path / "b" / "new.mp4").read_bytes())
+    await temp_db.execute(
+        "UPDATE asset_locations SET rel_path = '../outside.mp4' WHERE id = ?", (newer,)
+    )
+    tally = Tally()
+    await service.run(mode="disk", actor=admin, since=None, tally=tally)
+
+    assert outside.exists()
+    assert tally.left == {newer: (asset_id, "storage_unknown")}
+
+
+async def test_a_copy_whose_place_cannot_be_followed_stays(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    content_store: ContentStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its library folder was removed after the copy was judged."""
+    service, _ = copies
+    asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
+    real = content_store.container_path_of
+
+    async def followed(location: Any) -> Path:
+        if location.id == newer:
+            raise LookupError("points at a root that no longer exists")
+        return await real(location)
+
+    monkeypatch.setattr(content_store, "container_path_of", followed)
+    tally = Tally()
+    await service.run(mode="disk", actor=admin, since=None, tally=tally)
+
+    assert (managed.path / "b" / "new.mp4").exists()
+    assert tally.left == {newer: (asset_id, "linked")}
+
+
+async def test_a_folder_is_asked_once_whether_it_can_change_however_many_copies_it_holds(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _ = copies
+    await _two_copies(add_file, managed, temp_db)
+    await add_file(managed, "b/newer.mp4")
+    asked: list[str] = []
+
+    async def door(folder: Path) -> None:
+        asked.append(folder.name)
+        await check_may_change(folder)
+
+    monkeypatch.setattr(copies_reads, "check_may_change", door)
+    tally = Tally()
+    await service.run(mode="sift", actor=admin, since=None, tally=tally)
+
+    assert tally.removed == 2
+    assert sorted(asked) == ["a", "b"]
+
+
+def _recorded(payload: object, detail: str = "") -> Recorded:
+    return Recorded(
+        id="01R",
+        queue=REMOVED_QUEUE,
+        payload=json.dumps(payload),
+        title="",
+        detail=detail,
+        decided_at=0,
+    )
+
+
+async def test_a_passes_line_counts_the_copies_its_receipt_names_and_draws_no_picture(
+    copies: tuple[ExtraCopies, Receipts], admin: Viewer
+) -> None:
+    undo = CopiesRemoved(copies[0], Returned(), Settings())
+    payload = {"mode": "sift", "places": [["r", "b/new.mp4"], ["r", "c/third.mp4"]]}
+
+    said = undo.worded(_recorded(payload, "Extra copies of 1 file left Sift."))
+    assert said is not None
+    assert said.said == (DOER, " removed 2 copies from Sift")
+    assert said.more == ("Extra copies of 1 file left Sift.",)
+    bare = undo.worded(_recorded(payload))
+    assert bare is not None and bare.more == ()
+    assert undo.worded(_recorded({"places": []})) is None
+    assert await undo.pictures_of(admin, json.dumps(payload)) == ()
+
+
+@pytest.mark.parametrize("payload", ["{not json", '{"places": "b/new.mp4"}', '{"places": [["r"]]}'])
+async def test_undo_of_a_receipt_naming_no_place_changes_nothing(
+    copies: tuple[ExtraCopies, Receipts], admin: Viewer, payload: str
+) -> None:
+    service, _ = copies
+    await service.arm("sift", admin)
+    returned, settings = Returned(), Settings()
+
+    assert await CopiesRemoved(service, returned, settings).reverse(admin, "1", payload) is False
+    assert (returned.asked, settings.applied) == ([], [])
+    assert await service.armed() is not None

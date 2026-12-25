@@ -129,6 +129,17 @@ async def test_a_screen_is_keyed_by_its_kind_and_no_id_is_read_or_shown(world: W
     assert _said(blocks)["screens"][:3] == ("All on People", "People", "9 min")
 
 
+def test_a_screen_sift_no_longer_has_is_not_named(world: World) -> None:
+    day = DAY.isoformat()
+    rows = [
+        DayRow(day, "front_ms:screen", "wall:bygone", 30 * _MIN, 0),
+        DayRow(day, "front_ms:screen", "person", 9 * _MIN, 0),
+    ]
+    screens = use_blocks(_period("day", DAY, DAY), Book.of(rows, locked=False))[-1]
+    assert [(row.piece.text, row.value) for row in screens.lists[0].rows] == [("People", 9 * _MIN)]
+    assert "bygone" not in screens.model_dump_json()
+
+
 def test_the_walls_the_statement_names_are_the_walls_the_module_lists() -> None:
     for wall in metrics_use.WALLS:
         assert f"'{wall}'" in metrics_use.SCREEN_MS

@@ -40,8 +40,10 @@ _FIELD = "SELECT COUNT(*) AS n FROM assets WHERE music = ?"
 class _Reindexed:
     def __init__(self) -> None:
         self.queued: list[str] = []
+        self.asks = 0
 
     async def queue_many(self, asset_ids: Any) -> None:
+        self.asks += 1
         self.queued.extend(asset_ids)
 
 
@@ -184,6 +186,29 @@ async def test_a_song_gone_part_way_takes_its_mark_and_a_survivor_gone_frees_the
     assert await merge_task.carry_out(temp_db, other.id, moved=_nothing) == 0
     assert await count_of(temp_db, _MARKS) == 0
     assert await count_of(temp_db, _SONGS, (kept,)) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("access")
+async def test_a_task_whose_survivor_is_gone_says_nothing_was_merged_and_reindexes_nothing(
+    temp_db: Database, job_queue: JobQueue, clean_handlers: None
+) -> None:
+    service, actor, going, kept = await _two_songs(temp_db)
+    reindexed = _Reindexed()
+    merge_task.register(database=temp_db, service=service, reindexer=reindexed)  # type: ignore[arg-type]
+    await merge_task.begin(temp_db, service, into=kept, going=[going], actor=actor)
+    await merge_task.start(job_queue, kept, actor_id=None)
+    job = await job_queue.claim("worker")
+    assert job is not None
+    context = JobContext(job=job, worker_id="worker", queue=job_queue)
+    await temp_db.execute("DELETE FROM songs WHERE id = ?", (kept,))
+
+    await merge_task.run(context, database=temp_db, service=service, reindexer=reindexed)  # type: ignore[arg-type]
+
+    assert context.noted == "Nothing to merge."
+    assert reindexed.asks == 0
+    assert await count_of(temp_db, _ON, (going,)) == FILES
+    assert await count_of(temp_db, _MARKS) == 0
 
 
 def test_a_large_merge_answers_with_its_task_and_the_song_going_is_offered_nowhere(

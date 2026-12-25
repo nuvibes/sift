@@ -27,6 +27,7 @@ from sift.slices.browse.tests.conftest import (
     write,
 )
 from sift.slices.performance import REPAIR_PLAYBACK_KEY
+from sift.slices.search.filter_fields import MAX_TERMS
 from sift.testing.auth import TEST_PIN, give_pin, hide_for_caller
 
 pytestmark = [pytest.mark.integration]
@@ -1444,6 +1445,31 @@ def test_a_filtered_draw_never_answers_with_a_file_outside_the_filter(
     }
 
     assert answers == {library.shared}
+
+
+def test_a_draw_from_a_search_with_too_many_filters_is_refused_in_the_searchs_words(
+    client: TestClient, library: Library
+) -> None:
+    """Cut to the filters it may carry, the draw would come from a set nobody asked for."""
+    sign_in(client, "admin")
+    most = " ".join(["media:video"] * MAX_TERMS)
+    assert client.get("/api/assets/random", params={"q": most}).status_code == 200
+
+    answer = client.get("/api/assets/random", params={"q": f"{most} media:video"})
+
+    assert answer.status_code == 422
+    assert f"more than {MAX_TERMS} filters" in answer.json()["detail"]
+
+
+def test_a_draw_from_a_filter_nothing_can_read_finds_nothing_rather_than_any_file(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client, "admin")
+    asked = {"q": "like:beach"}
+    said = client.get("/api/assets/facets", params={"facet": "media", **asked}).json()
+    assert [one["kind"] for one in said["problems"]] == ["value"]
+
+    assert client.get("/api/assets/random", params=asked).status_code == 404
 
 
 def test_a_filtered_draw_still_prefers_not_to_answer_with_what_is_already_open(

@@ -30,6 +30,7 @@ from sift.slices.stash_boxes.tests.api_support import (
     stand_in,
     write_undecided,
 )
+from sift.testing.auth import signed_in_id
 from sift.testing.library import a_png, hide_for
 
 pytestmark = pytest.mark.integration
@@ -821,6 +822,64 @@ def test_a_kind_this_build_has_no_writer_for_holds_nothing_to_show(
 
     assert answer.status_code == 404
     assert answer.json()["detail"] == "That kind of item can't be linked to a stash-box."
+
+
+def test_a_name_merged_away_while_in_hidden_is_not_among_what_sift_holds(
+    client: TestClient,
+) -> None:
+    sign_in(client, "admin")
+    person = a_person(client)
+    alias = (
+        "INSERT INTO people_aliases (id, person_id, alias, alias_sort, added_at, merged_from)"
+        " VALUES (?, ?, ?, ?, 0, ?)"
+    )
+    _write(
+        db_path(client),
+        [
+            (alias, ("a1", person, "Neve Arbor", "neve arbor", None)),
+            (alias, ("a2", person, "Sable Quay", "sable quay", '["gone"]')),
+        ],
+    )
+    held = f"/api/stash-boxes/record/person/{person}"
+    assert client.get(held).json()["values"]["aliases"] == ["Neve Arbor", "Sable Quay"]
+
+    _write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO gone_from_hidden (user_id, kind, thing_id, held)"
+                " VALUES (?, 'person', 'gone', 1)",
+                (signed_in_id(client),),
+            )
+        ],
+    )
+
+    assert client.get(held).json()["values"]["aliases"] == ["Neve Arbor"]
+
+
+def test_a_record_whose_writer_lists_no_aliases_is_answered_as_it_stands(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel import wiring
+    from sift.kernel.access import alias_sources
+
+    sign_in(client, "admin")
+    person = a_person(client)
+
+    class Bare:
+        async def current(self, local_id: str) -> dict[str, object]:
+            return {"name": "Jane"}
+
+    async def one_held(*_: object) -> frozenset[str]:
+        return frozenset({"Sable Quay"})
+
+    writers = wiring.part_of_app(client.app, wiring.ENRICHER).writers  # type: ignore[arg-type]
+    monkeypatch.setitem(writers, Subject.PERSON, Bare())
+    monkeypatch.setattr(alias_sources, "held_from", one_held)
+
+    answer = client.get(f"/api/stash-boxes/record/person/{person}")
+
+    assert answer.json()["values"] == {"name": "Jane"}
 
 
 def test_a_kept_link_carries_the_boxs_own_page_for_the_entry(

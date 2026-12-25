@@ -10,9 +10,23 @@ import pytest
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobContext, JobQueue
-from sift.slices.dedup.copies_pass import Armed, ExtraCopies, Tally
-from sift.slices.dedup.copies_task import EXTRA_COPIES, KEY, extra_copies, register
+from sift.kernel.jobs import (
+    STOP_TO_CANCEL,
+    STOP_TO_HAND_BACK,
+    JobCanceled,
+    JobContext,
+    JobQueue,
+)
+from sift.kernel.jobs.registry import registered_handlers
+from sift.slices.dedup.copies_pass import Armed, ExtraCopies, Mode, Progress, Tally
+from sift.slices.dedup.copies_task import (
+    EXTRA_COPIES,
+    KEY,
+    extra_copies,
+    note_of,
+    register,
+    start,
+)
 from sift.testing.fixtures import create_user
 from sift.wiring.imports import _extra_copies_on
 
@@ -173,3 +187,111 @@ async def test_a_library_from_before_gains_the_extra_copies_tables(temp_db: Data
         "SELECT name FROM sqlite_master WHERE name LIKE 'dedup_extra_copies%' ORDER BY name"
     )
     assert [row["name"] for row in rows] == ["dedup_extra_copies", "dedup_extra_copies_left"]
+
+
+@pytest.mark.parametrize(
+    ("mode", "title"),
+    [("sift", "Remove extra copies from Sift"), ("disk", "Delete extra copies from disk")],
+)
+async def test_the_pass_a_press_starts_is_titled_in_the_words_of_its_mode(
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, mode: Mode, title: str
+) -> None:
+    register(
+        copies=cast("ExtraCopies", Spy(held=None)),
+        viewers=Viewers(admin),
+        settings=cast("Any", Setting("off")),
+    )
+    job = await job_queue.get(await start(job_queue, mode, actor=admin))
+    assert job is not None
+    assert (job.type, job.requested_by) == (EXTRA_COPIES, admin.id)
+    assert job.payload == {"mode": mode, "title": title}
+
+
+_LEFT = {"l1": ("f1", "changed"), "l2": ("f2", "linked")}
+
+
+@pytest.mark.parametrize(
+    ("tally", "mode", "finished", "said"),
+    [
+        (Tally(), "sift", True, "No extra copy was removed."),
+        (Tally(removed=1), "sift", True, "Removed 1 extra copy from Sift."),
+        (Tally(removed=1200), "disk", True, "Deleted 1,200 extra copies from disk."),
+        (
+            Tally(removed=2, left=dict(list(_LEFT.items())[:1])),
+            "sift",
+            True,
+            "Removed 2 extra copies from Sift. 1 copy stayed.",
+        ),
+        (
+            Tally(left=_LEFT),
+            "disk",
+            False,
+            "No extra copy was removed. 2 copies stayed. Stopped before every file was checked.",
+        ),
+    ],
+)
+def test_a_run_says_what_it_did_and_whether_it_reached_the_end(
+    tally: Tally, mode: Mode, finished: bool, said: str
+) -> None:
+    assert note_of(tally, mode, finished=finished) == said
+
+
+@dataclass
+class Paged(Spy):
+    """One copy removed and one page judged, then on only if the task says so."""
+
+    async def run(
+        self, *, since: int | None, tally: Tally, progress: Progress | None = None, **_: Any
+    ) -> bool:
+        self.runs.append(since)
+        tally.removed += 1
+        tally.after = "f1"
+        assert progress is not None
+        return await progress(1)
+
+
+async def test_a_pass_cut_by_a_restart_carries_what_it_did_and_reports_nothing_yet(
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+) -> None:
+    spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
+    context, claimed = await _claimed(job_queue, spy, "sift", admin, pressed=True)
+    context.told_to_stop(STOP_TO_HAND_BACK)
+
+    with pytest.raises(JobCanceled):
+        await _run(context, spy, "sift", admin)
+
+    assert "finish" not in spy.calls
+    kept = await job_queue.get(claimed.id)
+    assert kept is not None
+    carried = Tally.from_carried(kept.payload["tally"])
+    assert (carried.removed, carried.after) == (1, "f1")
+
+
+async def test_a_cancelled_run_after_a_scan_reports_what_it_did_and_keeps_the_mark(
+    job_queue: JobQueue, admin: Viewer, temp_db: Database, clean_handlers: None
+) -> None:
+    """The copies it had not reached are still new to the next run."""
+    spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
+    context, claimed = await _claimed(job_queue, spy, "sift", admin, pressed=False)
+    context.told_to_stop(STOP_TO_CANCEL)
+    await _run(context, spy, "sift", admin)
+
+    assert spy.calls == ["finish"]
+    noted = await temp_db.fetch_one("SELECT note FROM jobs WHERE id = ?", (claimed.id,))
+    assert noted is not None
+    assert noted["note"] == (
+        "Removed 1 extra copy from Sift. Stopped before every file was checked."
+    )
+
+
+async def test_the_claimed_task_runs_the_pass_it_was_registered_with(
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+) -> None:
+    spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
+    context, claimed = await _claimed(job_queue, spy, "sift", admin, pressed=True)
+
+    await registered_handlers()[EXTRA_COPIES](context)
+
+    assert (spy.runs, spy.calls) == ([None], ["files_stored_twice", "finish"])
+    done = await job_queue.get(claimed.id)
+    assert done is not None and done.progress == 1.0

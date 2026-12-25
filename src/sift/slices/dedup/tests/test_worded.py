@@ -127,3 +127,14 @@ def test_a_receipt_that_names_no_group_or_stands_for_several_keeps_its_stored_ti
     assert _group({"candidate_id": "01P", "removed": None}, {}) is None
     both = {"group": ["01A", "01B"], "kept": None, "removed": []}
     assert _group(both, {}, run=2) is None
+
+
+def test_a_copy_at_the_top_of_a_library_is_named_with_no_folder() -> None:
+    said = _worded(
+        {"asset_id": "01A", "rel_path": "dunes.mp4"},
+        "dunes.mp4 was deleted from your disk. The deletion freed 5.0 kB.",
+    )
+    assert said is not None
+    assert "".join(str(one) for one in said.more) == (
+        "The copy dunes.mp4 was deleted from your disk. The deletion freed 5.0 kB."
+    )

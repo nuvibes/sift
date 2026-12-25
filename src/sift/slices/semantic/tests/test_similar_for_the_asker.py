@@ -173,6 +173,18 @@ async def test_a_shut_vault_is_not_ranked_and_an_open_one_is(library: Library) -
     assert set(unlocked) <= set(library.hidden)
 
 
+async def test_a_file_in_a_shut_vault_has_no_lookalikes_until_it_opens(library: Library) -> None:
+    subject = library.hidden[0]
+
+    shut = await library.finder.perceptual(subject, asker=library.keeper)
+    unlocked = await library.finder.perceptual(
+        subject, asker=replace(library.keeper, show_hidden=True)
+    )
+
+    assert shut.neighbours == ()
+    assert len(unlocked.neighbours) == CANDIDATES
+
+
 @pytest.mark.parametrize("who", ["guest", "keeper"])
 async def test_the_reads_do_not_follow_what_is_hidden(library: Library, who: str) -> None:
     viewer = getattr(library, who)

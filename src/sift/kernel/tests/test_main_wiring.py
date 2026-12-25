@@ -10,6 +10,7 @@ from __future__ import annotations
 
 # The NAME only: `sqlite3.Error` is what the settings converger catches, raised below to prove that
 # arm; nothing here opens a database.
+import errno
 import os
 import sys
 import threading
@@ -51,6 +52,7 @@ from sift.slices import (
     vault,
     watermarks,
 )
+from sift.slices.delete.service import IN_USE, NOT_DELETED
 from sift.slices.importing.jobs import ARRIVED
 from sift.slices.player import service as player_service
 from sift.wiring import (
@@ -992,6 +994,25 @@ async def test_a_refusal_arrives_as_something_the_asking_feature_understands(
 
     with pytest.raises(expected, match=str(raised)):
         await seam.remove("a1", mode="sift", actor=None)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("code", "expected", "said"),
+    [
+        (errno.EBUSY, dedup.HeldOpen, IN_USE),
+        (errno.EACCES, dedup.RemovalRefused, NOT_DELETED),
+    ],
+)
+async def test_a_disk_that_refuses_a_removal_says_whether_a_program_holds_the_file(
+    code: int, expected: type[Exception], said: str
+) -> None:
+    seam = file_actions._RemovalSeam(_Deleter(OSError(code, "refused")))  # type: ignore[arg-type]
+
+    with pytest.raises(expected) as refused:
+        await seam.remove("a1", mode="disk", actor=None)  # type: ignore[arg-type]
+
+    assert type(refused.value) is expected
+    assert str(refused.value) == said
 
 
 # --- a Loop asks for its own still

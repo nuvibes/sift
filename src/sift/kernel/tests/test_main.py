@@ -12,13 +12,13 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, field_validator
 
 from sift import client as client_module
 from sift import main
-from sift.kernel import lifecycle, wiring
+from sift.kernel import lifecycle, told_outside, wiring
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import get_settings
 from sift.kernel.content import ContentStore
@@ -712,6 +712,23 @@ def test_a_refusal_written_for_a_person_is_said_under_its_field_and_nothing_type
     assert answer.json() == {"detail": "A name needs a letter in it."}
     assert answer.headers["Sift-Field"] == "name"
     assert "s3cret-typed" not in answer.text
+
+
+def test_a_refusal_that_is_not_a_sentence_is_answered_outside_as_its_route_wrote_it() -> None:
+    """Only a sentence is read for paths; anything else must not become an error on its way out."""
+    app = FastAPI()
+    _add_error_handlers(app)
+
+    @app.get("/refused")
+    async def refused() -> None:
+        told_outside.answering(outside=True)
+        raise HTTPException(409, {"kept": 2, "gone": 1}, {"Sift-Field": "name"})
+
+    answer = TestClient(app).get("/refused")
+
+    assert answer.status_code == 409
+    assert answer.json() == {"detail": {"kept": 2, "gone": 1}}
+    assert answer.headers["Sift-Field"] == "name"
 
 
 def test_a_shape_error_names_the_field_without_echoing_what_was_typed() -> None:

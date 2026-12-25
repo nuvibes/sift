@@ -91,3 +91,29 @@ async def test_a_catch_up_that_left_files_behind_asks_for_the_rest(
 
     assert passes == 3
     assert await _indexed(database) == set(ids)
+
+
+async def test_a_catch_up_that_could_index_nothing_does_not_ask_for_another(
+    database: Database, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Files no pass can index would otherwise queue one pass after another without end."""
+    from sift.slices.search import jobs
+
+    async def none_at_all(_database: Database) -> int:
+        return 0
+
+    monkeypatch.setattr(jobs, "index_new_assets", none_at_all)
+    register_handlers(database=database)
+    async with database.write() as connection:
+        await connection.execute(_INSERT, (new_id(), "digest", "clip.mp4"))
+    await ensure_scheduled(queue=job_queue, database=database)
+    job = await job_queue.claim("a-worker")
+    assert job is not None and job.type == FTS_REINDEX
+    context = JobContext(job=job, worker_id="a-worker", queue=job_queue)
+
+    await registered_handlers()[FTS_REINDEX](context)
+    await job_queue.complete(job.id, "a-worker")
+
+    assert context.noted == "Indexed 0 files"
+    assert await _indexed(database) == set()
+    assert await job_queue.claim("a-worker") is None

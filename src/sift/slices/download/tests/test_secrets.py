@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from sift.kernel.access import Role
 from sift.kernel.db import Database
-from sift.kernel.secret_store import reseal_all
+from sift.kernel.secret_store import replaced, reseal_all
 from sift.slices.auth.crypto import generate_master_key
 from sift.slices.auth.keys import MasterKeyStore
 from sift.slices.download.secrets import AdminMasterKey, SecretStore
@@ -99,3 +99,20 @@ async def test_every_secret_the_old_key_opens_is_sealed_again_under_the_new_one(
     assert await secret_store.open(stray, new_key) is None
     stamped = await temp_db.fetch_all("SELECT id FROM secrets WHERE updated_at = 1800000000", ())
     assert [row["id"] for row in stamped] == [followed]
+
+
+async def test_a_request_still_holding_a_changed_key_seals_and_opens_under_the_newest_one(
+    secret_store: SecretStore, master_key: bytes, temp_db: Database
+) -> None:
+    second, newest = generate_master_key(), generate_master_key()
+    before = await secret_store.seal(_COOKIE, master_key)
+    async with temp_db.write() as connection:
+        await reseal_all(connection, master_key, newest, now=1_800_000_000)
+    replaced(master_key, second)
+    replaced(second, newest)
+
+    # Taken before either change, so it is followed through both.
+    during = await secret_store.seal(b"saved while the password changed", master_key)
+
+    assert await secret_store.open(before, master_key) == _COOKIE
+    assert await secret_store.open(during, newest) == b"saved while the password changed"

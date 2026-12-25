@@ -42,6 +42,7 @@ from sift.testing.auth import establish_session, hide_for_caller
 #: of the same name, so a `from` import hands back the APIRouter object and patching a name on it
 #: fails with an AttributeError that reads as the function not existing.
 dedup_router = importlib.import_module("sift.slices.dedup.router")
+copies_router = importlib.import_module("sift.slices.dedup.copies_router")
 
 pytestmark = pytest.mark.integration
 
@@ -1388,6 +1389,22 @@ def test_the_one_waiting_video_is_named_unless_it_is_in_the_admins_hidden(
     assert both["awaiting_one"] is None
 
 
+def test_the_one_waiting_video_fingerprinted_between_the_two_reads_is_not_named(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, _ = seed_near_duplicate(client)
+    sign_in(client, "admin")
+    waiting = "UPDATE assets SET media_type = 'video', fingerprint_version = 0 WHERE id = ?"
+    write(db_path(client), [(waiting, (first,))])
+
+    async def none_left(self: DedupService) -> None:
+        return None
+
+    monkeypatch.setattr(DedupService, "awaiting_one", none_left)
+    body = client.get("/api/dedup/groups").json()
+    assert (body["awaiting_fingerprint"], body["awaiting_one"]) == (1, None)
+
+
 def test_both_queues_open_where_the_page_was_for_a_row_that_is_gone(client: TestClient) -> None:
     """The two tabs keep their page in their address (`from`, and `near` beside it). A group or a file that
     has been decided away names nothing, and the answer is the page it was on, never the top."""
@@ -1504,3 +1521,109 @@ def test_a_guest_can_neither_count_nor_press_a_carry(client: TestClient) -> None
 
     assert client.get("/api/dedup/carry").status_code == 403
     assert client.post("/api/dedup/carry/all").status_code == 403
+
+
+# --- removing extra copies by themselves -------------------------------------------------------
+
+
+def test_a_guest_can_neither_read_count_nor_turn_on_removing_extra_copies(
+    client: TestClient,
+) -> None:
+    sign_in(client, "guest")
+
+    assert client.get("/api/reclaim/automatic").status_code == 403
+    assert client.get("/api/reclaim/automatic/count").status_code == 403
+    assert client.post("/api/reclaim/automatic", json={"mode": "sift"}).status_code == 403
+
+
+def test_the_count_the_confirm_shows_removes_nothing(client: TestClient) -> None:
+    asset_id = seed_exact_duplicate_on_disk(client)
+    sign_in(client, "admin")
+
+    counted = client.get("/api/reclaim/automatic/count").json()
+    assert counted == {"copies": 1, "files": 1, "size_bytes": 5000, "after": None}
+    past = client.get("/api/reclaim/automatic/count", params={"after": asset_id}).json()
+    assert (past["copies"], past["files"]) == (0, 0)
+    assert len(client.get("/api/reclaim").json()["assets"]) == 1
+
+
+def test_turning_it_on_starts_one_pass_and_turning_it_off_starts_none(client: TestClient) -> None:
+    sign_in(client, "admin")
+    fresh = client.get("/api/reclaim/automatic").json()
+    assert (fresh["mode"], fresh["last"], fresh["left"], fresh["left_total"]) == (
+        "off",
+        None,
+        [],
+        0,
+    )
+    assert fresh["choices"] == [
+        {"key": "off", "label": "Off"},
+        {"key": "sift", "label": "Remove from Sift"},
+        {"key": "disk", "label": "Delete from disk"},
+    ]
+
+    on = client.post("/api/reclaim/automatic", json={"mode": "sift"}).json()
+    assert on["mode"] == "sift" and on["job_id"]
+    assert client.get("/api/reclaim/automatic").json()["mode"] == "sift"
+    # The same mode again is no second pass.
+    again = client.post("/api/reclaim/automatic", json={"mode": "sift"}).json()
+    assert again == {"mode": "sift", "job_id": None}
+
+    # Moved from outside the panel, whose confirm nobody saw: that reads as off.
+    set_setting(client, "dedup.extra_copies", "disk")
+    assert client.get("/api/reclaim/automatic").json()["mode"] == "off"
+
+    off = client.post("/api/reclaim/automatic", json={"mode": "off"}).json()
+    assert off == {"mode": "off", "job_id": None}
+    assert client.get("/api/reclaim/automatic").json()["mode"] == "off"
+
+
+def test_the_panel_says_what_the_last_pass_left_and_prints_nothing_of_a_hidden_file(
+    client: TestClient,
+) -> None:
+    first, second = seed_near_duplicate(client)
+    admin = sign_in(client, "admin")
+    left = (
+        "INSERT INTO dedup_extra_copies_left (location_id, asset_id, reason, root_id, rel_path)"
+        " SELECT id, asset_id, ?, root_id, rel_path FROM asset_locations WHERE asset_id = ?"
+    )
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO dedup_extra_copies (id, by_user, since, ended_at, ran_mode, removed,"
+                " files, freed, left_said) VALUES (1, ?, 0, 77, 'disk', 3, 2, 900, ?)",
+                (admin, '{"in_use": 1, "changed": 1}'),
+            ),
+            (left, ("changed", first)),
+            (left, ("in_use", second)),
+        ],
+    )
+    hide_for_caller(client, "asset", first)
+
+    body = client.get("/api/reclaim/automatic").json()
+
+    assert body["last"] == {
+        "ended_at": 77,
+        "mode": "disk",
+        "removed": 3,
+        "files": 2,
+        "freed_bytes": 900,
+        "left": [{"reason": "changed", "count": 1}, {"reason": "in_use", "count": 1}],
+    }
+    (shown,) = body["left"]
+    assert (shown["asset_id"], shown["reason"]) == (second, "in_use")
+    assert shown["path"] == os.sep.join(["/library/videos", "second.jpg"])
+    assert body["left_total"] == 2
+
+
+def test_a_registry_that_has_lost_the_setting_still_draws_the_panel(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client, "admin")
+    monkeypatch.setattr(copies_router, "get_registered", lambda _key: None)
+
+    answer = client.get("/api/reclaim/automatic")
+
+    assert answer.status_code == 200, answer.text
+    assert (answer.json()["choices"], answer.json()["mode"]) == ([], "off")

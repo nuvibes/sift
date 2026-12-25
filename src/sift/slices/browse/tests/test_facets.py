@@ -17,8 +17,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from sift.kernel.access import Concealment, Role, Viewer
+from sift.kernel.access.entity_facets import ENTITY_AMONG_MOST
 from sift.kernel.ids import new_id
 from sift.slices.auth import current_viewer
 from sift.slices.browse.tests.conftest import (
@@ -1230,6 +1232,31 @@ def test_every_word_a_person_carries_is_its_own_column(
     assert _facets(client, "breasts") == {"NATURAL": 1}
     assert _reachable(client, q="nationality:us") == 1
     assert _reachable(client, q="eyes:brown") == 1
+
+
+def test_a_column_of_codes_is_searched_among_the_codes_its_names_match(
+    client: TestClient, library: Library
+) -> None:
+    """The screen matches the countries' names and sends their codes; only a column of codes
+    takes them, never beside a name, and never more than one request may carry."""
+    sign_in(client, "admin")
+    _filed_by(client, library.shared, _person_like(client, "Marlo Venn", country="US"), None)
+    _filed_by(client, library.private, _person_like(client, "Dell Quay", country="FR"), None)
+
+    def among(codes: list[str], **more: str) -> Response:
+        params: dict[str, str | list[str]] = {"facet": "nationality", "among": codes, **more}
+        answer: Response = client.get("/api/assets/facets", params=params)
+        return answer
+
+    found = among(["US", "UA"])
+    assert found.status_code == 200, found.text
+    assert [(one["value"], one["count"]) for one in found.json()["values"]] == [("US", 1)]
+    assert [one["value"] for one in among(["US", "FR"], q="nationality:fr").json()["values"]] == [
+        "FR"
+    ]
+    assert among(["US"], match="united").status_code == 422
+    assert among(["US"], facet="tags").status_code == 422
+    assert among(["US"] * (ENTITY_AMONG_MOST + 1)).status_code == 422
 
 
 def test_a_band_row_returns_exactly_the_files_it_counted(

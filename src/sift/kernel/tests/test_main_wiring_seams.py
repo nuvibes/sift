@@ -5,6 +5,8 @@ a session belongs to, and the storage each asset is read from."""
 
 from __future__ import annotations
 
+import socket
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -12,7 +14,10 @@ from typing import Any
 import pytest
 
 from sift.kernel import wiring
+from sift.kernel.access import Role, Viewer
+from sift.kernel.db import Database
 from sift.kernel.jobs import BACKGROUND_PRIORITY
+from sift.kernel.messages import Kind, Stored, Thing
 from sift.kernel.tests.test_main_wiring import (
     _capture_settings_reaction,
     _CatchUpContent,
@@ -21,6 +26,7 @@ from sift.kernel.tests.test_main_wiring import (
     _Hub,
     _Marks,
     _Queue,
+    _QueueWithABoard,
     _Recognition,
     _Segments,
     _Sets,
@@ -28,8 +34,14 @@ from sift.kernel.tests.test_main_wiring import (
     _Tiles,
     _Watcher,
 )
-from sift.slices import auth, importing, library_roots, semantic
-from sift.wiring import catch_up, file_actions, sign_in
+from sift.kernel.tunnels.egress import DIRECT, EGRESS, EgressRouter
+from sift.slices import auth, dedup, faces, importing, library_roots, semantic
+from sift.slices import messages as messages_feature
+from sift.slices.faces.subscription_fetch import NO_ROUTE, UNREACHED
+from sift.slices.messages import sentences as messages_sentences
+from sift.slices.swap import router_requests
+from sift.wiring import catch_up, file_actions, imports, sign_in, swapping
+from sift.wiring.face_subscriptions import build_face_subscriptions
 
 pytestmark = pytest.mark.unit
 
@@ -256,3 +268,130 @@ async def test_the_wiring_finds_an_asset_s_storage_by_its_root(
 
     found = await storages_of_assets(locations_of, listed)(["A1", "A2", "A3", "A4", "A5"])
     assert found == {"A1": share, "A2": drive}, "two storages, a lost root or none: not known"
+
+
+# --- extra copies: the switch on the runs after a scan, and the Undo of a pass
+
+
+@pytest.mark.parametrize(("stored", "on"), [("off", False), ("sift", True), ("disk", True)])
+async def test_a_run_after_a_scan_removes_extra_copies_only_in_a_mode_that_is_on(
+    stored: str, on: bool
+) -> None:
+    queue = _QueueWithABoard()
+    hub = _Hub(**{dedup.EXTRA_COPIES_KEY: stored})
+
+    imports._declare_switches(queue, hub)  # type: ignore[arg-type]
+
+    refused = await queue.switchboard.refusal(dedup.EXTRA_COPIES)
+    assert (refused is None) is on
+
+
+async def test_an_undo_lets_the_copies_back_and_scans_each_library_folder_for_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fastapi import FastAPI
+
+    monkeypatch.setattr(file_actions, "BROUGHT_BACK_PER_WRITE", 2)
+
+    class _Library:
+        async def bring_back_many(self, places: Sequence[tuple[str, str]]) -> list[str | None]:
+            return [None if path == "a/kept.jpg" else "removed" for _, path in places]
+
+    app, queue = FastAPI(), _Queue()
+    wiring.provide(app, library_roots.SERVICE, _Library())
+    wiring.provide(app, wiring.QUEUE, queue)
+
+    brought = await file_actions.Returning(app).bring_back(
+        [("root-1", "a/kept.jpg"), ("root-2", "b/one.jpg"), ("root-1", "a/two.jpg")], by="admin"
+    )
+
+    assert brought == 2, "a place nothing was removed from is not counted as put back"
+    scans = [payload for job, payload in queue.enqueued if job == library_roots.SCAN]
+    assert [(one["root_id"], one["paths"]) for one in scans] == [
+        ("root-1", ["a/kept.jpg", "a/two.jpg"]),
+        ("root-2", ["b/one.jpg"]),
+    ]
+
+
+# --- Approve and Decline, on the message about a guest's request
+
+
+async def test_an_answer_on_a_message_reaches_the_request_it_is_about(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fastapi import FastAPI
+
+    answered: list[tuple[str, str]] = []
+
+    async def approve(_viewer: Viewer, request_id: str) -> None:
+        answered.append(("approve", request_id))
+
+    async def decline(_viewer: Viewer, request_id: str) -> None:
+        answered.append(("decline", request_id))
+
+    monkeypatch.setattr(router_requests, "answers", lambda *_: (approve, decline))
+    monkeypatch.setattr(messages_feature, "ANSWERS", {})
+    monkeypatch.setattr(messages_sentences, "HOLDS", {})
+    swapping._answer_requests(FastAPI(), SimpleNamespace(asked_said=None))  # type: ignore[arg-type]
+    admin = Viewer(id="u1", role=Role.ADMIN)
+
+    def message(about: Thing | None) -> Stored:
+        return Stored(id="m1", kind=Kind.SWAP_ASKED, about=about, at=0, read_at=None)
+
+    for action in ("approve", "decline"):
+        act = messages_feature.ANSWERS[(Kind.SWAP_ASKED, action)]
+        await act(admin, message(Thing("swap_request", "r1")))
+        await act(admin, message(None))
+
+    assert answered == [("approve", "r1"), ("decline", "r1")]
+
+
+# --- a subscribed facial fingerprints file leaves the way a download does
+
+
+@pytest.mark.parametrize(
+    ("route", "said"), [(DIRECT, UNREACHED), ("a-tunnel-that-is-down", NO_ROUTE)]
+)
+async def test_a_subscribed_address_is_asked_through_the_downloads_way_out_or_not_at_all(
+    temp_db: Database,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+    said: str,
+) -> None:
+    """Direct with no resolver answering, it is a wait in words; a tunnel that is down never falls
+    back to asking directly."""
+    from fastapi import FastAPI
+
+    await temp_db.initialize_schema()
+    looked_up: list[str] = []
+
+    def not_now(host: str, *_: object, **__: object) -> None:
+        looked_up.append(host)
+        raise socket.gaierror(socket.EAI_AGAIN, "temporary failure in name resolution")
+
+    async def default() -> str:
+        return route
+
+    class _Faces:
+        async def enabled(self) -> bool:
+            return True
+
+        def forgets_too(self, _also: object) -> None:
+            return None
+
+    app = FastAPI()
+    wiring.provide(app, EGRESS, EgressRouter({}, read_default=default))
+    subscriptions = build_face_subscriptions(app, temp_db, _Faces(), _Queue())  # type: ignore[arg-type]
+    key = b"k" * 32
+    one = await subscriptions.subscribe(
+        name="Night Shift", address="https://faces.example/set.zip", master_key=key
+    )
+    monkeypatch.setattr(socket, "getaddrinfo", not_now)
+
+    assert await subscriptions.check(one, key) == "refused"
+
+    kept = await subscriptions.one(one)
+    assert kept is not None and kept.said == said
+    assert looked_up == (["faces.example"] if route == DIRECT else [])
+    assert wiring.part_of_app(app, faces.SUBSCRIPTIONS) is subscriptions

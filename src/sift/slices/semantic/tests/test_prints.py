@@ -253,6 +253,68 @@ async def test_a_file_the_viewer_may_not_see_has_no_lookalikes_for_them(database
     assert (await finder.perceptual(mine, asker=guest)).neighbours == ()
 
 
+async def test_a_hash_that_is_no_plain_hex_is_compared_only_among_the_viewers_own(
+    database: Database,
+) -> None:
+    subject, mine, theirs = new_id(), new_id(), new_id()
+    near = "0x7ffffffffffff1"
+    await _add(
+        database,
+        [
+            (subject, "image", "007ffffffffffff1", None, None),
+            (mine, "image", near, None, None),
+            (theirs, "image", near, None, None),
+        ],
+    )
+    guest = await create_user(database, Role.GUEST)
+    async with database.write() as connection:
+        await connection.executemany(
+            "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, 0)",
+            [(guest.id, one) for one in (subject, mine)],
+        )
+    kept = kept_files.prints_kept_for(database)
+    await kept.near(database, subject)
+    await kept.read_through()
+    assert kept._held is not None
+    finder = SimilarFinder(DuplicateReads(database), database)
+
+    assert {one for one, _ in (await finder.perceptual(subject)).neighbours} == {mine, theirs}
+    assert (await finder.perceptual(subject, asker=guest)).neighbours == ((mine, 0.0),)
+
+
+async def test_with_no_copy_held_a_guest_is_answered_from_their_own_files_alone(
+    database: Database,
+) -> None:
+    files = _library(random.Random(13))
+    await _add(database, files)
+    guest = await create_user(database, Role.GUEST)
+    # Every other file, so each cluster of near ones holds some the guest may not see.
+    mine = {one for one, *_ in files[::2]}
+    async with database.write() as connection:
+        await connection.executemany(
+            "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, 0)",
+            [(guest.id, one) for one in mine],
+        )
+    kept = kept_files.prints_kept_for(database)
+    kept.allowance.budget = 100
+    await kept.near(database, "nobody")
+    await kept.read_through()
+    assert kept._held is None and kept._refused
+    every, reference = await _reference(database)
+    finder = SimilarFinder(DuplicateReads(database), database)
+
+    left_out = 0
+    for row in every:
+        if row.asset_id not in mine:
+            continue
+        near = reference[row.asset_id]
+        own = {one: share for one, share in near.items() if one in mine}
+        left_out += len(near) - len(own)
+        found = await finder.perceptual(row.asset_id, asker=guest)
+        assert found.neighbours == tuple(prints.nearest_first(own))
+    assert left_out
+
+
 async def test_one_copy_per_database(database: Database) -> None:
     assert kept_files.prints_kept_for(database) is kept_files.prints_kept_for(database)
 
