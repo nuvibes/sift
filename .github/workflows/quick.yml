@@ -99,11 +99,27 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run python scripts/venv_tool.py semgrep scan --config semgrep/ --error
 
+      # A pull request is asked about known vulnerabilities only in a lock file it changes: an
+      # advisory against a version it leaves alone is not its doing, and every push to main and
+      # the weekly advisories run ask about every lock. Untouched only when git says so: with no
+      # pull request, or a base git does not have, every lock counts as touched.
+      - name: Which lock files this change touches
+        id: locks
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          for lock in uv.lock frontend/package-lock.json; do
+            touched=true
+            if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- "$lock"; then touched=false; fi
+            echo "${lock//[.\/-]/_}=$touched" | tee -a "$GITHUB_OUTPUT"
+          done
+
       # Against the LOCKED set, with Sift itself left out (an editable install has no PyPI record,
       # which --strict would count as a failure). Nothing is ignored, and pyproject.toml holds a
       # click floor above its advisory.
       - name: Known vulnerabilities in the Python set
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.locks.outputs.uv_lock == 'true' }}
         run: |
           set -euo pipefail
           exported="$RUNNER_TEMP/requirements.txt"
@@ -161,7 +177,7 @@ jobs:
         run: npm run gate:dead-css
 
       - name: Known vulnerabilities in the client
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.locks.outputs.frontend_package_lock_json == 'true' }}
         working-directory: frontend
         run: npm audit --audit-level=high
 
@@ -284,6 +300,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0 # the commit a pull request is compared with
           persist-credentials: false
       - uses: ./.github/actions/node
         with:
@@ -300,10 +317,21 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run gate:coverage
 
+      # As in the checks job: a pull request is asked only about a lock file it changes.
+      - name: Whether this change touches the shell's lock file
+        id: locks
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          touched=true
+          if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- package-lock.json; then touched=false; fi
+          echo "package_lock_json=$touched" | tee -a "$GITHUB_OUTPUT"
+
       # Not the bare `npm audit`: this tree carries one advisory no published release fixes, and
       # the script names it and what would retire it. Anything else at or above high fails.
       - name: Known vulnerabilities in the shell
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.locks.outputs.package_lock_json == 'true' }}
         run: npm run gate:audit
 
   # The tunnel client, built with no cache and refused unless its digest is the pinned one, then
