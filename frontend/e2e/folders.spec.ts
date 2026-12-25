@@ -277,6 +277,34 @@ test('the columns view uses the width of the window and the list does not', asyn
 	await expect.poll(() => columnsUsed(page), { timeout: 5000 }).toBe(1);
 });
 
+test('a long name stays inside its column, cut short', async ({ page }) => {
+	await serveLibrary(page);
+	const long = {
+		...MANY[1],
+		name: 'a-folder-name-long-enough-to-run-past-one-column-of-the-list-and-into-the-next'
+	};
+	/* Registered last, so it wins. */
+	await page.route('**/api/library/folders', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ folders: [MANY[0], long, ...MANY.slice(2)] })
+		})
+	);
+	await page.setViewportSize({ width: 1600, height: 900 });
+	await page.goto('/browse');
+	await page.getByRole('button', { name: 'Folders' }).click();
+	await page.getByRole('button', { name: 'Show folders in columns' }).click();
+	const row = page.getByRole('button', { name: long.name, exact: true });
+	await expect(row).toBeVisible();
+
+	const past = await row.evaluate((drawn) => {
+		const item = drawn.closest('li')!;
+		return Math.round(drawn.getBoundingClientRect().right - item.getBoundingClientRect().right);
+	});
+	expect(past, 'the row runs past its column').toBeLessThanOrEqual(0);
+});
+
 test('Properties says all six things about a folder, off the one request', async ({ page }) => {
 	/* All six: four come from the properties request, so a lost request still draws two. */
 	await openFolders(page);

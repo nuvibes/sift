@@ -321,6 +321,11 @@
 		min-inline-size: 0;
 	}
 
+	/* Inline, it would take the width of its words whatever holds it. */
+	.wrap.shrinks {
+		max-inline-size: 100%;
+	}
+
 	.wrap.stretch,
 	.wrap.stretch .target {
 		width: 100%;

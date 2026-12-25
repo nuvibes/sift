@@ -623,6 +623,7 @@
 							label=""
 							detail={howMuch}
 							stretch={view === 'thumbs'}
+							shrinks
 							placement={view === 'thumbs' ? 'top' : 'right'}
 						>
 							{@render folderRow(folder)}
