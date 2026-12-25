@@ -406,10 +406,14 @@ function sizeBandLabel(value: string): string {
 	return SIZE_BANDS[value] ?? SIZE_BEFORE[value] ?? value;
 }
 
-/** A banded dimension's values in the server's order, or null for a list, not a ladder. */
+// Every rating a thing can hold, as stored, whichever scale it is drawn on: the best first.
+const RATINGS: readonly string[] = ['none', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1'];
+
+/** A ladder's values in the order they are read, or null for a list, not a ladder. */
 export function bandOrder(facet: string): readonly string[] | null {
 	if (facet === 'duration') return Object.keys(DURATION_BANDS);
 	if (facet === 'size') return Object.keys(SIZE_BANDS);
+	if (facet === 'rating') return RATINGS;
 	return null;
 }
 

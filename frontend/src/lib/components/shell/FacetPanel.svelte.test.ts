@@ -492,6 +492,46 @@ describe('the Folder column box, which asks the server', () => {
 		expect(routes).toContain('/assets/facets');
 	});
 
+	it('draws no box over a column with nothing in it, until text typed there needs one', async () => {
+		const { api } = await import('$lib/api/client');
+		let values = [{ value: 'nw1', label: 'Blue Harbor', count: 3 }];
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+				const facet = String(options?.query?.facet ?? '');
+				return { facet, values: options?.query?.match === undefined ? values : [] };
+			}) as never
+		);
+		const column = () => host!.querySelector('.column')!;
+		const box = () => column().querySelector<HTMLInputElement>('input.narrow');
+		const settled = async () => {
+			await new Promise((done) => setTimeout(done, 0));
+			flushSync();
+		};
+		const type = (text: string) => {
+			box()!.value = text;
+			box()!.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		};
+
+		draw({ lead: ['network'] });
+		await settled();
+		expect(box(), 'a column with one value lost its box').not.toBeNull();
+		type('zz');
+		expect(column().textContent).toContain('Nothing matches what you typed.');
+		expect(box(), 'the text can no longer be changed').not.toBeNull();
+
+		/* The column empties under the text: the box stays for it, and goes once it is cleared. */
+		values = [];
+		facetCounts.reset();
+		libraryChanges.generation += 1;
+		await settled();
+		expect(column().textContent).toContain('Nothing matches what you typed.');
+		expect(box(), 'the box went with its text still in it').not.toBeNull();
+		type('');
+		expect(box(), 'an empty column drew a box').toBeNull();
+		expect(column().textContent).toContain('No file here is from a Site in a network.');
+	});
+
 	it('keeps what it found on screen while a pick, or one more letter, asks again', async () => {
 		await drawFolders();
 		const names = () => rows().map((one) => one.replace(/[\d,]+$/, '').trim());
@@ -792,6 +832,42 @@ describe('a column whose values are a LADDER', () => {
 		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['60 minutes or more']);
 	});
 
+	it.each([
+		[
+			5,
+			['10', '8', '6', '4', '2'],
+			['Not rated', '5 stars', '4 stars', '3 stars', '2 stars', '1 star']
+		],
+		[10, ['10', '9', '2', '1'], ['Not rated', '10 stars', '9 stars', '2 stars', '1 star']]
+	] as const)(
+		'lists Not rated, then the most stars first, on the scale of %i',
+		async (scale, stored, expected) => {
+			const { ratingScale } = await import('$lib/library/rating.svelte');
+			const { api } = await import('$lib/api/client');
+			/* Every rating holds one file, so the counts order nothing. */
+			const values = [
+				...stored.toReversed().map((value) => ({ value, count: 1 })),
+				{ value: 'none', count: 1 }
+			];
+			vi.mocked(api.get).mockImplementation(
+				byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+					const facet = String(options?.query?.facet ?? '');
+					return { facet, values: facet === 'rating' ? values : [] };
+				}) as never
+			);
+			ratingScale.stars = scale;
+			try {
+				draw({ lead: ['rating'] });
+				await new Promise((done) => setTimeout(done, 0));
+				flushSync();
+				unfold();
+				expect(rows().map((one) => one.replace(/\s*[\d,]+$/, ''))).toEqual(expected);
+			} finally {
+				ratingScale.forget();
+			}
+		}
+	);
+
 	it('keeps a band it has never heard of, at the end', async () => {
 		/* A client one release behind the server would otherwise DROP a row: a band this table does
 		   not know is still a real row of a real library, and the person can still click it. */
@@ -1054,7 +1130,8 @@ describe('what a column draws', () => {
 			vi.mocked(api.get).mockImplementation(
 				byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
 					if (options?.query?.match === 'zz') throw new Error('refused');
-					return { facet: String(options?.query?.facet ?? ''), values: [] };
+					const values = options?.query?.match ? [] : [{ value: 'beach', count: 2 }];
+					return { facet: String(options?.query?.facet ?? ''), values };
 				}) as never
 			);
 			localStorage.setItem('sift.filters.columns.asset', 'tags');

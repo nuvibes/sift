@@ -256,7 +256,7 @@
 	const steps = new FirstFewEach();
 	let narrowing = $state<Record<string, string>>({});
 
-	/** A banded column in the server's cut order (gate-held), since count order scrambles a ladder. */
+	/** A ladder in its own order (`bandOrder`), since count order scrambles it. */
 	function inBandOrder(facet: string, rows: Value[]): Value[] | null {
 		/* A column of numbers (an age, an O count) is its own ladder: ascending, by the number. */
 		if (countsUp(facet))
@@ -364,8 +364,10 @@
 
 	/** A box past the cut, so a column offering "View N more" always has one. */
 	function needsABox(facet: string): boolean {
-		// A box the server answers finds values the list does not hold, however short the list.
-		if (searchedOnTheServer(subject, facet)) return true;
+		// A box the server answers finds values the list does not hold, however short the list; an
+		// empty column has none to find, and text already typed keeps its box so it can be changed.
+		if (searchedOnTheServer(subject, facet))
+			return counts[facet]?.length !== 0 || (narrowing[facet] ?? '').trim() !== '';
 		// A ladder too: it is cut like the rest, so it gets the same way through.
 		return (counts[facet] ?? []).length - heads(facet).length > FIRST_FEW;
 	}
