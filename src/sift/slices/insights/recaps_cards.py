@@ -185,7 +185,7 @@ _top_tag = _crowned("tag")
 
 #: The song on the files viewed longest: the time of every file carrying it, as the Insights page's
 #: Songs list counts it. A song the reader hid conceals its files, so its card is dropped by
-#: `_draw`'s one rule, as a hidden person's is.
+#: `_draw_cards`' one rule, as a hidden person's is.
 _top_song = _crowned("song")
 
 

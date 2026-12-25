@@ -60,8 +60,9 @@ def _listed(client: TestClient) -> list[str]:
     assert sum(one["rejections_total"] for one in found) == len(paths)
     removed = sum(one["removed_total"] for one in found)
     assert removed == sum(path == "removed.mp4" for path in paths)
-    queues = client.get("/api/workbench").json()["queues"]
-    (card,) = [one for one in queues if one["name"] == "skipped"]
+    queues = client.get("/api/workbench", params={"only": "skipped"}).json()["queues"]
+    # Asked for by name, as a screen does, the count is waited for.
+    (card,) = queues
     assert card["count"] == len(paths)
     return paths
 

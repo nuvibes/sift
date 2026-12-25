@@ -15,6 +15,7 @@ import aiosqlite
 import pytest
 
 from sift.kernel import db as db_module
+from sift.kernel import db_schema
 from sift.kernel.db import (
     DEFAULT_READERS,
     PRAGMAS,
@@ -582,6 +583,27 @@ def test_the_invariants_cannot_be_edited_through_the_reader() -> None:
     db_module.registered_invariants().clear()
 
     assert db_module.registered_invariants()["one"] is hold
+
+
+@pytest.mark.unit
+async def test_invariants_that_wait_on_each_other_fail_at_boot_with_none_run(
+    temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither order is right, so the start names the ring instead of picking one."""
+    monkeypatch.setattr(db_schema, "_RUNS_AFTER", {})
+    ran: list[str] = []
+
+    async def hold(_connection: Connection) -> None:
+        ran.append("held")
+
+    db_module.register_schema_invariant("aside", hold)
+    db_module.register_schema_invariant("one", hold, after=["two"])
+    db_module.register_schema_invariant("two", hold, after=["one"])
+
+    with pytest.raises(ValueError, match="wait on each other: one -> two"):
+        await temp_db.initialize_schema()
+
+    assert ran == []
 
 
 async def _boot(path: Path, name: str, version: int, initialize: Initializer) -> Database:

@@ -76,12 +76,13 @@ class Narrowed:
 
 def _with_neighbours(
     described: AssetFilter,
+    typed: str,
     neighbours: tuple[tuple[str, float], ...],
     held: tuple[Where, ...] = (),
 ) -> AssetFilter:
     """A query whose WORDS are answered two ways together: the index, or the model, or both."""
     named = Where("assets", tuple(asset_id for asset_id, _ in neighbours))
-    words = AnyOf((named, AllOf(_text(described.text) + held)))
+    words = AnyOf((named, AllOf(_text(typed) + held)))
     return replace(described, where=AllOf((described.where, words)), neighbours=neighbours)
 
 
@@ -216,7 +217,7 @@ class FilterCompiler:
             neighbours = await semantic.neighbours(words, limit=reach, asker=viewer)
             if neighbours is None:
                 return None
-            return _with_neighbours(described, neighbours, held), len(neighbours)
+            return _with_neighbours(described, words, neighbours, held), len(neighbours)
 
         widened = await self._widen(viewer, ask, need=need)
         return Narrowed(plain) if widened is None else widened
@@ -578,10 +579,8 @@ def _closest(
     return tuple(sorted(best.items(), key=lambda pair: (pair[1], pair[0])))
 
 
-def _text(text: str | None) -> tuple[Constraint, ...]:
+def _text(text: str) -> tuple[Constraint, ...]:
     """Free text as conditions: the indexed half, the scanned half, or neither."""
-    if text is None:
-        return ()
     conditions: list[Constraint] = []
     if fts_match(text) is not None:
         conditions.append(Where("text_match"))

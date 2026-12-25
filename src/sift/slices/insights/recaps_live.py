@@ -9,7 +9,7 @@ from datetime import date
 from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.slices.insights.models import BlockVoice
-from sift.slices.insights.recaps_draw import _draw, _hidden_parts
+from sift.slices.insights.recaps_draw import _draw_cards, _hidden_parts
 from sift.slices.insights.recaps_periods import PeriodKind, period_of
 from sift.slices.insights.recaps_recipes import live_cards
 
@@ -30,9 +30,7 @@ async def voices(
     if not cards:
         return []
     [hidden] = await _hidden_parts(database, viewer.id, [(period, cards)])
-    drawn = _draw(cards, period, viewer, hidden, today)
-    if drawn is None:
-        return []
+    drawn = _draw_cards(cards, period, viewer, hidden, today, below_floor=False)
     return [
         BlockVoice(kind=card.kind, headline=card.headline, context=card.context)  # type: ignore[arg-type]
         for card in drawn.cards

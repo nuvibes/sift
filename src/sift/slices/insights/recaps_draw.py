@@ -12,7 +12,8 @@ choice of who the top person was.
 What is hidden is NOT frozen. Locking belongs to one browser session and the helper that makes a
 recap has none, so there is no such thing as a recap "made while locked": a recap is made whole and
 drawn for whoever opens it, in their vault state right now. Hiding a person in November hides them
-from September's recap while the vault is locked. The rules, all in `_draw`:
+from September's recap while the vault is locked. The rules, the last
+of them in `_draw` and the rest in `_draw_cards`:
 
   * A card that NAMES a thing hidden for the reader now is absent in Show nothing mode (no
     substitute, no hint) and a locked tile in placeholder mode. There is no next person down:
@@ -36,7 +37,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from io import BytesIO
@@ -131,19 +132,32 @@ def _draw(
     `left_out` is what the reader took out of this recap before sharing it (a person, a file): a
     card naming one is absent whatever the vault, as in Show nothing mode, and the cards said
     around a thing (`_SAID_AROUND`) are said without it.
+    """
+    locked = not viewer.show_hidden
+    below_floor = locked and period is not None and _short(cards, hidden)
+    if below_floor and viewer.concealment is not Concealment.PLACEHOLDER:
+        return None
+    return _draw_cards(cards, period, viewer, hidden, today, left_out, below_floor=below_floor)
+
+
+def _draw_cards(
+    cards: Sequence[KeptCard],
+    period: Period | None,
+    viewer: Viewer,
+    hidden: Mapping[str, int],
+    today: date,
+    left_out: frozenset[str] = frozenset(),
+    *,
+    below_floor: bool,
+) -> _Drawn:
+    """Each card by the vault rule. `below_floor` is the kept recap's alone (`_draw`): a period
+    still going has no floor.
 
     A card with no recipe (an achievement) is drawn as it was built: it names nothing the vault
     decides, and it carries no figure with a hidden part.
     """
     locked = not viewer.show_hidden
     placeholder = viewer.concealment is Concealment.PLACEHOLDER
-
-    def shown(name: str, whole: int) -> int:
-        return whole - min(hidden.get(name, 0), whole) if locked else whole
-
-    below_floor = locked and period is not None and _short(cards, shown)
-    if below_floor and not placeholder:
-        return None
 
     out: list[RecapCard] = []
     something_hidden = below_floor
@@ -173,7 +187,10 @@ def _draw(
             something_hidden = True
             _leave_stub(out, card.kind, placeholder)
             continue
-        figures = {name: shown(name, whole) for name, whole in recipe.sources.items()}
+        figures = {
+            name: _without_hidden(hidden, name, whole) if locked else whole
+            for name, whole in recipe.sources.items()
+        }
         figures.update(dict.fromkeys(taken, 0))
         if locked and any(hidden.get(name, 0) for name in recipe.sources):
             something_hidden = True
@@ -241,7 +258,11 @@ def _hidden_figures(drawn: RecapCard, words: Said, hidden: Mapping[str, int]) ->
         figure.hidden_part = hidden.get(cell.figure, 0)
 
 
-def _short(cards: Sequence[KeptCard], shown: Callable[[str, int], int]) -> bool:
+def _without_hidden(hidden: Mapping[str, int], name: str, whole: int) -> int:
+    return whole - min(hidden.get(name, 0), whole)
+
+
+def _short(cards: Sequence[KeptCard], hidden: Mapping[str, int]) -> bool:
     """Whether the visits this reader may be told of fall under the floor a recap needs."""
     sittings = next(
         (
@@ -253,7 +274,10 @@ def _short(cards: Sequence[KeptCard], shown: Callable[[str, int], int]) -> bool:
         ),
         None,
     )
-    return sittings is not None and shown(source("sittings"), sittings) < FLOOR_SITTINGS
+    return (
+        sittings is not None
+        and _without_hidden(hidden, source("sittings"), sittings) < FLOOR_SITTINGS
+    )
 
 
 #: What a kept card holds that a reader is never sent as it was kept.

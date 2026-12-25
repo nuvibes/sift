@@ -14,11 +14,12 @@ import pytest
 
 from sift.kernel import db_damage, db_engine, db_repair
 from sift.kernel.db import Database, SqliteCapabilities, keep_the_log_folded
+from sift.kernel.db_boot import checking_after_update
 from sift.kernel.db_damage import DamageWatch, LibraryDamaged, QuickCheck, is_damage
 from sift.kernel.db_repair_run import RepairRefused, RepairRun
 from sift.kernel.jobs import JobQueue
 from sift.kernel.sizes import size_said
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 from sift.testing.fixtures import FakeClock
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
@@ -441,6 +442,33 @@ async def test_a_schema_step_waits_for_the_check(
         answered.set()
         await asyncio.wait_for(stepping, timeout=EVENTUALLY_SECONDS)
         assert versions() > 0
+    finally:
+        await database.close()
+
+
+@pytest.mark.integration
+async def test_a_start_with_steps_due_says_it_is_checking_until_the_check_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The start screen asks, so a long check after an update does not read as a stuck start."""
+    answered = asyncio.Event()
+    real = db_damage.check_once
+
+    async def held(check: QuickCheck, watch: DamageWatch, *, reason: str) -> bool | None:
+        await answered.wait()
+        return await real(check, watch, reason=reason)
+
+    monkeypatch.setattr("sift.kernel.db.check_once", held)
+    database = Database(tmp_path / "s.sqlite3")
+    await database.connect()
+    try:
+        assert checking_after_update() is False
+        stepping = asyncio.create_task(database.initialize_schema())
+        await until(checking_after_update, "the start said it is checking")
+        assert not stepping.done()
+        answered.set()
+        await asyncio.wait_for(stepping, timeout=EVENTUALLY_SECONDS)
+        assert checking_after_update() is False
     finally:
         await database.close()
 

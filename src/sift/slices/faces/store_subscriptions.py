@@ -94,10 +94,6 @@ class SubscriptionsStore:
     def __init__(self, database: Database) -> None:
         self._db = database
 
-    @property
-    def database(self) -> Database:
-        return self._db
-
     async def all(self) -> list[Subscription]:
         """Every subscription, newest first."""
         return [_of(row) for row in await self._db.fetch_all(_ALL, ())]

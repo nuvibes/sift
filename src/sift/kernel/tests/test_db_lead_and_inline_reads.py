@@ -11,8 +11,9 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 import threading
+from collections.abc import Generator
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from structlog.testing import capture_logs
@@ -25,8 +26,10 @@ from sift.kernel.db import (
     point_read,
     register_schema_initializer,
 )
+from sift.kernel.db_two_texts import two_texts
+from sift.kernel.sql_splice import splice
 from sift.kernel.tests.test_db import _initializer
-from sift.testing.eventually import HELD_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 from sift.testing.logs import uncached_log
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
@@ -111,10 +114,23 @@ async def test_closing_waits_for_a_parse_in_flight(
     parsing = database._point_parsing
     assert parsing is not None
 
+    # Said by the close itself: a fixed pause ends before a busy machine's close gets this far.
+    waited_for = asyncio.Event()
+    in_flight: asyncio.Task[None] = parsing
+
+    class Told:
+        def __await__(self) -> Generator[Any]:
+            waited_for.set()
+            return in_flight.__await__()
+
+    database._point_parsing = cast("asyncio.Task[None]", Told())
     closing = asyncio.create_task(database.close())
-    await asyncio.sleep(0.05)
-    assert not closing.done(), "the close went ahead while the parse still held the connection"
-    let_go.set()
+    try:
+        await asyncio.wait_for(waited_for.wait(), timeout=EVENTUALLY_SECONDS)
+        assert not closing.done(), "the close went ahead while the parse still held the connection"
+        assert database.point_reads_inline
+    finally:
+        let_go.set()
     await closing
 
     assert parsing.done() and parsing.exception() is None
@@ -159,6 +175,45 @@ async def test_an_inline_read_sees_a_write_that_has_just_landed(tmp_path: Path) 
 
     assert first is not None and first["v"] == 1
     assert second is not None and second["v"] == 2
+
+
+@pytest.mark.unit
+async def test_a_point_read_of_two_texts_leaves_the_loop_while_its_dearer_text_is_due(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The text for a table not empty may read every row owed, so it runs on a thread; the read
+    comes back to the loop once nothing is owed."""
+    monkeypatch.setattr(db_inline_reads, "time_a_point_read", lambda _path: 0.0)
+    less = "(SELECT id, v - (SELECT SUM(m) FROM owed) AS v FROM t)"
+    declared = point_read(
+        "test.two_texts",
+        splice("SELECT v FROM {{T}} c WHERE id = ?", T=two_texts("owed", "t", less)),
+    )
+    database = Database(tmp_path / "test.sqlite3", readers=1)
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE t (id TEXT PRIMARY KEY, v INTEGER)")
+            await connection.execute("CREATE TABLE owed (m INTEGER)")
+            await connection.execute("INSERT INTO t VALUES ('a', 10)")
+        await until(
+            lambda: database._inline(declared, ("a",)) is not None,
+            "the inline connection caught up",
+        )
+        nothing_owed = await database.fetch_one(declared, ("a",))
+
+        await database.execute("INSERT INTO owed VALUES (3)")
+        assert database._inline(declared, ("a",)) is None
+        assert database._point_parsing is None, "the read left for a schema parse instead"
+        owed = await database.fetch_one(declared, ("a",))
+
+        await database.execute("DELETE FROM owed")
+        assert database._inline(declared, ("a",)) is not None
+    finally:
+        await database.close()
+
+    assert nothing_owed is not None and nothing_owed["v"] == 10
+    assert owed is not None and owed["v"] == 7
 
 
 @pytest.mark.unit

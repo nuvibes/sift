@@ -16,6 +16,8 @@ from sift.kernel import db_inline_reads, db_judged, foreground
 from sift.kernel.db import (
     SLOW_QUERY_MS,
     Database,
+    DatabaseError,
+    HeldRead,
     IntegrityError,
     StatementBudget,
     StatementRun,
@@ -110,6 +112,52 @@ async def test_a_single_write_is_timed_once_with_its_wait(
 
     inserts = [record for record in timed if record.get("statement") == statement_name(_INSERT)]
     assert len(inserts) == 1
+
+
+def _held(read: str) -> HeldRead:
+    given = "WITH none(x) AS (SELECT 1)"
+    return HeldRead("kept", ("n",), ("n",), given, "\nSELECT id FROM notes WHERE id > :least", read)
+
+
+async def test_a_held_read_is_timed_as_the_one_statement_it_answers_as(
+    tmp_path: Path, timed: list[dict[str, Any]]
+) -> None:
+    """The rows are held by one statement and read by another; the log has one record, under the
+    name of the whole, with the rows it answered."""
+    held = _held("\nSELECT n FROM kept\nUNION ALL\nSELECT count(*) FROM kept")
+    database = await _opened(tmp_path)
+    try:
+        async with database.write() as connection:
+            await connection.executemany(_INSERT, [("one",), ("two",), ("three",)])
+        timed.clear()
+        rows = await database.fetch_held(held, {"least": 1})
+        whole = await database.fetch_all(held.sql, {"least": 1})
+    finally:
+        await database.close()
+
+    assert [row[0] for row in rows] == [2, 3, 2]
+    assert [row[0] for row in whole] == [2, 3, 2]
+    name = statement_name(held.sql)
+    reads = [one for one in timed if one["stage"] == "db.read"]
+    assert [(one["statement"], one["rows"]) for one in reads] == [(name, 3), (name, 3)]
+
+
+async def test_a_held_read_that_writes_is_refused_before_it_borrows_a_connection(
+    tmp_path: Path, timed: list[dict[str, Any]]
+) -> None:
+    """The whole opens with its WITH, so the part that reads the held rows is asked by itself."""
+    database = await _opened(tmp_path)
+    try:
+        await database.execute(_INSERT, ("one",))
+        timed.clear()
+        with pytest.raises(DatabaseError, match="DELETE cannot go through a read connection"):
+            await database.fetch_held(_held("DELETE FROM notes"), {"least": 0})
+        assert timed == []
+        rows = await database.fetch_all("SELECT body FROM notes")
+    finally:
+        await database.close()
+
+    assert [row["body"] for row in rows] == ["one"]
 
 
 async def test_nothing_counts_steps_unless_the_budget_hears(
