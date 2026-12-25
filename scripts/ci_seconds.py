@@ -75,7 +75,7 @@ def rewrite(path: Path, times: dict[str, float], heading: str, places: int) -> N
 
 
 FILES_HEADING = """\
-# How long each test file took on a hosted Windows runner, in seconds, then the file.
+# How long each test file took in one whole run, in seconds, then the file.
 #
 # Read by .github/scripts/shard_tests.py to deal the test files into shards of about equal
 # length. A file with no line here is taken to be of the middle length, so a new file needs none,

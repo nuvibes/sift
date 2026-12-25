@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Seven shards, each every seventh test file in sorted order (.github/scripts/shard_tests.py),
+  # Seven shards of about equal length, dealt by recorded time (.github/scripts/shard_tests.py),
   # so every file is in exactly one shard and a new one needs no edit here. The count is the
   # length of this list and nothing else.
   tests:
