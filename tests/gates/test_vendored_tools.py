@@ -1039,7 +1039,7 @@ def test_the_tunnel_build_refuses_a_wrong_go_release(tmp_path: Path) -> None:
     pin = _pin(builder, b"MZ built")
     steps = _Steps(go="go1.26.5", commit=pin.commit, program=b"MZ built")
 
-    with pytest.raises(builder.BuildRefused, match=r"go1\.26\.5.*go1\.27\.0"):
+    with pytest.raises(builder.BuildRefused, match=rf"go1\.26\.5.*{re.escape(pin.go)}"):
         builder.build(pin, "go.exe", tmp_path, steps, {})
 
     assert steps.ran == [["go.exe", "version"]]
@@ -1119,7 +1119,7 @@ def test_the_tunnel_build_says_what_to_install_without_go(monkeypatch: pytest.Mo
     with pytest.raises(builder.BuildRefused) as refused:
         builder.find_go(None, {}, builder.read_pin())
 
-    assert "Go 1.27.0 is needed" in str(refused.value)
+    assert f"Go {builder.read_pin().go.removeprefix('go')} is needed" in str(refused.value)
     assert "https://go.dev/dl/" in str(refused.value)
 
 
@@ -1192,7 +1192,7 @@ def test_every_library_inside_a_shipped_program_says_where_its_source_is() -> No
     assert {
         f"ffmpeg {_tools()['ffmpeg']['version']}",
         "gallery-dl 1.32.13",
-        "wireproxy 1.1.3+sift.2",
+        "wireproxy 1.1.3+sift.3",
     } <= named
     assert len(inside) >= 170
     assert [

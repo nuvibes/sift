@@ -301,7 +301,7 @@ jobs:
       # The manifest's `go`: tests/gates/test_the_build_is_proven_on_a_push.py holds the two equal.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.27.0"
+          go-version: "1.27.5"
           cache: false
 
       - name: The tunnel client builds to its pinned digest

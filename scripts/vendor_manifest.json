@@ -1962,32 +1962,32 @@
   "built": [
     {
       "name": "wireproxy",
-      "version": "1.1.3+sift.2",
+      "version": "1.1.3+sift.3",
       "advisories": {
         "commit": "31a9a34498267d7fb8aeff05aba79d929b15eb39"
       },
       "file": "bin/wireproxy.exe",
-      "sha256": "ac00d4b971b851bae0636b3a7b181bba895d416db854e17fa0a53c4a1c132bb6",
+      "sha256": "abc59c3820986ec8bd8d270ae1285003d7da1bdec6e9996fd3264475721af8a3",
       "recipe": "scripts/vendor_build/wireproxy/build.py",
       "source": {
         "repository": "https://github.com/windtf/wireproxy",
         "tag": "v1.1.3",
         "commit": "31a9a34498267d7fb8aeff05aba79d929b15eb39"
       },
-      "go": "go1.27.0",
+      "go": "go1.27.5",
       "modules": {
         "gvisor.dev/gvisor": "v0.0.0-20261001051044-03e83cf5cce1",
         "golang.org/x/time": "v0.15.0",
         "golang.org/x/exp": "v0.0.0-20250711185948-6ae5c78190dc",
-        "golang.org/x/crypto": "v0.56.0",
-        "golang.org/x/net": "v0.57.0",
-        "golang.org/x/sys": "v0.47.0",
+        "golang.org/x/crypto": "v0.60.0",
+        "golang.org/x/net": "v0.64.0",
+        "golang.org/x/sys": "v0.50.0",
         "golang.zx2c4.com/wireguard": "v0.0.0-20250521234502-f333402bd9cb"
       },
       "patches": [
         {
           "file": "scripts/vendor_build/wireproxy/01-gomod.patch",
-          "sha256": "1dbab69d99af12da92b2113965889aa2ca5269996a076f7dd2a769457ee91e5c"
+          "sha256": "04161e07b44d20766f8201de39a3b319e9e42a8902bc875dabe98a9d906f9886"
         },
         {
           "file": "scripts/vendor_build/wireproxy/02-stack.patch",
@@ -2018,17 +2018,15 @@
           "why": "wireguard-go is compiled into the program, 02-stack.patch modifies its netstack package and 03-bind.patch its conn package. MIT requires the notice to travel with a binary redistribution, so the text ships from the exact revision the module version names (GitHub's mirror of git.zx2c4.com/wireguard-go); it is the same file go mod vendor copies into the build."
         }
       ],
-      "known_findings": [
-        "GO-2026-5932"
-      ],
+      "known_findings": [],
       "licence": "ISC (wireproxy itself). Compiled into it, each under its own licence: gVisor (Apache-2.0) and wireguard-go (MIT), whose texts ship beside it, and smaller modules under MIT, BSD-3-Clause, Apache-2.0 and ISC.",
       "inside": [
         {
           "name": "Go standard library",
-          "version": "go1.27.0",
+          "version": "go1.27.5",
           "source": "https://go.googlesource.com/go",
           "licence": "BSD-3-Clause",
-          "licence_from": "LICENSE of the go1.27.0 toolchain the recipe pins"
+          "licence_from": "LICENSE of the go1.27.5 toolchain the recipe pins"
         },
         {
           "name": "github.com/MakeNowJust/heredoc/v2",
@@ -2074,10 +2072,10 @@
         },
         {
           "name": "golang.org/x/crypto",
-          "version": "v0.56.0",
+          "version": "v0.60.0",
           "source": "https://golang.org/x/crypto",
           "licence": "BSD-3-Clause",
-          "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (golang.org/x/crypto@v0.56.0)"
+          "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (golang.org/x/crypto@v0.60.0)"
         },
         {
           "name": "golang.org/x/exp",
@@ -2088,17 +2086,17 @@
         },
         {
           "name": "golang.org/x/net",
-          "version": "v0.57.0",
+          "version": "v0.64.0",
           "source": "https://golang.org/x/net",
           "licence": "BSD-3-Clause",
-          "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (golang.org/x/net@v0.57.0)"
+          "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (golang.org/x/net@v0.64.0)"
         },
         {
           "name": "golang.org/x/sys",
-          "version": "v0.47.0",
+          "version": "v0.50.0",
           "source": "https://golang.org/x/sys",
           "licence": "BSD-3-Clause",
-          "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (golang.org/x/sys@v0.47.0)"
+          "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (golang.org/x/sys@v0.50.0)"
         },
         {
           "name": "golang.org/x/time",
@@ -2136,7 +2134,7 @@
           "licence_from": "the module's LICENSE in the Go module cache the recipe builds from (suah.dev/protect@v1.2.3)"
         }
       ],
-      "note": "The userspace WireGuard client every tunnel runs as its own process. Vendored because nothing on Windows puts it on PATH, and a tunnel whose client cannot be found fails with an error that names nothing. BUILT HERE FROM SOURCE, NOT DOWNLOADED: the recipe builds wireproxy at the pinned commit with the pinned Go release and the three patches beside it, and refuses any output whose digest is not this one. The upstream release pins a gVisor whose TCP loss detection misreads Windows' coarse clock and treats every acknowledgement as a loss, which holds one upload through a tunnel to a few megabytes a second; 01-gomod.patch moves gVisor to the revision named under modules, which carries the upstream repair, with the golang.org/x/time and golang.org/x/exp it needs, and moves golang.org/x/crypto and golang.org/x/net to the releases that fix the advisories below (golang.org/x/sys moves with them). 02-stack.patch gives the stack CUBIC, a fine-grained clock on Windows and 16 MiB buffer limits, and repairs four faults in gVisor's TCP sender that cut the window under reordering. 03-bind.patch binds the WireGuard socket to the one local address the server is reached from, asked of the system, and opens it again when that address changes: the upstream release binds every address, and Windows Firewall then asks a person to allow the program. THE UPSTREAM REPOSITORY HAS CHANGED HANDS FOUR TIMES: the source is pinned by commit, and another handover means reading the diff before moving the pin rather than bumping it. The toolchain is Go 1.27.0, and `go version -m` on the built file lists every module compiled into it with its version. KNOWN FINDINGS: govulncheck v1.1.4 in binary mode, against the Go vulnerability database when this digest was pinned, reports one, GO-2026-5932: golang.org/x/crypto's openpgp package is unmaintained, and the advisory names no fixed release. The upstream release (Go 1.26.5, golang.org/x/crypto v0.52.0, golang.org/x/net v0.55.0) carries twelve; the eleven others are fixed by Go 1.27.0, golang.org/x/crypto v0.56.0 (GO-2026-6355, GO-2026-6354, GO-2026-6303) and golang.org/x/net v0.57.0 (GO-2026-5942)."
+      "note": "The userspace WireGuard client every tunnel runs as its own process. Vendored because nothing on Windows puts it on PATH, and a tunnel whose client cannot be found fails with an error that names nothing. BUILT HERE FROM SOURCE, NOT DOWNLOADED: the recipe builds wireproxy at the pinned commit with the pinned Go release and the three patches beside it, and refuses any output whose digest is not this one. The upstream release pins a gVisor whose TCP loss detection misreads Windows' coarse clock and treats every acknowledgement as a loss, which holds one upload through a tunnel to a few megabytes a second; 01-gomod.patch moves gVisor to the revision named under modules, which carries the upstream repair, with the golang.org/x/time and golang.org/x/exp it needs, and moves golang.org/x/crypto and golang.org/x/net to the releases that fix the advisories below (golang.org/x/sys moves with them). 02-stack.patch gives the stack CUBIC, a fine-grained clock on Windows and 16 MiB buffer limits, and repairs four faults in gVisor's TCP sender that cut the window under reordering. 03-bind.patch binds the WireGuard socket to the one local address the server is reached from, asked of the system, and opens it again when that address changes: the upstream release binds every address, and Windows Firewall then asks a person to allow the program. THE UPSTREAM REPOSITORY HAS CHANGED HANDS FOUR TIMES: the source is pinned by commit, and another handover means reading the diff before moving the pin rather than bumping it. The toolchain is Go 1.27.5, and `go version -m` on the built file lists every module compiled into it with its version. KNOWN FINDINGS: govulncheck v1.1.4 in binary mode, against the Go vulnerability database when this digest was pinned, reports none. The build before this one (Go 1.27.0, golang.org/x/crypto v0.56.0, golang.org/x/net v0.57.0) carried twenty-four: twenty-one in the Go standard library, fixed by Go 1.27.2 to 1.27.5, two in golang.org/x/net alone, fixed by v0.62.0, and GO-2026-5932, which the scanner no longer reports with golang.org/x/crypto v0.60.0. 01-gomod.patch moves golang.org/x/net to v0.64.0, the release the newest of them names, and golang.org/x/crypto and golang.org/x/sys move with it."
     }
   ],
   "cpp_runtime": {

@@ -51,7 +51,7 @@ runs:
     - if: steps.vendor.outputs.cache-hit != 'true'
       uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
       with:
-        go-version: "1.27.0"
+        go-version: "1.27.5"
         cache: false
 
     # A pinned build that upstream has since pruned is copied from this repository's
