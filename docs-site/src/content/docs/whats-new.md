@@ -361,6 +361,12 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `e3995fc06` **Insights counts the time you spend in Sift.** It used to count how long the window
   was open. Earlier days are counted again once.
 - `51f68a0fb` **Duplicate in Backup always shows its sizes.**
+- `4e65b6a3b` **A pass over extra copies that is stopped partway goes on where it stopped.** It
+  failed when a removed copy was under a name starting with `~`.
+- `812d2be0a` **A file with an impossible date in its name no longer stops the automatic
+  backup.**
+- `fb2032de6` **A folder Windows refuses is said to be not writable when Sift runs as an
+  administrator.** It used to read as writable.
 - `d624903e4` **A failed task says why in one whole sentence.** It used to show a fragment, or a
   tool's own text.
 - `78cb01824` **A window left open tells you when Sift runs a later benchmark.** It used to stop
