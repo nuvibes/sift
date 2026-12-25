@@ -213,7 +213,8 @@ async def test_the_reach_of_a_search_by_meaning_reads_the_guests_list_once(
 ) -> None:
     """Every step of the widening counts its reach off one list, matched on the first."""
     counted = Counted(temp_db.path)
-    reads = FileReads(cast(Any, counted), cast(Any, None))
+    # The whole repository, as the compiler is given: it asks more of it than the reads of files.
+    reads = Repository(cast(Any, counted), cast(Any, None))
     try:
         compiler = FilterCompiler(cast(Any, reads), semantic=cast(Any, _Model(library.near)))
         narrowed = await compiler.narrow(actors.guest, {"q": "zqxv"}, by_meaning=True, need=50)
