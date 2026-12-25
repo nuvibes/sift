@@ -111,9 +111,8 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
     if on_disk < 4 and not await column_exists(connection, "photo_set_filling", "receipt_id"):
         await connection.execute(_ADD_RECEIPT)
         await _presses_before_on(connection)
-    if on_disk < 5:
-        await connection.execute(_CREATE_KEPT_OUT)
-        await connection.execute(_KEPT_OUT_INDEX)
+    await connection.execute(_CREATE_KEPT_OUT)
+    await connection.execute(_KEPT_OUT_INDEX)
 
 
 async def _presses_before_on(connection: Connection) -> None:

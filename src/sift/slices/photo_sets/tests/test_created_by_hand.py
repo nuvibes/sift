@@ -246,3 +246,58 @@ def test_two_sets_created_apart_are_two_lines_in_history() -> None:
     assert one != other
     both = [by_hand.Created("a", "harbour", "f1"), by_hand.Created("b", "quay", "f2")]
     assert by_hand._title(both) == "Created 2 Photo Sets from folders"
+
+
+def test_a_press_with_nothing_to_create_leaves_no_receipt_and_no_line(
+    client: TestClient, shoot: Shoot
+) -> None:
+    sign_in(client, "admin")
+    clips = _folder(client, shoot, "clips", ("video",))
+
+    body = client.post(ROUTE, json={"folder_ids": [clips]}).json()
+
+    assert (body["created"], body["receipt"]) == ([], None)
+    assert [(one["name"], one["why"]) for one in body["left"]] == [("clips", "no_photos")]
+    assert _sets(client) == []
+    assert client.get("/api/ledger", params={"limit": 20}).json()["items"] == []
+
+
+def test_undo_passes_over_a_set_already_deleted_by_hand(client: TestClient, shoot: Shoot) -> None:
+    sign_in(client, "admin")
+    garden = _folder(client, shoot, "garden", ("image",))
+    pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder, garden]}).json()
+    gone = next(one["id"] for one in pressed["created"] if one["name"] == "garden")
+    assert client.delete(f"/api/photo-sets/{gone}").status_code == 204
+
+    undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
+
+    # Not said as kept: there is nothing of it to keep.
+    assert (undone["put_back"], undone["of"], undone["said"]) == (1, 2, None)
+    assert _sets(client) == []
+
+
+def test_a_press_whose_record_cannot_be_read_keeps_its_stored_line_and_undoes_nothing(
+    client: TestClient, shoot: Shoot
+) -> None:
+    sign_in(client, "admin")
+    pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
+    write(
+        db_path(client),
+        [
+            (
+                "UPDATE workbench_decisions SET payload = 'not a record' WHERE id = ?",
+                (pressed["receipt"],),
+            )
+        ],
+    )
+
+    page = client.get("/api/ledger", params={"limit": 20}).json()
+    line = next(one for one in page["items"] if one["id"] == pressed["receipt"])
+    assert "".join(piece["text"] for piece in line["pieces"]) == (
+        "Created the Photo Set shoot from a folder"
+    )
+
+    undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo")
+    assert undone.status_code == 200, undone.text
+    assert (undone.json()["undone"], undone.json()["put_back"]) == (False, 0)
+    assert [one["id"] for one in _sets(client)] == [pressed["created"][0]["id"]]

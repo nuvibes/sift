@@ -7,6 +7,7 @@ estimate's memory is a row from a previous run.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 import time
@@ -130,6 +131,62 @@ async def test_a_single_cancel_stops_only_the_runs_of_what_it_cancelled(ledger: 
     await ledger.settle({}, settings={})
     stopped = {run.family: run.stopped for run in await ledger.recent()}
     assert stopped == {Family.IDENTIFY.value: True, Family.GENERATE.value: False}
+
+
+def _hold_the_next_read(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> tuple[asyncio.Event, asyncio.Event]:
+    """The next read waits: set when it is reached, and set by the test to let it go."""
+    reached, let_go, read = asyncio.Event(), asyncio.Event(), database.fetch_all
+
+    async def held(*asked: Any) -> Any:
+        if not reached.is_set():
+            reached.set()
+            await let_go.wait()
+        return await read(*asked)
+
+    monkeypatch.setattr(database, "fetch_all", held)
+    return reached, let_go
+
+
+async def test_two_passes_over_the_same_run_close_it_once(
+    ledger: Ledger, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await ledger.settle({"probe": 1}, settings={})
+    ledger.finished("probe", duration_ms=10, ok=True, asset_id="beach")
+    reached, let_go = _hold_the_next_read(temp_db, monkeypatch)
+
+    with capture_logs() as said:
+        first = asyncio.create_task(ledger.settle({}, settings={}))
+        await reached.wait()
+        assert ledger.open_run(Family.SCAN) is not None, "held before it closed the run"
+        second = asyncio.create_task(ledger.settle({}, settings={}))
+        # The second's first step comes before the first's next one.
+        let_go.set()
+        ended = await asyncio.gather(first, second, return_exceptions=True)
+
+    lines = await temp_db.fetch_all("SELECT id FROM workbench_decisions WHERE verb = 'ran'")
+    closes = [one for one in said if one["event"] == "ledger.run_finished"]
+    assert (list(ended), len(lines), len(closes)) == ([None, None], 1, 1)
+    (run,) = await ledger.recent()
+    assert run.finished_at is not None and run.jobs_done == 1
+
+
+async def test_a_run_opened_during_a_pass_is_left_to_the_next(
+    ledger: Ledger, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The counts a pass was handed are from before that run had any work."""
+    reached, let_go = _hold_the_next_read(temp_db, monkeypatch)
+    first = asyncio.create_task(ledger.settle({}, settings={"jobs together": 8}))
+    await reached.wait()
+    ledger.finished("probe", duration_ms=10, ok=True)
+    let_go.set()
+    await first
+    assert ledger.open_run(Family.SCAN) is not None
+
+    await ledger.settle({}, settings={"jobs together": 4})
+    (run,) = await ledger.recent()
+    assert run.finished_at is not None and run.settings == {"jobs together": 4}
 
 
 async def test_a_run_left_open_by_a_process_that_stopped_is_closed_at_the_next_start(

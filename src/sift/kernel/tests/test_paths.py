@@ -268,7 +268,7 @@ def past_permissions() -> Iterator[None]:
 
 
 def really_creates(folder: Path, making: paths.Making) -> bool:
-    """Whether Windows lets this process create one in there, found by creating it."""
+    """Asks whether Windows lets this process create one in there, found by creating it."""
     new = folder / "created"
     try:
         if making == "file":

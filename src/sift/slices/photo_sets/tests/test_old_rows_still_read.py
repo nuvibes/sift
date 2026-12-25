@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -100,3 +101,70 @@ def test_an_old_shoot_receipt_still_reads(client: TestClient, shoot: Shoot) -> N
     history = client.get(f"/api/photo-sets/{set_id}/history").json()
     assert history[0]["what"] == "Sift created the Photo Set shoot from a shoot"
     assert read(db_path(client), "SELECT id FROM photo_sets") == [{"id": set_id}]
+
+
+def _shoots_receipt(client: TestClient, user: str, shoot: Shoot, held: object) -> str:
+    return _record(
+        client,
+        actor=Actor.user(user),
+        verb="decided",
+        subject=[Subject(kind="asset", id=one) for one in shoot.pictures],
+        payload=json.dumps(held),
+        receipt=Reversal(queue="shoots", title="Named a person in a shoot", detail="."),
+    )
+
+
+def _line(client: TestClient, receipt: str) -> dict[str, Any]:
+    page = client.get("/api/ledger", params={"limit": 20, "decisions": True}).json()
+    line: dict[str, Any] = next(one for one in page["items"] if one["id"] == receipt)
+    return line
+
+
+def _text(line: dict[str, Any]) -> str:
+    return "".join(piece["text"] for piece in line["pieces"])
+
+
+def test_an_old_receipt_of_naming_a_shoot_reads_with_no_picture_and_no_undo(
+    client: TestClient, shoot: Shoot
+) -> None:
+    me = sign_in(client, "admin")
+    person = "01HX00000000000000000000PE"
+    write(
+        db_path(client),
+        [
+            ("INSERT INTO people (id, name, created_at) VALUES (?, 'Juno Marsh', 0)", (person,)),
+            # With a thumbnail of each, so a picture on the line would be drawn.
+            *[
+                (
+                    "INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, created_at)"
+                    " VALUES (?, ?, 'thumb', ?, 0)",
+                    (f"thumb-{at}", asset, f"thumb/{asset}"),
+                )
+                for at, asset in enumerate(shoot.pictures)
+            ],
+        ],
+    )
+    held = {"kind": "named", "person_id": person, "assets": shoot.pictures}
+    receipt = _shoots_receipt(client, me, shoot, held)
+
+    line = _line(client, receipt)
+    assert _text(line) == "You named Juno Marsh in 2 photos of one shoot"
+    assert line["still"] is None
+
+    undone = client.post(f"/api/workbench/decisions/{receipt}/undo").json()
+    assert (undone["undone"], undone["put_back"]) == (False, 0)
+    kept = read(
+        db_path(client), "SELECT reversed_at FROM workbench_decisions WHERE id = ?", (receipt,)
+    )
+    assert kept == [{"reversed_at": None}]
+
+
+@pytest.mark.parametrize("held", [{}, {"kind": "other", "person_id": "p", "assets": ["a"]}])
+def test_an_old_shoots_receipt_that_names_nothing_known_keeps_its_stored_line(
+    client: TestClient, shoot: Shoot, held: dict[str, object]
+) -> None:
+    me = sign_in(client, "admin")
+
+    receipt = _shoots_receipt(client, me, shoot, held)
+
+    assert _text(_line(client, receipt)) == "Named a person in a shoot"

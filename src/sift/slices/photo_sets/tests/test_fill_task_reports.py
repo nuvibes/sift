@@ -14,10 +14,11 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobContext
+from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext
+from sift.kernel.ledger import Actor
 from sift.kernel.wiring import part_of_app
 from sift.main import create_app
-from sift.slices.photo_sets import by_hand, filling
+from sift.slices.photo_sets import SERVICE, by_hand, filling
 from sift.slices.photo_sets.tests.conftest import Shoot, db_path, read, sign_in, write
 from sift.testing.fixtures import job_registries_kept
 
@@ -149,3 +150,88 @@ def test_a_set_left_part_way_is_filled_by_the_next_start_itself(
         rows = read(path, "SELECT asset_id FROM photo_set_items WHERE photo_set_id = ?", (set_id,))
     get_settings.cache_clear()
     assert sorted(str(row["asset_id"]) for row in rows) == sorted(pictures)
+
+
+class _HandedBack(Exception):
+    """The rest of the task handed back to the queue."""
+
+
+class _Asked(_Context):
+    """A job somebody, or Sift stopping, has asked to end."""
+
+    def __init__(self, asked: str) -> None:
+        super().__init__()
+        self.asked = asked
+
+    def stopping(self) -> str | None:  # type: ignore[override]
+        return self.asked
+
+    async def carry_forward(self, payload: dict[str, Any]) -> None:
+        del payload
+        raise _HandedBack
+
+
+def _fill(client: TestClient, context: _Context) -> None:
+    app = client.app
+    assert isinstance(app, FastAPI)
+
+    async def run() -> None:
+        await filling.fill(cast(JobContext, context), part_of_app(app, filling.FILLING))
+
+    client.portal.call(run)  # type: ignore[union-attr]
+
+
+def _in(client: TestClient, set_id: str) -> list[str]:
+    rows = read(
+        db_path(client),
+        "SELECT asset_id FROM photo_set_items WHERE photo_set_id = ? ORDER BY position",
+        (set_id,),
+    )
+    return [str(row["asset_id"]) for row in rows]
+
+
+def test_sift_stopping_hands_the_rest_back_and_a_cancel_does_not(
+    client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client, "admin")
+    set_id = _left_to_the_task(client, shoot.folder, monkeypatch)
+    monkeypatch.setattr(filling, "ADD_FIRST_PAGE", 1)
+    monkeypatch.setattr(filling, "ADD_MOST_PAGE", 1)
+
+    with pytest.raises(_HandedBack):
+        _fill(client, _Asked(STOP_TO_HAND_BACK))
+
+    # The page written stays, and what is left is still owed.
+    assert _in(client, set_id) == [shoot.first]
+    assert read(db_path(client), "SELECT done, total FROM photo_set_filling") == [
+        {"done": 1, "total": 2}
+    ]
+
+    _fill(client, _Asked("cancel"))
+    assert _in(client, set_id) == shoot.pictures
+
+
+def test_a_set_deleted_while_it_fills_takes_no_more_pictures(
+    client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    me = sign_in(client, "admin")
+    set_id = _left_to_the_task(client, shoot.folder, monkeypatch)
+    monkeypatch.setattr(filling, "ADD_FIRST_PAGE", 1)
+    monkeypatch.setattr(filling, "ADD_MOST_PAGE", 1)
+    app = client.app
+    assert isinstance(app, FastAPI)
+    sets = part_of_app(app, SERVICE)
+
+    class _DeletedMeanwhile(_Context):
+        async def report_progress(self, fraction: float) -> None:
+            await super().report_progress(fraction)
+            await sets.delete(set_id, actor=Actor.user(me))
+
+    context = _DeletedMeanwhile()
+    _fill(client, context)
+
+    # One page went in, and nothing is said of a second.
+    assert context.progress == [0.5]
+    assert context.note == "Added 1 picture to 1 Photo Set."
+    assert read(db_path(client), "SELECT id FROM photo_sets") == []
+    assert read(db_path(client), "SELECT asset_id FROM photo_set_items") == []

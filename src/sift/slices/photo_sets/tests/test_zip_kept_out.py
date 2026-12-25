@@ -245,3 +245,31 @@ def test_a_library_folder_removed_forgets_its_zips_so_adding_it_again_starts_afr
     again = replace(shoot, root="again", folder="f-again")
     pictures = _zip(client, again, "beach.zip", MIN_PICTURES)
     assert _scan(client, again, pictures) is not None
+
+
+def test_a_zip_whose_folder_left_the_library_has_its_set_deleted_and_nothing_kept_out(
+    client: TestClient, shoot: Shoot
+) -> None:
+    sign_in(client, "admin")
+    _zip(client, shoot, "beach.zip", MIN_PICTURES)
+    [made] = _by_hand(client, shoot)["created"]
+    app = client.app
+    assert isinstance(app, FastAPI)
+    library = app.state.library
+
+    async def forgotten() -> None:
+        assert await library.remove_folder(shoot.folder)
+
+    client.portal.call(forgotten)  # type: ignore[union-attr]
+    # The pictures are still recorded in the ZIP file, in no folder.
+    held = read(
+        db_path(client),
+        "SELECT DISTINCT folder_id FROM asset_locations WHERE archive_rel_path = ?",
+        (BEACH,),
+    )
+    assert held == [{"folder_id": None}]
+
+    assert client.delete(f"/api/photo-sets/{made['id']}").status_code == 204
+
+    assert read(db_path(client), "SELECT id FROM photo_sets") == []
+    assert read(db_path(client), "SELECT zip_name FROM photo_set_kept_out") == []

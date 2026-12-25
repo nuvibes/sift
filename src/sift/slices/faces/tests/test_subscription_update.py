@@ -576,11 +576,11 @@ async def test_people_a_newer_file_drops_go_whether_or_not_it_held_faces_for_the
     publisher.raw = a_pack(version="1", people=["Ada Lovelace", "Grace Hopper"], faces_each=0)
     assert await subscriptions.check(subscribed, KEY) == "updated"
 
-    publisher.raw = a_pack(version="2", people=["Mary Somerville"])
+    publisher.raw = a_pack(version="2", people=["Halla Nordquist"])
     assert await subscriptions.check(subscribed, KEY) == "updated"
 
     names = await temp_db.fetch_all("SELECT name FROM pack_entries", ())
-    assert [str(row["name"]) for row in names] == ["Mary Somerville"]
+    assert [str(row["name"]) for row in names] == ["Halla Nordquist"]
 
 
 async def test_a_file_of_numbers_alone_leaves_no_picture_to_delete(

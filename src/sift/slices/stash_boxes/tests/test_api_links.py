@@ -837,11 +837,11 @@ def test_a_name_merged_away_while_in_hidden_is_not_among_what_sift_holds(
         db_path(client),
         [
             (alias, ("a1", person, "Neve Arbor", "neve arbor", None)),
-            (alias, ("a2", person, "Sable Quay", "sable quay", '["gone"]')),
+            (alias, ("a2", person, "Orla Tennant", "orla tennant", '["gone"]')),
         ],
     )
     held = f"/api/stash-boxes/record/person/{person}"
-    assert client.get(held).json()["values"]["aliases"] == ["Neve Arbor", "Sable Quay"]
+    assert client.get(held).json()["values"]["aliases"] == ["Neve Arbor", "Orla Tennant"]
 
     _write(
         db_path(client),
@@ -871,7 +871,7 @@ def test_a_record_whose_writer_lists_no_aliases_is_answered_as_it_stands(
             return {"name": "Jane"}
 
     async def one_held(*_: object) -> frozenset[str]:
-        return frozenset({"Sable Quay"})
+        return frozenset({"Orla Tennant"})
 
     writers = wiring.part_of_app(client.app, wiring.ENRICHER).writers  # type: ignore[arg-type]
     monkeypatch.setitem(writers, Subject.PERSON, Bare())

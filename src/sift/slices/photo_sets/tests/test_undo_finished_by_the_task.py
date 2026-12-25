@@ -299,3 +299,15 @@ def test_a_set_being_deleted_takes_nothing_new(client: TestClient, shoot: Shoot)
         assert await sets.holding(shoot.pictures) is None
 
     _call(client, holds_nothing)
+
+
+def test_the_task_with_nothing_left_to_delete_says_so(client: TestClient, shoot: Shoot) -> None:
+    sign_in(client, "admin")
+    kept = make_set(client, "pier")
+    assert edit_items(client, kept, shoot.pictures).status_code < 300
+    context = _Context()
+
+    _run(client, context)
+
+    assert context.note == "This task is up to date."
+    assert set_ids(client) == [kept]

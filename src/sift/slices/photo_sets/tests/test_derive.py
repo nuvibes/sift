@@ -460,3 +460,14 @@ def test_a_refusal_that_is_not_another_grouping_s_set_is_not_swallowed(
         return None
 
     _with_a_database(client, run)
+
+
+def test_a_grouping_too_small_makes_no_set(client: TestClient, shoot: Shoot) -> None:
+    few = [put(client, shoot, f"{index:03}.jpg", "image") for index in range(MIN_PICTURES - 1)]
+
+    assert _derive_post(client, few) is None
+    assert _derive_stash(client, few) is None
+    assert read(db_path(client), "SELECT * FROM photo_sets", ()) == []
+
+    # One more is enough, so it is their number that was refused.
+    assert _derive_post(client, [*few, put(client, shoot, "last.jpg", "image")]) is not None

@@ -8,7 +8,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.ids import new_id
-from sift.slices.photo_sets.tests.conftest import Shoot, db_path, read, sign_in, write
+from sift.slices.photo_sets.tests.conftest import (
+    NEVER_EXISTED,
+    Shoot,
+    db_path,
+    edit_items,
+    read,
+    sign_in,
+    write,
+)
 
 pytestmark = [pytest.mark.integration]
 
@@ -53,6 +61,17 @@ def _zip(client: TestClient, shoot: Shoot, name: str, pictures: int, *, status: 
         )
     write(db_path(client), statements)
     return made
+
+
+def _hidden(client: TestClient, user: str, kind: str, ids: list[str]) -> None:
+    """Things this user put in their Hidden, which is shut."""
+    sql = {
+        "asset": "INSERT INTO asset_user_state (asset_id, user_id, hidden, updated_at)"
+        " VALUES (?, ?, 1, 0)",
+        "photo_set": "INSERT INTO photo_set_user_state (photo_set_id, user_id, hidden, updated_at)"
+        " VALUES (?, ?, 1, 0)",
+    }[kind]
+    write(db_path(client), [(sql, (one, user)) for one in ids])
 
 
 def _items(client: TestClient, set_id: str) -> list[str]:
@@ -185,3 +204,58 @@ def test_a_guest_is_shown_no_zip_and_cannot_create_one(client: TestClient, shoot
 def test_a_press_names_something(client: TestClient) -> None:
     sign_in(client, "admin")
     assert client.post(ROUTE, json={}).status_code == 422
+
+
+def test_several_zips_in_one_press_are_said_as_zips(client: TestClient, shoot: Shoot) -> None:
+    sign_in(client, "admin")
+    names = ("beach.zip", "pier.zip")
+    for name in names:
+        _zip(client, shoot, name, 2)
+
+    pressed = client.post(
+        ROUTE, json={"zips": [{"folder_id": shoot.folder, "name": name} for name in names]}
+    ).json()
+
+    assert [one["zip"] for one in pressed["created"]] == list(names)
+    assert _said(client, pressed["receipt"]) == "You created 2 Photo Sets from ZIP files"
+
+
+def test_a_zip_with_no_photo_this_admin_may_change_is_left_and_said(
+    client: TestClient, shoot: Shoot
+) -> None:
+    me = sign_in(client, "admin")
+    pictures = _zip(client, shoot, "beach.zip", 2)
+    _hidden(client, me, "asset", pictures)
+
+    body = client.post(
+        ROUTE, json={"zips": [{"folder_id": shoot.folder, "name": "beach.zip"}]}
+    ).json()
+
+    assert (body["created"], body["receipt"]) == ([], None)
+    assert [(one["name"], one["why"]) for one in body["left"]] == [("beach.zip", "no_photos")]
+    assert read(db_path(client), "SELECT id FROM photo_sets") == []
+
+
+def test_a_folder_that_is_not_there_lists_no_zip(client: TestClient, shoot: Shoot) -> None:
+    sign_in(client, "admin")
+    _zip(client, shoot, "beach.zip", 2)
+
+    answer = client.get(ZIPS, params={"folder": NEVER_EXISTED})
+
+    assert (answer.status_code, answer.json()) == (200, {"zips": []})
+
+
+def test_a_zip_never_names_its_set_in_a_shut_hidden(client: TestClient, shoot: Shoot) -> None:
+    me = sign_in(client, "admin")
+    pictures = _zip(client, shoot, "beach.zip", 2)
+    chosen = {"zips": [{"folder_id": shoot.folder, "name": "beach.zip"}]}
+    [made] = client.post(ROUTE, json=chosen).json()["created"]
+    # One picture taken out of the set is still shown, and lists the ZIP file.
+    assert edit_items(client, made["id"], pictures[:1], remove=True).status_code == 200
+    _hidden(client, me, "photo_set", [made["id"]])
+
+    answer = client.get(ZIPS, params={"folder": shoot.folder})
+
+    assert answer.json()["zips"] == [
+        {"folder_id": shoot.folder, "name": "beach.zip", "photo_set_id": None}
+    ]

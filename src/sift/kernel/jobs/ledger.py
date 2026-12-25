@@ -15,6 +15,7 @@ was interrupted, and says so.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections import Counter, deque
@@ -128,6 +129,8 @@ class Ledger(RunReads, RowsSaid, Estimates):
         self._version = version
         self._families: dict[str, Family] = dict(families_of or {})
         self._open: dict[Family, Run] = {}
+        #: One pass over the open runs at a time (`settle`), so each is closed once.
+        self._settling = asyncio.Lock()
         #: What each row said in its last `ledger.row` line, and when (`time.monotonic`).
         self._rows: dict[Family, tuple[tuple[object, ...], float]] = {}
         #: How often each run opened each file, said in its `ledger.run_finished`.
@@ -394,8 +397,17 @@ class Ledger(RunReads, RowsSaid, Estimates):
 
         Called on the pool's own timer with the queue's per-type unfinished counts, which the pool
         has already read for the machine budget: one read, two readers. `stepped_back` is whether
-        the work runs on a share now.
+        the work runs on a share now. A second caller waits: what it finds closed is written.
         """
+        async with self._settling:
+            await self._settle(unfinished, settings, stepped_back)
+
+    async def _settle(
+        self, unfinished: Mapping[str, int], settings: Mapping[str, object], stepped_back: bool
+    ) -> None:
+        """One pass, under `_settling`."""
+        # Taken before the first wait: the counts say nothing of a run opened after them.
+        going = list(self._open.items())
         now = int(time.time())
         ticked = self._ticked
         self._count_stepped(now, stepped_back)
@@ -424,7 +436,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
             if ticked is not None:
                 beside = any(one is not family for one in busy if one in LONG_PASSES)
                 self._busy(family, mono, mono - ticked, beside)
-        for family, run in list(self._open.items()):
+        for family, run in going:
             run.settings = dict(settings)
             await run.done.ask(self._db.fetch_all)
             if family in busy or (not run.stopped and self._batch_goes_on(family, busy, mono, now)):

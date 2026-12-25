@@ -17,7 +17,7 @@ from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import registered_job_names
 from sift.kernel.wiring import QUEUE, part_of_app
-from sift.slices.photo_sets import by_hand, filling
+from sift.slices.photo_sets import SERVICE, by_hand, filling
 from sift.slices.photo_sets.models import PhotoSetFilling
 from sift.slices.photo_sets.router import _filling_of
 from sift.slices.photo_sets.schema import initialize_photo_set_undo
@@ -209,3 +209,37 @@ async def test_the_filling_step_comes_to_a_library_from_before_it(temp_db: Datab
     names = {str(row["name"]) for row in rows}
     assert {"photo_set_filling", "photo_set_chosen", "ix_photo_set_filling_left"} <= names
     assert {"photo_set_before", "photo_set_places"} <= names
+
+
+def test_a_set_not_filled_before_the_step_has_its_pages_under_its_press(
+    client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A library from before a filling row kept its press, with a set no page had reached yet."""
+    sign_in(client, "admin")
+    path = db_path(client)
+    with monkeypatch.context() as held:
+        _held_back(held)
+        pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
+    set_id = pressed["created"][0]["id"]
+    write(path, [("ALTER TABLE photo_set_filling DROP COLUMN receipt_id", ())])
+    app = client.app
+    assert isinstance(app, FastAPI)
+    sets = part_of_app(app, SERVICE)
+
+    async def step() -> None:
+        async with sets.database.write() as connection:
+            await initialize_photo_set_undo(connection, 3)
+
+    async def start() -> None:
+        await part_of_app(app, filling.FILLING).resume(part_of_app(app, QUEUE))
+
+    client.portal.call(step)  # type: ignore[union-attr]
+    assert read(path, "SELECT act_id, receipt_id FROM photo_set_filling") == [
+        {"act_id": None, "receipt_id": pressed["receipt"]}
+    ]
+    client.portal.call(start)  # type: ignore[union-attr]
+
+    _filled(path, set_id)
+    assert _items(path, set_id) == shoot.pictures
+    items = client.get("/api/ledger", params={"limit": 20}).json()["items"]
+    assert [one["id"] for one in items] == [pressed["receipt"]]
