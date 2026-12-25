@@ -30,7 +30,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import Recorder
 from sift.slices.dedup.copies_reads import Copy, CopyReads, Places
-from sift.slices.dedup.copies_rule import LEFT, Going, plan_removals
+from sift.slices.dedup.copies_rule import LEFT, plan_removals
 from sift.slices.dedup.service import RECLAIM_QUEUE, DedupError, HeldOpen, Remover
 
 log = get_logger(__name__)
@@ -148,7 +148,7 @@ class LeftCopy:
 
 @dataclass
 class Tally:
-    """What a pass has done so far; carried across a restart in the task's payload."""
+    """What a pass has done so far; carried across a restart in the task's own folder."""
 
     removed: int = 0
     freed: int = 0
@@ -302,11 +302,13 @@ class ExtraCopies:
         copies = files = size = 0
         judged = await reads.copies_of(page, judge_writes=False)
         for asset_id in page:
-            plan = plan_removals([one.facts for one in judged.get(asset_id, [])])
+            found = judged.get(asset_id, [])
+            sizes = {one.facts.location_id: one.location.size_bytes or 0 for one in found}
+            plan = plan_removals([one.facts for one in found])
             if plan.going:
                 files += 1
                 copies += len(plan.going)
-                size += sum(_size_of(judged[asset_id], one) for one in plan.going)
+                size += sum(sizes[one.copy.location_id] for one in plan.going)
         ended = len(page) < COUNT_PAGE_FILES
         return Counted(copies=copies, files=files, size_bytes=size), (None if ended else page[-1])
 
@@ -513,13 +515,6 @@ def receipt_detail(tally: Tally, mode: Mode) -> str:
 
 def _new(copy: Copy, since: int) -> bool:
     return copy.location.first_seen_at >= since
-
-
-def _size_of(copies: list[Copy], going: Going) -> int:
-    for one in copies:
-        if one.facts.location_id == going.copy.location_id:
-            return one.location.size_bytes or 0
-    return 0
 
 
 async def _readable(path: Path, size_bytes: int | None) -> bool:

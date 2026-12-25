@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -16,8 +18,10 @@ from sift.kernel.jobs import (
     JobCanceled,
     JobContext,
     JobQueue,
+    SystemCapabilities,
 )
 from sift.kernel.jobs.registry import registered_handlers
+from sift.kernel.jobs.workspaces import Workspaces
 from sift.slices.dedup.copies_pass import Armed, ExtraCopies, Mode, Progress, Tally
 from sift.slices.dedup.copies_task import (
     EXTRA_COPIES,
@@ -81,7 +85,7 @@ class Viewers:
 
 
 async def _claimed(
-    job_queue: JobQueue, spy: Spy, setting: str, viewer: Viewer, *, pressed: bool
+    job_queue: JobQueue, spy: Spy, setting: str, viewer: Viewer, work: Path, *, pressed: bool
 ) -> tuple[JobContext, Any]:
     register(
         copies=cast("ExtraCopies", spy),
@@ -91,7 +95,12 @@ async def _claimed(
     await job_queue.enqueue(EXTRA_COPIES, {}, requested_by=viewer.id if pressed else None)
     claimed = await job_queue.claim("worker-one")
     assert claimed is not None
-    return JobContext(job=claimed, worker_id="worker-one", queue=job_queue), claimed
+    capabilities = SystemCapabilities(
+        content=cast("Any", None), library=cast("Any", None), workspaces=Workspaces(work)
+    )
+    return JobContext(
+        job=claimed, worker_id="worker-one", queue=job_queue, capabilities=capabilities
+    ), claimed
 
 
 async def _run(context: JobContext, spy: Spy, setting: str, viewer: Viewer | None) -> None:
@@ -110,10 +119,10 @@ async def admin(temp_db: Database) -> Viewer:
 
 
 async def test_off_reads_and_removes_nothing(
-    job_queue: JobQueue, admin: Viewer, temp_db: Database, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, temp_db: Database, clean_handlers: None, tmp_path: Path
 ) -> None:
     spy = Spy(held=None)
-    context, claimed = await _claimed(job_queue, spy, "off", admin, pressed=True)
+    context, claimed = await _claimed(job_queue, spy, "off", admin, tmp_path, pressed=True)
     await _run(context, spy, "off", admin)
     assert spy.calls == []
     noted = await temp_db.fetch_one("SELECT note FROM jobs WHERE id = ?", (claimed.id,))
@@ -121,38 +130,38 @@ async def test_off_reads_and_removes_nothing(
 
 
 async def test_a_setting_moved_outside_the_panel_reads_as_off(
-    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path
 ) -> None:
     spy = Spy(held=Armed(mode="sift", by_user=admin.id, since=100))
-    context, _ = await _claimed(job_queue, spy, "disk", admin, pressed=True)
+    context, _ = await _claimed(job_queue, spy, "disk", admin, tmp_path, pressed=True)
     await _run(context, spy, "disk", admin)
     assert spy.calls == []
 
 
 async def test_nothing_runs_once_whoever_turned_it_on_is_not_an_admin(
-    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path
 ) -> None:
     spy = Spy(held=Armed(mode="sift", by_user=admin.id, since=100))
-    context, _ = await _claimed(job_queue, spy, "sift", admin, pressed=True)
+    context, _ = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=True)
     await _run(context, spy, "sift", None)
     assert spy.calls == []
 
 
 async def test_the_pressed_pass_judges_every_file(
-    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path
 ) -> None:
     spy = Spy(held=Armed(mode="sift", by_user=admin.id, since=100))
-    context, _ = await _claimed(job_queue, spy, "sift", admin, pressed=True)
+    context, _ = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=True)
     await _run(context, spy, "sift", admin)
     assert spy.runs == [None]
     assert "move_since:500" not in spy.calls
 
 
 async def test_the_run_after_a_scan_judges_only_copies_since_and_moves_the_mark(
-    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path
 ) -> None:
     spy = Spy(held=Armed(mode="disk", by_user=admin.id, since=100))
-    context, _ = await _claimed(job_queue, spy, "disk", admin, pressed=False)
+    context, _ = await _claimed(job_queue, spy, "disk", admin, tmp_path, pressed=False)
     await _run(context, spy, "disk", admin)
     assert spy.runs == [100]
     assert spy.calls[-1] == "move_since:500"
@@ -251,10 +260,10 @@ class Paged(Spy):
 
 
 async def test_a_pass_cut_by_a_restart_carries_what_it_did_and_reports_nothing_yet(
-    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path
 ) -> None:
     spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
-    context, claimed = await _claimed(job_queue, spy, "sift", admin, pressed=True)
+    context, claimed = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=True)
     context.told_to_stop(STOP_TO_HAND_BACK)
 
     with pytest.raises(JobCanceled):
@@ -262,17 +271,30 @@ async def test_a_pass_cut_by_a_restart_carries_what_it_did_and_reports_nothing_y
 
     assert "finish" not in spy.calls
     kept = await job_queue.get(claimed.id)
-    assert kept is not None
-    carried = Tally.from_carried(kept.payload["tally"])
+    assert kept is not None and kept.payload == claimed.payload
+    carried = Tally.from_carried(json.loads((context.workspace / "tally.json").read_text()))
     assert (carried.removed, carried.after) == (1, "f1")
 
 
+@pytest.mark.parametrize("kept", ["{cut sho", "[]"])
+async def test_a_pass_whose_kept_tally_cannot_be_read_starts_afresh(
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path, kept: str
+) -> None:
+    spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
+    context, _ = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=True)
+    (context.workspace / "tally.json").write_text(kept)
+
+    await _run(context, spy, "sift", admin)
+
+    assert context.noted == "Removed 1 extra copy from Sift."
+
+
 async def test_a_cancelled_run_after_a_scan_reports_what_it_did_and_keeps_the_mark(
-    job_queue: JobQueue, admin: Viewer, temp_db: Database, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, temp_db: Database, clean_handlers: None, tmp_path: Path
 ) -> None:
     """The copies it had not reached are still new to the next run."""
     spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
-    context, claimed = await _claimed(job_queue, spy, "sift", admin, pressed=False)
+    context, claimed = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=False)
     context.told_to_stop(STOP_TO_CANCEL)
     await _run(context, spy, "sift", admin)
 
@@ -285,10 +307,10 @@ async def test_a_cancelled_run_after_a_scan_reports_what_it_did_and_keeps_the_ma
 
 
 async def test_the_claimed_task_runs_the_pass_it_was_registered_with(
-    job_queue: JobQueue, admin: Viewer, clean_handlers: None
+    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path
 ) -> None:
     spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
-    context, claimed = await _claimed(job_queue, spy, "sift", admin, pressed=True)
+    context, claimed = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=True)
 
     await registered_handlers()[EXTRA_COPIES](context)
 

@@ -10,7 +10,7 @@ import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -18,11 +18,19 @@ from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.content.hashing import whole_digest_of
 from sift.kernel.db import Connection, Database
+from sift.kernel.jobs import (
+    STOP_TO_HAND_BACK,
+    JobCanceled,
+    JobContext,
+    JobQueue,
+    SystemCapabilities,
+)
+from sift.kernel.jobs.workspaces import Workspaces
 from sift.kernel.library_write import LibraryWriteRefused, check_may_change
 from sift.kernel.workbench import DOER, Recorded
-from sift.slices.dedup import copies_pass, copies_reads
+from sift.slices.dedup import copies_pass, copies_reads, copies_task
 from sift.slices.dedup.copies_pass import REMOVED_QUEUE, ExtraCopies, Tally
-from sift.slices.dedup.copies_undo import CopiesRemoved
+from sift.slices.dedup.copies_undo import CopiesRemoved, places_of
 from sift.slices.dedup.service import (
     RECLAIM_QUEUE,
     DedupError,
@@ -472,6 +480,78 @@ async def test_a_pass_told_to_stop_ends_after_its_page_and_goes_on_from_there(
     assert carried == tally
     assert await service.run(mode="sift", actor=admin, since=None, tally=carried)
     assert (carried.removed, len(carried.files), len(carried.places)) == (2, 2, 2)
+
+
+@dataclass
+class Told:
+    """The viewers and the settings the task asks: this admin, and removing from Sift on."""
+
+    admin: Viewer
+
+    async def load_viewer(self, user_id: str, *, show_hidden: bool = False) -> Viewer:
+        return self.admin
+
+    async def get_app(self, key: str) -> Any:
+        return "sift"
+
+
+async def test_a_pass_cut_by_a_restart_can_still_be_undone_whatever_its_folders_are_called(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    job_queue: JobQueue,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    clean_handlers: None,
+) -> None:
+    """A folder named with a `~` reads as a path to the queue, which refuses one in a payload."""
+    service, receipts = copies
+    for name in ("accepted.mp4", "accepted.png"):
+        first = await add_file(managed, f"a/{name}", name)
+        await add_file(managed, f"~archive/{name}", name)
+        await temp_db.execute(
+            "UPDATE asset_locations SET first_seen_at = first_seen_at - 10 WHERE id = ?",
+            (first.location.id,),
+        )
+    monkeypatch.setattr(copies_pass, "PAGE_FILES", 1)
+    told = Told(admin)
+    copies_task.register(copies=service, viewers=told, settings=cast("Any", told))
+    await service.arm("sift", admin)
+    await copies_task.start(job_queue, "sift", actor=admin)
+    job = await job_queue.claim("worker")
+    assert job is not None
+    capabilities = SystemCapabilities(
+        content=content_store, library=library_store, workspaces=Workspaces(tmp_path / "work")
+    )
+
+    async def stretch(stop: str | None) -> None:
+        held = await job_queue.get(job.id)
+        assert held is not None
+        context = JobContext(
+            job=held, worker_id="worker", queue=job_queue, capabilities=capabilities
+        )
+        context.told_to_stop(stop)
+        await copies_task.extra_copies(
+            context, copies=service, viewers=told, settings=cast("Any", told)
+        )
+
+    with pytest.raises(JobCanceled):
+        await stretch(STOP_TO_HAND_BACK)
+    held = await job_queue.get(job.id)
+    assert held is not None and "~archive" not in json.dumps(held.payload)
+    assert receipts.written == []
+
+    await stretch(None)
+    (receipt,) = receipts.written
+    assert receipt["title"] == "Removed 2 copies from Sift"
+    assert sorted(places_of(receipt["payload"])) == [
+        (managed.root.id, "~archive/accepted.mp4"),
+        (managed.root.id, "~archive/accepted.png"),
+    ]
 
 
 def test_a_tally_carried_across_a_restart_keeps_only_what_can_be_read() -> None:

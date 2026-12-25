@@ -7,7 +7,7 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, NoReturn, Protocol, runtime_checkable
 
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.jobs.families import Family
@@ -218,7 +218,7 @@ class JobContext:
         """Raise the run's weight per product by work handed out beyond it (`JobQueue.add_to_weight`)."""
         await self.queue.add_to_weight(self.job.id, self.worker_id, added)
 
-    async def carry_forward(self, payload: Mapping[str, Any]) -> None:
+    async def carry_forward(self, payload: Mapping[str, Any]) -> NoReturn:
         """End on a hand back at a stop with `payload` as the work still to do: the row stays one
         row, back in the line with its attempt given back, and its next run starts from `payload`,
         so work already done is not done again. Never returns: raises `JobCanceled`."""

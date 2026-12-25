@@ -31,13 +31,10 @@ class Places(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Copy:
-    """One copy as the rule judges it, with the row and the path it was judged from."""
+    """One copy as the rule judges it, with the row it was judged from."""
 
     facts: CopyFacts
     location: Location
-    #: Where the file is, joined from its library's folder and not resolved: the pair about to go
-    #: is confined (`confined`). None for a picture inside a ZIP file, or a path out of its library.
-    path: Path | None
 
 
 class CopyReads:
@@ -75,7 +72,6 @@ class CopyReads:
         self, location: Location, sharing: str, anchors: bool, judge_writes: bool
     ) -> Copy:
         present = location.status == LocationStatus.PRESENT
-        path: Path | None = None
         storage: str | None = None
         read_only = False
         if present and not location.inside_an_archive:
@@ -97,9 +93,10 @@ class CopyReads:
             anchors_a_set=anchors,
             changed_at=location.mtime,
         )
-        return Copy(facts=facts, location=location, path=path)
+        return Copy(facts=facts, location=location)
 
     async def _joined(self, location: Location) -> Path | None:
+        """Where the file is, not resolved: a link is followed only for a copy about to go."""
         if self._roots is None:
             self._roots = await self._tables.roots()
         root = self._roots.get(location.root_id)
@@ -112,8 +109,6 @@ class CopyReads:
         """The copy's file as the remover reaches it, links followed, and the storage it is really
         on: a link could put it on another disk than the folder it was judged by. None where
         either cannot be said."""
-        if copy.path is None:
-            return None
         try:
             real = await self._places.container_path_of(copy.location)
         except (LookupError, ValueError, OSError):

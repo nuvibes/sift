@@ -4,6 +4,9 @@ for once a scan or an import has settled, which judges only the copies first see
 
 from __future__ import annotations
 
+import asyncio
+import json
+from pathlib import Path
 from typing import Final, Protocol
 
 from sift.kernel.access import Viewer
@@ -17,6 +20,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
 from sift.kernel.seams import SettingsSeam
+from sift.kernel.whole_file import write_json_whole
 from sift.slices.dedup.copies_pass import ExtraCopies, Mode, Tally
 
 log = get_logger(__name__)
@@ -29,6 +33,10 @@ KEY: Final = "dedup.extra_copies"
 OFF: Final = "off"
 MODES: Final = (OFF, "sift", "disk")
 MODE_LABELS: Final = ("Off", "Remove from Sift", "Delete from disk")
+
+#: What a pass stopped partway has done, in the task's own folder: it names where copies were, and a
+#: job's payload never holds a path.
+_TALLY: Final = "tally.json"
 
 
 class Viewers(Protocol):
@@ -67,6 +75,14 @@ def note_of(tally: Tally, mode: Mode, *, finished: bool) -> str:
     return said
 
 
+def _read_tally(path: Path) -> Tally:
+    """What an earlier stretch of this pass did, or a fresh tally where none was kept."""
+    try:
+        return Tally.from_carried(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return Tally()
+
+
 async def extra_copies(
     context: JobContext, *, copies: ExtraCopies, viewers: Viewers, settings: SettingsSeam
 ) -> None:
@@ -84,7 +100,8 @@ async def extra_copies(
         )
         return
     started = copies.now()
-    tally = Tally.from_carried(context.payload.get("tally"))
+    kept_at = context.workspace / _TALLY
+    tally = await asyncio.to_thread(_read_tally, kept_at)
     total = await copies.files_stored_twice() if pressed else 0
     if pressed:
         await context.set_units(total)
@@ -102,8 +119,8 @@ async def extra_copies(
         progress=progress,
     )
     if not finished and context.stopping() == STOP_TO_HAND_BACK:
-        await context.carry_forward({**context.payload, "tally": tally.carried()})
-        return
+        await asyncio.to_thread(write_json_whole, kept_at, tally.carried())
+        await context.carry_forward(context.payload)
     await copies.finish(tally, mode=armed.mode, actor=actor, pressed=pressed)
     if finished and not pressed:
         await copies.move_since(started)
