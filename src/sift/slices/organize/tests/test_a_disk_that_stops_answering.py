@@ -5,8 +5,9 @@ disk that stopped is held stuck, and every file is where the index says once it 
 from __future__ import annotations
 
 import errno
+import json
 import os
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -22,14 +23,24 @@ from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.organize import batch, changing, moving, rules, transfer
 from sift.slices.organize import service as organize_service
 from sift.slices.organize.batch import BatchRenamer
-from sift.slices.organize.moving import AWAY, Mover, cannot_take, pace_of
+from sift.slices.organize.moving import (
+    AWAY,
+    MAKING_ROOM,
+    MOVE_FILES,
+    Mover,
+    MoveReceipts,
+    cannot_take,
+    pace_of,
+    register_mover,
+)
 from sift.slices.organize.router import _refusal
 from sift.slices.organize.rules import RuleRefused, RuleStore
 from sift.slices.organize.service import LeftAlone, Organizer, OrganizeRefused
 from sift.testing.eventually import until
 
 from .conftest import Library
-from .test_moving import _Task
+from .test_batch import _nothing, _Recorder
+from .test_moving import _rule, _Task
 
 pytestmark = pytest.mark.anyio
 
@@ -357,3 +368,172 @@ async def test_a_folder_to_move_that_does_not_answer_is_not_planned(
     disks.hangs(os.path, "isdir", about=managed.path)
     with pytest.raises(lanes.StoppedAnswering):
         await changer.plan(folder.id, str(tmp_path / "elsewhere"))
+
+
+async def test_a_batch_leaves_the_file_whose_disk_stopped_and_renames_the_rest(
+    disks: SilentDisk,
+    two_folders: dict[str, Library],
+    organizer: Organizer,
+    temp_db: Database,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    first, second = two_folders["first"], two_folders["second"]
+    silent = await add_file(first, "one.mp4")
+    answering = await add_file(second, "two.mkv", source="accepted.mkv")
+    renamer = BatchRenamer(organizer, temp_db, _Recorder(), touched=_nothing)
+    ids = [silent.asset.id, answering.asset.id]
+    planned = await renamer.plan(ids, "Trip {n}", on_clash="number", actor=admin)
+    disks.hangs(os, "replace", about=first.path)
+
+    applied = await renamer.carry_out(planned, "Trip {n}", actor=admin)
+
+    assert (applied.renamed, applied.skipped, applied.reason) == (1, 1, NOT_ANSWERING)
+    assert applied.kept == (batch.Kept(silent.asset.id, "one.mp4", NOT_ANSWERING),)
+    await disks.answers()
+    assert _files(first.path, second.path) == ["Trip 2.mkv", "one.mp4"]
+
+
+async def test_an_archive_whose_disk_is_silent_is_ready_once_it_answers(
+    disks: SilentDisk,
+    two_folders: dict[str, Library],
+    mover: Mover,
+    temp_db: Database,
+    library_store: LibraryStore,
+    add_file: Any,
+) -> None:
+    first = two_folders["first"]
+    rule = await _rule(mover, library_store, first, two_folders["second"])
+    added = await add_file(first, "a.mp4")
+    (first.path / "a.mp4").rename(first.path / "day.zip")
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE asset_locations SET rel_path = 'day.zip/a.mp4', "
+            "archive_rel_path = 'day.zip', member_path = 'a.mp4' WHERE id = ?",
+            (added.location.id,),
+        )
+    placed = await mover.rules.placed(rule)
+    assert placed is not None
+    disks.hangs(moving, "_size_or_none", about=first.path)
+
+    assert await mover.ready(placed) == []
+
+    assert lanes.stuck() == {"first": 1}, "the question was given up, not waited out"
+    await disks.answers()
+    assert [one.archive for one in await mover.ready(placed)] == ["day.zip"]
+
+
+async def test_a_full_disk_that_is_silent_is_promised_no_room_until_it_answers(
+    disks: SilentDisk,
+    two_folders: dict[str, Library],
+    mover: Mover,
+    library_store: LibraryStore,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    register_mover(mover)
+    first = two_folders["first"]
+    rule = await _rule(mover, library_store, first, two_folders["second"])
+    await add_file(first, "a.mp4")
+    monkeypatch.setattr(moving, "same_filesystem", lambda one, other: one == other)
+    disks.hangs(moving, "same_filesystem", about=first.path)
+
+    assert await mover.make_room(first.path, 1) is None
+    assert await mover._queue.live_payloads(MOVE_FILES) == []
+
+    await disks.answers()
+    room = await mover.make_room(first.path, 1)
+    assert room is not None and room.said == MAKING_ROOM
+    assert await mover._queue.live_payloads(MOVE_FILES) == [{"rule_id": rule.id}]
+
+
+async def test_a_rule_whose_source_stops_part_way_tells_of_what_it_moved_and_goes_back_in_line(
+    disks: SilentDisk,
+    two_folders: dict[str, Library],
+    mover: Mover,
+    temp_db: Database,
+    library_store: LibraryStore,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, second = two_folders["first"], two_folders["second"]
+    rule = await _rule(mover, library_store, first, second)
+    moved = await add_file(first, "a.mp4")
+    held = await add_file(first, "b.mkv", source="accepted.mkv")
+    async with temp_db.write() as connection:
+        for added, seen in ((moved, 10), (held, 20)):
+            await connection.execute(
+                "UPDATE asset_locations SET first_seen_at = ? WHERE id = ?",
+                (seen, added.location.id),
+            )
+    told: list[list[str]] = []
+
+    async def touched(ids: Sequence[str]) -> None:
+        told.append(list(ids))
+
+    monkeypatch.setattr(mover, "_touched", touched)
+    disks.hangs(transfer, "open", about=first.path / "b.mkv")
+
+    with pytest.raises(lanes.StoppedAnswering):
+        await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
+
+    assert told == [[moved.asset.id]]
+    assert _files(second.path) == ["a.mp4"]
+    await disks.answers()
+    await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
+    assert _files(second.path) == ["a.mp4", "b.mkv"] and _files(first.path) == []
+
+
+async def test_an_undo_of_several_moves_puts_back_what_answers_and_says_why_of_the_rest(
+    disks: SilentDisk,
+    two_folders: dict[str, Library],
+    organizer: Organizer,
+    library_store: LibraryStore,
+    add_file: Any,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(organize_service, "same_filesystem", lambda one, other: True)
+    done = []
+    for name, source in (("first", "accepted.mp4"), ("second", "accepted.mkv")):
+        added = await add_file(two_folders[name], f"day/{source}", source=source)
+        top = await _top(library_store, two_folders[name])
+        done.append(await organizer.move(added.asset.id, folder_id=top, actor=admin))
+    told: list[Sequence[str]] = []
+
+    async def touched(ids: Sequence[str]) -> None:
+        told.append(ids)
+
+    payload = json.dumps({"moves": [one.move_id for one in done]})
+    disks.hangs(os, "replace", about=two_folders["second"].path)
+
+    answer = await MoveReceipts(organizer, touched=touched).reverse(admin, "receipt-1", payload)
+
+    assert (answer.put_back, answer.of, answer.said) == (1, 2, NOT_ANSWERING)
+    assert told == [[done[0].asset_id]]
+    await disks.answers()
+    assert (two_folders["first"].path / "day" / "accepted.mp4").is_file()
+    assert (two_folders["second"].path / "accepted.mkv").is_file()
+
+
+async def test_an_undo_into_a_library_folder_that_does_not_answer_is_refused_by_its_name(
+    disks: SilentDisk,
+    two_folders: dict[str, Library],
+    organizer: Organizer,
+    library_store: LibraryStore,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    first, second = two_folders["first"], two_folders["second"]
+    added = await add_file(first, "clip.mp4")
+    top = await _top(library_store, second)
+    done = await organizer.move(added.asset.id, folder_id=top, actor=admin)
+    disks.hangs(Path, "is_dir", about=first.path)
+
+    with pytest.raises(OrganizeRefused, match="can't reach the library folder 'Videos'"):
+        await organizer.undo(done.move_id, actor=admin)
+
+    assert _files(second.path) == ["clip.mp4"]
+    await disks.answers()
+    await organizer.undo(done.move_id, actor=admin)
+    assert _files(first.path) == ["clip.mp4"] and _files(second.path) == []

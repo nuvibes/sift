@@ -5,6 +5,7 @@ kind of write that can move it, for whoever is looking."""
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 
 import pytest
 
@@ -146,6 +147,41 @@ async def test_a_slow_working_out_runs_behind_the_read_and_lands(
     assert first is not None
     assert await first is True
     await asyncio.sleep(0)
+
+
+async def test_a_group_named_whole_since_the_last_kept_is_dropped_before_its_faces_are_counted(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ada = await make_person(temp_db, "Ada Lovelace")
+    await pictures(store, service, ada, 0)
+    named, _ = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
+    left, _ = await group(temp_db, store, service, clip.asset.id, toward(a0=0.7), 3, settings)
+    assert len(await _agree(service)) == 2
+    service._near_cost = 60.0
+    await temp_db.execute("UPDATE face_tracks SET person_id = ? WHERE pile_id = ?", (ada, named))
+    counted: list[str] = []
+    real = service._repository.waiting_faces_of
+
+    async def counting(viewer: Viewer, pile_ids: Sequence[str]) -> dict[str, int]:
+        counted.extend(pile_ids)
+        return await real(viewer, pile_ids)
+
+    monkeypatch.setattr(service._repository, "waiting_faces_of", counting)
+
+    async with service._near_lock:  # The last kept still holds both.
+        cards, _total = await service.groups_that_may_be(admin, limit=50, offset=0)
+        assert len(await store.near_rows()) == 2
+
+    assert [one.pile_id for card in cards for one in card.groups] == [left]
+    assert counted == [left]
+    assert service._near_refresh is not None
+    assert await service._near_refresh is True
 
 
 async def _fresh_people(service: FaceService, viewer: Viewer) -> list[tuple[str, int]]:

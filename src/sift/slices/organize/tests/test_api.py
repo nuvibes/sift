@@ -19,7 +19,11 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.tests.silent_disk import SilentDisk
 from sift.main import create_app
+from sift.slices.organize import batch
+from sift.slices.organize import service as organize_service
 from sift.testing.auth import establish_session
 from sift.testing.library import (
     hide_for,
@@ -61,6 +65,16 @@ def library(tmp_path: Path) -> Path:
     directory = tmp_path / "media"
     directory.mkdir()
     return directory
+
+
+@pytest.fixture
+def disk(
+    client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[SilentDisk]:
+    """The library folder's own storage, which can be made to stop answering a question."""
+    silent = SilentDisk(monkeypatch, media=library)
+    yield silent
+    silent.release()
 
 
 def sign_in(client: TestClient, role: str) -> str:
@@ -543,7 +557,50 @@ def test_a_second_ordinary_refusal_does_not_overwrite_the_first_sentence(
     assert len(list((library / "right").iterdir())) == 1, "the one real file moved"
 
 
+@pytest.mark.parametrize(
+    ("before_it", "reason"),
+    [([], NOT_ANSWERING), (["01HX0000000000000000000404"], "Sift couldn't find the file.")],
+    ids=["alone", "after a file that is not there"],
+)
+def test_a_selection_on_a_disk_that_stops_answering_stays_and_says_so_once(
+    client: TestClient,
+    library: Path,
+    tmp_path: Path,
+    disk: SilentDisk,
+    before_it: list[str],
+    reason: str,
+) -> None:
+    _with_two_folders(client, library, tmp_path)
+    sign_in(client, "admin")
+    disk.hangs(organize_service, "same_filesystem", about=library / "left")
+
+    response = client.post(
+        "/api/assets/move",
+        json={"asset_ids": [*before_it, ASSET_ID], "folder_id": RIGHT_FOLDER},
+    )
+
+    assert response.status_code == 200, response.text
+    done = response.json()
+    assert (done["changed"], done["queued"], done["skipped"]) == (0, 0, len(before_it) + 1)
+    assert done["reason"] == reason
+    assert (library / "left" / "a.mp4").exists()
+
+
 # --- renaming a batch -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", ["/api/organize/rename/preview", "/api/organize/rename"])
+def test_a_batch_rename_on_a_disk_that_stops_answering_is_a_409_with_a_sentence(
+    client: TestClient, library: Path, tmp_path: Path, disk: SilentDisk, path: str
+) -> None:
+    seed(client, library, tmp_path)
+    sign_in(client, "admin")
+    disk.hangs(batch, "_listing", about=library)
+
+    response = client.post(path, json={"asset_ids": [ASSET_ID], "template": "Trip {n}"})
+
+    assert (response.status_code, response.json()["detail"]) == (409, NOT_ANSWERING)
+    assert (library / "clip.mp4").exists()
 
 
 def test_a_batch_rename_is_previewed_without_a_write_then_applied_with_one_receipt(

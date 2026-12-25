@@ -602,6 +602,20 @@ def test_the_rejection_log_says_what_was_refused_and_which_file(
     assert "cute_puppy.mp4" in record["path"]
 
 
+@pytest.mark.parametrize("tallied", [False, True])
+def test_a_refusal_its_caller_counts_has_no_line_of_its_own(
+    incoming: Path, settings: Settings, capsys: pytest.CaptureFixture[str], tallied: bool
+) -> None:
+    configure_logging("INFO")
+    bad = copy_fixture("disguised_exe.mp4", incoming)
+
+    with pytest.raises(IngressRejected) as caught:
+        verify_ingress(bad, origin=Origin.SCAN, settings=settings, tallied=tallied)
+
+    assert caught.value.reason is Reason.SIGNATURE_NOT_ALLOWED
+    assert ("security.ingress_rejected" in capsys.readouterr().out) is not tallied
+
+
 def test_the_rejection_log_still_loses_the_account_name(
     incoming: Path,
     settings: Settings,

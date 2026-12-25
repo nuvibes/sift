@@ -303,6 +303,20 @@ async def test_a_place_whose_name_is_taken_by_another_library_is_refused(
         await service.create("work", MAKER, place=str(tmp_path / "Elsewhere"))
 
 
+async def test_a_place_that_already_holds_a_folder_by_that_name_is_refused_and_left_alone(
+    service: LibrariesService, settings: Settings, tmp_path: Path
+) -> None:
+    place = tmp_path / "Elsewhere"
+    (place / "Work").mkdir(parents=True)
+    (place / "Work" / "notes.txt").write_text("somebody's own", encoding="utf-8")
+
+    with pytest.raises(NameTaken, match="already a folder by that name"):
+        await service.create("Work", MAKER, place=str(place))
+
+    assert [one.name for one in (place / "Work").iterdir()] == ["notes.txt"]
+    assert not (settings.data_dir / HANDOFF_FILENAME).exists()
+
+
 async def test_a_library_that_fails_in_a_chosen_place_is_not_listed(
     service: LibrariesService, tmp_path: Path
 ) -> None:

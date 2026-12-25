@@ -9,6 +9,7 @@ library afterwards.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor, Reversal, record_event
 from sift.kernel.vocabulary import RENAME_QUEUE, Subject
+from sift.slices.organize import moved_outside
 from sift.slices.organize import schema as organize_schema
 from sift.slices.organize.service import (
     NotAllowed,
@@ -637,3 +639,28 @@ async def test_a_move_sift_makes_on_its_own_is_not_on_app_history(
     assert (
         await temp_db.fetch_one("SELECT 1 FROM workbench_decisions WHERE queue <> 'ledger'") is None
     )
+
+
+async def test_a_move_another_program_made_is_recorded_as_nobodys_and_can_be_undone(
+    organizer: Organizer, temp_db: Database, managed: Library, add_file: Any, admin: Viewer
+) -> None:
+    before = (await add_file(managed, "clip.mp4")).location
+    (managed.path / "clip.mp4").rename(managed.path / "beach.mp4")
+    after = replace(before, rel_path="beach.mp4", filename="beach.mp4")
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE asset_locations SET rel_path = ?, filename = ? WHERE id = ?",
+            (after.rel_path, after.filename, after.id),
+        )
+        statement, values = moved_outside(before, after, 1_700_000_000)
+        # nosemgrep: sift-no-string-built-sql (the slice's own statement)
+        await connection.execute(statement, values)
+
+    row = await temp_db.fetch_one("SELECT * FROM file_moves")
+
+    assert row is not None
+    assert (row["from_rel_path"], row["to_rel_path"]) == ("clip.mp4", "beach.mp4")
+    assert (row["moved_by"], row["moved_by_sift"], row["reason"]) == (None, 0, None)
+    assert await organizer.undoable(before.asset_id) == (row["id"], "move")
+    await organizer.undo(str(row["id"]), actor=admin)
+    assert (managed.path / "clip.mp4").is_file()

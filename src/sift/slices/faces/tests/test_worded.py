@@ -183,3 +183,8 @@ def test_a_receipt_whose_payload_names_no_person_and_faces_keeps_its_stored_word
     assert identified_said(a_list) is None
     assert identified_said(_receipt({"person_id": "01P"}, title)) is None
     assert identified_said(_receipt({"person_id": "", "track_ids": ["a"]}, title)) is None
+
+
+def test_a_receipt_with_a_title_no_build_wrote_keeps_its_stored_words() -> None:
+    held: dict[str, object] = {"person_id": "01P", "track_ids": ["a"]}
+    assert identified_said(_receipt(held, "Something else about 1 face")) is None

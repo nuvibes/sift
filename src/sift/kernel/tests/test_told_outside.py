@@ -69,3 +69,9 @@ def test_what_has_no_name_to_give_is_left_out_and_kept_at_home() -> None:
     assert told.path_told("Q:\\Attic") == "Q:\\Attic"
     assert told.machine_told("frontdeskpcs") == "frontdeskpcs"
     assert told.named_by_path_told({"Q:\\": 1}) == {"Q:\\": 1}
+
+
+def test_a_screen_can_ask_whether_its_answer_goes_outside() -> None:
+    assert told.answering_outside() is True
+    told.answering(outside=False)
+    assert told.answering_outside() is False

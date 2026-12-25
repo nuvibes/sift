@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 import pytest
 
@@ -13,6 +14,8 @@ from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs.activity_chores import _housekeeping
 from sift.slices.media_jobs.activity_families import NO_ROOM, _families
 from sift.slices.media_jobs.activity_wire import KindOfWork
+from sift.slices.media_jobs.pooled import FIRST_FILES
+from sift.slices.media_jobs.presses import Presses
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("clean_handlers")]
 
@@ -66,3 +69,21 @@ async def test_a_chore_with_work_waiting_says_the_disk_is_full() -> None:
     assert reason_of(full) == NO_ROOM
     room = await _housekeeping(_Queue(), summary, None, None, room=True)  # type: ignore[arg-type]
     assert reason_of(room) is None
+
+
+async def test_a_press_a_full_disk_holds_says_so_and_no_time_is_being_worked_out() -> None:
+    async def nothing(_context: object) -> None:
+        return None
+
+    register_handler("drawing", nothing, name="Drawing", family=Family.GENERATE)
+    work = {"drawing": KindOfWork(done=0, outstanding=3, failed=0, left_units=3.0)}
+
+    queue: Any = _Queue()
+
+    async def pressed(room: bool) -> tuple[str | None, str | None]:
+        presses = {Family.GENERATE: Presses(live=3)}
+        rows = await _families(work, None, _board(room), None, queue, presses=presses)
+        return rows["generate"].reason, rows["generate"].time_unknown
+
+    assert await pressed(room=False) == (NO_ROOM, None)
+    assert await pressed(room=True) == (None, FIRST_FILES)

@@ -1177,3 +1177,59 @@ def test_a_model_loaded_again_when_the_card_fails_is_loaded_once_on_the_processo
         ("load", ""),
         ("run", ""),
     ]
+
+
+def test_the_memory_read_is_that_of_the_process_there_is_now(
+    store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The job is Windows' own, so its reading is stood in; which process it is read of is not."""
+    import io
+
+    class ScriptedChild:
+        pid = 1
+        returncode = 0
+
+        def __init__(self, committed: int, *frames: dict[str, Any]) -> None:
+            self.committed = committed
+            self.stdin = io.BytesIO()
+            self.stdout = io.BytesIO()
+            send(self.stdout, {"ok": True})
+            for frame in frames:
+                send(self.stdout, frame)
+            self.stdout.seek(0)
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+        def kill(self) -> None:
+            pass
+
+        def poll(self) -> int:
+            return 0
+
+    def committed_by(process: ScriptedChild | None) -> int | None:
+        return None if process is None else process.committed
+
+    loaded = {"inputs": ["input"], "outputs": ["output"], "device": "x"}
+    children = [ScriptedChild(300, loaded), ScriptedChild(700, loaded, {"outputs": []})]
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: children.pop(0))
+    monkeypatch.setattr(ml_child, "read_peak", committed_by)
+    runner = ChildRunner(store, machine(), device="cpu", feature="Probe")
+    weight = Weight(
+        id="x", role="reader", family="probe", revision="1", url="", digest="", size_bytes=0,
+        archive_member=None, licence="MIT",
+    )  # fmt: skip
+    blob = np.ones((1, 2), dtype=np.float32)
+
+    assert runner.peak_memory() is None, "no process has started"
+    handle = runner.load(weight)
+    assert runner.peak_memory() == 300
+
+    with pytest.raises(ml_child.ChildStopped):
+        runner.run(handle, blob)
+    assert runner.peak_memory() is None, "that process has ended"
+
+    assert runner.run(handle, blob) == []
+    assert runner.peak_memory() == 700
+    runner.unload()
+    assert runner.peak_memory() is None

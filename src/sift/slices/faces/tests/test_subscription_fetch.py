@@ -284,3 +284,82 @@ def test_the_address_s_host_is_all_that_is_kept_in_the_clear() -> None:
     )
     assert subscription_fetch.refusal_of_address("https:///f.zip") == subscription_fetch.NO_HOST
     assert subscription_fetch.refusal_of_address("https://faces.example/f.zip") is None
+
+
+def test_an_address_nothing_can_read_has_no_host_and_is_refused() -> None:
+    unreadable = "https://[::1/f.zip"
+    assert subscription_fetch.host_of(unreadable) == ""
+    assert subscription_fetch.refusal_of_address(unreadable) == subscription_fetch.NO_HOST
+
+
+@pytest.mark.usefixtures("stand_in_is_public")
+async def test_a_redirect_that_names_nowhere_is_said_as_the_error_it_is() -> None:
+    answer = b"HTTP/1.1 302 Found\r\nContent-Length: 0\r\n\r\n"
+    async with _server(PUBLIC, _answering(answer, [])) as port:
+        with pytest.raises(Refused) as refused:
+            await _ask(f"http://{PUBLIC}:{port}/faces.zip")
+    assert (str(refused.value), refused.value.reason) == (
+        subscription_fetch.answered(302),
+        "status",
+    )
+
+
+@pytest.mark.usefixtures("stand_in_is_public")
+async def test_an_address_that_only_redirects_is_given_up_after_the_last_hop() -> None:
+    seen: list[bytes] = []
+    answer = b"HTTP/1.1 302 Found\r\nLocation: /faces.zip\r\nContent-Length: 0\r\n\r\n"
+    async with _server(PUBLIC, _answering(answer, seen)) as port:
+        with pytest.raises(Refused) as refused:
+            await _ask(f"http://{PUBLIC}:{port}/faces.zip")
+    assert (str(refused.value), refused.value.reason) == (
+        subscription_fetch.TOO_MANY_HOPS,
+        "too_many_redirects",
+    )
+    assert len(seen) == subscription_fetch.MOST_HOPS + 1
+
+
+@pytest.mark.usefixtures("stand_in_is_public")
+async def test_an_address_that_turned_private_after_the_vetting_is_refused_on_connecting() -> None:
+    """A name can answer a public address when it is vetted and a private one when it is asked."""
+
+    async def looked_public(url: str, here: bool) -> None:
+        return None
+
+    seen: list[bytes] = []
+    async with _server("127.0.0.1", _answering(_FILE, seen)) as port:
+        with pytest.raises(Refused) as refused:
+            await fetch(
+                f"http://127.0.0.1:{port}/faces.zip",
+                etag=None,
+                modified=None,
+                opener=_direct,
+                vet=looked_public,
+            )
+    assert (str(refused.value), refused.value.reason) == (
+        subscription_fetch.PRIVATE,
+        "private_address",
+    )
+    assert seen == []
+
+
+@pytest.mark.usefixtures("stand_in_is_public")
+async def test_an_address_nothing_answers_at_is_said_as_not_reached() -> None:
+    async def hangs_up(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readuntil(b"\r\n\r\n")
+        writer.close()
+
+    async with _server(PUBLIC, hangs_up) as port:
+        with pytest.raises(Refused) as refused:
+            await _ask(f"http://{PUBLIC}:{port}/faces.zip")
+    assert (str(refused.value), refused.value.reason) == (subscription_fetch.UNREACHED, "unreached")
+
+
+async def test_a_name_that_cannot_be_looked_up_now_is_said_as_not_reached() -> None:
+    async def no_network(url: str, here: bool) -> None:
+        raise OSError("the resolver is not answering")
+
+    with pytest.raises(Refused) as refused:
+        await fetch(
+            "https://faces.example/f.zip", etag=None, modified=None, opener=_direct, vet=no_network
+        )
+    assert (str(refused.value), refused.value.reason) == (subscription_fetch.UNREACHED, "unreached")

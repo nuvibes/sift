@@ -16,7 +16,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
 from sift.slices.faces import schema as faces_schema
-from sift.slices.faces.folder_import import Tally
+from sift.slices.faces.folder_import import Tally, beside_photos
 from sift.slices.faces.references import PersonReport
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
@@ -122,6 +122,14 @@ def test_the_report_says_the_folders_passed_over() -> None:
     assert tally.people == 0
     assert tally.to_check == {}
     assert "2 folders skipped, already imported before." in tally.said()
+
+
+def test_a_folder_passed_over_is_not_listed_as_one_to_check(tmp_path: Path) -> None:
+    """Passed over unread, it reports no pictures, and is not said to hold none."""
+    assert beside_photos(PersonReport(name="Bryn Calloway", already=True), tmp_path) == []
+    assert beside_photos(PersonReport(name="Bryn Calloway"), tmp_path) == [
+        ("Bryn Calloway", "no_photos")
+    ]
 
 
 async def test_a_library_before_43_gains_the_read_pictures_and_twice_is_once(

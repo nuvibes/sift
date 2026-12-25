@@ -416,6 +416,27 @@ async def test_an_undo_puts_back_the_names_it_can_read_and_passes_over_the_rest(
     assert (back.person_id, back.attribution) == (RASHA, Attribution.MATCHED)
 
 
+async def test_the_undo_of_a_receipt_from_before_times_were_kept_still_names_the_face(
+    library: Database, service: FaceService, store: Store, admin: Viewer
+) -> None:
+    """Such a receipt holds who, how and how surely, and no time."""
+    service._recorder = WorkbenchStore(library)
+    asset, track = await _filed(library, service, WREN, None)
+    run = await service.answer_disagreements(admin, WREN, yes=True, asset_ids=[asset])
+    receipt = await library.fetch_one(
+        "SELECT payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
+    )
+    assert receipt is not None
+    payload = json.loads(receipt["payload"])
+    payload["named_before"] = {one: was[:3] for one, was in payload["named_before"].items()}
+
+    assert await IdentifiedRecords(service).reverse(admin, run.decision_id, json.dumps(payload))
+
+    back = (await store.tracks([track]))[track]
+    assert (back.person_id, back.attribution) == (RASHA, Attribution.MATCHED)
+    assert back.confidence == 0.8
+
+
 async def test_only_a_passs_filing_is_taken_off(library: Database, store: Store) -> None:
     """A name somebody put on by hand is not what a No about a pass's filing is about."""
     await library.execute(

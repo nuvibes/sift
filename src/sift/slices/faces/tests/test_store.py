@@ -9,6 +9,7 @@ into the way around the first one.
 
 from __future__ import annotations
 
+import asyncio
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -30,10 +31,18 @@ from sift.kernel.content import (
     VerdictProduct,
 )
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.ledger import Actor
-from sift.slices.faces import recognize, store_grouping, store_piles, store_records, tracking
+from sift.slices.faces import (
+    recognize,
+    store_grouping,
+    store_piles,
+    store_records,
+    store_removals,
+    tracking,
+)
 from sift.slices.faces.models import (
     Appearance,
     Attribution,
@@ -281,6 +290,35 @@ async def test_a_pass_that_writes_a_picture_where_the_last_one_was_keeps_it(
     await record(store, clip.asset.id, count=1)
 
     assert first[0].is_file()
+
+
+async def test_removing_many_faces_rests_between_two_writes(
+    store: Store, clip: Ingested, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page a write, and the pause the last page earned before the next, so others may write."""
+    track_ids = await record(store, clip.asset.id, count=3)
+
+    class Paced(PagePacer):
+        def held(self, held_ms: float, *, carried: int | None = None) -> None:
+            self.pause = 0.0123
+
+    rested: list[float] = []
+    real = asyncio.sleep
+
+    async def sleep(seconds: float) -> None:
+        rested.append(seconds)
+        await real(seconds)
+
+    monkeypatch.setattr(store_removals, "FILED_FIRST", 1)
+    monkeypatch.setattr(store_removals, "PagePacer", Paced)
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    writes = Writes(temp_db, monkeypatch)
+
+    assert await store.remove_faces(track_ids) == 3
+
+    assert writes.opened == 3
+    assert rested.count(0.0123) == 2
+    assert await store.tracks_of(clip.asset.id) == []
 
 
 async def test_removing_a_face_from_a_file_with_no_scan_row_is_not_an_error(

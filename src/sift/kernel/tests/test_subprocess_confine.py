@@ -402,6 +402,13 @@ def test_a_launchers_words_say_where_the_real_one_goes(named: str, says: str) ->
     assert "Put" not in str(sp._launcher("python"))
 
 
+def test_a_launchers_refusal_is_known_again_inside_another_error() -> None:
+    refused = sp._launcher("ffmpeg")
+    assert sp.says_launcher(refused)
+    assert sp.says_launcher(RuntimeError(f"No preview was made: {refused}"))
+    assert not sp.says_launcher(sp.SubprocessError("ffmpeg failed: moov atom not found"))
+
+
 @pytest.mark.parametrize(
     ("named", "found"),
     [("ffmpeg", "path"), ("C:/pack/vendor/bin/ffmpeg.exe", "shipped"), ("C:/x/ffmpeg", "setting")],

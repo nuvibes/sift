@@ -27,13 +27,16 @@ def the_backup_from(when: float) -> str:
 
 
 def moment_in_name(name: str) -> float | None:
-    """When an automatic backup was taken, read from its name, or None for a name with no stamp."""
+    """When an automatic backup was taken, read from its name, or None for a name with no stamp
+    or with a stamp that is no real moment (a renamed file)."""
     found = _STAMP_IN_NAME.search(name)
     if found is None:
         return None
-    return datetime.strptime(
-        found["stamp"] + (found["offset"] or "+0000"), "%Y%m%d-%H%M%S%z"
-    ).timestamp()
+    try:
+        taken = datetime.strptime(found["stamp"] + (found["offset"] or "+0000"), "%Y%m%d-%H%M%S%z")
+    except ValueError:
+        return None
+    return taken.timestamp()
 
 
 def _by_age(entry: Path) -> tuple[float, str]:

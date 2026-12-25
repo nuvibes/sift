@@ -13,6 +13,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel.db import Database
+from sift.kernel.settings_registry import SettingError
 from sift.slices.backup import recycle
 from sift.slices.backup import service as service_module
 from sift.slices.backup.naming import filename_for
@@ -161,6 +162,69 @@ async def test_a_folder_that_cannot_be_read_whole_loses_nothing_and_says_so(
     assert all(entry.is_file() for entry in automatic)
 
 
+async def test_a_backup_folder_that_has_gone_keeps_and_deletes_nothing(
+    backup: BackupService, folder: Path, actors: Actors, preferences: SettingsService
+) -> None:
+    folder.rmdir()
+
+    shown = await backup.keeping(ONE_DAY_ONLY)
+
+    assert (shown.folder, shown.readable, shown.kept, shown.going) == ("", False, (), ())
+    with pytest.raises(NotThere, match="nothing was deleted"):
+        await backup.prune(actors.admin, ONE_DAY_ONLY, [])
+    assert await preferences.get_app(DAILY_KEY) == 7, "the figures were saved on a refusal"
+
+
+async def test_only_files_still_there_are_counted_as_backups(
+    backup: BackupService, fake_clock: FakeClock, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A folder by a backup's name is not one, and neither is a file taken away mid-listing."""
+    automatic, by_hand = await _five_days(backup, fake_clock, folder)
+    mine = await backup.library_mark()
+    (folder / filename_for(fake_clock.now(), library=mine)).mkdir()
+    taken_away = automatic[0]
+    is_file = Path.is_file
+
+    def then_taken(entry: Path) -> bool:
+        there = is_file(entry)
+        if entry.name == taken_away.name:
+            entry.unlink(missing_ok=True)
+        return there
+
+    monkeypatch.setattr(Path, "is_file", then_taken)
+
+    shown = await backup.keeping(ONE_DAY_ONLY)
+
+    assert shown.readable
+    listed = [one.name for one, _ in shown.kept] + [one.name for one in shown.going]
+    assert sorted(listed) == sorted(one.name for one in (*automatic[1:], by_hand))
+
+
+async def test_a_backup_already_gone_when_its_turn_comes_frees_nothing_and_stops_nothing(
+    backup: BackupService,
+    preferences: SettingsService,
+    fake_clock: FakeClock,
+    folder: Path,
+    actors: Actors,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Somebody deletes the oldest one while the new backup is being written."""
+    await preferences.apply(actors.admin, {DAILY_KEY: 1, WEEKLY_KEY: 0, MONTHLY_KEY: 0})
+    automatic, by_hand = await _five_days(backup, fake_clock, folder)
+    uncached_log(monkeypatch, service_module)
+
+    def meanwhile() -> bool:
+        automatic[0].unlink(missing_ok=True)
+        return False
+
+    with capture_logs() as logs:
+        saved = await backup.run_scheduled(stopped=meanwhile)
+
+    assert sorted(entry.name for entry in folder.iterdir()) == sorted([saved.name, by_hand.name])
+    rotated = next(line for line in logs if line["event"] == "backup.rotated")
+    assert rotated["bytes"] == 100 + 200 + 300 + 400
+
+
 async def test_the_schedules_rotation_logs_the_count_and_the_bytes(
     backup: BackupService,
     preferences: SettingsService,
@@ -192,3 +256,12 @@ async def test_the_retired_age_rule_reads_and_writes_the_days_kept(
     assert await preferences.get_app("backup.keep_days") == 14
     await preferences.apply(actors.admin, {"backup.keep_days": 0})
     assert await preferences.get_app(DAILY_KEY) == 14
+
+
+@pytest.mark.parametrize("typed", ["soon", None])
+async def test_the_retired_age_rule_refuses_what_is_no_number_of_days(
+    preferences: SettingsService, actors: Actors, typed: object
+) -> None:
+    with pytest.raises(SettingError, match="Enter a number of days"):
+        await preferences.apply(actors.admin, {"backup.keep_days": typed})
+    assert await preferences.get_app(DAILY_KEY) == 7

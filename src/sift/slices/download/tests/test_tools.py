@@ -272,6 +272,24 @@ def test_a_changed_tool_file_is_asked_again(
     assert len(launches) == 6
 
 
+def test_a_tool_file_that_appears_is_asked_again_and_one_still_missing_is_not(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    ytdlp = tmp_path / "yt-dlp.exe"
+    monkeypatch.setattr(tools, "YTDLP_BINARY", str(ytdlp))
+    launches = _counted(monkeypatch)
+    client.get("/api/download-tools")
+    tools.MEASURED.forget()
+    client.get("/api/download-tools")
+    assert len(launches) == 3, "nothing changed, so the kept answer stands"
+    tools.MEASURED.forget()
+    ytdlp.write_bytes(b"one build")
+
+    client.get("/api/download-tools")
+
+    assert len(launches) == 6
+
+
 def test_a_tool_that_did_not_answer_is_asked_again_at_the_next_start(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

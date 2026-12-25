@@ -4,6 +4,7 @@ it back, and the pictures an Undo needs are left alone in between."""
 
 from __future__ import annotations
 
+import json
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 
@@ -13,7 +14,12 @@ from fastapi.testclient import TestClient
 from sift.kernel.config import Settings, get_settings
 from sift.kernel.db import Database
 from sift.kernel.tidy import Resources
-from sift.slices.faces.service_pack_removal import TAKEN_IN_AGAIN
+from sift.kernel.workbench import DOER, Recorded, Worded
+from sift.slices.faces.service_pack_removal import (
+    PACK_REMOVED_QUEUE,
+    TAKEN_IN_AGAIN,
+    RemovedPackRecords,
+)
 from sift.slices.faces.store_pack_removal import PICTURE
 from sift.slices.faces.tests import test_routes
 from sift.slices.faces.tests.test_routes import _INSERT_PERSON, db_path, sign_in, write
@@ -176,6 +182,66 @@ def test_an_undo_after_the_file_was_imported_again_puts_nothing_back(client: Tes
     assert undo.status_code == 200, undo.text
     assert (undo.json()["undone"], undo.json()["said"]) == (False, TAKEN_IN_AGAIN)
     assert read_rows(db_path(client), "SELECT id FROM face_references WHERE id = 'r1'") == []
+
+
+def test_an_undo_passes_over_a_kept_row_it_cannot_read(client: TestClient) -> None:
+    sign_in(client, "admin")
+    _held(client)
+    before = read_rows(db_path(client), "SELECT * FROM face_references ORDER BY id")
+    decision = client.delete("/api/faces/packs/pk").json()["decision_id"]
+    unreadable = json.dumps({"table": "face_references", "row": None})
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO undo_rows (receipt_id, seq, row) VALUES (?, 1000, ?)",
+                (decision, unreadable),
+            )
+        ],
+    )
+
+    undo = client.post(f"/api/workbench/decisions/{decision}/undo")
+
+    assert (undo.status_code, undo.json()["undone"]) == (200, True), undo.text
+    assert read_rows(db_path(client), "SELECT * FROM face_references ORDER BY id") == before
+
+
+def test_an_undo_with_nothing_kept_puts_nothing_back_and_blames_no_newer_file(
+    client: TestClient,
+) -> None:
+    sign_in(client, "admin")
+    _held(client)
+    decision = client.delete("/api/faces/packs/pk").json()["decision_id"]
+    write(db_path(client), [("DELETE FROM undo_rows WHERE receipt_id = ?", (decision,))])
+
+    undo = client.post(f"/api/workbench/decisions/{decision}/undo")
+
+    assert undo.status_code == 200, undo.text
+    assert undo.json()["undone"] is False
+    assert undo.json()["said"] != TAKEN_IN_AGAIN
+    assert read_rows(db_path(client), "SELECT id FROM face_packs WHERE id = 'pk'") == []
+
+
+def _worded(payload: dict[str, object]) -> Worded | None:
+    records = RemovedPackRecords(None)  # type: ignore[arg-type]
+    return records.worded(
+        Recorded(
+            id="01R",
+            queue=PACK_REMOVED_QUEUE,
+            payload=json.dumps(payload),
+            title="",
+            detail="",
+            decided_at=0,
+        )
+    )
+
+
+def test_a_removal_that_took_nothing_else_says_only_that_the_file_went() -> None:
+    assert _worded({"file": "Studio Faces", "faces": 0, "waiting": 0}) == Worded(
+        said=(DOER, " removed the facial fingerprints file Studio Faces")
+    )
+    # Without its counts there is nothing to word it from.
+    assert _worded({"file": "Studio Faces", "faces": 2}) is None
 
 
 def test_a_guest_can_neither_list_nor_remove_a_file(client: TestClient) -> None:

@@ -550,6 +550,7 @@ def test_a_backup_is_named_on_the_machines_clock_with_its_offset(
     assert is_backup_filename(older, library=_MINE)
     assert moment_in_name(older) == evening
     assert moment_in_name("holiday.mp4") is None
+    assert moment_in_name("sift-backup-ab12-20260230-030000-0.2.0.zip") is None
     assert the_backup_from(evening) == "the backup from 15 September 2026"
 
 

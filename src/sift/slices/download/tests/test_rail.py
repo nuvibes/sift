@@ -109,6 +109,21 @@ async def test_each_waiting_site_is_named_once_the_most_downloads_first(
     ]
 
 
+async def test_an_address_with_no_site_in_it_is_counted_and_named_nowhere(
+    download_service: DownloadService, temp_db: Database
+) -> None:
+    """A row whose address has no scheme names no host, so no Site can be asked for its cookies."""
+    nameless = await download_service.submit_url(url="https://clips.example/1")
+    await _parked(temp_db, nameless, "It needs cookies.")
+    await temp_db.execute("UPDATE downloads SET url = 'clips' WHERE id = ?", (nameless,))
+    named = await download_service.submit_url(url="https://www.tiktok.com/@a/video/1")
+    await _parked(temp_db, named, "It needs cookies.")
+
+    facts = await download_service.rail(paused=False)
+    assert facts.waiting_for_cookies == 2
+    assert facts.sites_waiting == (SiteWaiting("tiktok", "TikTok", 1),)
+
+
 async def test_a_download_waiting_for_the_password_asks_no_site_for_cookies(
     download_service: DownloadService, temp_db: Database
 ) -> None:

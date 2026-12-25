@@ -12,7 +12,17 @@ from pydantic import ConfigDict
 from sift.kernel.access import sentences as say
 from sift.kernel.access.catalog import EntityMaker
 from sift.kernel.access.history import Actor, Detail, Event, Link, Undo
-from sift.kernel.wire import HistoryLink, Wire, history_event, link_of, made_by_wire
+from sift.kernel.access.sentences_ledger import Group
+from sift.kernel.wire import (
+    FilterProblem,
+    HistoryLink,
+    Wire,
+    details_on,
+    filter_problems,
+    history_event,
+    link_of,
+    made_by_wire,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -191,3 +201,51 @@ def test_a_link_crosses_the_wire_field_for_field() -> None:
 
     assert set(HistoryLink.model_fields) == {one.name for one in dataclasses.fields(Link)}
     assert sent.model_dump() == dataclasses.asdict(link)
+
+
+def test_each_filter_problem_crosses_with_its_field_its_reason_and_its_kind() -> None:
+    """In the order found: a screen shows a filter's reason beside it, and `too_many`'s alone."""
+    sent = filter_problems(
+        [
+            ("width", "tall", "Enter a number.", "value"),
+            ("", "", "Use at most 32 filters.", "too_many"),
+        ]
+    )
+
+    assert sent == [
+        FilterProblem(field="width", value="tall", reason="Enter a number.", kind="value"),
+        FilterProblem(field="", value="", reason="Use at most 32 filters.", kind="too_many"),
+    ]
+    assert filter_problems([]) == []
+
+
+def test_what_a_line_counts_opens_to_each_thing_under_the_lines_own_words() -> None:
+    sent = details_on(
+        [
+            Group(
+                kind="person",
+                words="2 people",
+                things=(
+                    say.thing("person", "p1", "Ada Lumen"),
+                    say.thing("person", "p2", "Bex Corrow", href="/people/p2", gone=True),
+                ),
+            )
+        ]
+    )
+
+    assert [one.model_dump() for one in sent] == [
+        {
+            "kind": "person",
+            "words": "2 people",
+            "entries": [
+                {"kind": "person", "id": "p1", "name": "Ada Lumen", "href": None, "gone": False},
+                {
+                    "kind": "person",
+                    "id": "p2",
+                    "name": "Bex Corrow",
+                    "href": "/people/p2",
+                    "gone": True,
+                },
+            ],
+        }
+    ]

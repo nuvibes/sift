@@ -1714,6 +1714,7 @@ def test_a_tool_with_no_job_or_an_unreadable_one_read_nothing_we_can_say() -> No
     import subprocess
 
     assert sp._read_bytes(None) == 0
+    assert sp.read_peak(None) is None
 
     class Refusing:
         def QueryInformationJobObject(self, *args: object) -> int:
@@ -1724,6 +1725,7 @@ def test_a_tool_with_no_job_or_an_unreadable_one_read_nothing_we_can_say() -> No
         process.wait(EVENTUALLY_SECONDS)
         sp._JOBS[process] = weakref.finalize(process, lambda *args: None, Refusing(), 1, None)
         assert sp._read_bytes(process) == 0
+        assert sp.read_peak(process) is None, "an unread peak is not a peak of nothing"
     finally:
         sp._JOBS.pop(process, None)
 

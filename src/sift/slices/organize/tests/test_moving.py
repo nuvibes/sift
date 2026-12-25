@@ -16,12 +16,14 @@ from typing import Any
 
 import pytest
 
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobHeld, JobPaused, JobQueue
 from sift.kernel.sizes import size_said
 from sift.kernel.storage_waits import digest_past_cache
+from sift.kernel.vocabulary import Subject
+from sift.kernel.workbench import DOER, Named, Recorded
 from sift.slices.organize import moving, transfer
 from sift.slices.organize import service as organize_service
 from sift.slices.organize.moving import (
@@ -29,6 +31,7 @@ from sift.slices.organize.moving import (
     FULL,
     MOVE_FILES,
     Mover,
+    MoveReceipts,
     pace_of,
     register_mover,
     waited,
@@ -744,6 +747,33 @@ async def test_a_picture_whose_archive_is_not_on_the_disk_is_not_ready(
     assert await mover.ready(placed) == []
 
 
+async def test_an_archive_in_a_library_folder_removed_meanwhile_is_not_ready(
+    mover: Mover,
+    temp_db: Database,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rule = await _rule(mover, library_store, managed, second_managed)
+    added = await add_file(managed, "a.mp4")
+    (managed.path / "a.mp4").rename(managed.path / "day.zip")
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE asset_locations SET rel_path = 'day.zip/a.mp4', "
+            "archive_rel_path = 'day.zip', member_path = 'a.mp4' WHERE id = ?",
+            (added.location.id,),
+        )
+    placed = await mover.rules.placed(rule)
+    assert placed is not None
+    assert [one.archive for one in await mover.ready(placed)] == ["day.zip"]
+
+    monkeypatch.setattr(library_store, "get_root", _nowhere)
+
+    assert await mover.ready(placed) == []
+
+
 async def test_the_look_keeps_going_until_told_to_stop_and_outlives_a_failure(
     mover: Mover, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -952,3 +982,39 @@ async def test_of_a_file_stored_twice_only_the_copy_under_the_rule_is_ready(
 
 async def test_a_move_to_a_library_folder_removed_meanwhile_goes_one_file_at_a_time() -> None:
     assert (await pace_of(None)).width == 1
+
+
+# --- the line on App History ----------------------------------------------------------------------
+
+
+def test_a_moves_line_names_the_file_and_the_folder_where_it_knows_them() -> None:
+    receipts = MoveReceipts(None, touched=_nowhere)  # type: ignore[arg-type]
+
+    def line(*subjects: Subject, folder: str | None = None) -> tuple[object, ...] | None:
+        worded = receipts.worded(
+            Recorded(
+                id="r",
+                queue="file-move",
+                payload="{}",
+                title="",
+                detail="",
+                decided_at=0,
+                subjects=subjects,
+                object_id=folder,
+                object_name="Trips",
+            )
+        )
+        return None if worded is None else worded.said
+
+    beach = Subject(kind="asset", id="a1", name="beach.mp4")
+    file = Named(kind="asset", id="a1", recorded="beach.mp4")
+    trips = Named(kind="folder", id="f1", recorded="Trips", kind_said=True)
+    assert line(beach, folder="f1") == (DOER, " moved ", file, " to ", trips)
+    assert line(beach) == (DOER, " moved ", file)
+    assert line(folder="f1") is None, "a line that names no file is left to the record's own words"
+
+
+async def test_a_moves_line_draws_no_pictures() -> None:
+    receipts = MoveReceipts(None, touched=_nowhere)  # type: ignore[arg-type]
+    viewer = Viewer(id="u", role=Role.ADMIN)
+    assert await receipts.pictures_of(viewer, '{"moves": ["m1"]}') == ()

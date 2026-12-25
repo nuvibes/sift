@@ -201,3 +201,25 @@ async def test_a_pass_says_how_many_of_its_waiting_files_nothing_will_start(
     assert (arriving.waiting, arriving.waiting_for_task) == (83, 47)
     assert running.waiting_for_task == STANDING
     assert nothing.waiting_for_task == 0
+
+
+@pytest.mark.parametrize(
+    ("standing", "said"),
+    [({"preview": 4}, "4 more wait until their own task runs."), ({"thumbnail": 4}, None)],
+)
+async def test_files_standing_for_work_not_counted_yet_are_not_said_as_none_waiting(
+    temp_db: Database, standing: dict[str, int], said: str | None
+) -> None:
+    """A row whose lines are made for the same files says how many wait by those lines alone."""
+    for name in ("preview", "sprite", "thumbnail"):
+        register_handler(name, _nothing, name=name, family=Family.GENERATE, by_itself=True)
+    book = await _ledger(temp_db)
+    work = {
+        name: KindOfWork(done=5, outstanding=1, failed=0, waiting=5, total=10)
+        for name in ("preview", "sprite")
+    }
+
+    families = await _families(work, book, Switchboard(), held={}, standing=standing)
+
+    row = families["generate"]
+    assert (row.waiting_files, row.for_task) == (5, said)

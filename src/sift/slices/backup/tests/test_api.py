@@ -25,8 +25,11 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import JobContext, WorkerPool
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
+from sift.slices.backup import DAILY_KEY, recycle
 from sift.slices.backup.jobs import run_backup
+from sift.slices.backup.naming import filename_for
 from sift.slices.backup.service import BACKING_UP, BUSY, RESTORING, SERVICE
+from sift.slices.settings_hub import SERVICE as SETTINGS
 from sift.testing.auth import establish_session
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
@@ -337,8 +340,6 @@ def test_the_unmarked_backups_are_listed_and_one_is_deleted_by_its_name(
 ) -> None:
     """The list names the backups no rule deletes; a Delete takes the one named and answers the
     list as it stands. A name the list does not hold is a 404 and deletes nothing."""
-    from sift.slices.backup import recycle
-
     monkeypatch.setattr(recycle, "has_recycle_bin", lambda _place: False)
     sign_in(app, Role.ADMIN)
     folder = get_settings().data_dir / "backups"
@@ -492,3 +493,57 @@ def test_the_kept_figures_are_checked_at_the_door_and_asking_deletes_nothing(
     pressed = app.post("/api/backup/kept", json={**figures, "going": []})
     assert pressed.status_code == 200
     assert app.get("/api/backup/schedule").json()["daily"] == 1
+
+
+def _two_days_of_backups(app: TestClient) -> tuple[Path, Path]:
+    """This library's automatic backups of two days, the older first."""
+    folder = get_settings().data_dir / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    service = part_of_app(app.app, SERVICE)  # type: ignore[arg-type]
+    mine = app.portal.call(service.library_mark)  # type: ignore[union-attr]
+    older = folder / filename_for(1784556900, library=mine)
+    newer = folder / filename_for(1784556900 + 24 * 3600, library=mine)
+    older.write_bytes(b"x" * 300)
+    newer.write_bytes(b"x" * 200)
+    return older, newer
+
+
+def test_the_kept_list_names_each_backup_with_its_reason_and_a_press_deletes_what_it_listed(
+    app: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recycle, "has_recycle_bin", lambda _place: False)
+    sign_in(app, Role.ADMIN)
+    older, newer = _two_days_of_backups(app)
+    figures = {"daily": 1, "weekly": 0, "monthly": 0, "keep": 1}
+    kept = {"name": newer.name, "taken_at": 1784643300, "size_bytes": 200, "reason": "day"}
+
+    shown = app.get("/api/backup/kept", params=figures).json()
+
+    assert shown == {
+        "folder": str(older.parent),
+        "readable": True,
+        "kept": [kept],
+        "going": [{"name": older.name, "taken_at": 1784556900, "size_bytes": 300, "reason": None}],
+        "going_bytes": 300,
+    }
+    pressed = app.post("/api/backup/kept", json={**figures, "going": [older.name]})
+    assert pressed.status_code == 200
+    assert (pressed.json()["kept"], pressed.json()["going"]) == ([kept], [])
+    assert newer.is_file() and not older.exists()
+
+
+def test_a_figure_the_settings_refuse_is_said_and_deletes_nothing(app: TestClient) -> None:
+    sign_in(app, Role.ADMIN)
+    older, newer = _two_days_of_backups(app)
+
+    async def refused(_days: object) -> str:
+        return "Keep more days than that."
+
+    part_of_app(app.app, SETTINGS).check_with(DAILY_KEY, refused)  # type: ignore[arg-type]
+    figures = {"daily": 1, "weekly": 0, "monthly": 0, "keep": 1}
+
+    answer = app.post("/api/backup/kept", json={**figures, "going": [older.name]})
+
+    assert (answer.status_code, answer.json()["detail"]) == (422, "Keep more days than that.")
+    assert older.is_file() and newer.is_file()
+    assert app.get("/api/backup/schedule").json()["daily"] == 7

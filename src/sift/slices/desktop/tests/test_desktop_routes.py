@@ -8,6 +8,7 @@ Sift, a guest's never does, and a backend no app started says so rather than dra
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import time
@@ -24,6 +25,7 @@ from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.main import create_app
 from sift.slices.desktop import firewall_kept
+from sift.slices.desktop.models import FirewallView
 from sift.testing.auth import establish_session
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
@@ -231,6 +233,29 @@ def test_the_firewall_is_answered_from_the_app_s_last_answer_without_asking_it_a
     assert first == again
     assert client.get("/api/desktop/firewall").json() == opened
     assert _firewall_reads(shell[0]) == 1
+
+
+async def test_two_first_reads_together_ask_the_app_once() -> None:
+    """Two screens opening together: the second waits for the first's answer, not for its own."""
+    kept = firewall_kept.KeptFirewall()
+    release = asyncio.Event()
+    asked = 0
+
+    async def ask() -> FirewallView:
+        nonlocal asked
+        asked += 1
+        await release.wait()
+        return FirewallView(state="closed", networks=["Private"], scope=None)
+
+    first = asyncio.create_task(kept.read(ask))
+    second = asyncio.create_task(kept.read(ask))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    release.set()
+
+    answers = await asyncio.gather(first, second)
+    assert asked == 1
+    assert answers[0] is answers[1]
 
 
 def test_an_answer_a_minute_old_is_given_and_the_app_asked_again_behind_it(
