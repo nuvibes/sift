@@ -219,6 +219,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **Security**
 
+- `58f669928` **The tunnel program is built with a patched Go release.** A scan reported 24
+  published advisories against the last build, most in Go's own web and encryption libraries;
+  it reports none against this one.
 - `85c4a04d0` **An admin signed in from outside your network is no longer shown disk paths.** The
   name of the computer running Sift is left out too.
 - `64011e032` **A connection that never finishes its request is closed.** Requests from outside your
