@@ -52,8 +52,8 @@ version's section, dated, when that version is published.
   measured in a library with five guests.
 - `a8a4fed8e` **Hiding or showing a folder of many files takes about a second.** The counts catch up
   after it.
-- `395a0b544` **Hiding a large library folder writes each file once.** For a folder of 207,844
-  files, the hide went from 992 ms to 809 ms (18% less).
+- `395a0b544` **Hiding a large library folder writes each file once.** For a folder of about
+  208,000 files, the hide went from 992 ms to 809 ms (18% less).
 - `81fcfab16` **Moving a large Site or folder out of one shared with guests no longer holds Sift
   up.** For 38,928 files and five guests, the move answers in 2.0 seconds where it took 15.9 (88%
   less), and other saves no longer wait behind it. The guests lose the files before the move is
