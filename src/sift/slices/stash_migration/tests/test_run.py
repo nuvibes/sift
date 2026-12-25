@@ -486,6 +486,10 @@ def _brought_in(client: TestClient, database: Path) -> dict[str, Any]:
 #: What a run keeps about itself, which a second run adds to by being a second run.
 _THE_RUNS_OWN = ("jobs", "job_family_tallies", "work_runs", "schema_version", "sqlite_sequence")
 
+#: What the library still has to do, tallied from the rows counted here whenever the Tasks page or
+#: the clock behind a live run asks: between two readings or not, whatever the run did.
+_THE_TALLY = "backlog_"
+
 #: The ledger, counted without the one line each finished task writes about itself ("ran"), which
 #: is the run's own record in the same sense as the tables above.
 _LEDGER = {
@@ -507,8 +511,8 @@ _LEDGER = {
 
 
 def _counts(database: Path) -> dict[str, int]:
-    """How many rows every table of the library holds, but the queue's record of the runs. One
-    connection for every table: opening one per table costs more than the whole run."""
+    """How many rows every table of the library holds, but the queue's record of the runs and the
+    tally. One connection for every table: opening one per table costs more than the whole run."""
 
     async def run() -> dict[str, int]:
         opened = Database(database, readers=1)
@@ -520,7 +524,7 @@ def _counts(database: Path) -> dict[str, int]:
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE"
                     " 'CREATE VIRTUAL%'"
                 )
-                if not str(row[0]).startswith(_THE_RUNS_OWN)
+                if not str(row[0]).startswith((*_THE_RUNS_OWN, _THE_TALLY))
             ]
             counted: dict[str, int] = {}
             for name in names:
