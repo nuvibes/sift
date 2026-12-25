@@ -112,6 +112,10 @@ What's new lists what each release of Sift changes for you, newest first. To see
   does and why you'd use it.
 - `several commits` **Messages name the one file, person or folder they're about.** This covers
   deleting, moving, importing, downloading, sharing and swapping.
+- `a7b0ff2db` **A filter type you pin is pinned on every page.** Each page kept its own pins. The
+  ones you already pinned are kept.
+- `a7b0ff2db` **Cards are one flat color.** A card used to shade from its top-left corner to its
+  bottom-right one.
 - `several commits` **Other minor UI improvements.**
 
 ### 🆕 Additions and New Features
