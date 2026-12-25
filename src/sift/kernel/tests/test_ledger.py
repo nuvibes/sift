@@ -280,7 +280,7 @@ async def test_a_run_still_going_has_no_length_and_no_pace(ledger: Ledger) -> No
 
     text = report_text(record)
     assert "took still going" in text
-    assert "0 image (7 B)" in text
+    assert "0 images (7 B)" in text
     assert "Settings:" not in text and "Pace:" not in text
     assert "Per image" not in text and "Stages" not in text and "Built" not in text
 

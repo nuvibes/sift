@@ -494,7 +494,7 @@ describe('the Folder column box, which asks the server', () => {
 
 	it('draws no box over a column with nothing in it, until text typed there needs one', async () => {
 		const { api } = await import('$lib/api/client');
-		let values = [{ value: 'nw1', label: 'Blue Harbor', count: 3 }];
+		let values = [{ value: 'nw1', label: 'Neve Arbor', count: 3 }];
 		vi.mocked(api.get).mockImplementation(
 			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
 				const facet = String(options?.query?.facet ?? '');

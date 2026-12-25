@@ -264,7 +264,7 @@ _PARKED_UNTIL_UNLOCKED = (
 _TO_READ = """
 SELECT CASE WHEN state = 'running' THEN units * (1 - progress) END AS left, to_read,
        to_read IS NULL AND json_type(payload, '$.paths') IS NULL AND error IS NULL
-       AND NOT (state = 'queued' AND NOT ? AND (timing = 'quiet'
+       AND NOT (state = 'queued' AND NOT ? AND (timing IS 'quiet'
                 OR (timing IS NULL AND type IN (SELECT value FROM json_each(?))))) AS uncounted
   FROM jobs
  WHERE type IN (SELECT value FROM json_each(?))

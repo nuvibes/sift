@@ -18,6 +18,7 @@ import pytest
 
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
+from sift.kernel.ids import is_id
 from sift.kernel.jobs import (
     HEARTBEAT_SECONDS,
     SHUTDOWN_GRACE_SECONDS,
@@ -788,8 +789,9 @@ async def test_a_full_pool_runs_every_job_exactly_once(job_queue: JobQueue) -> N
 
 # --- kill the process, and mean it -------------------------------------------------------
 
-# Claims the job, says so, and then waits to be killed. The id goes to stderr because the logger
-# has stdout, and a log line is not the answer to "did it claim it".
+# Queues a job, claims it, says so, and then waits to be killed. The id goes to stderr because the
+# logger has stdout, and a log line is not the answer to "did it claim it". The child makes the
+# library: one made here may hold tables of slices it does not know, which it refuses to open.
 _CLAIM_THEN_HANG = """
 import asyncio, sys
 from pathlib import Path
@@ -804,8 +806,9 @@ async def main() -> None:
     await database.connect()
     await database.initialize_schema()
     queue = JobQueue(database)
+    queued = await queue.enqueue("probe", {"asset_id": "01HQ"}, require_handler=False)
     job = await queue.claim("doomed-worker")
-    assert job is not None
+    assert job is not None and job.id == queued
     sys.stderr.write(job.id + chr(10))
     sys.stderr.flush()
     await asyncio.sleep(300)
@@ -813,18 +816,6 @@ async def main() -> None:
 
 asyncio.run(main())
 """
-
-
-async def _enqueue_one(path: Path) -> str:
-    database = Database(path)
-    await database.connect()
-    try:
-        await database.initialize_schema()
-        return await JobQueue(database).enqueue(
-            "probe", {"asset_id": "01HQ"}, require_handler=False
-        )
-    finally:
-        await database.close()
 
 
 async def _restart_and_finish(path: Path, job_id: str) -> tuple[list[str], Job]:
@@ -867,8 +858,6 @@ def test_a_job_whose_process_is_killed_runs_again_exactly_once(tmp_path: Path) -
     the case the design is for. The claim was one statement, and SQLite is what undoes it.
     """
     path = tmp_path / "jobs.sqlite3"
-    job_id = asyncio.run(_enqueue_one(path))
-
     doomed = subprocess.Popen(
         [sys.executable, "-c", _CLAIM_THEN_HANG, str(path)],
         stdout=subprocess.DEVNULL,
@@ -878,12 +867,13 @@ def test_a_job_whose_process_is_killed_runs_again_exactly_once(tmp_path: Path) -
     )
     try:
         assert doomed.stderr is not None
-        assert doomed.stderr.readline().strip() == job_id  # it really did claim it first
+        job_id = doomed.stderr.readline().strip()
         # `kill()`, not `send_signal(SIGKILL)`: on POSIX it sends exactly that signal, and on
         # Windows it calls TerminateProcess, which is the same unconditional, uncatchable
         # stop. Written this way the recovery is proved on both sites rather than skipped
         # on the one Sift ships on.
         doomed.kill()
+        assert is_id(job_id), job_id + doomed.stderr.read()  # it really did claim it first
         doomed.wait(timeout=30)
     finally:
         doomed.kill()

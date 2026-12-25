@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import importlib
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -38,6 +40,8 @@ from sift.testing.library import hide_for, seed_asset, seed_root
 pytestmark = pytest.mark.integration
 
 _EPOCH = 1_700_000_000
+#: The module by name: the package binds `router` over it.
+tidy_router = importlib.import_module("sift.slices.tidy.router")
 PASSWORD = "A-Tidy-Test-Passw0rd!"
 
 
@@ -540,6 +544,42 @@ def test_the_log_is_folded_after_the_search_index_is_rebuilt(client: TestClient)
 
     log = db_path(client).with_name(db_path(client).name + "-wal")
     assert not log.exists() or log.stat().st_size == 0
+
+
+@pytest.mark.parametrize("lets_go", [True, False])
+def test_a_fold_a_read_refuses_is_offered_again(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, lets_go: bool
+) -> None:
+    """A read under way keeps the log as it is: the press offers the fold again until the read has
+    let go, a bounded number of times, and answers whichever way it ends."""
+    sign_in(client, "admin")
+    offers = len(tidy_router.FOLD_OFFERED_AFTER)
+    if not lets_go:
+        monkeypatch.setattr(tidy_router, "FOLD_OFFERED_AFTER", (0.0,) * offers)
+    reader = sqlite3.connect(db_path(client), isolation_level=None, check_same_thread=False)
+    reader.execute("BEGIN")
+    reader.execute("SELECT COUNT(*) FROM users").fetchone()
+    fold = Database.fold_the_log_back
+    answers: list[bool] = []
+
+    async def offered(self: Database, *, between_writes: bool = False) -> tuple[bool, int]:
+        if answers and lets_go and reader.in_transaction:
+            reader.execute("COMMIT")
+        folded, pages = await fold(self, between_writes=between_writes)
+        answers.append(folded)
+        return folded, pages
+
+    monkeypatch.setattr(Database, "fold_the_log_back", offered)
+    try:
+        assert client.post(OPTIMIZE).status_code == 200
+    finally:
+        reader.close()
+
+    if lets_go:
+        assert answers[0] is False
+        assert answers.index(True) == len(answers) - 1
+    else:
+        assert answers == [False] * offers
 
 
 def test_a_guest_cannot_settle_the_database(client: TestClient) -> None:

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
 from sift.kernel import attention
+from sift.kernel import log as log_module
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs.worker_pool import WorkerPool
@@ -82,6 +83,8 @@ def test_a_guests_beat_is_answered_empty_marks_the_moment_and_logs_nothing(
     # The router module by name: the package binds `router` over it.
     for module in (attention, sys.modules["sift.slices.media_jobs.router"]):
         uncached_log(monkeypatch, module)
+    # A connection's first read parses the whole schema, and the database says so on any route.
+    monkeypatch.setattr(log_module, "SLOW_LEVEL", "debug")
     with capture_logs() as logs:
         answer = client.post(BEAT)
     assert (answer.status_code, answer.content) == (204, b"")

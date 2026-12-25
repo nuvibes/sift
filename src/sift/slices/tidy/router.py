@@ -202,6 +202,10 @@ async def run(
 
 # --- settling the database down ------------------------------------------------------------
 
+#: The waits before each offer of the fold: a read under way refuses it, and every connection's
+#: first read after the refresh is a long one, since it parses the schema again.
+FOLD_OFFERED_AFTER = (0.0, 0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
+
 
 @router.post("/tidy/database/optimize", response_model=OptimizeResult)
 async def optimize_database(
@@ -218,10 +222,19 @@ async def optimize_database(
     await database.refresh_statistics(reason="tidy", every_table=True, force=True)
     async with database.write() as connection:
         await _optimize_search(connection)
-    await database.fold_the_log_back()
+    await _fold_the_log(database)
     now = await asyncio.to_thread(_file_size, database)
     log.info("tidy.optimized", was_bytes=was, now_bytes=now)
     return OptimizeResult(was_bytes=was, now_bytes=now, freed_bytes=max(0, was - now))
+
+
+async def _fold_the_log(database: Database) -> None:
+    """Fold the log back once no read refuses it; past the last offer it is left to the timer."""
+    for pause in FOLD_OFFERED_AFTER:
+        await asyncio.sleep(pause)
+        folded, _pages = await database.fold_the_log_back()
+        if folded:
+            return
 
 
 async def _optimize_search(connection: Connection) -> None:

@@ -314,28 +314,51 @@ def test_a_query_carrying_a_value_longer_than_anything_could_be_named_matches_no
 # --- what has been shared ---------------------------------------------------------------------
 
 
-def test_the_sharing_filter_finds_what_was_decided_on_the_file(
+def _sharing_walls(client: TestClient) -> dict[str, set[str]]:
+    """The files under each value of `sharing:`, as an admin sees them."""
+    sign_in(client, "admin")
+    walls = {}
+    for value in ("shared", "restricted", "none"):
+        ids, total = found(client, sharing=value)
+        assert total == len(ids)
+        walls[value] = set(ids)
+    everything, total = found(client)
+    assert walls["shared"] | walls["restricted"] | walls["none"] == set(everything)
+    assert not walls["none"] & (walls["shared"] | walls["restricted"])
+    both = walls["shared"] & walls["restricted"]
+    assert sum(len(wall) for wall in walls.values()) == total + len(both)
+    return walls
+
+
+def test_the_sharing_filter_finds_what_reaches_a_file_by_any_route(
     client: TestClient, world: World
 ) -> None:
-    """`sharing:` finds what was decided on the file itself, not everything a folder decision
-    reaches."""
-    admin = sign_in(client, "admin")
+    """`sharing:` finds a file as its tile's mark shows it, whatever the share or the restrict was
+    made on. The three walls hold every file, and a file under both is on two of them."""
     guest = sign_in(client, "guest")
     share(client, "item", world.beach, guest)
     restrict(client, "item", world.walk, guest)
-    # On the folder: reaches everything under it, decided on none of them.
+    assert _sharing_walls(client) == {
+        "shared": {world.beach},
+        "restricted": {world.walk},
+        "none": {world.private},
+    }
+
+    # On the folder `beach` is in: a restrict wins over the same guest's share.
     restrict(client, "folder", world.holiday, guest)
-    del admin
-    sign_in(client, "admin")
+    assert _sharing_walls(client) == {
+        "shared": set(),
+        "restricted": {world.beach, world.walk},
+        "none": {world.private},
+    }
 
-    assert found(client, sharing="shared") == ([world.beach], 1)
-    assert found(client, sharing="restricted") == ([world.walk], 1)
-
-    everything, total = found(client)
-    said_here = {world.beach, world.walk}
-    quiet, quiet_total = found(client, sharing="none")
-    assert set(quiet) == set(everything) - said_here
-    assert quiet_total == total - len(said_here)
+    # Shared with one guest and withheld from another.
+    share(client, "item", world.beach, sign_in(client, "guest", who="two"))
+    assert _sharing_walls(client) == {
+        "shared": {world.beach},
+        "restricted": {world.beach, world.walk},
+        "none": {world.private},
+    }
 
 
 def test_a_guest_is_not_told_which_decisions_were_made_where(
