@@ -570,17 +570,15 @@ A_FILE = "asset"
 #: sits above this. Unset, a write names nobody (`EVERY_VIEW`).
 _OF_FILES: Callable[[Connection, Sequence[str]], Awaitable[Audience]] | None = None
 _OF_THINGS: Callable[[Connection, str, Sequence[str]], Awaitable[Audience | None]] | None = None
-_MOVED_SO_FAR: Callable[[Connection], Awaitable[Audience]] | None = None
 
 
 def resolves(
     files: Callable[[Connection, Sequence[str]], Awaitable[Audience]] | None,
     things: Callable[[Connection, str, Sequence[str]], Awaitable[Audience | None]] | None,
-    moved: Callable[[Connection], Awaitable[Audience]] | None,
 ) -> None:
-    """Set how the three questions below are answered, or clear it."""
-    global _OF_FILES, _OF_THINGS, _MOVED_SO_FAR
-    _OF_FILES, _OF_THINGS, _MOVED_SO_FAR = files, things, moved
+    """Set how the two questions below are answered, or clear it."""
+    global _OF_FILES, _OF_THINGS
+    _OF_FILES, _OF_THINGS = files, things
 
 
 async def who_may_see_these_files(connection: Connection, files: Sequence[str]) -> Audience:
@@ -616,14 +614,6 @@ async def who_may_see_this_thing(connection: Connection, kind: str, *things: str
     shown = None if _OF_THINGS is None else await _OF_THINGS(connection, kind, things)
     # A kind nobody keeps counts of names nobody: fresh for everyone, told to admins alone.
     return EVERY_VIEW if shown is None else shown.widened_to_admins()
-
-
-async def whose_files_went(connection: Connection) -> Audience:
-    """Each user whose own files this write has moved so far: asked after a file's last copy
-    goes and before its row does, which takes with it what the settling write would read."""
-    if _MOVED_SO_FAR is None:
-        return EVERY_VIEW
-    return await _MOVED_SO_FAR(connection)
 
 
 def whoever_sees(kind: str, *things: str) -> Callable[[Connection], Awaitable[Audience]]:

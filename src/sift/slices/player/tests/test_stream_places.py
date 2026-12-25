@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from sift.kernel import places, places_served
+from sift.kernel import places, places_kept, places_served
 from sift.kernel.tests.test_places import _FTYP, _XYZ, _box, _exif, _picture, _png, _text
 from sift.slices.player import tuning
 from sift.slices.player.router_common import _player
@@ -121,6 +121,32 @@ def test_asking_again_and_again_keeps_one_copy_of_the_file(
 
     outgoing = Path(client.app.state.settings.cache_dir) / places.OUTGOING_FOLDER  # type: ignore[attr-defined]
     assert len([one for one in outgoing.rglob("*") if one.is_file()]) == 1
+
+
+def test_a_doors_copy_removed_before_it_opens_is_not_found_and_made_again_when_next_asked(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asset_id, path = _the_file(library)
+    data = _placed(path, _png(_text("GPSPosition", b"48.8577 2.2945"))).read_bytes()
+    _as_guest(client, asset_id)
+    kept_copy = places_kept.kept_copy
+
+    def removed_once_kept(source: Path, scratch: Path) -> Path | None:
+        copy = kept_copy(source, scratch)
+        assert copy is not None
+        copy.unlink()
+        return copy
+
+    with monkeypatch.context() as patched:
+        patched.setattr(places_kept, "kept_copy", removed_once_kept)
+        refused = client.get(f"/api/assets/{asset_id}/stream")
+    assert refused.status_code == 404
+    assert refused.json()["detail"] == "Sift couldn't find this file."
+
+    sent = client.get(f"/api/assets/{asset_id}/stream")
+    assert sent.status_code == 200
+    assert 0 < len(sent.content) < len(data)
+    assert _held(sent.content) == 0
 
 
 def test_a_file_nobody_can_read_far_enough_is_refused_to_a_guest_and_not_to_an_admin(

@@ -8,10 +8,12 @@ message with no payload still says that something exists.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
+from contextvars import copy_context
 from pathlib import Path
 from typing import cast
 
 import pytest
+from structlog.testing import capture_logs
 
 from sift.kernel import changes
 from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, NOBODY, Audience
@@ -792,12 +794,136 @@ async def test_with_no_permission_layer_a_write_names_nobody(
     """Unanswered, each question lets every kept answer go: never a stale one."""
     monkeypatch.setattr(changes, "_OF_FILES", None)
     monkeypatch.setattr(changes, "_OF_THINGS", None)
-    monkeypatch.setattr(changes, "_MOVED_SO_FAR", None)
 
     async with database.write() as connection:
         assert await changes.who_may_see_these_files(connection, ["a"]) == EVERY_VIEW
         assert await changes.who_may_see_this_thing(connection, "tag", "t") == EVERY_VIEW
         assert await changes.who_may_see_this_thing(connection, changes.A_FILE, "a") == EVERY_VIEW
-        assert await changes.whose_files_went(connection) == EVERY_VIEW
         assert await changes.whoever_sees("tag", "t")(connection) == EVERY_VIEW
         assert await changes.whoever_sees_once_named("tag", ["t"])(connection) == EVERY_VIEW
+
+
+def test_with_nobody_listening_no_user_has_a_mark() -> None:
+    changes.listens(None)
+
+    assert changes.mark_for("guest", admin=False) is None
+    assert changes.mark_for("admin", admin=True) is None
+    assert changes.mark_of_every_view() is None
+
+
+def test_the_mark_of_every_view_moves_with_any_users_view_and_no_admins_job(
+    bus: ChangeBus,
+) -> None:
+    """What is kept about who a file is shared with goes with any one user's view, and stays
+    through what admins alone are told."""
+    before = changes.mark_of_every_view()
+    assert changes.mark_for("guest", admin=False) == bus.mark_for("guest", admin=False)
+
+    bus.publish(EVERY_ADMIN, About.JOBS)
+    assert changes.mark_of_every_view() == before
+
+    bus.publish(_guest(), About.LIBRARY)
+    one_moved = changes.mark_of_every_view()
+    assert one_moved != before
+
+    bus.publish(EVERY_VIEW, About.LIBRARY)
+    assert changes.mark_of_every_view() != one_moved
+
+
+# --- files taken from a user
+
+
+async def test_a_take_is_told_as_a_library_change_and_as_taken(
+    bus: ChangeBus, database: Database
+) -> None:
+    guest, other = bus.subscribe("guest"), bus.subscribe("other")
+
+    async with database.write() as connection:
+        await connection.execute("INSERT INTO note (id) VALUES ('one')")
+        changes.announce_taken(_guest())
+        assert guest.take(as_admin=False).about == ()
+
+    assert guest.take(as_admin=False).about == (About.LIBRARY, About.TAKEN)
+    assert other.take(as_admin=False).about == ()
+
+
+async def test_a_part_of_some_work_moves_the_mark_on_commit_and_rings_nobody(
+    bus: ChangeBus, database: Database
+) -> None:
+    guest = bus.subscribe("guest")
+    before = bus.mark_for("guest", admin=False)
+    other = bus.mark_for("other", admin=False)
+
+    async with database.write() as connection:
+        await connection.execute("INSERT INTO note (id) VALUES ('one')")
+        changes.answers_moved(_guest())
+        assert bus.mark_for("guest", admin=False) == before
+
+    assert bus.mark_for("guest", admin=False) != before
+    assert bus.mark_for("other", admin=False) == other
+    assert guest.take(as_admin=False).about == ()
+
+
+async def test_a_write_that_moved_a_view_with_nobody_listening_lands_and_reports_no_failure(
+    database: Database,
+) -> None:
+    changes.listens(None)
+
+    with capture_logs() as logs:
+        async with database.write() as connection:
+            await connection.execute("INSERT INTO note (id) VALUES ('one')")
+            changes.view_moved(frozenset({"guest"}))
+
+    # What fails after a commit is only logged.
+    assert "db.after_commit_failed" not in [one["event"] for one in logs]
+    assert len(await database.fetch_all("SELECT id FROM note")) == 1
+
+
+def test_work_that_fails_part_way_still_tells_what_it_did(bus: ChangeBus) -> None:
+    guest = bus.subscribe("guest")
+
+    with pytest.raises(RuntimeError, match="deliberate"), changes.told_whole(_guest()):
+        announce_now(_guest(), About.LIBRARY)
+        raise RuntimeError("deliberate")
+
+    assert guest.take(as_admin=False).about == (About.LIBRARY,)
+
+
+def test_work_left_running_by_other_work_does_not_delay_what_starts_after_it(
+    bus: ChangeBus,
+) -> None:
+    """Two tasks begun by work that has ended share nothing: each tells at its own end."""
+    guest = bus.subscribe("guest")
+    with changes.told_whole(_guest()):
+        one, another = copy_context(), copy_context()
+
+    slow, quick = changes.told_whole(_guest()), changes.told_whole(_guest())
+    one.run(slow.__enter__)
+    another.run(quick.__enter__)
+    another.run(announce_now, _guest(), About.LIBRARY)
+    another.run(quick.__exit__, None, None, None)
+    assert guest.take(as_admin=False).about == (About.LIBRARY,)
+
+    one.run(slow.__exit__, None, None, None)
+    assert guest.take(as_admin=False).about == ()
+
+
+def test_work_that_takes_from_nobody_holds_no_ring_back(bus: ChangeBus) -> None:
+    guest = bus.subscribe("guest")
+
+    with changes.told_whole(NOBODY):
+        announce_now(_guest(), About.LIBRARY)
+        assert guest.take(as_admin=False).about == (About.LIBRARY,)
+
+
+def test_work_begun_with_nobody_listening_holds_nothing_for_a_bus_that_comes() -> None:
+    changes.listens(None)
+    late = ChangeBus()
+    guest = late.subscribe("guest")
+    try:
+        with changes.told_whole(_guest()):
+            changes.listens(late)
+            announce_now(_guest(), About.LIBRARY)
+            assert guest.take(as_admin=False).about == (About.LIBRARY,)
+    finally:
+        changes.listens(None)

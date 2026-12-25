@@ -21,6 +21,7 @@ from sift.kernel.client import DEVICE_COOKIE_NAME, Client
 from sift.kernel.db import Database
 from sift.kernel.front_door import HOME_ONLY
 from sift.kernel.http import CSRF_HEADER_NAME, SECURE_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME
+from sift.kernel.wiring import DATABASE, part_of_app
 from sift.slices.auth import AuthService, codes
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.auth.errors import CodeAlreadyOn, CodeNeeded, InvalidCredentials, NoSuchInvite
@@ -612,6 +613,20 @@ async def test_a_session_kept_in_memory_over_a_damaged_library_stays_at_home(
     assert await service.resolve_session_state(held.session_token) is None
 
 
+def test_a_sign_in_over_a_damaged_library_opens_the_app_at_home(
+    app: TestClient, admin: Person
+) -> None:
+    part_of_app(app.app, DATABASE).damage.found(  # type: ignore[arg-type]
+        source="test", detail="torn page"
+    )
+    person = Person(app)
+    signed = person.sign_in("kate", ADMIN)
+    assert signed.status_code == 200, signed.text
+    # The session is in memory alone, so its user is read by itself.
+    me = person.ask("GET", "/auth/me")
+    assert (me.status_code, me.json()["username"], me.json()["role"]) == (200, "kate", "admin")
+
+
 async def test_guesses_from_outside_never_slow_the_same_name_at_home(
     make_service: Callable[..., AuthService],
 ) -> None:
@@ -847,6 +862,29 @@ async def test_a_right_password_that_never_gives_the_code_is_counted_after_ten_m
     assert counted.last_at == NOW + 60
     # Once, however often it is read.
     assert (await service.failed_lately()).tries == 2
+
+
+async def test_stops_at_the_code_are_not_counted_once_the_library_is_damaged(
+    make_service: Callable[..., AuthService], auth_db: Database
+) -> None:
+    """Two users stopped: with nothing to be written, both are let go and sign-in goes on."""
+    now = [float(NOW)]
+    service = make_service(clock=lambda: now[0])
+    admin_id, _secret = await _with_a_code(service)
+    await service.create_guest(Viewer(id=admin_id, role=Role.ADMIN), "visitor", GUEST)
+    guest = await service.login("visitor", GUEST)
+    offered = await service.codes.offer(guest.user_id, "visitor", GUEST)
+    code = code_for(base64.b32decode(offered.typed), -1)
+    assert await service.codes.confirm(guest.user_id, GUEST, code, session="x")
+    for name, password in (("kate", ADMIN), ("visitor", GUEST)):
+        with pytest.raises(CodeNeeded):
+            await service.login(name, password, outside=True)
+
+    auth_db.damage.found(source="test", detail="torn page")
+    now[0] += STOPPED_SECONDS + 1
+
+    assert (await service.login("kate", ADMIN)).user_id == admin_id
+    assert (await service.failed_lately()).tries == 0
 
 
 async def test_an_honest_sign_in_that_goes_on_to_give_its_code_is_never_counted(

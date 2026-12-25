@@ -75,4 +75,4 @@ async def moved_so_far(connection: Connection) -> Audience:
     return Audience.of(await connection.execute_fetchall(MOVED))
 
 
-changes.resolves(files_shown_to, things_shown_to, moved_so_far)
+changes.resolves(files_shown_to, things_shown_to)

@@ -20,10 +20,13 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from sift.kernel import lanes
+from sift.kernel.access import Repository
 from sift.kernel.content import LocationStatus
 from sift.kernel.content.opened import OpenedFile, open_path
 from sift.slices.player import service
 from sift.slices.player.tests.conftest import MODERN, REFUSED, Library, sign_in
+from sift.slices.player.tests.test_hls import _install_repair
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = [pytest.mark.integration]
@@ -107,6 +110,46 @@ def test_a_stream_that_fails_once_its_file_is_open_closes_it(
     with pytest.raises(RuntimeError, match="after the open"):
         client.get(f"/api/assets/{library.id_of('h264')}/stream")
     books.settled()
+
+
+def test_a_repaired_copy_removed_as_it_is_asked_for_is_not_found_and_then_the_original_plays(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client)
+    asset_id = library.id_of("h264")
+    original = next(library.media.glob("clips/h264-*.mp4")).read_bytes()
+    _install_repair(client, asset_id, b"the repaired copy")
+    url = f"/api/assets/{asset_id}/stream"
+    assert client.get(url).content == b"the repaired copy"
+    located = Repository.locate_derivative
+
+    async def removed_once_found(*args: Any, **kwargs: Any) -> Path | None:
+        found = await located(*args, **kwargs)
+        if found is not None:
+            found.unlink()
+        return found
+
+    monkeypatch.setattr(Repository, "locate_derivative", removed_once_found)
+
+    refused = client.get(url)
+    assert refused.status_code == 404
+    assert refused.json()["detail"] == "Sift couldn't find this file."
+    again = client.get(url)
+    assert (again.status_code, again.content) == (200, original)
+
+
+def test_a_repaired_copy_whose_drive_stops_answering_is_not_found(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_in(client)
+    asset_id = library.id_of("h264")
+    _install_repair(client, asset_id, b"the repaired copy")
+
+    async def never_answers(path: Path, _opening: object) -> None:
+        raise lanes.StoppedAnswering(path, "a share")
+
+    monkeypatch.setattr(_ROUTES, "open_to_watch", never_answers)
+    assert client.get(f"/api/assets/{asset_id}/stream").status_code == 404
 
 
 @pytest.mark.parametrize("leaves", ["before a byte", "between two chunks"])

@@ -163,3 +163,35 @@ def test_signing_out_takes_both_names_away(app: TestClient, guest_outside: str) 
     assert out.status_code == 204
     assert "max-age=0" in _set(out)[SESSION_COOKIE_NAME]
     assert "max-age=0" in _set(out)[SECURE_SESSION_COOKIE_NAME]
+
+
+@pytest.mark.parametrize(
+    ("setting", "https", "name", "taken_away"),
+    [
+        ("true", False, SECURE_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME),
+        ("false", True, SESSION_COOKIE_NAME, SECURE_SESSION_COOKIE_NAME),
+    ],
+)
+def test_the_operators_word_on_https_outranks_how_the_request_came(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    setting: str,
+    https: bool,
+    name: str,
+    taken_away: str,
+) -> None:
+    monkeypatch.setenv("SIFT_COOKIE_SECURE", setting)
+    guest = {"username": "visitor", "password": GUEST}
+    with booted(tmp_path) as app:
+        open_to_outside(app.app)
+        body = {"username": "kate", "password": ADMIN}
+        made = _ask(app, "POST", "/auth/setup", https=False, body=body)
+        held = {name: _value(made, name)}
+        added = _ask(app, "POST", "/auth/users", https=False, cookies=held, body=guest)
+        assert added.status_code == 201, added.text
+        signed = _ask(app, "POST", "/auth/login", https=https, body=guest)
+
+    assert signed.status_code == 200, signed.text
+    assert _value(signed, name)
+    assert ("secure" in _set(signed)[name]) is (setting == "true")
+    assert not _value(signed, taken_away).strip('"')

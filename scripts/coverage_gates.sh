@@ -423,7 +423,7 @@ _cov_cache_stamp() { _cov src/sift/kernel/tests/test_cache_stamp.py --cov=sift.k
 # somebody is a screen quietly showing what it was showing an hour ago, and a branch that tells the
 # wrong somebody is a message about a thing they may not see, which, carrying no payload at all,
 # still says that the thing exists.
-_cov_changes() { _cov src/sift/kernel/tests/test_changes.py --cov=sift.kernel.changes --cov=sift.kernel.audience; }
+_cov_changes() { _cov src/sift/kernel/tests/test_changes.py src/sift/kernel/tests/test_changes_told_whole.py src/sift/kernel/tests/test_shown_to.py --cov=sift.kernel.changes --cov=sift.kernel.audience; }
 _cov_download() { _cov src/sift/slices/download/tests --cov=sift.slices.download; }
 # The tunnels: the client process and the refusals that keep a pasted configuration from opening a
 # listener, the routes and the refusal that keeps a routed site from going out directly, and hosting
