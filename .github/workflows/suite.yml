@@ -17,6 +17,10 @@ name: suite
 # one that passes on another try does not, and is named in its job's summary and in the list the
 # last job combines (the artifact `flaky-tests`). Nothing else runs a test twice: a run on a
 # checkout, quick.yml and hunt.yml report the first failure.
+#
+# Every job that runs tests keeps how long each test file took, and each coverage shard how long
+# each gate took, in its `outcomes-<job>` artifact. scripts/ci_seconds.py turns a run's artifacts
+# into the two files the shards are dealt by.
 
 on:
   push:
@@ -53,6 +57,8 @@ jobs:
       contents: read
     env:
       CI: "true"
+      # The slowest tests of the job, in its log.
+      PYTEST_ADDOPTS: "--durations=25"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -78,6 +84,8 @@ jobs:
       contents: read
     env:
       CI: "true"
+      # The slowest tests of the job, in its log.
+      PYTEST_ADDOPTS: "--durations=25"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -135,6 +143,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           COV_PYTEST_ARGS="--reruns 2 -rR --outcomes $RUNNER_TEMP/outcomes" SIFT_CI_JOBS="$(nproc)" \
+            COV_TIMES_FILE="$RUNNER_TEMP/outcomes/shard.gate-seconds" \
             bash scripts/coverage_gates.sh --shard "${{ matrix.shard }}/10"
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() }}

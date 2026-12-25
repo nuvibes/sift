@@ -8,7 +8,8 @@ one set of fixtures available everywhere, so a slice never has to grow its own c
 The fixtures live in `sift.testing`, not `sift.tests`: it holds no tests, only the helpers the
 tests are built from. A package named `tests` that contains none is a trap for the next reader.
 
-`--outcomes DIR` lists the tests that failed, and those `--reruns` passed with what they first said.
+`--outcomes DIR` lists the tests that failed, and those `--reruns` passed with what they first said,
+and how long each test file took.
 """
 
 import uuid
@@ -27,6 +28,7 @@ pytest_plugins = [
 _failed: set[str] = set()
 _rerun: set[str] = set()
 _why: dict[str, str] = {}
+_seconds: dict[str, float] = {}
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -44,6 +46,9 @@ def pytest_collectreport(report: pytest.CollectReport) -> None:
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    # Every phase of every try: what the file cost the run, which is what a shard is dealt by.
+    file = report.nodeid.partition("::")[0]
+    _seconds[file] = _seconds.get(file, 0.0) + report.duration
     if report.outcome == "rerun":
         _rerun.add(report.nodeid)
         _why.setdefault(report.nodeid, report.longreprtext)
@@ -68,3 +73,5 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     said = "".join(f"== {one}\n{_why[one].rstrip()}\n\n" for one in sorted(_rerun - _failed))
     if said:
         (folder / f"{name}.why").write_text(said, encoding="utf-8")
+    timed = "".join(f"{_seconds[one]:.1f}\t{one}\n" for one in sorted(_seconds))
+    (folder / f"{name}.file-seconds").write_text(timed, encoding="utf-8")

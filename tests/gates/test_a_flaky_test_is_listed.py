@@ -71,7 +71,10 @@ def session(folder: Path | None, *, worker: bool = False) -> Any:
 
 def test_a_session_writes_what_failed_and_what_passed_on_another_try(tmp_path: Path) -> None:
     recorder = load(REPO / "conftest.py", "conftest_under_test")
-    report = SimpleNamespace
+
+    def report(**said: Any) -> SimpleNamespace:
+        return SimpleNamespace(duration=0.25, **said)
+
     again = {"outcome": "rerun", "failed": False}
     recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", longreprtext="late\n", **again))
     recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", longreprtext="later", **again))
@@ -95,6 +98,9 @@ def test_a_session_writes_what_failed_and_what_passed_on_another_try(tmp_path: P
     said = sorted(tmp_path.glob("*.why"))
     assert len(said) == 2
     assert said[0].read_text(encoding="utf-8") == "== t.py::slow\nlate\n\n", "the first failure"
+    timed = sorted(tmp_path.glob("*.file-seconds"))
+    assert len(timed) == 2
+    assert timed[0].read_text(encoding="utf-8") == "1.5\tt.py\n", "every try of every test"
 
 
 def test_a_browser_report_becomes_the_same_lists(outcomes: ModuleType, tmp_path: Path) -> None:

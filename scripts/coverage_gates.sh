@@ -31,6 +31,9 @@
 #
 # Sourced, it defines COV_LABELS / COV_FNS (the gates, in order), run_cov_gates (fan out and wait)
 # and the results the caller formats: COV_RCS, COV_SECS and the captured output under COV_DIR.
+#
+# COV_TIMES_FILE names a file to write each gate's seconds and label into, a gate a line, in the
+# shape of coverage_gate_seconds.tsv: the hosted suite keeps it with the run.
 
 # ---------------------------------------------------------------------------------------------
 # The concurrency budget. One number, honoured by the fan-out below AND by the full suite, because
@@ -1315,6 +1318,14 @@ run_cov_gates() {
   done
 }
 
+cov_write_times() {  # cov_write_times <file>: each gate's seconds, a tab, its label
+  local i
+  mkdir -p "$(dirname "$1")"
+  for (( i = 0; i < ${#COV_LABELS[@]}; i++ )); do
+    printf '%s\t%s\n' "${COV_SECS[$i]}" "${COV_LABELS[$i]}"
+  done > "$1"
+}
+
 cov_gates_cleanup() {
   [ -n "$COV_DIR" ] && [ -d "$COV_DIR" ] && rm -rf "$COV_DIR"
   COV_DIR=""
@@ -1371,6 +1382,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
         "$RED" "$RESET" "${COV_LABELS[$idx]}" "$DIM" "${COV_RCS[$idx]}" "${COV_SECS[$idx]}" "$RESET"
     fi
   done
+  [ -n "${COV_TIMES_FILE:-}" ] && cov_write_times "$COV_TIMES_FILE"
   cov_gates_cleanup
 
   if [ "${#failed[@]}" -gt 0 ]; then
