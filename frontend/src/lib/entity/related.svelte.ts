@@ -313,6 +313,7 @@ export type RelatedRow = Pick<components['schemas']['PersonView'], 'id' | 'name'
 			| 'vault'
 			| 'shared'
 			| 'restricted'
+			| 'guests_off'
 		> &
 			/* A Site and a tag spell Hidden `hidden`; a Site says where its share was decided. */
 			Pick<components['schemas']['SiteView'], 'hidden' | 'shared_here' | 'restricted_here'> &

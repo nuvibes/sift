@@ -540,6 +540,7 @@
 				restricted={row.restricted}
 				shared_here={row.shared_here}
 				restricted_here={row.restricted_here}
+				guests_off={row.guests_off}
 				hidden={hiddenOf(row)}
 				onsharing={session.isAdmin && wallKind ? () => verbs.askToShare([row.id]) : undefined}
 				onhidden={wallKind ? () => verbs.askAboutHidden(row.id) : undefined}

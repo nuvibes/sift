@@ -37,6 +37,8 @@ class CollectionSummary(Wire):
     counts: dict[str, int] = Field(default_factory=dict)
     shared: bool = False
     restricted: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     locked: bool = False
     #: Whether this viewer may rename it, fill it or empty it: an admin the library's own, a guest
     #: only their own.

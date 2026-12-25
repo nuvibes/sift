@@ -60,6 +60,7 @@ function person(overrides: Partial<Person> = {}): Person {
 		named_faces: 0,
 		shared: false,
 		restricted: false,
+		guests_off: false,
 		art: null,
 		record: null,
 		...overrides
@@ -346,6 +347,7 @@ describe('the sites wall and a slow answer', () => {
 			vault: false,
 			shared: false,
 			restricted: false,
+			guests_off: false,
 			...overrides
 		} as Site;
 	}

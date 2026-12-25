@@ -20,6 +20,11 @@ const BOTH_NAME = 'Shared with some guests and restricted from others';
 const SET_HERE = 'set on the item itself';
 const SET_ABOVE = 'set on something that holds the item';
 
+/* Added while nobody it is shared with can sign in, so nobody sees it for now. */
+const GUESTS_OFF = 'every guest this item is shared with has sign-in turned off';
+const GUESTS_OFF_SENTENCE =
+	'Every guest this item is shared with has sign-in turned off, so they see nothing until you turn on sign-in in User Management.';
+
 /* Hidden, split the way the other three are. */
 export const HIDDEN_VERB = 'Hidden';
 export const HIDDEN_REST = 'shown to you only after you unlock Hidden with your PIN';
@@ -57,7 +62,7 @@ export interface Mark {
 type MarkFacts = Partial<
 	Pick<
 		components['schemas']['AssetSummary'],
-		'shared' | 'restricted' | 'shared_here' | 'restricted_here'
+		'shared' | 'restricted' | 'shared_here' | 'restricted_here' | 'guests_off'
 	>
 >;
 
@@ -80,6 +85,8 @@ export function markFor(facts: MarkFacts, { file = false } = {}): Mark | null {
 	// Where the switch is, said in words as well as drawn, because a filled-versus-hollow glyph is
 	// only legible to somebody who already knows the rule.
 	const switchedAt = here ? SET_HERE : SET_ABOVE;
+	const off = shared && facts.guests_off === true;
+	const ending = off ? `${GUESTS_OFF_SENTENCE} ${CLICK_THROUGH}` : CLICK_THROUGH;
 
 	const built = (
 		kind: MarkKind,
@@ -94,9 +101,9 @@ export function markFor(facts: MarkFacts, { file = false } = {}): Mark | null {
 		filled,
 		verb,
 		// Drawn after the status word and a colon.
-		rest: `${said}, ${switchedAt}. ${CLICK_THROUGH}`,
-		words: `${name}, ${switchedAt}`,
-		sentence: `${said.charAt(0).toUpperCase()}${said.slice(1)}, ${switchedAt}. ${CLICK_THROUGH}`
+		rest: `${said}, ${switchedAt}. ${ending}`,
+		words: off ? `${name}, ${switchedAt}, but ${GUESTS_OFF}` : `${name}, ${switchedAt}`,
+		sentence: `${said.charAt(0).toUpperCase()}${said.slice(1)}, ${switchedAt}. ${ending}`
 	});
 
 	if (shared && restricted)

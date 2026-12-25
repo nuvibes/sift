@@ -1090,13 +1090,14 @@
    },
    "count": 1
   },
-  "select:acl_grants#92bd0a54": {
+  "select:acl_grants#64961197": {
    "stage": "db.read",
    "steps": {
-    "20000": 704,
-    "80000": 704
+    "20000": 768,
+    "80000": 768
    },
-   "count": 1
+   "count": 1,
+   "why": "a page of things' marks: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 64 more steps for 704 before"
   },
   "select:acl_grants_by_group#218b5bcb": {
    "stage": "db.read",
@@ -4910,6 +4911,15 @@
    "count": 1,
    "why": "the songs of one file: a person, Site, network or song being merged away is left out"
   },
+  "with:json_each#05f8fe39": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 7744,
+    "80000": 7744
+   },
+   "count": 1,
+   "why": "a page of Sites' marks: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 15% more steps for 6,672 before"
+  },
   "with:json_each#05f9a628": {
    "stage": "db.read",
    "steps": {
@@ -5084,19 +5094,6 @@
    },
    "count": 1,
    "why": "a continued page from its keyset: priced by the page"
-  },
-  "with:json_each#366830a1": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 29648,
-    "80000": 127712
-   },
-   "count": 1,
-   "scans": [
-    "folders"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
   },
   "with:json_each#374f9c04": {
    "stage": "db.read",
@@ -5316,6 +5313,19 @@
    "why": "the Loops column for anybody but an admin: every file this viewer is shown is tested for a Loop they may see, read from their own files, never from a list of every Loop in the library; it grows with the files the guest is shown",
    "per": "library"
   },
+  "with:json_each#645ff1ad": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32384,
+    "80000": 139648
+   },
+   "count": 1,
+   "scans": [
+    "folders"
+   ],
+   "why": "the folder tree's marks, every folder as before: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 10% more steps for 127,712 before",
+   "per": "library"
+  },
   "with:json_each#6571f71e": {
    "stage": "db.read",
    "steps": {
@@ -5445,6 +5455,15 @@
    "count": 1,
    "why": "the Tags column searched under one person for a guest: a name two things share is counted by one walk of the guest's own files, not one for each thing, and reads no file they are not shown",
    "per": "person"
+  },
+  "with:json_each#888b709e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 275520,
+    "80000": 296832
+   },
+   "count": 1,
+   "why": "a page of files' marks: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 5% more steps for 282,320 before"
   },
   "with:json_each#88ecb15b": {
    "stage": "db.read",
@@ -5775,14 +5794,6 @@
    "why": "The same read as with:json_each#05a36c9f on the record (353,568 and 887,824 steps there, 353,616 and 887,872 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the people on one person's files",
    "per": "person"
   },
-  "with:json_each#c406cd71": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 6672,
-    "80000": 6672
-   },
-   "count": 1
-  },
   "with:json_each#c5610ce1": {
    "stage": "db.read",
    "steps": {
@@ -5895,15 +5906,6 @@
    "count": 1,
    "why": "this user's favorites, read from their own hearts for the page's order: as many as they pressed",
    "per": "viewer"
-  },
-  "with:json_each#dbd7d8e9": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 261648,
-    "80000": 282320
-   },
-   "count": 1,
-   "why": "a page's total and positions read for the files it shows: flat with the library"
   },
   "with:json_each#df2c4072": {
    "stage": "db.read",

@@ -66,6 +66,8 @@
 		/** Where that was decided, for a Site under a network only (`SharingMark`). */
 		shared_here?: boolean;
 		restricted_here?: boolean;
+		/** Every guest it is shared with has sign-in turned off. */
+		guests_off?: boolean;
 		/** In the vault, and listed anyway, which only happens with the vault open. */
 		hidden?: boolean;
 		/** Open the sharing panel from the mark. Absent leaves the mark as plain text. */
@@ -133,6 +135,7 @@
 		restricted = false,
 		shared_here = undefined,
 		restricted_here = undefined,
+		guests_off = false,
 		hidden = false,
 		onsharing,
 		onhidden,
@@ -352,6 +355,7 @@
 					{restricted}
 					{shared_here}
 					{restricted_here}
+					{guests_off}
 					{hidden}
 					onopen={onsharing}
 					{onhidden}

@@ -300,6 +300,8 @@ class ManagedUsers:
             await self.revoke_all_sessions(user_id)
             async with self._db.write() as connection:
                 await forget_invite(connection, user_id)
+        # The sharing marks on every wall say whether anybody can still sign in to see a thing.
+        announce_now(EVERY_ADMIN, About.LIBRARY)
         security_event("account.disabled" if disabled else "account.enabled", user_id=user_id)
         return replace(user, disabled=disabled)
 

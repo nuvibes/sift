@@ -863,6 +863,11 @@
             ],
             "title": "Fps"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "height": {
             "anyOf": [
               {
@@ -1207,6 +1212,7 @@
           "restricted",
           "shared_here",
           "restricted_here",
+          "guests_off",
           "hidden",
           "hidden_here",
           "original_filename",
@@ -1407,6 +1413,11 @@
             "title": "Favorite",
             "type": "boolean"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "height": {
             "anyOf": [
               {
@@ -1581,6 +1592,7 @@
           "restricted",
           "shared_here",
           "restricted_here",
+          "guests_off",
           "hidden",
           "hidden_here",
           "original_filename",
@@ -3869,6 +3881,11 @@
             ],
             "title": "Guest Owner"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3953,6 +3970,7 @@
           "counts",
           "shared",
           "restricted",
+          "guests_off",
           "locked",
           "editable",
           "guest_owner"
@@ -10357,6 +10375,11 @@
       "FolderView": {
         "description": "A folder in the tree. No `has_children`: that would be a second copy of the visibility rule.",
         "properties": {
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "hidden": {
             "default": false,
             "title": "Hidden",
@@ -10442,6 +10465,7 @@
           "restricted",
           "shared_here",
           "restricted_here",
+          "guests_off",
           "hidden",
           "keep_local",
           "keep_from_swaps",
@@ -15923,6 +15947,11 @@
             "title": "Favorite",
             "type": "boolean"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "height": {
             "anyOf": [
               {
@@ -16106,6 +16135,7 @@
           "restricted",
           "shared_here",
           "restricted_here",
+          "guests_off",
           "thumb",
           "preview",
           "still",
@@ -20375,6 +20405,11 @@
             "title": "Favorite",
             "type": "boolean"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -20526,6 +20561,7 @@
           "pmv_creator",
           "shared",
           "restricted",
+          "guests_off",
           "locked",
           "faces_claimed",
           "keep_local",
@@ -20770,6 +20806,11 @@
               }
             ]
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -20885,6 +20926,7 @@
           "counts",
           "shared",
           "restricted",
+          "guests_off",
           "locked",
           "filling"
         ],
@@ -25597,6 +25639,11 @@
             "title": "Created At",
             "type": "integer"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -25691,6 +25738,7 @@
           "restricted",
           "shared_here",
           "restricted_here",
+          "guests_off",
           "machine",
           "reachable",
           "presence",
@@ -29454,6 +29502,11 @@
             "title": "Favorite",
             "type": "boolean"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "hidden": {
             "default": false,
             "title": "Hidden",
@@ -29609,6 +29662,7 @@
           "restricted",
           "shared_here",
           "restricted_here",
+          "guests_off",
           "locked",
           "hidden",
           "keep_local",
@@ -33189,6 +33243,11 @@
             "title": "Favorite",
             "type": "boolean"
           },
+          "guests_off": {
+            "default": false,
+            "title": "Guests Off",
+            "type": "boolean"
+          },
           "hidden": {
             "default": false,
             "title": "Hidden",
@@ -33307,6 +33366,7 @@
           "art",
           "shared",
           "restricted",
+          "guests_off",
           "locked",
           "record",
           "hidden",

@@ -55,14 +55,16 @@ SELECT * FROM acl_grants
  ORDER BY id
 """
 
-#: Which of these objects carry a grant at all, one row per object.
+#: Which of these objects carry a grant at all, one row per object. `signs_in`, here and in the
+#: reads below: whether any guest it is shared with can sign in.
 _GRANT_MARKS = """
-SELECT object_id,
-       MAX(effect = 'share')    AS shared,
-       MAX(effect = 'restrict') AS restricted
-  FROM acl_grants
- WHERE object_type = ? AND object_id IN (?*)
- GROUP BY object_id
+SELECT g.object_id,
+       MAX(g.effect = 'share')    AS shared,
+       MAX(g.effect = 'restrict') AS restricted,
+       MAX(g.effect = 'share' AND u.disabled = 0) AS signs_in
+  FROM acl_grants g CROSS JOIN users u ON u.id = g.subject_user_id
+ WHERE g.object_type = ? AND g.object_id IN (?*)
+ GROUP BY g.object_id
 """
 
 #: Whether anything was ever shared, the cheap answer for an install with no guests.
@@ -77,20 +79,22 @@ WITH
 wanted(asset_id) AS (
   SELECT value FROM json_each(:asset_ids)
 ),
-subjects(subject) AS (
-  SELECT DISTINCT subject_user_id FROM acl_grants
+subjects(subject, signs_in) AS (
+  SELECT u.id, u.disabled = 0 FROM users u
+   WHERE EXISTS (SELECT 1 FROM acl_grants g WHERE g.subject_user_id = u.id)
 ),
 -- Every user with a grant, against every file asked about. The bits are the same three the
 -- stored verdict is built from (where the copies sit, what the file belongs to, the item's own
 -- grant), spliced from the one place they are written.
 -- MATERIALIZED, so each bit is worked out once per user and file: flattened into the ladder below,
 -- every mention of a bit ran its subquery again.
-standing(asset_id, user_id, ph, lo, it) AS MATERIALIZED (
-  SELECT p.asset_id, p.user_id,
+standing(asset_id, user_id, signs_in, ph, lo, it) AS MATERIALIZED (
+  SELECT p.asset_id, p.user_id, p.signs_in,
          COALESCE({{PHYSICAL_BITS}}, 0),
          COALESCE({{LOGICAL_BITS}}, 0),
          COALESCE({{ITEM_BITS}}, 0)
-    FROM (SELECT s.subject AS user_id, w.asset_id FROM subjects s CROSS JOIN wanted w) p
+    FROM (SELECT s.subject AS user_id, s.signs_in, w.asset_id
+            FROM subjects s CROSS JOIN wanted w) p
 )
 -- The ladder itself, spliced from the one place it is written (`visibility.LADDER_ADMITS`), and
 -- whether a restrict is what decided it, never a copy that goes on drawing an old rule.
@@ -98,7 +102,8 @@ SELECT w.asset_id AS object_id,
        COALESCE(MAX({{LADDER_ADMITS}}), 0) AS shared,
        COALESCE(MAX({{LADDER_RESTRICTS}}), 0) AS restricted,
        COALESCE(MAX(st.it & 1), 0) AS shared_here,
-       COALESCE(MAX((st.it & 2) / 2), 0) AS restricted_here
+       COALESCE(MAX((st.it & 2) / 2), 0) AS restricted_here,
+       COALESCE(MAX(st.signs_in AND ({{LADDER_ADMITS}})), 0) AS signs_in
   FROM wanted w
   LEFT JOIN standing st ON st.asset_id = w.asset_id
  GROUP BY w.asset_id
@@ -117,12 +122,13 @@ WITH
 wanted(folder_id) AS (
   SELECT value FROM json_each(:folder_ids)
 ),
-subjects(subject) AS (
-  SELECT DISTINCT subject_user_id FROM acl_grants
+subjects(subject, signs_in) AS (
+  SELECT u.id, u.disabled = 0 FROM users u
+   WHERE EXISTS (SELECT 1 FROM acl_grants g WHERE g.subject_user_id = u.id)
 ),
-standing(folder_id, restricted, shared) AS (
-  SELECT l.folder_id, {{PLACE_RESTRICTED}}, {{PLACE_SHARED}}
-    FROM (SELECT s.subject AS user_id FROM subjects s) p
+standing(folder_id, signs_in, restricted, shared) AS (
+  SELECT l.folder_id, p.signs_in, {{PLACE_RESTRICTED}}, {{PLACE_SHARED}}
+    FROM (SELECT s.subject AS user_id, s.signs_in FROM subjects s) p
    CROSS JOIN (SELECT f.id AS folder_id, f.root_id FROM folders f
                 WHERE f.id IN (SELECT folder_id FROM wanted)) l{{PLACE_REACHED_JOIN}}
 )
@@ -130,7 +136,8 @@ SELECT w.folder_id AS object_id,
        COALESCE(MAX(CASE WHEN st.restricted = 0 AND st.shared = 1 THEN 1 ELSE 0 END), 0) AS shared,
        COALESCE(MAX(st.restricted), 0)  AS restricted,
        COALESCE(MAX(own.effect = 'share'), 0)    AS shared_here,
-       COALESCE(MAX(own.effect = 'restrict'), 0) AS restricted_here
+       COALESCE(MAX(own.effect = 'restrict'), 0) AS restricted_here,
+       COALESCE(MAX(st.signs_in AND st.restricted = 0 AND st.shared = 1), 0) AS signs_in
   FROM wanted w
   LEFT JOIN standing st ON st.folder_id = w.folder_id
   LEFT JOIN acl_grants own

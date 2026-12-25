@@ -42,6 +42,12 @@ describe('a mark pointed at', () => {
 	it.each<[string, ComponentProps<typeof SharingMark>, string, string]>([
 		['shared', { shared: true, onopen: () => {} }, 'Shared:', 'guests you chose can see this item'],
 		[
+			'shared with nobody who can sign in',
+			{ shared: true, guests_off: true, onopen: () => {} },
+			'Shared:',
+			'Every guest this item is shared with has sign-in turned off'
+		],
+		[
 			'restricted',
 			{ restricted: true, onopen: () => {} },
 			'Restricted:',

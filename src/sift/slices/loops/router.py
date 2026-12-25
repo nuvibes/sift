@@ -95,6 +95,7 @@ def _view(loop: LoopView, mark: GrantMark | None = None) -> LoopSummary:
         restricted=mark.restricted if mark else False,
         shared_here=mark.shared_here if mark else False,
         restricted_here=mark.restricted_here if mark else False,
+        guests_off=mark.guests_off if mark else False,
         concealed=loop.concealed,
         thumb=loop.has_thumb,
         preview=loop.has_preview,

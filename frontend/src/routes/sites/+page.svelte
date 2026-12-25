@@ -353,6 +353,7 @@
 				restricted={site.restricted}
 				shared_here={site.shared_here}
 				restricted_here={site.restricted_here}
+				guests_off={site.guests_off}
 				hidden={site.hidden}
 				onsharing={session.isAdmin ? () => verbs.askToShare([site.id]) : undefined}
 				onhidden={() => verbs.askAboutHidden(site.id)}

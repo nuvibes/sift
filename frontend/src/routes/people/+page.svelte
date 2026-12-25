@@ -432,6 +432,7 @@
 				detail={detailFor(person)}
 				shared={person.shared}
 				restricted={person.restricted}
+				guests_off={person.guests_off}
 				hidden={person.vault}
 				onsharing={session.isAdmin ? () => verbs.askToShare([person.id]) : undefined}
 				onhidden={() => verbs.askAboutHidden(person.id)}

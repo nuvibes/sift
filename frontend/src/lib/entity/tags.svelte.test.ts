@@ -38,6 +38,7 @@ function tag(overrides: Partial<Tag> = {}): Tag {
 		o_count: 0,
 		shared: false,
 		restricted: false,
+		guests_off: false,
 		hidden: false,
 		favorite: false,
 		pinned: false,

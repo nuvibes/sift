@@ -33,6 +33,7 @@ const TOP = {
 	hidden: false,
 	restricted: false,
 	restricted_here: false,
+	guests_off: false,
 	shared: false,
 	shared_here: false,
 	keep_local: false,

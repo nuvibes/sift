@@ -51,6 +51,8 @@ class PhotoSetSummary(Wire):
     #: Admin only: a grant is a decision about a user, told only to whoever makes them.
     shared: bool = False
     restricted: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     locked: bool = False
     #: Admin only, like the press: a set still being filled, so it never reads as finished.
     filling: PhotoSetFilling | None = None

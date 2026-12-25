@@ -369,6 +369,7 @@
 				detail={filesSized(tag.asset_count, sizeOf(tag))}
 				shared={tag.shared}
 				restricted={tag.restricted}
+				guests_off={tag.guests_off}
 				hidden={tag.hidden}
 				onsharing={session.isAdmin ? () => verbs.askToShare([tag.id]) : undefined}
 				onhidden={() => verbs.askAboutHidden(tag.id)}

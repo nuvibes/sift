@@ -317,6 +317,7 @@
 						restricted={row.node.restricted}
 						shared_here={row.node.shared_here}
 						restricted_here={row.node.restricted_here}
+						guests_off={row.node.guests_off}
 						hidden={row.node.hidden}
 						refused={row.node.refused}
 						onopen={onsharing ? () => onsharing?.(id, row.node.label) : undefined}

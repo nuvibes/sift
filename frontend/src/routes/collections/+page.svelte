@@ -375,6 +375,7 @@
 					: filesSized(collection.item_count, sizeOf(collection))}
 				shared={collection.shared}
 				restricted={collection.restricted}
+				guests_off={collection.guests_off}
 				hidden={collection.vault}
 				onsharing={session.isAdmin ? () => verbs.askToShare([collection.id]) : undefined}
 				onhidden={() => verbs.askAboutHidden(collection.id)}

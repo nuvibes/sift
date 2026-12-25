@@ -513,6 +513,7 @@ TILE_FACTS = (
     "restricted",
     "shared_here",
     "restricted_here",
+    "guests_off",
     "pinned",
     "favorite",
     "rating",

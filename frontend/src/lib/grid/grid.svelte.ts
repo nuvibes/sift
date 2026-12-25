@@ -931,6 +931,7 @@ export class Grid {
 				shown.restricted === fresh.restricted &&
 				shown.shared_here === fresh.shared_here &&
 				shown.restricted_here === fresh.restricted_here &&
+				shown.guests_off === fresh.guests_off &&
 				shown.hidden === fresh.hidden &&
 				shown.width === fresh.width &&
 				shown.height === fresh.height &&

@@ -47,6 +47,8 @@ class LoopSummary(Wire):
     restricted: bool = False
     shared_here: bool = False
     restricted_here: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     thumb: bool = True
     preview: bool = False
     still: bool = False

@@ -16,6 +16,7 @@ function folder(id: string, name: string, parent_id: string | null, root_id = RO
 		restricted: false,
 		shared_here: false,
 		restricted_here: false,
+		guests_off: false,
 		hidden: false,
 		keep_local: false,
 		keep_from_swaps: false,

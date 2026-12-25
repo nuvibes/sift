@@ -155,6 +155,7 @@ def _view(photo_set: PhotoSetView, mark: GrantMark | None = None, *, art: str) -
         rating=photo_set.rating,
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
+        guests_off=mark.guests_off if mark else False,
         locked=photo_set.locked,
     )
 

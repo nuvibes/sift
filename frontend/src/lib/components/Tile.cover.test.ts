@@ -81,6 +81,7 @@ it('marks a pinned file only on a wall that keeps pins at its top', async () => 
 
 it.each([
 	['shared', { shared: true, shared_here: true }, [false, false]],
+	['shared with nobody who can sign in', { shared: true, guests_off: true }, [false, false]],
 	['restricted', { restricted: true, restricted_here: true }, [true, false]],
 	[
 		'shared with some and refused to others',

@@ -43,6 +43,7 @@
 				| 'restricted'
 				| 'shared_here'
 				| 'restricted_here'
+				| 'guests_off'
 				| 'hidden'
 				| 'hidden_here'
 				| 'unreachable'

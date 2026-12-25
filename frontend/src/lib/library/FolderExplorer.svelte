@@ -734,6 +734,7 @@
 				restricted={folder.restricted}
 				shared_here={folder.shared_here}
 				restricted_here={folder.restricted_here}
+				guests_off={folder.guests_off}
 				hidden={folder.hidden}
 				refused={refusedOf(folder)}
 			/>

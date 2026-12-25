@@ -71,6 +71,8 @@ class PersonView(Wire):
     #: Admin only.
     shared: bool = False
     restricted: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     #: Everything this viewer may see under it is in the shut vault (`_LOCKED_TILE`).
     locked: bool = False
     #: Set only on the reply to creating somebody.
@@ -210,6 +212,8 @@ class SiteView(Wire):
     #: Decided on this Site rather than a network above.
     shared_here: bool = False
     restricted_here: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     #: Everything this viewer may see under it is in the shut vault (`_LOCKED_TILE`).
     locked: bool = False
     #: In the open vault, so a card offers to take it out.

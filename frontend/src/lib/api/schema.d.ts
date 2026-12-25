@@ -12759,6 +12759,11 @@ export interface components {
             fingerprint_verdict: string | null;
             /** Fps */
             fps: number | null;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /** Height */
             height: number | null;
             /**
@@ -12941,6 +12946,11 @@ export interface components {
              * @default false
              */
             favorite: boolean;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /** Height */
             height: number | null;
             /**
@@ -14056,6 +14066,11 @@ export interface components {
             favorite: boolean;
             /** Guest Owner */
             guest_owner: string | null;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /** Id */
             id: string;
             /**
@@ -16694,6 +16709,11 @@ export interface components {
          */
         FolderView: {
             /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
+            /**
              * Hidden
              * @default false
              */
@@ -19194,6 +19214,11 @@ export interface components {
              * @default false
              */
             favorite: boolean;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /** Height */
             height: number | null;
             /**
@@ -21164,6 +21189,11 @@ export interface components {
              * @default false
              */
             favorite: boolean;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /** Id */
             id: string;
             /**
@@ -21319,6 +21349,11 @@ export interface components {
              */
             favorite: boolean;
             filling: components["schemas"]["PhotoSetFilling"] | null;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /** Id */
             id: string;
             /**
@@ -23335,6 +23370,11 @@ export interface components {
         RootView: {
             /** Created At */
             created_at: number;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /** Id */
             id: string;
             kind: components["schemas"]["RootKind"];
@@ -24924,6 +24964,11 @@ export interface components {
              */
             favorite: boolean;
             /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
+            /**
              * Hidden
              * @default false
              */
@@ -26465,6 +26510,11 @@ export interface components {
              * @default false
              */
             favorite: boolean;
+            /**
+             * Guests Off
+             * @default false
+             */
+            guests_off: boolean;
             /**
              * Hidden
              * @default false

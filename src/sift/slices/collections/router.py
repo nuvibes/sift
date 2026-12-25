@@ -143,6 +143,7 @@ def _view(
         size_bytes=collection.size_bytes,
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
+        guests_off=mark.guests_off if mark else False,
         favorite=collection.favorite,
         pinned=collection.pinned,
         rating=collection.rating,

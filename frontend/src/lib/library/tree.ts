@@ -10,6 +10,7 @@ export interface FolderNode {
 	restricted?: boolean;
 	shared_here?: boolean;
 	restricted_here?: boolean;
+	guests_off?: boolean;
 	hidden?: boolean;
 	/** The folder's own "Don't enrich" (`local`) or "Don't swap", reaching every file inside. */
 	refused?: 'local' | 'swap';
@@ -27,6 +28,7 @@ export function buildTree(folders: readonly Folder[]): FolderNode[] {
 			restricted: folder.restricted,
 			shared_here: folder.shared_here,
 			restricted_here: folder.restricted_here,
+			guests_off: folder.guests_off,
 			hidden: folder.hidden,
 			...(folder.keep_local
 				? { refused: 'local' as const }

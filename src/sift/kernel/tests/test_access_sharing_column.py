@@ -124,7 +124,8 @@ async def test_a_guest_whose_sign_in_is_off_still_counts(
     await access.grant(ObjectType.ITEM, world.twin, actors.guest.id, Effect.RESTRICT)
     before = await _agrees(access, actors.admin, "on")
     await temp_db.execute("UPDATE users SET disabled = 1 WHERE id = ?", (actors.guest.id,))
-    assert await _agrees(access, actors.admin, "off") == before
+    after = await _agrees(access, actors.admin, "off")
+    assert {file: replace(one, guests_off=False) for file, one in after.items()} == before
     assert before[world.solo].shared
 
 

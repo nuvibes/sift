@@ -42,12 +42,14 @@ class Grant:
 @dataclass(frozen=True, slots=True)
 class GrantMark:
     """Whether anything has been said about one object, without saying to whom. The `_here` pair
-    says the decision was made on this object itself."""
+    says the decision was made on this object itself, `guests_off` that it is shared and every
+    guest it is shared with has sign-in turned off."""
 
     shared: bool
     restricted: bool
     shared_here: bool = False
     restricted_here: bool = False
+    guests_off: bool = False
 
 
 @dataclass(frozen=True, slots=True)

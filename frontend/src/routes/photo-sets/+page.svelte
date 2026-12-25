@@ -51,6 +51,7 @@
 		| 'rating'
 		| 'shared'
 		| 'restricted'
+		| 'guests_off'
 	> &
 		// The card's count row, and the cover's moment, window and token for its address.
 		Partial<
@@ -409,6 +410,7 @@
 				detail={setCountSaid(set)}
 				shared={set.shared}
 				restricted={set.restricted}
+				guests_off={set.guests_off}
 				hidden={set.vault}
 				onsharing={session.isAdmin ? () => verbs.askToShare([set.id]) : undefined}
 				onhidden={() => verbs.askAboutHidden(set.id)}

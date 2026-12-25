@@ -26,6 +26,8 @@ class RootView(Wire):
     restricted: bool = False
     shared_here: bool = False
     restricted_here: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     machine: str | None = None
     reachable: bool | None = None
     #: The folder answered (here), its drive or share did not (silent), or the folder is gone
@@ -186,6 +188,8 @@ class FolderView(Wire):
     restricted: bool = False
     shared_here: bool = False
     restricted_here: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     #: In the vault and listed because the vault is open.
     hidden: bool = False
     #: Reaching every file under it. Filled for an admin only.

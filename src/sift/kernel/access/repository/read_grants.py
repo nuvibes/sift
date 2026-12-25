@@ -34,7 +34,7 @@ from sift.kernel.access.repository.views import (
 )
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.access.viewer import ConcealerType, Effect, ObjectType, Role, Viewer
-from sift.kernel.db import in_clause
+from sift.kernel.db import Row, in_clause
 from sift.kernel.ids import is_id
 from sift.kernel.sql_splice import splice
 
@@ -48,8 +48,9 @@ WITH
 wanted(site_id) AS (
   SELECT value FROM json_each(:site_ids)
 ),
-standing(site_id, restricted, shared) AS (
-  SELECT w.site_id, MAX(g.effect = 'restrict'), MAX(g.effect = 'share')
+standing(site_id, restricted, shared, signs_in) AS (
+  SELECT w.site_id, MAX(g.effect = 'restrict'), MAX(g.effect = 'share'),
+         (SELECT u.disabled = 0 FROM users u WHERE u.id = g.subject_user_id)
     FROM wanted w
     JOIN ({{SITE_REACH}}) reach ON reach.site_id = w.site_id
     JOIN acl_grants g ON g.object_type = 'site' AND g.object_id = reach.ancestor_id
@@ -63,13 +64,28 @@ SELECT w.site_id AS object_id,
                   AND own.effect = 'share') AS shared_here,
        EXISTS (SELECT 1 FROM acl_grants own
                 WHERE own.object_type = 'site' AND own.object_id = w.site_id
-                  AND own.effect = 'restrict') AS restricted_here
+                  AND own.effect = 'restrict') AS restricted_here,
+       COALESCE(MAX(st.signs_in AND st.restricted = 0 AND st.shared = 1), 0) AS signs_in
   FROM wanted w
   LEFT JOIN standing st ON st.site_id = w.site_id
  GROUP BY w.site_id
 """,
     SITE_REACH=SITE_REACH,
 )
+
+
+def _guests_off(row: Row) -> bool:
+    return bool(row["shared"]) and not row["signs_in"]
+
+
+def _effective_mark(row: Row) -> GrantMark:
+    return GrantMark(
+        shared=bool(row["shared"]),
+        restricted=bool(row["restricted"]),
+        shared_here=bool(row["shared_here"]),
+        restricted_here=bool(row["restricted_here"]),
+        guests_off=_guests_off(row),
+    )
 
 
 class GrantReads(RepositoryCore):
@@ -110,6 +126,7 @@ class GrantReads(RepositoryCore):
                 restricted=bool(row["restricted"]),
                 shared_here=bool(row["shared"]),
                 restricted_here=bool(row["restricted"]),
+                guests_off=_guests_off(row),
             )
             for row in rows
         }
@@ -216,15 +233,7 @@ class GrantReads(RepositoryCore):
         if await self._db.fetch_one(_ANY_GRANT_AT_ALL) is None:
             return {}
         rows = await self._db.fetch_all(_EFFECTIVE_FOLDER_MARKS, {"folder_ids": json.dumps(wanted)})
-        marks = {
-            str(row["object_id"]): GrantMark(
-                shared=bool(row["shared"]),
-                restricted=bool(row["restricted"]),
-                shared_here=bool(row["shared_here"]),
-                restricted_here=bool(row["restricted_here"]),
-            )
-            for row in rows
-        }
+        marks = {str(row["object_id"]): _effective_mark(row) for row in rows}
         return {
             folder_id: mark for folder_id, mark in marks.items() if mark.shared or mark.restricted
         }
@@ -238,15 +247,7 @@ class GrantReads(RepositoryCore):
         if await self._db.fetch_one(_ANY_GRANT_AT_ALL) is None:
             return {}
         rows = await self._db.fetch_all(_SITE_MARKS, {"site_ids": json.dumps(wanted)})
-        marks = {
-            str(row["object_id"]): GrantMark(
-                shared=bool(row["shared"]),
-                restricted=bool(row["restricted"]),
-                shared_here=bool(row["shared_here"]),
-                restricted_here=bool(row["restricted_here"]),
-            )
-            for row in rows
-        }
+        marks = {str(row["object_id"]): _effective_mark(row) for row in rows}
         # Nothing said about it is not a mark: the same shape `_grant_marks` returns.
         return {site_id: mark for site_id, mark in marks.items() if mark.shared or mark.restricted}
 
@@ -260,15 +261,7 @@ class GrantReads(RepositoryCore):
         if await self._db.fetch_one(_ANY_GRANT_AT_ALL) is None:
             return {}
         rows = await self._db.fetch_all(_EFFECTIVE_ASSET_MARKS, {"asset_ids": json.dumps(wanted)})
-        marks = {
-            str(row["object_id"]): GrantMark(
-                shared=bool(row["shared"]),
-                restricted=bool(row["restricted"]),
-                shared_here=bool(row["shared_here"]),
-                restricted_here=bool(row["restricted_here"]),
-            )
-            for row in rows
-        }
+        marks = {str(row["object_id"]): _effective_mark(row) for row in rows}
         # Nothing said about it is not a mark, the shape `_grant_marks` returns.
         return {
             asset_id: mark for asset_id, mark in marks.items() if mark.shared or mark.restricted

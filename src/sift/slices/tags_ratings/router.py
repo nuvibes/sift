@@ -127,6 +127,7 @@ def _view(tag: Tag, *, asset_count: int = 0, mark: GrantMark | None = None) -> T
         keep_from_swaps=tag.keep_from_swaps,
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
+        guests_off=mark.guests_off if mark else False,
     )
 
 
@@ -146,6 +147,7 @@ def _tag_from_suggestion(tag: TagSuggestion, mark: GrantMark | None = None, *, a
         keep_from_swaps=tag.keep_from_swaps,
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
+        guests_off=mark.guests_off if mark else False,
         hidden=tag.vault,
         favorite=tag.favorite,
         pinned=tag.pinned,

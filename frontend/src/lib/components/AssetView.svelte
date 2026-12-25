@@ -644,6 +644,7 @@
 								restricted={file.restricted}
 								shared_here={file.shared_here}
 								restricted_here={file.restricted_here}
+								guests_off={file.guests_off}
 								hidden={file.hidden}
 								onopen={share ? () => share.run?.(on) : undefined}
 								onhidden={share ? () => share.run?.(on) : undefined}

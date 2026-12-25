@@ -51,6 +51,8 @@ class AssetSummary(Wire):
     restricted: bool = False
     shared_here: bool = False
     restricted_here: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     #: Never on a placeholder, whose whole point is withholding that.
     hidden: bool = False
     hidden_here: bool = False
@@ -274,5 +276,6 @@ def summary(
         restricted=mark.restricted if mark else False,
         shared_here=mark.shared_here if mark else False,
         restricted_here=mark.restricted_here if mark else False,
+        guests_off=mark.guests_off if mark else False,
         swap_refused=swap_refused,
     )

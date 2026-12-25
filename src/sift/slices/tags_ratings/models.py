@@ -49,6 +49,8 @@ class TagView(Wire):
     art: str | None = None
     shared: bool = False
     restricted: bool = False
+    #: Shared, and every guest it is shared with has sign-in turned off.
+    guests_off: bool = False
     locked: bool = False
     record: ReaderRecord = None
     hidden: bool = False

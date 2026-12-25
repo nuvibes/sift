@@ -578,8 +578,7 @@ async def get_asset(
     if _covered(viewer, view):
         return AssetDetail(id=view.asset.id, media_type="", concealed=True, added_at=0)
 
-    states = await service.state_for(viewer, [view.asset.id])
-    state = states.get(view.asset.id)
+    state = (await service.state_for(viewer, [view.asset.id])).get(view.asset.id)
     mark = (await _marks(access, viewer, [view.asset.id])).get(view.asset.id)
     music_source, music_from, music_undo, song_id = await _music_named(
         database, access, viewer, view.asset.id, view.asset.music
@@ -639,6 +638,7 @@ async def get_asset(
         restricted=mark.restricted if mark else False,
         shared_here=mark.shared_here if mark else False,
         restricted_here=mark.restricted_here if mark else False,
+        guests_off=mark.guests_off if mark else False,
     )
 
 

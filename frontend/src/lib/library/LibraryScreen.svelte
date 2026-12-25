@@ -616,6 +616,7 @@
 										restricted={root.restricted}
 										shared_here={root.shared_here}
 										restricted_here={root.restricted_here}
+										guests_off={root.guests_off}
 										hidden={root.vault}
 										refused={topFolders.has(root.id)
 											? refusedOf(topFolders.get(root.id)!)

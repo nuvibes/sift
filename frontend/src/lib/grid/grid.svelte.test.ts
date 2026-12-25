@@ -115,6 +115,7 @@ describe('a row the screen is no longer about', () => {
 			shared_here: false,
 			restricted: false,
 			restricted_here: false,
+			guests_off: false,
 			unreachable: false,
 			views: 0,
 			// Nowhere worth going back to. A row is a whole `AssetSummary`, so every field it

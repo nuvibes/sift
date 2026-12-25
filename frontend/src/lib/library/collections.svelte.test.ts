@@ -52,6 +52,7 @@ function shelf(overrides: Partial<Collection> = {}): Collection {
 		rating: null,
 		shared: false,
 		restricted: false,
+		guests_off: false,
 		...overrides
 	};
 }

@@ -117,6 +117,7 @@ def _person_view(
         asset_count=asset_count,
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
+        guests_off=mark.guests_off if mark else False,
         keep_local=person.keep_local,
         keep_from_swaps=person.keep_from_swaps,
         pmv_creator=bool(person.record.get("pmv_creator")),
@@ -149,6 +150,7 @@ def _person_from_suggestion(
         rating=found.rating,
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
+        guests_off=mark.guests_off if mark else False,
         keep_local=found.keep_local,
         keep_from_swaps=found.keep_from_swaps,
         pmv_creator=found.pmv_creator,
@@ -188,6 +190,7 @@ def _site_from_suggestion(
         restricted=mark.restricted if mark else False,
         shared_here=mark.shared_here if mark else False,
         restricted_here=mark.restricted_here if mark else False,
+        guests_off=mark.guests_off if mark else False,
         hidden=site.vault,
         locked=site.locked,
     )
@@ -211,6 +214,7 @@ def _site_view(site: Site, mark: GrantMark | None = None) -> SiteView:
         restricted=mark.restricted if mark else False,
         shared_here=mark.shared_here if mark else False,
         restricted_here=mark.restricted_here if mark else False,
+        guests_off=mark.guests_off if mark else False,
     )
 
 

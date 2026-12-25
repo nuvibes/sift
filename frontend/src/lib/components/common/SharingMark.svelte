@@ -25,6 +25,8 @@
 		/** Where it was decided; left out for a thing that inherits nothing. */
 		shared_here?: boolean;
 		restricted_here?: boolean;
+		/** Every guest it is shared with has sign-in turned off. */
+		guests_off?: boolean;
 		/** Only on a file, which always says where. */
 		file?: boolean;
 		/** In the vault and listed anyway: its own glyph, as hiding is about nobody. */
@@ -43,6 +45,7 @@
 		// Undefined, not false: that tells an inheritless thing apart (`markFor`).
 		shared_here = undefined,
 		restricted_here = undefined,
+		guests_off = false,
 		file = false,
 		hidden = false,
 		onopen,
@@ -50,7 +53,9 @@
 		refused
 	}: Props = $props();
 
-	const mark = $derived(markFor({ shared, restricted, shared_here, restricted_here }, { file }));
+	const mark = $derived(
+		markFor({ shared, restricted, shared_here, restricted_here, guests_off }, { file })
+	);
 
 	/* The press stops here, so the wall under it does not move. */
 	function press(event: MouseEvent) {

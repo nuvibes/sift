@@ -11,6 +11,8 @@ export interface TreeNode {
 	/** ...and whether that was decided on this row, or on a folder above it. */
 	shared_here?: boolean;
 	restricted_here?: boolean;
+	/** ...and whether every guest it is shared with has sign-in turned off. */
+	guests_off?: boolean;
 	/** In the vault. Only ever true with the vault open, which is the only time it is listed. */
 	hidden?: boolean;
 	refused?: 'local' | 'swap';

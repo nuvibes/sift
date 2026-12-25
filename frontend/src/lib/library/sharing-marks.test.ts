@@ -3,6 +3,24 @@
 import { describe, expect, it } from 'vitest';
 import { CLICK_THROUGH, markFor } from './sharing-marks';
 
+/** Every component, to hold each one that hands a row's sharing to a mark to the whole of it. */
+const COMPONENTS = import.meta.glob<string>('/src/**/*.svelte', {
+	query: '?raw',
+	import: 'default',
+	eager: true
+});
+
+it('is handed whether sign-in is off wherever it is handed a restriction', () => {
+	const handed = Object.entries(COMPONENTS).flatMap(([path, source]) =>
+		[...source.matchAll(/\srestricted=\{([\w.]+)\.restricted\}/g)].map(([, row]) => ({
+			path,
+			whole: source.includes(`guests_off={${row}.guests_off}`)
+		}))
+	);
+	expect(handed.length).toBeGreaterThan(8);
+	expect(handed.filter((one) => !one.whole)).toEqual([]);
+});
+
 describe('the mark for one thing', () => {
 	it('is nothing at all when nothing has been said', () => {
 		// Most of a library, and it must draw no badge rather than a neutral one.
@@ -101,6 +119,24 @@ describe('the mark for one thing', () => {
 		const mark = markFor({ shared: true }, { file: true });
 		expect(mark?.here).toBe(false);
 		expect(mark?.filled).toBe(false);
+	});
+
+	it('adds that sign-in is turned off for every guest it is shared with', () => {
+		const added =
+			'Every guest this item is shared with has sign-in turned off, so they see nothing until you turn on sign-in in User Management.';
+		const off = markFor({ shared: true, guests_off: true }, { file: true });
+		expect(off?.sentence).toBe(
+			`Guests you chose can see this item, set on something that holds the item. ${added} Press to see why.`
+		);
+		expect(off?.rest).toContain(`. ${added} Press to see why.`);
+		expect(off?.words).toBe(
+			'Shared with guests you chose, set on something that holds the item, but every guest this item is shared with has sign-in turned off'
+		);
+		expect(markFor({ shared: true, restricted: true, guests_off: true })?.rest).toContain(added);
+		for (const facts of [{ shared: true }, { shared: true, guests_off: false }]) {
+			expect(markFor(facts, { file: true })?.sentence).not.toContain('sign-in');
+		}
+		expect(markFor({ restricted: true, guests_off: true })?.rest).not.toContain('sign-in');
 	});
 
 	it('every tooltip says the mark can be pressed, because every mark is a button', () => {
