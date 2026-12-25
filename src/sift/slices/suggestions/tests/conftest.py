@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+import sift.slices.workbench.schema  # noqa: F401 (a decision on a question is recorded)
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.attribution import FolderFaces, FolderStamp
 from sift.kernel.config import Settings
