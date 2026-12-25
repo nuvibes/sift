@@ -680,7 +680,7 @@
 	.acts {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: flex-end;
+		justify-content: var(--row-pack, flex-end);
 		gap: var(--space-2);
 	}
 
