@@ -1,0 +1,6 @@
+# Advisories against the locked Python packages that are known, judged and passed for now.
+#
+# One line each: the id pip-audit prints, a tab, why it is passed, a tab, what takes the line out.
+# Every run of pip-audit over the lock passes these ids and nothing else. A line is a record that
+# no fixed release exists yet, never a dismissal: it goes the day its last column comes true.
+CVE-2026-137940	pillow 13.0.0, GHSA-rr9w-vmjp-9cg9: ImageMath integer divide or modulo of the lowest 32-bit value by -1 stops the process. No release fixes it, and nothing here or in the installed packages calls ImageMath but Pillow itself.	A Pillow release above 13.0.0 that fixes it: move the lock to it and delete this line.

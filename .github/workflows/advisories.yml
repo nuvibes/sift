@@ -36,7 +36,9 @@ jobs:
           set -euo pipefail
           exported="$RUNNER_TEMP/requirements.txt"
           uv export --frozen --no-emit-project --extra dev --all-groups --format requirements-txt > "$exported"
-          uv run pip-audit --strict -r "$exported"
+          # shellcheck disable=SC2046  # one word an id
+          uv run pip-audit --strict $(sed -n 's/^\([A-Z][A-Z0-9-]*\)\t.*/--ignore-vuln \1/p' scripts/python_advisories_accounted.tsv) \
+            -r "$exported"
 
       # The other half of what a push asks about the tunnel client: it reads the pin and the
       # source's release list, and needs no built file.

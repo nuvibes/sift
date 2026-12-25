@@ -117,15 +117,18 @@ jobs:
           done
 
       # Against the LOCKED set, with Sift itself left out (an editable install has no PyPI record,
-      # which --strict would count as a failure). Nothing is ignored, and pyproject.toml holds a
-      # click floor above its advisory.
+      # which --strict would count as a failure). Only the ids written down with their reasons in
+      # scripts/python_advisories_accounted.tsv are passed, and pyproject.toml holds a click floor
+      # above its advisory.
       - name: Known vulnerabilities in the Python set
         if: ${{ !cancelled() && steps.locks.outputs.uv_lock == 'true' }}
         run: |
           set -euo pipefail
           exported="$RUNNER_TEMP/requirements.txt"
           uv export --frozen --no-emit-project --extra dev --format requirements-txt > "$exported"
-          uv run pip-audit --strict -r "$exported"
+          # shellcheck disable=SC2046  # one word an id
+          uv run pip-audit --strict $(sed -n 's/^\([A-Z][A-Z0-9-]*\)\t.*/--ignore-vuln \1/p' scripts/python_advisories_accounted.tsv) \
+            -r "$exported"
 
       # Sift is AGPL-3.0 and bundles GPL tools, so a dependency under an incompatible licence, or
       # one this cannot recognise, makes the distribution unshippable. Checked on the change that

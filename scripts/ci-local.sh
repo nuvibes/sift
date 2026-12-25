@@ -232,8 +232,9 @@ _semgrep_scan() { "$UV" run python scripts/venv_tool.py semgrep scan --config se
 # pip-audit against the LOCKED dependencies, not the live environment. Auditing the environment
 # trips over Sift itself (an editable install with no PyPI record), which --strict counts as a
 # failure. --no-emit-project drops the local project from the export, so --strict keeps its real
-# meaning: every third-party package must be auditable. Nothing is ignored, and pyproject.toml
-# holds a click floor above its advisory.
+# meaning: every third-party package must be auditable. Only the ids written down with their
+# reasons in scripts/python_advisories_accounted.tsv are passed, and pyproject.toml holds a click
+# floor above its advisory.
 # A real file rather than `/dev/stdin`, which is a Linux thing: Windows has no /dev, and pip-audit
 # would answer "invalid requirements input: \proc\self\fd\0".
 #
@@ -255,7 +256,9 @@ _pip_audit() {
     rm -f "$exported"
     return 1
   fi
-  "$UV" run pip-audit --strict -r "$native" || status=$?
+  # shellcheck disable=SC2046  # one word an id
+  "$UV" run pip-audit --strict $(sed -n 's/^\([A-Z][A-Z0-9-]*\)\t.*/--ignore-vuln \1/p' scripts/python_advisories_accounted.tsv) \
+    -r "$native" || status=$?
   rm -f "$exported"
   return "$status"
 }
