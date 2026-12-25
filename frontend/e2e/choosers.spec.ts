@@ -1,8 +1,8 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { csrfOf } from './seed';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { csrfOf, removeFolder } from './seed';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,7 +52,7 @@ test('Add a folder lists every folder Sift has, and the rest of the device a pre
 		await page.request.delete(`/api/library/roots/${rootId}`, {
 			headers: { 'x-csrf-token': await csrfOf(page) }
 		});
-		rmSync(TYPED, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+		await removeFolder(TYPED);
 	}
 });
 
@@ -100,6 +100,6 @@ test('Migrate from Stash chooses the database file, and reads that file, never i
 		await page.request.delete(`/api/library/roots/${rootId}`, {
 			headers: { 'x-csrf-token': await csrfOf(page) }
 		});
-		rmSync(STASH, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+		await removeFolder(STASH);
 	}
 });

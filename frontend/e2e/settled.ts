@@ -36,6 +36,17 @@ export async function agreed<T>(page: Page, read: () => Promise<T>, pause = 200)
 	return held;
 }
 
+/** Size the window and wait until the page has drawn at that size. */
+export async function resized(page: Page, size: { width: number; height: number }): Promise<void> {
+	await page.setViewportSize(size);
+	await page.evaluate(async ({ width, height }) => {
+		const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+		while (innerWidth !== width || innerHeight !== height) await frame();
+		await frame();
+		await frame();
+	}, size);
+}
+
 /** Wait until an element's box has stopped moving: growth that is no animation. */
 export async function stillFor(target: Locator, pause = 200): Promise<void> {
 	await agreed(target.page(), () => target.boundingBox(), pause);

@@ -1,8 +1,8 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { csrfOf, skipTheFirstFolderBenchmark } from './seed';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,12 +99,7 @@ async function addFolder(page: Page, path: string): Promise<void> {
 test('a fresh install, with nothing handed to Sift yet, explains what to do', async ({ page }) => {
 	// First, and it has to be: it clears this file's leftovers, as a local run reuses the server.
 	for (const leftover of OWN) {
-		rmSync(join(MEDIA, leftover), {
-			recursive: true,
-			force: true,
-			maxRetries: 40,
-			retryDelay: 250
-		});
+		await removeFolder(join(MEDIA, leftover));
 	}
 
 	await signInAsAdmin(page);

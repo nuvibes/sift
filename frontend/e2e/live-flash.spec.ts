@@ -49,50 +49,75 @@ async function write(page: Page, method: 'post' | 'put' | 'delete', path: string
 /** What `arm` waits to see: a text on the page, a tile by its id, or an attribute's value. */
 type Shown = { text: string } | { tile: string } | { id: string; attribute: string; value: string };
 
-/** Watch `page` for `shown` and for anything moving meanwhile. */
-async function arm(page: Page, shown: Shown): Promise<void> {
-	await page.evaluate((condition) => {
-		const seen = { at: 0, shift: 0, removed: 0, biggest: 0, loading: 0 };
-		(window as unknown as { __flash: typeof seen }).__flash = seen;
-		new PerformanceObserver((list) => {
-			for (const entry of list.getEntries() as unknown as {
-				value: number;
-				hadRecentInput: boolean;
-			}[])
-				if (!entry.hadRecentInput) seen.shift += entry.value;
-		}).observe({ type: 'layout-shift' });
-		new MutationObserver((records) => {
-			for (const record of records) {
-				for (const node of record.removedNodes)
-					if (node instanceof Element) {
-						const size = 1 + node.getElementsByTagName('*').length;
-						seen.removed += size;
-						seen.biggest = Math.max(seen.biggest, size);
-					}
-				for (const node of record.addedNodes)
-					if (
-						node instanceof Element &&
-						node.matches('[aria-busy=true], .skeleton, [role=progressbar]')
-					)
-						seen.loading += 1;
-			}
-		}).observe(document.body, { childList: true, subtree: true });
-		const check = () =>
-			'text' in condition
-				? document.body.innerText.includes(condition.text)
-				: 'tile' in condition
-					? [...document.querySelectorAll('[data-tile-id]')].some(
-							(tile) => tile.getAttribute('data-tile-id') === condition.tile
+/** Watch `page` for `shown`, for anything removed, and for `read`, what is being read, moving. */
+async function arm(page: Page, shown: Shown, read = 'main'): Promise<void> {
+	await page.evaluate(
+		([condition, read]) => {
+			const seen = {
+				at: 0,
+				shift: 0,
+				removed: 0,
+				biggest: 0,
+				loading: 0,
+				moved: [] as string[],
+				elsewhere: [] as string[]
+			};
+			(window as unknown as { __flash: typeof seen }).__flash = seen;
+			const named = (node: Node, was: DOMRect, now: DOMRect) =>
+				`${node instanceof Element ? `${node.tagName}.${node.className}` : node.nodeName} by ${Math.round(now.x - was.x)},${Math.round(now.y - was.y)} to ${Math.round(now.x)},${Math.round(now.y)} ${Math.round(now.width)}x${Math.round(now.height)}`;
+			new PerformanceObserver((list) => {
+				for (const entry of list.getEntries() as unknown as {
+					value: number;
+					hadRecentInput: boolean;
+					sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[];
+				}[]) {
+					if (entry.hadRecentInput) continue;
+					const place = document.querySelector(read);
+					const sources = entry.sources.filter((one) => one.node !== null);
+					const said = sources.map((one) => named(one.node!, one.previousRect, one.currentRect));
+					/* The sidebar, a count and the pager follow whatever else the server is doing (a task
+					   beginning draws the leaf and moves the rows under it), so a shift counts only
+					   when what is being read is part of it. */
+					if (sources.some(({ node }) => place?.contains(node) || node!.contains(place))) {
+						seen.shift += entry.value;
+						seen.moved.push(...said);
+					} else seen.elsewhere.push(`${entry.value} ${said.join('; ')}`);
+				}
+			}).observe({ type: 'layout-shift' });
+			new MutationObserver((records) => {
+				for (const record of records) {
+					for (const node of record.removedNodes)
+						if (node instanceof Element) {
+							const size = 1 + node.getElementsByTagName('*').length;
+							seen.removed += size;
+							seen.biggest = Math.max(seen.biggest, size);
+						}
+					for (const node of record.addedNodes)
+						if (
+							node instanceof Element &&
+							node.matches('[aria-busy=true], .skeleton, [role=progressbar]')
 						)
-					: document.getElementById(condition.id)?.getAttribute(condition.attribute) ===
-						condition.value;
-		const poll = setInterval(() => {
-			if (!seen.at && check()) {
-				seen.at = Date.now();
-				clearInterval(poll);
-			}
-		}, 50);
-	}, shown);
+							seen.loading += 1;
+				}
+			}).observe(document.body, { childList: true, subtree: true });
+			const check = () =>
+				'text' in condition
+					? document.body.innerText.includes(condition.text)
+					: 'tile' in condition
+						? [...document.querySelectorAll('[data-tile-id]')].some(
+								(tile) => tile.getAttribute('data-tile-id') === condition.tile
+							)
+						: document.getElementById(condition.id)?.getAttribute(condition.attribute) ===
+							condition.value;
+			const poll = setInterval(() => {
+				if (!seen.at && check()) {
+					seen.at = Date.now();
+					clearInterval(poll);
+				}
+			}, 50);
+		},
+		[shown, read] as const
+	);
 }
 
 /** The figures since `arm`, once the change has shown and a second has passed for anything after. */
@@ -107,13 +132,21 @@ async function figures(page: Page, answeredAt: number) {
 		.toBeGreaterThan(0);
 	await page.waitForTimeout(1_000);
 	const seen = await page.evaluate(
-		() => (window as unknown as { __flash: Record<string, number> }).__flash
+		() =>
+			(
+				window as unknown as {
+					__flash: Record<'at' | 'shift' | 'biggest' | 'loading', number> &
+						Record<'moved' | 'elsewhere', string[]>;
+				}
+			).__flash
 	);
 	const result = {
 		ms: seen.at - answeredAt,
 		shift: seen.shift,
 		biggest: seen.biggest,
-		loading: seen.loading
+		loading: seen.loading,
+		moved: seen.moved,
+		elsewhere: seen.elsewhere
 	};
 	test.info().annotations.push({ type: 'live-flash', description: JSON.stringify(result) });
 	return result;
@@ -143,7 +176,7 @@ test('a setting changed elsewhere moves its switch and the pane stays where it i
 	expect(seen.biggest, 'the pane was taken off the screen and drawn again').toBeLessThanOrEqual(
 		REMOUNT
 	);
-	expect(seen.shift).toBeLessThanOrEqual(STILL);
+	expect(seen.shift, `the pane moved: ${seen.moved.join('; ')}`).toBeLessThanOrEqual(STILL);
 	await write(writer, 'put', '/api/settings', { values: { [key]: was } });
 });
 
@@ -169,12 +202,15 @@ for (const [list, path] of [
 		await expect(watcher.getByText(`Zzz below ${list}`, { exact: false })).toBeVisible();
 		await watcher.evaluate(() => document.fonts.ready);
 		const name = `Aaa flash ${list} ${Date.now()}`;
-		await arm(watcher, { text: name });
+		await arm(watcher, { text: name }, 'main .wall');
 
 		const made = await write(writer, 'post', path, { name });
 		const seen = await figures(watcher, Date.now());
 
-		expect(seen.shift, 'the rows below jumped rather than slid').toBeLessThanOrEqual(STILL);
+		expect(
+			seen.shift,
+			`the rows below jumped rather than slid: ${seen.moved.join('; ')}`
+		).toBeLessThanOrEqual(STILL);
 		await write(writer, 'delete', `${path}/${String(made.id)}`);
 		await write(writer, 'delete', `${path}/${String(below.id)}`);
 	});

@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
@@ -186,9 +187,16 @@ export async function removePhotos(page: Page, seeded: SeededFolder): Promise<vo
 		headers: { 'x-csrf-token': await csrfOf(page) }
 	});
 	expect([200, 202, 204, 404], `could not remove the seeded folder`).toContain(gone.status());
-	/* The server lets go of a folder it watched a moment after it answers, and until it has,
-	   Windows refuses the removal. Asked again for a few seconds rather than once. */
-	rmSync(seeded.directory, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+	await removeFolder(seeded.directory);
+}
+
+/**
+ * Delete a folder the server was given, waiting out a file it still has open: Windows refuses the
+ * removal until that read ends. Each try waits 250 ms longer than the last, about 14 s in all. Not
+ * `rmSync`, which throws on that refusal without retrying.
+ */
+export async function removeFolder(directory: string): Promise<void> {
+	await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
 }
 
 /** Put people on files, as the file menu's Person picker does. */

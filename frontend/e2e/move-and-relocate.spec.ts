@@ -1,11 +1,11 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { csrfOf, skipTheFirstFolderBenchmark } from './seed';
+import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
 
 /*
  * Where files go after Sift: a folder's rule on Settings > Folders, set through its sheet, and a
@@ -53,14 +53,14 @@ async function addRoot(page: Page, directory: string): Promise<void> {
 	await skipTheFirstFolderBenchmark(page);
 }
 
-function clearOwn(): void {
+async function clearOwn(): Promise<void> {
 	for (const own of [SOURCE, TARGET, HOLDER]) {
-		rmSync(join(MEDIA, own), { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+		await removeFolder(join(MEDIA, own));
 	}
 }
 
 test.beforeAll(async ({ browser }) => {
-	clearOwn();
+	await clearOwn();
 	mkdirSync(join(MEDIA, SOURCE), { recursive: true });
 	mkdirSync(join(MEDIA, TARGET), { recursive: true });
 	mkdirSync(join(MEDIA, HOLDER, INNER), { recursive: true });
@@ -90,7 +90,7 @@ test.afterAll(async ({ browser }) => {
 	} finally {
 		await page.close();
 	}
-	clearOwn();
+	await clearOwn();
 });
 
 test.beforeEach(async ({ page }) => {

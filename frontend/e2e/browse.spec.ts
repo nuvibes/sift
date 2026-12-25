@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { csrfOf, removePhotos, seedPhotos } from './seed';
-import { agreed, settled } from './settled';
+import { agreed, resized, settled } from './settled';
 import { tileSizeSlider } from './tile-size';
 
 /* The grid drawing real tiles: a unit test has no layout engine, so only here do the widths reach
@@ -37,6 +37,9 @@ test.beforeEach(async ({ page }) => {
 	/* Rows are justified and the grid strips a tile's controls below 150px, which the default
 	 * window falls inside. */
 	await page.setViewportSize({ width: 1400, height: 900 });
+	/* The suggestion of models arrives after the wall, on a library with no folders, and takes
+	 * room from it: the shared server's has folders or not as other specs run. */
+	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 });
 
 test('the grid draws a tile for every item', async ({ page }) => {
@@ -250,9 +253,6 @@ test('a tile carries a heart and a rating, and neither leaves the tile', async (
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile')).toHaveCount(SHAPES.length);
-	// A new install offers the models above the wall, which leaves it less room to measure.
-	const later = page.getByRole('button', { name: 'Not now', exact: true });
-	if (await later.isVisible()) await later.click();
 
 	/* Settled when two readings agree: the wall re-measures after the window is resized. */
 	await expect
@@ -302,7 +302,7 @@ test('a tile carries a heart and a rating, and neither leaves the tile', async (
 	const small = page.locator('.tile-frame').first();
 	let height = 0;
 	for (const windowHeight of [700, 640, 580, 520, 460]) {
-		await page.setViewportSize({ width: 1280, height: windowHeight });
+		await resized(page, { width: 1280, height: windowHeight });
 		await expect(page.locator('.tile')).toHaveCount(SHAPES.length);
 		height = await agreed(page, async () => Math.round((await small.boundingBox())!.height));
 		if (height <= 150) break;
@@ -783,7 +783,7 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 
 	const windowWhereTileIs = async (width: number, low: number, high: number) => {
 		for (const height of HEIGHTS) {
-			await page.setViewportSize({ width, height });
+			await resized(page, { width, height });
 			const tile = await settledTile();
 			if (tile > low && tile <= high) return { height, tile };
 		}
