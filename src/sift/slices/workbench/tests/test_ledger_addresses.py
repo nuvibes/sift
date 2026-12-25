@@ -60,6 +60,9 @@ class _NoQueues:
     def reverser(self, queue: str) -> None:
         return None
 
+    def is_final(self, queue: str, payload: str) -> bool:
+        return False
+
 
 def test_a_receipt_s_saved_title_is_said_in_today_s_words() -> None:
     """A title saved before a phrase was retired still carries it ("set aside") and the feed
@@ -85,7 +88,7 @@ def test_a_receipt_s_saved_title_is_said_in_today_s_words() -> None:
         reversed_at=None,
     )
 
-    said = _receipt(event, cast(Any, _NoQueues()))
+    said = _receipt(event, cast(Any, _NoQueues()), alone=True)
 
     assert said is not None
     assert said.title == "A group of 90 faces discarded"

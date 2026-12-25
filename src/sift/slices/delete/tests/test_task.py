@@ -292,7 +292,7 @@ async def test_the_journal_lists_the_copies_before_any_goes(
             Removal(2, 3, "x", "Those can't.", False, in_use=1, moved=1),
             "disk",
             "Deleted 2 files from disk. 1 has moved or is gone. If a file was moved, the next scan finds it. "
-            "1 is open in another program and stayed. 1 file failed for another reason.",
+            "1 file is open in another program and stayed. 1 file failed for another reason.",
         ),
         (
             Removal(2, 2, "One can't.", "Those can't.", False),

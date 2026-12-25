@@ -359,6 +359,7 @@
 			offset={paging.place}
 			shown={items.length}
 			{total}
+			{loading}
 			noun="songs"
 			onfirst={() => paging.goTo(0, total)}
 			onprevious={() => paging.step(-1, total)}

@@ -32,7 +32,7 @@ Point at a bar, a day or an hour of a chart to read its figures. Point at the **
 
 **Alongside**, last on Week, Month, Year and All, shows when two things rose and fell together in your own record. It needs at least eight periods, and shows both figures. It never claims that one thing caused another. For example: "Over 9 weeks, the weeks you viewed Theater most were the weeks you added the most files to your favorites."
 
-A card with too little in it yet is left out. While [Hidden](/library/hidden/#unlock-and-lock-hidden) is locked, the figures leave out what you hid, and the page shows that. Unlock Hidden to include them.
+A card with too little in it yet says so, or is left out. While [Hidden](/library/hidden/#unlock-and-lock-hidden) is locked, the figures leave out what you hid, and the page shows that. Unlock Hidden to include them.
 
 ## Recaps
 

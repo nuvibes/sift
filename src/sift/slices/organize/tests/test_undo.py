@@ -138,7 +138,7 @@ async def test_undo_is_refused_in_a_library_that_is_no_longer_writable(
     """A library writable when the rename happened and read-only by the time undo is pressed."""
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
     with pytest.raises(OrganizeRefused, match="allowed to write"):
         await organizer.undo(done.move_id, actor=admin)

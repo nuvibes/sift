@@ -25,6 +25,8 @@
 		/** Given a folder chosen in this computer's own folder dialog; offered only in the app, on the
 		 * computer running Sift. */
 		explorer?: (path: string) => void;
+		/** Whether the folder chosen is added to the library, so its files are imported. */
+		imports?: boolean;
 	}
 
 	let {
@@ -33,7 +35,8 @@
 		describedBy,
 		selectable = false,
 		device = false,
-		explorer
+		explorer,
+		imports = false
 	}: Props = $props();
 
 	const canExplore = $derived(
@@ -222,14 +225,15 @@
 		{:else if picker.fileCount > 0}
 			<p class="quiet note">
 				{picker.fileCount === 1 ? '1 file' : `${counted(picker.fileCount)} files`} in this folder. {picker
-					.entries.length === 0
+					.entries.length === 0 && imports
 					? 'Choose this folder and Sift imports the files.'
 					: ''}
 			</p>
 		{:else if picker.entries.length === 0}
 			<p class="quiet note">
-				This folder is empty. You can still choose this folder, and Sift imports anything you put in
-				it later.
+				This folder is empty. You can still choose this folder{imports
+					? ', and Sift imports anything you put in it later'
+					: ''}.
 			</p>
 		{/if}
 	{/if}

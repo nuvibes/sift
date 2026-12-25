@@ -11,7 +11,7 @@ import { screenBar } from '$lib/components/shell/screen-bar.svelte';
  * page, which row 8 begins. */
 const NAMED = MEASURED;
 
-const server = vi.hoisted(() => ({ asks: [] as Record<string, unknown>[], whole: 0 }));
+const server = vi.hoisted(() => ({ asks: [] as Record<string, unknown>[], whole: 0, held: false }));
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/people') }));
 const router = vi.hoisted(() => ({ replaced: [] as string[] }));
 
@@ -21,6 +21,7 @@ vi.mock('$lib/api/client', () => ({
 			const query = options?.query ?? {};
 			if (path !== '/people') return { items: [], total: 0, limit: 50, offset: 0 };
 			server.asks.push(query);
+			if (server.held) return new Promise(() => {});
 			// The server resolves a row into its position in the scoped, ordered list.
 			const named = String(query.from ?? '');
 			const offset = named ? Number(named.replace('one', '')) : Number(query.offset ?? 0);
@@ -85,6 +86,7 @@ const { wall, measuredWall, leave } = wallHarness(Wall, { server, router, at }, 
 
 beforeEach(() => {
 	people.sort = 'largest';
+	server.held = false;
 });
 
 describe('the People wall asks for its first page once', () => {
@@ -128,5 +130,14 @@ describe('the People wall tells the bar it has drawn', () => {
 		server.whole = SHORT;
 		await measuredWall('/people');
 		expect(screenBar.tools.count, 'the Filter panel would wait for its hover').toBe(SHORT);
+	});
+});
+
+describe('the People wall while its first page is coming', () => {
+	it('says nothing at its foot, not that there are no people', async () => {
+		server.held = true;
+		const host = await wall('/people');
+		expect(host.querySelector('.where'), 'no pager drawn').not.toBeNull();
+		expect(host.querySelector('.where')?.textContent?.trim()).toBe('');
 	});
 });

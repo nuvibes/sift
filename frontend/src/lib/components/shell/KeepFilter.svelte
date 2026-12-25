@@ -7,6 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { Button, Modal, TextInput, Hint } from '$lib/components/common';
 	import Field from '$lib/components/common/Field.svelte';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { savedSearches } from '$lib/search/saved-searches.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { Subject } from './facet-labels';
@@ -40,8 +41,10 @@
 			toasts.show(`Saved as "${called}" in the Filter panel`);
 			open = false;
 			name = '';
-		} catch {
-			toasts.show("That filter couldn't be saved. Try again.", { tone: 'error' });
+		} catch (error) {
+			toasts.show(saveProblem(error, "That filter couldn't be saved. Try again."), {
+				tone: 'error'
+			});
 		} finally {
 			keeping = false;
 		}

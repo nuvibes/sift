@@ -18,6 +18,7 @@ from sift.kernel.content.library import (
     check_folder_writable,
 )
 from sift.kernel.filenames import InvalidFilename, check_folder_name
+from sift.kernel.paths import Making
 
 
 class LibraryWriteRefused(Exception):
@@ -81,10 +82,12 @@ async def require_root(library: LibraryStore, root_id: str) -> Root:
     return root
 
 
-async def check_folder_may_change(directory: Path, *, so: str = LIBRARY_COST) -> None:
+async def check_folder_may_change(
+    directory: Path, *, so: str = LIBRARY_COST, making: Making = "file"
+) -> None:
     """Refuse in a sentence unless Sift may write into this folder (never its parent) now."""
     try:
-        await asyncio.to_thread(check_folder_writable, directory, so=so)
+        await asyncio.to_thread(check_folder_writable, directory, so=so, making=making)
     except LibraryError as refusal:
         raise LibraryWriteRefused(str(refusal)) from refusal
 
@@ -96,7 +99,7 @@ async def check_may_change(directory: Path) -> None:
 
 async def create_directory(directory: Path, name: str) -> Path:
     """Make one folder inside a library, or refuse in a sentence somebody can act on."""
-    await check_folder_may_change(directory)
+    await check_folder_may_change(directory, making="folder")
     try:
         wanted = check_folder_name(name)
     except InvalidFilename as refusal:
@@ -136,5 +139,6 @@ async def move_directory(source: Path, destination: Path) -> None:
         await asyncio.to_thread(source.rename, destination)
     except OSError as failure:
         raise LibraryWriteRefused(
-            f"Sift couldn't move that folder ({failure.strerror})."
+            f"Sift couldn't move that folder ({failure.strerror}). Check that nothing in it is open "
+            "in another program, and try again."
         ) from failure

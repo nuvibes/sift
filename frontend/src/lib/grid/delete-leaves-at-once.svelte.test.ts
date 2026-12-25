@@ -189,3 +189,20 @@ it('is not called empty while a delete took its rows off and more files are coun
 	await grid.loadAt({}, { at: 0 }, { quiet: true });
 	expect(grid.nothingToDraw).toBe(true);
 });
+
+it('lets go of the first file it took off once a page lands with no delete under way', async () => {
+	library(['a', 'b', 'c']);
+	const grid = new Grid();
+	grid.containerWidth = 1600;
+	grid.screenHeight = 1000;
+	await grid.loadAt({}, { at: 0 });
+	filesLeaving.hold(['a']);
+	grid.forgetMany(['a']);
+	await grid.loadAt({}, { at: 0 }, { quiet: true });
+	expect(grid.forgottenFirst, 'a re-read during the delete lost it').toBe('a');
+
+	filesLeaving.release(['a']);
+	await grid.loadAt({}, { at: 0 }, { quiet: true });
+	expect(grid.items.map((one) => one.id)).toEqual(['a', 'b', 'c']);
+	expect(grid.forgottenFirst).toBeUndefined();
+});

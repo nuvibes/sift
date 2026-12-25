@@ -69,7 +69,7 @@ export const FAILED = {
 	last: (ago: string) =>
 		`See the sign-ins refused in the last 7 days, for any username, the last of them ${ago}.`,
 	passwordKnown: (tries: number) =>
-		`${tries.toLocaleString()} of these sign-ins had the right password and the wrong code. If neither you nor a guest tried, change that password.`,
+		`${tries.toLocaleString()} of these sign-ins had the right password but not the right code. If neither you nor a guest tried, change that password.`,
 	unread: "Failed sign-ins couldn't be loaded. Reload the page to try again."
 };
 

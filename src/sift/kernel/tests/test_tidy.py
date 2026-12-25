@@ -518,8 +518,8 @@ async def test_a_survey_of_everything_names_each_one(resources: Resources) -> No
         assert one.noun and one.nouns and one.noun != one.nouns
         assert one.count in (0, None)
     assert (_named(found, "settled-failures").noun, _named(found, "settled-failures").nouns) == (
-        "job",
-        "jobs",
+        "task",
+        "tasks",
     )
     assert _named(found, "settled-failures").frees_bytes is None
     # The one that reads the disk has not been surveyed, and says so rather than saying zero.

@@ -38,8 +38,8 @@ export function sampleUrl(jobId: string): string {
 }
 
 /** Wait for a sample, and answer how many bytes it is (0 where the answer doesn't say), or null
- * after the last try. */
-export async function waitForSample(jobId: string, attempts = 60): Promise<number | null> {
+ * once its task failed or after the last try. A busy computer takes over a minute. */
+export async function waitForSample(jobId: string, attempts = 600): Promise<number | null> {
 	for (let tried = 0; tried < attempts; tried += 1) {
 		try {
 			const response = await fetchInSession(sampleUrl(jobId), {
@@ -47,6 +47,7 @@ export async function waitForSample(jobId: string, attempts = 60): Promise<numbe
 				headers: { Range: 'bytes=0-0' }
 			});
 			if (response.ok) return Number(response.headers.get('Content-Range')?.split('/')[1]) || 0;
+			if (response.status === 410) return null;
 		} catch {
 			// A dropped request while the encode runs is not an answer. Keep asking.
 		}

@@ -198,7 +198,9 @@ describe('what the wall says', () => {
 		server.extra = { complete: false };
 		await wall();
 
-		expect(host.querySelector('.stopped')?.textContent).toContain('closest to your search');
+		expect(host.querySelector('.stopped')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Sift only checks the 500 files closest to your search. To find other files, search for something else or remove a filter.'
+		);
 	});
 
 	it('names each filter that could not be read, and why', async () => {

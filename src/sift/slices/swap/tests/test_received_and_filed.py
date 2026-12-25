@@ -129,6 +129,15 @@ async def test_each_side_says_received_only_where_it_receives(
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(("role", "kept"), [("guest", 1), ("host", 0)])
+async def test_a_side_that_only_sent_is_told_nothing_stays_in_its_library(
+    role: str, kept: int
+) -> None:
+    view = await _session_view(_Sessions(_row(role, two_way=False), None), "any")  # type: ignore[arg-type]
+    assert (view.sent_files, view.kept_files) == (1, kept)
+
+
+@pytest.mark.unit
 async def test_a_session_no_longer_running_says_no_received_figure() -> None:
     view = await _session_view(_Sessions(_row("guest", two_way=True), None), "any")  # type: ignore[arg-type]
     assert view.received_files is None

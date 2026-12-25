@@ -137,10 +137,12 @@ const RATCHETS = [
 			'chrome is measured in tokens: `--control-height`, `--control-height-sm`, `--chip-height*`, `--rail-width`, `--page-footer-height`;\n' +
 			'    content flexes, and a reading measure is a token too. A control drawn at 34px beside one drawn at 36 is what this counts.',
 		// A media or container query's condition (`@media (max-width: 767px)`) is a breakpoint,
-		// not a size on a component: it is taken out before the properties are counted.
+		// not a size on a component: it is taken out before the properties are counted. So is the
+		// whole pixel a `round()` steps by, which is how a size is rounded and not a size.
 		find: (code) =>
 			styleOf(code)
 				.replace(/@(?:media|container)[^{]*\{/g, '')
+				.replace(/\bround\(([^;{}]*?),\s*1px\s*\)/g, 'round($1)')
 				.match(
 					/(?:block-size|inline-size|height|width|min-block-size|min-inline-size|max-block-size|max-inline-size|min-height|max-height|min-width|max-width)\s*:[^;]*?\b\d*\.?\d+(?:px|rem|em)\b/g
 				)?.length ?? 0,

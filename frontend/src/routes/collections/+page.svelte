@@ -304,6 +304,7 @@
 			offset={paging.place}
 			shown={shown.length}
 			total={collections.total}
+			loading={!collections.loaded}
 			noun="Collections"
 			onfirst={() => paging.goTo(0, collections.total)}
 			onprevious={() => paging.step(-1, collections.total)}

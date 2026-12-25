@@ -144,6 +144,7 @@ def test_an_unreachable_target_comes_back_with_a_reason_and_an_alternative(
     body = response.json()
     assert body["unreachable_count"] == 1
     assert body["files"][0]["reason"]
+    assert body["files"][0]["original_bytes"] == 32000000000
     assert body["suggested_target_bytes"]
 
 
@@ -258,6 +259,18 @@ def test_a_sample_still_being_written_is_a_404(
     (samples / f"{SAMPLE_JOB}.mp4").write_bytes(b"part of a few seconds")
 
     assert client.get(f"/api/compress/samples/{SAMPLE_JOB}").status_code == 404
+
+
+@pytest.mark.parametrize("state", ["failed", "canceled"])
+def test_a_sample_that_will_never_come_is_a_410(
+    client: TestClient, library: Path, tmp_path: Path, state: str
+) -> None:
+    seed(client, library, tmp_path)
+    sign_in(client, "admin")
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    seed_job(db_path, SAMPLE_JOB, state=state, job_type=COMPRESS_SAMPLE)
+
+    assert client.get(f"/api/compress/samples/{SAMPLE_JOB}").status_code == 410
 
 
 def test_a_sample_that_is_not_there_is_a_404(

@@ -65,6 +65,22 @@ def test_a_line_without_its_id_or_duration_is_not_a_request() -> None:
     assert window.as_dict()["requests"] == {} and window.as_dict()["totals"] == {}
 
 
+def test_a_held_write_is_kept_with_what_its_time_went_on() -> None:
+    window = Window()
+    parts = {
+        "held_ms": 900,
+        "statement_ms": 300,
+        "statements_ms": 500,
+        "commit_ms": 200,
+        "rollback_ms": 0,
+        "other_ms": 200,
+        "waited_ms": 40,
+    }
+    window.take({"event": "db.write_held", "blocks": 1, **parts}, logging.DEBUG)
+    [kept] = window.as_dict()["events"]
+    assert {name: kept.get(name) for name in parts} == parts
+
+
 def test_a_line_that_breaks_the_window_is_counted_and_the_log_goes_on() -> None:
     window = Window()
     listener = Listener(window)

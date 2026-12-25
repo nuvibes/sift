@@ -39,6 +39,7 @@ def test_every_icon_token_in_the_stylesheet_is_a_glyph_the_font_ships() -> None:
     # A KNOWN POSITIVE. A regex that has quietly stopped matching agrees with everything.
     assert written, "no --icon-* tokens were found in app.css; the pattern has stopped matching"
 
+    assert _CODEPOINTS.is_file(), f"no {_CODEPOINTS}: run `npm run fonts` in frontend/"
     shipped = json.loads(_CODEPOINTS.read_text(encoding="utf-8"))
     for dashed, codepoint in written:
         name = dashed.replace("-", "_")

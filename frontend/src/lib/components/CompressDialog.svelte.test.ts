@@ -152,6 +152,26 @@ describe('the compression sheet', () => {
 		expect(answers.preflight.mock.calls.at(-1)?.[0]).toMatchObject({ preset: 'small' });
 	});
 
+	it('drops an answer for a target no longer chosen, however late it lands', async () => {
+		await render();
+		let landLate!: (value: unknown) => void;
+		answers.preflight.mockReturnValueOnce(new Promise((resolve) => (landLate = resolve)));
+		picker.props?.onValueChange?.('large');
+		flushSync();
+
+		const unreachable = verdict({ reachable: false, reason: 'Too long for that size.' });
+		answers.preflight.mockResolvedValue(reply({ files: [unreachable], unreachable_count: 1 }));
+		picker.props?.onValueChange?.('small');
+		flushSync();
+		await vi.waitFor(() => expect(button()?.textContent).toContain('Nothing to compress'));
+
+		landLate(reply());
+		await new Promise((resolve) => setTimeout(resolve));
+		flushSync();
+		expect(button()?.textContent).toContain('Nothing to compress');
+		expect(button()?.disabled).toBe(true);
+	});
+
 	it('names each file that cannot be made that small, with its own reason', async () => {
 		answers.preflight.mockResolvedValue(
 			reply({
@@ -259,6 +279,26 @@ describe('the compression sheet', () => {
 		// counting it promises work that the message afterwards says did not happen.
 		expect(button()?.disabled).toBe(true);
 		expect(button()?.textContent).toContain('Nothing to compress');
+	});
+
+	it('says Sift is working until the first answer arrives', async () => {
+		let land: (value: unknown) => void = () => {};
+		answers.preflight.mockReturnValue(new Promise((resolve) => (land = resolve)));
+		await render();
+
+		const confirm = () =>
+			[...document.querySelectorAll('button')].find((one) =>
+				/Checking/.test(one.textContent ?? '')
+			);
+		expect(document.body.textContent).not.toContain('Nothing to compress');
+		expect(confirm()?.disabled).toBe(true);
+
+		land(reply());
+		await vi.waitFor(() => {
+			flushSync();
+			expect(button()?.textContent).toContain('Compress 1 file');
+		});
+		expect(confirm()).toBeUndefined();
 	});
 
 	it('says it in the plural for several files that already meet the target', async () => {
@@ -380,6 +420,24 @@ describe('the sample', () => {
 		});
 		expect(words()).not.toContain('estimated before compressing');
 		expect(words()).not.toContain('can come out larger');
+	});
+
+	it('says when the copy would be larger than the original', async () => {
+		answers.preflight.mockResolvedValue(
+			reply({ files: [verdict({ original_bytes: 20_000_000 })] })
+		);
+		answers.sample.mockResolvedValue({ job_id: 's', whole_over_sample: 5, sound_bytes: 0 });
+		answers.waitForSample.mockResolvedValue(6_000_000);
+		await render();
+		[...document.querySelectorAll('button')]
+			.find((one) => /few seconds/.test(one.textContent ?? ''))!
+			.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words()).toContain(
+				"the copy of clip.mp4 is about 30 MB, larger than the original's 20 MB."
+			);
+		});
 	});
 
 	it('is offered for one file, and encodes a few seconds on request', async () => {

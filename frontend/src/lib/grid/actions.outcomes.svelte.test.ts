@@ -268,7 +268,7 @@ describe('a delete', () => {
 			'Removed a.mp4 from Sift. The file is still on disk.',
 			'Deleted the file from disk',
 			'Deleted b.mp4 from disk',
-			"a.mp4 couldn't be included. It is read-only."
+			"a.mp4 couldn't be removed. It is read-only."
 		]);
 	});
 

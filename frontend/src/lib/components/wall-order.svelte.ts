@@ -232,6 +232,18 @@ export class WallOrder {
 			gridSort.set(RANDOM);
 			return;
 		}
+		/* The stored default reads as no choice, so where the wall opens in another order the choice
+		   goes into the address, before the store, so no page is read in between. */
+		if (next === DEFAULT_SORT && this.wallDefault !== DEFAULT_SORT) {
+			const url = new URL(address.url.href);
+			if (this.byMeaning) url.searchParams.set('meaning', '1');
+			url.searchParams.set('sort', DEFAULT_SORT);
+			url.searchParams.delete('seed');
+			url.searchParams.delete('offset');
+			await goto(url, { replace: true, reset: false });
+			gridSort.set(next);
+			return;
+		}
 		gridSort.set(next);
 		if (!address.url.searchParams.has('sort') && !address.url.searchParams.has('seed')) return;
 		const url = new URL(address.url.href);

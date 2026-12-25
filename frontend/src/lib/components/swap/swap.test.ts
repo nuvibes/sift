@@ -29,6 +29,7 @@ import {
 	gaveUp,
 	endedWords,
 	joinSwap,
+	keptWords,
 	inFours,
 	leftOutWords,
 	addingWords,
@@ -223,6 +224,39 @@ describe('a swap cut off by a tunnel', () => {
 		expect(gaveUp({ ...stopped, role: 'host' })).toBe(false);
 		expect(cutOffWords(stopped)).toBe(
 			"The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here."
+		);
+	});
+});
+
+describe('what a cut-off swap leaves in place', () => {
+	it("says a receiver's files stay in the receiver's own library", () => {
+		expect(keptWords(session({ kept_files: 1 }))).toBe(
+			'The file already added to your library stays there.'
+		);
+		expect(keptWords(session({ kept_files: 92 }))).toBe(
+			'The 92 files already added to your library stay there.'
+		);
+		expect(keptWords(session())).toBeNull();
+	});
+
+	it('never tells a host that only sent that files were added to its own library', () => {
+		const sent = { role: 'host', kept_files: 92, sent_files: 92 } as const;
+		expect(keptWords(session({ ...sent, added_files: 90 }))).toBe(
+			"The 90 files already added to the other person's library stay there."
+		);
+		expect(keptWords(session(sent))).toBeNull();
+	});
+
+	it('says each library of an exchange on the host', () => {
+		const both = session({
+			role: 'host',
+			two_way: true,
+			kept_files: 5,
+			sending: { ...DIRECTION, added_files: 4 },
+			receiving: { ...DIRECTION, added_files: 1 }
+		});
+		expect(keptWords(both)).toBe(
+			"The file already added to your library stays there. The 4 files already added to the other person's library stay there."
 		);
 	});
 });

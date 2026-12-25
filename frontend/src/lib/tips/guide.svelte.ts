@@ -8,9 +8,11 @@ import { untrack } from 'svelte';
 import { markSeen, seenFor } from '$lib/shell/interface-state.svelte';
 import { tourOf, type TourId, type TourStep } from './tours';
 
-/** The control a step points at, or null when it is not on the screen. */
+/** The control a step points at, one that shows before one kept hidden, or null when there is none. */
 export function anchorOf(step: TourStep): HTMLElement | null {
-	return document.querySelector<HTMLElement>(`[data-tip="${step.at}"]`);
+	const every = [...document.querySelectorAll<HTMLElement>(`[data-tip="${step.at}"]`)];
+	const shows = (one: HTMLElement) => one.checkVisibility?.({ visibilityProperty: true }) ?? true;
+	return every.find(shows) ?? every[0] ?? null;
 }
 
 class Guide {

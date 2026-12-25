@@ -84,6 +84,7 @@ def test_added_is_a_span_of_days_on_the_servers_clock(client: TestClient, librar
     assert _ids(client, "people", added="2026-03-01") == [early]
     assert _ids(client, "people", added="2026-05-01..") == [late]
     assert _ids(client, "people", added="..2026-03-01") == [early]
+    assert _ids(client, "people", added="1969-01-01..2026-03-01") == [early]
     assert _ids(client, "people", added="not a day") == []
     # Repeated, as every facet is, each span is an "or".
     assert _ids(client, "people", added=["2026-03-01", "2026-05-20"]) == sorted([early, late])

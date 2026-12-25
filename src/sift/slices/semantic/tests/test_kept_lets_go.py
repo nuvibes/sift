@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from sift.kernel.db import Database
-from sift.slices.semantic import kept_files
+from sift.slices.semantic import kept_files, kept_prints
+from sift.slices.semantic.kept import Allowance
 from sift.slices.semantic.store import DIMENSION, VectorStore
 
 pytestmark = pytest.mark.integration
@@ -56,3 +57,19 @@ async def test_a_closed_database_whose_copies_were_read_leaves_none(tmp_path: Pa
 
     assert gone() is None
     assert len(kept_files._KEPT) == before
+
+
+async def test_a_read_stopped_before_its_first_step_leaves_nothing_behind(tmp_path: Path) -> None:
+    database = Database(tmp_path / "stopped.sqlite3")
+    await database.connect()
+    await database.initialize_schema()
+    files = kept_files.kept_for(database)
+    prints = kept_prints.KeptPrints(Allowance())
+    files.start(database, REVISION)
+    prints.start(database)
+    assert files._loading is not None and prints._loading is not None
+
+    await database.close()
+
+    assert files._loading is None
+    assert prints._loading is None

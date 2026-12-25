@@ -83,7 +83,7 @@ Applies from your next sign-in. A browser already signed in isn't signed out ear
 
 ### How Hidden hides files
 
-Choose what you see in place of a hidden file.
+Choose what you see instead of a hidden file.
 
 Either way, Sift never sends a hidden file until you unlock Hidden.
 
@@ -143,7 +143,7 @@ Lock Hidden for the next person who opens Sift on this device.
 
 ### Unlock Sift with your PIN
 
-Use your PIN in place of your password to unlock Sift on your local network.
+Use your PIN instead of your password to unlock Sift on your local network.
 
 Locking Sift keeps you signed in either way, and you can still sign out at any time. Through a tunnel or from outside your network, Sift always asks for your password.
 

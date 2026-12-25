@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { SEE_WHICH } from '$lib/people/off-files';
 
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/organize/known-people/person-1') }));
 const said = vi.hoisted(() => [] as unknown[]);
@@ -343,7 +344,7 @@ describe('the menu on one face', () => {
 		await inMenuOf('f2', 'Clear the name');
 		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
-		expect(said).toContain('2 names cleared');
+		expect(said).toContainEqual(['2 names cleared', ...SEE_WHICH]);
 		server.posted.length = 0;
 		const reads = server.reads;
 

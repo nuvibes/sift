@@ -91,7 +91,7 @@ def test_downloads_cannot_be_pointed_into_a_folder_sift_cannot_write_in(
     land in, so it is refused when it is chosen rather than at the first download."""
     sign_in(client, "admin")
     folder_id = _a_folder_in(client, tmp_path)
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
     answer = client.put(
         "/api/site-options/youtube",

@@ -3,6 +3,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
+import { place } from '$lib/components/common/toast-pieces';
 import { mergeSeveral, problemFrom, weighSeveral, type Weighed } from '$lib/entity/merge.svelte';
 
 vi.mock('$lib/api/client', () => ({
@@ -128,9 +129,11 @@ it('falls back to one flat sentence for anything else', async () => {
 it('says a merge handed to a task once, with where to follow it, and nothing of one already done', async () => {
 	const { begunWords } = await import('$lib/entity/merge.svelte');
 
-	expect(begunWords(weighed({ job_id: 'j-1' }))).toBe(
-		'Merging into Jane Doe. Open Activity to follow it.'
-	);
+	expect(begunWords(weighed({ job_id: 'j-1' }))).toEqual([
+		'Merging into Jane Doe. Open ',
+		place('Activity', '/settings/tasks?show=now'),
+		' to follow it.'
+	]);
 	expect(begunWords(weighed({ job_id: null }))).toBeNull();
 	expect(begunWords(weighed())).toBeNull();
 });

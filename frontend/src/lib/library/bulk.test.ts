@@ -146,7 +146,7 @@ describe('naming what a write left out', () => {
 		expect(words()).toBe(
 			"Sift couldn't find a.mp4 in its folder. The next scan looks for it again. " +
 				"b.mp4 and 2 more are open in another program, so Sift didn't remove them. " +
-				"e.mp4 and f.mp4 couldn't be included. Those are in a ZIP file."
+				"e.mp4 and f.mp4 couldn't be removed. Those are in a ZIP file."
 		);
 	});
 
@@ -156,7 +156,7 @@ describe('naming what a write left out', () => {
 		);
 		expect(words()).toBe(
 			"Sift couldn't find one file in its folder. The next scan looks for it again. " +
-				"One file couldn't be included. It is in your vault."
+				"One file couldn't be removed. It is in your vault."
 		);
 		expect(lastToast().action?.label).toBe('Unlock');
 	});

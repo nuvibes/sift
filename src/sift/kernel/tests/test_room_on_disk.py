@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -86,6 +87,20 @@ async def test_the_disk_is_read_at_most_once_in_its_interval_however_often_work_
     disk.now += 1
     await _claim(queue)
     assert disk.reads == 2
+
+
+async def test_the_floor_is_read_from_the_fullest_disk_the_working_folders_are_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data, cache = tmp_path / "data", tmp_path / "cache"
+    data.mkdir()
+    cache.mkdir()
+    free = {data: ROOM_FLOOR_BYTES, cache: ROOM_FLOOR_BYTES}
+    monkeypatch.setattr("shutil.disk_usage", lambda folder: SimpleNamespace(free=free[folder]))
+    folders = (data, cache / "not made yet")
+    assert await RoomOnDisk(folders).has_room()
+    free[cache] -= 1
+    assert not await RoomOnDisk(folders).has_room()
 
 
 async def test_a_disk_that_cannot_be_read_holds_nothing_back(tmp_path: Path) -> None:

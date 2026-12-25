@@ -13,6 +13,9 @@ from enum import StrEnum
 from typing import Any
 
 from sift.kernel.db import Connection, Database, Row, register_schema_initializer
+from sift.kernel.log import get_logger
+
+log = get_logger(__name__)
 
 COMPONENT = "file_transfers"
 VERSION = 1
@@ -191,8 +194,13 @@ class TransferStore:
         await self._db.execute(_FINISH, (transfer_id,))
 
     async def open(self) -> list[Transfer]:
-        """Every move not yet finished or taken back, oldest first: a handful at most."""
-        return [_transfer(row) for row in await self._db.fetch_all(_OPEN)]
+        """Every move not yet finished or taken back, oldest first: a handful at most. One at a step
+        only a later version of Sift knows is left for that version to finish."""
+        rows = await self._db.fetch_all(_OPEN)
+        known = [_transfer(row) for row in rows if str(row["step"]) in Step]
+        if len(known) < len(rows):
+            log.warning("transfers.steps_unknown", moves=len(rows) - len(known))
+        return known
 
 
 class FolderStep(StrEnum):

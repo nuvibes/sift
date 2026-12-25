@@ -636,9 +636,10 @@
 		pointer-events: none;
 	}
 
-	/* Only the box: the words are `FileUnreachable`'s; the stage keeps its height. */
+	/* Only the box; `align-content` keeps words taller than the stage in its middle. */
 	.gone {
 		display: grid;
+		align-content: center;
 		place-items: center;
 		block-size: 100%;
 		min-block-size: 16rem;

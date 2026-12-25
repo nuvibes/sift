@@ -467,7 +467,10 @@ export class WallVerbs {
 					)
 				);
 				lettingGoOn(
-					Promise.all(each).then((went) => went.every(Boolean)),
+					Promise.all(each).then((went) => {
+						this.#saySwapping(ids, kept, went.filter((one) => !one).length);
+						return went.every(Boolean);
+					}),
 					letGo
 				);
 			};
@@ -475,6 +478,24 @@ export class WallVerbs {
 		if (facts.mergeable) handlers.merge = (ids) => this.askToMerge(ids);
 		if (this.#around.pins) handlers.pin = (ids, wanted) => void this.pinAll(ids, wanted);
 		return handlers;
+	}
+
+	/** What a press of Don't swap or Allow swapping did, by name, or that it was refused. */
+	#saySwapping(ids: string[], kept: boolean, refused: number): void {
+		const { one, many } = this.facts;
+		if (refused > 0) {
+			const which =
+				ids.length > 1 ? ` for ${counted(refused)} of the ${counted(ids.length)} ${many}` : '';
+			toasts.show(`The swap setting couldn't be changed${which}`, { tone: 'error' });
+			return;
+		}
+		const name = ids.length === 1 ? this.rowsFor(ids)[0]?.name : undefined;
+		const several = ids.length === 1 ? `the ${one}` : `${counted(ids.length)} ${many}`;
+		const which = name ? thing(this.#around.kind(), ids[0], name) : several;
+		toasts.show(
+			kept ? ["Sift won't offer ", which, ' in a swap'] : [which, ' can be offered in swaps again'],
+			{ tone: 'success' }
+		);
 	}
 
 	/* One holder per kind, since one instance serves several tabs, each made with the wall: state

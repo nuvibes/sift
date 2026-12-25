@@ -95,13 +95,17 @@ def report_text(run: RunRecord, told: RunTold | None = None) -> str:
     return "\n".join(lines)
 
 
+def _kind_counted(n: int, kind: str) -> str:
+    return f"{n:,} {kind if n == 1 or kind == 'unknown' else f'{kind}s'}"
+
+
 def _whole_run(run: RunRecord) -> list[str]:
     """Every file, task and stage of it, and how fast each went."""
     lines = []
     # A kind nobody named with no bytes is a job about no file (a walk): nothing to say of it.
     known = {k: one for k, one in run.files.items() if k != "unknown" or one.get("bytes")}
     kinds = ", ".join(
-        f"{int(one.get('n', 0)):,} {kind} ({size_said(int(one.get('bytes', 0)))})"
+        f"{_kind_counted(int(one.get('n', 0)), kind)} ({size_said(int(one.get('bytes', 0)))})"
         for kind, one in sorted(known.items())
     )
     if kinds or not run.files:

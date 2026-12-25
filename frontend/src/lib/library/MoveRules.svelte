@@ -41,6 +41,8 @@
 	async function next(chosen = picker.target?.path) {
 		if (!chosen) return;
 		from = chosen;
+		problem = null;
+		rules.targetOutside = false;
 		step = 'to';
 		await picker.open(picker.path || undefined);
 	}

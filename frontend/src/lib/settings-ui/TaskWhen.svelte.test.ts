@@ -286,6 +286,15 @@ it('says work held for quiet hours is queued FOR them, and when the next run is'
 	expect(facts).toContain('Next in an hour');
 });
 
+it('says held work is only queued while quiet hours are on', async () => {
+	const view = list(task({ waiting: 1200, held: 1200 }));
+	await draw({ ...view, quiet_hours: { ...view.quiet_hours, open: true } });
+
+	const facts = host.querySelector('.facts')?.textContent ?? '';
+	expect(facts).toContain('1,200 files queued');
+	expect(facts).not.toContain('runs during quiet hours');
+});
+
 /* Never "1 queued": a number with nothing it counts. */
 it('says what a queued count counts, one run', async () => {
 	await draw(list(task({ waiting: 1, ...({ unit: 'run', units: 'runs' } as object) })));

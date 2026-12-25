@@ -485,7 +485,7 @@
 					label="Paste the cookies file"
 					hideLabel
 					error={cookies.saveError}
-					help="Paste the whole cookies file, unchanged."
+					help="Paste the whole cookies file, unchanged, or the line of name=value pairs your browser's developer tools show."
 				>
 					{#snippet control({ id, describedBy, invalid })}
 						<!-- Write-only: never bound to anything stored, so saved cookies have no way back

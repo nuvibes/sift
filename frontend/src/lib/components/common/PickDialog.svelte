@@ -329,7 +329,7 @@
 		bind:value={typed}
 		{placeholder}
 		label={placeholder}
-		maxlength={120}
+		maxlength={kind === 'tag' ? 64 : 120}
 		autofocus
 		onkeydown={onKeydown}
 	/>

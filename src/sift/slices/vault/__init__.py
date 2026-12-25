@@ -50,7 +50,7 @@ register_setting(
     changes_visibility=True,
     label="How Hidden hides files",
     disclosure="Either way, Sift never sends a hidden file until you unlock Hidden.",
-    help="Choose what you see in place of a hidden file.",
+    help="Choose what you see instead of a hidden file.",
 )
 
 # The triggers default to soon and often. They run in the browser, the only place that sees them.
@@ -108,7 +108,7 @@ register_setting(
         "Locking Sift keeps you signed in either way, and you can still sign out at any time. "
         "Through a tunnel or from outside your network, Sift always asks for your password."
     ),
-    help="Use your PIN in place of your password to unlock Sift on your local network.",
+    help="Use your PIN instead of your password to unlock Sift on your local network.",
 )
 register_setting(
     key=APP_LOCK_AFTER_IDLE_KEY,

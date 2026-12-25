@@ -932,7 +932,8 @@
 		position: relative;
 	}
 
-	.bar-row > :global(.drawer) {
+	/* Not the phone's sheet, a drawer too: it hangs from the window's edge. */
+	.bar-row > :global(.drawer:not([data-side])) {
 		inset-block-start: calc(100% + var(--panel-clear));
 	}
 
@@ -1043,8 +1044,10 @@
 		opacity: 0.72;
 	}
 
+	/* Wraps on a phone, where one line would squeeze the match's words away. */
 	.editor {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-end;
 		gap: var(--space-3);
 	}

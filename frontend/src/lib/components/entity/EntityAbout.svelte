@@ -66,17 +66,16 @@
 	);
 
 	/*
-	 * One page of tags, filtered by what is being typed, less the ones already on this thing. The
-	 * count is corrected with the removal: `more` is the server's answer about the whole list.
+	 * One page of tags, filtered by what is being typed, less the ones already on this thing;
+	 * `more` counts only what is past the page.
 	 */
 	async function askTags(typed: string): Promise<PickPage> {
 		const asked = await tagStore.choices(typed, PICK_PAGE);
 		const on = new Set(tags.map((chip) => chip.id));
 		const rows = asked.items.filter((tag) => !on.has(tag.id));
-		const dropped = asked.items.length - rows.length;
 		return {
 			choices: rows.map((tag) => pickRow('tag', tag)),
-			more: Math.max(0, asked.total - asked.items.length + dropped)
+			more: Math.max(0, asked.total - asked.items.length)
 		};
 	}
 

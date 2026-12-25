@@ -47,7 +47,7 @@ def test_each_kinds_sentence() -> None:
     )
     assert _said(Kind.OUTSIDE_SIGN_IN, None, None) == OUTSIDE
     assert _said(Kind.OUTSIDE_SIGN_IN, Thing(SIGN_IN, "e"), "Chrome on Android") == (
-        "You signed in from outside your network, on Chrome on Android."
+        "You signed in from outside your network, from Chrome on Android."
         " If that wasn't you, change your password."
     )
     assert _said(Kind.SHARED, None, None) == "You were given access to something"

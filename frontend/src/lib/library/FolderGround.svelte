@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* WHY NOT SHARED: button: there is nothing to share with. These are the shared menu rows, the
-	   folder's own verbs (`folderVerbs`) and the rule about which of them a guest gets. */
 	/* The menu on the GROUND of the folder view: right-click where there is nothing. */
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';

@@ -167,7 +167,7 @@ async def clear_site_options(
     library: Annotated[LibraryStore, Depends(wiring.library)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
-    """Put a Site back to following the default; the default itself cannot be cleared."""
+    """Put a Site back to Default; Default itself cannot be cleared."""
     if scope == OPTIONS_DEFAULT:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

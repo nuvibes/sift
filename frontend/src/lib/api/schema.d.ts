@@ -2968,7 +2968,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Route
-         * @description Put a Site back to following the default; the default itself cannot be cleared.
+         * @description Put a Site back to Default; Default itself cannot be cleared.
          */
         delete: operations["clear_route_api_download_routes__scope__delete"];
         options?: never;
@@ -8804,7 +8804,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Site Options
-         * @description Put a Site back to following the default; the default itself cannot be cleared.
+         * @description Put a Site back to Default; Default itself cannot be cleared.
          */
         delete: operations["clear_site_options_api_site_options__scope__delete"];
         options?: never;
@@ -9193,9 +9193,8 @@ export interface paths {
          * @description The song a name means, made where no song carries that name yet.
          *
          *     A song is identified by its name where AcoustID has not said which recording it is, so a name a
-         *     song already carries answers that song (`SongService.create`). The answer is built from the row
-         *     rather than read back through the access layer: a song made by hand carries no file yet, and an
-         *     admin is the only one who may make one.
+         *     song already carries answers that song (`SongService.create`), or the 404 an unknown id gets
+         *     where this viewer may not be shown it, as a Site's name does.
          */
         post: operations["create_song_api_songs_post"];
         delete?: never;
@@ -15966,6 +15965,8 @@ export interface components {
             estimate_unsure: boolean;
             /** Filename */
             filename: string | null;
+            /** Original Bytes */
+            original_bytes: number | null;
             /** Output Filename */
             output_filename: string | null;
             /** Predicted Bytes */

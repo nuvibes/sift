@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import logging
 import shutil
 import threading
 import time
@@ -181,13 +182,17 @@ def test_a_file_that_cannot_be_read_ends_in_the_players_own_words(
 
 
 def test_a_file_that_would_not_open_has_its_folder_looked_at_before_the_next_plan(
-    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    library: Library,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """With a drive away, each file of it is not put on screen to fail: one is, and the plans after
     it say so themselves, for as long as they keep finding it away."""
     sign_in(client)
     first, second = library.id_of("h264"), library.id_of("hevc")
     shutil.rmtree(library.media)
+    caplog.set_level(logging.INFO, logger="sift.slices.player.router")
 
     def plan(asset_id: str) -> Any:
         return client.post(f"/api/assets/{asset_id}/playback", json=MODERN).json()
@@ -201,6 +206,10 @@ def test_a_file_that_would_not_open_has_its_folder_looked_at_before_the_next_pla
 
     monkeypatch.setattr(service, "DOUBTED_SECONDS", 0.0)
     assert plan(second)["unreadable"] is None
+
+    said = [record.msg for record in caplog.records if isinstance(record.msg, dict)]
+    looked = [line["looked"] for line in said if line.get("event") == "player.planned"]
+    assert looked == [False, True, True, False]
 
 
 async def test_a_plan_for_a_picture_in_an_archive_pulls_it_as_its_stream_does(

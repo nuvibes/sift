@@ -523,8 +523,8 @@ class SettledFailures:
     name = "settled-failures"
     costly = False
     title = "Tasks that won't be retried"
-    noun = "job"
-    nouns = "jobs"
+    noun = "task"
+    nouns = "tasks"
     detail = "Delete the records of tasks that failed so many times that Sift stopped trying."
     lost = "The reason each task failed is deleted too, and none of the tasks is tried again."
 

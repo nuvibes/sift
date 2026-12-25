@@ -104,6 +104,16 @@ describe('a file taken off the wall', () => {
 		expect([grid.loaded, grid.total, grid.totalBytes]).toEqual([2, 39, null]);
 	});
 
+	it('keeps which file the page began with, however many go after it', () => {
+		const grid = drawn();
+
+		grid.forget('b');
+		expect(grid.forgottenFirst).toBeUndefined();
+		grid.forget('a');
+		grid.forget('c');
+		expect(grid.forgottenFirst).toBe('a');
+	});
+
 	it('changes nothing where the page does not hold it', () => {
 		const grid = drawn();
 

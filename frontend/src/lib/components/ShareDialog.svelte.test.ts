@@ -242,9 +242,19 @@ describe('the three words', () => {
 		await open([ADMIN, GUEST], [[]]);
 
 		const notes = [...(panel()?.querySelectorAll('.note') ?? [])].map((one) => one.textContent);
-		expect(notes[0]).toContain('never sees this');
+		expect(notes[0]?.replace(/\s+/g, ' ').trim()).toBe(
+			'A guest set to Restricted never sees holiday.mp4, even if you later share a folder or tag that includes it.'
+		);
 		expect(notes[1]).toContain('take the restriction off the folder first');
 		expect(panel()?.querySelector('.rows-box ~ .note')).not.toBeNull();
+	});
+
+	it('names several things by how many there are in the note about Restricted', async () => {
+		await open([ADMIN, GUEST], [[], []], [TARGET, OTHER]);
+
+		expect(panel()?.querySelector('.note')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'A guest set to Restricted never sees these 2 files, even if you later share a folder or tag that includes them.'
+		);
 	});
 
 	it('says that people using the same guest see and control each other\u2019s players', async () => {
@@ -801,6 +811,26 @@ describe('opened on something else while the first thing is still being read', (
 			flushSync();
 		}
 	};
+
+	it('keeps a choice not applied when the same things are handed over again', async () => {
+		mocks.fetchUsers.mockResolvedValue([ADMIN, GUEST]);
+		mocks.fetchGrants.mockResolvedValue([]);
+		host = document.createElement('div');
+		document.body.append(host);
+		const props = reactiveProps({ open: true, targets: [TARGET] });
+		mount(ShareDialog, { target: host, props });
+		await settle();
+		await choose('Shared');
+		expect(chosen()).toBe('Shared');
+
+		props.targets = [{ ...TARGET }];
+		await settle();
+		expect(chosen()).toBe('Shared');
+
+		props.targets = [OTHER];
+		await settle();
+		expect(chosen()).toBe('none');
+	});
 
 	it("keeps the open thing's rules, whichever answer comes last", async () => {
 		const landing: Record<string, (grants: Grant[]) => void> = {};

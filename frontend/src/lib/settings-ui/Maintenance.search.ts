@@ -47,7 +47,7 @@ export const COPY = {
 		`${counted(n)} ${n === 1 ? `${noun} was` : `${nouns} were`} deleted.`,
 	deletedFrom: (n: number, noun: string, nouns: string) => `${n === 1 ? noun : nouns} deleted from`,
 	none: 'None',
-	/** "134 jobs": the count with the noun its tidying declares for what it counts. */
+	/** "134 tasks": the count with the noun its tidying declares for what it counts. */
 	howMany: (n: number, noun: string, nouns: string) => `${counted(n)} ${n === 1 ? noun : nouns}`,
 	toFree: (said: string, bytes: string) => `${said}, ${bytes} to free`,
 	delete: 'Delete',

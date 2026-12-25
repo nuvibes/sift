@@ -70,7 +70,7 @@ class DedupQueue:
     group = DUPLICATES_GROUP
     group_title = "Duplicates"
     purpose = "Choose which copy to keep where files look alike or are stored twice."
-    #: Mixed: `reverse` refuses a decision that deleted a file.
+    #: Mixed: a decision that deleted a file is final.
     reversible = True
     taken_back = "Undone. Sift can show these files as duplicates again."
 
@@ -137,16 +137,15 @@ class DedupQueue:
             return ()
         return await self._pictures(viewer, (pair.asset_a, pair.asset_b))
 
+    def is_final(self, payload: str) -> bool:
+        """Whether the decision deleted a file; an empty list means nothing was deleted."""
+        return bool(payload_held(payload).get("removed"))
+
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
         """Put a decision's pairs back in the queue; one that deleted a file is refused."""
-        recorded = payload_held(payload)
-        # Read before either shape: an empty list means nothing was deleted.
-        removed = recorded.get("removed")
-        if isinstance(removed, list):
-            if removed:
-                return False
-        elif _field(recorded, "removed") is not None:
+        if self.is_final(payload):
             return False
+        recorded = payload_held(payload)
         candidates = _ids(recorded, "candidates")
         if candidates:
             return await self._service.restore_group(candidates)
@@ -201,7 +200,9 @@ def _files_said(
 ) -> list[Piece]:
     """Files as a line says them, "a, b and c", past `most` "a, b, c and 2 more"."""
     each: list[Piece] = [
-        (names.get(one) or "a file") if gone else Named(kind=ASSET, id=one, recorded=names.get(one))
+        (names.get(one) or "an unnamed file")
+        if gone
+        else Named(kind=ASSET, id=one, recorded=names.get(one))
         for one in ids[:most]
     ]
     if len(ids) > most:

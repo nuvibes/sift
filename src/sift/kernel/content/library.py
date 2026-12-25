@@ -38,7 +38,7 @@ from sift.kernel.db import (
 from sift.kernel.ids import is_id, new_id
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
-from sift.kernel.paths import Writability, is_writable, mount_is_readonly, writability
+from sift.kernel.paths import Making, Writability, is_writable, mount_is_readonly, writability
 from sift.kernel.text import clean_stored_text
 from sift.kernel.vocabulary import Subject
 
@@ -247,8 +247,10 @@ async def usable_directory(candidate: Path, settings: Settings) -> Path:
 LIBRARY_COST = "Sift can't delete or organize anything in the folder"
 
 
-def check_folder_writable(candidate: Path, *, so: str = LIBRARY_COST) -> None:
-    """Refuse, in a sentence, a folder the filesystem will not let Sift write in now; blocking.
+def check_folder_writable(
+    candidate: Path, *, so: str = LIBRARY_COST, making: Making = "file"
+) -> None:
+    """Refuse, in a sentence, a folder the filesystem will not let Sift create this in; blocking.
 
     A folder that is not there and a drive that does not answer are told apart from a read-only
     one, asked only once the answer is no; every one of them refuses."""
@@ -258,7 +260,7 @@ def check_folder_writable(candidate: Path, *, so: str = LIBRARY_COST) -> None:
             "This folder is read-only, so neither Sift nor any other program can change anything "
             "in it. You can change that on the disk or where the folder is shared, not in Sift."
         )
-    if not is_writable(candidate):
+    if not is_writable(candidate, making=making):
         _refuse_absent(writability(candidate))
         raise NotWritable(
             f"Sift isn't allowed to write in this folder, so {so}. Check who owns the folder "

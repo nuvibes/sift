@@ -801,7 +801,7 @@ async def clear_route(
     store: Annotated[TunnelStore, Depends(_tunnels)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
-    """Put a Site back to following the default; the default itself cannot be cleared."""
+    """Put a Site back to Default; Default itself cannot be cleared."""
     if scope == DEFAULT_SCOPE:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

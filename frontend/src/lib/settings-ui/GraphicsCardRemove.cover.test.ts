@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-import { api } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
+import { toasts } from '$lib/shell/toasts.svelte';
 import { words } from '$lib/design/testing.svelte';
 import { GraphicsCardState } from './graphics-card-state.svelte';
 import { COPY } from './GraphicsCard.search';
@@ -38,4 +39,21 @@ it('deletes GPU support when pressed, and goes once there is none', async () => 
 		flushSync();
 		expect(document.body.textContent).not.toContain(COPY.remove.label);
 	});
+});
+
+it.each([
+	['its own sentence', new Error('offline'), COPY.remove.failed],
+	[
+		"the server's sentence",
+		new ApiError(409, 'In use.', 'In use.', undefined, false, true),
+		'In use.'
+	]
+])('says %s when the delete is refused, and stays', async (_which, error, sentence) => {
+	vi.spyOn(api, 'del').mockRejectedValue(error);
+	const show = vi.spyOn(toasts, 'show').mockReturnValue(1);
+	draw().click();
+
+	await vi.waitFor(() => expect(show).toHaveBeenCalledExactlyOnceWith(sentence, { tone: 'error' }));
+	flushSync();
+	expect(document.body.textContent).toContain(COPY.remove.label);
 });

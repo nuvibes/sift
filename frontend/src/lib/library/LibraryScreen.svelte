@@ -462,13 +462,6 @@
 	const PREFERENCES_SECTION = 'Library';
 	let preferences = $state<SettingEntry[]>([]);
 
-	/* The headings, and which settings sit under each. */
-	const HEADED: { heading: string; keys: string[] }[] = [];
-
-	/* Everything registered into this section that no heading above claims. */
-	const claimed = HEADED.flatMap((one) => one.keys);
-	const unheaded = $derived(preferences.filter((one) => !claimed.includes(one.key)));
-
 	onMount(() => {
 		void loadPreferences();
 	});
@@ -695,24 +688,9 @@
 	<!--
 		The preferences registered into this section, drawn through the row like everywhere else.
 	-->
-	{#each HEADED as block (block.heading)}
-		{@const rows = preferences.filter((one) => block.keys.includes(one.key))}
-		{#if rows.length > 0}
-			<SettingGroup heading={block.heading}>
-				{#each rows as entry (entry.key)}
-					<SettingRow
-						{entry}
-						value={entry.value}
-						onchange={(next: unknown) => void savePreference(entry.key, next)}
-					/>
-				{/each}
-			</SettingGroup>
-		{/if}
-	{/each}
-
-	{#if unheaded.length > 0}
+	{#if preferences.length > 0}
 		<SettingGroup>
-			{#each unheaded as entry (entry.key)}
+			{#each preferences as entry (entry.key)}
 				<SettingRow
 					{entry}
 					value={entry.value}

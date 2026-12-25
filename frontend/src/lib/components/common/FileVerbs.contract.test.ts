@@ -263,7 +263,7 @@ describe('a bar raised over picked files draws the declared verbs', () => {
 		// A `.test.svelte` is a harness that mounts a bar so a test can drive it; it is not a wall.
 		.filter((file) => !file.where.endsWith('.test.svelte'))
 		// The bar's own noun, not a page search's.
-		.filter((file) => /<ActionBar\b[^>]*\bnoun="file"/s.test(file.source))
+		.filter((file) => /<ActionBar\b[^>]*\bnoun=(?:"file"|\{picks\})/s.test(file.source))
 		.map((file) => file.where)
 		.sort();
 

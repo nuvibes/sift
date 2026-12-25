@@ -162,12 +162,12 @@
 		return `and ${counted(count)} more`;
 	}
 
-	/** What waits, and whether it waits for quiet hours. Null when nothing does. */
+	/** What waits, and whether it waits for quiet hours to begin. Null when nothing does. */
 	function waitingSaid(one: TaskView): string | null {
 		if (one.waiting <= 0) return null;
 		const said = one;
 		const unit = one.waiting === 1 ? said.unit : said.units;
-		return one.held >= one.waiting
+		return one.held >= one.waiting && !taskList.view?.quiet_hours.open
 			? COPY.when.held(one.waiting, unit)
 			: COPY.when.waiting(one.waiting, unit);
 	}

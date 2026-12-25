@@ -175,6 +175,7 @@ def test_a_folder_windows_permissions_refuse_is_not_writable(refused_folder: Pat
     assert is_writable(refused_folder, making="folder") is True
     with pytest.raises(NotWritable, match="isn't allowed to write in this folder"):
         check_folder_writable(refused_folder)
+    check_folder_writable(refused_folder, making="folder")
 
 
 @WINDOWS_ONLY

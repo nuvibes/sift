@@ -7,6 +7,7 @@
  * looking at a full screen with no visible way back out.
  */
 
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import StillHarness from './StillHarness.svelte';
@@ -924,6 +925,20 @@ describe('a picture this browser cannot draw', () => {
 			expect(host.textContent).toContain("This browser can't show this kind of picture");
 			expect(host.textContent).not.toContain("Sift can't reach this file");
 		});
+	});
+
+	it('stands the words in the middle of the stage, as a video does', () => {
+		for (const [name, box] of [
+			['StillView.svelte', '.gone'],
+			['PlayerState.svelte', '.over']
+		]) {
+			const source = readFileSync(`src/lib/components/player/${name}`, 'utf8');
+			const start = source.indexOf(`\t${box} {\n`);
+			expect(start, `no rule for ${box}`).toBeGreaterThanOrEqual(0);
+			expect(source.slice(start, source.indexOf('\n\t}', start))).toContain(
+				'align-content: center;'
+			);
+		}
 	});
 
 	it('is still a file Sift cannot reach when the server has nothing there', async () => {

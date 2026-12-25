@@ -61,7 +61,7 @@ async def read_only(
     directory = tmp_path / "archive"
     directory.mkdir()
 
-    def refusing_here(path: Path) -> bool:
+    def refusing_here(path: Path, **_options: str) -> bool:
         return False if directory in (path, *path.parents) else real(path)
 
     monkeypatch.setattr("sift.kernel.content.library.is_writable", refusing_here)

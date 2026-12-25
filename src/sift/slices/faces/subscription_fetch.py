@@ -180,7 +180,10 @@ async def _vetted(url: str, vet: Vet, *, here: bool) -> None:
         raise Refused(problem, reason="scheme")
     try:
         await vet(url, here)
-    except UrlRejected:
+    except UrlRejected as rejected:
+        if rejected.reason != "private_address":
+            # A name that does not exist is on no network at all.
+            raise Refused(UNREACHED, reason="unreached") from None
         raise Refused(PRIVATE, reason="private_address") from None
     except OSError:
         raise Refused(UNREACHED, reason="unreached") from None

@@ -29,7 +29,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -75,7 +75,9 @@ const settings = {
 	SIFT_DATA_DIR: join(scratch, 'data'),
 	SIFT_CACHE_DIR: join(scratch, 'cache'),
 	SIFT_PORT: '5399',
-	SIFT_LOG_LEVEL: 'WARNING'
+	SIFT_LOG_LEVEL: 'WARNING',
+	/* This tree's server and client, even where its .venv is a link to another tree's. */
+	PYTHONPATH: [join(ROOT, 'src'), process.env.PYTHONPATH].filter(Boolean).join(delimiter)
 };
 
 const child = spawn(python, ['-m', 'sift.main'], {

@@ -7,6 +7,7 @@ import { flushSync, mount, unmount } from 'svelte';
 const show = vi.hoisted(() => vi.fn());
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show } }));
 
+import { ApiError } from '$lib/api/client';
 import { words } from '$lib/design/testing.svelte';
 import { savedSearches } from '$lib/search/saved-searches.svelte';
 import SavedFilters from './SavedFilters.svelte';
@@ -147,4 +148,19 @@ it('says which verb was refused', async () => {
 		["Sift couldn't change what this page opens with", { tone: 'error' }],
 		["Sift couldn't delete the filter", { tone: 'error' }]
 	]);
+});
+
+it("says the server's own sentence where a refusal has one", async () => {
+	const said = 'Too many requests. Try again in a moment.';
+	for (const verb of ['rename', 'update', 'openWith', 'remove'] as const) {
+		vi.mocked(savedSearches[verb]).mockRejectedValue(
+			new ApiError(429, said, said, undefined, false, true)
+		);
+	}
+	draw();
+	await rename('Harbor', 'Enter');
+	await pick('Update from current filters');
+	await pick('Open this page with this filter');
+	await pick('Delete');
+	expect(show.mock.calls).toEqual(Array(4).fill([said, { tone: 'error' }]));
 });

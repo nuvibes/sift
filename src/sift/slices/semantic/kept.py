@@ -481,6 +481,8 @@ class Kept:
                 name=f"semantic.kept.{self.kind}",
                 context=contextvars.Context(),
             )
+        # Not in the read itself: one stopped before its first step never runs.
+        self._loading.add_done_callback(self._ended)
         database.stop_on_close(self._loading)
 
     async def _read(self, database: Database, revision: str, generation: int) -> None:
@@ -494,8 +496,9 @@ class Kept:
             # The table answers instead, as before the copy.
             log.warning("semantic.kept.unreadable", kind=self.kind, error=str(failure))
             self._refused = (generation, revision)
-        finally:
-            self._loading = None
+
+    def _ended(self, _read: asyncio.Task[None]) -> None:
+        self._loading = None
 
     async def _ready_to_read(self, database: Database) -> bool:
         """Whether every row is where `batch` reads it; a subclass may first finish a fill."""

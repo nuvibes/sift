@@ -218,7 +218,7 @@ async def test_keeping_is_refused_once_the_folder_stops_being_writable(
     ingested = await add_file(managed, "clip.mp4")
     staged = await organizer.stage_beside(ingested.asset.id, filename="clip-10MB.mp4", actor=admin)
     staged.working.write_bytes(b"the finished bytes")
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
     with pytest.raises(OrganizeRefused, match="allowed to write"):
         await organizer.keep(staged)

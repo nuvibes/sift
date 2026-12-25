@@ -17,6 +17,7 @@
 		TextInput
 	} from '$lib/components/common';
 	import { ASSET_WALL, savedSearches, type SavedSearch } from '$lib/search/saved-searches.svelte';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import FilterChip from './FilterChip.svelte';
 	import SavedFilterButton from './SavedFilterButton.svelte';
@@ -108,8 +109,8 @@
 		try {
 			// The filter's own wall, carried on the draft, not read off the screen.
 			await savedSearches.update(was.name, was.draft, was.kind);
-		} catch {
-			toasts.show("Sift couldn't save the filter", { tone: 'error' });
+		} catch (error) {
+			toasts.show(saveProblem(error, "Sift couldn't save the filter"), { tone: 'error' });
 			return;
 		} finally {
 			saving = false;
@@ -123,8 +124,8 @@
 		try {
 			await savedSearches.update(kept.name, current, kept.kind ?? ASSET_WALL);
 			toasts.show(`Updated the saved filter "${kept.name}"`, { tone: 'success' });
-		} catch {
-			toasts.show("Sift couldn't save the filter", { tone: 'error' });
+		} catch (error) {
+			toasts.show(saveProblem(error, "Sift couldn't save the filter"), { tone: 'error' });
 		} finally {
 			updating = null;
 		}
@@ -141,8 +142,8 @@
 		if (!wanted || wanted === kept.name) return;
 		try {
 			await savedSearches.rename(kept.id, wanted);
-		} catch {
-			toasts.show("Sift couldn't rename the filter", { tone: 'error' });
+		} catch (error) {
+			toasts.show(saveProblem(error, "Sift couldn't rename the filter"), { tone: 'error' });
 		}
 	}
 
@@ -155,16 +156,18 @@
 				on ? `This page now opens with "${kept.name}"` : 'This page now opens without a filter',
 				{ tone: 'success' }
 			);
-		} catch {
-			toasts.show("Sift couldn't change what this page opens with", { tone: 'error' });
+		} catch (error) {
+			toasts.show(saveProblem(error, "Sift couldn't change what this page opens with"), {
+				tone: 'error'
+			});
 		}
 	}
 
 	async function remove(kept: SavedSearch) {
 		try {
 			await savedSearches.remove(kept.id);
-		} catch {
-			toasts.show("Sift couldn't delete the filter", { tone: 'error' });
+		} catch (error) {
+			toasts.show(saveProblem(error, "Sift couldn't delete the filter"), { tone: 'error' });
 		}
 	}
 </script>

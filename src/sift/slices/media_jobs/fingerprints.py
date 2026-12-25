@@ -195,7 +195,7 @@ async def _no_fingerprints(store: ContentStore, asset_id: str, refused: Unusable
 
 
 async def _fingerprint(
-    source: Source, probed: ffmpeg.Probed, *, settings: Settings
+    source: Source, probed: ffmpeg.Probed, *, settings: Settings, arriving: bool = False
 ) -> tuple[str | None, str | None]:
     """The near-duplicate fingerprints: one for a frame, one for the whole thing.
 
@@ -203,7 +203,7 @@ async def _fingerprint(
     two are different lengths on purpose, so nothing can compare a photograph to a video.
     """
     if source.asset.media_type == _IMAGE:
-        frame = await _grey_frame(source.path, 0, settings=settings)
+        frame = await _grey_frame(source.path, 0, settings=settings, raise_unread=arriving)
         (one,) = await _hashes_of([frame])
         return one, None
 
@@ -338,7 +338,7 @@ async def _hashes_of(frames: Sequence[bytes | None]) -> list[str | None]:
 
 
 async def _grey_frames(
-    path: Path, timestamps: Sequence[int], *, settings: Settings
+    path: Path, timestamps: Sequence[int], *, settings: Settings, raise_unread: bool = False
 ) -> list[bytes | None]:
     """The frames at these moments, each reduced to what the fingerprint reads, in order. None
     where there is nothing there (a seek past the last frame; see `media.raw_moments`)."""
@@ -351,13 +351,18 @@ async def _grey_frames(
         frame_bytes=size * size,
         settings=settings,
         time_limit=tuning.SUBPROCESS_TIMEOUT_SECONDS,
+        raise_unread=raise_unread,
     )
 
 
-async def _grey_frame(path: Path, timestamp_ms: int, *, settings: Settings) -> bytes | None:
+async def _grey_frame(
+    path: Path, timestamp_ms: int, *, settings: Settings, raise_unread: bool
+) -> bytes | None:
     """One frame, reduced to what the fingerprint reads. None if there is nothing there. The
     one-moment form of `_grey_frames`, for a still."""
-    (frame,) = await _grey_frames(path, [timestamp_ms], settings=settings)
+    (frame,) = await _grey_frames(
+        path, [timestamp_ms], settings=settings, raise_unread=raise_unread
+    )
     return frame
 
 
@@ -510,7 +515,7 @@ async def _fingerprint_one(
     try:
         probed = await probed_of(store, source, settings=settings)
         async with _read_once(source, probed, settings=settings):
-            frame, whole = await _fingerprint(source, probed, settings=settings)
+            frame, whole = await _fingerprint(source, probed, settings=settings, arriving=arriving)
             # Video only, as probing has it: a stash-box value for a photograph or a GIF would
             # have nothing to compare to, and a file that can never satisfy the query never
             # leaves it.

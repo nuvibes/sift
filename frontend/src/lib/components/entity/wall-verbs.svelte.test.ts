@@ -92,6 +92,33 @@ describe('which verbs a kind has', () => {
 		expect(wall('collection').verbs.keptFromSwaps(['c1'])).toBe(false);
 	});
 
+	it.each([
+		[['t1'], true, 0, "Sift won't offer Marram in a swap"],
+		[['t1'], false, 0, 'Marram can be offered in swaps again'],
+		[['t1', 't2'], true, 0, "Sift won't offer 2 tags in a swap"],
+		[['t1', 't2'], false, 0, '2 tags can be offered in swaps again'],
+		[['t1'], true, 1, "The swap setting couldn't be changed"],
+		[['t1', 't2'], true, 1, "The swap setting couldn't be changed for 1 of the 2 tags"]
+	])("says what Don't swap did to %j", async (ids, kept, refused, sentence) => {
+		const show = vi.spyOn(toasts, 'show');
+		for (let at = 0; at < refused; at += 1) mocked.put.mockRejectedValueOnce(new Error('no'));
+		mocked.put.mockResolvedValue({ id: 't2', subject: 'tag', kept_out: kept, kept_out_here: kept });
+		const { verbs } = wall('tag', [
+			{ id: 't1', name: 'Marram' },
+			{ id: 't2', name: 'Dunes' }
+		]);
+		verbs.handlers.keepFromSwaps?.(ids, kept);
+		await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
+		const [said, how] = show.mock.calls[0];
+		expect(
+			typeof said === 'string'
+				? said
+				: said.map((one) => (typeof one === 'string' ? one : one.text)).join('')
+		).toBe(sentence);
+		expect(how).toEqual({ tone: refused ? 'error' : 'success' });
+		show.mockRestore();
+	});
+
 	it('a tag carries no tag and no merge', () => {
 		// A tag cannot be put on a tag and two tags do not turn out to be one, so the rows are
 		// not drawn rather than drawn and refused.
@@ -737,4 +764,23 @@ describe('a row read for the first time by a menu', () => {
 		});
 		stop();
 	});
+});
+
+it("keeps what a press of Don't swap decided when the first answer comes later", async () => {
+	let first!: (value: unknown) => void;
+	mocked.get.mockReturnValue(new Promise((resolve) => (first = resolve)) as never);
+	mocked.put.mockResolvedValue({
+		id: 'p1',
+		subject: 'person',
+		kept_out: true,
+		kept_out_here: true
+	} as never);
+	const { verbs } = wall('person', [{ id: 'p1', name: 'Marla Quist' }]);
+	expect(verbs.keptFromSwaps(['p1'])).toBe(false);
+	verbs.handlers.keepFromSwaps?.(['p1'], true);
+	await vi.waitFor(() => expect(verbs.keptFromSwaps(['p1'])).toBe(true));
+
+	first({ id: 'p1', subject: 'person', kept_out: false, kept_out_here: false });
+	await new Promise((resolve) => setTimeout(resolve));
+	expect(verbs.keptFromSwaps(['p1'])).toBe(true);
 });

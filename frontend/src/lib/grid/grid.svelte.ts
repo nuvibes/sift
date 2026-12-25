@@ -416,6 +416,10 @@ export class Grid {
 	/** Where the page on screen begins: held, since a page has no number. */
 	offset = $state(0);
 
+	/** The page's first file, taken off before a delete was answered: a re-read anchored on the next
+	 *  one would count a refused file as newer than the page. */
+	forgottenFirst: string | undefined;
+
 	/**
 	 * Where the page was ASKED to begin: files landing above raise `offset`; the gap is `newer`.
 	 */
@@ -801,6 +805,7 @@ export class Grid {
 		known: Known,
 		read: { collected: GridItem[]; fromEnd: boolean; quiet?: boolean }
 	): void {
+		if (filesLeaving.size === 0) this.forgottenFirst = undefined;
 		/*
 		 * Nothing changed, so change nothing: a new equal array would redraw every tile. The total
 		 * is taken, not compared; the offset is not compared either.
@@ -945,6 +950,7 @@ export class Grid {
 		const remaining = this.items.filter((item) => !going.has(item.id));
 		const dropped = this.items.length - remaining.length;
 		if (dropped === 0) return;
+		if (going.has(this.items[0].id)) this.forgottenFirst ??= this.items[0].id;
 		this.items = remaining;
 		this.loaded = remaining.length;
 		this.total = Math.max(0, this.total - dropped);

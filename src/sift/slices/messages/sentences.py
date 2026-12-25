@@ -72,7 +72,7 @@ def _invite_used(message: Stored, name: str | None, _held: Line) -> Line:
 
 
 def _outside_sign_in(message: Stored, name: str | None, _held: Line) -> Line:
-    device = f", on {name}" if name else ""
+    device = f", from {name}" if name else ""
     return said(
         Piece("You signed in", href=PROFILE),
         f" from outside your network{device}. If that wasn't you, ",

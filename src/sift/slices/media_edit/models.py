@@ -42,6 +42,7 @@ class FileVerdict(Wire):
     asset_id: str
     filename: str | None = None
     output_filename: str | None = None
+    original_bytes: int | None = None
     reachable: bool
     predicted_bytes: int | None = None
     smallest_reachable_bytes: int | None = None

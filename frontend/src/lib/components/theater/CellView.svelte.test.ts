@@ -582,7 +582,7 @@ describe('pressing a cell with nothing in it', () => {
 		cell.unreachable = true;
 		flushSync();
 		expect(sentence().textContent?.replace(/\s+/g, ' ')).toContain(
-			"Sift can't reach the files this cell found. Check that their drive is connected."
+			"Sift can't reach the files this cell found. The files may have been moved, or their drive may not be connected."
 		);
 	});
 

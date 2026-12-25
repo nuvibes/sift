@@ -65,6 +65,8 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
     (re.compile(r"\bEach was recognized\b"), "Each face was recognized"),
     (re.compile(r"\b(?:It is|They are) asked about again once\b"), "The questions come back once"),
     (re.compile(r"\bwon't offer it as\b"), "won't offer the face as"),
+    (re.compile(r"\bwhen somebody named its group as\b"), "when the group was named"),
+    (re.compile(r"\bwhen somebody named their groups as\b"), "when the groups were named"),
     (re.compile(r"\bnamed its group as\b"), "named the group as"),
     (re.compile(r"\bnamed their groups as\b"), "named the groups as"),
     (re.compile(r"\band it looked enough\b"), "and the face looked enough"),

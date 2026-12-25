@@ -11,11 +11,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import Repository, Viewer, visibility_moving, visibility_refill
 from sift.kernel.access.history_events import events_recent
 from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.access.history_press_totals import totals_differences
 from sift.kernel.access.viewer import Role
+from sift.kernel.access.visibility_settled import OWED_FROM
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -303,6 +304,46 @@ async def test_the_last_write_costs_the_same_however_many_usernames_two_sites_sh
         steps.append(await _last_write_steps(temp_db, access, pair, monkeypatch))
 
     assert max(steps) < min(steps) * 1.02, f"{steps} steps with 1, 5 and 40 Usernames on both"
+
+
+@pytest.mark.integration
+async def test_a_username_both_sites_have_is_folded_once_no_move_waits(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Username going reads every file a move left waiting, all in the write that folds it."""
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    admin = await create_user(temp_db, Role.ADMIN)
+    pair = await Pair(temp_db, SITE, admin).build(5, await some_files(temp_db, 5), NAMES[SITE])
+    here, there, moving = new_id(), new_id(), new_id()
+    files = await some_files(temp_db, OWED_FROM + 1)
+    async with temp_db.write() as connection:
+        for site, name in ((here, "gammasite"), (there, "deltasite")):
+            await connection.execute(CREATED[SITE], (site, name))
+        await connection.execute(
+            "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, 'wren', 0)",
+            (moving, here),
+        )
+        await connection.executemany(
+            "INSERT INTO asset_usernames (asset_id, username_id) VALUES (?, ?)",
+            [(file, moving) for file in files],
+        )
+    await pair.begin()
+    while await visibility_refill.next_page(temp_db):
+        pass
+    await temp_db.execute("UPDATE usernames SET site_id = ? WHERE id = ?", (there, moving))
+    assert await temp_db.fetch_one(visibility_moving.ANY_WAITING) is not None
+    waiting: list[int] = []
+    real: Callable[..., Any] = site_merge.fold_twin
+
+    async def fold(connection: Any, **twin: str) -> None:
+        waiting.append(len(list(await connection.execute_fetchall(visibility_moving.ANY_WAITING))))
+        await real(connection, **twin)
+
+    monkeypatch.setattr(site_merge, "fold_twin", fold)
+
+    assert await pair.carry(access) == 1
+
+    assert waiting == [0]
 
 
 @pytest.mark.integration

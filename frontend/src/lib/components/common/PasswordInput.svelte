@@ -108,8 +108,9 @@
 		}
 	}
 
-	/* The typed characters stop where the reveal begins, rather than running on under it. */
+	/* The box fills its column, so the reveal stands inside it, and what is typed stops before it. */
 	input {
+		inline-size: 100%;
 		padding-inline-end: var(--space-8);
 	}
 

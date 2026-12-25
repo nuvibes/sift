@@ -570,6 +570,7 @@ async def _arrival_events(
             decided,
             who,
             final=frozenset(final_queues),
+            bench=bench,
             named=pane.receipt_objects,
             lines={key: line.pieces for key, line in said.items()},
             under=lines_under(said),

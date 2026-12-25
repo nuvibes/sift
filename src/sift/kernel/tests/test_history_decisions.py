@@ -19,7 +19,7 @@ import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
 import sift.slices.watermarks.schema
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Effect, ObjectType, Repository
+from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.catalog import _DECISIONS_FOR_FILES
 from sift.kernel.access.history import (
     _DECIDED,
@@ -62,6 +62,7 @@ from sift.kernel.tests.history_helpers import (
     tag_it,
 )
 from sift.kernel.vocabulary import Subject
+from sift.kernel.workbench import Preview, Workbench
 from sift.testing.fixtures import Actors
 
 pytestmark = pytest.mark.anyio
@@ -192,6 +193,40 @@ async def test_a_queue_whose_decisions_are_final_offers_no_undo(
 
     assert final.undo is None
     assert offered.undo is not None
+
+
+class _SomeFinal:
+    """A queue whose decisions can be taken back, all but the ones that deleted something."""
+
+    name = "copies"
+    reversible = True
+
+    def is_final(self, payload: str) -> bool:
+        return "deleted" in payload
+
+    async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
+        return ()
+
+    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
+        return True
+
+
+@pytest.mark.parametrize(("payload", "offers"), [('{"deleted": 1}', False), ("{}", True)])
+async def test_a_final_decision_of_a_queue_that_can_undo_offers_no_undo(
+    payload: str, offers: bool, temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    await make_file(temp_db)
+    await decide(temp_db, queue="copies", by=actors.admin.id, payload=payload)
+    bench = Workbench()
+    bench.reversers.append(_SomeFinal())
+
+    (decided,) = [
+        event
+        for event in await history_of_asset(temp_db, access, actors.admin, ASSET, bench=bench)
+        if event.kind == "decided"
+    ]
+
+    assert (decided.undo is not None) is offers
 
 
 async def test_a_decision_taken_back_keeps_its_place_and_gains_a_line(

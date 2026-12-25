@@ -507,7 +507,7 @@ describe('what the wall says about itself', () => {
 		await wall();
 		await eventually(() =>
 			expect(words(host.querySelector('.described'))).toBe(
-				`Smart Search can find ${(1200).toLocaleString()} of your ${(5000).toLocaleString()} files so far.`
+				`Smart Search can find ${(1200).toLocaleString()} of the ${(5000).toLocaleString()} files Sift has read so far.`
 			)
 		);
 

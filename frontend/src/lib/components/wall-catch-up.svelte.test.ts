@@ -105,6 +105,16 @@ describe('files that moved up rather than arrived', () => {
 	});
 });
 
+describe('a first file taken off at the press', () => {
+	it('anchors the re-read, so a delete that was refused puts it back where it was', () => {
+		const { current, loadAt } = wall();
+		const grid = (current as unknown as { wall: { grid: Record<string, unknown> } }).wall.grid;
+		grid.forgottenFirst = 'z';
+		current.catchUp();
+		expect(loadAt).toHaveBeenCalledWith({}, { from: 'z', near: 0 }, { quiet: true });
+	});
+});
+
 describe('a page somebody turned to', () => {
 	it('is never moved by arrivals while it is still on its way', () => {
 		const { current, loadAt } = wall();

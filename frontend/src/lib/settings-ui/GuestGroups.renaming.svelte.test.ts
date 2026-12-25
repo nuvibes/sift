@@ -173,6 +173,15 @@ describe('who is in it', () => {
 		]);
 		expect(words(host)).toContain('wren');
 	});
+
+	it("says the server's own sentence where a refusal has one", async () => {
+		const said = 'Too many requests. Try again in a moment.';
+		vi.mocked(api.put).mockRejectedValue(new ApiError(429, said, said, undefined, false, true));
+		await draw();
+		await openRow();
+		await press('Add odo to Friends');
+		expect(show.mock.calls).toEqual([[said, { tone: 'error' }]]);
+	});
 });
 
 describe('a group', () => {
@@ -184,7 +193,7 @@ describe('a group', () => {
 		groups = [];
 		await press(GROUPS.remove, '[role="alertdialog"] button, [role="dialog"] button');
 		expect(api.del).toHaveBeenCalledWith('/sharing/groups/g1');
-		expect(show).toHaveBeenCalledWith(GROUPS.removed, { tone: 'success' });
+		expect(show).toHaveBeenCalledWith('Deleted the group Friends', { tone: 'success' });
 		expect(words(host)).toContain(GROUPS.none);
 	});
 

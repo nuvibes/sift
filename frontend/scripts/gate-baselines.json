@@ -31,7 +31,7 @@
 		"textarea": 0,
 		"heading": 0,
 		"card-wall": 0,
-		"excused": 9
+		"excused": 8
 	},
 	"hover": {
 		"snap": 0,
@@ -61,7 +61,7 @@
 		"box": 32,
 		"inline-style": 0,
 		"unframed-routes": 0,
-		"literal-size": 55
+		"literal-size": 54
 	},
 	"one-time-format": {
 		"written": 0
@@ -106,7 +106,7 @@
 		"comment_share": {
 			"desktop/scripts/check_audit.mjs": 31.9,
 			"desktop/scripts/check_desktop_coverage.mjs": 27.1,
-			"frontend/e2e/serve.mjs": 55.3,
+			"frontend/e2e/serve.mjs": 55.2,
 			"frontend/scripts/build_if_stale.js": 36.7,
 			"frontend/scripts/check_anchored_globals.js": 56.3,
 			"frontend/scripts/check_bits_first.js": 46.3,
@@ -167,7 +167,7 @@
 		"comment_lines": {
 			"desktop/scripts/check_audit.mjs": 30,
 			"desktop/scripts/check_desktop_coverage.mjs": 35,
-			"frontend/e2e/serve.mjs": 63,
+			"frontend/e2e/serve.mjs": 64,
 			"frontend/scripts/build_if_stale.js": 22,
 			"frontend/scripts/check_anchored_globals.js": 45,
 			"frontend/scripts/check_bits_first.js": 124,

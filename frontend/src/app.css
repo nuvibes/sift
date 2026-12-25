@@ -541,9 +541,11 @@
 	/* A bar that floats over a wall: the selection bar, Theater's stage bar. Above the page it sits
 	   on and BELOW every layer opened on top of the page: at the toast's rank, a cell menu opened
 	   near the bottom of the screen would run underneath it, its last rows hidden. A
-	   menu is opened by a press and must win over anything that merely floats. So does a panel
-	   hanging under a bar's row (the popover rank): the bar sits between sticky and popover. */
+	   menu is opened by a press and must win over anything that merely floats. */
 	--z-bar: 15;
+	/* The panel hanging under a bar's row: over a floating bar, and under the search suggestions,
+	   which open across it. */
+	--z-bar-panel: 18;
 	/* The mini player floats over the pages somebody is moving through, and under anything opened on
 	   top of one: it gives way to the full-size view rather than covering a corner of it. */
 	--z-mini-player: 40;

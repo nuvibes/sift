@@ -17,7 +17,7 @@ import pytest
 
 from sift.kernel.access import Viewer
 from sift.kernel.content import ContentStore, LibraryStore
-from sift.kernel.content.transfers import Step, TransferStore
+from sift.kernel.content.transfers import Step, TransferStore, moving_at
 from sift.kernel.db import Database
 from sift.slices.organize import service as organize_service
 from sift.slices.organize import transfer
@@ -78,6 +78,31 @@ async def test_a_move_to_another_disk_keeps_the_file_its_id_and_its_time(
     assert await _where(content_store, added.asset.id) == [(second_managed.root.id, "clip.mp4")]
     assert await TransferStore(temp_db).open() == []
     assert await organizer.undoable(added.asset.id) == (moved.move_id, "move")
+
+
+async def test_a_step_only_a_later_version_knows_stops_no_other_move(
+    organizer: Organizer,
+    library_store: LibraryStore,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    await temp_db.execute(
+        "INSERT INTO file_transfers (id, location_id, asset_id, from_root_id, from_rel_path,"
+        " to_root_id, to_rel_path, staging, step, started_at, updated_at)"
+        " VALUES ('t', 'l', 'a', ?, 'other.mp4', ?, 'other.mp4', 's', 'a later step', 1, 1)",
+        (managed.root.id, second_managed.root.id),
+    )
+    store = TransferStore(temp_db)
+    assert await store.open() == []
+
+    added = await add_file(managed, "clip.mp4")
+    await _moved_out(organizer, library_store, added, second_managed, admin)
+
+    assert _copies(managed.path, second_managed.path) == [second_managed.path / "clip.mp4"]
+    assert await moving_at(temp_db, managed.root.id, "other.mp4")
 
 
 async def test_undo_brings_a_file_back_across_the_disks(

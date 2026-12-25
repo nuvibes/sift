@@ -84,3 +84,25 @@ it('is covered by every dialog but the one its control stands in', () => {
 	close();
 	expect(dialogs.cover(null)).toBe(false);
 });
+
+it('stands beside its control again once an animation has moved it', async () => {
+	const search = document.body.appendChild(document.createElement('div'));
+	search.setAttribute('data-tip', 'search');
+	let top = 300;
+	search.getBoundingClientRect = () => new DOMRect(200, top, 100, 40);
+	drawn.push(mount(GuideHost, { target: document.body }));
+	guide.start('tour.guest');
+	await settle();
+	const card = () => document.querySelector<HTMLElement>('.card.step')!.style.top;
+	const before = parseFloat(card());
+
+	for (const [event, at] of [
+		['transitionend', 200],
+		['animationend', 100]
+	] as const) {
+		top = at;
+		search.dispatchEvent(new Event(event, { bubbles: true }));
+		flushSync();
+		expect(parseFloat(card()), event).toBe(before - (300 - at));
+	}
+});

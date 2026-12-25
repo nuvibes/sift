@@ -425,6 +425,7 @@ async def _decided_events(
         decided,
         who,
         final=frozenset(final_queues),
+        bench=bench,
         files=await files_of_decisions(database, decided),
         lines={key: line.pieces for key, line in said.items()},
         under=lines_under(said),

@@ -69,7 +69,6 @@ export class BenchmarkToasts {
 
 	#said = new Set<string>();
 	#first = true;
-	#finished = false;
 	#started = false;
 	#reading = false;
 	#again = false;
@@ -99,7 +98,6 @@ export class BenchmarkToasts {
 	}
 
 	async look(): Promise<void> {
-		if (this.#finished) return;
 		if (this.#reading) {
 			this.#again = true;
 			return;
@@ -135,8 +133,6 @@ export class BenchmarkToasts {
 				if (toast.going) this.#running = id;
 			}
 		}
-		/* Measured and idle: it never queues again. */
-		this.#finished = read.measured && !going;
 	}
 }
 

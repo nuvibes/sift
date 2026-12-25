@@ -446,6 +446,21 @@
 		color: var(--sift-ink-3);
 	}
 
+	/* On a phone the reason goes under its two names, which keep the whole width. */
+	@media (max-width: 767px) {
+		.plan {
+			grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		}
+
+		.note {
+			grid-column: 1 / -1;
+		}
+
+		.note:empty {
+			display: none;
+		}
+	}
+
 	.more {
 		margin: var(--space-2) 0 0;
 		font: var(--text-body-sm);

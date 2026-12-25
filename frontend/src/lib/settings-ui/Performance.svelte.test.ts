@@ -1623,6 +1623,19 @@ describe('testing this machine', () => {
 					card_megabytes: 596,
 					levels: [{ at_once: 4, files_per_second: 0.349, failed: 0, busy: true }]
 				},
+				{
+					name: 'Smart Search',
+					device: 'cpu',
+					failed: null,
+					best_at_once: 1,
+					seconds_per_file: 2,
+					megabytes: 858,
+					card_megabytes: null,
+					levels: [
+						{ at_once: 1, files_per_second: 0.5, failed: 0, busy: false, megabytes: 1418 },
+						{ at_once: 2, files_per_second: 0.4, failed: 0, busy: false, megabytes: 2100 }
+					]
+				},
 				{ name: 'Watermarks', device: 'cpu', failed: 'not installed', levels: [] }
 			]
 		} as unknown as SelfTest);
@@ -1643,7 +1656,9 @@ describe('testing this machine', () => {
 		).replace(/\s+/g, ' ');
 		expect(models).toContain('Faces on the GPU');
 		expect(facts(panel()?.querySelector('[data-testid="self-test-models"]'))).toEqual([
-			['4 at the same time', '0.35 files a second']
+			['4 at the same time', '0.35 files a second'],
+			['1 at the same time', '0.50 files a second'],
+			['2 at the same time', '0.40 files a second']
 		]);
 		// Everything here is folded under one line, shut until opened.
 		const found = panel()?.querySelector<HTMLDetailsElement>('[id="performance.found"]');
@@ -1653,8 +1668,9 @@ describe('testing this machine', () => {
 			found?.contains(panel()?.querySelector('[data-testid="self-test-models"]') ?? null)
 		).toBe(true);
 		expect(models).toContain(
-			'One task takes about 11.5 seconds for each file. Loading the model took 1,257 MB of memory and 596 MB on the GPU.'
+			'One task takes about 11.5 seconds for each file. One task takes up to 1,257 MB of memory. Loading the model took 596 MB on the GPU.'
 		);
+		expect(models).toContain('One task takes up to 1,418 MB of memory.');
 		expect(models).not.toContain('Watermarks');
 	});
 
@@ -1869,6 +1885,16 @@ describe('the graphics cards', () => {
 
 		expect(rows[0][1]).not.toContain('Sift uses this one');
 		expect(rows[1][1]).toContain('Sift uses this one');
+	});
+
+	it('marks only the first of two cards that can both do the work', async () => {
+		const rows = await cardRows([
+			{ name: 'RTX 4080', can_compute: true },
+			{ name: 'RTX 3060', can_compute: true }
+		]);
+
+		expect(rows[0][1]).toContain('Sift uses this one');
+		expect(rows[1][1]).not.toContain('Sift uses this one');
 	});
 
 	/* A driver that reports a device but will not name it. */

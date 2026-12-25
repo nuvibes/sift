@@ -220,8 +220,10 @@ def test_one_file_another_program_holds_is_refused_in_words_and_its_run_failed(
     [row] = _rows(client)
     assert (row["state"], row["error"]) == (
         "failed",
-        "1 file failed. 1 is open in another program and stayed.",
+        "1 file failed. 1 file is open in another program and stayed.",
     )
+    [listed] = _listed(client)
+    assert listed["reason"] == ("clip.mp4 failed. clip.mp4 is open in another program and stayed.")
     assert (library / "clip.mp4").exists()
 
 

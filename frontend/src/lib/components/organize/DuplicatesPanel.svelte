@@ -256,8 +256,8 @@
 		);
 		if (outcome.removed > 0)
 			toasts.show(deletedSaid(outcome.removed, kept, going), { tone: 'success' });
-		/* From the front: every group on the page has left it. */
-		await reread(true);
+		// The same page: the groups after it have moved up into its place.
+		await reread(false);
 		answered.changed();
 	}
 

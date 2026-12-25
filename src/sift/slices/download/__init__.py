@@ -307,7 +307,7 @@ register_setting(
     automatic_label="No minimum",
     unit="MB",
     disclosure="Leave the box empty to skip nothing. Applies to every Site.",
-    help="Skip files below this size, such as a thumbnail sent in place of the real file.",
+    help="Skip files below this size, such as a thumbnail sent instead of the real file.",
     minimum=0,
     maximum=100_000,
 )

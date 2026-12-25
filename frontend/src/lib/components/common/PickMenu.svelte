@@ -464,6 +464,7 @@
 		<NarrowBox
 			bind:value={typed}
 			label="Filter the {plural} list"
+			maxlength={kind === 'tag' ? 64 : undefined}
 			onkeydown={keys}
 			oninput={(event) => askLater(event.currentTarget.value)}
 		/>

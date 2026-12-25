@@ -3,6 +3,7 @@
 
 import { api, ApiError, type ApiPath } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { place, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { PickChoice } from '$lib/components/common/verbs';
 
 /** What a merge would move, counted before anything moves. */
@@ -96,9 +97,13 @@ export async function weighSeveral(
 }
 
 /** What to say of a merge the server handed to a task, or null for one already done. */
-export function begunWords(merged: Weighed): string | null {
+export function begunWords(merged: Weighed): ToastWords | null {
 	if (!merged.job_id) return null;
-	return `Merging into ${merged.into_name}. Open Activity to follow it.`;
+	return [
+		`Merging into ${merged.into_name}. Open `,
+		place('Activity', '/settings/tasks?show=now'),
+		' to follow it.'
+	];
 }
 
 /** Fold several into one, in a single act. A large merge comes back begun, with its task. */

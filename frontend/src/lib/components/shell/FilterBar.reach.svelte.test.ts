@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import source from './FilterBar.svelte?raw';
 
 /* What stays in reach: a chip pressed from the keyboard keeps it (so the address here is a live
    one), and a screen's title row stays clear of the open panel. */
@@ -46,6 +48,7 @@ afterEach(() => {
 	drawn = undefined;
 	document.body.replaceChildren();
 	screenBar.close();
+	phoneWidth.yes = false;
 	vi.unstubAllGlobals();
 	held.gone.length = 0;
 });
@@ -100,4 +103,21 @@ it('hangs the open panel below the title row a screen keeps clear', () => {
 	const row = host.querySelector<HTMLElement>('.bar-row');
 	expect(row?.style.getPropertyValue('--panel-clear')).toBe('150px');
 	forget();
+});
+
+it("hangs the panel from the bar's row, and never the phone's sheet", () => {
+	phoneWidth.yes = true;
+	address().href = 'http://x/browse';
+	screenBar.publish(owner, { filterable: true });
+	const host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(FilterBar, { target: host }) as Record<string, unknown>;
+	flushSync();
+
+	const hung = source.match(/\.bar-row > :global\((.+)\) \{/)?.[1];
+	expect(hung, 'no rule hangs the panel').toBeTruthy();
+	expect(host.querySelector('.bar-row > [data-side="bottom"]'), 'no sheet drawn').not.toBeNull();
+	const hanging = [...host.querySelectorAll(`.bar-row > ${hung}`)];
+	expect(hanging).toHaveLength(1);
+	expect(hanging[0]?.querySelector('.panel-slot')).not.toBeNull();
 });

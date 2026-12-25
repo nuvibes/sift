@@ -186,7 +186,7 @@
 		position: absolute;
 		inset-inline: 0;
 		inset-block-start: 100%;
-		z-index: var(--z-popover, 40);
+		z-index: var(--z-bar-panel);
 		display: grid;
 		grid-template-rows: 0fr;
 		transition: grid-template-rows var(--dur-base) var(--ease);

@@ -81,7 +81,7 @@ async def test_a_folder_is_refused_in_a_library_the_filesystem_will_not_let_sift
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The filesystem's answer is the whole guard, asked before anything is made."""
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
     top = await library_store.root_folder(root.id)
     assert top is not None
 
@@ -355,7 +355,7 @@ async def test_rearranging_is_refused_in_a_library_the_filesystem_will_not_let_s
     await _scan(context_for, root, settings, service, reindexer)
     shoot = await library_store.folder_at(root.id, "shoot")
     assert shoot is not None
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
     with pytest.raises(LibraryWriteRefused, match="allowed to write"):
         await service.move_folder(
@@ -723,7 +723,7 @@ async def test_a_folder_the_filesystem_will_not_move_is_reported_in_words(
 
     monkeypatch.setattr(Path, "rename", refuses)
 
-    with pytest.raises(LibraryWriteRefused, match="Permission denied"):
+    with pytest.raises(LibraryWriteRefused, match=r"Permission denied.*and try again"):
         await move_directory(base / "Holidays", base / "Trips")
 
 

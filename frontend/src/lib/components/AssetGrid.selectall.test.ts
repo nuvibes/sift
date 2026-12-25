@@ -203,13 +203,13 @@ async function favorite(): Promise<void> {
 }
 
 /** Press the bar's offer and wait until the whole question has actually been read. */
-async function pickTheWholeQuery(): Promise<void> {
+async function pickTheWholeQuery(counted = 'files'): Promise<void> {
 	barButton('Select').click();
 	await vi.waitFor(() => {
 		flushSync();
 		// It says "Selecting..." while the pages are coming in. Asserting before that is over
 		// reads the count of the pick somebody started from, which is one.
-		if (!barWords().includes(`${MOST_SELECTED.toLocaleString()} files selected`)) {
+		if (!barWords().includes(`${MOST_SELECTED.toLocaleString()} ${counted} selected`)) {
 			throw new Error(`still reading: the bar says ${barWords()}`);
 		}
 	});
@@ -270,7 +270,7 @@ describe('picking the whole question and then acting on it', () => {
 		   server would have answered that nothing changed. */
 		await grid({ source: LOOP_SOURCE });
 		pickOne();
-		await pickTheWholeQuery();
+		await pickTheWholeQuery('Loops');
 
 		await favorite();
 		await vi.waitFor(() => {

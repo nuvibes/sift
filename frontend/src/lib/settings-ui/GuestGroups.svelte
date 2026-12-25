@@ -16,6 +16,7 @@
 		TextInput
 	} from '$lib/components/common';
 	import { FirstFewEach } from '$lib/components/common/show-more.svelte';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import {
 		GROUP_NAME_MAX,
@@ -163,8 +164,8 @@
 			await load();
 			libraryChanges.changed();
 			rang = libraryChanges.generation;
-		} catch {
-			toasts.show(sorry, { tone: 'error' });
+		} catch (error) {
+			toasts.show(saveProblem(error, sorry), { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -187,7 +188,7 @@
 			detail = null;
 			await read(made.id);
 		} catch (error) {
-			newError = taken(error) ?? GROUPS.notCreated;
+			newError = taken(error) ?? saveProblem(error, GROUPS.notCreated);
 		} finally {
 			busy = false;
 		}
@@ -212,7 +213,7 @@
 			}
 			await load();
 		} catch (error) {
-			const why = taken(error) ?? GROUPS.notRenamed;
+			const why = taken(error) ?? saveProblem(error, GROUPS.notRenamed);
 			// Said under the name it is about, or in a toast once that group is shut.
 			if (open === id) renameError = why;
 			else toasts.show(why, { tone: 'error' });
@@ -230,7 +231,7 @@
 				open = null;
 				detail = null;
 			}
-			toasts.show(GROUPS.removed, { tone: 'success' });
+			toasts.show(GROUPS.removed(gone.name), { tone: 'success' });
 		}, "That group couldn't be deleted");
 	}
 </script>

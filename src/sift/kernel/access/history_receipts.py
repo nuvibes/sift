@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_actors import _actor_of_act, _Who
@@ -34,6 +34,9 @@ from sift.kernel.access.sentences import (
 )
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES, RECEIPT_FACES, RECEIPT_KEPT
+
+if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
+    from sift.kernel.workbench import Workbench
 
 #: What else a receipt named besides this file; bounded by the `_DECIDED` page.
 _RECEIPT_NAMED = (
@@ -290,6 +293,7 @@ def _decision_events(
     who: _Who,
     *,
     final: frozenset[str],
+    bench: Workbench | None = None,
     named: Mapping[str, tuple[str, str, str | None]] | None = None,
     files: Mapping[str, Link | str] | None = None,
     lines: Mapping[str, Line] | None = None,
@@ -310,7 +314,10 @@ def _decision_events(
             who,
         )
         reversed_at = row["reversed_at"]
-        offered = who.viewer.is_admin and reversed_at is None and str(row["queue"]) not in final
+        queue = str(row["queue"])
+        offered = who.viewer.is_admin and reversed_at is None and queue not in final
+        if offered and bench is not None:
+            offered = not bench.is_final(queue, str(row["payload"] or ""))
         line = _decided_line(row, named or {}, by_of(actor, name), own)
         if lines is not None and str(row["id"]) in lines:
             line = lines[str(row["id"])]

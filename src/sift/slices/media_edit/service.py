@@ -206,6 +206,7 @@ class CompressService:
             asset_id=asset_id,
             filename=filename,
             output_filename=output_filename(filename or asset.original_filename, target),
+            original_bytes=asset.size_bytes,
             reachable=verdict.reachable,
             predicted_bytes=verdict.predicted_bytes,
             smallest_reachable_bytes=verdict.smallest_reachable_bytes,

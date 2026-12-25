@@ -84,7 +84,7 @@ def test_every_file_the_disk_kept_is_named_however_many() -> None:
     said = _group({"group": ids, "kept": ids[0], "removed": [ids[1]]}, dict.fromkeys(ids))
     assert said is not None
     assert [one.id for one in said.said if isinstance(one, Named)] == [ids[0], *ids[2:]]
-    assert "a file" in said.said, "a deleted file with no name recorded is said by its kind"
+    assert "an unnamed file" in said.said, "a deleted file with no name recorded says so"
 
 
 def test_a_group_nothing_stayed_behind_in_reads_as_it_did() -> None:

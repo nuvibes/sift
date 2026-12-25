@@ -15,6 +15,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
+import { place } from '$lib/components/common/toast-pieces';
 import type { Weighed } from '$lib/entity/merge.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ vi.mock('$lib/entity/merge.svelte', async (importOriginal) => ({
 }));
 
 import MergeEntities from './MergeEntities.svelte';
+import { thing, wordsOf } from '$lib/components/common/toast-pieces';
 
 function weighed(over: Partial<Weighed> = {}): Weighed {
 	return {
@@ -542,7 +544,7 @@ it('says which way it goes on the button that does it', async () => {
 	expect(merged).toHaveBeenCalledWith('p-2');
 });
 
-it('says a merge the server handed to a task, and nothing of one done at the press', async () => {
+it('says a merge done at the press by name, and one handed to a task as begun', async () => {
 	const { toasts } = await import('$lib/shell/toasts.svelte');
 	const said = vi.spyOn(toasts, 'show');
 	const people = [
@@ -555,7 +557,10 @@ it('says a merge the server handed to a task, and nothing of one done at the pre
 	await tick();
 	await tick();
 	flushSync();
-	expect(said).not.toHaveBeenCalled();
+	expect(said).toHaveBeenCalledOnce();
+	expect(wordsOf(said.mock.calls[0][0])).toBe('Merged Jane into Jane Doe');
+	expect(said.mock.calls[0][0]).toContainEqual(thing('person', 'p-2', 'Jane Doe'));
+	said.mockClear();
 
 	if (drawn) unmount(drawn);
 	mocks.mergeInto.mockResolvedValue(weighed({ job_id: 'j-1' }));
@@ -566,9 +571,11 @@ it('says a merge the server handed to a task, and nothing of one done at the pre
 	await tick();
 	flushSync();
 
-	expect(said).toHaveBeenCalledExactlyOnceWith(
-		'Merging into Jane Doe. Open Activity to follow it.'
-	);
+	expect(said).toHaveBeenCalledExactlyOnceWith([
+		'Merging into Jane Doe. Open ',
+		place('Activity', '/settings/tasks?show=now'),
+		' to follow it.'
+	]);
 	expect(merged).toHaveBeenCalledWith('p-2');
 	said.mockRestore();
 });

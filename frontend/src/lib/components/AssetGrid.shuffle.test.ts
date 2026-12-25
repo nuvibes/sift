@@ -210,3 +210,27 @@ describe('pressing Random', () => {
 		expect(gridSort.value).toBe('oldest');
 	});
 });
+
+describe('pressing Newest first while words are searched', () => {
+	it.each(['q=harbour', 'q=harbour&meaning=1'])('writes the order into %s', async (words) => {
+		at.url = new URL(`http://localhost/browse?${words}`);
+		await grid();
+		expect(asked.queries.at(-1)?.sort).not.toBe('newest');
+
+		await press('newest');
+
+		expect(went.to.at(-1)?.search).toBe(`?${words}&sort=newest`);
+		if (drawn) unmount(drawn);
+		host.remove();
+		await grid();
+		expect(asked.queries.at(-1)?.sort).toBe('newest');
+	});
+
+	it('writes nothing where newest first is already how the wall opens', async () => {
+		await grid();
+
+		await press('newest');
+
+		expect(went.to).toEqual([]);
+	});
+});

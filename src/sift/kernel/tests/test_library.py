@@ -779,7 +779,7 @@ async def test_a_silent_folder_is_refused_and_a_silent_own_folder_holds_nothing_
 async def test_a_folder_sift_cannot_write_to_is_still_fine_as_a_root(
     library_store: LibraryStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(library_module, "is_writable", lambda _path: False)
+    monkeypatch.setattr(library_module, "is_writable", lambda _path, **_options: False)
     locked = tmp_path / "locked"
     locked.mkdir()
 
@@ -899,7 +899,7 @@ def test_a_folder_sift_cannot_write_in_is_refused_a_write(
     than from the flag. The sentence names the two things somebody can check."""
     folder = tmp_path / "read-only"
     folder.mkdir()
-    monkeypatch.setattr(library_module, "is_writable", lambda _path: False)
+    monkeypatch.setattr(library_module, "is_writable", lambda _path, **_options: False)
 
     with pytest.raises(NotWritable, match="isn't allowed to write"):
         library_module.check_folder_writable(folder)
@@ -922,7 +922,7 @@ def test_a_folder_on_a_read_only_DISK_is_refused_before_the_permission_is_even_a
     folder = tmp_path / "on-a-read-only-disk"
     folder.mkdir()
     monkeypatch.setattr(library_module, "mount_is_readonly", lambda _path: True)
-    monkeypatch.setattr(library_module, "is_writable", lambda _path: True)
+    monkeypatch.setattr(library_module, "is_writable", lambda _path, **_options: True)
 
     with pytest.raises(NotWritable, match="neither Sift nor any other program"):
         library_module.check_folder_writable(folder)

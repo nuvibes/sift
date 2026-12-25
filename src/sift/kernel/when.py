@@ -29,6 +29,9 @@ _WINDOWS = sys.platform == "win32"
 
 _EPOCH = date(1970, 1, 1)
 
+#: Windows reads no moment before 1970: an earlier one is counted back from here.
+_FIRST_READ = datetime(1970, 1, 3)
+
 _asked_at: float | None = None
 
 #: An IANA name or UTC; anything else leaves the client in its own zone.
@@ -74,6 +77,8 @@ def wall(at: float) -> datetime:
 
 def moment_of(when: datetime) -> int:
     """The unix second at which the machine's clock reads `when` (a naive local date and time)."""
+    if when < _FIRST_READ:
+        return moment_of(_FIRST_READ) - int((_FIRST_READ - when).total_seconds())
     _fresh()
     return int(when.timestamp())
 

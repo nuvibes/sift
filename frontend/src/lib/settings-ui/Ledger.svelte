@@ -535,43 +535,45 @@
 					     decision, one already undone reads as undone, and a queue that cannot
 					     reverse anything would be offering a button whose only way of saying no
 					     is being pressed. -->
-					{#if runOf(one)}
-						{@const run = runOf(one) ?? ''}
-						{#if reports.has(run)}
-							<Button icon="content_copy" onclick={() => void copyReport(run)}>
-								{reportCopied === run ? COPY.copied : COPY.copyReport}
+					<span class="acts">
+						{#if runOf(one)}
+							{@const run = runOf(one) ?? ''}
+							{#if reports.has(run)}
+								<Button icon="content_copy" onclick={() => void copyReport(run)}>
+									{reportCopied === run ? COPY.copied : COPY.copyReport}
+								</Button>
+							{/if}
+							<Button aria-expanded={reports.has(run)} onclick={() => void toggleReport(run)}>
+								{reports.has(run) ? COPY.hideReport : COPY.showReport}
 							</Button>
 						{/if}
-						<Button aria-expanded={reports.has(run)} onclick={() => void toggleReport(run)}>
-							{reports.has(run) ? COPY.hideReport : COPY.showReport}
-						</Button>
-					{/if}
-					{#if swapOf(one)}
-						{@const session = swapOf(one) ?? ''}
-						<Button
-							aria-expanded={openReceipts.has(session)}
-							onclick={() => toggleReceipt(session)}
-						>
-							{openReceipts.has(session) ? COPY.hideReceipt : COPY.showReceipt}
-						</Button>
-					{/if}
-					{#if canUndo(one)}
-						<Button
-							icon="undo"
-							disabled={momentary(undoing !== null)}
-							onclick={() => void undo(one)}
-						>
-							{undoing === one.id ? COPY.undoing : COPY.undo}
-						</Button>
-					{:else if canUndoAll(one)}
-						<Button
-							icon="undo"
-							disabled={momentary(undoing !== null)}
-							onclick={() => askToUndoEvery(one)}
-						>
-							{undoing === one.id ? COPY.undoing : COPY.undoAll}
-						</Button>
-					{/if}
+						{#if swapOf(one)}
+							{@const session = swapOf(one) ?? ''}
+							<Button
+								aria-expanded={openReceipts.has(session)}
+								onclick={() => toggleReceipt(session)}
+							>
+								{openReceipts.has(session) ? COPY.hideReceipt : COPY.showReceipt}
+							</Button>
+						{/if}
+						{#if canUndo(one)}
+							<Button
+								icon="undo"
+								disabled={momentary(undoing !== null)}
+								onclick={() => void undo(one)}
+							>
+								{undoing === one.id ? COPY.undoing : COPY.undo}
+							</Button>
+						{:else if canUndoAll(one)}
+							<Button
+								icon="undo"
+								disabled={momentary(undoing !== null)}
+								onclick={() => askToUndoEvery(one)}
+							>
+								{undoing === one.id ? COPY.undoing : COPY.undoAll}
+							</Button>
+						{/if}
+					</span>
 				{/snippet}
 			{/snippet}
 		</DataRows>
@@ -672,6 +674,18 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 		margin-block-start: var(--space-1);
+	}
+
+	/* Two presses or more stand a gap apart, one over the other where the track is narrow. */
+	.acts {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--space-2);
+	}
+
+	.under .acts {
+		display: contents;
 	}
 
 	/* A machine fact in the data face, so a column of times does not jitter sideways. */

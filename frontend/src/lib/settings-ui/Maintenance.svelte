@@ -318,6 +318,7 @@
 		id="maintenance.quarantine"
 		heading={COPY.quarantine.name}
 		help={COPY.quarantine.help}
+		more={COPY.quarantine.more}
 	>
 		{#each panel.pick(KEEP_DAYS_KEY) as entry (entry.key)}
 			<SettingRow
@@ -326,7 +327,6 @@
 				onchange={(next: unknown) => panel.save(entry.key, next)}
 			/>
 		{/each}
-		<MoreAbout text={COPY.quarantine.more} />
 	</SettingGroup>
 </section>
 

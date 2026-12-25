@@ -54,7 +54,8 @@ function render(
 	one: Picker,
 	selectable = false,
 	device = false,
-	explorer?: (path: string) => void
+	explorer?: (path: string) => void,
+	imports = false
 ) {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -65,6 +66,7 @@ function render(
 			labelledBy: 'label',
 			selectable,
 			device,
+			imports,
 			...(explorer ? { explorer } : {})
 		}
 	});
@@ -149,6 +151,29 @@ describe('inside a granted folder', () => {
 		const where = render(picker(INSIDE));
 
 		expect(where.textContent).toContain('3 files');
+	});
+
+	it('says what is imported only where the folder is being added', () => {
+		const said = (fileCount: number, imports: boolean) => {
+			const where = render(
+				picker({ ...INSIDE, entries: [], fileCount }),
+				false,
+				false,
+				undefined,
+				imports
+			);
+			const words = where.querySelector('.note')?.textContent?.replace(/\s+/g, ' ').trim();
+			if (mounted) void unmount(mounted);
+			mounted = null;
+			host.remove();
+			return words;
+		};
+		expect(said(0, true)).toBe(
+			'This folder is empty. You can still choose this folder, and Sift imports anything you put in it later.'
+		);
+		expect(said(0, false)).toBe('This folder is empty. You can still choose this folder.');
+		expect(said(3, true)).toContain('Choose this folder and Sift imports the files.');
+		expect(said(3, false)).toBe('3 files in this folder.');
 	});
 
 	it('draws the breadcrumb it was given', () => {

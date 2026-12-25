@@ -9,7 +9,7 @@ export const COPY = {
 	/* The benchmark not run yet, and the row it runs from, drawn as a settings link after the
 	   sentence. */
 	notMeasured: {
-		said: "Sift hasn't benchmarked the computer running it yet, which takes up to 5 minutes and finds the fastest way to process your files. Adding your first folder runs the benchmark, or run it from",
+		said: "Sift hasn't benchmarked the computer running it yet, which takes up to 10 minutes and finds the fastest way to process your files. Adding your first folder runs the benchmark, or run it from",
 		link: `Settings > Performance > ${PERFORMANCE.measure.row}`,
 		section: 'performance',
 		setting: MEASURE_ANCHOR

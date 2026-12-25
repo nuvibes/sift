@@ -175,7 +175,7 @@ def test_deleting_from_disk_on_a_read_only_root_is_a_conflict_not_a_refusal(
 ) -> None:
     """Deleting on a read-only root is a 409 saying what to check: the folder refuses."""
     sign_in(client, "admin")
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
     response = client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
 
@@ -398,7 +398,7 @@ def test_a_folder_sift_may_not_change_is_refused_before_any_file_goes(
     """A 409 for a folder Sift may not change, checked for the whole subtree before a file goes."""
     sign_in(client, "admin")
     _seed_a_subtree(client, library)
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
     response = client.delete(f"{FOLDERS}/{A_SUBFOLDER}")
 

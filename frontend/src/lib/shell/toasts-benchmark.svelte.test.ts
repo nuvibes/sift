@@ -82,7 +82,7 @@ describe('the listener', () => {
 			},
 			(id) => unsaid.push(id)
 		);
-		return { listener, said, unsaid, reads: () => at };
+		return { listener, said, unsaid };
 	}
 
 	it('remembers on the first read, then says the start and the end from the bell', async () => {
@@ -110,14 +110,16 @@ describe('the listener', () => {
 		expect(said).toEqual([]);
 	});
 
-	it('stops asking once the device is measured and nothing is going', async () => {
-		const { listener, reads } = listening([
-			{ state: 'none', job_id: null, said: null, measured: true, held: null }
+	it('says a run for a new folder on a device already measured', async () => {
+		const { listener, said } = listening([
+			{ state: 'none', job_id: null, said: null, measured: true, held: null },
+			run('running', RUNNING, true),
+			run('gave_way', GAVE_WAY, true)
 		]);
 		await listener.look();
 		await listener.look();
 		await listener.look();
-		expect(reads()).toBe(1);
+		expect(said.map((one) => one.message)).toEqual([RUNNING, GAVE_WAY]);
 	});
 
 	it('follows the jobs bell, and the press lands on the benchmark row', async () => {

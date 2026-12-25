@@ -44,7 +44,9 @@
 	besideField
 >
 	<span class="chosen">
-		{#if value}<PathText path={value} />{:else}{empty}{/if}
+		<bdi>
+			{#if value}<PathText path={value} />{:else}{empty}{/if}
+		</bdi>
 	</span>
 	{#if value && reset}
 		<Button tone="ghost" onclick={() => onchange('')}>{reset}</Button>
@@ -66,7 +68,7 @@
 />
 
 <style>
-	/* The folder, as long as it is, cut at the start of the column rather than widening it. */
+	/* A long folder loses its start, so its own name stays in sight. */
 	.chosen {
 		flex: 1 1 0;
 		min-inline-size: 0;
@@ -75,6 +77,14 @@
 		white-space: nowrap;
 		color: var(--sift-ink-2);
 		font: var(--text-body);
-		text-align: end;
+		direction: rtl;
+		text-align: start;
+	}
+
+	/* On a phone the press stands beside the folder, at the row's start. */
+	@media (max-width: 767px) {
+		.chosen {
+			flex: 0 1 auto;
+		}
 	}
 </style>

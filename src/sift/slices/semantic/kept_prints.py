@@ -286,6 +286,8 @@ class KeptPrints:
         self._loading = asyncio.get_running_loop().create_task(
             self._read(database), name="similar.kept.read", context=contextvars.Context()
         )
+        # Not in the read itself: one stopped before its first step never runs.
+        self._loading.add_done_callback(self._ended)
         database.stop_on_close(self._loading)
 
     async def _read(self, database: Database) -> None:
@@ -298,8 +300,9 @@ class KeptPrints:
         except asyncio.CancelledError:
             self._stopping.set()
             raise
-        finally:
-            self._loading = None
+
+    def _ended(self, _read: asyncio.Task[None]) -> None:
+        self._loading = None
 
     async def _read_as(self, database: Database, table: prints.PrintsTable) -> None:
         try:

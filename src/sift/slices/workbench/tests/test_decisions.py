@@ -397,6 +397,25 @@ async def test_a_queue_whose_decisions_are_final_offers_no_undo(
     assert reversible(shown) is False
 
 
+class _SomeFinal(FakeQueue):
+    """A queue whose decisions can be taken back, all but the ones that deleted something."""
+
+    def is_final(self, payload: str) -> bool:
+        return "deleted" in payload
+
+
+async def test_a_final_decision_of_a_queue_that_can_undo_offers_no_undo(
+    workbench: Workbench, store: Store, admin: Viewer
+) -> None:
+    workbench.register(_SomeFinal(name="copies"))
+    gone = await record(store, admin, queue="copies", title="One", payload='{"deleted": 1}')
+    kept = await record(store, admin, queue="copies", title="Two", payload="{}")
+
+    shown = {one.id: reversible(one) for one in await decided(store, workbench, admin)}
+
+    assert shown == {gone: False, kept: True}
+
+
 async def test_an_ordinary_queue_still_offers_it(
     workbench: Workbench, store: Store, admin: Viewer
 ) -> None:

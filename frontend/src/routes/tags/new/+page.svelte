@@ -5,6 +5,7 @@
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
 	import NewEntity from '$lib/components/entity/NewEntity.svelte';
+	import { KIND_FACTS } from '$lib/components/entity/wall-verbs.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { tags } from '$lib/entity/tags.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -45,6 +46,7 @@
 		subject="tag"
 		noun="tag"
 		{crumbs}
+		maxlength={KIND_FACTS.tag.nameLimit}
 		oncreate={create}
 		oncancel={() => void leaveFor('/tags')}
 	/>

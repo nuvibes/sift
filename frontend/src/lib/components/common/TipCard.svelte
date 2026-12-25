@@ -15,7 +15,7 @@
 	 * shares tip-place with the Label and stays until it is closed.
 	 *
 	 * Placed as a Label is (`tip-place`), so all four tips flip and point alike; it moves with any
-	 * scroll or resize and never takes room from the page.
+	 * scroll or resize, settles once an animation ends, and never takes room from the page.
 	 */
 	import type { Snippet } from 'svelte';
 
@@ -65,9 +65,13 @@
 		const follow = () => place();
 		window.addEventListener('scroll', follow, true);
 		window.addEventListener('resize', follow);
+		window.addEventListener('transitionend', follow);
+		window.addEventListener('animationend', follow);
 		return () => {
 			window.removeEventListener('scroll', follow, true);
 			window.removeEventListener('resize', follow);
+			window.removeEventListener('transitionend', follow);
+			window.removeEventListener('animationend', follow);
 		};
 	});
 

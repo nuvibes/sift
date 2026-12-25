@@ -60,6 +60,11 @@ def test_a_hidden_song_is_gone_from_every_read_and_takes_its_files_with_it(
     assert _files(client, song) == []
     # Sealed while the vault is shut: a 204 where a 404 belongs would say the song is there.
     assert client.put(f"/api/songs/{song}/vault", json={"vault": False}).status_code == 404
+    # Adding a song under its name hands back neither its id nor its name.
+    added = client.post("/api/songs", json={"name": "Blue - Marla Quist"})
+    assert added.status_code == 404
+    assert song not in added.text
+    assert "Marla" not in added.text
     # Opened, the song is back with its files, and the panel that says why a file is hidden (which
     # answers only while Hidden is open) names the song.
     assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200

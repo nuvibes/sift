@@ -3,14 +3,22 @@
  * back the files and the names on their faces. */
 import { api } from '$lib/api/client';
 import type { HistoryLink } from '$lib/components/common/history';
-import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
+import { place, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { shortName } from '$lib/entity/short-name';
 import { announceSkipped } from '$lib/library/bulk';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { addedFiles } from '$lib/library/files-added';
 import { decided } from '$lib/organize/organize.svelte';
+import { settingsPath } from '$lib/settings-ui/sections';
 import type { PeopleAssigned } from './people.svelte';
+
+/** After a count: where History lists each one, under Show each. */
+export const SEE_WHICH = [
+	'. See which in ',
+	place('History', settingsPath({ section: 'tasks', key: 'activity.decisions' })),
+	'.'
+] as const;
 
 /** A file's name short enough for a message; a count is left as it is. */
 function shorter(piece: ToastPiece): ToastPiece {
@@ -71,8 +79,9 @@ export function saidOff(
 				one ? ' was removed from ' : ' were removed from ',
 				thing('person', person.id, person.name),
 				...(done.faces > 0
-					? [`. The name was also cleared from ${went} in ${one ? 'the file' : 'the files'}.`]
-					: [])
+					? [`. The name was also cleared from ${went} in ${one ? 'the file' : 'the files'}`]
+					: []),
+				...(!one && done.decision_ids.length > 0 ? SEE_WHICH : done.faces > 0 ? ['.'] : [])
 			],
 			done.decision_ids,
 			{

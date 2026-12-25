@@ -23,12 +23,16 @@
 	   refused, so a guest is sent to their first section before the pane can ask anything. */
 	const theirs = $derived(session.isAdmin || !sectionFor(section)?.admin);
 
+	/* The address changes a moment after the call, and entering keeps the address it reads. */
+	async function enterTheirs(first: string): Promise<void> {
+		await replaceState(settingsPath({ section: first }), {});
+		enterSettings(first);
+	}
+
 	onMount(() => {
 		if (!known) return;
 		if (!theirs) {
-			const first = firstSectionFor(false);
-			replaceState(settingsPath({ section: first }), {});
-			enterSettings(first);
+			void enterTheirs(firstSectionFor(false));
 			return;
 		}
 		/* The fragment names one setting and `?show=` a tab, and both survive a refresh and a

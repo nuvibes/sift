@@ -68,6 +68,7 @@
 		type RunWrite,
 		type Sighting
 	} from '$lib/people/faces.svelte';
+	import { SEE_WHICH } from '$lib/people/off-files';
 	import { GREYED } from '$lib/tips/greyed';
 
 	const personId = $derived(page.params.id ?? '');
@@ -392,7 +393,8 @@
 				if (answer.decision_id) receipts.push(answer.decision_id);
 			}
 			selection.clear();
-			decided(undoing.length === 1 ? 'Name cleared' : `${undoing.length} names cleared`, receipts, {
+			const several = [`${counted(undoing.length)} names cleared`, ...SEE_WHICH];
+			decided(undoing.length === 1 ? 'Name cleared' : several, receipts, {
 				after: load,
 				back: (count) => [
 					count === 1 ? '1 name is back on ' : `${counted(count)} names are back on `,

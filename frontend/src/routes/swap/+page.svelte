@@ -36,7 +36,6 @@
 		secondsTo,
 		swappedBeforeWords
 	} from '$lib/components/swap/manifest';
-	import { counted } from '$lib/entity/entity-counts';
 	import { takeExchangePicks, type ExchangePick } from '$lib/swap/exchange';
 	import {
 		answerCode,
@@ -46,6 +45,7 @@
 		hostJoined,
 		isExchange,
 		isLive,
+		keptWords,
 		landingWords,
 		readSession,
 		retrySwap,
@@ -366,12 +366,8 @@
 						{#if !gaveUp(session) && rejoinWords(session.rejoin_until, now, session.role)}
 							<p class="lands">{rejoinWords(session.rejoin_until, now, session.role)}</p>
 						{/if}
-						{#if session.kept_files}
-							<p class="lands">
-								{session.kept_files === 1
-									? 'The file already added to your library stays there.'
-									: `The ${counted(session.kept_files)} files already added to your library stay there.`}
-							</p>
+						{#if keptWords(session)}
+							<p class="lands">{keptWords(session)}</p>
 						{/if}
 						{#if session.manifest?.length}
 							<SwapManifest

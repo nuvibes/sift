@@ -136,8 +136,10 @@
 		text-align: start;
 	}
 
+	/* Its lines start beside the icon; a short one is still centred as a whole. */
 	.centred :global(.note) {
 		justify-content: center;
+		text-align: start;
 	}
 
 	.explain {

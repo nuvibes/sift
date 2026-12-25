@@ -50,10 +50,15 @@ function open(section: string | undefined, admin: boolean): HTMLElement {
 }
 
 describe('settings at its own address', () => {
-	it("sends a guest from an admin's pane to their own first section", () => {
+	it("sends a guest from an admin's pane to their own first section", async () => {
+		let land: () => void = () => {};
+		replaced.mockReturnValueOnce(new Promise<void>((done) => (land = done)));
 		open('library', false);
 		expect(replaced).toHaveBeenCalledWith('/settings/playback', {});
-		expect(entered).toHaveBeenCalledWith('playback');
+		// Not before the address has changed, or the old one is kept.
+		expect(entered).not.toHaveBeenCalled();
+		land();
+		await vi.waitFor(() => expect(entered).toHaveBeenCalledWith('playback'));
 		expect(entered).not.toHaveBeenCalledWith('library', undefined, undefined);
 	});
 

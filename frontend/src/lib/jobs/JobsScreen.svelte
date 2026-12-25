@@ -250,15 +250,24 @@
 		cancelPassOpen = true;
 	}
 
+	/* None is a real answer: the tasks can finish while the dialog is open. */
+	function sayCanceled(count: number, task: Parameters<typeof oneTask>[0]): void {
+		if (count === 0) {
+			toasts.show('There were no tasks left to cancel');
+			return;
+		}
+		toasts.show(
+			count === 1 ? [...oneTask(task), ' was canceled'] : `${counted(count)} tasks were canceled`,
+			{ tone: 'success' }
+		);
+	}
+
 	async function doCancelPass(): Promise<void> {
 		const asked = cancelingPass;
 		if (!asked) return;
 		try {
 			const { count, task } = await queue.cancelWork(asked.which);
-			toasts.show(
-				count === 1 ? [...oneTask(task), ' was canceled'] : `${counted(count)} tasks were canceled`,
-				{ tone: 'success' }
-			);
+			sayCanceled(count, task);
 		} catch {
 			toasts.show(`Couldn't cancel ${asked.title}`, { tone: 'error' });
 		}
@@ -398,10 +407,7 @@
 		cancelingAll = true;
 		try {
 			const { count, task } = await queue.cancelAll();
-			toasts.show(
-				count === 1 ? [...oneTask(task), ' was canceled'] : `${counted(count)} tasks were canceled`,
-				{ tone: 'success' }
-			);
+			sayCanceled(count, task);
 		} catch {
 			toasts.show("Couldn't cancel the tasks", { tone: 'error' });
 		} finally {

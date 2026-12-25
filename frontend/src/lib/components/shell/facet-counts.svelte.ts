@@ -48,7 +48,7 @@ export interface FacetQuestion {
 export const COLUMNS = 5;
 
 /** The most values a column holds, the server's cap: at this many there may be more. */
-export const MOST_VALUES = 200;
+const MOST_VALUES = 200;
 
 /** Where the columns each noun shows are remembered between visits. */
 const COLUMNS_KEY = 'sift.filters.columns';

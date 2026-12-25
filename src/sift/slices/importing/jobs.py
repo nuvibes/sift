@@ -43,7 +43,7 @@ RUNS: Mapping[Family, tuple[str, str]] = {
 #: What the run says while the self-test goes, on the Activity screen.
 MEASURING_FIRST = (
     "Benchmarking the computer running Sift first to find the fastest way to process each file. It takes "
-    "up to 5 minutes and runs once."
+    "up to 10 minutes and runs once."
 )
 
 #: The payload key of a first page queued again behind the benchmark it asked for.

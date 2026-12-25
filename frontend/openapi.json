@@ -8532,6 +8532,17 @@
             ],
             "title": "Filename"
           },
+          "original_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Bytes"
+          },
           "output_filename": {
             "anyOf": [
               {
@@ -8601,6 +8612,7 @@
           "asset_id",
           "filename",
           "output_filename",
+          "original_bytes",
           "reachable",
           "predicted_bytes",
           "smallest_reachable_bytes",
@@ -44372,7 +44384,7 @@
     },
     "/api/download-routes/{scope}": {
       "delete": {
-        "description": "Put a Site back to following the default; the default itself cannot be cleared.",
+        "description": "Put a Site back to Default; Default itself cannot be cleared.",
         "operationId": "clear_route_api_download_routes__scope__delete",
         "parameters": [
           {
@@ -59805,7 +59817,7 @@
     },
     "/api/site-options/{scope}": {
       "delete": {
-        "description": "Put a Site back to following the default; the default itself cannot be cleared.",
+        "description": "Put a Site back to Default; Default itself cannot be cleared.",
         "operationId": "clear_site_options_api_site_options__scope__delete",
         "parameters": [
           {
@@ -62068,7 +62080,7 @@
         ]
       },
       "post": {
-        "description": "The song a name means, made where no song carries that name yet.\n\nA song is identified by its name where AcoustID has not said which recording it is, so a name a\nsong already carries answers that song (`SongService.create`). The answer is built from the row\nrather than read back through the access layer: a song made by hand carries no file yet, and an\nadmin is the only one who may make one.",
+        "description": "The song a name means, made where no song carries that name yet.\n\nA song is identified by its name where AcoustID has not said which recording it is, so a name a\nsong already carries answers that song (`SongService.create`), or the 404 an unknown id gets\nwhere this viewer may not be shown it, as a Site's name does.",
         "operationId": "create_song_api_songs_post",
         "requestBody": {
           "content": {

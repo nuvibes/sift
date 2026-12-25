@@ -131,3 +131,9 @@ it('leaves its tags to the form while the form is up', async () => {
 	expect(adder()).toBeUndefined();
 	expect(host.querySelectorAll('.tags button')).toHaveLength(0);
 });
+
+it('counts no tag already on it among the ones still to be found', async () => {
+	await draw({ tags: [TAGS[1]], ontag: vi.fn() });
+	await openPicker(['t1', 't3']);
+	expect(document.body.textContent).not.toContain('keep typing to filter');
+});

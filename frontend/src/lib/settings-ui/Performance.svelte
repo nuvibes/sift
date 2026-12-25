@@ -284,11 +284,13 @@
 
 	/* A row per card: a machine can have more than one, and naming one is quietly wrong. */
 	function cardRows(cards: Card[], mark: boolean): Reading[] {
+		// Where several cards can do the work, Sift uses the first.
+		const used = mark && cards.length > 1 ? cards.findIndex((card) => card.can_compute) : -1;
 		return cards.map((card, at) => ({
 			name: at === 0 ? COPY.hardware.gpu : COPY.hardware.alsoInstalled,
 			value: `${card.name ?? COPY.hardware.unnamedGpu}${
 				card.vram_bytes ? `, ${readableMemory(card.vram_bytes)}` : ''
-			}${mark && card.can_compute && cards.length > 1 ? COPY.hardware.usesThisOne : ''}`
+			}${at === used ? COPY.hardware.usesThisOne : ''}`
 		}));
 	}
 

@@ -29,6 +29,8 @@
 		verbs: readonly Verb[];
 		/** What every row here acts on, resolved once by the bar so no two rows can disagree. */
 		ids: string[];
+		/** How many the bar counts, where two picks can be one file (two Loops of one video). */
+		count?: number;
 		/** What the bar counts ("file", "person"), so the name says whose bar it is. */
 		noun?: string;
 		/** Its plural, where an "s" will not do: "person" is the one that needs it. */
@@ -37,12 +39,12 @@
 		door?: Verb | null;
 	}
 
-	let { verbs, ids, noun = 'selection', plural, door = null }: Props = $props();
+	let { verbs, ids, count = ids.length, noun = 'selection', plural, door = null }: Props = $props();
 
 	/* Counted, as the bar's own count is: one or none is "this". */
 	const label = $derived(
-		ids.length > 1
-			? `More for ${ids.length.toLocaleString()} ${plural ?? `${noun}s`}`
+		count > 1
+			? `More for ${count.toLocaleString()} ${plural ?? `${noun}s`}`
 			: `More for this ${noun}`
 	);
 </script>

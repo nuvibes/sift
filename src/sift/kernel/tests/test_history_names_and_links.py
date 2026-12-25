@@ -152,6 +152,16 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
     yield "Undo puts Wren Halloway on.", "Undo puts Wren Halloway on."
     yield "3 faces of theirs", "3 faces"
     yield (
+        "1 face was asked about when somebody named its group as Wren Halloway, and it looked enough",
+        "1 face was asked about when the group was named Wren Halloway, and the face looked enough",
+    )
+    yield (
+        "2 faces were asked about when somebody named their groups as Wren Halloway, and each "
+        "looked enough",
+        "2 faces were asked about when the groups were named Wren Halloway, and each face "
+        "looked enough",
+    )
+    yield (
         "Sift won't suggest them as duplicates again",
         ("Sift won't suggest the files as duplicates again"),
     )

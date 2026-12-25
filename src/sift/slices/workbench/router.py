@@ -614,7 +614,7 @@ def _actor(event: LedgerEvent, names: Mapping[tuple[str, str], str]) -> LedgerAc
     )
 
 
-def _receipt(event: LedgerEvent, bench: Workbench) -> LedgerReceiptView | None:
+def _receipt(event: LedgerEvent, bench: Workbench, *, alone: bool) -> LedgerReceiptView | None:
     """The decision behind an event, where it was one; `final` is asked of the registry."""
     if event.queue == LEDGER_QUEUE:
         return None
@@ -626,7 +626,7 @@ def _receipt(event: LedgerEvent, bench: Workbench) -> LedgerReceiptView | None:
         title=today_words(event.title),
         detail=today_words(event.detail),
         reversed_at=event.reversed_at,
-        final=queue is not None and not queue.reversible,
+        final=bench.is_final(event.queue, event.payload if alone else ""),
         taken_back=None if event.reversed_at is None else _taken_back(queue),
     )
 
@@ -724,7 +724,7 @@ async def ledger(
                 None if event.object is None else _thing(event.object, present, called, usernames)
             ),
             count=event.count,
-            receipt=_receipt(event, bench),
+            receipt=_receipt(event, bench, alone=press.folded == 1),
             folded=press.folded,
             first=key if press.first is None else press.first.id,
             standing=press.standing,

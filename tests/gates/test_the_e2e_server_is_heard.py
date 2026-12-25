@@ -44,6 +44,16 @@ def test_the_server_is_started_at_a_level_worth_reading() -> None:
     )
 
 
+def test_the_server_is_this_trees_own() -> None:
+    """A linked worktree's `.venv` can belong to another tree, so this tree's source is put first."""
+    source = SERVER.read_text(encoding="utf-8")
+
+    assert re.search(r"PYTHONPATH:\s*\[join\(ROOT, 'src'\)", source), (
+        "e2e/serve.mjs no longer puts its own src first on Python's path, so in a worktree the run "
+        "can press another tree's server and client."
+    )
+
+
 def test_the_application_still_logs_where_the_pipe_is_pointed() -> None:
     """Sift still logs to stdout, the premise of both: on stderr the pipe would be unneeded."""
     log_setup = (

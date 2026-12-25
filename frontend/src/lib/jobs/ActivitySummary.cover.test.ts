@@ -284,8 +284,12 @@ it('leads from a pass turned off to where it is turned on', () => {
 	expect(link.getAttribute('href')).toBe('/settings/tasks');
 });
 
-it('explains a state under its own word when it is pointed at', async () => {
-	draw([pass({ now: 'Turned off', tone: 'plain', moving: false })]);
+it.each([
+	['Turned off', 'plain', 'This task is turned off and does nothing until you turn it on.'],
+	['Blocked', 'warn', 'This task is held up. The reason is shown next to this status.'],
+	['Waiting for quiet hours', 'warn', 'This task is held up for the reason this status gives.']
+] as const)('explains the state %s when it is pointed at', async (now, tone, sentence) => {
+	draw([pass({ now, tone, moving: false })]);
 	host
 		.querySelector('.now-cell .badge')!
 		.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
@@ -295,6 +299,6 @@ it('explains a state under its own word when it is pointed at', async () => {
 		if (!found) throw new Error('nothing explains it yet');
 		return found;
 	});
-	expect(words(bubble.querySelector('.heading'))).toBe('Turned off');
-	expect(words(bubble)).toContain('This task is turned off and does nothing until you turn it on.');
+	expect(words(bubble.querySelector('.heading'))).toBe(now);
+	expect(words(bubble)).toContain(sentence);
 });

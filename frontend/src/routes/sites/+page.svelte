@@ -286,6 +286,7 @@
 			offset={paging.place}
 			shown={shown.length}
 			total={sites.total}
+			loading={!sites.loaded}
 			noun="Sites"
 			onfirst={() => paging.goTo(0, sites.total)}
 			onprevious={() => paging.step(-1, sites.total)}

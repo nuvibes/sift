@@ -203,11 +203,12 @@ export class Zoomable {
 	/** Begin a drag. Ignored where there is nothing to move, or on a button that means something else. */
 	grab(event: PointerEvent): void {
 		// Only the primary button: the other two open menus.
-		if (!this.magnified || event.button !== 0) return;
+		if (event.button !== 0) return;
+		this.#panned = false;
+		if (!this.magnified) return;
 		event.preventDefault();
 		this.#stopGliding();
 		this.#grabbed = { x: event.clientX, y: event.clientY, panX: this.panX, panY: this.panY };
-		this.#panned = false;
 		/* Captured, so a pan continues past the box's edge; asked for, since tests lack it. */
 		if (event.currentTarget instanceof HTMLElement) {
 			event.currentTarget.setPointerCapture?.(event.pointerId);

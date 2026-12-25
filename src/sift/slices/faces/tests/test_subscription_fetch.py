@@ -17,7 +17,7 @@ import aiohttp
 import pytest
 
 from sift.kernel import public_net
-from sift.kernel.public_net import address_is_public
+from sift.kernel.public_net import UrlRejected, address_is_public
 from sift.slices.download.sources import net
 from sift.slices.download.sources.net import DEFAULT_USER_AGENT, guarded_session
 from sift.slices.download.url_guard import vet_url
@@ -92,6 +92,17 @@ async def test_a_private_address_is_refused_and_never_asked() -> None:
             await _ask(f"http://127.0.0.1:{port}/faces.zip")
     assert str(refused.value) == subscription_fetch.PRIVATE
     assert seen == []
+
+
+async def test_a_name_that_does_not_exist_is_not_called_private() -> None:
+    async def unknown(url: str, here: bool) -> None:
+        raise UrlRejected("That address couldn't be found.", reason="unresolvable")
+
+    with pytest.raises(Refused) as refused:
+        await fetch(
+            "https://faces.example/f.zip", etag=None, modified=None, opener=_direct, vet=unknown
+        )
+    assert (str(refused.value), refused.value.reason) == (subscription_fetch.UNREACHED, "unreached")
 
 
 @pytest.mark.usefixtures("stand_in_is_public")

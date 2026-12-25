@@ -166,11 +166,14 @@
 		location_id: nextTo
 	});
 
-	/* Re-asked whenever the question changes, and only while the sheet is open. Every answer here
-	   is the server's, so a stale one is a screen describing a target nobody chose. */
+	/* Counts the questions, so an answer that lands after a newer question is dropped. */
+	let turn = 0;
+
+	/* Re-asked whenever the question changes, and only while the sheet is open. */
 	$effect(() => {
 		if (!open || assetIds.length === 0 || copies === null) return;
 		const asked = { ...request };
+		const mine = ++turn;
 		asking = true;
 		failed = null;
 		// The sample was of the previous target, so it does not answer the question on screen.
@@ -179,14 +182,15 @@
 		measured = null;
 		void askServer(asked)
 			.then((result) => {
-				answer = result;
+				if (mine === turn) answer = result;
 			})
 			.catch(() => {
+				if (mine !== turn) return;
 				answer = null;
 				failed = "Sift couldn't work out the result. Change a setting to try again.";
 			})
 			.finally(() => {
-				asking = false;
+				if (mine === turn) asking = false;
 			});
 	});
 
@@ -195,9 +199,11 @@
 	whenChanged(libraryChanges, () => {
 		if (!open || assetIds.length === 0 || asking) return;
 		const asked = { ...request };
+		const mine = ++turn;
 		void askServer(asked)
 			.then((result) => {
-				if (open && JSON.stringify(result) !== JSON.stringify(answer)) answer = result;
+				if (open && mine === turn && JSON.stringify(result) !== JSON.stringify(answer))
+					answer = result;
 			})
 			.catch(() => {
 				// The answer as drawn stays.
@@ -225,6 +231,8 @@
 	 * a file that already fits is by definition one the target was reached for. */
 	const willRun = $derived(eligible - nothingToDo - (force ? 0 : unreachable));
 	const ready = $derived(!asking && willRun > 0);
+	/* No answer yet, the wait for the file's copies included. */
+	const working = $derived(answer === null && failed === null);
 
 	/* The files each line below is about: one is named, several are counted and listed. */
 	const acted = $derived(answer?.files.filter((file) => !file.skip_reason) ?? []);
@@ -233,6 +241,13 @@
 	const refused = $derived(acted.filter((file) => !file.reachable));
 	const unsure = $derived(acted.filter((file) => file.estimate_unsure));
 	const target = $derived(size(answer?.target_bytes) ?? 'the size you chose');
+	/* What the measured size is over, the original before the target. */
+	const overshoot = $derived.by(() => {
+		const original = answer?.files[0]?.original_bytes;
+		if (measured === null) return '';
+		if (original && measured > original) return `, larger than the original's ${size(original)}`;
+		return measured > (answer?.target_bytes ?? Infinity) ? `, over ${target}` : '';
+	});
 	const one = $derived(assetIds.length === 1 ? (name ?? answer?.files[0]?.filename) : null);
 
 	function said(files: readonly FileVerdict[]): string {
@@ -269,9 +284,11 @@
 		: "Get smaller copies that are easier to share. Sift saves each copy in the same folder as its original, and your originals don't change."}
 	confirmLabel={starting
 		? 'Starting\u2026'
-		: willRun === 0
-			? 'Nothing to compress'
-			: `Compress ${counted(willRun)}`}
+		: working
+			? 'Checking\u2026'
+			: willRun === 0
+				? 'Nothing to compress'
+				: `Compress ${counted(willRun)}`}
 	confirmDisabled={!ready || starting}
 	destructive={false}
 	onconfirm={() => void confirm()}
@@ -338,7 +355,7 @@
 				</div>
 			{/if}
 
-			{#if asking}
+			{#if asking || working}
 				<Empty scope="block" busy>Working out the result</Empty>
 			{:else if failed}
 				<!-- A failure, so `Problem`: the one line a screen shows when something went wrong,
@@ -428,7 +445,7 @@
 						{#if measured !== null && one}
 							Measured on the few seconds shown, the copy of {one} is about {size(
 								measured
-							)}{measured > (answer.target_bytes ?? Infinity) ? `, over ${target}` : ''}.
+							)}{overshoot}.
 						{:else if answer.files.length === 1 && answer.files[0].predicted_bytes}
 							About {size(answer.files[0].predicted_bytes)}, estimated before compressing.
 						{:else}

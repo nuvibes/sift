@@ -43,13 +43,26 @@ class Presets {
 		this.asking = { over };
 	}
 
+	/* The read under way, so whoever asks meanwhile waits for its answer. */
+	#reading: Promise<void> | null = null;
+
 	/** Fetch the list once. Safe to call on every menu open; it only asks the first time. */
 	async ensure(): Promise<void> {
-		if (this.loaded || this.busy) return;
-		await this.reload();
+		if (this.loaded) return;
+		await (this.#reading ?? this.reload());
 	}
 
 	async reload(): Promise<void> {
+		const reading = this.#read();
+		this.#reading = reading;
+		try {
+			await reading;
+		} finally {
+			if (this.#reading === reading) this.#reading = null;
+		}
+	}
+
+	async #read(): Promise<void> {
 		this.busy = true;
 		try {
 			const answer = await api.get<components['schemas']['Arrangements']>(ROOT);

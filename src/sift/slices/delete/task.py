@@ -264,7 +264,7 @@ def _why_kept(removal: Removal, held: Held, *, counted: bool) -> list[Run]:
             of(
                 removal.in_use,
                 "in_use",
-                " {n} is open in another program and stayed.",
+                " {n} file is open in another program and stayed.",
                 " {n} are open in another program and stayed.",
             )
         )

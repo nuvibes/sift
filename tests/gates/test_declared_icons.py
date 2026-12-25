@@ -23,6 +23,13 @@ SOURCE = ROOT / "src" / "sift"
 CODEPOINTS = ROOT / "frontend" / "src" / "lib" / "generated" / "icon-codepoints.json"
 
 
+def _codepoints() -> dict[str, str]:
+    """The generated map, which a new checkout lacks."""
+    assert CODEPOINTS.is_file(), f"no {CODEPOINTS}: run `npm run fonts` in frontend/"
+    found: dict[str, str] = json.loads(CODEPOINTS.read_text(encoding="utf-8"))
+    return found
+
+
 def _declared_icons() -> list[tuple[Path, int, str]]:
     """Every `icon="..."` keyword argument in the server's source, with where it is; parsed, so a
     name in a comment or docstring is not one passed."""
@@ -44,8 +51,7 @@ def _declared_icons() -> list[tuple[Path, int, str]]:
 
 def test_the_codepoint_map_is_where_it_is_expected() -> None:
     """The codepoint map is where expected, or every check would pass vacuously."""
-    assert CODEPOINTS.is_file(), f"no icon codepoints at {CODEPOINTS}"
-    assert len(json.loads(CODEPOINTS.read_text(encoding="utf-8"))) > 50
+    assert len(_codepoints()) > 50
 
 
 def test_the_source_is_read_at_all() -> None:
@@ -55,7 +61,7 @@ def test_the_source_is_read_at_all() -> None:
 
 def test_every_icon_the_server_names_is_one_the_client_ships() -> None:
     """Every icon the server names is one the client ships, or a queue draws with no glyph."""
-    known = set(json.loads(CODEPOINTS.read_text(encoding="utf-8")))
+    known = set(_codepoints())
     wrong = [
         f"{path.relative_to(ROOT)}:{line} — icon={name!r} is not one of the icons Sift ships"
         for path, line, name in _declared_icons()

@@ -8,6 +8,8 @@ import { keptFromSwaps, type RefusalSubject, type SwapRefusal } from './swap';
 export class SwapStanding {
 	private readonly subject: RefusalSubject;
 	private readonly asked = new Set<string>();
+	/* What a press decided; a first answer that comes later does not change it. */
+	private readonly pressed = new Set<string>();
 	private held = $state<Record<string, boolean>>({});
 
 	constructor(subject: RefusalSubject) {
@@ -19,7 +21,9 @@ export class SwapStanding {
 		if (this.asked.has(id)) return;
 		this.asked.add(id);
 		void keptFromSwaps(this.subject, id)
-			.then((state) => this.mark(state))
+			.then((state) => {
+				if (!this.pressed.has(id)) this.hold(state);
+			})
 			.catch(() => {
 				// Unknown reads as not kept out: the row offers Don't swap, the safe word.
 			});
@@ -33,6 +37,11 @@ export class SwapStanding {
 
 	/** What a press of the row just decided, put where the menu reads it. */
 	mark(state: SwapRefusal | null): void {
+		if (state) this.pressed.add(state.id);
+		this.hold(state);
+	}
+
+	private hold(state: SwapRefusal | null): void {
 		if (state) this.held[state.id] = state.kept_out_here;
 	}
 }

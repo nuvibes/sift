@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Button, SettingLink } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/*
@@ -84,6 +85,8 @@
 	/* Guests only: an admin is past every rule, and the server refuses such a grant. */
 	const guests = $derived(users.filter((user) => user.role === 'guest'));
 	const subject = $derived(subjectOf(targets));
+	/* What the panel is open on, by value: a page's read again of the same things clears no choice. */
+	const about = $derived(JSON.stringify(targets.map(({ type, id }) => [type, id])));
 	const changes = $derived(Object.keys(staged).length + Object.keys(groupStaged).length);
 	/* What was made to each guest themselves: the two buttons on a guest's row set only that. */
 	const direct = $derived(recorded.map((grants) => grants.filter(isDirect)));
@@ -91,8 +94,9 @@
 	const nothingToDecide = $derived(!loading && !failed && guests.length === 0);
 
 	$effect(() => {
-		if (!open || targets.length === 0) return;
-		const opened = targets;
+		const asked = about;
+		if (!open || asked === '[]') return;
+		const opened = untrack(() => targets);
 		void (async () => {
 			loading = true;
 			failed = false;
@@ -107,45 +111,47 @@
 					opened.length === 1 ? fetchVaultSources(opened[0]) : Promise.resolve([])
 				]);
 				// Opened on something else since: these are the last thing's.
-				if (targets !== opened) return;
+				if (about !== asked) return;
 				users = everybody;
 				recorded = current;
 				sources = from;
 				concealing = hiddenBy;
 			} catch {
-				if (targets === opened) failed = true;
+				if (about === asked) failed = true;
 			} finally {
-				if (targets === opened) loading = false;
+				if (about === asked) loading = false;
 			}
 		})();
 	});
 
 	/* The groups, read apart so they cannot fail the panel; a failure is said in their place. */
 	async function readGroups(opened: ShareTarget[]) {
+		const asked = about;
 		try {
 			const [every, held] = await Promise.all([
 				fetchGroups(),
 				Promise.all(opened.map((target) => fetchGroupGrants(target)))
 			]);
-			if (targets !== opened) return;
+			if (about !== asked) return;
 			groups = every;
 			groupRecorded = held;
 			groupsFailed = false;
 		} catch {
-			if (targets === opened) groupsFailed = true;
+			if (about === asked) groupsFailed = true;
 		}
 	}
 
 	$effect(() => {
-		if (!open || targets.length === 0) return;
+		if (!open || about === '[]') return;
 		groupStaged = {};
-		void readGroups(targets);
+		void readGroups(untrack(() => targets));
 	});
 
 	/* The bell this panel rang itself, which it has already drawn. */
 	let rang = -1;
 	whenChanged(libraryChanges, () => {
 		const opened = targets;
+		const asked = about;
 		if (!open || opened.length === 0 || loading || saving) return;
 		if (libraryChanges.generation === rang) return;
 		void readGroups(opened);
@@ -156,7 +162,7 @@
 			opened.length === 1 ? fetchVaultSources(opened[0]) : Promise.resolve([])
 		])
 			.then(([everybody, current, from, hiddenBy]) => {
-				if (targets !== opened || !open) return;
+				if (about !== asked || !open) return;
 				const same = (held: unknown, read: unknown) =>
 					JSON.stringify(held) === JSON.stringify(read);
 				if (!same(users, everybody)) users = everybody;
@@ -615,8 +621,8 @@
 		</div>
 
 		<p class="note">
-			A guest set to Restricted never sees this, even if you later share a folder or tag that
-			includes it.
+			A guest set to Restricted never sees {targets.length === 1 ? subject : `these ${subject}`},
+			even if you later share a folder or tag that includes {targets.length === 1 ? 'it' : 'them'}.
 		</p>
 		<p class="note">
 			To share one file from a restricted folder, take the restriction off the folder first.

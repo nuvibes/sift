@@ -851,6 +851,10 @@ def test_a_machine_that_will_not_say_its_name_is_not_an_error(
         ("pi", None),
         ("localhost", None),
         ("raspberrypi", None),
+        # Ordinary words, in any case; Windows' own default is not one.
+        ("DESKTOP", None),
+        ("Office", None),
+        ("DESKTOP-AB12CD3", "DESKTOP-AB12CD3"),
         # A container id: unique per run.
         ("3f2a91b7c4de", None),
         # Not hexadecimal, so a real name.

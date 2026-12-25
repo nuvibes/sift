@@ -89,6 +89,7 @@ export const COPY = {
 		good: 'This task is up to date.',
 		accent: 'This task is working through your files now.',
 		warn: 'This task is held up. The reason is shown next to this status.',
+		held: 'This task is held up for the reason this status gives.',
 		plain: 'This task has files queued. When the files run is shown next to this status.',
 		off: 'This task is turned off and does nothing until you turn it on.'
 	}

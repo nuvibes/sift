@@ -79,6 +79,8 @@
 	let problem = $state<{ part: Part | null; words: string } | undefined>(undefined);
 	const saidUnder = (part: Part | null) => (problem?.part === part ? problem.words : undefined);
 	let busy = $state(false);
+	/** The token Join last refused: how long it is good for is not said beside the refusal. */
+	let refusedToken = $state<string | null>(null);
 
 	/* Who the token is from and how long it is good for, read without dialling once the pasting
 	   settles; a token that does not read says nothing here, and Join says why. */
@@ -104,7 +106,7 @@
 		from
 			? joined(
 					`From ${deviceWords(from.device_name, from.device_id)}`,
-					goodForWords(from.expires, Date.now() / 1000)
+					tokenFrom(token) === refusedToken ? null : goodForWords(from.expires, Date.now() / 1000)
 				)
 			: null
 	);
@@ -135,6 +137,8 @@
 		}
 		busy = true;
 		problem = undefined;
+		refusedToken = null;
+		const pasted = tokenFrom(token);
 		try {
 			const joinedId = (await joinSwap(token, folderId, tunnelId)).session_id;
 			if (from) rememberHost(joinedId, deviceWords(from.device_name, from.device_id));
@@ -150,6 +154,7 @@
 							words: error.detail ?? error.message
 						}
 					: { part: null, words: `The ${noun} couldn't start.` };
+			if (problem.part === 'token') refusedToken = pasted;
 		} finally {
 			busy = false;
 		}

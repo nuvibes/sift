@@ -172,3 +172,16 @@ it('finds one saved wall by the id an address names, and none for an id it does 
 	expect(await presets.byId('w-gone')).toBeNull();
 	expect(mocks.get).toHaveBeenCalledTimes(1);
 });
+
+it('finds a wall an address names while the first read is still under way', async () => {
+	let settle!: (value: { items: (typeof KEPT)[] }) => void;
+	mocks.get.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+
+	const first = presets.ensure();
+	const named = presets.byId('w-1');
+	settle({ items: [KEPT] });
+
+	await first;
+	expect(await named).toEqual(KEPT);
+	expect(mocks.get).toHaveBeenCalledTimes(1);
+});

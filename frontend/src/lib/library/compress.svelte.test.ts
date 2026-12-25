@@ -61,6 +61,32 @@ describe('waiting for the sample', () => {
 		});
 	});
 
+	it('still answers a sample that took over a minute', async () => {
+		vi.useFakeTimers();
+		let ready = false;
+		vi.spyOn(client, 'fetchInSession').mockImplementation(async () =>
+			ready
+				? new Response('x', { status: 206, headers: { 'Content-Range': 'bytes 0-0/6000000' } })
+				: new Response(null, { status: 404 })
+		);
+
+		const waiting = waitForSample('j1');
+		await vi.advanceTimersByTimeAsync(90_000);
+		ready = true;
+		await vi.advanceTimersByTimeAsync(1000);
+
+		await expect(waiting).resolves.toBe(6_000_000);
+	});
+
+	it('stops asking once the sample has failed', async () => {
+		const asked = vi
+			.spyOn(client, 'fetchInSession')
+			.mockResolvedValue(new Response(null, { status: 410 }));
+
+		await expect(waitForSample('j1')).resolves.toBeNull();
+		expect(asked).toHaveBeenCalledTimes(1);
+	});
+
 	it('gives up after as many tries as it was given', async () => {
 		vi.useFakeTimers();
 		const asked = vi

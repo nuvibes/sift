@@ -53,13 +53,15 @@ export function sayable(words: Words): ToastWords {
 
 export function announceSkipped(
 	done: BulkWriteDone & { left?: readonly FileLeft[] },
-	noun = 'file'
+	noun = 'file',
+	/** What the files could not be: a delete says removed, for either kind of delete. */
+	unable: 'included' | 'removed' = 'included'
 ): void {
 	if (done.skipped <= 0) return;
 	const many = done.skipped === 1 ? `One ${noun}` : `${counted(done.skipped)} ${noun}s`;
 	const why = reasonFor(done, done.skipped);
 	const which = leftNamed(done.left ?? [], done.skipped, many);
-	toasts.show(sayable([...which, ` couldn't be included.${why ? ` ${why}` : ''}`]), {
+	toasts.show(sayable([...which, ` couldn't be ${unable}.${why ? ` ${why}` : ''}`]), {
 		// Red only where NOTHING landed. Where the rest of the work went through, painting the
 		// whole thing as a failure says the write did not happen, and it did.
 		tone: done.changed > 0 ? 'info' : 'error',
@@ -83,7 +85,7 @@ export function announceKept(done: DeleteDone): void {
 	const inUse = done.in_use ?? 0;
 	const other = done.skipped - moved - inUse;
 	if (moved === 0 && inUse === 0) {
-		announceSkipped(done);
+		announceSkipped(done, 'file', 'removed');
 		return;
 	}
 	const kept = done.left ?? [];
@@ -120,7 +122,7 @@ export function announceKept(done: DeleteDone): void {
 		);
 		said.push([
 			...which('other', other, other === 1 ? 'One file' : `${counted(other)} files`),
-			` couldn't be included.${why ? ` ${why}` : ''}`
+			` couldn't be removed.${why ? ` ${why}` : ''}`
 		]);
 	}
 	toasts.show(sayable(said.flatMap((one, at) => (at ? [' ', ...one] : one))), {

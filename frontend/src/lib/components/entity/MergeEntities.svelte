@@ -18,6 +18,7 @@
 		ShowMore,
 		Hint
 	} from '$lib/components/common';
+	import { allNamed, thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		begunWords,
@@ -453,6 +454,7 @@
 	async function go() {
 		const survivor = into;
 		if (survivor === null || busy) return;
+		const gone = allNamed(going.map((one) => one.name));
 		busy = true;
 		failed = null;
 		try {
@@ -465,6 +467,10 @@
 			/* A large merge goes on behind the press: said once, where its progress is. */
 			const begun = begunWords(merged);
 			if (begun !== null) toasts.show(begun);
+			else
+				toasts.show(['Merged ', ...gone, ' into ', thing(kind, survivor.id, merged.into_name)], {
+					tone: 'success'
+				});
 			onmerged(survivor.id);
 		} catch (error) {
 			refuse(error);

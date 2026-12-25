@@ -690,6 +690,7 @@
 					<p class="note">{DUPLICATE.room(size(plan.free_bytes) ?? '')}</p>
 				{/if}
 				<div class="buttons">
+					<Button tone="ghost" onclick={() => (duplicating = false)}>{DUPLICATE.cancel}</Button>
 					<Hint
 						onlyWhy
 						heading={DUPLICATE.start}
@@ -707,7 +708,6 @@
 							{DUPLICATE.start}
 						</Button>
 					</Hint>
-					<Button tone="ghost" onclick={() => (duplicating = false)}>{DUPLICATE.cancel}</Button>
 				</div>
 			{/if}
 			<Problem message={copyProblem} />

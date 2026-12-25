@@ -16,7 +16,7 @@ it('groups every count it says', () => {
 	expect(COPY.rebuild.queued(120000)).toBe('120,000 queued');
 	expect(COPY.rebuild.consequence(120000)).toContain('for 120,000 files again');
 	expect(COPY.deleted(2400, 'file', 'files')).toBe('2,400 files were deleted.');
-	expect(COPY.deleted(1, 'job', 'jobs')).toBe('1 job was deleted.');
+	expect(COPY.deleted(1, 'task', 'tasks')).toBe('1 task was deleted.');
 	expect(COPY.deletedFrom(2, 'thumbnail', 'thumbnails')).toBe('thumbnails deleted from');
 });
 

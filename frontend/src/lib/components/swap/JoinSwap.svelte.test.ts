@@ -236,4 +236,26 @@ describe('who the token is from', () => {
 			"You haven't swapped with the other person's device before."
 		);
 	});
+
+	it('stops saying how long a refused token is good for, until another is pasted', async () => {
+		api.readToken.mockResolvedValue({
+			device_id: 'abcd1234',
+			device_name: null,
+			expires: Date.now() / 1000 + 3 * 3600 + 70,
+			swapped_before: 0
+		});
+		const ENDED = 'You joined a swap with this token, and that swap has ended.';
+		api.joinSwap.mockRejectedValue(new ApiError(409, 'refused', ENDED, 'token'));
+		const where = await filledIn();
+		await vi.waitFor(() => expect(where.textContent).toContain('The token is good for'));
+		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+		await vi.waitFor(() => expect(where.textContent).toContain(ENDED));
+		expect(where.textContent).toContain('From ABCD-1234');
+		expect(where.textContent).not.toContain('The token is good for');
+
+		const box = where.querySelector<HTMLTextAreaElement>('textarea')!;
+		box.value = 'WXYZ-2345';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		await vi.waitFor(() => expect(where.textContent).toContain('The token is good for'));
+	});
 });

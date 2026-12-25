@@ -246,6 +246,8 @@ describe('the rows that delete', () => {
 		const lede = group?.querySelector('.lede')?.textContent ?? '';
 		expect(row.textContent).toContain('kept in a folder of their own');
 		expect(lede).not.toContain('kept in a folder of their own');
+		expect(group?.querySelector('.more summary')?.textContent).toBe('More about this');
+		expect(group?.querySelector('.rows > details')).toBeNull();
 		expect(document.body.textContent).not.toContain('Every copy saved to a device');
 	});
 });

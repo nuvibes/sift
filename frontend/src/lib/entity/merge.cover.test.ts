@@ -8,6 +8,7 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { post }
 }));
 
+import { place } from '$lib/components/common/toast-pieces';
 import { begunWords, mergeSeveral, weighSeveral } from './merge.svelte';
 
 const ANSWER = { into_name: 'low tide', from_names: ['ebb', 'slack'], files: 9, job_id: null };
@@ -33,5 +34,9 @@ it('says a large one has begun, once it is handed to a task', async () => {
 	post.mockResolvedValue({ ...ANSWER, job_id: 'j1' });
 	const merged = await mergeSeveral('song', ['s1'], 's3');
 	expect(post).toHaveBeenLastCalledWith('/songs/merge', { body: { songs: ['s1'], into: 's3' } });
-	expect(begunWords(merged)).toBe('Merging into low tide. Open Activity to follow it.');
+	expect(begunWords(merged)).toEqual([
+		'Merging into low tide. Open ',
+		place('Activity', '/settings/tasks?show=now'),
+		' to follow it.'
+	]);
 });

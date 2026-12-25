@@ -385,6 +385,7 @@ async def _person_decisions(
         decided,
         who,
         final=frozenset(final_queues),
+        bench=bench,
         files=decided_files,
         lines={**worded, **recognized},
         under=lines_under(said),

@@ -72,3 +72,16 @@ describe('a press taken back', () => {
 		expect([view.scale, view.offset]).toEqual([scale, offset]);
 	});
 });
+
+it('forgets a drag at the next press, at fit too', () => {
+	view.step({ clientX: 300, clientY: 150 });
+	view.grab(pointer(200, 150));
+	view.drag(pointer(260, 150));
+	view.release(pointer(260, 150));
+	expect(view.panned).toBe(true);
+
+	view.wheel(new WheelEvent('wheel', { deltaY: 5000, cancelable: true }));
+	expect(view.magnified).toBe(false);
+	view.grab(pointer(200, 150));
+	expect(view.panned).toBe(false);
+});

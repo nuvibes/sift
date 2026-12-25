@@ -174,6 +174,8 @@ async def read_sample(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such sample.")
 
     path = samples_directory(settings) / f"{job_id}.{COMPATIBLE_CONTAINER}"
+    if job.state in (JobState.FAILED, JobState.CANCELED):
+        raise HTTPException(status.HTTP_410_GONE, "Sift couldn't create that sample.")
     # Until its task ends, the file on disk is a part of the sample.
     if job.state is not JobState.DONE or not await asyncio.to_thread(path.is_file):
         raise HTTPException(

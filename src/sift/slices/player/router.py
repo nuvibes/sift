@@ -221,7 +221,7 @@ async def plan_playback(
         unreadable, scan_queued, looked = await _looked_for(content, queue, asset.id, folders)
 
     plan = await _unread(request, content, asset, plan, viewer)
-    _say_planned(asset, capabilities, client, plan, fallback=fallback)
+    _say_planned(asset, capabilities, client, plan, fallback=fallback, looked=looked is not None)
 
     base = f"/api/assets/{asset_id}"
     url = _plan_url(base, plan)
@@ -301,8 +301,10 @@ def _say_planned(
     plan: policy.Plan,
     *,
     fallback: bool,
+    looked: bool,
 ) -> None:
-    """One line per plan, so which route a window took can be read after the fact."""
+    """One line per plan, so which route a window took can be read after the fact; `looked` is
+    whether the file was looked for on its disk first."""
     vcodec = (asset.vcodec or "").lower()
     ten_bit = asset.bit_depth is not None and asset.bit_depth > 8
     log.info(
@@ -316,6 +318,7 @@ def _say_planned(
         can_play=_answer(capabilities, vcodec, ten_bit=ten_bit) if vcodec else None,
         realtime=None if plan.projected_realtime is None else round(plan.projected_realtime, 1),
         fallback=fallback,
+        looked=looked,
     )
 
 

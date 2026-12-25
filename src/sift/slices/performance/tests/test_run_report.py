@@ -180,7 +180,7 @@ def test_the_files_in_hidden_are_left_out_until_it_is_open(sift: Sift) -> None:
     report = sift.report(run)
     assert report == {"text": report_text(run), "hidden_left_out": False}
     text = report["text"]
-    assert "Files: 5 video (25 MB)" in text
+    assert "Files: 5 videos (25 MB)" in text
     assert "Tasks: 5 done, 2 failed" in text and "Pace: 2.5 tasks/min" in text
     assert "probe.fingerprint: 1 s over 5, 0.25 s each" in text
 

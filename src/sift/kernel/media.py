@@ -527,10 +527,12 @@ async def raw_moments(
     settings: Settings,
     time_limit: float,
     priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
+    raise_unread: bool = False,
 ) -> list[bytes | None]:
     """Every moment of `source` as raw pixels, in order; None where a moment read back nothing.
 
-    Uncapped, on a thread: a capped read would drop good pictures silently.
+    Uncapped, on a thread: a capped read would drop good pictures silently. `raise_unread` is for
+    a caller that tries again: a moment lost to a failed read raises `FFmpegError`.
     """
     if not moments:
         return []
@@ -555,6 +557,7 @@ async def raw_moments(
                 time_limit=time_limit,
                 priority=priority,
                 stream=stream,
+                raise_unread=raise_unread,
             )
         answer.extend(read)
     return answer
@@ -571,6 +574,7 @@ async def _raw_chunk(
     time_limit: float,
     priority: subprocess.Priority,
     stream: int = 0,
+    raise_unread: bool = False,
 ) -> list[bytes | None]:
     if len(chunk) > 1:
         argv = raw_stream_args(
@@ -621,10 +625,17 @@ async def _raw_chunk(
                 seek=" ".join(moment.seek),
                 detail=str(error),
             )
+            if raise_unread and _read_failed(error):
+                raise FFmpegError(str(error)) from error
             pictures.append(None)
             continue
         pictures.append(raw if len(raw) == frame_bytes else None)
     return pictures
+
+
+def _read_failed(error: subprocess.SubprocessError) -> bool:
+    """Whether the read failed rather than the file: out of time, or an error from the storage."""
+    return isinstance(error, subprocess.TookTooLong) or "input/output error" in str(error).lower()
 
 
 async def moments_to_files(

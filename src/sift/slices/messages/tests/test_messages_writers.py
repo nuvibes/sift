@@ -85,7 +85,7 @@ def test_signing_in_from_outside_tells_that_admin(app: TestClient) -> None:
 
     told = away.ask("GET", "/messages", away=True).json()
     assert [one["what"] for one in told["messages"]] == [
-        "You signed in from outside your network, on Chrome on Android."
+        "You signed in from outside your network, from Chrome on Android."
         " If that wasn't you, change your password."
     ]
     assert admin.ask("GET", "/messages/unread").json() == {"unread": 1}

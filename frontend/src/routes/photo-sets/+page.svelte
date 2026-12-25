@@ -353,6 +353,7 @@
 			offset={paging.place}
 			shown={items.length}
 			{total}
+			{loading}
 			noun="Photo Sets"
 			onfirst={() => paging.goTo(0, total)}
 			onprevious={() => paging.step(-1, total)}

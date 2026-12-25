@@ -36,6 +36,12 @@
 		}));
 	}
 
+	/* The most memory one task took: a run on its own can take more than the model's first file. */
+	function oneTask(model: SelfTest['models'][number]): number {
+		const alone = model.levels.find((level) => level.at_once === 1);
+		return Math.max(model.megabytes ?? 0, alone?.megabytes ?? 0);
+	}
+
 	function files(model: SelfTest['models'][number]): Reading[] {
 		return model.levels.map((level) => ({
 			name: M.level(level.at_once),
@@ -85,7 +91,7 @@
 						<Readings rows={files(model)} compact />
 						{#if model.seconds_per_file !== null && model.seconds_per_file !== undefined}
 							<p class="said">
-								{M.perFile(model.seconds_per_file, model.megabytes, model.card_megabytes)}
+								{M.perFile(model.seconds_per_file, oneTask(model), model.card_megabytes)}
 							</p>
 						{/if}
 					{/each}

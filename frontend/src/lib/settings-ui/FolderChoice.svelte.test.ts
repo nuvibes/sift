@@ -62,6 +62,12 @@ it('draws no box to type into, and says what an empty folder means', () => {
 	expect(press(host, 'Use the default')).toBeUndefined();
 });
 
+it('keeps a folder reading left to right in a row that cuts its start', () => {
+	const host = draw('D:\\Pictures\\Backups', vi.fn());
+	const chosen = host.querySelector('.chosen')!;
+	expect(chosen.querySelector('bdi')?.textContent).toBe('D:\\Pictures\\Backups');
+});
+
 it('chooses a folder pointed at in the sheet, without going inside it', async () => {
 	const onchange = vi.fn();
 	const host = draw('', onchange);

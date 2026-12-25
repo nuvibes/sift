@@ -227,14 +227,31 @@ describe('a folder to move to that is not in the library', () => {
 		expect(put).toHaveBeenCalledTimes(1);
 	});
 
-	it('says to pick a folder first when nothing is picked to be added', async () => {
+	it('is not offered, nor the refusal kept, once the folder to move from is chosen again', async () => {
 		put.mockRejectedValueOnce(OUTSIDE);
 		await draw();
 		await chooseBoth();
 		await press(MOVE_COPY.save);
 		await until(() => expect(button(MOVE_COPY.addTarget)).toBeDefined());
 		await press(MOVE_COPY.back);
+		await until(() => expect(step()).toBe(MOVE_COPY.from));
+		await pick('Fast');
 		await press(MOVE_COPY.next);
+		await until(() => expect(step()).toBe(MOVE_COPY.to));
+		expect(button(MOVE_COPY.addTarget)).toBeUndefined();
+		expect(sheet()!.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it('says to pick a folder first when nothing is picked to be added', async () => {
+		put.mockRejectedValueOnce(OUTSIDE);
+		await draw();
+		await chooseBoth();
+		await press(MOVE_COPY.save);
+		await until(() => expect(button(MOVE_COPY.addTarget)).toBeDefined());
+		const shelf = [...sheet()!.querySelectorAll('.entry')].find((one) =>
+			words(one).includes('Shelf')
+		);
+		shelf!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 		await until(() => expect(button(MOVE_COPY.addTarget)?.disabled).toBe(true));
 		button(MOVE_COPY.addTarget)!.parentElement!.dispatchEvent(
 			new PointerEvent('pointermove', { bubbles: true })

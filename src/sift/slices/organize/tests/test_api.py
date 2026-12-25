@@ -150,7 +150,7 @@ def test_renaming_in_a_read_only_library_is_a_409_with_a_sentence(
 ) -> None:
     """409, not 500 and not a stack trace: the request was fine, the state of the disk says no."""
     seed(client, library, tmp_path)
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
     sign_in(client, "admin")
 
     response = client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "holiday.mp4"})
@@ -347,7 +347,7 @@ def test_a_read_only_library_says_they_do_not_and_why(
 ) -> None:
     """The reason is a sentence, because the one place it is shown is where somebody asked why."""
     seed(client, library, tmp_path)
-    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
     sign_in(client, "admin")
 
     body = client.get(f"/api/assets/{ASSET_ID}/organize").json()

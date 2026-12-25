@@ -268,6 +268,7 @@ async def test_undoing_a_dismissal_puts_the_whole_group_back_in_the_queue(
     assert await reviewed.groups(dials()) == []
 
     (written, _total) = await recorded.recent(limit=1, offset=0)
+    assert panel.is_final(written[0].payload) is False
     assert await panel.reverse(admin, written[0].id, written[0].payload) is True
 
     assert len(await reviewed.groups(dials())) == 1
@@ -338,6 +339,7 @@ async def test_undo_refuses_a_decision_that_deleted_a_file(
     kept, gone = group.ids[0], group.ids[1]
     assert written[0].title == f"Kept {called[kept]}, deleted {called[gone]}"
     assert "can't be undone" in written[0].detail
+    assert panel.is_final(written[0].payload) is True
     assert await panel.reverse(admin, written[0].id, written[0].payload) is False
 
 

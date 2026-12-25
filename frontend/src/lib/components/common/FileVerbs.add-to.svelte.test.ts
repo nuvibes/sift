@@ -25,6 +25,7 @@ import type { Actionable } from '$lib/grid/actions.svelte';
 import { api } from '$lib/api/client';
 import Probe from './FileVerbsDoorsProbe.test.svelte';
 import { Selection } from './selection.svelte';
+import { wordsOf, type ToastWords } from './toast-pieces';
 import { barShape, type Verb } from './verbs';
 
 vi.mock('$lib/api/client', () => ({
@@ -275,6 +276,10 @@ describe('taking a person off a selection', () => {
 		press('Remove');
 		expect(await landed).toBe('landed');
 		expect(wrote).toHaveBeenCalledWith(PICKED, [ADA.id], false);
+		const told = vi.mocked(toasts.show).mock.calls.at(-1)?.[0] as ToastWords;
+		expect(wordsOf(told)).toBe(
+			'3 files were removed from Ada Lovelace. The name was also cleared from 3 faces in the files. See which in History.'
+		);
 	});
 
 	it('counts the files that hold a face apart from the ones picked', async () => {

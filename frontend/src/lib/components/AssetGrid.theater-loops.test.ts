@@ -173,6 +173,9 @@ describe('Open in Theater', () => {
 		await grid({ source: LOOP_SOURCE });
 		pick(2);
 		expect(host.querySelectorAll('.picked').length).toBeGreaterThan(0);
+		const bar = document.querySelector('.bar');
+		expect(bar && words(bar)).toContain('2 Loops selected');
+		expect(bar?.querySelector('[aria-label="More for 2 Loops"]')).not.toBeNull();
 
 		await pressOpenInTheater();
 

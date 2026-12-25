@@ -99,6 +99,7 @@
 					<FolderPicker
 						{picker}
 						device
+						imports
 						explorer={(path) => void addPath(path, true)}
 						labelledBy="picker-label"
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}

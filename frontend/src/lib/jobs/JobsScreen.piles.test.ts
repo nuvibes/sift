@@ -270,6 +270,20 @@ it('names the one task a canceled pass stopped, with its file', async () => {
 	);
 });
 
+it('says there was nothing left to cancel when the pass had already ended', async () => {
+	const answer = ANSWERS['/api/jobs/cancel-work'];
+	ANSWERS['/api/jobs/cancel-work'] = { stopped: 0, task: null };
+	try {
+		await open();
+		host.querySelector<HTMLButtonElement>('button[aria-label="Cancel: Identify"]')!.click();
+		flushSync();
+		await confirm('Cancel tasks');
+		await vi.waitFor(() => expect(said()).toEqual(['There were no tasks left to cancel']));
+	} finally {
+		ANSWERS['/api/jobs/cancel-work'] = answer;
+	}
+});
+
 describe('the piles behind Options', () => {
 	it('cancels everything queued after asking, and says how many', async () => {
 		await open();

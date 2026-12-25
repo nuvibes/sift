@@ -710,6 +710,6 @@ it('links the benchmark sentence to the row it runs from, by its breadcrumb', as
 	);
 	expect(link.getAttribute('href')).toContain('performance.measure');
 	expect(link.parentElement?.textContent?.replace(/\s+/g, ' ')).toContain(
-		"Sift hasn't benchmarked the computer running it yet, which takes up to 5 minutes"
+		"Sift hasn't benchmarked the computer running it yet, which takes up to 10 minutes"
 	);
 });

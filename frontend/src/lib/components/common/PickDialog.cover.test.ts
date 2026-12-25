@@ -2,9 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
+import { noServerAt } from '../../../test-setup';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import PickDialog, { type Choice } from './PickDialog.svelte';
 import type { OnAlready, PickChoice } from './verbs';
+import type { FrequentKind } from '$lib/search/frequent.svelte';
 
 const CHOICES: PickChoice[] = [
 	{ id: 'a', name: 'marram' },
@@ -18,6 +20,7 @@ interface Given {
 	subject: string;
 	choices: PickChoice[];
 	createLabel?: string;
+	kind?: FrequentKind;
 	confirmLabel: (on: number, off: number) => string;
 	onpick: (choices: Choice[]) => void;
 	oncreate?: (name: string) => Promise<Choice | null>;
@@ -25,6 +28,8 @@ interface Given {
 	already?: () => Promise<Record<string, OnAlready>>;
 	onunpick?: (choices: Choice[]) => void;
 }
+
+noServerAt('/api/settings/interface');
 
 const onpick = vi.fn<(choices: Choice[]) => void>();
 const oncreate = vi.fn<(name: string) => Promise<Choice | null>>();
@@ -102,6 +107,11 @@ describe('Enter in the box', () => {
 		expect(oncreate).toHaveBeenCalledExactlyOnceWith('thrift');
 		expect(onpick).toHaveBeenCalledExactlyOnceWith([{ id: 'n', name: 'thrift' }]);
 		expect(props.open).toBe(false);
+	});
+
+	it('stops a new tag at the 64 characters its name can hold', () => {
+		show({ createLabel: 'Create', oncreate, kind: 'tag' });
+		expect(box().maxLength).toBe(64);
 	});
 
 	it('makes nothing where making is not offered', async () => {

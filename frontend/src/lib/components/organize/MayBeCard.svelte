@@ -136,7 +136,7 @@
 		return `${counted(reason.in_folder ?? 0)} of its ${counted(reason.group_files ?? 0)} files are in ${reason.folder_name}`;
 	}
 
-	/* A tick's whole line, where its cell cuts it short, with the group's share of her folder. */
+	/* A tick's line, with the group's share of her folder. */
 	function tickSays(group: MayBeGroup): string {
 		const share = likeness(group);
 		return [`${faces(group.size)}${share ? ` \u00b7 ${share}` : ''}`, inFolder(group)]
@@ -266,11 +266,9 @@
 		color: var(--sift-ink-2);
 	}
 
+	/* Wraps where the cell is narrow, so the likeness is never cut. */
 	.count {
 		min-inline-size: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	/* The likeness, a shade nearer the ink: the number worth reading first. */

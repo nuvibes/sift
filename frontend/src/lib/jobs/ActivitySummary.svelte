@@ -28,6 +28,7 @@
 		type Pass,
 		type PassPart
 	} from './family';
+	import { LABELS } from '$lib/components/common/Badge.svelte';
 	import { COPY } from './JobsScreen.search';
 	import type { Queue, Which } from './queue.svelte';
 	import { pressTasks } from './tasks.svelte';
@@ -52,6 +53,12 @@
 		onpause: doPause,
 		oncancelpass: askCancelPass
 	}: Props = $props();
+
+	/* What a state's Hint says. A held task's status is its own reason, except a bare Blocked. */
+	function hintOf(one: Pass | ChoreView): keyof typeof COPY.stateHint {
+		if (one.now === SUB_TASK_OFF) return 'off';
+		return one.tone === 'warn' && one.now !== LABELS.blocked ? 'held' : one.tone;
+	}
 
 	/* The way to a library folder a pass waits for, or null before its first scan. */
 	function wayTo(folder: Pass['waitingFor'][number]): string | null {
@@ -301,7 +308,7 @@
 						{:else if line.kind === 'pass' && line.pass.waitingFor.length > 0}
 							{@const folders = line.pass.waitingFor}
 							{@const way = folders.length === 1 ? wayTo(folders[0]) : null}
-							<Hint heading={one.now} sentence={COPY.stateHint[one.tone]} shrinks>
+							<Hint heading={one.now} sentence={COPY.stateHint.held} shrinks>
 								{#if way}
 									<a class="waiting-for" href={way}>
 										<Badge state={nowState(one.tone)} label={one.now} />
@@ -321,11 +328,7 @@
 								{/if}
 							</Hint>
 						{:else}
-							<Hint
-								heading={one.now}
-								sentence={COPY.stateHint[one.now === SUB_TASK_OFF ? 'off' : one.tone]}
-								shrinks
-							>
+							<Hint heading={one.now} sentence={COPY.stateHint[hintOf(one)]} shrinks>
 								<Badge state={nowState(one.tone)} label={one.now} />
 							</Hint>
 						{/if}

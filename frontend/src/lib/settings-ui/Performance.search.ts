@@ -181,7 +181,7 @@ export const COPY = {
 		modelOn: (name: string, device: string) => `${name} on the ${device === 'cpu' ? 'CPU' : 'GPU'}`,
 		files: (each: number) => `${each.toFixed(2)} files a second`,
 		perFile: (seconds: number, memory?: number | null, gpu?: number | null) =>
-			`One task takes about ${seconds.toFixed(1)} seconds for each file.${memory ? ` Loading the model took ${counted(memory)} MB of memory${gpu ? ` and ${counted(gpu)} MB on the GPU` : ''}.` : ''}`,
+			`One task takes about ${seconds.toFixed(1)} seconds for each file.${memory ? ` One task takes up to ${counted(memory)} MB of memory.` : ''}${gpu ? ` Loading the model took ${counted(gpu)} MB on the GPU.` : ''}`,
 		cannotStart: "Couldn't start the benchmark.",
 		stopped: 'The benchmark stopped responding.',
 		cannotSave: "Couldn't save those numbers."

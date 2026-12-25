@@ -228,6 +228,8 @@ async def _session_view(
     peer_name = await _name_of(sessions, row.peer_device)
     for_device = getattr(sessions.live(session_id), "for_device", None)
     sending, receiving = _directions(row, facts)
+    # What this side sent is never what it kept.
+    landed_here = row.sent_files if row.role == "guest" else row.back_files
     return SwapSession(
         id=row.id,
         short_id=row.short_id,
@@ -271,7 +273,7 @@ async def _session_view(
         tunnel_name=tunnel_name,
         refused=[] if extras is None else list(extras.refused),
         refused_count=0 if extras is None else extras.refused_count,
-        kept_files=row.sent_files if extras is None or row.role == "host" else extras.kept_files,
+        kept_files=landed_here if extras is None else extras.kept_files,
         kept_bytes=0 if extras is None else extras.kept_bytes,
         retry_at=None if extras is None else extras.retry_at,
         added_files=None if facts is None else facts.added_files,

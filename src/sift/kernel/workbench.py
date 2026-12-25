@@ -261,6 +261,13 @@ class TakenBack(Protocol):
 
 
 @runtime_checkable
+class SomeFinal(Protocol):
+    """A reverser some of whose decisions can't be taken back, told apart by the payload."""
+
+    def is_final(self, payload: str) -> bool: ...
+
+
+@runtime_checkable
 class Grouped(Protocol):
     """A reverser with no card of its own whose decisions are taken on a group's card."""
 
@@ -390,6 +397,13 @@ class Workbench:
     def reverser(self, name: str) -> Reverser | None:
         """What reads and puts back one kind of receipt, retired cards included, or None."""
         return next((one for one in self.reversers if one.name == name), None)
+
+    def is_final(self, name: str, payload: str) -> bool:
+        """Whether this one decision can never be taken back, so no Undo is offered on it."""
+        found = self.reverser(name)
+        if found is None:
+            return False
+        return not found.reversible or (isinstance(found, SomeFinal) and found.is_final(payload))
 
     def recorded_under(self, group: str | None) -> list[str]:
         """Every name a decision on one group's card may be recorded under."""

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
+import { ApiError } from '$lib/api/client';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import { savedSearches } from '$lib/search/saved-searches.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -58,4 +59,18 @@ it('says a save that failed, and keeps the sheet and the name for another try', 
 	await vi.waitFor(() => expect(props.open).toBe(false));
 	expect(save).toHaveBeenCalledTimes(2);
 	expect(show).toHaveBeenLastCalledWith('Saved as "harbor clips" in the Filter panel');
+});
+
+it("says the server's own sentence for a filter it refused", async () => {
+	vi.spyOn(savedSearches, 'save').mockRejectedValueOnce(
+		new ApiError(409, 'You have 200 saved filters.', undefined, undefined, false, true)
+	);
+	const show = vi.spyOn(toasts, 'show').mockReturnValue(1);
+	draw();
+	type('harbor clips');
+
+	send();
+	await vi.waitFor(() =>
+		expect(show).toHaveBeenCalledExactlyOnceWith('You have 200 saved filters.', { tone: 'error' })
+	);
 });

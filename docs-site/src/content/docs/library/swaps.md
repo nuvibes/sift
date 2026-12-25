@@ -27,7 +27,7 @@ To receive without offering anything, choose **Receive** and then **Start the sw
 
 ## Swap again
 
-Beside Start and Join, **Swap** lists the devices you've swapped with, newest first. The rest are under [Settings > Swaps](/settings/swaps#swaps.partners), where each row has the same button.
+The [Swaps](/swap#devices) page lists the devices you've swapped with, the last one you met first. Each row has a **Swap again** button, with **Rename** and **Forget** behind its three dots.
 
 **Swap again** starts a swap the way your last one with that device went. It picks the same direction, people, Sites, tags, Collections, Photo Sets and saved filter. Files you picked one by one aren't picked again. If something is missing, such as the tunnel or the folder, Sift opens Start on that direction for you to finish.
 
@@ -65,7 +65,7 @@ When it's done, the receipt lists the files you received and any that failed. **
 
 Undo removes only a file the swap's own record names. A file you put in the swap's folder yourself stays, and so does one that was already in your library before the swap. A file you moved out of the folder stays where you moved it. A file you changed after the swap brought it stays as you changed it. The receipt shows how many were kept.
 
-Every swap that has ended is listed under [Settings > Swaps](/settings/swaps#swaps.past), newest first, each with its receipt and its Undo.
+Every swap that has ended is listed under **Past swaps** on the [Swaps](/swap#past) page, newest first. **Show receipt** opens its receipt under the row, with **Undo this swap**.
 
 ## What the other side learns
 

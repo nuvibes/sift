@@ -730,6 +730,8 @@
 		border: 1px dashed var(--sift-line);
 		border-radius: var(--radius-md);
 		padding: var(--space-2);
+		/* Its padding goes into the rail's own, so a label stays clear of its Hide button. */
+		margin-inline: calc(var(--space-2) * -1);
 		transition:
 			border-color var(--dur-fast) var(--ease),
 			background-color var(--dur-fast) var(--ease),

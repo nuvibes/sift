@@ -1,9 +1,13 @@
 /* What the filter bar's panels hold while they close, and what the phone's sheet offers. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
 import BarDrawers from './BarDrawers.svelte';
+import drawersSource from './BarDrawers.svelte?raw';
+import suggestionsSource from './SearchSuggestions.svelte?raw';
 import Separator from '$lib/components/common/Separator.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
@@ -244,4 +248,15 @@ describe("the phone's sheet", () => {
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
 		expect(screenBar.open).toBeNull();
 	});
+});
+
+it('opens under the search suggestions and over a floating bar', () => {
+	const appCss = readFileSync(resolve('src/app.css'), 'utf8');
+	const layerOf = (source: string) => source.match(/z-index: var\((--z-[a-z-]+)\)/)?.[1];
+	const rank = (token: string | undefined) =>
+		Number(appCss.match(new RegExp(`${token}: (\\d+);`))?.[1]);
+
+	const panel = rank(layerOf(drawersSource));
+	expect(panel).toBeLessThan(rank(layerOf(suggestionsSource)));
+	expect(panel).toBeGreaterThan(rank('--z-bar'));
 });

@@ -304,6 +304,7 @@
 			offset={paging.place}
 			shown={shown.length}
 			total={tags.total}
+			loading={!tags.loaded}
 			noun="tags"
 			onfirst={() => paging.goTo(0, tags.total)}
 			onprevious={() => paging.step(-1, tags.total)}

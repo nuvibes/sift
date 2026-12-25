@@ -6,7 +6,7 @@ export const COPY = {
 	name: 'GPU',
 	help: 'Run face recognition, Smart Search and watermark reading on your GPU, faster than on the CPU.',
 	unsupported:
-		"Sift can't see a GPU it can use on the computer running Sift, so Smart Search and face recognition run on the CPU. Sift needs an NVIDIA or AMD GPU with a working driver.",
+		"Sift can't see a GPU it can use on the computer running Sift, so Smart Search and face recognition run on the CPU. Sift needs an NVIDIA or AMD GPU that isn't built into the CPU, with a working driver.",
 	alreadyCapable:
 		"The computer running Sift already has its own GPU support, which Sift doesn't replace, so there's nothing to download. Choose the GPU under Faces, Smart Search and Watermarks.",
 	ready:
@@ -35,6 +35,7 @@ export const COPY = {
 	},
 	remove: {
 		heading: 'GPU support',
+		failed: "GPU support couldn't be deleted. Try again.",
 		/* What the group IS, said before the one act in it: the heading alone named a thing
 		   nobody had been told about. */
 		lede: 'GPU support is the download that lets face recognition, Smart Search and watermark reading run on your GPU, which is faster. Without GPU support, all three run on the CPU, which works the same but more slowly. Nothing else in Sift uses GPU support.',

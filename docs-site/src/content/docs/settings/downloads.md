@@ -208,7 +208,7 @@ Applies to every Site.
 
 ### Skip files smaller than
 
-Skip files below this size, such as a thumbnail sent in place of the real file.
+Skip files below this size, such as a thumbnail sent instead of the real file.
 
 Leave the box empty to skip nothing. Applies to every Site.
 

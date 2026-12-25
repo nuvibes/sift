@@ -51,7 +51,7 @@ export const GROUPS = {
 	remove: 'Delete group',
 	removeName: 'Delete this group',
 	removeHelp: 'Delete this group and stop sharing what you shared with the group.',
-	removed: 'Group deleted'
+	removed: (name: string): string => `Deleted the group ${name}`
 } as const;
 
 /** What every guest may do, by the words on its heading and in a search result alike. */

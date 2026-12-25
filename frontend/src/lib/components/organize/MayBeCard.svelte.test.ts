@@ -16,6 +16,7 @@ vi.mock('$app/state', () => ({
 }));
 
 import MayBeCard from './MayBeCard.svelte';
+import source from './MayBeCard.svelte?raw';
 import type { components } from '$lib/api/schema';
 
 type MayBeFace = components['schemas']['MayBeGroup']['faces'][number];
@@ -378,4 +379,10 @@ it('leaves the question as words where "and N more" already links there', () => 
 	);
 	expect(links).toHaveLength(1);
 	expect(links[0].classList.contains('others')).toBe(true);
+});
+
+it('wraps the line beside a tick, so the likeness is never cut', () => {
+	const rule = /\n\t\.count \{[^}]*\}/.exec(source)?.[0];
+	expect(rule, 'no rule for the line beside a tick').toBeTruthy();
+	expect(rule).not.toMatch(/nowrap|ellipsis|overflow: hidden/);
 });

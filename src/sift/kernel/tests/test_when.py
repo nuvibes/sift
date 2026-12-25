@@ -94,6 +94,15 @@ def test_a_day_runs_from_the_machines_midnight_to_the_next(machine_zone: SetZone
     assert when.moment_of(when.wall(LATE_EVENING)) == LATE_EVENING
 
 
+def test_a_day_before_1970_has_its_bounds_on_every_system(machine_zone: SetZone) -> None:
+    machine_zone(NEW_YORK)
+    for day in (date(1969, 1, 1), date(1970, 1, 1), date(1970, 1, 2), date(1970, 1, 3)):
+        midnight = f"{day.isoformat()}T05:00:00+00:00"
+        start, end = when.day_bounds(day)
+        assert start == int(datetime.fromisoformat(midnight).timestamp())
+        assert end - start == 86_400
+
+
 def test_a_timed_task_at_three_runs_at_the_machines_three(machine_zone: SetZone) -> None:
     """ "On a schedule" at 03:00 is three o'clock on the clock in the machine's room."""
     machine_zone(NEW_YORK)

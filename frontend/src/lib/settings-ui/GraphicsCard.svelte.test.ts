@@ -131,7 +131,11 @@ describe('the graphics card panel', () => {
 			{ card: 'AMD Test Card', supported: true },
 			/25 MB to download, needing 105 MB/
 		],
-		['with none it can use', { card: null, supported: false }, /needs an NVIDIA or AMD GPU/]
+		[
+			'with none it can use',
+			{ card: null, supported: false },
+			/needs an NVIDIA or AMD GPU that isn't built into the CPU/
+		]
 	])('never says only NVIDIA works, on a machine %s', async (_name, over, says) => {
 		get.mockResolvedValue(
 			machine({ download_bytes: 25_100_000, peak_bytes: 105_100_000, ...over })

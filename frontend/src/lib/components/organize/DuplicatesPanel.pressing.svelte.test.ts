@@ -328,6 +328,17 @@ describe('what Keep all says, and its Undo', () => {
 		expect(words(host)).toContain('z.mp4');
 	});
 
+	it('stays on its page after the page is confirmed', async () => {
+		mocks.at.url = new URL('http://sift.test/organize/duplicates?from=phash:z&near=24');
+		Object.assign(queue, { groups: [group('z')], total: 72, offset: 24 });
+		await draw();
+		const before = reads().length;
+		await press('Delete other copies on this page');
+		await press('Delete other copies', dialog());
+		expect(reads().length).toBeGreaterThan(before);
+		expect(reads().at(-1)?.[1].query.offset).toBe('24');
+	});
+
 	it('says so when the group had already changed, and claims nothing', async () => {
 		answer = { settled: 0, removed: 0, refused: 0, unknown: 1, decision_ids: [] };
 		await draw();

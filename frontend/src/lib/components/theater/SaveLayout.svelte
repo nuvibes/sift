@@ -16,6 +16,7 @@
 	import { Button, Modal, TextInput, Hint } from '$lib/components/common';
 	import Field from '$lib/components/common/Field.svelte';
 	import LayoutSnapshot from './LayoutSnapshot.svelte';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { presets, NameTaken } from '$lib/theater/presets.svelte';
 	import { showing } from '$lib/theater/wall.svelte';
 	import { stage } from '$lib/components/shell/stage.svelte';
@@ -52,8 +53,10 @@
 		} catch (failure) {
 			// A name already used is an answer somebody acts on, in the server's own sentence.
 			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error' });
-			else if (over) toasts.show("That Saved Layout couldn't be updated", { tone: 'error' });
-			else toasts.show("This wall couldn't be saved", { tone: 'error' });
+			else {
+				const ours = over ? "That Saved Layout couldn't be updated" : "This wall couldn't be saved";
+				toasts.show(saveProblem(failure, ours), { tone: 'error' });
+			}
 		} finally {
 			keeping = false;
 		}

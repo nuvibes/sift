@@ -136,7 +136,8 @@ export class WallCatchUp {
 		}
 		/* Not anchored when asking by meaning (an anchor deep in the ranking is not in the set), nor
 		   where the source cannot be anchored. */
-		const anchor = order.byMeaning || !source.anchored ? undefined : grid.items[0]?.id;
+		const anchor =
+			order.byMeaning || !source.anchored ? undefined : (grid.forgottenFirst ?? grid.items[0]?.id);
 		// With where the page is, so a first file deleted since is not a jump to the top: `near`.
 		const start: PageStart =
 			anchor === undefined ? { at: grid.offset } : { from: anchor, near: grid.offset };
