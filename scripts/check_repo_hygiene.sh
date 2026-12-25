@@ -94,11 +94,19 @@ done
 
 # Every source file identifies its licence. Checked rather than trusted, because a file added
 # without the header looks exactly like one that was deliberately excluded.
-missing=""
-while IFS= read -r f; do
-  [ -z "$f" ] && continue
-  head -3 "$f" | grep -q 'SPDX-License-Identifier' || missing+="$f"$'\n'
-done < <(git ls-files -- 'src/*.py' 'tests/*.py')
+# One grep over every file rather than two programs a file: its first header line by number, and a
+# file whose first is past line 3, or that has none or cannot be read, is missing it.
+sources=$(git ls-files -- 'src/*.py' 'tests/*.py')
+missing=$(printf '%s\n' "$sources" | xargs -r -d '\n' grep -aFHno -m1 'SPDX-License-Identifier' 2>/dev/null \
+  | awk '
+  FILENAME == "-" {
+    if (match($0, /:[0-9]+:SPDX-License-Identifier$/)) {
+      split(substr($0, RSTART + 1), at, ":")
+      if (at[1] <= 3) headed[substr($0, 1, RSTART - 1)] = 1
+    }
+    next
+  }
+  $0 != "" && !($0 in headed)' - <(printf '%s\n' "$sources"))
 
 if [ -n "$missing" ]; then
   note "missing the SPDX licence header:"

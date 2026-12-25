@@ -9,6 +9,8 @@ moves out of the reader's reach is a red here rather than an empty page there.
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -62,6 +64,31 @@ def test_a_link_to_another_page_names_its_heading() -> None:
     assert found == ["a: '/b/' names no heading; link to the page and its heading"]
     site["a"] = "[x](/b/#missing) [y](/nowhere/#_top) [z](b/) [w](/browse) [d]({{discord}})"
     assert len(check_docs.check_links(site, {"/browse"})) == 3
+
+
+def test_the_clients_reader_refuses_a_screen_link_with_an_anchor_and_a_check_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    kept = shutil.ignore_patterns("node_modules", "dist", ".astro", "generated", "*.test.ts")
+    shutil.copytree(ROOT / "docs-site", tmp_path / "docs-site", ignore=kept)
+    shutil.copytree(ROOT / "docs-site" / "generated", tmp_path / "docs-site" / "generated")
+    shutil.copytree(ROOT / "frontend/src/lib/docs", tmp_path / "frontend/src/lib/docs", ignore=kept)
+    (tmp_path / "frontend/scripts").mkdir()
+    for name in ("package.json", "scripts/docs_pages.js"):
+        shutil.copy(ROOT / "frontend" / name, tmp_path / "frontend" / name)
+
+    def checked() -> subprocess.CompletedProcess[str]:
+        command = ["node", "frontend/scripts/docs_pages.js", "--check"]
+        return subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, check=False)
+
+    clean = checked()
+    assert clean.returncode == 0, clean.stderr
+    page = tmp_path / "docs-site/src/content/docs/help.md"
+    page.write_text(page.read_text("utf-8") + "\n[Browse](/browse#top)\n", encoding="utf-8")
+    planted = checked()
+    assert planted.returncode == 1
+    assert "a link to a screen of Sift with an anchor: /browse#top" in planted.stderr
+    assert not (tmp_path / "frontend/src/lib/generated").exists()
 
 
 def test_every_rail_destination_and_settings_pane_has_a_page_titled_as_the_screen() -> None:

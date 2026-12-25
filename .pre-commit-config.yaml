@@ -148,6 +148,16 @@ repos:
         pass_filenames: false
         require_serial: true
 
+      # The same pages as the client's Documentation pane reads them. Its reader is stricter than
+      # the site's (no anchor on a link to a screen), and a page it refuses stops `npm install`.
+      - id: docs-reader
+        name: docs pages the client can read
+        entry: node frontend/scripts/docs_pages.js --check
+        language: system
+        files: ^(docs-site/|frontend/src/lib/docs/|frontend/scripts/docs_pages\.js$)
+        pass_filenames: false
+        require_serial: true
+
       - id: gitleaks-full-history
         name: gitleaks (full history)
         entry: scripts/gitleaks_full_history.sh

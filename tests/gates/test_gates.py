@@ -705,6 +705,33 @@ def test_hygiene_accepts_a_file_the_ignore_rules_cover(throwaway_repo: Path) -> 
     assert "nothing is written and left out of the index" in result.stdout
 
 
+def test_hygiene_catches_a_missing_wrong_or_late_licence_header(throwaway_repo: Path) -> None:
+    _install_hygiene(throwaway_repo)
+    header = "# SPDX-License-Identifier: AGPL-3.0-or-later\n"
+    planted = {
+        "first.py": header,
+        "third.py": "#!/usr/bin/env python3\n#\n" + header,
+        "missing.py": "X = 1\n",
+        "wrong.py": header.replace("License", "Licence"),
+        "late.py": "#\n#\n#\n" + header,
+        "empty.py": "",
+    }
+    (throwaway_repo / "src").mkdir(exist_ok=True)
+    for name, text in planted.items():
+        (throwaway_repo / "src" / name).write_text(text, encoding="utf-8", newline="\n")
+    subprocess.run(["git", "add", "-A"], cwd=throwaway_repo, check=True)
+    result = subprocess.run(
+        [posix_bash(), "scripts/check_repo_hygiene.sh"],
+        cwd=throwaway_repo,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    said = result.stdout.split("missing the SPDX licence header:")[1].split("add: #")[0].split()
+    assert said == [f"src/{name}" for name in ("empty.py", "late.py", "missing.py", "wrong.py")]
+
+
 def test_hygiene_catches_a_planted_emoji(throwaway_repo: Path) -> None:
     """The tree is ASCII: an emoji in a source file is refused."""
     _install_hygiene(throwaway_repo)
