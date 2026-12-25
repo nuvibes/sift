@@ -67,9 +67,8 @@ async def test_a_read_stopped_before_its_first_step_leaves_nothing_behind(tmp_pa
     prints = kept_prints.KeptPrints(Allowance())
     files.start(database, REVISION)
     prints.start(database)
-    assert files._loading is not None and prints._loading is not None
+    assert None not in (files._loading, prints._loading)
 
     await database.close()
 
-    assert files._loading is None
-    assert prints._loading is None
+    assert (files._loading, prints._loading) == (None, None)

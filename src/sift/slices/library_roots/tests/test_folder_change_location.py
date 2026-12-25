@@ -800,7 +800,7 @@ def _read_only_under(directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     made to fail, since `chmod` is ignored on Windows."""
     real = check_folder_writable
 
-    def refuse(candidate: Path, **options: str) -> None:
+    def refuse(candidate: Path, **options: Any) -> None:
         if candidate == directory or directory in candidate.parents:
             raise NotWritable("This folder is read-only, so nothing can change anything in it.")
         real(candidate, **options)
