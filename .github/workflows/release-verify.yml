@@ -3,7 +3,8 @@ name: release-verify
 # A published release, checked from the outside the way somebody downloading it would meet it:
 # the files on the release page, the desktop shell's own signature check against the key compiled
 # into it, and the backend inside the installer answering with the version the tag names. Plus the
-# bill of materials of what that release ships. Nothing here builds anything.
+# bill of materials of what that release ships, and that the suite and the quick checks passed on
+# the commit it was built from. Nothing here builds anything.
 
 on:
   release:
@@ -112,6 +113,29 @@ jobs:
           kill "$backend" || true
           test "$running" = "${TAG#v}" \
             || { echo "::error::the installed backend says $running, the tag ${TAG#v}"; exit 1; }
+
+  # The suite and the quick checks passed on the commit the tag names. scripts/release.py refuses
+  # to publish one they did not pass; this asks again from outside, so a release made any other
+  # way fails here. The script is this workflow's own, not the tag's: an older tag has none.
+  passed:
+    if: (github.event.release.tag_name || inputs.tag) != 'vendor-archives'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: The checks passed on the released commit
+        run: |
+          set -euo pipefail
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+          python3 scripts/check_release_passed.py "$GITHUB_REPOSITORY" "$commit"
 
   # What the release ships, resolved for Windows at the tagged tree, kept with the run.
   sbom:
