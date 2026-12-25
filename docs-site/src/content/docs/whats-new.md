@@ -231,6 +231,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `bca547ca8` **A guest keeps every file that another share gives them.** After you stopped sharing
   many files, some of those could go missing for that guest.
 - `e5ab6f6ec` **A guest's search in Settings offers only settings they can open.**
+- `31c7c2d88` **The sharing mark says when every guest it's shared with has sign-in turned off.**
+  The share stays as it is, and they see nothing until you turn sign-in on.
 - `c7b520420` **A file you take off a tag or a person leaves a guest's open screen in about half a
   second.** Its picture could stay on their screen for up to 10 seconds. The file itself was refused
   throughout.
@@ -293,6 +295,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `176b6c185` **A file Sift can't reach is marked on every wall.** Collections used to say
   Importing.
 - `48d02fd3b` **Rating always offers Not rated, and an empty column says why it's empty.**
+- `9596ea67a` **Rating lists 5 stars first, and an empty filter column shows no empty box.**
 - `78cb01824` **On a phone, Filter and sort opens on the screen.** It used to open below the bottom
   edge.
 - `78cb01824` **You can sort a search by Newest first.** Choosing it used to change nothing.
@@ -326,6 +329,10 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **Tasks, Insights and backups**
 
+- `82ad5424a` **Optimize finishes while another screen is reading.** It retries folding the
+  database's log for about three seconds, where one read in the way used to leave it unfolded.
+- `82ad5424a` **The Tasks page loads while a scan with no set timing waits.** It used to fail
+  outside quiet hours.
 - `d0710abc0` **Deleting a page of extra copies deletes every copy on the page.** It stopped after
   24 without saying so.
 - `a4dea5525` **Cleanup asks you to count again before it deletes from a count more than an hour
