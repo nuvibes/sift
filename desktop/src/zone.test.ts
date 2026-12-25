@@ -38,6 +38,11 @@ describe('which files are marked', () => {
 		);
 		expect(zoneFor('data:text/plain,hi', LOCAL)).toBe(MARK);
 	});
+
+	/* A window with nothing loaded has an empty address, which is not this machine's own Sift. */
+	it('marks a file saved from a window with no address', () => {
+		expect(zoneFor('data:text/plain,hi', LOCAL, '')).toBe(MARK);
+	});
 });
 
 describe('the mark', () => {

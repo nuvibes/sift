@@ -6,6 +6,8 @@ import * as path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CLOSE_POPOUT, OPEN_POPOUT } from './channels';
+import { DOOR_START } from './door';
 import type { DataLocations } from './paths';
 import {
 	aSift,
@@ -31,6 +33,8 @@ const SIGNED_OUT = [
 
 /* The real session has permission handlers; the scene's stand-in does not. */
 vi.mock('./permissions', () => ({ guardPermissions: vi.fn() }));
+/* A mocked module outlives a reset, so the presses the kept verbs read are kept with them. */
+vi.mock('./gesture', (original) => original());
 vi.mock('./verbs', async (original) =>
 	(await import('../test/main-scene')).doubles.verbs(original)
 );
@@ -847,6 +851,17 @@ describe('the settings the verbs read and write', () => {
 		});
 	});
 
+	it('hands the signing verbs the settings as they are now, and keeps what they change', async () => {
+		await boot({ mode: 'standalone', ...LIBRARY });
+		const signing = scene.hooks.signing;
+		expect(signing.read().signingOffFromSift).toBe(false);
+
+		signing.keep({ signingOffFromSift: true });
+
+		expect(lastSaved()).toMatchObject({ signingOffFromSift: true, dataDir: LIBRARY.dataDir });
+		expect(signing.read().signingOffFromSift).toBe(true);
+	});
+
 	it('puts the tray icon up and takes it down as close-to-tray is switched', async () => {
 		await boot({ mode: 'standalone', ...LIBRARY });
 		expect(scene.trays).toHaveLength(1);
@@ -1436,6 +1451,41 @@ describe('the window', () => {
 	});
 });
 
+describe("the player's own window", () => {
+	const RIGHT = { id: 2, workArea: { x: 1920, y: 0, width: 1920, height: 1040 } };
+	const KEPT = { display: 2, x: 2000, y: 100, width: 640, height: 360 };
+
+	it("opens where it was left on the main window's display, in its colour, and is kept there", async () => {
+		const electron = await boot(
+			{ mode: 'standalone', ...LIBRARY, popoutPlaces: [KEPT] },
+			(stub) => void stub.displays.push(RIGHT)
+		);
+		const main = windowOf(electron);
+		main.bounds = { x: 2100, y: 50, width: 1400, height: 900 };
+		const { notePress } = await import('./gesture');
+		const asking = {
+			sender: electron.sender.sender,
+			senderFrame: { url: `${LOCAL}/browse`, parent: null }
+		};
+		notePress(asking.sender as object);
+
+		const hand = { asset: '01J00000000000000000000000', at: 1, paused: false, shape: null };
+		expect(await electron.handlers.get(OPEN_POPOUT)?.(asking, hand)).toBe(true);
+
+		const player = electron.BrowserWindow.instances[1];
+		const { display, ...place } = KEPT;
+		expect(player?.options).toMatchObject({
+			...place,
+			backgroundColor: (main.options as { backgroundColor: string }).backgroundColor
+		});
+
+		if (player !== undefined) player.bounds = { ...place, x: 2200 };
+		expect(await electron.handlers.get(CLOSE_POPOUT)?.(asking)).toBe(true);
+		expect(lastSaved().popoutPlaces).toEqual([{ display, ...place, x: 2200 }]);
+		expect(lastSaved().dataDir).toBe(LIBRARY.dataDir);
+	});
+});
+
 describe('saving a file without asking', () => {
 	let folder: string;
 
@@ -1717,6 +1767,25 @@ describe('the door at start', () => {
 			expect(electron.WebContentsView.instances[0]?.loaded[0]).toContain('/door?kind=starting');
 		}
 		expect(scene.fetched).toEqual([]);
+	});
+
+	it('says on the door that the library is being checked, for as long as it is', async () => {
+		scene.answers.push(needsSetup(false));
+		const electron = await boot({ mode: 'standalone', ...LIBRARY, libraries: KNOWN }, atHome);
+		const door = electron.WebContentsView.instances[0];
+		const heard = () => door?.told.filter(([channel]) => channel === DOOR_START);
+
+		scene.backends[0]?.beat(true);
+		scene.backends[0]?.beat(false);
+		expect(heard()).toEqual([
+			[DOOR_START, 'library-check'],
+			[DOOR_START, 'starting']
+		]);
+
+		/* The door gone, a late beat is told to nobody. */
+		door?.webContents.close();
+		scene.backends[0]?.beat(true);
+		expect(heard()).toHaveLength(2);
 	});
 
 	it('loads the library when the door has gone before anybody signed in', async () => {

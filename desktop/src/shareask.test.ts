@@ -42,8 +42,10 @@ vi.mock('./assets', async (importOriginal) => {
 });
 
 import {
+	BrowserWindow,
 	dialogAnswers,
 	dialogCalls,
+	dialogParents,
 	fetchAnswers,
 	ipcRenderer,
 	paths,
@@ -201,6 +203,16 @@ describe('Open in Explorer from a Sift on another computer', () => {
 		expect(await show()).toBe('shown');
 		expect(dialogCalls).toHaveLength(1);
 		expect(revealed).toEqual([FILE]);
+		expect(saved).toEqual([{ origin: AWAY, share: SHARE }]);
+	});
+
+	it('asks over the window that wants the file, and takes its answer', async () => {
+		const window = new BrowserWindow({});
+		shareAnswers.reached.add(FILE);
+		dialogAnswers.push(YES);
+
+		expect(await show()).toBe('shown');
+		expect(dialogParents).toEqual([window]);
 		expect(saved).toEqual([{ origin: AWAY, share: SHARE }]);
 	});
 

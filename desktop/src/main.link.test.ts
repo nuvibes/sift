@@ -118,6 +118,21 @@ describe('asked by the backend, for an admin on another computer', () => {
 		expect(scene.link.libraries().current).toBe(OTHER.dataDir);
 	});
 
+	it('refuses the switch when the library has been stopped since the answer', async () => {
+		await boot({ mode: 'standalone', ...LIBRARY, libraries: [known(OTHER)] });
+		const taken = await scene.link.openLibrary(OTHER.dataDir);
+		await scene.hooks.setup.back();
+		const before = scene.backends.length;
+
+		await taken.after?.();
+
+		expect(scene.backends).toHaveLength(before);
+		expect(scene.said).toContainEqual([
+			'library.switch_refused',
+			{ refusal: "Sift isn't running a library on this device." }
+		]);
+	});
+
 	it('changes sharing only after answering', async () => {
 		await boot({ mode: 'standalone', ...LIBRARY, shareOnNetwork: true });
 

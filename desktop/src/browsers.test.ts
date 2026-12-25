@@ -1,6 +1,15 @@
 /* Reading the machine's browsers out of the registry, and refusing to open anything else. */
 
-import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/* No test here asks the registry or starts a browser: what would be run is recorded. */
+const run = vi.hoisted(() => ({ execFile: vi.fn(), spawn: vi.fn() }));
+vi.mock('node:child_process', async (original) => ({
+	...(await original<typeof import('node:child_process')>()),
+	...run
+}));
 
 import { defaultValue, executableFrom, installed, isWebAddress, openIn } from './browsers';
 
@@ -150,5 +159,73 @@ describe('what may be opened at all', () => {
 		/* `spawn` reports a missing executable asynchronously, long after the caller has been
 		   told the link opened. */
 		expect(openIn('C:\\this\\was\\uninstalled.exe', 'https://example.com')).toBe(false);
+	});
+});
+
+describe('asking the registry itself', () => {
+	type Answered = (error: Error | null, out: string) => void;
+
+	beforeEach(() => {
+		run.execFile.mockReset();
+	});
+
+	it('runs reg.exe without a window, and lists what it prints', async () => {
+		const key = 'HKEY_LOCAL_MACHINE\\Software\\Clients\\StartMenuInternet\\FIREFOX.EXE';
+		run.execFile.mockImplementation((_file, args: string[], _options, done: Answered) => {
+			if (args[1] === key) return done(null, '    (Default)    REG_SZ    Mozilla Firefox\r\n');
+			if (args[1]?.startsWith(key))
+				return done(null, '    (Default)    REG_SZ    "C:\\ff.exe"\r\n');
+			return done(null, `${key}\r\n`);
+		});
+
+		expect(await installed()).toEqual([{ id: 'C:\\ff.exe', name: 'Mozilla Firefox' }]);
+		expect(run.execFile.mock.calls[0]?.slice(0, 3)).toEqual([
+			'reg.exe',
+			['query', 'HKLM\\Software\\Clients\\StartMenuInternet', '/reg:64'],
+			{ timeout: 5000, windowsHide: true }
+		]);
+	});
+
+	it('lists nothing when the query fails, whatever it printed first', async () => {
+		run.execFile.mockImplementation((_file, _args, _options, done: Answered) =>
+			done(new Error('timed out'), 'HKLM\\Software\\Clients\\StartMenuInternet\\Chrome')
+		);
+
+		expect(await installed()).toEqual([]);
+		/* The four listings and nothing under them. */
+		expect(run.execFile).toHaveBeenCalledTimes(4);
+	});
+});
+
+describe('opening a link in the chosen browser', () => {
+	/* An executable that is certainly there; it is never started. */
+	const BROWSER = process.execPath;
+
+	beforeEach(() => {
+		run.spawn.mockReset();
+	});
+
+	it('starts it with the address alone, on its own, and outlives a failure told later', () => {
+		const child = Object.assign(new EventEmitter(), { unref: vi.fn() });
+		run.spawn.mockReturnValue(child);
+
+		expect(openIn(BROWSER, 'https://example.com/a')).toBe(true);
+
+		expect(run.spawn).toHaveBeenCalledExactlyOnceWith(BROWSER, ['https://example.com/a'], {
+			detached: true,
+			stdio: 'ignore'
+		});
+		expect(child.unref).toHaveBeenCalledOnce();
+		/* An 'error' nobody listens for is thrown, and would take Sift down with it. */
+		expect(() => child.emit('error', new Error('access denied'))).not.toThrow();
+	});
+
+	/* Windows refuses a file that is not a program from inside the call. */
+	it('says so when Windows refuses to start it', () => {
+		run.spawn.mockImplementation(() => {
+			throw new Error('spawn UNKNOWN');
+		});
+
+		expect(openIn(BROWSER, 'https://example.com')).toBe(false);
 	});
 });

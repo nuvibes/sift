@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as channels from './channels';
+import { WINDOW_STAGE } from './opening';
 
 /* The stub is re-imported INSIDE the reset, not at the top of the file. */
 let exposed: Record<string, unknown>;
@@ -288,6 +289,21 @@ describe('what each verb sends across', () => {
 			expect(crossed).toEqual([forwarded ?? args]);
 		}
 	);
+
+	/* Its channel is not in `channels.ts`, so it is offered apart from the rest. */
+	it('windowStage says the stage and the look on the channel the shell hears', async () => {
+		await load([WINDOW_STAGE]);
+		const crossed: unknown[][] = [];
+		stub.ipcMain.handle(WINDOW_STAGE, (_event, ...got) => {
+			crossed.push(got);
+			return true;
+		});
+		const look = { theme: 'dark', canvas: '#101114' };
+
+		await expect((exposed.sift as Verbs).windowStage('painted', look)).resolves.toBe(true);
+
+		expect(crossed).toEqual([['painted', look]]);
+	});
 
 	/* The three listeners: the payload alone reaches the page (the event object carries a `sender`
 	 * that would be the whole IPC surface), and the function handed back is how it stops. */

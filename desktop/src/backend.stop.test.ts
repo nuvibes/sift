@@ -17,6 +17,22 @@ vi.mock('node:child_process', () => ({
 	spawn: vi.fn(() => spawned)
 }));
 
+/* Which addresses another program holds: no test touches the real port. */
+const ports = vi.hoisted(() => ({ held: [] as string[], tried: [] as unknown[] }));
+vi.mock('node:net', async () => {
+	const { EventEmitter } = await import('node:events');
+	class Server extends EventEmitter {
+		listen(port: number, address: string): void {
+			ports.tried.push([port, address]);
+			queueMicrotask(() => this.emit(ports.held.includes(address) ? 'error' : 'listening'));
+		}
+		close(done: () => void): void {
+			done();
+		}
+	}
+	return { createServer: () => new Server() };
+});
+
 /* Whether the bundled interpreter is "there". */
 const interpreter = vi.hoisted(() => ({ present: true }));
 
@@ -515,5 +531,46 @@ describe('the shell log folder', () => {
 			env: Record<string, string | undefined>;
 		};
 		expect(env['SIFT_APP_LOG_DIR']).toBe(path.dirname(backendLogFile()));
+	});
+});
+
+describe('starting', () => {
+	const HEALTH = 'http://127.0.0.1:5171/health';
+	let asked: string[];
+
+	beforeEach(() => {
+		ports.held = [];
+		ports.tried = [];
+		asked = [];
+		vi.mocked(spawn).mockClear();
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+			return { ok: true, status: 200 } as Response;
+		});
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const fresh = () => new Backend({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' }, () => {});
+
+	it('starts one backend on a free port, and is done only once it answers', async () => {
+		await fresh().start();
+
+		expect(ports.tried).toEqual([
+			[5171, '127.0.0.1'],
+			[5171, '0.0.0.0']
+		]);
+		expect(spawn).toHaveBeenCalledOnce();
+		expect(asked).toEqual([HEALTH]);
+	});
+
+	it('starts nothing while another program holds the port', async () => {
+		ports.held = ['0.0.0.0'];
+
+		await expect(fresh().start()).rejects.toThrow('already using port 5171');
+
+		expect(spawn).not.toHaveBeenCalled();
+		expect(asked).toEqual([]);
 	});
 });

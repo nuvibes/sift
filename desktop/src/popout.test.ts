@@ -1,11 +1,12 @@
 /* The player's own window: the main window's isolation, only its own page, kept on top at one
  * level, one at a time, closed with the main window, and opened only by a trusted page's press. */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BrowserWindow, ipcRenderer, resetElectronStub, sender } from '../test/electron-stub';
 import { BRIDGE_VERBS, CLOSE_POPOUT, OPEN_POPOUT, SHOW_FILE } from './channels';
 import { notePress, takeGesture } from './gesture';
+import { log } from './log';
 import type { Reach } from './origins';
 import { handOf, ON_TOP_LEVEL, Popout, popoutAddress, registerPopout } from './popout';
 import type { SavedPlace } from './popout-place';
@@ -59,6 +60,10 @@ beforeEach(() => {
 	});
 });
 
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 describe('the window', () => {
 	it('is given exactly the main window-s isolation', async () => {
 		const first = createWindow({
@@ -102,6 +107,41 @@ describe('the window', () => {
 		expect(navigates(window, `${AWAY}/popout?asset=${FILE}`)).toBe(false);
 		expect(navigates(window, `${HERE}/login`)).toBe(false);
 		expect(window.closed).toBe(true);
+	});
+
+	it('refuses an address that cannot be read, and closes', async () => {
+		await popout.open(HERE, hand());
+		const window = theWindow();
+		expect(navigates(window, 'http://')).toBe(false);
+		expect(window.closed).toBe(true);
+	});
+
+	it('is closed, never shown empty, when its page does not load, and opens the next time', async () => {
+		const warned = vi.spyOn(log, 'warning');
+		BrowserWindow.loadFailures.push(new Error('ERR_CONNECTION_REFUSED'));
+
+		expect(await popout.open(HERE, hand())).toBe(false);
+
+		const first = BrowserWindow.instances[0];
+		expect(first?.shown).toBe(0);
+		expect(first?.closed).toBe(true);
+		expect(popout.window).toBeNull();
+		expect(warned).toHaveBeenCalledWith('popout.not_loaded', { error: 'ERR_CONNECTION_REFUSED' });
+		expect(await popout.open(HERE, hand())).toBe(true);
+		expect(theWindow().shown).toBe(1);
+	});
+
+	it('writes its page going away to the shell log', async () => {
+		const failed = vi.spyOn(log, 'error').mockImplementation(() => undefined);
+		await popout.open(HERE, hand());
+		const gone = theWindow().pageListeners.get('render-process-gone') as unknown as (
+			event: unknown,
+			details: { reason: string; exitCode: number }
+		) => void;
+
+		gone({}, { reason: 'crashed', exitCode: 5 });
+
+		expect(failed).toHaveBeenCalledWith('popout.page_gone', { reason: 'crashed', code: 5 });
 	});
 
 	it('opens no further window', async () => {

@@ -9,6 +9,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+	app,
 	appCalls,
 	dialog,
 	dialogAnswers,
@@ -302,5 +303,18 @@ describe('the archive for the page', () => {
 
 		expect(bundle.asked[0]).toMatchObject({ name: 'Sift log.zip', libraryLogs: null });
 		expect(dialogCalls).toHaveLength(0);
+	});
+
+	it('goes to the app-s own folder where Windows cannot say where Downloads is', async () => {
+		const real = app.getPath;
+		const asked = vi.spyOn(app, 'getPath').mockImplementation((name) => {
+			if (name === 'downloads') throw new Error("Failed to get 'downloads' path");
+			return real(name);
+		});
+
+		expect(await way().archive('Sift log.zip')).toMatchObject({ ok: true });
+
+		asked.mockRestore();
+		expect(bundle.asked[0]).toMatchObject({ into: real('userData') });
 	});
 });

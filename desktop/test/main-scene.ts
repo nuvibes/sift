@@ -32,6 +32,7 @@ const makeScene = () => ({
 		held: boolean;
 		gaveUp: (reason: string, crashed?: boolean, code?: number | null) => void;
 		takeOver: () => boolean;
+		beat: (checking: boolean) => void;
 		stopped: number;
 		listened: boolean[];
 	}[],
@@ -108,7 +109,8 @@ export const doubles = {
 				takeOver: () => boolean = () => false,
 				feed: string | null = null,
 				_link: unknown = null,
-				held = false
+				held = false,
+				beat: (checking: boolean) => void = () => {}
 			) {
 				this.record = {
 					locations,
@@ -117,6 +119,7 @@ export const doubles = {
 					held,
 					gaveUp,
 					takeOver,
+					beat,
 					stopped: 0,
 					listened: [] as boolean[]
 				};

@@ -80,6 +80,22 @@ describe('the transfer worker', () => {
 		expect(total).toBe(job.total);
 	});
 
+	it('fetches the address with the options the transfer asks with', async () => {
+		const asked = vi.fn(async () => new Response('the bytes'));
+		vi.stubGlobal('fetch', asked);
+		transferTo.mockImplementation(async (...args: unknown[]) => {
+			const get = args[0] as typeof fetch;
+			return (await get(String(args[1]), { headers: job.headers })).text();
+		});
+		await start();
+
+		port.deliver(job);
+
+		expect(await settled()).toEqual({ id: 'job-1', kind: 'settled', path: 'the bytes' });
+		expect(asked).toHaveBeenCalledExactlyOnceWith(job.url, { headers: job.headers });
+		vi.unstubAllGlobals();
+	});
+
 	it('passes progress back as it arrives, under the id that was asked about', async () => {
 		transferTo.mockImplementation(async (...args: unknown[]) => {
 			const report = args[5] as (received: number, total: number | null) => void;

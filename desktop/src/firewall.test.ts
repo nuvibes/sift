@@ -1,6 +1,10 @@
 /* Opening the port, which is the one thing Sift does that needs rights it otherwise never has. */
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/* PowerShell is never started from a test. */
+const execFile = vi.hoisted(() => vi.fn());
+vi.mock('node:child_process', () => ({ execFile }));
 
 import {
 	firewallState,
@@ -225,5 +229,35 @@ describe('the tunnel program', () => {
 		expect(scripts.read(PORT)).not.toContain('tunnel');
 		const report = await firewallState(PORT, async () => 'networks: Private\r\nopen Private\r\n');
 		expect(Object.keys(report).sort()).toEqual(['networks', 'scope', 'state']);
+	});
+});
+
+describe('running PowerShell itself', () => {
+	type Answered = (error: Error | null, out: string) => void;
+
+	beforeEach(() => {
+		execFile.mockReset();
+	});
+
+	it('passes the script encoded, with no window and a time limit, and reads its answer', async () => {
+		execFile.mockImplementation((_file, _args, _options, done: Answered) =>
+			done(null, PRIVATE_OPEN)
+		);
+
+		expect(await firewallState(PORT)).toMatchObject({ state: 'open', networks: ['Private'] });
+
+		const [file, args, options] = execFile.mock.calls[0] as [string, string[], unknown];
+		expect(file).toBe('powershell.exe');
+		expect(args.slice(0, -1)).toEqual(['-NoProfile', '-NonInteractive', '-EncodedCommand']);
+		expect(decode(args.at(-1) ?? '')).toBe(scripts.read(PORT));
+		expect(options).toEqual({ timeout: 15_000, windowsHide: true });
+	});
+
+	it('does not know, rather than believing what a failed run printed', async () => {
+		execFile.mockImplementation((_file, _args, _options, done: Answered) =>
+			done(new Error('timed out'), PRIVATE_OPEN)
+		);
+
+		expect(await firewallState(PORT)).toEqual({ state: 'unknown', networks: null, scope: null });
 	});
 });

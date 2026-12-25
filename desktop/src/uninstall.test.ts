@@ -1,6 +1,10 @@
 /* What the uninstaller is told, and what it is never told. */
 
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/* The registry is never touched from a test. */
+const execFile = vi.hoisted(() => vi.fn());
+vi.mock('node:child_process', () => ({ execFile }));
 
 import * as path from 'node:path';
 
@@ -137,5 +141,47 @@ describe('rememberedDataLocation', () => {
 				() => true
 			)
 		).toBeNull();
+	});
+});
+
+describe('running reg.exe itself', () => {
+	type Answered = (error: Error | null, out: string) => void;
+
+	beforeEach(() => {
+		execFile.mockReset();
+	});
+
+	it('writes the record, and a write that fails is not a failure of Sift', () => {
+		recordForUninstaller(null);
+
+		expect(execFile).toHaveBeenCalledOnce();
+		const [file, args, done] = execFile.mock.calls[0] as [string, string[], Answered];
+		expect([file, args]).toEqual(['reg.exe', ['delete', REGISTRY_KEY, '/f']]);
+		expect(() => done(new Error('no such key'), '')).not.toThrow();
+	});
+
+	it('reads the recorded folders without a window', async () => {
+		execFile.mockImplementation((_file, args: string[], _options, done: Answered) => {
+			const name = args.at(-1) ?? '';
+			done(null, `    ${name}    REG_SZ    D:\\Sift\\${name}\r\n`);
+		});
+
+		expect(await rememberedDataLocation(undefined, () => true)).toEqual({
+			dataDir: `D:\\Sift\\${DATA_VALUE}`,
+			cacheDir: `D:\\Sift\\${CACHE_VALUE}`
+		});
+		expect(execFile.mock.calls[0]?.slice(0, 3)).toEqual([
+			'reg.exe',
+			['query', REGISTRY_KEY, '/v', DATA_VALUE],
+			{ windowsHide: true }
+		]);
+	});
+
+	it('remembers nothing from a query that failed, whatever it printed', async () => {
+		execFile.mockImplementation((_file, args: string[], _options, done: Answered) =>
+			done(new Error('access denied'), `    ${args.at(-1)}    REG_SZ    D:\\Sift\r\n`)
+		);
+
+		expect(await rememberedDataLocation(undefined, () => true)).toBeNull();
 	});
 });
