@@ -27,7 +27,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
   that is about 2,600 steps in the database, down from about 4.1 million (over 99% fewer).
 - `4bc18d889` **Recaps open in about 57% less time after you hide something.** That's the first time
   you open them, and the figures are the same.
-- `5fb2b7d1d` **Recaps open in under a second right after you hide a whole library folder.** With
+- `5fb2b7d1d` **Recaps open sooner right after you hide a whole library folder.** With
   208,000 files in the folder, they went from 2.2 seconds to 0.9 (58% less). The first time after
   Sift starts can still take about 2 seconds.
 - `4d34776c4` **Sift no longer stalls while a scan works out which folders were renamed.** With 900
@@ -54,10 +54,16 @@ What's new lists what each release of Sift changes for you, newest first. To see
   measured in a library with five guests.
 - `a8a4fed8e` **Hiding or showing a folder of many files takes about a second.** The counts catch up
   after it.
+- `395a0b544` **Hiding a large library folder writes each file once.** For a folder of 207,844
+  files, the hide went from 992 ms to 809 ms (18% less).
 - `81fcfab16` **Moving a large Site or folder out of one shared with guests no longer holds Sift
   up.** For 38,928 files and five guests, the move answers in 2.0 seconds where it took 15.9 (88%
   less), and other saves no longer wait behind it. The guests lose the files before the move is
   confirmed.
+- `88d96ffad` **A guest's open screens empty within half a second of a large move out of a shared
+  Site.** After 39,550 files were moved away from a guest with five screens open, two screens still
+  showed them 4 to 6 seconds later and their filter panel took 58 seconds to load. The screens now
+  empty within 0.4 seconds, and the panel loads in about 1.
 - `a1d586228` **Merging two people or Sites no longer stops other saves when the one merged away
   has a long History.** With 1,500 History entries on it, every other save waited 32 to 35 seconds,
   and that wait is gone. For two people on 10,000 files each, the longest wait fell from about 1.5
@@ -222,6 +228,10 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `c7b520420` **A file you take off a tag or a person leaves a guest's open screen in about half a
   second.** Its picture could stay on their screen for up to 10 seconds. The file itself was refused
   throughout.
+- `67e94641e` **Moving many files out of a shared Site tells a guest's open screens once.** With
+  five of their screens open, the save took 6.6 seconds and now takes about 1.
+- `8ddf9aed8` **A page still loading when files are taken from a guest is loaded again.** It could
+  draw the tiles of files that had just been taken. The files themselves were refused throughout.
 
 **Swaps**
 
@@ -295,6 +305,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `5cb8254cf` **Generate's Time left shows a time within seconds.** On a run of 300 videos it
   said Calculating until the end, and it now shows a range after 5 seconds. 0.2.5 listed this as a
   known limit.
+- `b921bac8d` **Generate's Time left holds the real finish inside its range.** On a run of 900
+  videos with 8 minutes left it read 98 to 166 seconds, and it now reads 359 to 607.
 - `8c49468b5` **Activity's counts agree with each other.** Canceling one task no longer marks
   another as canceled.
 - `727deebc4` **A drive that can't be measured isn't measured again at every start.** Each try
@@ -324,7 +336,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 Still slower than a second:
 
-- Hiding a large library folder: about 2.2 s.
+- Recaps and the filter panel in the first 7 seconds after you hide a large folder: 1.0 to 1.3 s.
 - A search of one or two letters alone: about 1.2 to 1.5 s.
 - The first Smart Search in the 5 seconds after a start: about 5.5 s. From 14 seconds after a start
   it takes under a second.
@@ -332,18 +344,21 @@ Still slower than a second:
   for a person on 20,000 files, and about 5 s for a Site on 3,000.
 - A move made while Sift is still finishing an earlier large move out of a shared Site or folder:
   about 28 s.
+- When a large move leaves a guest some of the files through another share, their open screens
+  show none of those files for about 10 seconds.
 
 Also:
 
 - In turbo mode with every task running, History, Search, Folder files and Browse can take 1 to 2
   seconds to open on a 16-thread computer. Eco mode, which Sift uses while you're working, keeps
   every screen inside a second at about 58% of turbo's pace.
-- Generate's Time left can be two to four times off on a run of about a thousand videos, and it
-  shows nothing once it reads under a minute.
+- Generate's Time left shows nothing once it reads under a minute.
 - Intel graphics cards aren't supported. Without an NVIDIA or AMD card, Sift runs its models on the
   CPU.
 - While Hidden is locked, History can also leave out an older entry that was never in Hidden. This
   happens when Sift has no record of whether it was.
+- After a folder is deleted while a folder above it is in Hidden, showing the upper folder again
+  doesn't bring back the History lines that name the deleted folder until Hidden is unlocked.
 
 ## 0.2.5 - 2026-12-19
 
