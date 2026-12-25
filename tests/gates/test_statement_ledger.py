@@ -26,7 +26,7 @@ def record() -> dict[str, Any]:
         pytest.skip(
             f"the statement ledger has no record for SQLite {ledger.version()}: steps differ "
             "between versions, so write one on this version with "
-            "`python scripts/statement_ledger.py --start` (the suite's ledger-record job, "
+            "`python scripts/statement_ledger.py --start` (the ledger workflow, "
             "run by hand) and commit it"
         )
     return dict(recorded)
