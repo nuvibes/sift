@@ -4,8 +4,7 @@ name: quick
 # suite, the coverage gates and the browser run are suite.yml; a published release is checked by
 # release-verify.yml.
 #
-# The Linux jobs hold everything that reads the same on any operating system: the checks in one, the
-# client's unit tests in shards beside it, and what those reach together in the last. One Windows job
+# One Linux job holds everything that reads the same on any operating system, and one Windows job
 # holds only what does not. The mypy pass is the one Windows-specific check that stays on Linux,
 # because `--platform win32` makes mypy read the Windows branches exactly as a Windows run would.
 # A second Windows job builds the tunnel client from its pinned source.
@@ -40,7 +39,9 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Most of this job is the client's unit tests, twenty minutes on a hosted runner; the limit
+    # leaves room for the gates after them and for a slow runner.
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -151,6 +152,33 @@ jobs:
         working-directory: frontend
         run: npm run format:check
 
+      # With coverage, so the ratchet below reads what this run wrote rather than a second run; it
+      # adds about a sixth. Every CPU the runner has: vitest keeps one back for itself by default,
+      # which on a two-CPU runner is one worker for the whole suite while its own process waits.
+      # The report is written when a test fails too, so the counts below are kept from every run.
+      - name: Client unit tests
+        id: client-unit
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm run test:unit:coverage -- --maxWorkers=100% --coverage.reportOnFailure
+
+      # The per-file counts behind the ratchet, kept so two runs can be compared line for line.
+      - name: Keep what the client tests reached
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: client-coverage-${{ runner.os }}
+          path: frontend/coverage/coverage-summary.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Only over a suite that passed: a failed test stops short of what it reaches, and the ratchet
+      # would report that as a second fault.
+      - name: What the client tests reach
+        if: ${{ !cancelled() && steps.client-unit.outcome == 'success' }}
+        working-directory: frontend
+        run: node scripts/check_client_coverage.js
+
       - name: Build the client
         if: ${{ !cancelled() }}
         working-directory: frontend
@@ -199,93 +227,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run pytest tests/gates -m unit -n auto --ignore=tests/gates/test_authz_matrix.py
 
-  # Vitest deals every test file to exactly one shard. The count is the length of this list and
-  # nothing else.
-  client-unit:
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/node
-        with:
-          workspace: frontend
-
-      # Every CPU the runner has: vitest keeps one back for itself by default. The coverage goes
-      # into the blob, when a test fails too. Naming a reporter drops the default ones, so they are
-      # named beside it.
-      - name: Client unit tests
-        working-directory: frontend
-        run: |
-          npm run test:unit:coverage -- --maxWorkers=100% --coverage.reportOnFailure \
-            --shard="$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}" \
-            --reporter=default --reporter=github-actions --reporter=blob \
-            --outputFile.blob="$RUNNER_TEMP/client-unit-${{ matrix.shard }}.json"
-
-      # Overwritten, so a failed shard can be run again.
-      - name: Keep this shard's results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: client-unit-${{ matrix.shard }}
-          path: ${{ runner.temp }}/client-unit-${{ matrix.shard }}.json
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 14
-
-  # Only over shards that all passed: a failed test stops short of what it reaches, and the ratchet
-  # would report that as a second fault.
-  client-reach:
-    needs: client-unit
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/node
-        with:
-          workspace: frontend
-
-      # One directory per artifact comes down, and vitest reads a flat one.
-      - name: Every shard's results
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'client-unit-*' \
-            --dir "$RUNNER_TEMP/shards"
-          mkdir "$RUNNER_TEMP/client-unit"
-          mv "$RUNNER_TEMP"/shards/*/*.json "$RUNNER_TEMP/client-unit/"
-
-      - name: One report of them all
-        working-directory: frontend
-        run: npm run test:unit:coverage -- --merge-reports="$RUNNER_TEMP/client-unit"
-
-      # The per-file counts behind the ratchet, kept so two runs can be compared line for line.
-      - name: Keep what the client tests reached
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: client-coverage-${{ runner.os }}
-          path: frontend/coverage/coverage-summary.json
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 14
-
-      - name: What the client tests reach
-        working-directory: frontend
-        run: node scripts/check_client_coverage.js
-
   # The shell people install, on the only operating system it is installed on. Its code branches on
   # `process.platform`, so the coverage ratchet reads differently anywhere else, and `npm ci` here
   # resolves Electron and the packer for the target they build.
@@ -305,6 +246,11 @@ jobs:
       - uses: ./.github/actions/node
         with:
           workspace: desktop
+      # The shell's tests read the client's own words for a refused update, and that file loads
+      # only where the client's packages are installed.
+      - uses: ./.github/actions/node
+        with:
+          workspace: frontend
 
       - name: Types
         run: npm run typecheck
@@ -317,10 +263,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run gate:coverage
 
-      # As in the checks job: a pull request is asked only about a lock file it changes.
+      # As in the checks job: a pull request is asked only about a lock file it changes. The shell
+      # is named: this job's own defaults replace the workflow's, and Windows would pick its own.
       - name: Whether this change touches the shell's lock file
         id: locks
         if: ${{ !cancelled() }}
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |

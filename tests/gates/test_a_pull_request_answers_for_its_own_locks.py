@@ -142,3 +142,11 @@ def test_with_nothing_to_compare_with_every_lock_is_asked_about(
     """A push or a weekly run has no pull request, and a base git does not have proves nothing."""
     repo, _ = history
     assert _answers(repo, base) == {"uv_lock": "true", "frontend_package_lock_json": "true"}
+
+
+def test_the_comparison_runs_in_bash_on_every_runner() -> None:
+    """A job's own `defaults.run` replaces the workflow's, shell included."""
+    for job in {job for job, _ in ASKS}:
+        own = jobs()[job].get("defaults", {}).get("run", {})
+        if own and "shell" not in own:
+            assert step(job, ident="locks").get("shell") == "bash", job

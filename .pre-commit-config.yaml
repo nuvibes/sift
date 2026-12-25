@@ -17,6 +17,15 @@ repos:
     rev: v8.21.2
     hooks:
       - id: gitleaks
+      # Every commit, at a push. The same hook under a second name, so the script runs with the
+      # build pinned above on its path and the machine needs no gitleaks of its own.
+      - id: gitleaks
+        alias: gitleaks-full-history
+        name: gitleaks (full history)
+        entry: scripts/gitleaks_full_history.sh
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
   # Pinned to the same version as the binary, and installed by the hook rather than expected on
   # the machine: a check that does not run because a tool is absent reads as a check that passed.
@@ -157,14 +166,6 @@ repos:
         files: ^(docs-site/|frontend/src/lib/docs/|frontend/scripts/docs_pages\.js$)
         pass_filenames: false
         require_serial: true
-
-      - id: gitleaks-full-history
-        name: gitleaks (full history)
-        entry: scripts/gitleaks_full_history.sh
-        language: script
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
 
       # The root holds only the entries tests/gates/data/root_entries.txt declares.
       - id: root-entries

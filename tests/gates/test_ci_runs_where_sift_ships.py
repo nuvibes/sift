@@ -624,26 +624,6 @@ def test_quick_runs_on_every_pull_request_and_is_never_gated() -> None:
         assert "if" not in job, f"quick.yml:{name} can be skipped, and a skipped check reads green"
 
 
-def test_the_client_tests_are_sharded_and_their_reach_is_read_once_over_all_of_them() -> None:
-    """One shard's reach is a third of the suite's, so the ratchet reads the merged report."""
-    jobs = workflow(WORKFLOWS / "quick.yml")["jobs"]
-    scripts = {
-        name: " ".join(str(step.get("run", "")) for step in steps(job))
-        for name, job in jobs.items()
-    }
-    running = {name for name, script in scripts.items() if "test:unit" in script}
-    assert running == {"client-unit", "client-reach"}, running
-
-    shard = '--shard="$(( ${{ strategy.job-index }} + 1 ))/${{ strategy.job-total }}"'
-    assert shard in scripts["client-unit"], "a shard is not told its place by the matrix itself"
-    assert "--reporter=blob" in scripts["client-unit"], "a shard keeps nothing to merge"
-
-    reading = {name for name, script in scripts.items() if "check_client_coverage.js" in script}
-    assert reading == {"client-reach"}, f"the ratchet is read in {reading}"
-    assert jobs["client-reach"]["needs"] == "client-unit"
-    assert "--merge-reports" in scripts["client-reach"], "the ratchet reads no merged report"
-
-
 # ------------------------------------------------------- 9. the local runner's default is quick
 
 
