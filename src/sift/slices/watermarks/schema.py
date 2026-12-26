@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS watermark_reads (
   frame_ms        INTEGER,
   revision        TEXT,
   matcher_version INTEGER,
-  read_at         INTEGER NOT NULL
+  read_at         INTEGER NOT NULL,
+  site_id         TEXT REFERENCES sites(id) ON DELETE SET NULL
 )
 """
 
@@ -99,7 +100,7 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_REFUSALS)
         for index in _INDEXES:
             await connection.execute(index)
-    if on_disk < 6:
+    if 0 < on_disk < 6:
         await connection.execute(_SITE_ID)
         await _fill_site_ids(connection)
     if 0 < on_disk < 7 and list(await connection.execute_fetchall(_HAS_SITES)):
