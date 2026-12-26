@@ -29,6 +29,7 @@ from sift.kernel.paths import (
     mount_is_readonly,
     same_filesystem,
 )
+from sift.testing.kept_folders import READS_PAST_A_DENY, listing_is_refused
 
 
 def test_a_file_inside_the_root_comes_back_resolved(tmp_path: Path) -> None:
@@ -382,6 +383,8 @@ def test_a_folder_windows_permissions_keep_from_being_read_is_refused(tmp_path: 
     assert resolve_directory(folder) == folder.resolve()
     permission(folder, "/deny", f"{EVERYONE}:(RD)")
     try:
+        if not listing_is_refused(folder):
+            pytest.skip(READS_PAST_A_DENY)
         assert os.access(folder, os.R_OK)
         with pytest.raises(NotAFolder, match="isn't allowed to read"):
             resolve_directory(folder)

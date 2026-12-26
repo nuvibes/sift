@@ -892,6 +892,23 @@ def test_a_folder_sift_may_not_read_is_refused_with_what_to_check(
         library_module.resolve_directory(folder)
 
 
+def test_a_folder_the_system_will_not_open_is_refused_though_its_bits_allow_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows answers yes for every folder's permission bits: only opening one says."""
+    folder = tmp_path / "kept"
+    folder.mkdir()
+
+    def kept(path: str | Path) -> None:
+        raise PermissionError(13, "Access is denied", str(path))
+
+    monkeypatch.setattr(os, "access", lambda _path, _mode: True)
+    monkeypatch.setattr(os, "scandir", kept)
+
+    with pytest.raises(NotAFolder, match="isn't allowed to read"):
+        library_module.resolve_directory(folder)
+
+
 def test_a_folder_that_goes_away_while_it_is_asked_about_is_said_to_be_gone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

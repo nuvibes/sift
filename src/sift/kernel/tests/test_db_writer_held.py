@@ -23,7 +23,7 @@ from sift.kernel import db_writer
 from sift.kernel.access.merge_pages import paced
 from sift.kernel.db import Database
 from sift.kernel.db_base import Connection
-from sift.kernel.db_judged import Run, in_one_trip
+from sift.kernel.db_judged import Run, _JudgedWriter, in_one_trip
 from sift.kernel.db_writer import PagePacer
 from sift.testing.eventually import until
 
@@ -285,6 +285,27 @@ async def test_the_next_block_forgets_the_last_one_s_longest(
     ended = [fields for event, fields in lines if event == "db.write_held"]
     assert ended[0]["statement"].startswith("with:")
     assert not ended[-1]["statement"].startswith("with:")
+
+
+async def test_a_quick_statement_still_running_does_not_hide_the_longest_before_it(
+    tmp_path: Path,
+) -> None:
+    database = Database(tmp_path / "quick.sqlite3")
+    await database.connect()
+    said: list[tuple[str | None, float]] = []
+    try:
+        async with database.write() as connection:
+            judged = cast(_JudgedWriter, connection)
+            # Asked from inside the second statement, so that one is certainly still running.
+            await connection.create_function("ask", 0, lambda: said.append(judged.costliest()))
+            await connection.execute_fetchall(_SLOW)
+            await connection.execute_fetchall("SELECT ask()")
+    finally:
+        await database.close()
+
+    ((statement, ms),) = said
+    assert statement is not None and statement.startswith("with:")
+    assert ms > 0
 
 
 async def test_the_held_lines_stop_when_the_block_lets_go(

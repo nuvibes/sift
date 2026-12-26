@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 import random
+import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -544,3 +547,24 @@ async def test_a_stop_before_any_photo_was_read_starts_nothing(
     monkeypatch.delitem(sys.modules, "sift.kernel.media_stills")
     await media.end_kept_decoders()
     assert "sift.kernel.media_stills" not in sys.modules
+
+
+async def test_what_a_decoder_says_is_kept_with_nobody_listening_and_told_once_somebody_is() -> (
+    None
+):
+    reading, writing = os.pipe()
+    words = os.fdopen(reading, "rb", buffering=0)
+    process: Any = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(), stderr=words)
+    decoder = media_stills.Decoder(None, process)  # type: ignore[arg-type]
+    try:
+        os.write(writing, b"first.")
+        await until(lambda: b"first." in bytes(decoder._said) or None, "the first words kept")
+
+        told = threading.Event()
+        decoder._heard = told.set
+        os.write(writing, b"second.")
+        await until(lambda: told.is_set() or None, "the listener told")
+        assert decoder.said().startswith(b"first.second.")
+    finally:
+        os.close(writing)
+    await until(lambda: words.closed or None, "the message pipe closed")

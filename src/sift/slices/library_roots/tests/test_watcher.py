@@ -1347,3 +1347,23 @@ async def test_a_scan_that_is_switched_off_is_not_asked_for_by_the_watch(
     await watcher._scan(root.id, "")
 
     assert await scans_of(job_queue) == []
+
+
+async def test_a_late_watch_that_never_attached_starts_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started: list[Any] = []
+    monkeypatch.setattr(watcher_module, "_let_go", lambda *given: started.append(given))
+    loop = asyncio.get_running_loop()
+    before = threading.active_count()
+
+    cancelled: asyncio.Future[Any] = loop.create_future()
+    cancelled.cancel()
+    failed: asyncio.Future[Any] = loop.create_future()
+    failed.set_exception(OSError("the share went"))
+    nothing: asyncio.Future[Any] = loop.create_future()
+    nothing.set_result(None)
+    for attaching in (cancelled, failed, nothing):
+        watcher_module._let_go_late(attaching)
+
+    assert started == [] and threading.active_count() == before

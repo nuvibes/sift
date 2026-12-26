@@ -7,16 +7,26 @@ from __future__ import annotations
 import asyncio
 import re
 import sqlite3
+import time
 from datetime import datetime
 from pathlib import Path
 
 import pytest
+from structlog.testing import capture_logs
 
-from sift.kernel import db_damage, db_engine, db_repair
-from sift.kernel.db import Database, SqliteCapabilities, keep_the_log_folded
+from sift.kernel import db_boot, db_damage, db_engine, db_repair
+from sift.kernel import ids as ids_module
+from sift.kernel.db import (
+    Connection,
+    Database,
+    SqliteCapabilities,
+    keep_the_log_folded,
+    register_schema_initializer,
+)
 from sift.kernel.db_boot import checking_after_update
 from sift.kernel.db_damage import DamageWatch, LibraryDamaged, QuickCheck, is_damage
 from sift.kernel.db_repair_run import RepairRefused, RepairRun
+from sift.kernel.ids import floor_at, new_id
 from sift.kernel.jobs import JobQueue
 from sift.kernel.sizes import size_said
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
@@ -343,6 +353,58 @@ async def test_a_damaged_library_with_its_schema_current_still_starts(tmp_path: 
 
 
 @pytest.mark.integration
+async def test_a_last_id_that_cannot_be_read_neither_stops_the_start_nor_the_other_floors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lost table costs its own component the floor under its ids, and nothing else."""
+
+    async def notes(connection: Connection, _on_disk: int) -> None:
+        await connection.execute("CREATE TABLE notes (id TEXT PRIMARY KEY)")
+
+    async def letters(connection: Connection, _on_disk: int) -> None:
+        await connection.execute("CREATE TABLE letters (id TEXT PRIMARY KEY)")
+
+    async def stamps(connection: Connection, _on_disk: int) -> None:
+        await connection.execute("CREATE TABLE stamps (id TEXT PRIMARY KEY)")
+
+    register_schema_initializer("notes", 1, notes)
+    register_schema_initializer("letters", 1, letters)
+    # The unreadable one is asked first, so the other's floor is set after it.
+    monkeypatch.setattr(
+        db_boot,
+        "_LAST_IDS",
+        {
+            "notes": "SELECT MAX(id) AS last FROM notes",
+            "letters": "SELECT MAX(id) AS last FROM letters",
+        },
+    )
+    monkeypatch.setattr(ids_module, "_last_random", 0)
+    monkeypatch.setattr(ids_module, "_last_ms", -1)
+    database = Database(tmp_path / "lost.sqlite3")
+    await database.connect()
+    try:
+        await database.initialize_schema()
+        # Kept by a clock a day ahead of this one.
+        kept = floor_at(int(time.time() * 1000) + 86_400_000)
+        await database.execute("INSERT INTO letters (id) VALUES (?)", (kept,))
+        await database.execute("DROP TABLE notes")
+        assert new_id() < kept
+
+        register_schema_initializer("stamps", 1, stamps)
+        with capture_logs() as logs:
+            await database.initialize_schema()
+
+        unread = [entry for entry in logs if entry["event"] == "db.last_id_unread"]
+        assert [(entry["component"], entry["log_level"]) for entry in unread] == [
+            ("notes", "warning")
+        ]
+        assert new_id() > kept, "the other component's ids went on below its last"
+        assert await database.fetch_all("SELECT id FROM stamps") == [], "the step due was taken"
+    finally:
+        await database.close()
+
+
+@pytest.mark.integration
 async def test_damage_a_read_meets_stops_writing(
     damaged: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -471,6 +533,32 @@ async def test_a_start_with_steps_due_says_it_is_checking_until_the_check_answer
         assert checking_after_update() is False
     finally:
         await database.close()
+
+
+@pytest.mark.integration
+async def test_the_file_is_being_checked_from_its_open_until_the_first_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the task list reads to say why no work has begun."""
+    answered = asyncio.Event()
+    real = db_damage.check_once
+
+    async def held(check: QuickCheck, watch: DamageWatch, *, reason: str) -> bool | None:
+        await answered.wait()
+        return await real(check, watch, reason=reason)
+
+    monkeypatch.setattr("sift.kernel.db.check_once", held)
+    database = Database(tmp_path / "s.sqlite3")
+    seen = [database.being_checked]
+    await database.connect()
+    try:
+        seen.append(database.being_checked)
+        answered.set()
+        await asyncio.wait_for(database.checked(), timeout=EVENTUALLY_SECONDS)
+        seen.append(database.being_checked)
+    finally:
+        await database.close()
+    assert seen == [False, True, False], "before the open, while it reads, once it has an answer"
 
 
 @pytest.mark.integration

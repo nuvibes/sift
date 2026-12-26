@@ -28,6 +28,7 @@ from sift.slices.library_roots import browse
 from sift.slices.library_roots.browse import BrowseRefused, look
 from sift.slices.library_roots.tests.conftest import POSIX_ONLY, WINDOWS, WINDOWS_ONLY, junction
 from sift.testing.auth import establish_session
+from sift.testing.kept_folders import READS_PAST_A_DENY, listing_is_refused
 
 pytestmark = [pytest.mark.integration]
 
@@ -652,6 +653,76 @@ async def test_a_folder_that_is_gone_is_refused_as_gone(tmp_path: Path) -> None:
         await look([tmp_path], tmp_path / "never-made")
 
 
+async def test_a_folder_the_system_keeps_from_sift_is_refused_before_it_is_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "kept"
+    folder.mkdir()
+    (folder / "clip.jpg").write_bytes(b"x")
+    real, asked = os.scandir, []
+
+    def kept(path: str | Path) -> Iterator[os.DirEntry[str]]:
+        asked.append(Path(path))
+        if Path(path) == folder:
+            raise PermissionError(13, "Access is denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", kept)
+    with pytest.raises(BrowseRefused, match="isn't allowed to read"):
+        await look([tmp_path], folder)
+    # Refused at the first ask: the folder was never read for a listing.
+    assert asked.count(folder) == 1
+
+
+async def test_a_folder_that_goes_between_the_ask_and_the_read_lists_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "going"
+    folder.mkdir()
+    (folder / "clip.jpg").write_bytes(b"x")
+    real, asked = os.scandir, []
+
+    def gone(path: str | Path) -> Iterator[os.DirEntry[str]]:
+        if Path(path) == folder:
+            asked.append(path)
+            if len(asked) > 1:
+                raise FileNotFoundError(2, "No such file or directory", str(path))
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", gone)
+    listing = await look([tmp_path], folder)
+    assert len(asked) == 2
+    assert (listing.entries, listing.file_count) == ((), 0)
+
+
+async def test_a_folder_asked_for_by_its_target_under_a_linked_grant_is_shown_there(
+    tmp_path: Path,
+) -> None:
+    real, granted = tmp_path / "real", tmp_path / "granted"
+    (real / "clips").mkdir(parents=True)
+    if WINDOWS:
+        junction(granted, real)
+    else:
+        granted.symlink_to(real)
+
+    listing = await look([granted], real / "clips")
+
+    assert Path(listing.path) == (real / "clips").resolve()
+    assert [crumb.name for crumb in listing.breadcrumb][-1] == "clips"
+
+
+async def test_a_step_up_that_stays_inside_a_grant_is_shown_where_it_ends(tmp_path: Path) -> None:
+    first, second = tmp_path / "first", tmp_path / "second"
+    (second / "clips").mkdir(parents=True)
+    (second / "stills").mkdir()
+    first.mkdir()
+
+    listing = await look([first, second], second / "clips" / ".." / "stills")
+
+    assert Path(listing.path) == (second / "stills").resolve()
+    assert [crumb.name for crumb in listing.breadcrumb][-1] == "stills"
+
+
 @WINDOWS_ONLY
 async def test_a_folder_kept_from_sift_is_refused_and_never_listed_as_empty(tmp_path: Path) -> None:
     folder = tmp_path / "kept"
@@ -660,6 +731,8 @@ async def test_a_folder_kept_from_sift_is_refused_and_never_listed_as_empty(tmp_
     change = ["icacls", str(folder), "/deny", "*S-1-1-0:(RD)"]
     subprocess.run(change, capture_output=True, check=True, timeout=30)
     try:
+        if not listing_is_refused(folder):
+            pytest.skip(READS_PAST_A_DENY)
         with pytest.raises(BrowseRefused, match="isn't allowed to read"):
             await look([tmp_path], folder)
     finally:
