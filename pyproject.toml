@@ -282,6 +282,35 @@ tmp_path_retention_count = 0
 testpaths = ["tests", "src/sift"]
 pythonpath = ["src"]
 addopts = "-ra --strict-markers --strict-config"
+# A test past its limit ends its process with every thread's stack (sift.testing.time_limit):
+# the limit is for a hang, set well past what a loaded runner takes. The files allowed longer
+# are counted and explained in tests/gates/test_a_test_has_a_time_limit.py.
+time_limit = "300"
+time_limits = [
+    "src/sift/kernel/tests/test_access.py 900",
+    "src/sift/kernel/tests/test_access_column_scope.py 600",
+    "src/sift/kernel/tests/test_access_filters.py 900",
+    "src/sift/kernel/tests/test_access_folders.py 1800",
+    "src/sift/kernel/tests/test_jobs.py 600",
+    "src/sift/kernel/tests/test_visibility_filing_between_pages.py 600",
+    "src/sift/kernel/tests/test_visibility_granted_membership.py 600",
+    "src/sift/kernel/tests/test_visibility_moved_large.py 900",
+    "src/sift/kernel/tests/test_visibility_moved_told.py 600",
+    "src/sift/kernel/tests/test_visibility_owed_cards.py 600",
+    "src/sift/kernel/tests/test_visibility_owed_counts.py 600",
+    "src/sift/kernel/tests/test_visibility_refill.py 1800",
+    "src/sift/kernel/tests/test_visibility_withdrawn.py 600",
+    "src/sift/slices/people/tests/test_merge_shown_between_pages.py 1800",
+    "src/sift/slices/photo_sets/tests/test_deleted_in_pages.py 600",
+    "src/sift/slices/sharing/tests/test_sharing_filed.py 600",
+    "src/sift/testing/tests/test_statement_ledger.py 600",
+    "tests/gates/test_a_filtered_read_takes_every_filter_a_query_may_carry.py 600",
+    "tests/gates/test_authz_matrix.py 600",
+    "tests/gates/test_no_route_hands_a_guest_a_place.py 600",
+    "tests/gates/test_no_unreachable_service_work.py 900",
+    "tests/gates/test_settings_headings_reject.py 600",
+    "tests/gates/test_statement_ledger.py 600",
+]
 markers = [
     "unit: decides from the source tree alone and fast: no application, database or tool process beyond a git listing",
     "integration: real SQLite and real ffmpeg, never a stub",
