@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Page, type Response } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
@@ -62,38 +62,53 @@ function aFolderWith(files: string[], as: (typeof OWN)[number]): string {
 	return directory;
 }
 
-/** Close the modal first-run dialog if shown: it draws a second picker over this one. */
-async function dismissFirstRun(page: Page): Promise<void> {
-	// The close in the corner: the folder step's quiet button steps forward instead.
-	const skip = page.getByRole('button', { name: 'Set this up later' });
-	// A bounded wait: the dialog is drawn only once the roots request returns.
-	const showed = await skip
-		.waitFor({ state: 'visible', timeout: 2000 })
-		.then(() => true)
-		.catch(() => false);
-	if (showed) await skip.click();
+/** Every dialog on the page: its heading, the dialog it sits inside, and what its lists hold. */
+async function dialogsOn(page: Page): Promise<string> {
+	const found = await page.locator('dialog, [role="dialog"]').evaluateAll((dialogs) =>
+		dialogs.map((dialog) => ({
+			heading: dialog.querySelector('h1, h2, h3')?.textContent?.trim() ?? null,
+			named: dialog.getAttribute('aria-label') ?? dialog.getAttribute('aria-labelledby'),
+			open: dialog instanceof HTMLDialogElement ? dialog.open : null,
+			inside:
+				dialog.parentElement
+					?.closest('dialog, [role="dialog"]')
+					?.querySelector('h1, h2, h3')
+					?.textContent?.trim() ?? 'the page',
+			lists: [...dialog.querySelectorAll('ul.entries')].map((list) => ({
+				busy: list.getAttribute('aria-busy'),
+				rows: list.querySelectorAll('li').length
+			}))
+		}))
+	);
+	return JSON.stringify(found, null, 2);
 }
 
-/** Add a folder by opening it in the picker; the folder must exist before the screen opens. */
-async function addFolder(page: Page, path: string): Promise<void> {
+/** Ask for a folder by opening it in the picker and pressing Add; what the server answered. */
+async function askToAdd(page: Page, path: string): Promise<Response> {
 	await handOverTheMediaArea(page);
-	await dismissFirstRun(page);
-	const listed = page.waitForResponse(
-		(response) => new URL(response.url()).pathname === '/api/library/browse'
+	// The request, not the first answer: the screen's own listing, asked before the hand-over,
+	// can still be on its way.
+	const asked = page.waitForRequest(
+		(request) => new URL(request.url()).pathname === '/api/library/browse'
 	);
 	await page.getByRole('button', { name: 'Add a folder' }).click();
 
 	// Read before the press below: an empty picker is told apart from one that never heard back.
-	const listing = await (await listed).text();
-	const { entries } = JSON.parse(listing) as { entries: { name: string }[] };
+	const listing = (await (await (await asked).response())?.text()) ?? '{}';
+	const { entries } = JSON.parse(listing) as { entries?: { name: string }[] };
 	expect(
-		entries.map((entry) => entry.name),
+		(entries ?? []).map((entry) => entry.name),
 		`the picker was told of no media area: ${listing}`
 	).toContain(MEDIA_NAME);
 
-	// Scoped: the first-run dialog can draw a second picker with the same buttons.
 	const picker = page.getByRole('dialog', { name: 'Add a folder' });
-	await picker.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
+	try {
+		await picker.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
+	} catch (failure) {
+		// Which dialog was up, and what was in it: the page's picture cannot say.
+		await test.info().attach('dialogs', { body: await dialogsOn(page), contentType: 'text/plain' });
+		throw failure;
+	}
 	const segments = relative(MEDIA, path).split(sep).filter(Boolean);
 	for (const segment of segments) {
 		await picker.getByRole('button', { name: `Open ${segment}`, exact: true }).click();
@@ -103,7 +118,21 @@ async function addFolder(page: Page, path: string): Promise<void> {
 			response.url().endsWith('/api/library/roots') && response.request().method() === 'POST'
 	);
 	await page.getByRole('button', { name: 'Add folder' }).click();
-	await answered;
+	return await answered;
+}
+
+/** Add a folder; the folder must exist before the screen opens. */
+async function addFolder(page: Page, path: string): Promise<void> {
+	const added = await askToAdd(page, path);
+	// A refusal leaves the picker up with its sentence, over whatever the test presses next.
+	expect(added.status(), `the folder was not added: ${await added.text()}`).toBe(201);
+	// The picker goes only once the list has been read again: a press before that meets its veil.
+	try {
+		await expect(page.getByRole('dialog', { name: 'Add a folder' })).toBeHidden();
+	} catch (failure) {
+		await test.info().attach('dialogs', { body: await dialogsOn(page), contentType: 'text/plain' });
+		throw failure;
+	}
 	await skipTheFirstFolderBenchmark(page);
 }
 
@@ -234,7 +263,7 @@ test('a folder inside a folder Sift already reads is refused, in words', async (
 	await addFolder(page, directory);
 	await reachRoot(page, 'Outer');
 
-	await addFolder(page, join(directory, 'clips'));
+	await askToAdd(page, join(directory, 'clips'));
 
 	const refusal = page.getByText(/already watching/);
 	await expect(refusal).toBeVisible();
