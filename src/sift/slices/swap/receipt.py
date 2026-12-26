@@ -65,6 +65,7 @@ from sift.slices.swap.models import (
     ReceiptSkipped,
     ReceiptUndo,
     RefusedFile,
+    RefusedWhy,
     SwapReceipt,
 )
 from sift.slices.swap.receipt_lists import Lists, read_json
@@ -145,19 +146,20 @@ async def _undone_on(connection: Connection, session_id: str, undo: ReceiptUndo)
     return bool(cursor.rowcount)
 
 
-def refused_files(receiving: _Receiving, *, offset: int, limit: int) -> list[RefusedFile]:
-    """The files that came and were not let in, with why, in the order they were refused."""
-    if receiving.offer is None:
-        return []
-    files = receiving.offer.files
-    page = islice(receiving.refusals.items(), offset, offset + limit)
-    return [RefusedFile(title=files[index].title, reason=why) for index, why in page]
+def refused_files(
+    offer: Offer, refusals: Mapping[int, RefusedWhy], *, offset: int, limit: int
+) -> list[RefusedFile]:
+    """The files of the offer that came and were not let in, with why, in the order they were
+    refused."""
+    page = islice(refusals.items(), offset, offset + limit)
+    return [RefusedFile(title=offer.files[index].title, reason=why) for index, why in page]
 
 
 def body_of(live: _Live) -> dict[str, Any]:
     """What the receipt keeps of a session that is ending, read from its memory."""
     groups: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
+    said: dict[str, Any] = {}
     refused = held = not_kept = 0
     receiving, sending = live.receiving_half(), live.sending_half()
     if receiving is not None:
@@ -173,16 +175,17 @@ def body_of(live: _Live) -> dict[str, Any]:
         groups.extend(one.model_dump(mode="json") for one in landed)
         skipped.extend(one.model_dump(mode="json") for one in passed)
         refused = len(receiving.refusals)
+        if refused:
+            named = refused_files(
+                receiving.offer, receiving.refusals, offset=0, limit=MAX_REFUSED_NAMED
+            )
+            said["refused_files"] = [[one.title, one.reason] for one in named]
         held = 0 if receiving.screen is None else len(receiving.screen.held)
     if sending is not None and sending.offer is not None and sending.groups is not None:
         sent, passed = _sent(sending, sending.offer, sending.groups)
         groups.extend(one.model_dump(mode="json") for one in sent)
         if receiving is None:
             skipped.extend(one.model_dump(mode="json") for one in passed)
-    said: dict[str, Any] = {}
-    if receiving is not None and refused:
-        named = refused_files(receiving, offset=0, limit=MAX_REFUSED_NAMED)
-        said["refused_files"] = [[one.title, one.reason] for one in named]
     if sending is not None and sending.peer_added is not None:
         said["added"] = sending.peer_added
     return {

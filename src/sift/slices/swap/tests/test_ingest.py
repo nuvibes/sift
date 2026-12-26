@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import math
 import shutil
 import struct
 import subprocess
@@ -22,6 +23,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -34,6 +36,7 @@ import sift.slices.workbench.schema
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, FolderRow, LibraryStore, Root, songs
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import IngressRejected, Origin
 from sift.kernel.jobs import (
@@ -763,6 +766,39 @@ async def test_two_offered_people_who_are_one_person_here_are_held_once_and_an_u
 
     assert held == 1
     assert [one[1] for one in faces.held] == ["Bea Sample"]
+
+
+async def test_many_offered_people_are_made_a_page_a_write_with_the_writer_let_go_between(
+    session: LandingSession, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Between two pages the landing waits, and somebody else's write gets in."""
+    made: list[int] = []
+
+    async def paused(_seconds: float) -> None:
+        async with temp_db.write() as connection:
+            rows = await connection.execute_fetchall("SELECT COUNT(*) AS n FROM people")
+        made.append(int(next(iter(rows))["n"]))
+
+    # Pages of two, whatever a write takes on a busy machine: no hold is over this target.
+    monkeypatch.setattr(ingest, "PagePacer", partial(PagePacer, target_ms=math.inf))
+    monkeypatch.setattr(ingest, "FINGERPRINTS_FIRST", 2)
+    monkeypatch.setattr(ingest, "FINGERPRINTS_MOST", 2)
+    monkeypatch.setattr(ingest, "asyncio", SimpleNamespace(sleep=paused))
+    names = ("Ada Example", "Bea Sample", "Ava Example", "Juno Marsh", "Bryn Calloway")
+    faces = Faces()
+
+    held = await ingest.land_fingerprints(
+        session,
+        _offer_of_fingerprints(*names),
+        matched={},
+        skipped=[],
+        database=temp_db,
+        faces=faces,
+    )
+
+    assert made == [2, 4], "a pause after each page but the last"
+    assert held == 5
+    assert [one[1] for one in faces.held] == list(names), "everybody, in the order offered"
 
 
 # --- the strip, once, for real ------------------------------------------------------------------

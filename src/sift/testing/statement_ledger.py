@@ -38,6 +38,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.tuning import PRIORITY_MIN
 from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
+from sift.slices.auth.tuning import SESSION_TOUCH_INTERVAL_SECONDS
 from sift.slices.importing.jobs import RUNS
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
@@ -506,6 +507,7 @@ def walk(
                 assert client.portal is not None
                 client.portal.call(_counted_behind_start, app)
                 who = _sign_in(db_path, lib)
+                client.portal.call(_seen_an_interval_ago, app)
                 give_pin(db_path, lib.admin)
                 statuses: dict[str, int] = {}
                 for ask in screens(lib, names):
@@ -598,6 +600,16 @@ async def _ask_the_probe(where: Path, lib: FixtureLibrary) -> None:
                 _DURING.reset(token)
     finally:
         await database.close()
+
+
+_LAST_SEEN_BEFORE = "UPDATE sessions SET last_seen_at = last_seen_at - ?"
+
+
+async def _seen_an_interval_ago(app: Any) -> None:
+    """Each user's first request then writes when it was seen. Left at now, that write is run only
+    by a walk slower than the interval, by whichever request passes it."""
+    database = part_of_app(app, DATABASE)
+    await database.execute(_LAST_SEEN_BEFORE, (SESSION_TOUCH_INTERVAL_SECONDS,))
 
 
 def _sign_in(db_path: Path, lib: FixtureLibrary) -> dict[str, tuple[str, str]]:

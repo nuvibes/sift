@@ -500,3 +500,45 @@ def test_run_now_on_paused_work_queues_it_and_says_it_is_paused(client: TestClie
     assert client.post("/api/jobs/pause", json={}).status_code == 200
     assert client.post(f"{TASKS}/duplicates/run", json={"at": "now"}).json()["paused"] is True
     assert client.post(f"{TASKS}/duplicates/run", json={"at": "quiet"}).json()["paused"] is True
+
+
+def _scanned(client: TestClient, *, ok: bool) -> None:
+    """A scan worked to its end, as the pool tells the ledger, its run waiting out its gap."""
+    ledger = wiring.part_of_app(client.app, wiring.LEDGER)  # type: ignore[arg-type]
+    portal = client.portal
+    assert portal is not None, "the client is used inside its context, where its portal is open"
+    ledger.started("library_scan")
+    ledger.finished("library_scan", duration_ms=5.0, ok=ok)
+    portal.call(partial(ledger.settle, {}, settings={}))
+
+
+def test_a_scan_whose_every_job_failed_reads_failed_before_its_run_closes(
+    client: TestClient,
+) -> None:
+    sign_in(client, "admin")
+
+    _scanned(client, ok=False)
+
+    row = task(client, "scan")
+    assert row["running"] is False
+    assert row["last"]["outcome"] == "failed"  # type: ignore[index]
+
+    # One job that went right makes it a scan that happened.
+    _scanned(client, ok=True)
+    assert task(client, "scan")["last"]["outcome"] == "done"  # type: ignore[index]
+
+
+def test_more_work_canceled_before_a_scans_run_closes_reads_canceled(client: TestClient) -> None:
+    """A scan pressed again while the last one's run waits to close is the same run; canceled
+    there, the row says so at once and not that the scan is done."""
+    sign_in(client, "admin")
+    _scanned(client, ok=True)
+    assert task(client, "scan")["last"]["outcome"] == "done"  # type: ignore[index]
+
+    assert run(client, "scan") == 200
+    stopped = client.post("/api/jobs/cancel-work", json={"family": "scan"})
+
+    assert (stopped.status_code, stopped.json()["stopped"]) == (200, 1)
+    row = task(client, "scan")
+    assert (row["running"], row["waiting"]) == (False, 0)
+    assert row["last"]["outcome"] == "canceled"  # type: ignore[index]

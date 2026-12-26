@@ -147,9 +147,16 @@ def test_a_machine_with_no_card_is_refused_the_download(client: TestClient) -> N
     assert "can't see a GPU" in answer.json()["detail"]
 
 
-def test_a_download_hands_back_the_job_doing_it(client: TestClient) -> None:
+def test_a_download_hands_back_the_job_doing_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Queued rather than done in the request: a request held open for 1.3 GB times out somewhere
     between the browser and here, and then nobody can tell a live download from a dead one."""
+
+    async def stopped(_settings: object, *, progress: object = None) -> bool:
+        return False
+
+    monkeypatch.setattr(accel, "install", stopped)
     _pretend_there_is_a_card(client, True)
 
     body = _as(client, "admin").post("/api/performance/accelerator").json()

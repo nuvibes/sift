@@ -6,12 +6,15 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from sift.kernel.access import Repository
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_judged import statement_name
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
+from sift.slices.auth.service import _TOUCH_SESSION
 from sift.testing import statement_ledger as ledger
 from sift.testing.fixture_library import fixture_library, questions
 
@@ -153,11 +156,25 @@ def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path:
     assert _scanned(path, indexed, ()) == ["assets"]
 
 
-def test_a_running_steps_own_writes_are_priced(tmp_path: Path) -> None:
+@pytest.fixture(scope="module")
+def walked(tmp_path_factory: pytest.TempPathFactory) -> ledger.Walk:
+    return ledger.walk(300, directory=tmp_path_factory.mktemp("walked"))
+
+
+def test_a_running_steps_own_writes_are_priced(walked: ledger.Walk) -> None:
     """The pool never runs in the walk, so a step's weight write is priced by the walk's own."""
-    walked = ledger.walk(300, directory=tmp_path)
     weighed = walked.seen.get(statement_name(_ADD_TO_WEIGHT))
     assert weighed is not None and weighed.requests == {ledger.STEP} and weighed.steps > 0
+
+
+def test_the_last_seen_stamp_is_priced_however_fast_the_walk_is(walked: ledger.Walk) -> None:
+    """Written once an interval, so by each user's first request and not by the clock."""
+    stamped = walked.seen.get(statement_name(_TOUCH_SESSION))
+    first = {
+        next(label for label in walked.statuses if label.startswith(who))
+        for who in ("admin", "guest")
+    }
+    assert stamped is not None and stamped.requests == first and stamped.count == 1
 
 
 def test_the_record_only_falls_on_its_own() -> None:

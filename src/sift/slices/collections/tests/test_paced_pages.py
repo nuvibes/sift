@@ -10,6 +10,7 @@ import pytest
 from sift.kernel.access import Repository
 from sift.kernel.access.viewer import Role
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ledger import Actor
 from sift.slices.collections import service as collections
 from sift.testing.fixtures import create_user
@@ -30,8 +31,10 @@ _ACTS = "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = ?"
 
 @pytest.fixture(autouse=True)
 def _small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(collections, "PAGE_FIRST", PAGE)
-    monkeypatch.setattr(collections, "PAGE_MOST", PAGE)
+    """The same pages however slow the disk: a slow write would shrink the next one."""
+    monkeypatch.setattr(
+        collections, "PagePacer", lambda _first, **_more: PagePacer(PAGE, most=PAGE, least=PAGE)
+    )
 
 
 async def _shelf(

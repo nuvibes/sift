@@ -542,9 +542,12 @@ def test_the_board_draws_nothing_of_a_group_the_shut_vault_keeps_off_the_queue(
     scan(client)
     hide_for_caller(client, "asset", held_back)
 
-    board = client.get("/api/workbench")
+    # Every card asked for by name: the whole board, each count waited for.
+    names = [one["name"] for one in client.get("/api/workbench").json()["queues"]]
+    board = client.get("/api/workbench", params={"only": names})
 
     assert board.status_code == 200, board.text
+    assert "duplicates" in names and len(names) > 1
     assert held_back not in board.text, "the board names a file the shut vault holds back"
     assert beside_it not in board.text, "the board draws a group the queue's page leaves out"
     (card,) = [one for one in board.json()["queues"] if one["name"] == "duplicates"]

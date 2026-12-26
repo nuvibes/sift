@@ -25,6 +25,7 @@ from sift.kernel.access.history_sources import (
     nearest_naming_folders_of,
 )
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
 from sift.slices.faces import recognize, service_identified, store_removals
@@ -466,7 +467,10 @@ async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_los
             "VALUES (?, ?, 'folder', 3)",
             [(one, WREN) for one in files],
         )
-    monkeypatch.setattr(store_removals, "FILED_FIRST", 2)
+    # The same pages however slow the disk: a slow write would shrink the next one.
+    monkeypatch.setattr(
+        store_removals, "PagePacer", lambda _first, **_more: PagePacer(2, most=2, least=2)
+    )
     writes = Writes(library, monkeypatch)
     writes.fail_at = 2
 
@@ -479,8 +483,8 @@ async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_los
     writes.fail_at = 0
     taken = await store.take_filed_off(WREN, files)
     assert len(taken) == 3
-    # The three left, in two writes of two and one.
-    assert writes.opened == 2 + pages(3, 2)
+    # All five are gone through again, two to a write.
+    assert writes.opened == 2 + pages(5, 2)
     before = writes.opened
     assert len(await store.put_filed_back(WREN, taken)) == 3
     assert writes.opened == before + pages(3, 2)

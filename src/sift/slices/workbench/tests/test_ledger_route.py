@@ -23,14 +23,17 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sift.kernel.access.history_events import FEED_FOLD_SHOWN
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
+from sift.kernel.machine_acts import UNNAMED
 from sift.kernel.settings_registry import registered_settings
 from sift.main import create_app
 from sift.testing.auth import TEST_PIN, establish_session, give_pin, hide_for_caller
 from sift.testing.library import seed_folder, seed_person, seed_root, seed_site, seed_username
+from sift.testing.outside import from_outside, open_to_outside
 
 pytestmark = pytest.mark.integration
 
@@ -1514,3 +1517,121 @@ def test_a_rename_of_a_hidden_file_is_on_no_line(client: TestClient) -> None:
     said = json.dumps(ledger(client))
 
     assert "sealed" not in said and "IMG_1" not in said
+
+
+# --- what a press wrote under its receipt -----------------------------------------------------
+
+
+def seed_photos(client: TestClient, folders: dict[str, int], at: Path) -> dict[str, list[str]]:
+    """One library of folders holding this many photos each; each folder's id, then its files'."""
+    root_id, top_id = new_id(), new_id()
+    seed_root(db_path(client), root_id, folder_id=top_id, path=at)
+    held: dict[str, list[str]] = {}
+    statements: list[tuple[str, tuple[object, ...]]] = []
+    for name, count in folders.items():
+        folder_id = new_id()
+        seed_folder(db_path(client), folder_id, root_id=root_id, parent_id=top_id, rel_path=name)
+        files = [new_id() for _ in range(count)]
+        held[name] = [folder_id, *files]
+        for asset_id in files:
+            file = f"{asset_id}.jpg"
+            statements += [
+                (
+                    "INSERT INTO assets (id, identity, media_type, original_filename, added_at)"
+                    " VALUES (?, ?, 'image', ?, 0)",
+                    (asset_id, f"digest-{asset_id}", file),
+                ),
+                (
+                    "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path,"
+                    " filename, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)",
+                    (new_id(), asset_id, root_id, folder_id, f"{name}/{file}", file),
+                ),
+            ]
+    write(db_path(client), statements)
+    return held
+
+
+def create_sets(client: TestClient, folder_ids: list[str]) -> dict[str, Any]:
+    answer = client.post("/api/photo-sets/from-folders", json={"folder_ids": folder_ids})
+    assert answer.status_code == 200, answer.text
+    body: dict[str, Any] = answer.json()
+    return body
+
+
+def test_a_receipts_line_opens_to_what_its_press_wrote_under_it(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Photo Sets created from two folders are one line, and its "Show each" lists both sets and
+    every photo put in them, each a way to itself; the photos are on no line of their own."""
+    sign_in(client, "admin")
+    held = seed_photos(client, {"harbour": 1, "quay": 2}, tmp_path / "library")
+    made = create_sets(client, [files[0] for files in held.values()])
+    sets = {one["id"]: one["name"] for one in made["created"]}
+
+    lines = ledger(client)["items"]
+
+    (line,) = [one for one in lines if one["id"] == made["receipt"]]
+    groups = {group["kind"]: group for group in line["detail"]}
+    assert groups["photo_set"]["words"] == "2 Photo Sets"
+    assert {one["id"]: one["name"] for one in groups["photo_set"]["entries"]} == sets
+    photos = [*held["harbour"][1:], *held["quay"][1:]]
+    assert groups["asset"]["words"] == "3 files"
+    assert {one["id"]: one["href"] for one in groups["asset"]["entries"]} == {
+        one: f"/asset/{one}" for one in photos
+    }
+    assert line["files"] is None, "every file is listed: none is left to page"
+    assert "linked" not in {one["verb"] for one in lines}
+
+
+def test_a_receipt_over_more_files_than_a_page_lists_one_page_and_pages_the_rest(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The line carries how many files there are, and the page after the ones it lists holds the
+    rest of them, none twice."""
+    monkeypatch.setattr("sift.slices.photo_sets.by_hand.IN_THE_PRESS", FEED_FOLD_SHOWN + 2)
+    sign_in(client, "admin")
+    ((folder_id, *photos),) = seed_photos(
+        client, {"harbour": FEED_FOLD_SHOWN + 2}, tmp_path / "library"
+    ).values()
+    receipt = create_sets(client, [folder_id])["receipt"]
+
+    (line,) = [one for one in ledger(client)["items"] if one["id"] == receipt]
+
+    assert line["files"] == FEED_FOLD_SHOWN + 2
+    (group,) = [one for one in line["detail"] if one["kind"] == "asset"]
+    assert group["words"] == f"{FEED_FOLD_SHOWN} of {FEED_FOLD_SHOWN + 2} files"
+    listed = [one["id"] for one in group["entries"]]
+    rest = client.get(f"/api/ledger/{receipt}/files", params={"offset": len(listed)}).json()
+    assert rest["total"] == FEED_FOLD_SHOWN + 2
+    assert len(listed) == FEED_FOLD_SHOWN
+    assert sorted([*listed, *(one["id"] for one in rest["items"])]) == sorted(photos)
+
+
+# --- the computer running Sift ----------------------------------------------------------------
+
+
+def test_the_computer_running_sift_is_named_at_home_and_never_outside(client: TestClient) -> None:
+    """It has no page to open and is never gone. A session used from the internet is not told what
+    the computer is called, by its name or by the id that holds it."""
+    admin = sign_in(client, "admin")
+    seed_event(
+        client,
+        verb="storage_moved",
+        actor_kind="user",
+        actor_id=admin,
+        user_id=admin,
+        payload=json.dumps({"from": None, "here": True}),
+        subjects=(("computer", "DESK-ONE", "DESK-ONE"),),
+    )
+    open_to_outside(client.app)
+
+    (home,) = ledger(client, {"verb": "storage_moved"})["items"]
+    answer = client.get("/api/ledger", params={"verb": "storage_moved"}, headers=from_outside())
+
+    (computer,) = home["subjects"]
+    assert (computer["id"], computer["name"]) == ("DESK-ONE", "DESK-ONE")
+    assert (computer["href"], computer["gone"]) == (None, False)
+    assert answer.status_code == 200, answer.text
+    (told,) = answer.json()["items"][0]["subjects"]
+    assert (told["kind"], told["id"], told["name"]) == ("computer", UNNAMED, None)
+    assert "DESK-ONE" not in answer.text

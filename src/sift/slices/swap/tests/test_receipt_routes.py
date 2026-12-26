@@ -19,6 +19,7 @@ from sift.slices.swap import leftovers, receipt, token, undo_task
 from sift.slices.swap.device import device_id_of
 from sift.slices.swap.guest import GuestSession
 from sift.slices.swap.models import ReceiptUndo
+from sift.slices.swap.router import BEING_UNDONE
 from sift.slices.swap.tests.test_router import world  # noqa: F401 (the routes' world)
 from sift.slices.swap.tests.test_session import VIEWER
 
@@ -245,6 +246,45 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
     await store.end(other, state="ended", reason="ended_by_you", now=2)
     nothing = await client.post(f"/api/swap/receipts/{other}/undo")
     assert nothing.status_code == 409 and "added no files" in nothing.text
+
+
+async def test_two_presses_of_undo_at_once_begin_it_once(world: Any) -> None:  # noqa: F811
+    """The second press lands while the first is still reading what the swap made."""
+    client, sessions, _hoster, _route = world
+    app = client._transport.app
+    swap = "01HRECEIPTROUTES00000003"
+    path = f"/api/swap/receipts/{swap}/undo"
+    other: list[Any] = []
+
+    class _PressedMeanwhile(_Content):
+        async def existing_ids(self, asset_ids: list[str]) -> set[str]:
+            if not other:
+                other.append(None)
+                other[0] = await client.post(path)
+            return await super().existing_ids(asset_ids)
+
+    queue = _Queue()
+    provide(app, wiring.LIBRARY, _Folders())
+    provide(app, wiring.ACCESS, SimpleNamespace())
+    provide(app, wiring.QUEUE, queue)
+    provide(app, wiring.CONTENT, _PressedMeanwhile())
+    store = sessions.store
+    await store.create(swap, role="guest", started_at=1, started_by=VIEWER)
+    await store.add_sent(swap, files=1, sent_bytes=10)
+    await store.database.execute(
+        "UPDATE swap_sessions SET folder_id = 'f-swap' WHERE id = ?", (swap,)
+    )
+    await store.end(swap, state="done", reason="done", now=2)
+
+    first = await client.post(path)
+
+    assert other[0].status_code == 200 and other[0].json()["undoing"]
+    assert (first.status_code, first.json()["detail"]) == (409, BEING_UNDONE)
+    assert queue.queued == [(undo_task.UNDO_SWAP, {"session": swap})], "one task"
+    (said,) = await store.database.fetch_all(
+        "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = 'swap_undone'", ()
+    )
+    assert said["n"] == 1, "History says one Undo"
 
 
 class _Refusing(_Remover):

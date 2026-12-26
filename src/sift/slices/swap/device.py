@@ -30,9 +30,29 @@ GROUP = 4
 
 DEVICE_ID = re.compile(r"^[A-Z2-7]{4}(?:-[A-Z2-7]{4}){7}$")
 
+#: What the screens say when a swap needs the device key and it is locked.
+LOCKED = (
+    "Your saved keys are locked. Enter your password in the box at the top of this page to "
+    "unlock your keys, then try again."
+)
 
-class DeviceLocked(Exception):
-    """The device key cannot be made or opened: no admin password since start, or unreadable."""
+
+class SwapRefused(Exception):
+    """A swap cannot start or join, for a reason a person can act on: the message is the words, and
+    `field` the part of the form it is about (`PASTED_FIELD`, `TUNNEL_FIELD`), where there is one."""
+
+    def __init__(self, message: str, *, field: str | None = None) -> None:
+        super().__init__(message)
+        self.field = field
+
+
+class DeviceLocked(SwapRefused):
+    """The device key cannot be made or opened: no admin password since start, or unreadable.
+    A screen says the keys are locked; `why` says which of these it was."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__(LOCKED)
+        self.why = why
 
 
 @dataclass(frozen=True, slots=True)

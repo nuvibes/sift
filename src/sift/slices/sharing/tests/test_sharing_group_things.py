@@ -67,6 +67,24 @@ def test_the_one_thing_a_group_was_given_is_named_on_the_list(
     assert (only[two], only[none]) == (None, None)
 
 
+def test_a_group_given_the_whole_library_lists_it_with_nothing_to_open(
+    client: TestClient, library: Library
+) -> None:
+    """The whole library has no id, name or folder, on its own row and beside a thing that has."""
+    inside, _, _ = _guests(client)
+    group = _group(client, "Zebrafinch", inside)
+    _give(client, group, "global", None)
+
+    whole = {"kind": "global", "id": None, "name": None, "place": None, "effect": "share"}
+    assert client.get(GROUPS).json()[0]["only"] == {**whole, "guest": None}
+    assert _things(client, group, "losing")["items"] == [{**whole, "guest": "inside"}]
+
+    _give(client, group, "tag", library.tag)
+    listed = _things(client, group)["items"]
+    assert [(one["kind"], one["id"]) for one in listed] == [("global", None), ("tag", library.tag)]
+    assert listed[1]["name"]
+
+
 def test_each_guest_and_what_they_would_lose_is_a_row_of_its_own(
     client: TestClient, library: Library
 ) -> None:

@@ -5,6 +5,8 @@ feature is turned on only once its files are in, and that nothing unchecked is e
 from __future__ import annotations
 
 import asyncio
+import threading
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
@@ -446,9 +448,23 @@ def test_put_off_it_is_suggested_no_more(client: Any) -> None:
     assert admin.get("/api/performance/models").json()["suggested"] is False
 
 
+@pytest.fixture
+def fetch_held_open(client: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A fetch that downloads nothing and stays open until the test ends."""
+    release = threading.Event()
+
+    async def held(_context: object, **_: object) -> None:
+        await asyncio.to_thread(release.wait)
+
+    monkeypatch.setattr(models_offer, "fetch_all", held)
+    yield
+    # Before the app stops, which waits for the job.
+    release.set()
+
+
 @pytest.mark.integration
 def test_a_press_queues_one_job_and_a_second_press_joins_it(
-    client: Any, monkeypatch: pytest.MonkeyPatch
+    client: Any, fetch_held_open: None
 ) -> None:
     admin = _as(client, "admin")
     first = admin.post("/api/performance/models").json()
@@ -501,6 +517,11 @@ def test_an_amd_card_is_offered_its_own_small_runtime_and_refused_while_unchecke
         "available": False,
     }
 
+    async def stopped(_s: Settings, *, progress: Any = None) -> bool:
+        return False
+
+    # The press queues a job, which would download the runtime.
+    monkeypatch.setattr(dml, "install", stopped)
     monkeypatch.setattr(dml, "pinned", lambda: True)
     started = admin.post("/api/performance/accelerator").json()
     assert started["job_id"] is not None

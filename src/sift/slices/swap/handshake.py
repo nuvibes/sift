@@ -45,10 +45,9 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from sift.kernel.text import clean_stored_text
-from sift.slices.swap.device import (
-    Device,
-    device_id_of,
-)
+from sift.slices.swap.device import LOCKED as LOCKED
+from sift.slices.swap.device import Device, device_id_of
+from sift.slices.swap.device import SwapRefused as SwapRefused
 from sift.slices.swap.frames import Chunk as Chunk
 from sift.slices.swap.frames import Conn as Conn
 from sift.slices.swap.frames import ProtocolError as ProtocolError
@@ -252,10 +251,6 @@ _KEY_CONTEXT = b"sift-swap-key-2"
 
 #: What the screens say when a swap cannot start. Each is shown as it is.
 NO_TUNNEL = "A swap goes through a tunnel on your side too. Choose a tunnel, then join again."
-LOCKED = (
-    "Your saved keys are locked. Enter your password in the box at the top of this page to "
-    "unlock your keys, then try again."
-)
 #: A guest tunnel on the server the token names, or leaving from its address, has its dial answered
 #: by that server and never reaches them. Refused before dialling (`SwapSessions.join`).
 SAME_SERVER = (
@@ -295,15 +290,6 @@ EXIT_WAIT_SECONDS = 30.0
 PASTED_FIELD = "token"
 TUNNEL_FIELD = "tunnel_id"
 FOLDER_FIELD = "dest_folder_id"
-
-
-class SwapRefused(Exception):
-    """A swap cannot start or join, for a reason a person can act on: the message is the words, and
-    `field` the part of the form it is about (`PASTED_FIELD`, `TUNNEL_FIELD`), where there is one."""
-
-    def __init__(self, message: str, *, field: str | None = None) -> None:
-        super().__init__(message)
-        self.field = field
 
 
 @dataclass(frozen=True, slots=True)

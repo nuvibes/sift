@@ -17,10 +17,12 @@ import io
 import json
 import os
 import re
+import ssl
 import sys
 import zipfile
+from email.message import Message
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -240,6 +242,168 @@ def test_a_download_with_the_right_digest_is_kept(
     )
 
     assert dest.read_bytes() == payload
+
+
+class _Upstream:
+    """An address that gives each answer in turn, the last one for good, on a clock that only
+    the waits and `each_takes` move."""
+
+    def __init__(
+        self,
+        module: ModuleType,
+        monkeypatch: pytest.MonkeyPatch,
+        *answers: Exception | bytes | io.BytesIO,
+        each_takes: float = 0,
+    ) -> None:
+        self.answers = list(answers)
+        self.each_takes = each_takes
+        self.asked = 0
+        self.now = 0.0
+        self.waits: list[float] = []
+        monkeypatch.delenv("VENDOR_SEED", raising=False)
+        monkeypatch.setattr(module.urllib.request, "urlopen", self._answer)
+        clock = SimpleNamespace(sleep=self._sleep, monotonic=lambda: self.now)
+        monkeypatch.setattr(module, "time", clock)
+
+    def _answer(self, *_a: object, **_k: object) -> io.BytesIO:
+        self.asked += 1
+        self.now += self.each_takes
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(answer) if isinstance(answer, bytes) else answer
+
+    def _sleep(self, seconds: float) -> None:
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+def _http_error(module: ModuleType, code: int, retry_after: str | None = None) -> Exception:
+    headers = Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    refused = module.urllib.error.HTTPError(ADDRESS, code, "refused", headers, None)
+    assert isinstance(refused, Exception)
+    return refused
+
+
+class _CutShort(io.BytesIO):
+    """A response whose connection dropped with bytes still owed."""
+
+    length = 7
+
+
+ADDRESS = "https://example.invalid/tool.exe"
+RELEASE = b"the release"
+DIGEST = hashlib.sha256(RELEASE).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        lambda module: _http_error(module, 503),
+        lambda module: _http_error(module, 429),
+        lambda _module: TimeoutError("timed out"),
+        lambda module: module.urllib.error.URLError(TimeoutError("timed out")),
+        lambda module: module.urllib.error.URLError(ssl.SSLEOFError("cut in the handshake")),
+        lambda _module: ConnectionResetError("reset"),
+        lambda _module: _CutShort(b"the"),
+    ],
+    ids=["503", "429", "timeout", "timeout-connecting", "tls-cut", "reset", "cut-short"],
+)
+def test_a_temporary_refusal_is_asked_again_and_the_release_lands(
+    fetcher: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, refusal: Any
+) -> None:
+    upstream = _Upstream(fetcher, monkeypatch, refusal(fetcher), RELEASE)
+    dest = tmp_path / "vendor" / "_cache" / "tool-1.0.exe"
+
+    fetcher.fetch(ADDRESS, dest, DIGEST)
+
+    assert dest.read_bytes() == RELEASE
+    assert upstream.asked == 2
+    assert upstream.waits == [fetcher.RETRY_WAITS_S[0]]
+
+
+def test_the_bytes_of_a_second_try_are_held_to_the_digest(
+    fetcher: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _Upstream(fetcher, monkeypatch, _http_error(fetcher, 503), b"not the release")
+    dest = tmp_path / "vendor" / "_cache" / "tool-1.0.exe"
+
+    with pytest.raises(SystemExit, match="MISMATCH"):
+        fetcher.fetch(ADDRESS, dest, DIGEST)
+
+    assert list(dest.parent.iterdir()) == []
+
+
+def test_a_refusal_that_never_ends_fails_as_itself_after_the_last_try(
+    fetcher: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    refused = _http_error(fetcher, 503)
+    upstream = _Upstream(fetcher, monkeypatch, refused)
+    dest = tmp_path / "vendor" / "_cache" / "tool-1.0.exe"
+
+    with pytest.raises(fetcher.urllib.error.HTTPError) as failed:
+        fetcher.fetch(ADDRESS, dest, DIGEST)
+
+    assert failed.value is refused
+    assert upstream.waits == list(fetcher.RETRY_WAITS_S)
+    assert upstream.waits == sorted(set(upstream.waits)), "each wait is longer than the last"
+    assert upstream.asked == len(upstream.waits) + 1
+    assert list(dest.parent.iterdir()) == []
+
+
+def test_tries_that_each_time_out_stop_within_the_limit(
+    fetcher: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    upstream = _Upstream(fetcher, monkeypatch, TimeoutError("timed out"), each_takes=120)
+
+    with pytest.raises(TimeoutError):
+        fetcher.fetch(ADDRESS, tmp_path / "vendor" / "_cache" / "tool-1.0.exe", DIGEST)
+
+    assert upstream.asked == 2
+    assert upstream.now <= fetcher.RETRY_WITHIN_S + 120
+
+
+@pytest.mark.parametrize("code", [403, 404])
+def test_a_refusal_that_is_final_is_asked_once(
+    fetcher: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: int
+) -> None:
+    """At one address: `fetch` asks the mirror for a 404."""
+    upstream = _Upstream(fetcher, monkeypatch, _http_error(fetcher, code))
+
+    with pytest.raises(fetcher.urllib.error.HTTPError):
+        fetcher._download(ADDRESS, tmp_path / "tool.part")
+
+    assert upstream.asked == 1
+    assert upstream.waits == []
+
+
+def test_a_certificate_that_is_refused_is_asked_once(
+    fetcher: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    untrusted = fetcher.urllib.error.URLError(ssl.SSLCertVerificationError("not trusted"))
+    upstream = _Upstream(fetcher, monkeypatch, untrusted)
+
+    with pytest.raises(fetcher.urllib.error.URLError):
+        fetcher._download(ADDRESS, tmp_path / "tool.part")
+
+    assert upstream.asked == 1
+
+
+@pytest.mark.parametrize(
+    ("said", "waited"),
+    [("40", 40), ("1", 5), ("3600", 5), ("Fri, 25 Dec 2026 12:00:00 GMT", 5)],
+    ids=["longer", "shorter", "too-long", "a-date"],
+)
+def test_the_wait_a_server_asks_for_is_kept_when_it_is_a_sane_one(
+    fetcher: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, said: str, waited: int
+) -> None:
+    upstream = _Upstream(fetcher, monkeypatch, _http_error(fetcher, 503, said), RELEASE)
+
+    fetcher._download(ADDRESS, tmp_path / "tool.part")
+
+    assert upstream.waits == [waited]
 
 
 def test_a_bare_executable_is_laid_out_under_the_name_the_manifest_gives(

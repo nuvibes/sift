@@ -11,12 +11,21 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from structlog.testing import capture_logs
 
 from sift.kernel import messages
 from sift.kernel.access import Effect, ObjectType
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.ids import new_id
-from sift.slices.swap import lock, offer, request_things, requests, schema, sent_to_guests
+from sift.slices.swap import (
+    lock,
+    offer,
+    receipt,
+    request_things,
+    requests,
+    schema,
+    sent_to_guests,
+)
 from sift.slices.swap.live import _Live
 from sift.slices.swap.models import Chosen
 from sift.slices.swap.request_history import asked_line
@@ -226,6 +235,61 @@ async def test_a_thing_gone_or_unseen_is_left_out_and_said(rig: Rig) -> None:  #
     assert [one["id"] for one in row["files"]["items"]] == [other]
 
 
+async def test_a_song_is_asked_for_and_sent_with_the_files_the_guest_may_see(rig: Rig) -> None:  # noqa: F811
+    world, song = rig.world, new_id()
+    await rig.database.execute(
+        "INSERT INTO songs (id, name, name_sort, created_at, created_by_kind)"
+        " VALUES (?, 'Harbour Lights', 'harbour lights', ?, 'user')",
+        (song, _EPOCH),
+    )
+    # On a file the guest is shared, and on one they are not.
+    for asset_id in (world.solo, world.loose):
+        await rig.database.execute(
+            "INSERT INTO song_files (asset_id, song_id, source, added_at) VALUES (?, ?, NULL, 0)",
+            (asset_id, song),
+        )
+
+    asked = await _ask(rig, ("song", song), ("song", new_id()))
+
+    assert asked.status_code == 200, asked.text
+    assert _listed(asked.json()) == [("song", song, "Harbour Lights", True, 1)]
+    approved = await _approve(rig, asked.json()["id"])
+    assert approved.status_code == 200, approved.text
+    session_id = approved.json()["session_id"]
+    row = await rig.sessions.row(session_id)
+    assert row is not None and row.chosen == [{"kind": "song", "id": song}]
+    assert rig.requests._approved[session_id] == {world.solo}
+
+
+async def test_a_collection_deleted_since_is_left_off_the_card_and_counted(rig: Rig) -> None:  # noqa: F811
+    world = rig.world
+    things = (("collection", world.collection), ("photo_set", world.photo_set))
+    asked = (await _ask(rig, *things)).json()
+    assert asked["files"]["total"] == 2
+    await rig.database.execute("DELETE FROM collections WHERE id = ?", (world.collection,))
+
+    rig.as_(rig.actors.admin)
+    (row,) = await rig.listed()
+
+    assert _listed(row) == [("photo_set", world.photo_set, "photo set", True, 1)]
+    assert (row["deleted_things"], row["no_longer_shared"]) == (1, 0)
+    approved = await _approve(rig, asked["id"])
+    opened = await rig.sessions.row(approved.json()["session_id"])
+    assert opened is not None and opened.chosen == [{"kind": "photo_set", "id": world.photo_set}]
+
+
+async def test_a_guest_turned_off_may_see_none_of_what_they_asked_for(rig: Rig) -> None:  # noqa: F811
+    world = rig.world
+    await _ask(rig, ("person", world.person))
+    await rig.database.execute("UPDATE users SET disabled = 1 WHERE id = ?", (rig.actors.guest.id,))
+
+    rig.as_(rig.actors.admin)
+    (row,) = await rig.listed()
+
+    assert _listed(row) == [("person", world.person, "person", False, None)]
+    assert (row["state"], row["no_longer_shared"]) == ("withdrawn", 1)
+
+
 async def test_things_with_nothing_left_refuse_approve_as_files_do(rig: Rig) -> None:  # noqa: F811
     world, guest = rig.world, rig.actors.guest
     asked = (await _ask(rig, ("tag", world.tag))).json()
@@ -307,6 +371,13 @@ async def test_what_a_guest_was_sent_is_said_on_their_next_request(rig: Rig) -> 
     assert (await rig.client.get(f"/api/swap/sent/{guest.id}")).json()["total"] == 2
 
 
+async def test_a_request_of_a_guest_sent_nothing_lists_nothing_sent(rig: Rig) -> None:  # noqa: F811
+    asked = (await _ask(rig, ("person", rig.world.person), files=(rig.world.twin,))).json()
+    rig.as_(rig.actors.admin)
+    sent = await rig.client.get(f"/api/swap/requests/{asked['id']}/sent")
+    assert (sent.status_code, sent.json()) == (200, {"items": [], "total": 0})
+
+
 async def test_a_guest_reads_nobodys_record_of_what_was_sent(rig: Rig) -> None:  # noqa: F811
     world, guest = rig.world, rig.actors.guest
     asked = (await _ask(rig, files=(world.solo,))).json()
@@ -339,6 +410,25 @@ async def test_a_swap_that_ends_says_which_files_it_sent_whole(rig: Rig) -> None
     sending.done_files = set()
     await _Live.keep_receipt(cast(Any, live))
     assert len(told) == 1, "a swap that sent nothing tells nobody"
+
+
+async def test_a_swap_ends_though_what_it_sent_cannot_be_kept(rig: Rig) -> None:  # noqa: F811
+    asked = (await _ask(rig, files=(rig.world.solo,))).json()
+    opened = (await _approve(rig, asked["id"])).json()["session_id"]
+    live = cast(Any, rig.sessions.live(opened))
+    live.offer = SimpleNamespace(files=[SimpleNamespace(key=rig.world.solo)])
+    live.done_files = {0}
+    await rig.database.execute("DROP TABLE swap_sent")
+
+    with capture_logs() as written:
+        await rig.sessions.end(opened)
+
+    (said,) = [one for one in written if one["event"] == "swap.sent_not_kept"]
+    assert (said["swap"], said["error"]) == (live.short_id, "OperationalError")
+    row = await rig.sessions.row(opened)
+    assert row is not None and row.state == "ended"
+    assert rig.sessions.live(opened) is None
+    assert await receipt.read(rig.database, opened) is not None, "its receipt is kept"
 
 
 async def test_the_step_adds_things_and_sent_beside_requests_already_kept(rig: Rig) -> None:  # noqa: F811

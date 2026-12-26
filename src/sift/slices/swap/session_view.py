@@ -76,7 +76,7 @@ def refused_page(live: _Live | None, *, offset: int, limit: int) -> RefusedFiles
     if receiving is None or receiving.offer is None:
         return RefusedFiles()
     return RefusedFiles(
-        files=refused_files(receiving, offset=offset, limit=limit),
+        files=refused_files(receiving.offer, receiving.refusals, offset=offset, limit=limit),
         total=len(receiving.refusals),
     )
 

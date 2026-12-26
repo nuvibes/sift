@@ -5,6 +5,8 @@ short between two pages is finished by the next from the mark."""
 
 from __future__ import annotations
 
+import math
+from functools import partial
 from typing import Any
 
 import pytest
@@ -13,6 +15,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.access import merging
 from sift.kernel.access.viewer import Role
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     JobCanceled,
@@ -49,6 +52,8 @@ class _Reindexed:
 
 @pytest.fixture
 def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pages of `PAGE`, whatever a write takes on a busy machine: no hold is over this target."""
+    monkeypatch.setattr(merge_task, "PagePacer", partial(PagePacer, target_ms=math.inf))
     monkeypatch.setattr(merge_task, "PAGE_FIRST", PAGE)
     monkeypatch.setattr(merge_task, "PAGE_MOST", PAGE)
 

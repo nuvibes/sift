@@ -17,7 +17,7 @@ import pytest
 
 from sift.kernel import log as log_module
 from sift.kernel.log import redact
-from sift.slices.download.sources import cookie_health, subproc
+from sift.slices.download.sources import cookie_health, redgifs, subproc
 from sift.slices.download.sources import downloader as downloader_mod
 from sift.slices.download.sources import fetcher as fetcher_mod
 from sift.slices.download.sources import tiktok as tiktok_mod
@@ -269,6 +269,12 @@ async def test_a_refusal_on_a_site_cookies_cannot_help_is_the_failure_it_always_
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: HTTP Error 403: Forbidden"))
     )
+
+    async def nobody(_url: str, **_kwargs: object) -> None:
+        return None
+
+    # Its uploader is asked of the Site itself, ahead of the tool.
+    monkeypatch.setattr(redgifs, "resolve_username", nobody)
     # RedGIFs: fetched by the tool, and its record says cookies do not help.
     with pytest.raises(LoginRequired) as caught:
         await Downloader().fetch("https://www.redgifs.com/watch/abc", into=tmp_path)

@@ -23,7 +23,13 @@ from sift.slices.auth import require_admin
 from sift.slices.delete.service import Deleter
 from sift.slices.swap import receipt, receipt_lists, undo_plan
 from sift.slices.swap.ingest import ArrivingPerson, LandingSession
-from sift.slices.swap.models import ReceiptListed, ReceiptThings, ReceiptUndo, RefusedFile
+from sift.slices.swap.models import (
+    ReceiptListed,
+    ReceiptThings,
+    ReceiptUndo,
+    RefusedFile,
+    RefusedWhy,
+)
 from sift.slices.swap.store import SessionStore
 from sift.slices.swap.tests.test_ingest import (  # noqa: F401 (the landing's own fixtures)
     Lander,
@@ -320,16 +326,9 @@ async def test_an_undo_begun_before_names_were_kept_stays_counts_alone(
 
 
 def test_the_receipt_keeps_the_first_refused_files_with_why() -> None:
-    offered = [SimpleNamespace(title=f"Clip {at}", size=1) for at in range(70)]
-    receiving = SimpleNamespace(
-        verified=set(),
-        done_files=set(),
-        failed_files=set(),
-        refusals=dict.fromkeys(range(70), "strip"),
-        offer=SimpleNamespace(files=offered),
-        groups=None,
-    )
-    assert receipt.refused_files(receiving, offset=69, limit=9) == [  # type: ignore[arg-type]
+    offered: Any = SimpleNamespace(files=[SimpleNamespace(title=f"Clip {at}") for at in range(70)])
+    refusals: dict[int, RefusedWhy] = dict.fromkeys(range(70), "strip")
+    assert receipt.refused_files(offered, refusals, offset=69, limit=9) == [
         RefusedFile(title="Clip 69", reason="strip")
     ]
 
@@ -386,6 +385,18 @@ async def test_the_routes_say_the_refused_files_and_an_old_receipt_says_its_coun
     )
     undone = await said("01HREFUSEDBEFORE")
     assert undone["undo"]["people"] == 1 and undone["listed"] == []
+
+    # A list that is not one: the receipt opens all the same, and says the lists it can read.
+    people = {"rows": [["p-gone", "Bryn Calloway", []]], "total": 1}
+    lists = {"people": people, "sites": "Clipyard", "in_use": {"total": 2}}
+    await store.database.execute(
+        "UPDATE swap_receipts SET undo = ? WHERE session_id = '01HREFUSEDBEFORE'",
+        (json.dumps({"files": 4, "people": 1, "sites": 1, "in_use": 2, "lists": lists}),),
+    )
+    part = await said("01HREFUSEDBEFORE")
+    assert (part["undo"]["sites"], part["undo"]["in_use"]) == (1, 2)
+    (only,) = part["listed"]
+    assert (only["which"], only["one"]["name"]) == ("people", "Bryn Calloway")
 
     for address in ("nope/listed/refused", "nope/listed/people"):
         assert (await client.get(f"/api/swap/receipts/{address}")).status_code == 404

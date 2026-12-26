@@ -17,7 +17,7 @@ from typing import Any, cast
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from structlog.testing import capture_logs
 
 import sift.main  # noqa: F401 (every component registers its tables on import)
@@ -36,7 +36,8 @@ from sift.slices.auth import csrf_protect, current_viewer, master_key
 from sift.slices.messages.sentences import HOLDS, held_by, names_of, sentence_of
 from sift.slices.sharing.service import SharingService
 from sift.slices.swap import lock, requests, router_requests
-from sift.slices.swap.handshake import REASON_DONE
+from sift.slices.swap.device import ensure_device
+from sift.slices.swap.handshake import LOCKED, REASON_DONE
 from sift.slices.swap.models import Chosen
 from sift.slices.swap.router import router
 from sift.slices.swap.router_requests import REQUESTS, answers
@@ -766,6 +767,111 @@ async def test_the_asker_alone_is_told_when_their_token_code_or_end_comes(
         conn.close()
     finally:
         changes.listens(None)
+
+
+async def test_as_its_swap_ends_a_request_hands_out_neither_token_nor_code(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Read once the end is written and before the running swap is let go."""
+    asked = (await rig.ask(rig.world.solo)).json()["id"]
+    rig.as_(rig.actors.admin)
+    opened = (
+        await rig.client.post(
+            f"/api/swap/requests/{asked}/approve", json={"tunnel_id": "tunnel-host"}
+        )
+    ).json()["session_id"]
+    rig.as_(rig.actors.guest)
+    end = rig.sessions.store.end
+    read: list[dict[str, Any]] = []
+
+    async def read_as_it_ends(session_id: str, **how: Any) -> bool:
+        ended = await end(session_id, **how)
+        facts = rig.sessions.facts(session_id)
+        assert facts is not None and facts.token, "the swap still holds its token"
+        read.extend(await rig.listed("/mine"))
+        return ended
+
+    monkeypatch.setattr(rig.sessions.store, "end", read_as_it_ends)
+    await rig.sessions.end(opened)
+
+    (mine,) = read
+    assert (mine["state"], mine["token"], mine["code"], mine["token_expires"]) == (
+        "ended",
+        None,
+        None,
+        None,
+    )
+
+
+async def test_an_admins_answer_to_a_request_that_is_not_there_is_refused(rig: Rig) -> None:
+    rig.as_(rig.actors.admin)
+    missing = new_id()
+    approved = await rig.client.post(
+        f"/api/swap/requests/{missing}/approve", json={"tunnel_id": "tunnel-host"}
+    )
+    declined = await _press(rig, missing, "decline")
+    sent = await rig.client.get(f"/api/swap/requests/{missing}/sent")
+    for answer in (approved, declined, sent):
+        assert (answer.status_code, answer.json()["detail"]) == (404, requests.NO_REQUEST)
+    assert rig.sessions._live == {}, "no swap is opened"
+    assert await _acts(rig) == [], "and History says no decline"
+
+
+async def test_approve_with_the_keys_locked_says_so_and_the_request_waits(rig: Rig) -> None:
+    admin = rig.actors.admin
+    asked = (await rig.ask(rig.world.solo)).json()["id"]
+    # A device made earlier: its id needs no key, so only the refusal stops the swap.
+    await ensure_device(rig.sessions.store, rig.sessions.secrets, _MASTER)
+    app = cast(Any, rig.client._transport).app
+    app.dependency_overrides[master_key] = lambda: None
+    rig.as_(admin)
+
+    refused = await rig.client.post(
+        f"/api/swap/requests/{asked}/approve", json={"tunnel_id": "tunnel-host"}
+    )
+
+    assert (refused.status_code, refused.json()["detail"]) == (409, LOCKED)
+    tunnels = _Tunnels(_View("hosts", True))
+    approve, _ = answers(lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: None)
+    with pytest.raises(HTTPException) as pressed:
+        await approve(admin, asked)
+    assert (pressed.value.status_code, pressed.value.detail) == (409, LOCKED)
+    assert rig.sessions._live == {}, "no swap is opened"
+    (row,) = await rig.listed()
+    assert (row["state"], row["session_id"]) == ("waiting", None)
+
+
+async def test_a_guest_turned_off_while_an_admin_approves_is_sent_nothing(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Turned off after what they may see was read, and before the swap's files are."""
+    guest, admin = rig.actors.guest, rig.actors.admin
+    asked = (await rig.ask(rig.world.solo)).json()["id"]
+    load = rig.access.load_viewer
+
+    async def turned_off_first(user_id: str, **how: Any) -> Viewer | None:
+        await rig.database.execute("UPDATE users SET disabled = 1 WHERE id = ?", (user_id,))
+        return await load(user_id, **how)
+
+    monkeypatch.setattr(rig.access, "load_viewer", turned_off_first)
+    rig.as_(admin)
+    refused = await rig.client.post(
+        f"/api/swap/requests/{asked}/approve", json={"tunnel_id": "tunnel-host"}
+    )
+
+    assert (refused.status_code, refused.json()["detail"]) == (
+        409,
+        requests.nothing_left(guest_name(guest)),
+    )
+    assert rig.sessions._live == {}, "no swap is opened"
+    (row,) = await rig.listed()
+    assert (row["state"], row["session_id"]) == ("withdrawn", None)
+
+
+async def test_with_no_swap_under_way_none_is_listed(rig: Rig) -> None:
+    rig.as_(rig.actors.admin)
+    answer = await rig.client.get("/api/swap/running")
+    assert (answer.status_code, answer.json()) == (200, {"items": [], "total": 0})
 
 
 async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> None:

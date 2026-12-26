@@ -239,6 +239,21 @@ def test_no_two_retired_phrases_undo_each_other() -> None:
         assert retired_words(f"{one} {other}") == f"{one} {other}"
 
 
+async def test_created_by_a_user_the_row_does_not_name_is_nobody_s_to_claim(
+    temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    """An older row says a user made it and not which: neither reader is told it was them."""
+    await temp_db.execute(
+        "INSERT INTO people (id, name, created_at, created_by_kind) VALUES (?, ?, 0, 'user')",
+        (PERSON, NAME),
+    )
+
+    for reader in (actors.admin, actors.guest):
+        made = await made_by(temp_db, reader, "person", PERSON)
+        assert made is not None
+        assert (made.actor, made.user_name) == (By.SOMEBODY, None)
+
+
 async def test_created_by_names_another_user_to_an_admin_alone(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:

@@ -7,6 +7,8 @@ what a search needs is open to anybody signed in. Status answers on every instal
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -49,6 +51,21 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as running:
         yield running
+
+
+@pytest.fixture
+def fetch_held_open(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A fetch that downloads nothing and stays open until the test ends."""
+    release = threading.Event()
+
+    async def held(self: SemanticService, **_: object) -> list[str]:
+        await asyncio.to_thread(release.wait)
+        return []
+
+    monkeypatch.setattr(SemanticService, "install_models", held)
+    yield
+    # Before the app stops, which waits for the job.
+    release.set()
 
 
 def db_path(client: TestClient) -> Path:
@@ -244,7 +261,9 @@ def test_the_models_are_not_fetched_while_the_feature_is_off(client: TestClient)
     assert answer.status_code == 409
 
 
-def test_fetching_the_models_queues_a_job_once_it_is_on(client: TestClient) -> None:
+def test_fetching_the_models_queues_a_job_once_it_is_on(
+    client: TestClient, fetch_held_open: None
+) -> None:
     sign_in(client, "admin")
     switch_on(client)
 

@@ -672,8 +672,7 @@ class SwapRequests:
         return None if row is None else _request(row)
 
     async def _files_of(self, request_ids: Sequence[str]) -> dict[str, tuple[str, ...]]:
-        if not request_ids:
-            return {}
+        """The files each of these requests names; at least one request is asked about."""
         statement, values = in_clause(_FILES, list(request_ids))
         files: dict[str, list[str]] = {}
         for row in await self._db.fetch_all(statement, values):

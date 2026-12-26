@@ -13,6 +13,7 @@ import pytest
 import sift.main  # noqa: F401 (every component registers its tables on import)
 from sift.kernel.access import Viewer
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.slices.suggestions import service_folders
 from sift.slices.suggestions.service import SuggestionService
 from sift.slices.suggestions.tests.conftest import FakeFaces, Library
@@ -30,8 +31,10 @@ _ON = (
 
 @pytest.fixture(autouse=True)
 def _small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(service_folders, "PRESS_FIRST_PAGE", PAGE)
-    monkeypatch.setattr(service_folders, "PRESS_MOST_PAGE", PAGE)
+    """The same pages however slow the disk: a slow write would shrink the next one."""
+    monkeypatch.setattr(
+        service_folders, "PagePacer", lambda _first, **_more: PagePacer(PAGE, most=PAGE, least=PAGE)
+    )
 
 
 async def test_a_take_back_is_a_write_per_page_and_an_interrupted_one_finishes(

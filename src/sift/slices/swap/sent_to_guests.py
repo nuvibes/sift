@@ -105,8 +105,6 @@ async def keep(
     """Write down that this guest was sent these files in this swap; a file sent again keeps the
     day and the swap it was first sent in. Told, so the Swaps page an admin has open reads what
     was sent again."""
-    if not asset_ids:
-        return
     async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
         await connection.execute(
             _KEEP,

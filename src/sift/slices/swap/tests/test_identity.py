@@ -447,15 +447,17 @@ async def test_a_device_key_that_is_locked_or_not_its_ids_is_not_handed_out(
     try:
         store, secrets = SessionStore(database), SecretStore(database)
         made = await device.ensure_device(store, secrets, _MASTER, now=_NOW)
-        with pytest.raises(device.DeviceLocked, match="sealed"):
+        with pytest.raises(device.DeviceLocked) as sealed:
             await device.device_of(store, secrets, None)
+        assert "sealed" in sealed.value.why
 
         # The row names another id than the key it holds: refused rather than signing as it.
         row = await store.device()
         assert row is not None
         await store.replace_device(device.device_id_of(bytes(32)), row.key_secret_id, _NOW)
-        with pytest.raises(device.DeviceLocked, match="does not match its id"):
+        with pytest.raises(device.DeviceLocked) as other:
             await device.device_of(store, secrets, _MASTER)
+        assert "does not match its id" in other.value.why
         assert made
     finally:
         await database.close()
@@ -468,8 +470,10 @@ async def test_a_reset_needs_the_keys_and_on_a_fresh_install_makes_the_first_id(
     database = await _database(tmp_path)
     try:
         store, secrets = SessionStore(database), SecretStore(database)
-        with pytest.raises(device.DeviceLocked):
+        # A refusal like any other of a swap, so whichever route meets it says these words.
+        with pytest.raises(device.SwapRefused) as locked:
             await device.reset(store, secrets, None)
+        assert str(locked.value) == device.LOCKED
 
         made = await device.reset(store, secrets, _MASTER, now=_NOW)
 

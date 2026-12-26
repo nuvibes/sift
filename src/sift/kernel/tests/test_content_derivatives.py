@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from hypothesis import given
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 # A fingerprint write records an event through the ledger door, and the door writes into the
@@ -337,6 +337,7 @@ def test_a_derivative_path_cannot_be_talked_out_of_the_cache(asset_id: str, exte
         max_size=4,
     ),
 )
+@settings(suppress_health_check=[HealthCheck.too_slow])
 def test_a_derivative_always_lands_under_the_cache_directory(
     kind: DerivativeKind, extension: str, params: dict[str, Any]
 ) -> None:

@@ -374,6 +374,27 @@ access_part() {  # access_part <k>
     src/sift/slices/watermarks/tests/test_filing.py src/sift/slices/stash_migration/tests/test_run.py \
     src/sift/slices/suggestions/tests/test_suggestions.py \
     src/sift/slices/search/tests/test_forget_gone.py \
+    src/sift/slices/sharing/tests/test_sharing_group_things.py \
+    src/sift/slices/sharing/tests/test_sharing_groups.py \
+    src/sift/slices/sharing/tests/test_sharing_history.py \
+    src/sift/slices/swap/tests/test_receipt_lists.py \
+    src/sift/slices/swap/tests/test_a_folder_kept_from_swaps.py \
+    src/sift/slices/swap/tests/test_history_words.py \
+    src/sift/slices/faces/tests/test_export_waiting.py \
+    src/sift/slices/people/tests/test_off_files_history.py \
+    src/sift/slices/people/tests/test_facets_added_and_asked.py \
+    src/sift/slices/people/tests/test_merge_last_write.py \
+    src/sift/slices/people/tests/test_counted_lines.py \
+    src/sift/slices/photo_sets/tests/test_history.py \
+    src/sift/slices/photo_sets/tests/test_one_press_one_line.py \
+    src/sift/slices/photo_sets/tests/test_created_by_hand.py \
+    src/sift/slices/photo_sets/tests/test_old_rows_still_read.py \
+    src/sift/slices/backup/tests/test_restore_keeps_never_hidden.py \
+    src/sift/slices/delete/tests/test_activity_line.py \
+    src/sift/slices/browse/tests/test_facets.py \
+    src/sift/slices/player/tests/test_stream.py \
+    src/sift/slices/workbench/tests/test_run_counts.py \
+    tests/integration/test_every_way_a_file_is_enriched_is_counted.py \
     --cov=sift.kernel.access
 }
 _cov_access_1() { access_part 1; }

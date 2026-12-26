@@ -97,6 +97,18 @@ def test_added_is_a_span_of_days_on_the_servers_clock(client: TestClient, librar
     assert _facets(client, "people", "fav", added="2026-03-01..2026-03-02") == [("no", 1)]
 
 
+@pytest.mark.parametrize("span", ["2026-02-31", "2026-02-01..2026-02-31", "2026-13-01.."])
+def test_added_on_a_day_no_calendar_has_matches_nobody(client: TestClient, span: str) -> None:
+    """Written as a day is, so it is told from words only by asking the calendar."""
+    sign_in(client)
+    one = make_person(client, "Neve Arbor")
+    write(db_path(client), [(_CREATED, (_noon("2026-02-10"), one))])
+    assert _ids(client, "people", added="2026-02-01..2026-02-28") == [one]
+
+    assert _ids(client, "people", added=span) == []
+    assert _facets(client, "people", "fav", added=span) == []
+
+
 def test_asked_a_stash_box_bands_a_person_by_the_last_box_read(
     client: TestClient, library: Library
 ) -> None:

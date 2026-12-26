@@ -25,8 +25,7 @@ from sift.kernel.tunnels import TunnelStore
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import Part, part_of
 from sift.slices.auth import csrf_protect, current_viewer, master_key, require_admin
-from sift.slices.swap.device import DeviceLocked
-from sift.slices.swap.handshake import LOCKED, SwapRefused
+from sift.slices.swap.handshake import SwapRefused
 from sift.slices.swap.requests import (
     LISTED,
     MOST_FILES,
@@ -207,8 +206,6 @@ def refusal(error: Exception) -> HTTPException:
     """A request's refusal as the answer a screen shows."""
     if isinstance(error, RequestMissing):
         return HTTPException(status.HTTP_404_NOT_FOUND, NO_REQUEST)
-    if isinstance(error, DeviceLocked):
-        return HTTPException(status.HTTP_409_CONFLICT, LOCKED)
     return HTTPException(status.HTTP_409_CONFLICT, str(error))
 
 
@@ -474,7 +471,7 @@ async def _approve(
         await requests.approve(
             viewer, request_id, tunnel_id=tunnel_id, master_key=key, send_again=send_again
         )
-    except (RequestMissing, RequestRefused, SwapRefused, DeviceLocked) as error:
+    except (RequestMissing, RequestRefused, SwapRefused) as error:
         raise refusal(error) from None
 
 

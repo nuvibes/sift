@@ -283,6 +283,27 @@ def test_an_answer_that_named_a_site_or_a_username_names_and_links_it() -> None:
     assert username.said[-1] == Named(kind="username", id="01U", recorded="quillmoss")
 
 
+def test_an_answer_on_a_folder_that_does_not_say_what_it_wrote_keeps_its_stored_words() -> None:
+    """Everything else a line needs is here, so what is missing is the only reason for no line: a
+    Yes with no record of what it wrote would read as "added 0 files", and an act this reader does
+    not know would read as a Yes."""
+    known: dict[str, Any] = {
+        "object_kind": "person",
+        "object_id": "01P",
+        "object_name": "quillmoss",
+        "subjects": (Subject(kind="folder", id="01F", name="Shoots"),),
+    }
+    written = CONFIRMED["written"]
+    assert folders_said(_receipt({"kind": "confirmed", "written": written}, **known)) is not None
+    payloads: list[dict[str, object]] = [
+        {"kind": "confirmed"},
+        {"kind": "confirmed", "written": "not an object"},
+        {"kind": "postponed", "written": written},
+    ]
+    for payload in payloads:
+        assert folders_said(_receipt(payload, "quillmoss: 2 files", **known)) is None, payload
+
+
 def test_a_no_on_a_folder_says_who_discarded_which_name_for_which_folder() -> None:
     said = folders_said(
         _receipt(

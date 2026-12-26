@@ -23,6 +23,7 @@ import pytest
 # Imported for its side effect: the record of decisions is the workbench slice's table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer, attribute_assets_on
+from sift.kernel.access.worded import worded_or_stored
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.workbench import Workbench
@@ -379,6 +380,43 @@ async def test_a_folder_filed_without_asking_is_taken_back_whole_and_stays_taken
     for one in [*clips[1:], more]:
         assert await _people_of(temp_db, one) == set()
     assert await _answered(temp_db) == {}
+
+
+async def test_a_folder_filed_without_asking_reads_on_history_with_the_folder_and_her_linked(
+    store: Store,
+    access: Repository,
+    temp_db: Database,
+    library: Library,
+    add_file: Callable[..., Any],
+    faces: FakeFaces,
+    preferences: FakePreferences,
+    name_folders: Callable[[], Any],
+    admin: Viewer,
+) -> None:
+    """The line History draws for the silent write, through the one reader every History screen
+    asks: worded from what the receipt recorded, so her name and the folder's are today's."""
+    decisions = DecisionStore(temp_db)
+    service = SuggestionService(
+        store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
+    )
+    board = Workbench()
+    board.register(FiledQueue(service))
+    nadia = await _person(temp_db, "Nadia Vance")
+    await _files(library, add_file, "Videos", 5)
+    await name_folders()
+    faces.looked = {"Videos": (5, 5)}
+    faces.named_here = {"Videos": {nadia: 5}}
+    await service.rebuild()
+    (receipt,), _ = await decisions.recent(limit=10, offset=0)
+    await temp_db.execute("UPDATE people SET name = 'Halla Nordquist' WHERE id = ?", (nadia,))
+
+    line = (await worded_or_stored(temp_db, board, admin, [(receipt, 1)]))[receipt.id]
+
+    assert line.said == "Sift added 5 files in the folder Videos to Halla Nordquist"
+    assert [(one.kind, one.id) for one in line.links] == [
+        ("folder", await _folder(temp_db, "Videos")),
+        ("person", nadia),
+    ]
 
 
 async def test_a_folder_whose_files_all_carried_her_is_recorded_and_taken_back_as_a_folder(

@@ -15,12 +15,15 @@ import argparse
 import contextlib
 import fnmatch
 import hashlib
+import http.client
 import json
 import os
 import shutil
+import ssl
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -40,6 +43,13 @@ MIRROR = "https://github.com/nuvibes/sift/releases/download/vendor-archives/"
 #: How long one recipe may take: the tunnel client with an empty module cache downloads every
 #: module it is built from, and the wheel compiles two libraries.
 RECIPE_TIMEOUT_S = 3600
+
+#: The waits before a download refused for now is asked for again, and how long after the first
+#: try another may still begin.
+RETRY_WAITS_S = (5, 15, 30, 60)
+RETRY_WITHIN_S = 180
+#: The longest `Retry-After` that is honoured.
+RETRY_AFTER_MAX_S = 60
 
 #: A file or folder is written under its name plus this, then renamed into place, so a program
 #: started during a fetch finds the old release or the new one whole, never a file being written.
@@ -114,9 +124,46 @@ def fetch(url: str, dest: Path, expected: str) -> None:
 
 
 def _download(url: str, tmp: Path) -> None:
+    """One address into `tmp`, asked for again while the refusal is a temporary one."""
     print(f"    downloading  {url}")
+    began = time.monotonic()
+    for planned in (*RETRY_WAITS_S, None):
+        try:
+            _download_once(url, tmp)
+            return
+        except (OSError, http.client.IncompleteRead) as exc:
+            if planned is None or not _temporary(exc):
+                raise
+            wait = max(planned, _retry_after(exc))
+            if time.monotonic() - began + wait > RETRY_WITHIN_S:
+                raise
+            print(f"    refused for now ({exc}), asking again in {wait} s")
+            time.sleep(wait)
+
+
+def _download_once(url: str, tmp: Path) -> None:
     with urllib.request.urlopen(url, timeout=120) as r, tmp.open("wb") as fh:  # noqa: S310 (https only)
         shutil.copyfileobj(r, fh, length=1 << 20)
+        # A read by size ends quietly when the connection drops, with this much still owed.
+        owed = getattr(r, "length", None)
+        if owed:
+            raise http.client.IncompleteRead(b"", owed)
+
+
+def _temporary(exc: Exception) -> bool:
+    """A 5xx, a 429, a timeout or a dropped connection."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code >= 500 or exc.code == 429
+    cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    dropped = (TimeoutError, ConnectionError, ssl.SSLEOFError, http.client.IncompleteRead)
+    return isinstance(cause, dropped)
+
+
+def _retry_after(exc: Exception) -> int:
+    """The seconds the server asked for, or 0 when it named none, a date or too many."""
+    said = exc.headers.get("Retry-After", "") if isinstance(exc, urllib.error.HTTPError) else ""
+    asked = int(said) if said.isascii() and said.isdigit() else 0
+    return asked if asked <= RETRY_AFTER_MAX_S else 0
 
 
 def _members(archive: Path):

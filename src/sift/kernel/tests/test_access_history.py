@@ -103,6 +103,22 @@ def test_a_receipt_declares_the_faces_it_answered_and_only_a_yes_or_a_no_counts(
 
 
 @pytest.mark.unit
+def test_a_receipt_cut_short_after_a_key_it_declares_says_nothing() -> None:
+    """Naming the key is what has it decoded, so this one is read and found broken."""
+    whole = {"subject": "person", "local_id": PERSON, "box_id": BOX, "key": "birthdate"}
+    kept = json.dumps({RECEIPT_KEPT: [{**whole, "how": KEPT_BY_THE_PRESS}]})
+    faces = json.dumps(
+        {RECEIPT_FACES: [{"person_id": PERSON, "asset_id": FILE, "how": FACE_SAID_YES}]}
+    )
+    link = json.dumps({"link": {"kind": "asset", "id": FILE, "words": "it", "href": "/a"}})
+    assert kept_answers_of(kept) and faces_answered_of(faces) and receipt_link(link)
+
+    assert kept_answers_of(kept[:-1]) == ()
+    assert faces_answered_of(faces[:-1]) == ()
+    assert receipt_link(link[:-1]) is None
+
+
+@pytest.mark.unit
 def test_a_receipt_that_declares_nothing_is_never_decoded(monkeypatch: pytest.MonkeyPatch) -> None:
     """A payload listing every file of a press is read on the event loop, once per act drawn."""
     decoded: list[str] = []

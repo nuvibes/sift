@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -44,6 +45,21 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     with TestClient(app) as running:
         yield running
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def fetch_held_open(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A fetch that downloads nothing and stays open until the test ends."""
+    release = threading.Event()
+
+    async def held(self: WatermarkService, **_: object) -> list[str]:
+        await asyncio.to_thread(release.wait)
+        return []
+
+    monkeypatch.setattr(WatermarkService, "install_models", held)
+    yield
+    # Before the app stops, which waits for the job.
+    release.set()
 
 
 def _db(client: TestClient) -> Path:
@@ -83,7 +99,7 @@ def test_a_guest_is_refused_every_endpoint(client: TestClient) -> None:
 
 
 def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_meets_them(
-    client: TestClient,
+    client: TestClient, fetch_held_open: None
 ) -> None:
     """One application for the whole walk, because each one costs seconds to boot.
 

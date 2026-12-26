@@ -113,13 +113,7 @@ def _sessions(request: Request) -> SwapSessions:
     return part_of(request, SESSIONS)
 
 
-def _refused(error: SwapRefused | device.DeviceLocked) -> HTTPException:
-    if isinstance(error, device.DeviceLocked):
-        return HTTPException(
-            status.HTTP_409_CONFLICT,
-            "Your saved keys are locked. Enter your password in the box at the top of this page "
-            "to unlock your keys, then try again.",
-        )
+def _refused(error: SwapRefused) -> HTTPException:
     # The part of the form it is about, so the form says it there (the `Sift-Field` header).
     return HTTPException(
         status.HTTP_409_CONFLICT,

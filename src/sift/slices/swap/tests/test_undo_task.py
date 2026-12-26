@@ -6,19 +6,34 @@ exactly what letting go of one row at a time in one write left."""
 from __future__ import annotations
 
 import json
+import math
 import random
 from collections.abc import AsyncIterator, Mapping
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from structlog.testing import capture_logs
 
 import sift.main  # noqa: F401 (imported for its side effect: every component registers its schema)
+from sift.kernel.access import Repository
 from sift.kernel.access.catalog import POINTING_AT, SHELL_TABLES, remove_shell_on, tables_here
 from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import PagePacer
+from sift.kernel.jobs import (
+    STOP_TO_HAND_BACK,
+    JobCanceled,
+    JobContext,
+    JobQueue,
+    registered_handlers,
+)
 from sift.kernel.sql_splice import splice
-from sift.slices.swap import receipt, undo_plan
+from sift.slices.swap import receipt, undo_plan, undo_task
+from sift.slices.swap.session import SwapSessions
 from sift.slices.swap.store import SessionStore
+from sift.slices.swap.tests.test_session import _sessions
 
 pytestmark = pytest.mark.anyio
 
@@ -117,6 +132,124 @@ async def test_a_stop_after_the_first_page_is_taken_up_from_the_plan_and_said_on
     assert await _n(library, "SELECT COUNT(*) FROM people WHERE id LIKE 'p-%'") == 0
     said = "SELECT COUNT(*) FROM workbench_decisions WHERE verb = 'swap_undone'"
     assert await _n(library, said) == 1, "History says the Undo once, at its press"
+
+
+# --- the task itself, on the queue --------------------------------------------------------------
+
+PEOPLE = 7
+PAGE = 2
+_LEFT = "SELECT COUNT(*) FROM people WHERE id LIKE 'p-%'"
+
+
+@dataclass
+class _Begun:
+    """A swap that made some People, its Undo pressed, and the task registered for it."""
+
+    db: Database
+    queue: JobQueue
+    sessions: SwapSessions
+
+    async def claimed(self) -> JobContext:
+        job = await self.queue.claim("worker")
+        assert job is not None and job.type == undo_task.UNDO_SWAP
+        assert job.payload == {"session": SWAP}
+        return JobContext(job=job, worker_id="worker", queue=self.queue)
+
+    async def run(self, context: JobContext) -> None:
+        await registered_handlers()[undo_task.UNDO_SWAP](context)
+
+
+@pytest.fixture
+async def begun(
+    library: Database,
+    tmp_path: Path,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> _Begun:
+    # Pages of two, whatever a write takes on a busy machine: no hold is over this target.
+    monkeypatch.setattr(receipt, "PagePacer", partial(PagePacer, target_ms=math.inf))
+    monkeypatch.setattr(receipt, "LET_GO_FIRST", PAGE)
+    monkeypatch.setattr(receipt, "LET_GO_MOST", PAGE)
+    sessions = _sessions(library, tmp_path)
+    await sessions.store.create(SWAP, role="guest", started_at=1, started_by=ADMIN)
+    await library.execute("UPDATE swap_sessions SET folder_id = 'f-swap' WHERE id = ?", (SWAP,))
+    await sessions.store.end(SWAP, state="done", reason="done", now=2)
+    people = [f"p-{at}" for at in range(PEOPLE)]
+    async with library.write() as connection:
+        await connection.executemany(
+            "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 1)",
+            [(one, one, one) for one in people],
+        )
+    row = await sessions.row(SWAP)
+    assert row is not None and await receipt.begin(library, row, actor_id=ADMIN)
+    await library.execute(
+        "INSERT INTO swap_undo_made (session_id, place, kind, row_id)"
+        " SELECT ?, 1, 'person', value FROM json_each(?)",
+        (SWAP, json.dumps(people)),
+    )
+    access = Repository(library, cast(Any, None))
+    undo_task.register(sessions=sessions, parts=lambda: cast(Any, (_Gone(), access, None)))
+    return _Begun(library, JobQueue(library), sessions)
+
+
+async def test_an_undo_under_way_is_handed_to_one_task_which_finishes_it(begun: _Begun) -> None:
+    assert await undo_task.resume(begun.queue, begun.sessions) == 1
+    assert await undo_task.resume(begun.queue, begun.sessions) == 0, "a task holds it already"
+    context = await begun.claimed()
+
+    await begun.run(context)
+
+    assert await _n(begun.db, _LEFT) == 0
+    kept = await receipt.read(begun.db, SWAP)
+    assert kept is not None and kept.undo is not None and kept.undo.people == PEOPLE
+    assert context.noted == "Undone: 0 files removed from the library."
+    # Over: no start finds it again, and a task that runs late has nothing to do.
+    await begun.queue.complete(context.job.id, "worker")
+    with capture_logs() as written:
+        assert await undo_task.resume(begun.queue, begun.sessions) == 0
+    assert written == [], "a start with no Undo under way says nothing"
+    await undo_task.start(begun.queue, SWAP, actor_id=ADMIN)
+    late = await begun.claimed()
+    await begun.run(late)
+    assert late.noted == "Nothing to undo."
+    again = await receipt.read(begun.db, SWAP)
+    assert again is not None and again.undo == kept.undo, "the receipt says what it said"
+
+
+async def test_an_undo_with_no_admin_left_waits_and_the_next_start_takes_it_up(
+    begun: _Begun,
+) -> None:
+    await begun.db.execute("UPDATE users SET disabled = 1", ())
+    await undo_task.start(begun.queue, SWAP, actor_id=ADMIN)
+    context = await begun.claimed()
+
+    await begun.run(context)
+
+    assert context.noted == "Waiting for an admin."
+    assert await _n(begun.db, _LEFT) == PEOPLE, "nothing is removed as nobody"
+    assert await undo_plan.under_way(begun.db) == [SWAP]
+    await begun.queue.complete(context.job.id, "worker")
+    await begun.db.execute("UPDATE users SET disabled = 0", ())
+    assert await undo_task.resume(begun.queue, begun.sessions) == 1
+    await begun.run(await begun.claimed())
+    assert await _n(begun.db, _LEFT) == 0
+
+
+async def test_sift_stopping_hands_the_undo_back_between_two_pages(begun: _Begun) -> None:
+    await undo_task.start(begun.queue, SWAP, actor_id=ADMIN)
+    context = await begun.claimed()
+    context.told_to_stop(STOP_TO_HAND_BACK)
+
+    with pytest.raises(JobCanceled):
+        await begun.run(context)
+
+    # One page went, the mark stands, and the same task is back in the line to finish it.
+    assert await _n(begun.db, _LEFT) == PEOPLE - PAGE
+    mark = await undo_plan.mark_of(begun.db, SWAP)
+    assert mark is not None and mark.people == PAGE
+    assert await begun.queue.is_live(undo_task.UNDO_SWAP, {"session": SWAP})
+    kept = await receipt.read(begun.db, SWAP)
+    assert kept is not None and kept.undo is None, "the receipt does not say it is over"
 
 
 # --- the paged let-go against one row at a time, in one write ----------------------------------

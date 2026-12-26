@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Sequence
+import threading
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ from sift.slices.faces import folder_import
 from sift.slices.faces import jobs as faces_jobs
 from sift.slices.faces.folder_import import FACE_FOLDER_IMPORT
 from sift.slices.faces.router import _drop_the_chosen_folder
+from sift.slices.faces.service import FaceService
 from sift.slices.faces.tests import test_routes
 from sift.slices.faces.tests.test_routes import (
     _ATTRIBUTE,
@@ -57,8 +59,23 @@ scene = test_routes.scene
 # --- fetching the models --------------------------------------------------------------------
 
 
+@pytest.fixture
+def fetch_held_open(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A fetch that downloads nothing and stays open until the test ends."""
+    release = threading.Event()
+
+    async def held(self: FaceService, **_: object) -> list[str]:
+        await asyncio.to_thread(release.wait)
+        return []
+
+    monkeypatch.setattr(FaceService, "install_models", held)
+    yield
+    # Before the app stops, which waits for the job.
+    release.set()
+
+
 def test_asking_for_the_models_queues_a_job_rather_than_downloading_in_the_request(
-    client: TestClient,
+    client: TestClient, fetch_held_open: None
 ) -> None:
     """Minutes over a domestic connection, so a request holding it open times out somewhere
     between the browser and here. The job id comes back so a screen can watch the same bar the
@@ -75,7 +92,7 @@ def test_asking_for_the_models_queues_a_job_rather_than_downloading_in_the_reque
 
 
 def test_a_fetch_somebody_pressed_goes_in_front_of_the_library_wide_work(
-    client: TestClient,
+    client: TestClient, fetch_held_open: None
 ) -> None:
     """A press goes ahead of arrival order, because somebody is waiting on it.
 
@@ -117,7 +134,9 @@ def _fetches(client: TestClient, *, end: str | None = None) -> dict[str, dict[st
     return asyncio.run(read())
 
 
-def test_asking_for_the_models_again_says_so_in_the_job(client: TestClient) -> None:
+def test_asking_for_the_models_again_says_so_in_the_job(
+    client: TestClient, fetch_held_open: None
+) -> None:
     """Download the models again carries `again` to the job, which fetches the files already here
     too; the ordinary press carries it as false, so only what is missing is fetched."""
     turn_on(client)
@@ -134,7 +153,7 @@ def test_asking_for_the_models_again_says_so_in_the_job(client: TestClient) -> N
 
 @pytest.mark.parametrize("state", ["queued", "running"])
 def test_a_second_press_joins_the_download_already_waiting_or_under_way(
-    client: TestClient, state: str
+    client: TestClient, fetch_held_open: None, state: str
 ) -> None:
     """Two downloads would append to one partial file, so a second press hands back the first."""
     turn_on(client)
