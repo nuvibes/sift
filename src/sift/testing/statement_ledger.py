@@ -577,6 +577,7 @@ _LEFT_WAITING = "DELETE FROM jobs WHERE state = 'queued'"
 # The claim reads every count, a type's at none too; the triggers write a row again when owed.
 _COUNTS_AT_NONE = "DELETE FROM job_tallies WHERE n = 0"
 _GAVE_WAY = "UPDATE jobs SET storage = 'statement-ledger' WHERE id = ?"
+_FELL_DUE = "UPDATE jobs SET run_after = 1 WHERE id = ?"
 
 
 async def _a_made_queue(queue: Any) -> None:
@@ -586,9 +587,10 @@ async def _a_made_queue(queue: Any) -> None:
         await connection.execute(_COUNTS_AT_NONE)
     for at in range(WAITING_TYPES):
         await queue.enqueue(f"ledger_waiting_{at:02}", {}, require_handler=False)
-    await queue.enqueue("ledger_due", {}, require_handler=False, run_after=1)
+    due = await queue.enqueue("ledger_due", {}, require_handler=False)
     gave = await queue.enqueue("ledger_gave_way", {}, require_handler=False)
     async with queue._writing() as connection:
+        await connection.execute(_FELL_DUE, (due,))
         await connection.execute(_GAVE_WAY, (gave,))
 
 
