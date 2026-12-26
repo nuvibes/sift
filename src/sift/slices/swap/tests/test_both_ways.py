@@ -676,6 +676,44 @@ def test_both_ways_each_side_reads_its_own_sending_and_receiving() -> None:
     assert nothing is None and only_sending == guest_sending
 
 
+#: The two tables as version two had them, written out: today's CREATE holds every later column.
+_SESSIONS_AT_2 = """
+CREATE TABLE swap_sessions (
+  id            TEXT PRIMARY KEY,
+  role          TEXT NOT NULL CHECK (role IN ('host', 'guest')),
+  state         TEXT NOT NULL CHECK (state IN (
+    'waiting', 'connected', 'offered', 'transferring', 'done', 'ended', 'failed')),
+  tunnel_id     TEXT,
+  peer_device   TEXT,
+  token_expires INTEGER,
+  chosen        TEXT NOT NULL DEFAULT '[]',
+  offered_files INTEGER NOT NULL DEFAULT 0,
+  wanted_files  INTEGER NOT NULL DEFAULT 0,
+  sent_files    INTEGER NOT NULL DEFAULT 0,
+  sent_bytes    INTEGER NOT NULL DEFAULT 0,
+  rate_bps      INTEGER,
+  dest_folder_id TEXT,
+  started_at    INTEGER NOT NULL,
+  ended_at      INTEGER,
+  end_reason    TEXT,
+  cut_off_at    INTEGER
+)
+"""
+_MANIFESTS_AT_2 = """
+CREATE TABLE swap_manifests (
+  session_id   TEXT NOT NULL REFERENCES swap_sessions(id) ON DELETE CASCADE,
+  file_key     TEXT NOT NULL,
+  size         INTEGER NOT NULL,
+  chunk_size   INTEGER NOT NULL,
+  done         TEXT NOT NULL DEFAULT '[]',
+  digest       TEXT,
+  staged_path  TEXT,
+  updated_at   INTEGER NOT NULL,
+  PRIMARY KEY (session_id, file_key)
+) WITHOUT ROWID
+"""
+
+
 async def test_both_ways_a_swap_table_from_before_gains_its_columns_and_keeps_its_rows(
     tmp_path: Path,
 ) -> None:
@@ -688,9 +726,8 @@ async def test_both_ways_a_swap_table_from_before_gains_its_columns_and_keeps_it
         async with database.write() as connection:
             await connection.execute("DROP TABLE swap_manifests")
             await connection.execute("DROP TABLE swap_sessions")
-            await connection.execute(schema._CREATE_SESSIONS)
-            await connection.execute(schema._CREATE_MANIFESTS)
-            await connection.execute(schema._ADD_CUT_OFF_AT)
+            await connection.execute(_SESSIONS_AT_2)
+            await connection.execute(_MANIFESTS_AT_2)
             await connection.execute(
                 "INSERT INTO swap_sessions (id, role, state, started_at, sent_files) VALUES"
                 " ('01KZOLDSESSION00000000002', 'guest', 'done', 1, 4)"

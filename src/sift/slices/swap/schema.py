@@ -53,7 +53,15 @@ CREATE TABLE IF NOT EXISTS swap_sessions (
   dest_folder_id TEXT,
   started_at    INTEGER NOT NULL,
   ended_at      INTEGER,
-  end_reason    TEXT
+  end_reason    TEXT,
+  cut_off_at    INTEGER,
+  two_way       INTEGER NOT NULL DEFAULT 0,
+  back_offered  INTEGER NOT NULL DEFAULT 0,
+  back_wanted   INTEGER NOT NULL DEFAULT 0,
+  back_files    INTEGER NOT NULL DEFAULT 0,
+  back_bytes    INTEGER NOT NULL DEFAULT 0,
+  folder_id     TEXT,
+  only          TEXT CHECK (only IS NULL OR only IN ('send', 'receive'))
 )
 """
 
@@ -67,6 +75,7 @@ CREATE TABLE IF NOT EXISTS swap_manifests (
   digest       TEXT,
   staged_path  TEXT,
   updated_at   INTEGER NOT NULL,
+  version      TEXT,
   PRIMARY KEY (session_id, file_key)
 ) WITHOUT ROWID
 """
@@ -198,13 +207,13 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_MANIFESTS)
         for statement in _INDEXES:
             await connection.execute(statement)
-    if on_disk < 2:
+    if 0 < on_disk < 2:
         await connection.execute(_ADD_CUT_OFF_AT)
-    if on_disk < 3:
+    if 0 < on_disk < 3:
         await _add_two_way(connection)
-    if on_disk < 4:
-        await _add_folder_id(connection, on_disk)
-    if on_disk < 5 and not await column_exists(connection, "swap_manifests", "version"):
+    if 0 < on_disk < 4:
+        await _add_folder_id(connection)
+    if 0 < on_disk < 5 and not await column_exists(connection, "swap_manifests", "version"):
         await connection.execute(_ADD_VERSION)
     await _receipts_and_landings(connection, on_disk)
     if on_disk < 13:
@@ -227,7 +236,7 @@ async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
         await _key_landed_as_by_device(connection)
     if on_disk < 9:
         await connection.execute(_CREATE_PARTNERS)
-    if on_disk < 10 and not await column_exists(connection, "swap_sessions", "only"):
+    if 0 < on_disk < 10 and not await column_exists(connection, "swap_sessions", "only"):
         await connection.execute(_ADD_ONLY)
     if on_disk < 11:
         await connection.execute(_CREATE_LANDINGS)
@@ -272,17 +281,16 @@ async def _add_two_way(connection: Connection) -> None:
             await connection.execute(statement)
 
 
-async def _add_folder_id(connection: Connection, on_disk: int) -> None:
+async def _add_folder_id(connection: Connection) -> None:
     if not await column_exists(connection, "swap_sessions", "folder_id"):
         await connection.execute(_ADD_FOLDER_ID)
-    if on_disk > 0:
-        await connection.execute(_FILL_FOLDER_ID)
-        found = list(
-            await connection.execute_fetchall(
-                "SELECT COUNT(*) AS n FROM swap_sessions WHERE folder_id IS NOT NULL"
-            )
+    await connection.execute(_FILL_FOLDER_ID)
+    found = list(
+        await connection.execute_fetchall(
+            "SELECT COUNT(*) AS n FROM swap_sessions WHERE folder_id IS NOT NULL"
         )
-        log.info("swap.folders_known", swaps=int(found[0]["n"]))
+    )
+    log.info("swap.folders_known", swaps=int(found[0]["n"]))
 
 
 # `users` is named in a request's foreign key without a dependency, as in `user_state`.
