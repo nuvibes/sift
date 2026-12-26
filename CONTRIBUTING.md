@@ -80,15 +80,17 @@ commit hook runs them whenever a change touches the docs, the server or the clie
 
 ## The checks
 
-The hooks run at every commit and again before every push. `uv run pre-commit run --all-files`
-runs them by hand.
+The hooks run at every commit, and some of them again before every push. To check the whole tree
+by hand, use `./scripts/ci-local.sh` (below).
 
-- **At every commit and push**: `gitleaks` on the changed files, `shellcheck`, the repository
+- **At every commit**: `gitleaks` on the changed files, `shellcheck`, the repository
   hygiene rules, the dash rule, the code-shape ratchet, `semgrep` with Sift's own rules, `ruff`
-  (lint and format), `prettier` on the browser client, and the client's structural gates. At the
-  commit, also the entries the repository root may hold.
+  (lint and format), `prettier` on the browser client, the client's structural gates, and the
+  entries the repository root may hold. The dash rule, the code-shape ratchet and `semgrep` read only
+  the files in the commit, or the whole tree when the commit changes the check itself.
 - **At the commit message**, the subject's shape and the narration list (see below).
-- **Before every push**: `gitleaks` over the whole history.
+- **Before every push**: `gitleaks` over the whole history, the repository hygiene rules, and the
+  dash rule, the code-shape ratchet and `semgrep` over the whole tree.
 - **In CI on every push**: all of the above, `mypy --strict` as Windows reads the code, the client's
   types and unit tests, the client's types against the server's description of its routes, the
   dependency audits, and the repository's gates in `tests/gates/`.

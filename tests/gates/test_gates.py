@@ -194,6 +194,43 @@ def test_planted_violation_fails_the_scan(
     assert rule in result.stdout, f"expected {rule} in findings:\n{result.stdout}"
 
 
+def test_the_commit_scan_reads_the_files_named_and_skips_what_the_whole_scan_skips(
+    throwaway_repo: Path,
+) -> None:
+    """semgrep scans a target it is given by name even where `.semgrepignore` leaves it out, so the
+    hook's names must not reach it as targets."""
+    _semgrep()
+    shutil.copytree(REPO / "semgrep", throwaway_repo / "semgrep")
+    (throwaway_repo / "scripts" / "tools").mkdir(parents=True)
+    for own in (".semgrepignore", ".pre-commit-config.yaml"):
+        shutil.copy(REPO / own, throwaway_repo / own)
+    for script in ("check_semgrep.py", "named_files.py", "venv_tool.py"):
+        _install(throwaway_repo, script)
+    for script in ("semgrep_pinned.py", "semgrep_pinned.py.lock"):
+        _install(throwaway_repo, f"tools/{script}")
+    named, unnamed, ignored = "src/[a]/named.py", "src/a/named.py", "build/ignored.py"
+    for path in (named, unnamed, ignored):
+        (throwaway_repo / path).parent.mkdir(parents=True)
+        (throwaway_repo / path).write_text("import pickle\n", encoding="utf-8", newline="\n")
+
+    def refused(*names: str) -> tuple[int, set[str]]:
+        result = subprocess.run(
+            [sys.executable, "scripts/check_semgrep.py", *names],
+            cwd=throwaway_repo,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        said = result.stdout.replace("\\", "/")
+        return result.returncode, {path for path in (named, unnamed, ignored) if path in said}
+
+    assert refused(named, ignored) == (1, {named})
+    assert refused(ignored) == (0, set())
+    assert refused() == (1, {named, unnamed})
+
+
 # --- gitleaks ----------------------------------------------------------------------
 
 
@@ -894,6 +931,7 @@ def test_the_dash_gate_refuses_a_planted_dash_anywhere_in_the_tree(throwaway_rep
     The file that was never added is the known positive for the listing. A walk of the index alone
     passes a new file until its first commit, and a new file is where a new dash is written."""
     _install(throwaway_repo, "check_display_dashes.py")
+    _install(throwaway_repo, "named_files.py")
     (throwaway_repo / "tests" / "gates").mkdir(parents=True)
     shutil.copy(REPO / "tests" / "gates" / "server_copy.py", throwaway_repo / "tests" / "gates")
     for pairs in EXEMPT_SPECIMENS.values():

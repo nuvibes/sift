@@ -9,7 +9,8 @@ minimum_pre_commit_version: "3.2.0"
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 
 # A hook with no `stages` runs at commit. Before a push only the hooks that guard what becomes
-# public run again: a commit made with its hooks skipped must not carry a secret out.
+# public run again, since a commit made with its hooks skipped must not carry a secret out, and the
+# `-whole-tree` hooks, whose commit half reads only the files in the commit.
 default_stages: [pre-commit]
 
 repos:
@@ -48,12 +49,26 @@ repos:
       # No dash typed as two hyphens anywhere in the tree (comments, docstrings, copy, Markdown), and an
       # em dash in text the app renders. The places two hyphens are syntax rather than a dash (a SQL
       # comment, a command's end of options) are named in the script, each with its reason.
+      #
+      # This hook, code-shape and semgrep judge each file alone, so a commit reads the files in it.
+      # A commit that touches what the check is made of (its script, its record, its rules) reads the
+      # whole tree, and so does every push: a file deleted, or committed with its hooks skipped, is
+      # never named to a commit hook.
+      #
+      # `python`, not the script's own `python3` line: on Windows that is whatever Python is installed.
       - id: display-dashes
         name: no double-hyphen dash, em dashes in copy
-        entry: scripts/check_display_dashes.py
+        entry: python scripts/check_display_dashes.py
+        language: system
+        require_serial: true
+      - id: display-dashes
+        alias: display-dashes-whole-tree
+        name: no double-hyphen dash, em dashes in copy (whole tree)
+        entry: python scripts/check_display_dashes.py
         language: system
         pass_filenames: false
         always_run: true
+        stages: [pre-push]
 
       # Module, function and test-file lengths and each file's prose share may only fall. A fall
       # is recorded by the hook (the record changes, the commit is refused once, stage it and
@@ -62,9 +77,17 @@ repos:
         name: code length and prose may only fall
         entry: python scripts/check_code_shape.py --record
         language: system
-        types_or: [python]
-        pass_filenames: false
+        files: (\.py$|^tests/gates/data/code-shape\.json$|^\.pre-commit-config\.yaml$)
         require_serial: true
+      # Without `--record`: a push refuses a fall nobody recorded, and writes nothing.
+      - id: code-shape
+        alias: code-shape-whole-tree
+        name: code length and prose may only fall (whole tree)
+        entry: python scripts/check_code_shape.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
       # A run-time package built with a newer toolset than the carried C++ runtime fails as it
       # loads on a machine without a newer one; read it when the lock moves, not at the release.
@@ -76,14 +99,22 @@ repos:
         pass_filenames: false
 
       # semgrep is a pinned tool outside uv.lock: scripts/venv_tool.py runs it from the locked
-      # script that names its version, the same route CI and scripts/ci-local.sh take.
+      # script that names its version, the same route CI and scripts/ci-local.sh take. The commit's
+      # half goes through scripts/check_semgrep.py, which skips a named file the whole scan skips.
       - id: semgrep
         name: semgrep
-        entry: python scripts/venv_tool.py semgrep scan --config semgrep/ --error --quiet --disable-version-check
+        entry: python scripts/check_semgrep.py
         language: system
         types: [text]
-        pass_filenames: false
         require_serial: true
+      - id: semgrep
+        alias: semgrep-whole-tree
+        name: semgrep (whole tree)
+        entry: python scripts/venv_tool.py semgrep scan --config semgrep/ --error --quiet --disable-version-check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
       # ruff runs from the project venv, installed from uv.lock, so the hook, CI and a person's
       # terminal use the same version. Through scripts/venv_tool.py, because a virtual environment

@@ -76,7 +76,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -1194,11 +1194,13 @@ def server_files() -> list[Path]:
     )
 
 
-def server_copy() -> list[Copy]:
-    """Every piece of server copy in the tree."""
+def server_copy(only: Collection[str] | None = None) -> list[Copy]:
+    """Every piece of server copy in the tree, or in the files named in `only`."""
     found: list[Copy] = []
     for path in server_files():
         where = path.relative_to(REPO).as_posix()
+        if only is not None and where not in only:
+            continue
         found.extend(copy_in(path.read_text(encoding="utf-8"), where))
     return found
 

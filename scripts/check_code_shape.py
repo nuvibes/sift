@@ -21,6 +21,9 @@ Branches are a function's cyclomatic complexity, counted as the linter's C901 ru
 one, and one more for each `if` and `elif`, loop, `except`, `try` with an `else`, `match` case
 that can fail, and function defined inside it. A long function can be simple and a short one
 cannot hide a dozen paths, so the two lines are held apart.
+
+Every number is about one file, so the commit hook names the files it changes and only those are
+read. With no name, or with this script or its record named, every file is.
 """
 
 from __future__ import annotations
@@ -30,11 +33,17 @@ import io
 import json
 import sys
 import tokenize
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from named_files import named
+
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "tests" / "gates" / "data" / "code-shape.json"
+#: What this check is made of: a change to one can change the verdict on any file.
+OWN_FILES = ("scripts/check_code_shape.py", "tests/gates/data/code-shape.json")
 
 MODULE_CODE_LINES = 800
 FUNCTION_LINES = 80
@@ -253,11 +262,30 @@ def add_file(shape: Shape, rel: str, text: str) -> None:
         shape.prose_lines[rel] = prose
 
 
-def measure(root: Path = ROOT) -> Shape:
+def measure(files: list[str], root: Path = ROOT) -> Shape:
     shape = Shape()
-    for rel in python_files(root):
+    for rel in files:
         add_file(shape, rel, (root / rel).read_text(encoding="utf-8"))
     return shape
+
+
+Record = dict[str, dict[str, float]]
+
+
+def split_record(
+    recorded: Record, read: Collection[str], root: Path = ROOT
+) -> tuple[Record, Record]:
+    """`(judged, kept)`: the entries of the files read or gone from the tree, and the others.
+
+    A file that is gone is judged, so a function moved out of it still arrives from somewhere."""
+    judged: Record = {name: {} for name in _MAPS}
+    kept: Record = {name: {} for name in _MAPS}
+    for name in _MAPS:
+        for key, value in recorded.get(name, {}).items():
+            rel = key.split("::", 1)[0]
+            side = judged if rel in read or not (root / rel).is_file() else kept
+            side[name][key] = value
+    return judged, kept
 
 
 @dataclass
@@ -335,24 +363,34 @@ def compare(recorded: dict[str, dict[str, float]], now: Shape) -> Verdict:
     return verdict
 
 
-def write(now: Shape, path: Path = RECORD) -> None:
-    body = {"_note": _NOTE, **now.as_record()}
+def write(now: Shape, kept: Record, path: Path = RECORD) -> None:
+    today = now.as_record()
+    maps = {name: dict(sorted({**kept.get(name, {}), **today[name]}.items())) for name in _MAPS}
+    body = {"_note": _NOTE, **maps}
     path.write_text(json.dumps(body, indent="\t") + "\n", encoding="utf-8", newline="\n")
 
 
 def main(argv: list[str]) -> int:
     record = "--record" in argv
-    if len(python_files()) < AT_LEAST:
+    files = python_files()
+    if len(files) < AT_LEAST:
         print(f"code shape: under {AT_LEAST} Python files read; the walk has stopped finding them")
         return 1
-    now = measure()
+    only = named(argv, OWN_FILES, ROOT)
+    if only is not None:
+        files = [rel for rel in files if rel in only]
+    now = measure(files)
     if not RECORD.exists():
         if not record:
             print(f"{RECORD.name} is missing: python scripts/check_code_shape.py --record")
             return 1
-        write(now)
+        write(now, {})
         return 0
-    verdict = compare(json.loads(RECORD.read_text(encoding="utf-8")), now)
+    recorded: Record = json.loads(RECORD.read_text(encoding="utf-8"))
+    kept: Record = {}
+    if only is not None:
+        recorded, kept = split_record(recorded, only)
+    verdict = compare(recorded, now)
     if verdict.refused:
         print("Over its line and past what is recorded, or new and over the line. Shorten it:\n")
         print("  " + "\n  ".join(verdict.rose + verdict.added))
@@ -362,7 +400,7 @@ def main(argv: list[str]) -> int:
         print("    python scripts/check_code_shape.py --record\n  " + "\n  ".join(verdict.fell))
         return 1
     if verdict.fell:
-        write(now)
+        write(now, kept)
         print(f"code shape: recorded {len(verdict.fell)} change(s) in {RECORD.name}")
     return 0
 

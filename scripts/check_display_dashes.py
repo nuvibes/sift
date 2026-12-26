@@ -30,6 +30,9 @@ in four places:
    `display_dashes_baseline.json` beside this script and may only fall. A rise fails, and a fall
    fails until it is recorded with `python scripts/check_display_dashes.py --record`, so the
    recorded number is always the true one.
+
+Every finding and every count is about one file, so the commit hook names the files it changes and
+only those are read. With no name, or with one of the files this check is made of, it is the tree.
 """
 
 from __future__ import annotations
@@ -42,13 +45,30 @@ import subprocess
 import sys
 import types
 from collections import Counter
+from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from named_files import named
 
 ROOT = Path("frontend/src")
 SERVER = Path("src/sift")
 DESKTOP = Path("desktop/src")
 BASELINE = Path(__file__).resolve().parent / "display_dashes_baseline.json"
+#: What this check is made of: a change to one can change the verdict on any file.
+OWN_FILES = (
+    "scripts/check_display_dashes.py",
+    "scripts/display_dashes_baseline.json",
+    "tests/gates/server_copy.py",
+)
+
+
+def _under(folder: Path, pattern: str, only: Collection[str] | None) -> Iterator[Path]:
+    """The paths under `folder` this run reads: all of them, or the ones in `only`."""
+    for path in sorted(folder.rglob(pattern)):
+        if only is None or path.as_posix() in only:
+            yield path
 
 
 def _server_copy_module() -> types.ModuleType:
@@ -402,14 +422,17 @@ def listed(root: Path) -> list[str]:
     return sorted({one for one in result.stdout.decode("utf-8", "replace").split("\0") if one})
 
 
-def tree_dashes(root: Path) -> list[tuple[str, int, str]]:
-    """`(file, line, text)` for every line in the repository at `root` that carries the dash."""
+def tree_dashes(root: Path, only: Collection[str] | None = None) -> list[tuple[str, int, str]]:
+    """`(file, line, text)` for every line in the repository at `root` that carries the dash, or in
+    the files named in `only`."""
     paths = listed(root)
     if not paths:
         raise SystemExit("git listed no files here, so this check would pass any tree")
     found: list[tuple[str, int, str]] = []
     for path in paths:
         file = root / path
+        if only is not None and path not in only:
+            continue
         if not file.is_file():
             continue
         data = file.read_bytes()
@@ -420,9 +443,9 @@ def tree_dashes(root: Path) -> list[tuple[str, int, str]]:
     return found
 
 
-def _tree_side() -> int:
-    """Refuse the dash made of two hyphens on every line of the repository, and say where."""
-    found = tree_dashes(Path.cwd())
+def _tree_side(only: Collection[str] | None) -> int:
+    """Refuse the dash made of two hyphens on every line read, and say where."""
+    found = tree_dashes(Path.cwd(), only)
     if not found:
         return 0
     print("A dash made of two hyphens, which this repository does not write:\n")
@@ -437,13 +460,14 @@ def _tree_side() -> int:
 
 
 def main() -> int:
-    tree = _tree_side()
-    return _display_side() or tree
+    only = named(sys.argv[1:], OWN_FILES, Path.cwd())
+    tree = _tree_side(only)
+    return _display_side(only) or tree
 
 
-def _display_side() -> int:
+def _display_side(only: Collection[str] | None) -> int:
     found: list[str] = []
-    for path in sorted(ROOT.rglob("*")):
+    for path in _under(ROOT, "*", only):
         if path.suffix not in {".svelte", ".ts"} or ".test." in path.name:
             continue
         text = path.read_text(encoding="utf-8")
@@ -461,14 +485,14 @@ def _display_side() -> int:
             for number, line_text in enumerate(_markup_only(text).splitlines(), 1):
                 if " -- " in line_text:
                     found.append(f"  {path}:{number}\n      {line_text.strip()[:100]}")
-    found += _server_side()
+    found += _server_side(only)
 
     if found:
         print("Text on screen must use an em dash:\n")
         print("\n".join(found))
         print(f"\n{len(found)} to fix. Use an em dash in anything the app renders.")
         return 1
-    return _ratchet(record="--record" in sys.argv)
+    return _ratchet(only, record="--record" in sys.argv)
 
 
 #: A call to the shell's logger or the console, argument list and one level of nesting. A log line
@@ -506,10 +530,10 @@ def widened_server(copy: list[Any]) -> list[tuple[str, int, str]]:
     ]
 
 
-def _widened() -> list[tuple[str, int, str]]:
+def _widened(only: Collection[str] | None) -> list[tuple[str, int, str]]:
     """Every wrong dash the ratchet counts: the rest of the server's copy, and the desktop shell."""
-    found = widened_server(_SERVER_COPY.server_copy())
-    for path in sorted(DESKTOP.rglob("*.ts")):
+    found = widened_server(_SERVER_COPY.server_copy(only))
+    for path in _under(DESKTOP, "*.ts", only):
         if ".test." in path.name:
             continue
         for line, said in desktop_dashes(path.read_text(encoding="utf-8")):
@@ -517,9 +541,11 @@ def _widened() -> list[tuple[str, int, str]]:
     return found
 
 
-def _ratchet(*, record: bool) -> int:
-    """Hold the widened surface's count per file at or under what was recorded."""
-    found = _widened()
+def _ratchet(only: Collection[str] | None, *, record: bool) -> int:
+    """Hold the widened surface's count per file at or under what was recorded.
+
+    Given `only`, a recorded file that is neither read nor gone keeps its number."""
+    found = _widened(only)
     now = Counter(path for path, _line, _text in found)
     if not BASELINE.exists():
         if record:
@@ -532,6 +558,10 @@ def _ratchet(*, record: bool) -> int:
         for key, value in json.loads(BASELINE.read_text(encoding="utf-8")).items()
         if not key.startswith("_")
     }
+    if only is not None:
+        now.update(
+            {path: n for path, n in recorded.items() if path not in only and Path(path).is_file()}
+        )
     rose = [path for path in sorted(now) if now[path] > recorded.get(path, 0)]
     fell = [path for path in sorted(recorded) if now.get(path, 0) < recorded[path]]
     if rose:
@@ -564,7 +594,7 @@ def _write(now: Counter[str]) -> None:
     print(f"display dashes: recorded {sum(now.values())} in {len(now)} files")
 
 
-def _server_side() -> list[str]:
+def _server_side(only: Collection[str] | None) -> list[str]:
     """The strings the server sends to be read, found by the name of the argument they are passed to.
 
     Parsed rather than pattern-matched: a keyword argument's value can be split over several lines,
@@ -572,7 +602,7 @@ def _server_side() -> list[str]:
     perfectly normally on screen. A regular expression sees three of them as something else.
     """
     found: list[str] = []
-    for path in sorted(SERVER.rglob("*.py")):
+    for path in _under(SERVER, "*.py", only):
         if "/tests/" in path.as_posix() or path.name.startswith("test_"):
             continue
         try:
