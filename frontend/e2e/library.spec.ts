@@ -78,7 +78,18 @@ async function dismissFirstRun(page: Page): Promise<void> {
 async function addFolder(page: Page, path: string): Promise<void> {
 	await handOverTheMediaArea(page);
 	await dismissFirstRun(page);
+	const listed = page.waitForResponse(
+		(response) => new URL(response.url()).pathname === '/api/library/browse'
+	);
 	await page.getByRole('button', { name: 'Add a folder' }).click();
+
+	// Read before the press below: an empty picker is told apart from one that never heard back.
+	const listing = await (await listed).text();
+	const { entries } = JSON.parse(listing) as { entries: { name: string }[] };
+	expect(
+		entries.map((entry) => entry.name),
+		`the picker was told of no media area: ${listing}`
+	).toContain(MEDIA_NAME);
 
 	// Scoped: the first-run dialog can draw a second picker with the same buttons.
 	const picker = page.getByRole('dialog', { name: 'Add a folder' });
