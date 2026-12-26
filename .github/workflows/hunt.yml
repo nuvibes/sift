@@ -71,10 +71,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare-suite
+      # Through a file, so a list that could not be read stops the step: pytest given no name runs
+      # every test there is.
       - name: This shard
         run: |
           set -euo pipefail
-          mapfile -t files < <(uv run python .github/scripts/shard_tests.py "${{ matrix.shard }}" 13)
+          uv run python .github/scripts/shard_tests.py "${{ matrix.shard }}" 13 > "$RUNNER_TEMP/shard.txt"
+          mapfile -t files < "$RUNNER_TEMP/shard.txt"
+          [ "${#files[@]}" -gt 0 ]
           uv run pytest -n auto --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() }}
@@ -98,10 +102,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare-suite
+      # Through a file, so a list that could not be read stops the step: pytest given no name runs
+      # every test there is.
       - name: Every route, every role
         run: |
           set -euo pipefail
-          mapfile -t files < <(uv run python .github/scripts/shard_tests.py --alone)
+          uv run python .github/scripts/shard_tests.py --alone > "$RUNNER_TEMP/alone.txt"
+          mapfile -t files < "$RUNNER_TEMP/alone.txt"
+          [ "${#files[@]}" -gt 0 ]
           uv run pytest -n auto --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() }}

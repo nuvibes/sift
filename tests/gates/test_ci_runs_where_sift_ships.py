@@ -608,6 +608,21 @@ def test_a_night_and_a_suite_run_never_cancel_each_other() -> None:
     )
 
 
+def test_a_list_of_test_files_that_fails_to_be_read_stops_its_step() -> None:
+    """pytest given no name runs every test there is, so a list is read from a file, and counted."""
+    listing = [
+        (file, name, str(step["run"]))
+        for file, name, job in running_jobs()
+        for step in steps(job)
+        if "mapfile" in str(step.get("run", ""))
+    ]
+    assert listing, "no job reads a list of test files"
+    for file, name, script in listing:
+        assert "< <(" not in script, f"{file}:{name} reads its list from a command that may fail"
+        assert "set -euo pipefail" in script, f"{file}:{name} goes on after a failed command"
+        assert '[ "${#files[@]}" -gt 0 ]' in script, f"{file}:{name} may hand pytest no file"
+
+
 def test_quick_runs_on_every_pull_request_and_is_never_gated() -> None:
     body = workflow(WORKFLOWS / "quick.yml")
     assert "pull_request" in triggers(body) and "workflow_call" in triggers(body)

@@ -82,6 +82,7 @@ jobs:
           bash scripts/coverage_gates.sh --paths \
             | uv run python .github/scripts/shard_tests.py --ungated > "$RUNNER_TEMP/ungated.txt"
           mapfile -t files < "$RUNNER_TEMP/ungated.txt"
+          [ "${#files[@]}" -gt 0 ]
           uv run pytest -n auto --reruns 2 -rR --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() }}
@@ -105,10 +106,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare-suite
+      # Through a file, so a list that could not be read stops the step: pytest given no name runs
+      # every test there is.
       - name: Every route, every role
         run: |
           set -euo pipefail
-          mapfile -t files < <(uv run python .github/scripts/shard_tests.py --alone)
+          uv run python .github/scripts/shard_tests.py --alone > "$RUNNER_TEMP/alone.txt"
+          mapfile -t files < "$RUNNER_TEMP/alone.txt"
+          [ "${#files[@]}" -gt 0 ]
           uv run pytest -n auto --reruns 2 -rR --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() }}

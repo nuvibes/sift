@@ -228,5 +228,5 @@ def test_the_hunt_runs_what_the_suite_runs_with_no_second_try() -> None:
 
     shards = hunt["tests"]["strategy"]["matrix"]["shard"]
     assert shards == list(range(len(shards)))
-    assert f'"${{{{ matrix.shard }}}}" {len(shards)})' in scripts(hunt["tests"])
+    assert f'"${{{{ matrix.shard }}}}" {len(shards)} >' in scripts(hunt["tests"])
     assert "outcomes.py hunt" in scripts(hunt["failed"])
