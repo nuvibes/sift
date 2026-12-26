@@ -729,6 +729,7 @@ WHOLE_RUN_ONLY: dict[str, str] = {
     "test_every_undeclared_pointer_is_placed.py": "builds a library and deletes through its tables",
     "test_a_kept_filter_names_things_by_id.py": "builds a library and runs its schema steps",
     "test_a_new_library_is_built_without_alter.py": "builds a library",
+    "test_reads_of_reordered_tables_are_by_name.py": "builds a library from every kept release",
     "test_a_point_read_is_not_a_library_read.py": "opens a database",
     "test_a_refusal_takes_back_what_it_filed.py": "builds a library from every component",
     "test_a_site_reaches_the_same_files_everywhere.py": "opens a database",
