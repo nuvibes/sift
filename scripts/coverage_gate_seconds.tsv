@@ -15,6 +15,7 @@
 7	coverage: attention gate
 1010	coverage: auth slice gate
 391	coverage: backup slice gate
+8	coverage: being deleted gate
 1386	coverage: browse slice gate
 119	coverage: browser client gate
 8	coverage: cache stamp gate
@@ -58,7 +59,7 @@
 225	coverage: importing slice gate
 16	coverage: ingress gate
 303	coverage: insights slice gate
-1605	coverage: job queue gate
+2400	coverage: job queue gate
 13	coverage: jpeg turn gate
 32	coverage: kept from gate
 8	coverage: kernel where gate
