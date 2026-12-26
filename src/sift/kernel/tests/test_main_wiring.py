@@ -42,10 +42,12 @@ from sift.slices import (
     library_roots,
     loops,
     media_jobs,
+    people,
     performance,
     photo_sets,
     search,
     semantic,
+    songs,
     stash_boxes,
     suggestions,
     tasks,
@@ -1072,11 +1074,11 @@ async def test_a_delete_of_people_that_ends_asks_recognition_for_the_faces_back(
         {"database": SimpleNamespace(damage=SimpleNamespace(writing_stopped=True)), "access": 0},
     )()
     app = SimpleNamespace(state=SimpleNamespace(reindexer=None, recognition=_Recognition()))
-    setattr(app.state, catalog.people.SERVICE.name, None)
-    setattr(app.state, catalog.songs.SERVICE.name, None)
-    monkeypatch.setattr(catalog.people, "register_handlers", lambda **_kw: None)
-    monkeypatch.setattr(catalog.songs, "register_handlers", lambda **_kw: None)
-    monkeypatch.setattr(catalog.people, "register_deletes", lambda **given: caught.update(given))
+    setattr(app.state, people.SERVICE.name, None)
+    setattr(app.state, songs.SERVICE.name, None)
+    monkeypatch.setattr(people, "register_handlers", lambda **_kw: None)
+    monkeypatch.setattr(songs, "register_handlers", lambda **_kw: None)
+    monkeypatch.setattr(people, "register_deletes", lambda **given: caught.update(given))
 
     await catalog.build_merges(app, store, None)  # type: ignore[arg-type]
     assert asked == []
