@@ -274,6 +274,9 @@ job_python_static() {
 # The suite is subprocess-bound (real ffmpeg), so it scales across cores. Its worker count comes
 # from the same budget as the coverage gates' fan-out: "-n auto" would claim every core, and with
 # anything else running on the computer that oversubscribes it and tests fail from load alone.
+#
+# Whole and untraced here, where the hosted suite runs only the files no gate names this way: a
+# failure is reported before the gates start, and the files share one session nowhere else.
 _pytest_all() { "$UV" run pytest -n "$CI_JOBS"; }
 
 # The query parser, put to arbitrary input. A different kind of gate from the two around it: the
@@ -298,8 +301,8 @@ _pytest_parser_properties() {
 # should be able to spot is that it finished sooner.
 run_coverage_gates() {
   local idx
-  printf '\n%b>> coverage gates: %d gates, %s at a time%b\n' \
-    "$BOLD" "${#COV_FNS[@]}" "$CI_JOBS" "$RESET"
+  printf '\n%b>> coverage gates: %d gates, %s at a time, %s processes each%b\n' \
+    "$BOLD" "${#COV_FNS[@]}" "$(cov_at_once)" "$COV_INNER" "$RESET"
   run_cov_gates
   for (( idx = 0; idx < ${#COV_LABELS[@]}; idx++ )); do
     printf '\n%b>> %s%b\n' "$BOLD" "${COV_LABELS[$idx]}" "$RESET"

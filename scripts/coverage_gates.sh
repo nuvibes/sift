@@ -25,6 +25,7 @@
 # Usage:
 #   scripts/coverage_gates.sh            run every coverage gate, report, exit with the failure count
 #   scripts/coverage_gates.sh --jobs     print the concurrency budget and exit
+#   scripts/coverage_gates.sh --paths    print every test path a gate names, one a line, and exit
 #   scripts/coverage_gates.sh --shard K/N [--list]
 #                                        run (or list) only shard K of N, dealt by how long each
 #                                        gate takes (cov_take_shard below)
@@ -223,6 +224,27 @@ _find_uv() {
     fi
   fi
   export UV
+}
+
+# Every test path the gates name, one a line, sorted: each gate is called with the run itself
+# replaced by a line for each path, so there is no second reading of the list to drift. The suite
+# runs what is left (.github/scripts/shard_tests.py --ungated).
+cov_test_paths() {
+  (
+    # shellcheck disable=SC2329  # called by the gate functions run below
+    cov_part() { shift 3; cov_measured 0 "$@"; }
+    # shellcheck disable=SC2329  # called by the gate functions run below
+    cov_measured() {
+      local one
+      shift
+      for one in "$@"; do
+        case "$one" in --*) ;; *) printf '%s\n' "$one" ;; esac
+      done
+    }
+    local gate
+    for gate in "${COV_FNS[@]}"; do "$gate" || exit; done
+  ) | sort -u
+  return "${PIPESTATUS[0]}"
 }
 
 _cov() { cov_measured 100 "$@"; }  # _cov <test-path>... <--cov=...>...
@@ -1397,14 +1419,19 @@ _cov_gate_worker() {
   printf '%d %d\n' "$rc" "$((SECONDS - start))" > "$COV_DIR/$i.meta"
 }
 
+# How many gates run together. The budget is the whole of what this checkout may use, and each gate
+# spends COV_INNER of it inside itself, so this is the budget divided by that, not the budget.
+# Without this division the box is oversubscribed by exactly the inner width and every gate slows
+# down together, which reads as a machine problem rather than a scheduling one.
+cov_at_once() {
+  local gates="$(( $(sift_ci_jobs) / COV_INNER ))"
+  [ "$gates" -lt 1 ] && gates=1
+  printf '%s\n' "$gates"
+}
+
 run_cov_gates() {
   local jobs n i rc secs
-  # The budget is the whole of what this checkout may use, and each gate now spends COV_INNER of it
-  # inside itself, so the number of gates in flight is the budget divided by that, not the budget.
-  # Without this division the box is oversubscribed by exactly the inner width and every gate slows
-  # down together, which reads as a machine problem rather than a scheduling one.
-  jobs="$(( $(sift_ci_jobs) / COV_INNER ))"
-  [ "$jobs" -lt 1 ] && jobs=1
+  jobs="$(cov_at_once)"
   n="${#COV_FNS[@]}"
   COV_DIR="$(mktemp -d)"
   COV_RCS=()
@@ -1496,6 +1523,11 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     exit 0
   fi
 
+  if [ "${1:-}" = "--paths" ]; then
+    cov_test_paths
+    exit
+  fi
+
   if [ "${1:-}" = "--whole" ]; then
     [ -d "${2:-}" ] || { echo "coverage_gates.sh: --whole wants the folder the parts were kept in" >&2; exit 2; }
     failed=0
@@ -1524,8 +1556,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     BOLD=""; RED=""; GREEN=""; DIM=""; RESET=""
   fi
 
-  printf '%b>> coverage gates: %d gates, %s at a time%b\n' \
-    "$BOLD" "${#COV_FNS[@]}" "$(sift_ci_jobs)" "$RESET"
+  printf '%b>> coverage gates: %d gates, %s at a time, %s processes each%b\n' \
+    "$BOLD" "${#COV_FNS[@]}" "$(cov_at_once)" "$COV_INNER" "$RESET"
   run_cov_gates
 
   failed=()

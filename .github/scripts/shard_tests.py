@@ -3,11 +3,15 @@
 
     python .github/scripts/shard_tests.py <index> <count>   the files of shard <index> of <count>
     python .github/scripts/shard_tests.py --alone           the files that run in a job of their own
+    python .github/scripts/shard_tests.py --ungated         every other file no coverage gate runs,
+                                                            the gates' paths read a line each
     python .github/scripts/shard_tests.py --deal <index> <count> <file>...
                                                             that share of the files named
 
 Every test file under pytest's `testpaths` lands in exactly one shard with nothing to keep up to
-date: a new test file or a new slice is in a shard the moment it exists. The shards are dealt by
+date: a new test file or a new slice is in a shard the moment it exists. The suite runs a gate's
+files in its coverage shards and asks for the rest with `--ungated`, on whose standard input
+`scripts/coverage_gates.sh --paths` writes; the hunt runs them all in shards. These are dealt by
 how long each file takes, so they end together: a run is as long as its longest shard. The times
 are in scripts/test_file_seconds.tsv; a file with no line there counts as the middle one. A file
 slow enough to dominate a shard goes in ALONE and gets a job of its own.
@@ -90,9 +94,23 @@ def shard(
     return deal([name for name in files if name not in ALONE], index, count, seconds)
 
 
+def ungated(files: list[str], gated: list[str]) -> list[str]:
+    """The files at or under none of the paths the gates name, but the ALONE ones."""
+    under = tuple(f"{path.rstrip('/')}/" for path in gated)
+    return [name for name in files if name not in ALONE and not f"{name}/".startswith(under)]
+
+
 def main(argv: list[str]) -> int:
     if argv == ["--alone"]:
         chosen = list(ALONE)
+    elif argv == ["--ungated"]:
+        gated = sys.stdin.read().split()
+        unread = [path for path in gated if not (ROOT / path).exists()]
+        if unread or not gated:
+            # Read as nothing, the gates' whole list would run here a second time.
+            sys.stderr.write(f"shard_tests: no gate paths, or some that are not there: {unread}\n")
+            return 1
+        chosen = ungated(collected_files(), gated)
     elif len(argv) == 2 and all(one.isdigit() for one in argv):
         chosen = shard(collected_files(), int(argv[0]), int(argv[1]))
     elif len(argv) > 3 and argv[0] == "--deal" and all(one.isdigit() for one in argv[1:3]):

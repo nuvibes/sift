@@ -1,7 +1,7 @@
 name: hunt
 
-# Finds the tests that fail only some of the time: several copies of the suite's test and browser
-# jobs, started together, with no test run again. The last job lists every test that failed in
+# Finds the tests that fail only some of the time: several copies of the suite's tests and of its
+# browser run, started together, with no test run again. The last job lists every test that failed in
 # any copy with how many copies it failed in, in its summary and as the artifact `failed-tests`.
 #
 # Dispatched by hand and by nothing else: a hunt is seventy-five jobs at the default five copies.
@@ -49,8 +49,10 @@ jobs:
           echo "list=[$(seq -s, 1 "$COPIES")]" >> "$GITHUB_OUTPUT"
           echo "count=$COPIES" >> "$GITHUB_OUTPUT"
 
-  # The suite's thirteen shards, once for each copy. A matrix of two lists numbers its jobs across
-  # both, so the shard's place is its own entry here and not the job's index.
+  # Every test file but the one in a job of its own, in thirteen shards of about 45 minutes dealt by
+  # recorded time (.github/scripts/shard_tests.py), once for each copy. No coverage is measured: a
+  # hunt asks which tests fail, and a file two gates name is run once a copy. A matrix of two lists
+  # numbers its jobs across both, so the shard's place is its own entry here and not the job's index.
   tests:
     needs: copies
     strategy:

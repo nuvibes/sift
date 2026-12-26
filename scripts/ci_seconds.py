@@ -4,10 +4,10 @@
     python scripts/ci_seconds.py <run>...
 
 Each <run> is a folder holding one suite run's `outcomes-*` artifacts, as
-`gh run download <id> --pattern 'outcomes-*' --dir <run>` leaves them. The test shards' and the
-authz job's folders carry `*.file-seconds` (written by `pytest --outcomes`), the coverage shards'
-`*.gate-seconds` (written by scripts/coverage_gates.sh). A folder that holds `*.file-seconds`
-itself, as `pytest --outcomes <run>` on a checkout leaves it, is read as one run of the tests.
+`gh run download <id> --pattern 'outcomes-*' --dir <run>` leaves them: a `*.file-seconds` for each
+test session (written by `pytest --outcomes`) and the coverage shards' `*.gate-seconds` (written by
+scripts/coverage_gates.sh). A folder holding `*.file-seconds` itself is read as one run of the
+tests. A file several gates name counts as the middle of their times.
 
 Rewrites scripts/test_file_seconds.tsv and scripts/coverage_gate_seconds.tsv, each below its own
 leading comment, with the middle time over the runs given. A kind no run carries is left as it is.
@@ -26,33 +26,18 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = ROOT / "scripts" / "test_file_seconds.tsv"
 GATES = ROOT / "scripts" / "coverage_gate_seconds.tsv"
 
-#: The jobs whose sessions run each test file once, without coverage.
-PLAIN = ("outcomes-tests-", "outcomes-authz")
-COVERAGE = "outcomes-coverage-"
 
-
-def lines(folder: Path, kind: str) -> dict[str, float]:
-    """One folder's seconds by name: a name several sessions timed is their sum."""
-    found: dict[str, float] = defaultdict(float)
-    for path in sorted(folder.glob(f"*.{kind}")):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            seconds, _, name = line.partition("\t")
-            if name:
-                found[name] += float(seconds)
-    return dict(found)
+def sessions(run: Path, kind: str) -> list[dict[str, float]]:
+    """The seconds by name in each file of that kind, in the run's folder and the ones in it."""
+    found = []
+    for path in sorted([*run.glob(f"*.{kind}"), *run.glob(f"*/*.{kind}")]):
+        lines = (line.partition("\t") for line in path.read_text(encoding="utf-8").splitlines())
+        found.append({name: float(seconds) for seconds, _, name in lines if name})
+    return found
 
 
 def one_run(run: Path) -> tuple[dict[str, float], dict[str, float]]:
-    """A run's test files and its gates, each with its seconds."""
-    files: dict[str, float] = dict(lines(run, "file-seconds"))
-    gates: dict[str, float] = {}
-    for folder in sorted(one for one in run.iterdir() if one.is_dir()):
-        if folder.name.startswith(PLAIN):
-            for name, seconds in lines(folder, "file-seconds").items():
-                files[name] = files.get(name, 0.0) + seconds
-        elif folder.name.startswith(COVERAGE):
-            gates.update(lines(folder, "gate-seconds"))
-    return files, gates
+    return middle(sessions(run, "file-seconds")), middle(sessions(run, "gate-seconds"))
 
 
 def middle(runs: list[dict[str, float]]) -> dict[str, float]:

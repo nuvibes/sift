@@ -48,20 +48,25 @@ def kept(run: Path, artifact: str, name: str, text: str) -> None:
 
 def test_a_runs_record_becomes_the_two_files(seconds: ModuleType, tmp_path: Path) -> None:
     first, second, third = (tmp_path / name for name in ("one", "two", "three"))
-    kept(first, "outcomes-tests-1", "a.file-seconds", "10.0\tsrc/t_a.py\n")
+    kept(first, "outcomes-ungated", "a.file-seconds", "10.0\ttests/t_u.py\n")
     kept(first, "outcomes-authz", "b.file-seconds", "30.0\ttests/t_z.py\n")
-    kept(first, "outcomes-coverage-2", "c.file-seconds", "999.0\tsrc/t_a.py\n")
+    # A file three gates name, in two shards: the middle of its times, never their sum.
+    kept(first, "outcomes-coverage-2", "c.file-seconds", "8.0\tsrc/t_a.py\n")
+    kept(first, "outcomes-coverage-2", "d.file-seconds", "10.0\tsrc/t_a.py\n5.0\tsrc/t_b.py\n")
+    kept(first, "outcomes-coverage-3", "e.file-seconds", "15.0\tsrc/t_a.py\n")
     kept(first, "outcomes-coverage-2", "shard.gate-seconds", "40\tcoverage: a gate\n")
-    kept(second, "outcomes-tests-1", "a.file-seconds", "20.0\tsrc/t_a.py\n")
+    kept(second, "outcomes-coverage-1", "a.file-seconds", "20.0\tsrc/t_a.py\n")
     kept(second, "outcomes-coverage-2", "shard.gate-seconds", "60\tcoverage: a gate\n")
-    kept(third, "outcomes-tests-1", "a.file-seconds", "90.0\tsrc/t_a.py\n")
+    kept(third, "outcomes-coverage-1", "a.file-seconds", "90.0\tsrc/t_a.py\n")
     kept(third, "outcomes-coverage-2", "shard.gate-seconds", "45\tcoverage: a gate\n")
     seconds.GATES.write_text("# Kept.\n7\tcoverage: gone\n", encoding="utf-8")
 
     assert seconds.main([str(first), str(second), str(third)]) == 0
     files = seconds.FILES.read_text(encoding="utf-8")
     assert files.startswith("# How long each test file took")
-    assert files.endswith("\n20.0\tsrc/t_a.py\n30.0\ttests/t_z.py\n"), "a coverage session counted"
+    assert files.endswith(
+        "\n20.0\tsrc/t_a.py\n5.0\tsrc/t_b.py\n10.0\ttests/t_u.py\n30.0\ttests/t_z.py\n"
+    )
     assert seconds.GATES.read_text(encoding="utf-8") == "# Kept.\n45\tcoverage: a gate\n"
 
 
@@ -113,8 +118,10 @@ def test_the_suite_keeps_the_times_where_the_script_reads_them() -> None:
         assert len(found) == 1, name
         return "outcomes-" + str(found[0])
 
-    for name in ("tests", "authz"):
+    for name in ("ungated", "authz"):
         assert '--outcomes "$RUNNER_TEMP/outcomes"' in runs(name), name
-        assert kept_as(name).startswith(("outcomes-tests-", "outcomes-authz")), name
+        assert kept_as(name) == f"outcomes-{name}"
+    # A gate's files are timed by the gate's own session: no other job runs them.
+    assert "--outcomes $RUNNER_TEMP/outcomes" in runs("coverage")
     assert 'COV_TIMES_FILE="$RUNNER_TEMP/outcomes/shard.gate-seconds"' in runs("coverage")
     assert kept_as("coverage").startswith("outcomes-coverage-")

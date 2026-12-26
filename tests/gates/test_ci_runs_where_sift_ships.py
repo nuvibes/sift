@@ -11,7 +11,8 @@ local runner.
   6. Every composite action is well formed. actionlint cannot read an `action.yml`, so this is the
      only schema check those files get.
   7. Every check in this repository is run by something.
-  8. The suite's shards hold every test file exactly once, and the suite and code scanning spend no
+  8. The hunt's shards hold every test file exactly once (test_every_test_file_runs.py holds the
+     suite to every file), and the suite and code scanning spend no
      minutes in a private copy unless dispatched. The browser run is written once, in a workflow
      the suite calls and every night starts by itself.
   9. The local runner's default is what `quick.yml` runs, gate tests included.
@@ -172,7 +173,7 @@ def test_a_call_that_leaves_this_repository_is_refused(uses: str) -> None:
 #: coverage gates read differently on Linux, and the shell branches on `process.platform`.
 WINDOWS_JOBS = {
     ("quick.yml", "desktop"),
-    *(("suite.yml", name) for name in ("tests", "authz", "coverage", "shipped")),
+    *(("suite.yml", name) for name in ("ungated", "authz", "coverage", "shipped")),
     ("browser.yml", "e2e"),
     ("release-verify.yml", "verify"),
     ("release-verify.yml", "sbom"),
@@ -476,7 +477,7 @@ def test_the_out_of_band_list_has_not_gone_stale() -> None:
         assert name not in what_runs_checks(), f"{name} is run: its excuse is untrue"
 
 
-# ------------------------------------------------------------ 8. the suite's shards and its minutes
+# --------------------------------------------------------------- 8. the shards and the suite's minutes
 
 
 def test_every_test_file_is_in_exactly_one_shard() -> None:
@@ -517,16 +518,6 @@ def test_a_shards_list_ends_each_line_with_a_bare_newline() -> None:
             [sys.executable, str(SHARDS), *asked], capture_output=True, check=True
         ).stdout
         assert said.endswith(b".py\n") and b"\r" not in said, asked
-
-
-def test_the_suite_hands_each_shard_its_place_and_runs_the_rest_alone() -> None:
-    """The count is the matrix's length, read by the job itself, so there is no second copy of it."""
-    jobs = workflow(WORKFLOWS / "suite.yml")["jobs"]
-    shard_step = " ".join(str(step.get("run", "")) for step in steps(jobs["tests"]))
-    assert "shard_tests.py" in shard_step, "the shards do not ask shard_tests.py for their files"
-    assert "strategy.job-index" in shard_step and "strategy.job-total" in shard_step
-    alone_step = " ".join(str(step.get("run", "")) for step in steps(jobs["authz"]))
-    assert "shard_tests.py --alone" in alone_step, "nothing runs the files kept out of the shards"
 
 
 @pytest.mark.parametrize("file", ["suite.yml", "browser.yml", "codeql.yml"])
@@ -633,8 +624,8 @@ def test_a_push_runs_quick_inside_the_suite_and_nothing_heavy_before_it() -> Non
     called = {name for name, job in jobs.items() if str(job.get("uses", "")).endswith("quick.yml")}
     assert called == {"quick"}, called
     # Skipped only as every job of the suite is, never by a condition of its own.
-    assert jobs["quick"]["if"] == jobs["tests"]["if"]
-    for name in ("tests", "authz", "coverage", "e2e", "shipped"):
+    assert jobs["quick"]["if"] == jobs["ungated"]["if"]
+    for name in ("ungated", "authz", "coverage", "e2e", "shipped"):
         assert jobs[name]["needs"] == ["quick"], f"suite.yml:{name} starts before quick has passed"
 
 
@@ -905,7 +896,12 @@ LOCAL_JOBS_HOSTED = {
     "job_web": ("test:unit:coverage", "gate:structure", "npm audit --audit-level=high"),
     "job_desktop": ("npm run typecheck", "npm run gate:coverage", "npm run gate:audit"),
     "job_schema": ("dump_openapi.py",),
-    "job_test": ("shard_tests.py --alone", "test_properties.py", "coverage_gates.sh --shard"),
+    "job_test": (
+        "shard_tests.py --ungated",
+        "shard_tests.py --alone",
+        "test_properties.py",
+        "coverage_gates.sh --shard",
+    ),
     "job_e2e": ("npm run test:e2e",),
     "job_wheels": ("check_windows_wheels.py",),
     "job_sbom": ("check_licenses.py",),

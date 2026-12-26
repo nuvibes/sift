@@ -172,8 +172,8 @@ def test_a_hunt_counts_the_copies_a_test_failed_in(outcomes: ModuleType, tmp_pat
 
 @pytest.mark.parametrize(
     ("path", "name"),
-    [(SUITE, "tests"), (SUITE, "authz"), (SUITE, "coverage"), (BROWSER, "e2e")],
-    ids=["tests", "authz", "coverage", "e2e"],
+    [(SUITE, "ungated"), (SUITE, "authz"), (SUITE, "coverage"), (BROWSER, "e2e")],
+    ids=["ungated", "authz", "coverage", "e2e"],
 )
 def test_every_suite_job_that_runs_tests_retries_and_lists(path: Path, name: str) -> None:
     job = jobs(path)[name]
@@ -185,7 +185,7 @@ def test_every_suite_job_that_runs_tests_retries_and_lists(path: Path, name: str
 
 def test_the_suite_combines_every_jobs_lists() -> None:
     job = jobs(SUITE)["flaky"]
-    assert set(job["needs"]) == {"tests", "authz", "coverage", "e2e"}
+    assert set(job["needs"]) == {"ungated", "authz", "coverage", "e2e"}
     assert "outcomes.py run" in scripts(job)
     assert "!cancelled()" in job["if"], "a failed job would skip the list of what was flaky"
 
@@ -208,7 +208,10 @@ def test_nothing_but_the_suite_and_its_browser_run_runs_a_failed_test_again() ->
 
 
 def test_the_hunt_runs_what_the_suite_runs_with_no_second_try() -> None:
+    # The hunt deals every file into shards of its own, with no coverage measured, so what it copies
+    # is the command of the suite's one job that measures none.
     suite, hunt = {**jobs(SUITE), "e2e": jobs(BROWSER)["e2e"]}, jobs(HUNT)
+    suite["tests"] = suite["ungated"]
     for name in ("tests", "authz", "e2e"):
         assert hunt[name]["runs-on"] == suite[name]["runs-on"], name
         assert uses(hunt[name], "./.github/actions/prepare-suite"), name
@@ -224,6 +227,6 @@ def test_the_hunt_runs_what_the_suite_runs_with_no_second_try() -> None:
     assert hunt["e2e"]["env"]["E2E_WORKERS"] == suite["e2e"]["env"]["E2E_WORKERS"]
 
     shards = hunt["tests"]["strategy"]["matrix"]["shard"]
-    assert shards == list(range(len(suite["tests"]["strategy"]["matrix"]["shard"])))
+    assert shards == list(range(len(shards)))
     assert f'"${{{{ matrix.shard }}}}" {len(shards)})' in scripts(hunt["tests"])
     assert "outcomes.py hunt" in scripts(hunt["failed"])
