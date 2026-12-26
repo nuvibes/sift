@@ -21,6 +21,7 @@ pytest_plugins = [
     "sift.testing.sqlite_counter",
     "sift.testing.own_folders",
     "sift.testing.fixtures",
+    "sift.testing.prepared_library",
     "sift.testing.bytes_compared",
     "sift.testing.passed_output",
 ]

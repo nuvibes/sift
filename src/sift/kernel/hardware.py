@@ -380,7 +380,7 @@ _ADAPTER_QUERY = (
 )
 
 
-async def _windows_display_adapters() -> list[Card]:
+async def windows_display_adapters() -> list[Card]:
     """Every graphics adapter Windows knows of, so an AMD or Intel one is described too."""
     if not _WINDOWS:
         return []
@@ -696,7 +696,7 @@ async def _ask_the_programs(settings: Settings, *, cuda: bool) -> tuple[frozense
         return await _nvidia_identity() if cuda else []
 
     encoders, named, adapters = await asyncio.gather(
-        _ffmpeg_encoders(settings), nvidia(), _windows_display_adapters()
+        _ffmpeg_encoders(settings), nvidia(), windows_display_adapters()
     )
     # NVIDIA's exact list first, so the card Sift uses is named first; no NVIDIA card twice.
     cards = named + [

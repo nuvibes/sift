@@ -40,6 +40,9 @@ from sift.main import create_app
 from sift.testing.auth import establish_session
 from sift.testing.tools import stand_in_tool
 
+# The probe itself, asked of the real machine.
+pytestmark = pytest.mark.starts_empty
+
 FIXTURES = Path(__file__).parent / "fixtures" / "hardware"
 
 
@@ -857,7 +860,7 @@ async def test_a_site_with_no_such_listing_reports_no_adapters(
     failure: the report is still a report, with the card NVIDIA's own tool found in it."""
     monkeypatch.setattr(hardware, "_WINDOWS", False)
 
-    assert await hardware._windows_display_adapters() == []
+    assert await hardware.windows_display_adapters() == []
 
 
 @pytest.mark.unit
@@ -873,7 +876,7 @@ async def test_a_listing_that_cannot_be_run_reports_no_adapters(
 
     monkeypatch.setattr(hardware, "run_tool", _refuse)
 
-    assert await hardware._windows_display_adapters() == []
+    assert await hardware.windows_display_adapters() == []
 
 
 @pytest.mark.unit
@@ -893,7 +896,7 @@ async def test_a_listing_that_fails_reports_no_adapters(monkeypatch: pytest.Monk
         ),
     )
 
-    assert await hardware._windows_display_adapters() == []
+    assert await hardware.windows_display_adapters() == []
 
 
 @pytest.mark.unit
@@ -913,7 +916,7 @@ async def test_what_the_listing_prints_is_read_into_cards(monkeypatch: pytest.Mo
         ),
     )
 
-    assert await hardware._windows_display_adapters() == [
+    assert await hardware.windows_display_adapters() == [
         hardware.Card(
             name="AMD Some Card XT",
             driver="32.0.1",
@@ -1390,7 +1393,7 @@ def _machine_with(monkeypatch: pytest.MonkeyPatch, *cards: Card) -> None:
     ]
     monkeypatch.setattr(hardware, "_ffmpeg_encoders", encoders)
     monkeypatch.setattr(hardware, "_nvidia_identity", nvidia)
-    monkeypatch.setattr(hardware, "_windows_display_adapters", windows)
+    monkeypatch.setattr(hardware, "windows_display_adapters", windows)
     monkeypatch.setattr(hardware, "_adapters", lambda: adapters)
     monkeypatch.setattr(hardware, "_nvidia_present", lambda: cuda)
     monkeypatch.setattr(hardware, "_render_node_present", lambda: False)

@@ -289,6 +289,7 @@ markers = [
     "gate: asserts a CI gate rejects a planted violation",
     "regression: a bug that got out once, and the test that keeps it from getting out again",
     "indexes_itself: needs the search index refresh a booted app starts, which is otherwise off",
+    "starts_empty: needs a start on an empty data folder at this machine's costs, which is otherwise prepared",
 ]
 
 [tool.coverage.run]

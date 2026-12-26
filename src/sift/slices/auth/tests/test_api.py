@@ -557,6 +557,7 @@ def test_nobody_signed_in_cannot_unlock_anything(client: TestClient) -> None:
 # --- first run, from the outside -------------------------------------------------------
 
 
+@pytest.mark.starts_empty
 def test_a_fresh_instance_says_it_needs_setup(client: TestClient) -> None:
     """The sign-in screen asks this before anybody has signed in, to know which form to draw."""
     assert client.get("/api/auth/status").json() == {"needs_setup": True}

@@ -62,6 +62,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     get_settings.cache_clear()
 
 
+@pytest.mark.starts_empty
 def test_app_boots_and_answers_health(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
@@ -320,6 +321,7 @@ def _an_admin(client: TestClient) -> Viewer:
     return Viewer(id=signed_in_id(client), role=Role.ADMIN)
 
 
+@pytest.mark.starts_empty
 def test_boot_creates_the_directories_it_owns(client: TestClient, tmp_path: Path) -> None:
     """Boot creates the directories it owns, so a broken mount fails the start."""
     assert (tmp_path / "data").is_dir()

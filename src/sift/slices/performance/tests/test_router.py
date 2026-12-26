@@ -452,6 +452,7 @@ def test_the_offer_to_measure_is_retired(client: TestClient) -> None:
 # --- what this machine is ----------------------------------------------------------------------
 
 
+@pytest.mark.starts_empty
 def test_the_machine_table_reports_what_the_startup_probe_found(client: TestClient) -> None:
     """The Performance pane's table, read live from the hardware report rather than stored.
 

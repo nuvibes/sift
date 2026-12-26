@@ -86,6 +86,7 @@ def _wait_for(client: TestClient, term: str) -> list[str]:
 
 
 @pytest.mark.indexes_itself
+@pytest.mark.starts_empty
 def test_a_booted_application_indexes_the_library_it_finds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
