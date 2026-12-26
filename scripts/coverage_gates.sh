@@ -318,6 +318,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_jobs_a_storage_that_stopped_answering.py \
     src/sift/kernel/tests/test_jobs_recorded.py \
     src/sift/kernel/tests/test_run_failures.py \
+    src/sift/kernel/tests/test_file_gone.py src/sift/kernel/tests/test_jobs_pool_gone_copies.py \
     src/sift/slices/media_jobs/tests/test_working_figure.py \
     --cov=sift.kernel.jobs --cov=sift.kernel.paging --cov=sift.kernel.foreground
 }
