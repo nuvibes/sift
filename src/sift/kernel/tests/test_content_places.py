@@ -34,6 +34,7 @@ from sift.kernel.content.identity import (
     VerdictProduct,
 )
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import (
     ALLOWED_MEDIA,
@@ -688,6 +689,59 @@ async def test_many_copies_are_marked_missing_in_one_write_and_one_already_missi
         "SELECT status FROM asset_locations WHERE root_id = ?", (library_root.id,)
     )
     assert [row["status"] for row in rows] == ["missing"] * 3
+
+
+@pytest.mark.integration
+async def test_only_a_copy_the_disk_no_longer_holds_is_marked_gone(
+    content_store: ContentStore, library_root: LibraryRoot, settings: Any
+) -> None:
+    """A read can fail on a file that is there, and its word alone hides nothing."""
+    clip, again, photo = await _two_files(content_store, library_root, settings)
+    (library_root.path / "copy.mp4").unlink()
+    copies = [one.location for one in (clip, again, photo)]
+
+    assert await content_store.mark_gone(copies) == 1
+
+    status = {one.id: one.status for one in await content_store.every_location()}
+    assert [status[one.id] for one in copies] == ["present", "missing", "present"]
+    assert await content_store.mark_gone(copies) == 0, "one already missing is not counted again"
+
+
+@pytest.mark.integration
+async def test_a_copy_given_a_new_place_since_it_was_looked_for_is_not_marked_gone(
+    content_store: ContentStore, library_root: LibraryRoot, settings: Any
+) -> None:
+    """A scan can follow a moved file between the look and the mark: the row is the same one."""
+    _clip, _again, photo = await _two_files(content_store, library_root, settings)
+    (library_root.path / "photo.jpg").rename(library_root.path / "moved.jpg")
+    await content_store.relocate(
+        photo.location.id, root_id=library_root.id, rel_path="moved.jpg", folder_id=None
+    )
+
+    assert await content_store.mark_gone([photo.location]) == 0
+
+    (now,) = await content_store.locations(photo.asset.id)
+    assert (now.rel_path, now.status) == ("moved.jpg", "present")
+
+
+@pytest.mark.integration
+async def test_a_delete_tells_its_pacer_how_many_files_it_forgot_not_how_many_copies(
+    content_store: ContentStore, library_root: LibraryRoot, settings: Any
+) -> None:
+    """The next page of a long delete is sized by it, and that size is in files."""
+    told: list[int | None] = []
+
+    class Told(PagePacer):
+        def held(self, held_ms: float, *, carried: int | None = None) -> None:
+            told.append(carried)
+
+    taken = await _two_files(content_store, library_root, settings)
+    pacer = Told(8, most=8)
+
+    ended = await content_store.forget_locations([one.location.id for one in taken], pacer=pacer)
+
+    assert set(ended) == {one.asset.id for one in taken}
+    assert told == [2]
 
 
 # --- rows a change to the classifier has not reached yet -----------------------------------------

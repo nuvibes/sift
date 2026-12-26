@@ -906,6 +906,34 @@ async def test_a_verdict_is_written_once_per_file_and_product_and_can_be_taken_b
     assert await store.verdict_of(one, VerdictProduct.FACES) is not None
 
 
+async def test_trying_fingerprints_again_offers_the_files_left_empty_and_no_other(
+    content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    """A file once read with nothing to show for it has empty fingerprints and no verdict, so
+    forgetting the verdicts alone would never bring it back."""
+    files = {}
+    for name, value in (("empty", ""), ("full", "0f0f0f0f0f0f0f0f")):
+        files[name] = await _read_video(content_store, name)
+        await content_store.add_location(
+            asset_id=files[name],
+            root_id=library_root.id,
+            rel_path=f"{name}.mp4",
+            size_bytes=1,
+            mtime=1,
+        )
+        await content_store.record_fingerprints(
+            files[name], phash=value, videohash=value, oshash=value, video_phash=value
+        )
+
+    await content_store.clear_verdicts(VerdictProduct.THUMBNAILS)
+    assert await content_store.unfingerprinted(10) == [], "another product's verdicts"
+
+    await content_store.clear_verdicts(VerdictProduct.FINGERPRINTS)
+    assert await content_store.unfingerprinted(10) == [files["empty"]]
+    kept = await content_store.get(files["full"])
+    assert kept is not None and kept.phash == "0f0f0f0f0f0f0f0f"
+
+
 async def test_the_standing_verdicts_on_a_page_are_read_per_file_for_the_products_asked(
     content_store: ContentStore,
 ) -> None:
