@@ -718,3 +718,16 @@ async def test_filing_nothing_under_nothing_opens_no_write(
         )
         == 0
     )
+
+
+async def test_taking_a_file_off_a_site_that_is_gone_writes_nothing(
+    temp_db: Database, access: Repository
+) -> None:
+    """The Site was deleted between the picker's read and its save."""
+    service = PeopleService(temp_db, access)
+    gone = "01HX0000000000000000000002"
+    taken = await service.unfile_from_sites(
+        ["01HX0000000000000000000001"], [gone], actor=Actor.sift("folder")
+    )
+    events = await temp_db.fetch_all("SELECT 1 FROM workbench_decisions")
+    assert (taken, len(events)) == (1, 0)
