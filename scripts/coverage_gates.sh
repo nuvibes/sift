@@ -20,7 +20,9 @@
 #
 #   2. Output is captured per gate and replayed in the order the gates are declared, not the order
 #      they happen to finish. Interleaved output from seventeen pytest runs is unreadable and
-#      different every time; a log you cannot diff is a log nobody reads.
+#      different every time; a log you cannot diff is a log nobody reads. Run from here one gate
+#      at a time, as on the hosted runner, each is printed as it runs too: a job cut at its time
+#      limit never reaches the replay.
 #
 # Usage:
 #   scripts/coverage_gates.sh            run every coverage gate, report, exit with the failure count
@@ -151,9 +153,10 @@ COV_INNER="${COV_INNER:-4}"
 
 # ---------------------------------------------------------------------------------------------
 # A gate in parts. A gate cannot be dealt across shards, so one that is longer than a shard's even
-# share sets the length of the whole run. Its test files are dealt into N parts by how long each
-# takes (.github/scripts/shard_tests.py --deal), every part is a gate in the lists below and
-# measures its share without being held to a figure, and leaves its measurements under COV_PARTS.
+# share sets the length of the whole run. Its test files, a folder it names opened into the ones it
+# holds, are dealt into N parts by how long each takes (.github/scripts/shard_tests.py --deal),
+# every part is a gate in the lists below and measures its share without being held to a figure,
+# and leaves its measurements under COV_PARTS.
 # The 100% is taken from the parts combined, which is the figure the one gate reported: by
 # run_cov_gates when every part ran here, and by `--whole DIR` in a job of its own when the parts
 # ran in different shards. A part whose whole is taken nowhere fails, and says so.
@@ -1402,7 +1405,8 @@ cov_take_shard() {  # cov_take_shard K N
 # ---------------------------------------------------------------------------------------------
 # The fan-out. Results land in COV_RCS and COV_SECS, indexed the same as COV_LABELS; each gate's
 # output is at $COV_DIR/<index>.out. Nothing is printed here: the caller formats, because the
-# local runner and the workflow report into different places.
+# local runner and the workflow report into different places. COV_LIVE set asks for each gate's
+# output as it runs as well, which only a caller running one gate at a time can read.
 # ---------------------------------------------------------------------------------------------
 COV_DIR=""
 COV_RCS=()
@@ -1415,7 +1419,13 @@ _cov_gate_worker() {
   # Coverage's data file is per-gate, or concurrent gates overwrite each other's measurements and
   # report numbers that mean nothing. The environment variable beats the project configuration.
   export COVERAGE_FILE="$COV_DIR/data.$i"
-  "${COV_FNS[$i]}" > "$COV_DIR/$i.out" 2>&1 || rc=$?
+  if [ -n "${COV_LIVE:-}" ]; then
+    printf '\n>> running %s\n' "${COV_LABELS[$i]}"
+    "${COV_FNS[$i]}" 2>&1 | tee "$COV_DIR/$i.out"
+    rc="${PIPESTATUS[0]}"
+  else
+    "${COV_FNS[$i]}" > "$COV_DIR/$i.out" 2>&1 || rc=$?
+  fi
   printf '%d %d\n' "$rc" "$((SECONDS - start))" > "$COV_DIR/$i.meta"
 }
 
@@ -1558,6 +1568,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 
   printf '%b>> coverage gates: %d gates, %s at a time, %s processes each%b\n' \
     "$BOLD" "${#COV_FNS[@]}" "$(cov_at_once)" "$COV_INNER" "$RESET"
+  COV_LIVE=""
+  [ "$(cov_at_once)" -eq 1 ] && COV_LIVE=1
   run_cov_gates
 
   failed=()

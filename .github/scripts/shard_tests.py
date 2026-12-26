@@ -5,8 +5,9 @@
     python .github/scripts/shard_tests.py --alone           the files that run in a job of their own
     python .github/scripts/shard_tests.py --ungated         every other file no coverage gate runs,
                                                             the gates' paths read a line each
-    python .github/scripts/shard_tests.py --deal <index> <count> <file>...
-                                                            that share of the files named
+    python .github/scripts/shard_tests.py --deal <index> <count> <path>...
+                                                            that share of the files named, a folder
+                                                            being every test file under it
 
 Every test file under pytest's `testpaths` lands in exactly one shard with nothing to keep up to
 date: a new test file or a new slice is in a shard the moment it exists. The suite runs a gate's
@@ -100,6 +101,16 @@ def ungated(files: list[str], gated: list[str]) -> list[str]:
     return [name for name in files if name not in ALONE and not f"{name}/".startswith(under)]
 
 
+def opened(paths: list[str], files: list[str]) -> list[str]:
+    """The test files these paths name, each once: a folder is every one of `files` under it."""
+    found: set[str] = set()
+    for path in paths:
+        under = f"{path.rstrip('/')}/"
+        # A folder that holds none stays a folder, which `main` refuses to run.
+        found.update([name for name in files if name.startswith(under)] or [path])
+    return sorted(found)
+
+
 def main(argv: list[str]) -> int:
     if argv == ["--alone"]:
         chosen = list(ALONE)
@@ -114,7 +125,7 @@ def main(argv: list[str]) -> int:
     elif len(argv) == 2 and all(one.isdigit() for one in argv):
         chosen = shard(collected_files(), int(argv[0]), int(argv[1]))
     elif len(argv) > 3 and argv[0] == "--deal" and all(one.isdigit() for one in argv[1:3]):
-        chosen = deal(sorted(set(argv[3:])), int(argv[1]), int(argv[2]))
+        chosen = deal(opened(argv[3:], collected_files()), int(argv[1]), int(argv[2]))
     else:
         sys.stderr.write(__doc__ or "")
         return 2

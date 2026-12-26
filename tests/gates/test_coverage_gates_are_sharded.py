@@ -23,7 +23,9 @@ from __future__ import annotations
 import importlib.util
 import re
 import subprocess
+import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -183,14 +185,69 @@ def test_every_part_of_a_gate_in_parts_is_a_gate_in_the_lists() -> None:
         assert _bash(f"cov_parts_of {name}") == [str(count)]
 
 
-def test_the_parts_of_a_list_of_files_are_every_file_once() -> None:
-    """The parts are dealt by the suite's own dealer, which the shards are held to as well."""
+@pytest.fixture(scope="module")
+def shards() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "shard_tests_under_test", REPO / ".github" / "scripts" / "shard_tests.py"
     )
     assert spec is not None and spec.loader is not None
-    shards = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(shards)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+#: What a gate hands pytest, a path a line: the measuring replaced, and the dealer the real one.
+_HANDED = (
+    f'uvstub() {{ shift 2; "{Path(sys.executable).as_posix()}" "$@"; }}; export UV=uvstub; '
+    'COVERAGE_FILE="$(mktemp)" COV_PARTS="$(mktemp -d)"; '
+    'trap \'rm -rf "$COVERAGE_FILE" "$COV_PARTS"\' EXIT; '
+    'cov_measured() { shift; local one; for one in "$@"; do '
+    'case "$one" in --*) ;; *) echo "$one" ;; esac; done; }; '
+)
+
+
+def _held_once(shards: ModuleType, parts: list[list[str]], whole: list[str]) -> None:
+    """No file in two parts, and together the test files pytest collects for the gate's paths."""
+    files = sorted(one for part in parts for one in part)
+    assert all(parts), "a part with nothing to run"
+    assert len(set(files)) == len(files), "a file runs in two parts"
+    collected = shards.collected_files()
+    named = {path.rstrip("/") for path in whole}
+    assert set(files) == {
+        one for one in collected if named & {one, *(at.as_posix() for at in Path(one).parents)}
+    }
+
+
+def test_the_parts_of_each_gate_in_parts_are_the_gates_files_once_each(shards: ModuleType) -> None:
+    """The figure is the parts' together, so a file in none of them is a test the gate lost."""
+    for name, count in _part_gates().items():
+        parts = [_bash(f"{_HANDED} _cov_{name}_{k}") for k in range(1, count + 1)]
+        whole = _bash(f'{_HANDED} cov_part() {{ shift 3; cov_measured 0 "$@"; }}; _cov_{name}_1')
+        _held_once(shards, parts, whole)
+
+
+def test_a_folder_a_gate_in_parts_names_is_dealt_file_by_file(shards: ModuleType) -> None:
+    """Dealt as one path it would land whole in one part. A file named beside its own folder, and a
+    folder written with its slash, are still each run once."""
+    whole = [
+        "src/sift/slices/messages/tests",
+        "src/sift/slices/messages/tests/test_messages_kinds.py",
+        "src/sift/slices/logs/tests/",
+        "src/sift/kernel/tests/test_paths.py",
+    ]
+    asked = " ".join(whole)
+    parts = [_bash(f"{_HANDED} cov_part mixed {k} 3 {asked} --cov=sift") for k in (1, 2, 3)]
+    _held_once(shards, parts, whole)
+    assert all(one.endswith(".py") for part in parts for one in part)
+
+
+def test_a_folder_with_no_test_file_is_not_a_part_that_passed() -> None:
+    said = _bash(f"{_HANDED} cov_part none 1 1 src/sift/slices/gone/tests --cov=sift; echo rc=$?")
+    assert said == ["rc=2"]
+
+
+def test_the_parts_of_a_list_of_files_are_every_file_once(shards: ModuleType) -> None:
+    """The parts are dealt by the suite's own dealer, which the shards are held to as well."""
     files = [f"t/test_{at}.py" for at in range(11)]
     timed = {"t/test_3.py": 90.0, "t/test_7.py": 40.0, "t/test_9.py": 1.0}
     for seconds in ({}, timed):
@@ -226,6 +283,20 @@ def test_a_part_whose_whole_nothing_takes_fails() -> None:
     rcs, said = _wholes("_cov_slow_2 _cov_other", "")
     assert rcs == "rcs=1 0"
     assert "only 1 of the 2 parts of the slow gate ran here" in said
+
+
+@pytest.mark.parametrize(("live", "said"), [("", []), ("1", [">> running a gate", "one", "two"])])
+def test_a_gate_asked_for_live_is_printed_as_it_runs_and_kept_the_same(
+    live: str, said: list[str]
+) -> None:
+    """A job cut at its time limit shows what the gate had printed; the exit code is the gate's."""
+    printed = _bash(
+        'COV_DIR="$(mktemp -d)"; COV_FNS=(gate); COV_LABELS=("a gate"); '
+        f"COV_LIVE={live}; gate() {{ echo one; echo two >&2; return 3; }}; _cov_gate_worker 0; "
+        'echo "kept: $(paste -sd, "$COV_DIR/0.out") $(cut -d" " -f1 "$COV_DIR/0.meta")"; '
+        'rm -rf "$COV_DIR"'
+    )
+    assert [one for one in printed if one] == [*said, "kept: one,two 3"]
 
 
 def test_the_suite_keeps_each_shards_parts_and_one_job_takes_the_whole() -> None:
