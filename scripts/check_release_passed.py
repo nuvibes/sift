@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A published release was built from a commit the suite and the quick checks passed.
+"""A published release was built from a commit the suite, quick checks included, passed.
 
     python scripts/check_release_passed.py <owner/repository> <commit>
 

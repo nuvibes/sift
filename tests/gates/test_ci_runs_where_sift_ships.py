@@ -619,9 +619,23 @@ def test_a_night_and_a_suite_run_never_cancel_each_other() -> None:
 
 def test_quick_runs_on_every_pull_request_and_is_never_gated() -> None:
     body = workflow(WORKFLOWS / "quick.yml")
-    assert "pull_request" in triggers(body) and "push" in triggers(body)
+    assert "pull_request" in triggers(body) and "workflow_call" in triggers(body)
+    assert "push" not in triggers(body), (
+        "quick starts beside the suite and competes for its runners"
+    )
     for name, job in body["jobs"].items():
         assert "if" not in job, f"quick.yml:{name} can be skipped, and a skipped check reads green"
+
+
+def test_a_push_runs_quick_inside_the_suite_and_nothing_heavy_before_it() -> None:
+    """One verdict on a pushed commit: the release check reads the suite alone."""
+    jobs = workflow(WORKFLOWS / "suite.yml")["jobs"]
+    called = {name for name, job in jobs.items() if str(job.get("uses", "")).endswith("quick.yml")}
+    assert called == {"quick"}, called
+    # Skipped only as every job of the suite is, never by a condition of its own.
+    assert jobs["quick"]["if"] == jobs["tests"]["if"]
+    for name in ("tests", "authz", "coverage", "e2e", "shipped"):
+        assert jobs[name]["needs"] == ["quick"], f"suite.yml:{name} starts before quick has passed"
 
 
 def test_the_client_tests_are_sharded_and_their_reach_is_read_once_over_all_of_them() -> None:

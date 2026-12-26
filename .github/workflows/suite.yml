@@ -42,12 +42,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The quick checks first, in this run: the heavy jobs below wait for them, so the two never
+  # compete for runners and a commit that fails in minutes starts no hours of work.
+  quick:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    uses: ./.github/workflows/quick.yml
+    permissions:
+      contents: read
+      actions: read
+
   # Thirteen shards of about equal length, dealt by recorded time
   # (.github/scripts/shard_tests.py), so every file is in exactly one shard and a new one needs no
   # edit here. The count is the length of this list and nothing else: the tests are about 36 hours
   # of one core's work, a runner has four, and thirteen puts a shard near 45 minutes.
   tests:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    needs: [quick]
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +89,7 @@ jobs:
   # The one test file large enough to be a shard on its own: every route put to every role.
   authz:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    needs: [quick]
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -117,6 +128,7 @@ jobs:
   # work on a shared machine, and a runner has none.
   coverage:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    needs: [quick]
     strategy:
       fail-fast: false
       matrix:
@@ -192,6 +204,7 @@ jobs:
   # Its lists and its artifacts are this run's, so the last job reads them with the others.
   e2e:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    needs: [quick]
     uses: ./.github/workflows/browser.yml
     permissions:
       contents: read
@@ -201,6 +214,7 @@ jobs:
   # look at what came out: an ffmpeg can accept an argument, write nothing and exit 0.
   shipped:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    needs: [quick]
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:

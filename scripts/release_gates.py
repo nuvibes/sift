@@ -9,8 +9,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 SUITE = "suite.yml"
-#: The workflows a published commit has passed: the suite, and the advisories and rules in `quick`.
-NEEDED = (SUITE, "quick.yml")
+#: The workflows a published commit has passed. The suite calls `quick.yml` as its first jobs, so
+#: its one verdict holds the advisories and rules too.
+NEEDED = (SUITE,)
 NOTICE = "THIRD-PARTY-NOTICES.txt"
 _GROUPS = ("tools", "built", "libraries", "wheels")
 

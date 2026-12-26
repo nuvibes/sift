@@ -57,7 +57,7 @@ def test_a_commit_every_needed_workflow_passed_is_a_pass(check: ModuleType) -> N
     assert check.not_passed("o/r", COMMIT, green) == []
     needed = check.release_gates.NEEDED
     assert asked == [check.release_gates.runs_path("o/r", COMMIT, one) for one in needed]
-    assert set(needed) >= {"suite.yml", "quick.yml"}
+    assert set(needed) >= {"suite.yml"}
 
 
 @pytest.mark.parametrize(
@@ -75,13 +75,16 @@ def test_anything_but_a_finished_green_run_is_named(
 def test_one_red_workflow_among_green_ones_fails_the_check(
     check: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def quick_red(path: str) -> dict[str, object]:
-        return runs("failure" if "quick.yml" in path else "success")
+    red = check.release_gates.NEEDED[-1]
 
-    monkeypatch.setattr(check, "ask_github", quick_red)
+    def one_red(path: str) -> dict[str, object]:
+        return runs("failure" if red in path else "success")
+
+    monkeypatch.setattr(check, "ask_github", one_red)
     assert check.main(["o/r", COMMIT]) == 1
     said = capsys.readouterr().out
-    assert said.startswith("::error::quick.yml on ") and "suite.yml" not in said
+    assert said.startswith(f"::error::{red} on ")
+    assert not [one for one in check.release_gates.NEEDED if one != red and one in said]
     assert check.main(["o/r"]) == 2
 
 

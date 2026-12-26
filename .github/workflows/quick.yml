@@ -1,8 +1,9 @@
 name: quick
 
-# The checks that answer in minutes, on every pull request and on every push to main. The whole
-# suite, the coverage gates and the browser run are suite.yml; a published release is checked by
-# release-verify.yml.
+# The checks that answer in minutes: on every pull request, and on every push to main as the
+# first jobs of suite.yml, which calls this file and starts nothing heavy until it has passed. The
+# whole suite, the coverage gates and the browser run are suite.yml; a published release is checked
+# by release-verify.yml.
 #
 # The Linux jobs hold everything that reads the same on any operating system: the checks in one, the
 # client's unit tests in shards beside it, and what those reach together in the last. One Windows job
@@ -21,10 +22,9 @@ name: quick
 # names one. Each job states the permissions it needs, and the workflow grants none by default.
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions: {}
 
@@ -33,8 +33,10 @@ defaults:
   run:
     shell: bash
 
+# `github.workflow` is the caller's name in a called run, so the suite's own quick checks and a
+# run started by hand are in different groups and neither cancels the other.
 concurrency:
-  group: quick-${{ github.ref }}
+  group: quick-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
