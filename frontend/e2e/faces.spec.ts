@@ -48,9 +48,13 @@ test('the face queues: the board leaves an empty pile off, and one page holds th
 	await page.locator('nav[aria-label="Main"] a[data-rail-row="organize"]').click();
 	await expect(page).toHaveURL(/\/organize(\?|$)/);
 
-	/* With no model nothing waits; the pile's card says so and still opens its page. */
-	await expect(page.getByText('Nothing needs you right now.', { exact: false })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Review Faces', exact: true })).toBeVisible();
+	/* With no model nothing waits; the pile's card says so and still opens its page. Read on the
+	 * card: the board's own sentence is about every pile, and another spec's pile may be waiting. */
+	const faces = page
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('heading', { name: 'Faces', exact: true }) });
+	await expect(faces.getByText('Nothing to review', { exact: true })).toBeVisible();
+	await expect(faces.getByRole('button', { name: 'Review Faces', exact: true })).toBeVisible();
 
 	/* The group's first queue is named for it. */
 	await page.goto('/organize/faces');
