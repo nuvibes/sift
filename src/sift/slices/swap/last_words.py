@@ -7,8 +7,9 @@ how many it added. The side that sends waits for it before it writes its receipt
 
 `bye` says a side waits for nothing more. A side that said `done` keeps its tunnel until the other
 side's `bye`, joining again if the connection drops first, so a finished swap never looks lost on
-the other screen. A ping carries `last` from a Sift that knows these words; to any other, a swap
-ends without them.
+the other screen. Each side always says its own, as a quick swap can end before a ping has told it
+that the other knows these words, and an older Sift passes it over. Only a side whose ping carried
+`last` is waited for.
 """
 
 from __future__ import annotations
@@ -56,7 +57,7 @@ class LastWords:
         self.bye_in = asyncio.Event()
         #: The task reading the control connection.
         self.listener: asyncio.Task[Any] | None = None
-        #: Everything is done here, and only the other side's `bye` is waited for.
+        #: Everything is done here: whatever ends the session now, it ends as done.
         self.finishing = False
         #: The connections are gone, so the tunnel may go too.
         self.over = asyncio.Event()
@@ -105,10 +106,10 @@ class LastWords:
     async def finish(self) -> None:
         """Everything both sides wanted has landed: end once the other side has heard so."""
         live = self.live
+        self.finishing = True
         try:
+            await self._send_word({"bye": 1})
             if self.known:
-                self.finishing = True
-                await self._send_word({"bye": 1})
                 most = BYE_SECONDS if live.receiving_half() is None else DONE_HEARD_SECONDS
                 await self._until(self.bye_in, most)
         except asyncio.CancelledError:
@@ -132,7 +133,8 @@ class LastWords:
     async def _send_word(self, word: Mapping[str, Any]) -> None:
         control = self.live.control
         if control is not None:
-            with contextlib.suppress(Exception):
+            # A lost connection, a TLS error and a send that takes too long are all an OSError.
+            with contextlib.suppress(OSError):
                 await asyncio.wait_for(control.send(word), self.live.owner.watchdog_seconds)
 
     async def _until(self, word: asyncio.Event, most: float) -> None:
