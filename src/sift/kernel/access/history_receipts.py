@@ -33,6 +33,7 @@ from sift.kernel.access.sentences import (
     today_words,
 )
 from sift.kernel.db import Database, Row, in_clause
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES, RECEIPT_FACES, RECEIPT_KEPT
 
 if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
@@ -190,16 +191,18 @@ def placed(line: Line, link: Link) -> Line:
     return line
 
 
-#: What a file is called in a line, in the file page's order (`Repository.names_on_disk`), so both
-#: say the same name.
-_FILE_NAMES = (
-    "SELECT a.id AS id, COALESCE(NULLIF(a.title, ''),"
-    " (SELECT l.filename FROM asset_locations l WHERE l.asset_id = a.id AND l.status = 'present'"
-    " ORDER BY l.first_seen_at, l.id LIMIT 1),"
-    " a.original_filename,"
-    " (SELECT l.filename FROM asset_locations l WHERE l.asset_id = a.id"
-    " ORDER BY l.first_seen_at, l.id LIMIT 1)) AS name"
-    " FROM assets a WHERE a.id IN (?*)"
+#: What the file of the assets row `{{FILE}}` is called in a line, in the file page's order
+#: (`Repository.names_on_disk`), so both say the same name.
+FILE_CALLED = """COALESCE(NULLIF({{FILE}}.title, ''),
+  (SELECT l.filename FROM asset_locations l WHERE l.asset_id = {{FILE}}.id AND l.status = 'present'
+    ORDER BY l.first_seen_at, l.id LIMIT 1),
+  NULLIF({{FILE}}.original_filename, ''),
+  (SELECT l.filename FROM asset_locations l WHERE l.asset_id = {{FILE}}.id
+    ORDER BY l.first_seen_at, l.id LIMIT 1))"""
+
+_FILE_NAMES = splice(
+    "SELECT a.id AS id, {{CALLED}} AS name FROM assets a WHERE a.id IN (?*)",
+    CALLED=splice(FILE_CALLED, FILE="a"),
 )
 
 

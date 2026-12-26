@@ -839,8 +839,7 @@ _PICK_THESE: dict[str, str] = {
 async def leave_to_the_end(connection: Connection) -> None:
     """In a filing's page: the picks its files could move left to the filing's end, so a thing of
     thousands of files is walked once and not for every page."""
-    if await _holds_owed(connection):
-        await connection.execute(_LEAVE_TO_THE_END)
+    await connection.execute(_LEAVE_TO_THE_END)
 
 
 async def due(database: Database) -> list[tuple[str, str]]:

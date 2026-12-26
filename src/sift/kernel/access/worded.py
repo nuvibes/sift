@@ -53,7 +53,7 @@ from sift.kernel.access.history_events import (
 from sift.kernel.access.history_names import names_now
 from sift.kernel.access.history_receipts import placed, receipt_link
 from sift.kernel.access.sentences import A_GONE, A_THING, LINKED_KINDS, SIFT
-from sift.kernel.access.sentences_ledger import NOT_NAMED
+from sift.kernel.access.sentences_pieces import NOT_NAMED
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.ledger import ACTOR_BOX, ACTOR_SIFT, ACTOR_USER
 from sift.kernel.log import get_logger
@@ -535,23 +535,18 @@ def _named_now(
     words = called or piece.recorded or A_THING.get(kind, NOT_NAMED)
     if piece.name_then and piece.recorded:
         words = piece.recorded
-    if piece.as_recorded and piece.recorded and called and called != piece.recorded:
-        # The recorded name is the fact; the name it has now follows it, and is the link.
-        if key in now.present and linked is not None:
-            return (
-                f"{piece.recorded} (now {called})",
-                HistoryLink(kind=linked, id=piece.id, name=called),
-                say.said(f"{piece.recorded} (now ", say.thing(linked, piece.id, called), ")"),
-            )
-        words = f"{piece.recorded} (now {called})"
+    if key not in now.present or linked is None:
         return words, None, say.said(words)
-    if key in now.present and linked is not None:
+    link = HistoryLink(kind=linked, id=piece.id, name=words)
+    drawn = say.thing(linked, piece.id, words)
+    if piece.as_recorded and piece.recorded and words != piece.recorded:
+        # The recorded name is the fact; the name it has now follows it, and is the link.
         return (
-            words,
-            HistoryLink(kind=linked, id=piece.id, name=words),
-            (say.thing(linked, piece.id, words),),
+            f"{piece.recorded} (now {words})",
+            link,
+            say.said(f"{piece.recorded} (now ", drawn, ")"),
         )
-    return words, None, say.said(words)
+    return words, link, (drawn,)
 
 
 def _named_merged(

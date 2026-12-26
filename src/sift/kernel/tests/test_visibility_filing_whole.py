@@ -17,14 +17,18 @@ import pytest
 
 from sift.kernel.access import (
     default_covers,
+    schema,
+    tables_held,
     visibility,
     visibility_deferred,
+    visibility_due,
     visibility_refill,
 )
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.fixtures import Actors, World
 from sift.testing.library import hidden_row
 
 Library = tuple[FixtureLibrary, Database, str, list[str]]
@@ -594,3 +598,33 @@ async def test_a_cover_a_page_puts_in_hidden_is_picked_again_by_that_page(
         assert await visibility_refill.next_page(database, _in_pages_of(200))
     now = await database.fetch_one(cover, (person,))
     assert now is not None and now["id"] == second
+
+
+async def test_a_cover_is_picked_beside_a_filing_before_the_step_that_adds_the_move_table(
+    temp_db: Database, actors: Actors, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The catalog's step runs first and picks covers, which decides what a filing under way may
+    have lost: a library from before the table of moves has none to read, and the filing goes on."""
+    # Or the pages this write starts may finish the filing before it is read.
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    await temp_db.execute("UPDATE assets SET media_type = 'image'")
+    async with temp_db.write() as connection:
+        for statement in default_covers.drop_triggers():
+            await connection.execute(statement)
+        await connection.execute("UPDATE people SET cover_asset_id = NULL")
+        await connection.execute(
+            "INSERT INTO visibility_filing (user_id, object_type, object_id) VALUES (?, 'tag', ?)",
+            (actors.guest.id, world.tag),
+        )
+        await visibility._drop_triggers(connection)
+        await visibility_due.write_views(connection, ())
+        await connection.execute("DROP TABLE visibility_move")
+        tables_held.forget(connection)
+        await connection.execute("ALTER TABLE collection_items ADD COLUMN position INTEGER")
+        await schema.initialize_catalog(connection, 90)
+        await visibility.initialize(connection, 36)
+        await visibility.keep_true(connection)
+    row = await temp_db.fetch_one("SELECT cover_asset_id FROM people WHERE id = ?", (world.person,))
+    assert row is not None and row["cover_asset_id"] is not None
+    assert await temp_db.fetch_one(visibility_deferred.NEXT_FILING) is not None
+    await _paged(temp_db)

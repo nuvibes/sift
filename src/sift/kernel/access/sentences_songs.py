@@ -9,11 +9,11 @@ from sift.kernel.access.sentences_downloads import A_FILE
 from sift.kernel.access.sentences_ledger import (
     A_THING,
     BROUGHT_OVER,
-    NOT_NAMED,
     Said,
     brought_over,
 )
 from sift.kernel.access.sentences_pieces import (
+    NOT_NAMED,
     Line,
     Part,
     Piece,

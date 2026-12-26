@@ -19,6 +19,7 @@ from sift.kernel.access.history_entity import (
     _made_event,
     _ordered,
 )
+from sift.kernel.access.history_receipts import FILE_CALLED
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import SIFT, Line, Piece, files
@@ -54,10 +55,7 @@ _SONG = (
 _SHELF_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
-       COALESCE(NULLIF(a.title, ''), NULLIF(a.original_filename, ''),
-                (SELECT l.filename FROM asset_locations l
-                  WHERE l.asset_id = a.id AND l.status = 'present' ORDER BY l.first_seen_at, l.id LIMIT 1)
-               ) AS name,
+       {{CALLED}} AS name,
        link.added_at AS at
   FROM collection_items link
   JOIN assets a ON a.id = link.asset_id
@@ -70,14 +68,12 @@ SELECT link.asset_id AS id,
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    CALLED=splice(FILE_CALLED, FILE="a"),
 )
 _SET_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
-       COALESCE(NULLIF(a.title, ''), NULLIF(a.original_filename, ''),
-                (SELECT l.filename FROM asset_locations l
-                  WHERE l.asset_id = a.id AND l.status = 'present' ORDER BY l.first_seen_at, l.id LIMIT 1)
-               ) AS name,
+       {{CALLED}} AS name,
        link.added_at AS at
   FROM photo_set_items link
   JOIN assets a ON a.id = link.asset_id
@@ -90,6 +86,7 @@ SELECT link.asset_id AS id,
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    CALLED=splice(FILE_CALLED, FILE="a"),
 )
 
 # Files a song was named on that the ledger did not record against the song, read off `song_files`.
@@ -97,16 +94,13 @@ SELECT link.asset_id AS id,
 _SONG_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
-       COALESCE(NULLIF(a.title, ''), NULLIF(a.original_filename, ''),
-                (SELECT l.filename FROM asset_locations l
-                  WHERE l.asset_id = a.id AND l.status = 'present' ORDER BY l.first_seen_at, l.id LIMIT 1)
-               ) AS name,
+       {{CALLED}} AS name,
        link.added_at AS at, link.source AS source,
        CASE WHEN EXISTS (SELECT 1 FROM viewer_assets so
                           WHERE so.asset_id = link.from_asset_id AND so.user_id = :viewer
                             AND (:reveal = 1 OR so.concealed = 0))
             THEN link.from_asset_id END AS origin,
-       COALESCE(NULLIF(o.title, ''), o.original_filename) AS origin_name
+       {{ORIGIN_CALLED}} AS origin_name
   FROM song_files link
   JOIN assets a ON a.id = link.asset_id
   LEFT JOIN assets o ON o.id = link.from_asset_id
@@ -119,6 +113,8 @@ SELECT link.asset_id AS id,
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    CALLED=splice(FILE_CALLED, FILE="a"),
+    ORIGIN_CALLED=splice(FILE_CALLED, FILE="o"),
 )
 
 #: The most files one day's addition names before it counts them.
@@ -179,7 +175,10 @@ def _addition_events(
         count = len(day_rows)
         what: Line = (
             say.listed(
-                [(say.thing("asset", str(row["id"]), str(row["name"] or "")),) for row in day_rows]
+                [
+                    (say.thing("asset", str(row["id"]), say.name_of("asset", row["name"])),)
+                    for row in day_rows
+                ]
             )
             if count <= _ADDITIONS_NAMED
             else say.said(files(count))
@@ -187,7 +186,7 @@ def _addition_events(
         moments = [int(row["at"]) for row in day_rows if row["at"] is not None]
         # A counted day opens to its newest files under the line.
         listed = tuple(
-            Link(kind="asset", id=str(row["id"]), name=str(row["name"] or ""))
+            Link(kind="asset", id=str(row["id"]), name=say.name_of("asset", row["name"]))
             for row in reversed(day_rows[-_ADDITIONS_LISTED:])
         )
         events.append(
@@ -322,7 +321,10 @@ def _song_events(own: Piece, rows: Sequence[Row]) -> list[Event]:
         count = len(day_rows)
         what: Line = (
             say.listed(
-                [(say.thing("asset", str(row["id"]), str(row["name"] or "")),) for row in day_rows]
+                [
+                    (say.thing("asset", str(row["id"]), say.name_of("asset", row["name"])),)
+                    for row in day_rows
+                ]
             )
             if count <= _ADDITIONS_NAMED
             else say.said(files(count))
@@ -330,12 +332,12 @@ def _song_events(own: Piece, rows: Sequence[Row]) -> list[Event]:
         came_from = (
             None
             if origin is None
-            else say.thing("asset", origin, str(day_rows[0]["origin_name"] or ""))
+            else say.thing("asset", origin, say.name_of("asset", day_rows[0]["origin_name"]))
         )
         sift = source is not None
         moments = [int(row["at"]) for row in day_rows if row["at"] is not None]
         listed = tuple(
-            Link(kind="asset", id=str(row["id"]), name=str(row["name"] or ""))
+            Link(kind="asset", id=str(row["id"]), name=say.name_of("asset", row["name"]))
             for row in reversed(day_rows[-_ADDITIONS_LISTED:])
         )
         events.append(

@@ -469,6 +469,13 @@ def test_a_days_downloads_on_a_persons_page_are_counted_as_that_persons() -> Non
     assert text_of(line) == "You downloaded 3 files for Jane Roe"
 
 
+def test_a_part_with_no_words_adds_nothing_to_a_line() -> None:
+    assert text_of(said("One", "", " two")) == "One two"
+    assert len(said("One", "", " two")) == 1
+    assert not said("")
+    assert text_of(said("One", Piece(""), (Piece(""), Piece(" two")))) == "One two"
+
+
 def test_a_status_with_no_standard_phrase_is_said_as_its_number() -> None:
     assert say.failed_because({"code": "http-599"}) == " because the Site answered 599"
 
@@ -491,9 +498,14 @@ def test_a_swap_is_said_as_its_own_line_in_a_thread_and_in_the_feed() -> None:
     assert say.feed_folded("swap_ended", by="Sift", acts=1).what == "The swap ended"
 
 
-def test_a_counted_act_with_no_object_counts_what_it_did() -> None:
-    said_line = say.event_said("added", by="You", here=say.VANTAGE_FILE, own=FILE, count=3)
-    assert said_line.what == "You added clip.mp4 and 2 more files to the library"
+def test_a_thing_with_no_name_still_has_words_in_its_line() -> None:
+    line = say.said("You tagged ", FILE, " with ", say.thing("tag", "t1", ""))
+    assert say.text_of(line) == "You tagged clip.mp4 with an unnamed thing"
+
+
+def test_a_folded_press_whose_file_went_between_the_reads_never_counts_none() -> None:
+    line = say.feed_folded("pressed", by="You", acts=2, payload={"passes": ["faces"]}).what
+    assert line == "You had Sift look for faces in 1 file"
 
 
 def test_a_delete_in_the_feed_without_a_floor_says_where_the_files_went() -> None:

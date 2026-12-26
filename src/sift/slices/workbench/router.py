@@ -34,7 +34,7 @@ from sift.kernel.access.history_events import (
 from sift.kernel.access.history_feed import Press, acts_under, press_of, presses_recent
 from sift.kernel.access.history_removals import removals_named
 from sift.kernel.access.sentences import today_words, username_opens
-from sift.kernel.access.sentences_ledger import NOT_NAMED
+from sift.kernel.access.sentences_pieces import NOT_NAMED
 from sift.kernel.access.worded import StoredRow, worded_or_stored
 from sift.kernel.covers import covered_lines
 from sift.kernel.db import Database, in_clause

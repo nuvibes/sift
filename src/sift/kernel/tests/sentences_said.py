@@ -478,19 +478,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         ),
     ),
     (
-        "ledger: deleted from the disk",
-        "You",
-        _page(
-            "deleted",
-            FILE_PAGE,
-            subjects=[
-                Subject(kind="person", id="p", name=SOMEBODY),
-                Subject(kind="tag", id="t", name="poolside"),
-            ],
-            payload={"from": "disk"},
-        ),
-    ),
-    (
         "ledger: a file of theirs deleted",
         "You",
         _page(

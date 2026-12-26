@@ -198,14 +198,14 @@ def _with_name(
     names: dict[tuple[str, str], str],
     roots: dict[str, tuple[str, str | None]],
 ) -> GroupThing:
-    if one.id is None:
-        return one
+    # The whole library has no id, so nothing is found for it.
+    key = one.id or ""
     if one.kind is ObjectType.ROOT:
-        name, place = roots.get(one.id, (None, None))
+        name, place = roots.get(key, (None, None))
         return replace(one, name=name, place=place)
     kind = "asset" if one.kind is ObjectType.ITEM else one.kind.value
     place = one.id if one.kind is ObjectType.FOLDER else None
-    return replace(one, name=names.get((kind, one.id)), place=place)
+    return replace(one, name=names.get((kind, key)), place=place)
 
 
 async def _roots(

@@ -73,7 +73,6 @@ from sift.kernel.access.history_actors import (
     _via_of_source,
     _Who,
     actor_of_source,
-    maker_of,
 )
 from sift.kernel.access.history_boxes import (
     BOX_OF_A_ROW,
@@ -254,7 +253,6 @@ __all__ = [
     "kept_line",
     "ledger_events",
     "link_of_piece",
-    "maker_of",
     "one_line_per_face_answer",
     "one_line_per_kept",
     "ordered",

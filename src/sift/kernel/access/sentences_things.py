@@ -95,8 +95,6 @@ def things_named(
     if any(has_no_name(kind, one) for kind, one in things):
         return listed([with_its_kind(kind, one, always=always) for kind, one in things])
     several = KIND_WORDS[next(iter(kinds))][1]
-    if GUEST_GROUP in kinds:
-        several = "groups"
     article = "the " if before.startswith("the ") else ""
     return said(f"{article}{several} ", listed([(one,) for _kind, one in things]))
 
@@ -117,11 +115,10 @@ def things_said(
     """THE RULE for a press of many acts: the one thing it was about by name, or how many there
     were, which "Show each" opens to (`groups_of`)."""
     several = max(len(things), total or 0)
-    if several > 1:
-        return said(counted(kind, several))
-    if things:
+    if several == 1 and things:
         return with_its_kind(kind, things[0], always=always)
-    return said(A_THING.get(kind, counted(kind, 1)))
+    # Never none: a press's file can go between the feed's reads.
+    return said(counted(kind, max(several, 1)))
 
 
 def slot(name: str, words: Callable[[bool], Line]) -> dict[str, Line]:

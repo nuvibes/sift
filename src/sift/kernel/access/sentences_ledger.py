@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from sift.kernel.access.sentences_downloads import A_FILE
 from sift.kernel.access.sentences_pieces import (
     FEED_MOST,
+    NOT_NAMED,
     USERS_PANE,
     Line,
     Part,
@@ -104,9 +105,6 @@ A_THING: Mapping[str, str] = {
     "saved_filter": "a saved filter",
     "recap": "a recap",
 }
-
-#: The same where not even its kind was recorded.
-NOT_NAMED = "an unnamed thing"
 
 #: THE SAME, FOR SOMETHING THAT IS NOT THERE ANY MORE and never had its name written down. Only
 #: reached where Sift can ask (`history_events.can_be_found`).

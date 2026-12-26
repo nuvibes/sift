@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from sift.kernel.access import Viewer
 from sift.kernel.access.history_events import names_now
 from sift.kernel.access.sentences import A_THING, Line, Piece, said
-from sift.kernel.access.sentences_ledger import NOT_NAMED
+from sift.kernel.access.sentences_pieces import NOT_NAMED
 from sift.kernel.db import Database
 from sift.kernel.messages import (
     SIGN_IN,

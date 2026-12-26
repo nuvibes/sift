@@ -649,7 +649,9 @@ def _faults(line: Line, *named: Piece) -> list[str]:
 def test_every_act_on_a_page_says_the_page_s_thing_by_name_and_links_the_other(page: str) -> None:
     own = _marked(page, "own")
     wrong: dict[str, list[str]] = {}
-    for verb, kind, from_object in itertools.product(sorted(VERBS), KINDS, (False, True)):
+    # A deleted file has no page.
+    verbs = sorted(VERBS - {"deleted"} if page == "asset" else VERBS)
+    for verb, kind, from_object in itertools.product(verbs, KINDS, (False, True)):
         other = _marked(kind, "other")
         thing = own if from_object else other
         line = say.event_said(

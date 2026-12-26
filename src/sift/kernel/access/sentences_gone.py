@@ -12,16 +12,12 @@ from sift.kernel.access.sentences_pieces import (
     Piece,
     _fill,
     files,
-    listed,
     many,
     said,
     text_of,
     thing,
 )
 from sift.kernel.text import non_empty_str
-
-#: How many of the things a deleted file was on its own line names before it counts the rest.
-MOST_ON = 2
 
 #: A delete on the page of what the file was on, after the file's name.
 DELETED_ON: Mapping[str, str] = {
@@ -125,16 +121,3 @@ def deleted_on(by: str, on: Piece, file: Piece | None, payload: Mapping[str, obj
     what: Part = file if file is not None else A_FILE
     clause = _fill(DELETED_ON.get(on.kind or "", ""), {"on": said(on)})
     return said(by, " deleted ", what, clause, "," if clause and where else "", where)
-
-
-def deleted_here(
-    by: str, file: Piece, on: Sequence[Piece], more: int, payload: Mapping[str, object]
-) -> Line:
-    """A delete on the file's own page, naming and linking what the file was on."""
-    left = more + max(0, len(on) - MOST_ON)
-    named: list[Line] = [(one,) for one in on[:MOST_ON]]
-    if left:
-        named.append(said(f"{many(left)} more"))
-    tail = said(", which was on ", listed(named)) if named else ()
-    where = deleted_where(payload)
-    return said(by, " deleted ", file, tail, "," if tail and where else "", where)

@@ -328,7 +328,6 @@ _NOT_A_LINE = frozenset(
         "merged_line",
         "as_then",
         "deleted_on",
-        "deleted_here",
         "download_line",
         "failed_because",
         # The words OF a line rather than a line: what "Sift processed this file" opens to, counted,
@@ -500,14 +499,6 @@ def test_every_builder_is_in_the_table() -> None:
         (
             _feed("decided", title="Chose to fingerprint the music later"),
             "Chose to fingerprint the music later",
-        ),
-        (
-            _page("deleted", FILE_PAGE, payload={"from": "disk"}),
-            "You deleted holiday.mp4 from the disk",
-        ),
-        (
-            _page("deleted", FILE_PAGE, payload={"from": "sift"}),
-            "You deleted holiday.mp4 from Sift only",
         ),
         (
             _feed(
@@ -728,16 +719,6 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             payload={"from": "sift"},
         ),
         "You deleted 9a8b7c6d.jpg, which had the tag poolside, from Sift only",
-    ),
-    (
-        "this file deleted",
-        _page(
-            "deleted",
-            FILE_PAGE,
-            subjects=[Subject(kind="person", id="p", name=SOMEBODY)],
-            payload={"from": "disk"},
-        ),
-        f"You deleted holiday.mp4, which was on {SOMEBODY}, from the disk",
     ),
     (
         "shared with a guest",

@@ -584,8 +584,6 @@ async def keep_true(connection: Connection) -> None:
     """Every start: these triggers are newer than the verdict's, or are made again. The verdict
     writes its own again in a later step and when a start repairs them. Then the answer, if one was
     given, over whatever a step has just written as not known."""
-    if not await table_exists(connection, "gone_from_hidden"):
-        return
     behind = await not_first(connection, TRIGGERS)
     await make_first(connection, TRIGGERS, behind)
     if behind:

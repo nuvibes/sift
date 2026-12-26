@@ -35,32 +35,20 @@ MADE_BY_BOX = "SELECT name AS name FROM stash_boxes WHERE id = ?"
 async def made_by(
     database: Database, viewer: Viewer, row: Row, *, boxes: bool
 ) -> tuple[Actor, str | None]:
-    """`maker_of` with the name the row's maker goes by read beside it: the stash-box's where
+    """Who made a person, a site or a tag, from the maker columns, by name: the stash-box where
     `boxes` are installed, or another User's Username, to an admin alone."""
-    box, user = row["created_by_box_id"] if boxes else None, row["created_by_user_id"]
-    name = None
-    if box is not None:
-        found = await database.fetch_one(MADE_BY_BOX, (str(box),))
-        name = None if found is None else str(found["name"])
-    if row["created_by_kind"] == "user" and user is not None:
-        return _Who(viewer=viewer, names=await _names_of(database, [str(user)])).of(str(user))
-    return maker_of(row, viewer, name)
-
-
-def maker_of(row: Row, viewer: Viewer, box_name: str | None) -> tuple[Actor, str | None]:
-    """Who made a person, a site or a tag, from the maker columns: (Actor, name). Another user is
-    not named: `made_by` reads the name."""
-    kind = None if row["created_by_kind"] is None else str(row["created_by_kind"])
+    kind = row["created_by_kind"]
+    if kind == "user":
+        maker = None if row["created_by_user_id"] is None else str(row["created_by_user_id"])
+        names = await _names_of(database, [] if maker is None else [maker])
+        return _Who(viewer=viewer, names=names).of(maker)
     if kind == "box":
-        return Actor.STASH_BOX, box_name or None
+        box = row["created_by_box_id"] if boxes else None
+        found = None if box is None else await database.fetch_one(MADE_BY_BOX, (str(box),))
+        return Actor.STASH_BOX, None if found is None else str(found["name"]) or None
     if kind == "sift":
         # The pass word, not the row, or `_sift_from` finds no pass.
         return Actor.SIFT, _sift_from(row["created_by_via"])
-    if kind == "user":
-        made = row["created_by_user_id"]
-        if made is not None and str(made) == viewer.id:
-            return Actor.YOU, None
-        return (Actor.ANOTHER_USER, None) if made is not None else (Actor.SOMEBODY, None)
     return Actor.SOMEBODY, None
 
 

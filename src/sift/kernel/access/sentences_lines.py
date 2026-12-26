@@ -25,11 +25,10 @@ from sift.kernel.access.sentences_feed import (
 )
 from sift.kernel.access.sentences_file import names_before, recognized_face
 from sift.kernel.access.sentences_folded import subject_line_of
-from sift.kernel.access.sentences_gone import deleted_here, deleted_on, deleted_where
+from sift.kernel.access.sentences_gone import deleted_on, deleted_where
 from sift.kernel.access.sentences_ledger import (
     A_GONE,
     A_THING,
-    NOT_NAMED,
     FilledField,
     Group,
     Said,
@@ -39,6 +38,7 @@ from sift.kernel.access.sentences_ledger import (
 )
 from sift.kernel.access.sentences_pieces import (
     GUEST_GROUP,
+    NOT_NAMED,
     SIFT,
     Line,
     Part,
@@ -105,8 +105,8 @@ def event_said(
     `here` is which kind of page, and `own` its thing by name; `from_object` is whether that thing
     is the event's OBJECT rather than one of its subjects, in which case the subjects are named.
     `subjects` are the event's other things, read for a delete, for a line read from the object's
-    side, and for nothing else. `about_kind` is WHOSE page this is, exactly: a delete reads
-    differently on a person's page and on a tag's.
+    side, and for nothing else, and `count` is said from that side alone. `about_kind` is WHOSE page
+    this is, exactly: a delete reads differently on a person's page and on a tag's.
     """
     payload = payload or {}
     obj = (
@@ -232,17 +232,6 @@ def _said_built(
 ) -> Said | None:
     """:A delete, a download, a merge, a take-back, an edit or a fill."""
     if verb == "deleted":
-        if about_kind is None or about_kind == "asset":
-            on = [mention(one) for one in subjects if one.kind != "asset" and one.name]
-            more = payload.get("more")
-            return Said(
-                _with_task(
-                    deleted_here(by, own, on, more if isinstance(more, int) else 0, payload),
-                    by,
-                    verb,
-                    task,
-                )
-            )
         gone = next((one for one in subjects if one.kind == "asset"), None)
         file = None if gone is None else mention(gone, gone=True)
         return Said(_with_task(deleted_on(by, own, file, payload), by, verb, task))
@@ -292,14 +281,6 @@ def _object_slot(kind: str | None, one: Piece | None) -> dict[str, Line]:
     return slot("object", lambda with_kind: with_its_kind(kind, one) if with_kind else said(one))
 
 
-def _counted_with(own: Piece, count: int, counted: str) -> Line:
-    """What an act over many things was about, on the page of one of them: "beach.mp4 and 39 more
-    files" for a file among files, else the count and where: "3 faces in beach.mp4"."""
-    if own.kind != "asset" or counted != "files":
-        return counted_line(count, counted, own)
-    return said(own, f" and {plural(count - 1, 'more file', 'more files')}" if count > 1 else "")
-
-
 def _said_from_template(
     *,
     verb: str,
@@ -332,13 +313,9 @@ def _said_from_template(
         )
         has_object = True
     else:
-        about = (
-            slot(
-                "subjects",
-                lambda with_kind: with_its_kind(about_kind, own) if with_kind else said(own),
-            )
-            if count is None
-            else same_slot("subjects", _counted_with(own, count, counted))
+        about = slot(
+            "subjects",
+            lambda with_kind: with_its_kind(about_kind, own) if with_kind else said(own),
         )
         slots = about | _object_slot(object_kind, obj)
         has_object = obj is not None

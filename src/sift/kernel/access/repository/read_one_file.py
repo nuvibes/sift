@@ -194,19 +194,14 @@ class OneFileReads(RepositoryCore):
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
         return [location_from_row(row) for row in rows]
 
-    async def locate(
-        self, viewer: Viewer, asset_id: str, *, listed: list[float] | None = None
-    ) -> Path | None:
+    async def locate(self, viewer: Viewer, asset_id: str) -> Path | None:
         """The file to serve for an asset this viewer may have, or None: the scoped way from an
         asset to a path, so no slice needs the content store. The first present copy that can be
         read wins, so an archive that is gone or unreadable passes to the next copy; None is "not
-        allowed" and "nowhere to read it" alike. `listed` is given the moment the copies were read,
-        before any path is checked."""
+        allowed" and "nowhere to read it" alike."""
         if await self.open_asset(viewer, asset_id) is None:
             return None
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
-        if listed is not None:
-            listed.append(time.perf_counter())
         for row in rows:
             location = location_from_row(row)
             if location.status is LocationStatus.PRESENT:
@@ -220,7 +215,8 @@ class OneFileReads(RepositoryCore):
         self, viewer: Viewer, asset_id: str, *, listed: list[float] | None = None
     ) -> OpenedFile | None:
         """`locate`, with the file opened: its check, its size and its bytes are one open. A copy
-        that does not open passes to the next. The caller closes it (`OpenedFile.let_go`)."""
+        that does not open passes to the next. The caller closes it (`OpenedFile.let_go`).
+        `listed` is given the moment the copies were read, before any path is checked."""
         if await self.open_asset(viewer, asset_id) is None:
             return None
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))

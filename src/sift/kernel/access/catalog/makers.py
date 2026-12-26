@@ -123,7 +123,7 @@ async def clear_created_by_box(db: Database, box_id: str) -> int:
 
 #: One point read per table, written out because a table name cannot be bound. A collection, a
 #: Photo Set and a song have no box column (no box answer invents one), so it is supplied as NULL
-#: and every row has one shape for `maker_of`; only a tag carries the act that made it.
+#: and every row has one shape for its reader; only a tag carries the act that made it.
 _MADE_BY: Mapping[str, PointRead] = {
     "person": point_read(
         "catalog.person_made_by",
@@ -173,7 +173,7 @@ _TABLES = "SELECT name FROM sqlite_master WHERE type = 'table'"
 class EntityMaker:
     """Who made one row: the actor's word, the pass, and the box where a box made it.
 
-    `actor` is decided by `maker_of`, in the history's closed vocabulary. A box since forgotten
+    `actor` is decided by `history_actors.made_by`, in the history's closed vocabulary. A box since forgotten
     reads as `somebody`.
     """
 

@@ -1578,3 +1578,8 @@ async def test_a_file_is_opened_to_watch_only_for_someone_allowed_to_have_it(
         assert opened.read(0, 10) == b"solo"
     finally:
         opened.close()
+
+    await temp_db.execute(
+        "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (world.solo,)
+    )
+    assert await access.open_to_watch(actors.admin, world.solo) is None, "no copy is present"

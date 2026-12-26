@@ -125,7 +125,7 @@ def from_maker(via: object, act: object) -> str:
 
 
 #: What Sift says about itself BESIDE a line rather than as its actor, for the one reader that
-#: wants a name for the actor on its own (`history.maker_of`), which is not drawn.
+#: wants a name for the actor on its own (`history_actors.made_by`), which is not drawn.
 SIFT_FROM: Mapping[str, str] = {
     **{word: f"Sift, {phrase}" for word, phrase in FROM_PASS.items()},
     # The tasks that read no name and make no row, each named by what it does.

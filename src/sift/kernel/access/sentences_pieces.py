@@ -23,6 +23,9 @@ A_STASH_BOX = "A stash-box"
 #: What another user is called to somebody who may not be told their name. See `history._Who`.
 ANOTHER_USER = "Another user"
 
+#: What a thing is called when neither its name nor its kind can be said.
+NOT_NAMED = "an unnamed thing"
+
 #: What a move with no folder in it lands in, said in words because there is no folder to name.
 THE_TOP = "the top of the library"
 
@@ -97,8 +100,8 @@ def text_of(line: Sequence[Piece]) -> str:
 def thing(
     kind: str, thing_id: str, name: str, *, href: str | None = None, gone: bool = False
 ) -> Piece:
-    """A thing a line names: its kind, its id, the words it wears, and where it goes."""
-    return Piece(text=name, kind=kind, id=thing_id, href=href, gone=gone)
+    """A thing a line names: its kind, its id, the words it wears (never none), and where it goes."""
+    return Piece(text=name or NOT_NAMED, kind=kind, id=thing_id, href=href, gone=gone)
 
 
 def things_in(line: Sequence[Piece]) -> tuple[Piece, ...]:

@@ -705,6 +705,24 @@ async def test_a_shelf_with_no_owner_at_all_names_nobody(
     assert made.actor is Actor.SOMEBODY
 
 
+async def test_a_file_whose_only_copy_is_missing_is_named_where_it_was_put_in_a_shelf(
+    temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    first, twin = "01HX0000000000000000000781", "01HX0000000000000000000782"
+    await make_collection(temp_db, owner=actors.admin.id)
+    for asset_id, name, status in ((first, "tide.mp4", "missing"), (twin, "twin.mp4", "present")):
+        await make_file(temp_db, asset_id)
+        await unname(temp_db, asset_id, name, status=status)
+        await temp_db.execute(
+            "INSERT INTO collection_items (collection_id, asset_id, added_at) VALUES (?, ?, ?)",
+            (COLLECTION, asset_id, PUT_AT),
+        )
+
+    _made, added = await history_of_collection(temp_db, actors.admin, COLLECTION)
+
+    assert added.what == "tide.mp4 and twin.mp4 were added to the Collection Best of"
+
+
 async def test_a_shelf_that_is_not_there_has_no_history(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
@@ -1219,7 +1237,8 @@ async def name_song_on(
     """A file carrying the song, called `<id>.mp4`, put on it with no act the ledger recorded."""
     await make_file(database, asset_id)
     await database.execute(
-        "UPDATE assets SET original_filename = ? WHERE id = ?", (f"{asset_id[-3:]}.mp4", asset_id)
+        "UPDATE asset_locations SET filename = ? WHERE asset_id = ?",
+        (f"{asset_id[-3:]}.mp4", asset_id),
     )
     await database.execute(
         "INSERT INTO song_files (asset_id, song_id, source, from_asset_id, added_at)"
@@ -1264,6 +1283,36 @@ async def test_a_song_says_every_file_it_was_named_on_by_day_and_by_where_the_na
         (Actor.SIFT, "Sift named the song Tidewater on 785.mp4 from AcoustID", PUT_AT + A_DAY),
     ]
     assert all(one.detail == () for one in named)
+
+
+async def unname(database: Database, asset_id: str, on_disk: str, *, status: str) -> None:
+    """Leave a file only the name it has, or last had, on the disk."""
+    await database.execute(
+        "UPDATE assets SET title = NULL, original_filename = NULL WHERE id = ?", (asset_id,)
+    )
+    await database.execute(
+        "UPDATE asset_locations SET filename = ?, status = ? WHERE asset_id = ?",
+        (on_disk, status, asset_id),
+    )
+
+
+@pytest.mark.parametrize("status", ["present", "missing"])
+async def test_a_file_named_only_on_the_disk_is_named_in_its_song_s_line(
+    temp_db: Database, access: Repository, actors: Actors, status: str
+) -> None:
+    first, twin = "01HX0000000000000000000781", "01HX0000000000000000000782"
+    await make_song(temp_db, kind="sift", via=VIA_MUSIC_LOOKUP, user=None)
+    await name_song_on(temp_db, first, source="acoustid", at=PUT_AT)
+    await name_song_on(temp_db, twin, source="shared", at=PUT_AT + 9, came_from=first)
+    await unname(temp_db, first, "tide.mp4", status=status)
+    await unname(temp_db, twin, "twin.mp4", status=status)
+
+    _made, *named = await history_of_song(temp_db, actors.admin, SONG)
+
+    assert [one.what for one in named] == [
+        "Sift named the song Tidewater on tide.mp4 from AcoustID",
+        "Sift named the song Tidewater on twin.mp4, from the same music as tide.mp4",
+    ]
 
 
 async def test_a_day_of_many_files_on_a_song_counts_them_and_opens_to_the_newest(
