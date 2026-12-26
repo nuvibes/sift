@@ -187,6 +187,23 @@ async def test_the_walks_asked_what_they_have_left_are_the_scans_never_its_probe
     assert "walking" in asked and "each_file" not in asked
 
 
+async def test_an_uncounted_walk_over_a_folder_read_through_before_is_told_apart() -> None:
+    from sift.kernel.jobs.queue_rows import FilesToRead
+
+    class Queue:
+        async def files_to_read(self, _types: list[str]) -> FilesToRead:
+            return FilesToRead(uncounted=3, uncounted_in=["read", "new", "gone"])
+
+    class Library:
+        async def root_folder(self, root_id: str) -> Any:
+            # A folder's time is written when a whole walk of it ends.
+            tops = {"read": SimpleNamespace(seen_mtime=7), "new": SimpleNamespace(seen_mtime=None)}
+            return tops.get(root_id)
+
+    unread = await work_ahead._walks_to_read(cast(Any, Queue()), cast(Any, Library()))
+    assert (unread.uncounted, unread.read_before) == (3, 1)
+
+
 async def test_generate_left_is_split_by_the_kind_of_every_file_it_is_waiting_on() -> None:
     """The mix Generate is priced by: what its runs still lack, by kind, and one unit for every
     task already queued: a press on chosen files queues tasks and no run, and those files may
