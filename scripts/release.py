@@ -70,9 +70,12 @@ from release_cpp import (
 )
 from release_fixture import (
     _MAKE_A_LIBRARY,
+    _REFUSED,
     FIXTURE,
     FIXTURES,
-    keep_one_fixture,
+    drop_fixtures,
+    fixtures_in,
+    recorded_versions,
     without_sql_comments,
 )
 from release_pack import (
@@ -471,10 +474,24 @@ def prune_old_releases(
     return freed
 
 
+def refused_by(interpreter: Path, folder: Path) -> list[str]:
+    """The fixtures in `folder` whose library the released runtime refuses as too old."""
+    held = {one.name: recorded_versions(one) for one in fixtures_in(folder)}
+    with tempfile.TemporaryDirectory() as scratch:
+        asker = Path(scratch) / "refused.py"
+        asker.write_text(_REFUSED, encoding="utf-8")
+        asked, answered = Path(scratch) / "held.json", Path(scratch) / "refused.json"
+        asked.write_text(json.dumps(held), encoding="utf-8")
+        run([str(interpreter), str(asker), str(asked), str(answered)], where=ROOT, quiet=True)
+        refused: list[str] = json.loads(answered.read_text(encoding="utf-8"))
+    return refused
+
+
 def write_upgrade_fixture(
     python: Path | None = None, folder: Path = FIXTURES, version: str = VERSION
 ) -> Path:
-    """The library the released runtime makes, dumped and gzipped for the next upgrade test."""
+    """The library the released runtime makes, dumped and gzipped for the upgrade tests, beside
+    those of every earlier release this one still brings forward."""
     interpreter = python or RUNTIME / "python.exe"
     with tempfile.TemporaryDirectory() as scratch:
         # A file, not `-c`: a line break inside one argument does not survive a launcher.
@@ -487,7 +504,7 @@ def write_upgrade_fixture(
     fixture = folder / f"library-{version}.sql.gz"
     # `mtime=0`, so the same library makes the same bytes: a release built twice changes nothing.
     fixture.write_bytes(gzip.compress(sql.encode("utf-8"), mtime=0))
-    keep_one_fixture(folder, version)
+    drop_fixtures(folder, refused_by(interpreter, folder))
     print(f"\n  wrote    {fixture.relative_to(ROOT) if ROOT in fixture.parents else fixture}")
     return fixture
 

@@ -3,14 +3,17 @@
 
 from __future__ import annotations
 
+import gzip
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from release_common import ROOT
 
-#: WHERE THE UPGRADE TEST FINDS THE LAST RELEASE'S LIBRARY: one gzipped dump of a new library made by
-#: the released code (`write_upgrade_fixture`), read by
-#: `tests/integration/test_a_library_from_the_last_release_comes_forward.py`, newest by version.
+#: WHERE THE UPGRADE TEST FINDS THE RELEASED LIBRARIES: a gzipped dump of a new library made by each
+#: release's own code (`write_upgrade_fixture`), read by
+#: `tests/integration/test_a_library_from_the_last_release_comes_forward.py`, every one of them. One
+#: stays for as long as Sift still opens a library of its release.
 FIXTURES = ROOT / "tests" / "integration" / "data"
 
 
@@ -83,12 +86,43 @@ def without_sql_comments(sql: str) -> str:
     return "".join(out)
 
 
-def keep_one_fixture(folder: Path, version: str) -> list[Path]:
-    """Delete every upgrade fixture in `folder` but this version's. Returns what went."""
-    gone: list[Path] = []
-    for one in sorted(folder.iterdir()) if folder.is_dir() else []:
-        found = FIXTURE.match(one.name)
-        if one.is_file() and found is not None and found["version"] != version:
-            one.unlink()
-            gone.append(one)
+#: Run by the released interpreter: which of the libraries it is handed (name to recorded versions,
+#: as JSON in the first file) this release refuses as too old to bring forward, written as a JSON
+#: list to the second. The product's own answer, so a fixture goes when a baseline passes it.
+_REFUSED = """
+import json, sys
+from pathlib import Path
+
+import sift.main  # every component registers its schema at import
+from sift.kernel.db import too_old_to_bring_forward
+
+held = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+refused = [name for name, versions in held.items() if too_old_to_bring_forward(versions)]
+Path(sys.argv[2]).write_text(json.dumps(refused), encoding="utf-8")
+"""
+
+_RECORDED = re.compile(r"""^INSERT INTO "?schema_version"? VALUES\('([^']+)',(\d+)\);$""", re.M)
+
+
+def recorded_versions(fixture: Path) -> dict[str, int]:
+    """Each component's version as a fixture's library records it."""
+    sql = gzip.decompress(fixture.read_bytes()).decode("utf-8")
+    return {name: int(version) for name, version in _RECORDED.findall(sql)}
+
+
+def fixtures_in(folder: Path) -> list[Path]:
+    """Every upgrade fixture in `folder`."""
+    return [
+        one
+        for one in (sorted(folder.iterdir()) if folder.is_dir() else [])
+        if one.is_file() and FIXTURE.match(one.name)
+    ]
+
+
+def drop_fixtures(folder: Path, refused: Iterable[str]) -> list[Path]:
+    """Delete the upgrade fixtures in `folder` named in `refused`. Returns what went."""
+    names = set(refused)
+    gone = [one for one in fixtures_in(folder) if one.name in names]
+    for one in gone:
+        one.unlink()
     return gone

@@ -6,13 +6,13 @@ component's table is only ever run against that table at today's shape. A step t
 History line can then run before the ledger's table has the columns the ledger's door writes, and
 an update stops at boot while every per-component test is green.
 
-`data/library-<version>.sql.gz` is a new library made by the released code itself and dumped whole:
+Each `data/library-<version>.sql.gz` is a new library made by that release's own code and dumped whole:
 every table, index and trigger as that release creates them, every component at its released
 version. Its SQL comments are taken out (they are text nothing reads, and the tree carries no
 double-hyphen); nothing else is changed. It is kept gzipped, under the size a commit may add: a
 release's triggers can be megabytes of text that packs to a fraction. Each release writes its own
-and deletes the one before (`scripts/release.py`, `write_upgrade_fixture`), and this reads the
-newest by its version, so the folder's one file is always the release an update starts from.
+and keeps every earlier one Sift still opens (`scripts/release.py`, `write_upgrade_fixture`), as an
+update starts from any of them, and every test here that boots one runs over each.
 
 What it does not cover: a library carried through older releases, whose tables were ALTERed rather
 than created (a column added at the end, a constraint written later). The seeded rows are the few
@@ -35,6 +35,7 @@ from sift.kernel.access import visibility
 from sift.kernel.content.songs import ARTISTS_JOINED_BY
 from sift.kernel.db import Database, _ordered_components, registered_components
 from sift.slices.stash_boxes.taken_back import RECEIPTS, left_by_a_refusal
+from tests.gates.test_schema_shape_is_pinned import _new_library, describe, differences
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -47,12 +48,12 @@ def _version_of(fixture: Path) -> tuple[int, ...]:
     return tuple(int(one) for one in version.split("-")[0].split("."))
 
 
-def newest_release(folder: Path) -> Path:
-    """The last release's library: the fixture with the highest version in `folder`."""
-    return max(folder.glob("library-*.sql.gz"), key=_version_of)
+RELEASED = sorted(DATA.glob("library-*.sql.gz"), key=_version_of)
 
-
-RELEASED = newest_release(DATA)
+#: Every test that takes `released` runs once for each release kept.
+released_library = pytest.mark.parametrize(
+    "released", RELEASED, ids=[one.name.removesuffix(".sql.gz") for one in RELEASED]
+)
 
 #: The rows every step below reads: a box, a file it filed a person and a username on, and a song
 #: on a second file.
@@ -169,13 +170,13 @@ _STEPS: dict[tuple[str, int], tuple[tuple[str, tuple[object, ...]], ...]] = {
 }
 
 
-def _the_last_release(path: Path) -> set[tuple[str, int]]:
-    """The released library, made from its dump, with the seeds written into it. Answers which of
+def _the_last_release(path: Path, released: Path) -> set[tuple[str, int]]:
+    """A released library, made from its dump, with the seeds written into it. Answers which of
     `_STEPS` it was fed for: the ones the release had not taken. Of two steps that read one row
     (the stash-box answer), the earliest is fed, as the boot then runs it first."""
     connection = sqlite3.connect(path)
     try:
-        connection.executescript(gzip.decompress(RELEASED.read_bytes()).decode("utf-8"))
+        connection.executescript(gzip.decompress(released.read_bytes()).decode("utf-8"))
     finally:
         connection.close()
     # A dump writes a virtual table straight into the schema, which a connection reads on opening.
@@ -198,9 +199,12 @@ def _the_last_release(path: Path) -> set[tuple[str, int]]:
     return fed
 
 
-async def test_a_library_from_the_last_release_comes_forward_in_one_boot(tmp_path: Path) -> None:
+@released_library
+async def test_a_library_from_the_last_release_comes_forward_in_one_boot(
+    tmp_path: Path, released: Path
+) -> None:
     path = tmp_path / "library.sqlite3"
-    fed = {component for component, _version in _the_last_release(path)}
+    fed = {component for component, _version in _the_last_release(path, released)}
     database = Database(path)
     await database.connect()
     try:
@@ -269,14 +273,42 @@ def test_the_ledgers_owner_comes_up_before_every_component_not_beneath_it() -> N
     assert set(ordered[:at]) == beneath
 
 
+@released_library
+async def test_a_library_brought_forward_has_the_schema_a_new_one_has(
+    tmp_path: Path, released: Path
+) -> None:
+    """Columns, constraints, indexes, views and which triggers stand, as the pin describes them:
+    column order and a table's own text are the only things an older library may differ in."""
+    path = tmp_path / "library.sqlite3"
+    _the_last_release(path, released)
+    database = Database(path)
+    await database.connect()
+    try:
+        await database.initialize_schema()
+    finally:
+        await database.close()
+    (tmp_path / "new").mkdir()
+    await _new_library(tmp_path / "new")
+    described = []
+    for library in (tmp_path / "new" / "new.sqlite3", path):
+        connection = sqlite3.connect(f"{library.absolute().as_uri()}?mode=ro", uri=True)
+        try:
+            described.append(describe(connection, with_rows=False))
+        finally:
+            connection.close()
+    new, forward = described
+    assert differences(new, forward) == []
+
+
+@released_library
 async def test_bringing_the_last_release_forward_reads_the_versions_without_a_reader(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, released: Path
 ) -> None:
     """Every step's DDL moves the schema cookie, and a reader asked anything next parses the whole
     schema again first: this library's trigger text, once per component. The versions are read on
     the writer, which made the change."""
     path = tmp_path / "library.sqlite3"
-    _the_last_release(path)
+    _the_last_release(path, released)
     database = Database(path)
     await database.connect()
     asked: list[str] = []
