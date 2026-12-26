@@ -1636,3 +1636,20 @@ async def test_the_live_rows_for_some_files_say_which_are_of_the_asking_run(
     assert by_n[2]["priority"] == 7 and by_n[2]["state"] == "queued"
     assert await job_queue.live_for([], ["x"]) == []
     assert await job_queue.live_for(["step"], []) == []
+
+
+async def test_the_rows_a_worker_has_are_counted_apart_from_the_ones_waiting(
+    job_queue: JobQueue,
+) -> None:
+    queued = [
+        await job_queue.enqueue(
+            "identify_file", {"asset_id": asset, "products": ["faces"]}, require_handler=False
+        )
+        for asset in ("a-1", "a-2", "a-3")
+    ]
+    taken = queued[0]
+    async with job_queue._writing() as connection:
+        await connection.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (taken,))
+
+    lines = await job_queue.live_products(["identify_file"])
+    assert (sum(line.running for line in lines), sum(line.count for line in lines)) == (1, 3)

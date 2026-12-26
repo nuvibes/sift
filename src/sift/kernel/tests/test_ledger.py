@@ -27,6 +27,7 @@ from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs import ledger_estimates, ledger_run, ledger_store, pacing, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, priced, report_text
+from sift.kernel.jobs.run_records import own_part
 from sift.testing.logs import uncached_log
 
 FAMILIES = {
@@ -1876,3 +1877,17 @@ async def test_a_press_whose_few_light_tasks_wait_last_keeps_its_range(ledger: L
     for _ in range(390):
         ledger.finished("thumbnail", duration_ms=4_000, ok=True, products=["sprites", "previews"])
     assert await said(0) is not None
+
+
+async def test_the_seconds_of_a_types_newest_items_are_told_however_few(ledger: Ledger) -> None:
+    ledger.finished("thumbnail", duration_ms=2000, ok=True, media_type="video")
+    ledger.finished("thumbnail", duration_ms=4000, ok=True, media_type="image")
+    assert ledger.prices() == {}, "too few to price"
+    assert ledger.timed("thumbnail") == [2.0, 4.0]
+    assert ledger.timed("scan") == []
+
+
+def test_a_runs_part_for_some_products_spans_their_first_start_and_last_end() -> None:
+    spans = {"faces": (5, 9), "meaning": (2, 7), "sound": (1, 30)}
+    assert own_part(spans, ["faces", "meaning", "never made"]) == (2, 9)
+    assert own_part(spans, ["never made"]) is None
