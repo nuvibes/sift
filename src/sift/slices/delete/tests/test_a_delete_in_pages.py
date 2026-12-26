@@ -205,3 +205,58 @@ async def test_a_folder_is_asked_once_a_page_whether_sift_may_change_it(
 
     # A folder's own delete asks of each directory first.
     assert len(asked) == (2 if way == "folder" else 1)
+
+
+@pytest.mark.parametrize("way", ["selection", "folder"])
+async def test_a_page_the_disk_keeps_whole_records_nothing_and_the_next_page_still_goes(
+    way: str,
+    deleter: Deleter,
+    managed: Library,
+    admin: Viewer,
+    temp_db: Database,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = FILES // 3
+    monkeypatch.setattr(service, "PAGE_FILES", page)
+    folder, ids = await _filed(content_store, library_store, managed, FILES)
+    names = {one: f"clip{nth:02}.mp4" for nth, one in enumerate(ids)}
+    # A folder's delete goes through its files by id.
+    ids.sort()
+    kept = ids[page : 2 * page]
+    gone = [one for one in ids if one not in kept]
+    kept_names = {names[one] for one in kept}
+    tried: list[str] = []
+    real = service._unlink
+
+    def refusing(target: Path) -> None:
+        tried.append(target.name)
+        if target.name in kept_names:
+            raise PermissionError(errno.EACCES, "held")
+        real(target)
+
+    monkeypatch.setattr(service, "_unlink", refusing)
+
+    if way == "folder":
+        with pytest.raises(service.DeleteRefused, match="couldn't delete the files from the disk"):
+            await deleter.remove_folder(folder.id, actor=admin)
+    else:
+        done = await deleter.remove_many(ids, mode="disk", actor=admin)
+        assert (done.removed, done.skipped) == (len(gone), len(kept))
+        assert (set(done.went), set(done.stayed)) == (set(gone), set(kept))
+        assert done.reason == service.NOT_DELETED
+
+    # The kept files were one whole page, the one in the middle.
+    assert len(tried) == FILES
+    assert set(tried[page : 2 * page]) == kept_names
+    assert await deleter.gone_of(ids) == gone
+    assert {one.name for one in (managed.path / "harbor").iterdir()} == kept_names
+    said = await temp_db.fetch_all(
+        "SELECT s.subject_id FROM workbench_decisions d"
+        "  JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = 'asset'"
+        " WHERE d.verb = 'deleted'"
+    )
+    assert sorted(str(row["subject_id"]) for row in said) == gone
+    recorded = "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = 'deleted'"
+    assert await count_of(temp_db, recorded) == len(gone)

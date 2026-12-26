@@ -835,8 +835,6 @@ class Deleter:
         """What each file is on and what it was (`WasOn`), read before anything is removed, since every
         link row cascades away. One statement for the whole selection.
         """
-        if not asset_ids:
-            return WasOn({}, {})
         wanted = json.dumps(list(asset_ids))
         found: dict[str, list[Subject]] = {}
         for row in await self._db.fetch_all(WAS_ON, (wanted,)):
@@ -884,8 +882,6 @@ class Deleter:
         disk lost it, and `archived` marks a picture inside an archive. It announces, so History re-
         reads.
         """
-        if not gone:
-            return
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await self._write_deletions(
                 connection,
