@@ -129,8 +129,8 @@ jobs:
   # parts, dealt like any other, and `coverage-whole` below holds it to the figure.
   # Sixteen: an account runs twenty jobs at a time, and these with `ungated`, `authz`, `e2e` and
   # `shipped` are twenty, so on their own none waits for a runner. The gates are over twelve hours
-  # of one runner's work, which puts a shard near 48 minutes, and the longest part of the access
-  # gate, a shard to itself, near 67. The count is the length of this list, and the `/16` below
+  # of one runner's work, which puts a shard near 48 minutes, and the longest gate, a shard to
+  # itself, near 56. The count is the length of this list, and the `/16` below
   # says the same number.
   # SIFT_CI_JOBS hands them the whole runner: the script's default holds cores back for other
   # work on a shared machine, and a runner has none.

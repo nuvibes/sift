@@ -4,9 +4,10 @@
 # with no line here is taken to be of the middle length, so a new gate needs none. Each line is a
 # run's own report of the gate, "PASS  coverage: <label>  (<seconds>s)", and the numbers only have
 # to be roughly right: record them again when the shards have drifted apart.
-2774	coverage: access rules gate, part 1 of 3
-4026	coverage: access rules gate, part 2 of 3
-3644	coverage: access rules gate, part 3 of 3
+2611	coverage: access rules gate, part 1 of 4
+2611	coverage: access rules gate, part 2 of 4
+2611	coverage: access rules gate, part 3 of 4
+2611	coverage: access rules gate, part 4 of 4
 9	coverage: animated webp gate
 9	coverage: answer memo gate
 289	coverage: application assembly gate

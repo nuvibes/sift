@@ -163,7 +163,7 @@ COV_INNER="${COV_INNER:-4}"
 #
 # COV_PART_GATES names each such gate with its count; the names are the files' under COV_PARTS.
 # ---------------------------------------------------------------------------------------------
-COV_PART_GATES=("access 3")
+COV_PART_GATES=("access 4")
 
 cov_parts_of() {  # cov_parts_of <name>: how many parts the gate runs in
   local one
@@ -384,7 +384,7 @@ _access_tests() { grep -lE 'sift\.kernel\.access' src/sift/kernel/tests/test_*.p
 # by per-test coverage contexts over every slice test, not guessed, so the gate reads tested code
 # as tested.
 #
-# In three parts: on its own it is the longest gate by half, and a run is as long as its longest
+# In four parts: on its own it is the longest gate by half, and a run is as long as its longest
 # shard. See cov_part above.
 access_part() {  # access_part <k>
   cov_part access "$1" "$(cov_parts_of access)" \
@@ -437,6 +437,7 @@ access_part() {  # access_part <k>
 _cov_access_1() { access_part 1; }
 _cov_access_2() { access_part 2; }
 _cov_access_3() { access_part 3; }
+_cov_access_4() { access_part 4; }
 # The one place any external tool is started. Everything heavy Sift does happens on the far side of
 # this file (ffmpeg, ffprobe, the downloaders), so an untested branch here is not a coverage
 # statistic either: it is a tool left running after the work it belonged to was abandoned, or a
@@ -1036,9 +1037,10 @@ COV_LABELS=(
   "coverage: content identity gate"
   "coverage: library store gate"
   "coverage: perceptual hash gate"
-  "coverage: access rules gate, part 1 of 3"
-  "coverage: access rules gate, part 2 of 3"
-  "coverage: access rules gate, part 3 of 3"
+  "coverage: access rules gate, part 1 of 4"
+  "coverage: access rules gate, part 2 of 4"
+  "coverage: access rules gate, part 3 of 4"
+  "coverage: access rules gate, part 4 of 4"
   "coverage: wiring and secrets gate"
   "coverage: subprocess gate"
   "coverage: public net gate"
@@ -1189,6 +1191,7 @@ COV_FNS=(
   _cov_access_1
   _cov_access_2
   _cov_access_3
+  _cov_access_4
   _cov_wiring
   _cov_subprocess
   _cov_public_net
