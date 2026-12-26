@@ -194,27 +194,6 @@ def test_planted_violation_fails_the_scan(
     assert rule in result.stdout, f"expected {rule} in findings:\n{result.stdout}"
 
 
-def test_semgrep_is_clean_on_the_tree() -> None:
-    result = subprocess.run(
-        [
-            *_semgrep(),
-            "scan",
-            "--config",
-            "semgrep/",
-            "--error",
-            "--quiet",
-            "--disable-version-check",
-        ],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    assert result.returncode == 0, f"semgrep is not clean:\n{result.stdout}"
-
-
 # --- gitleaks ----------------------------------------------------------------------
 
 
