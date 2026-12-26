@@ -144,7 +144,7 @@ def _rows(path: Path) -> dict[str, list[str]]:
         connection.close()
 
 
-#: One start and a clean stop in a process of its own: a process's second start is not its first.
+#: One start and a clean stop in a process of its own: a process's second start is refused.
 _ONE_START = """
 import sys
 from fastapi.testclient import TestClient
@@ -181,7 +181,8 @@ def test_a_start_on_the_prepared_library_leaves_the_rows_a_first_start_leaves(
     assert first.keys() == ordinary.keys()
     differing = sorted(table for table in first if first[table] != ordinary[table])
     assert not differing, differing
-    assert sum(map(len, first.values())) > 100, "a first start wrote next to nothing"
+    # What only a start that ran to its end leaves: the tasks it queued and the work it priced.
+    assert first["jobs"] and first["work_prices"], "the first start did not run to its end"
 
 
 def test_a_start_with_other_components_is_never_given_the_prepared_library(
