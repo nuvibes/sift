@@ -164,8 +164,11 @@ jobs:
           uv run pytest src/sift/slices/search/tests/test_properties.py \
             -p no:randomly --hypothesis-seed=0
 
+      # Stopped before the job's own limit: a step that runs out fails, and the steps after it
+      # still keep what the finished gates left; a job that runs out is cancelled and keeps nothing.
       - name: The coverage gates hold at 100 percent
         if: ${{ !cancelled() }}
+        timeout-minutes: 88
         run: |
           COV_PYTEST_ARGS="--reruns 2 -rR --outcomes $RUNNER_TEMP/outcomes" SIFT_CI_JOBS="$(nproc)" \
             COV_TIMES_FILE="$RUNNER_TEMP/outcomes/shard.gate-seconds" \

@@ -314,3 +314,14 @@ def test_the_suite_keeps_each_shards_parts_and_one_job_takes_the_whole() -> None
     steps = "\n".join(str(step.get("run", "")) for step in whole["steps"])
     assert "--pattern 'coverage-parts-*'" in steps
     assert 'coverage_gates.sh --whole "$RUNNER_TEMP/coverage-parts"' in steps
+
+
+def test_a_shard_that_runs_out_still_keeps_what_its_finished_gates_left() -> None:
+    """A step that runs out fails and the steps after it run; a job that runs out keeps nothing."""
+    job = yaml.safe_load(SUITE.read_text(encoding="utf-8"))["jobs"]["coverage"]
+    steps = job["steps"]
+    (gates,) = [one for one in steps if "coverage_gates.sh --shard" in str(one.get("run"))]
+    assert gates["timeout-minutes"] < job["timeout-minutes"], "the job is cancelled first"
+    kept = steps[steps.index(gates) + 1 :]
+    assert kept, "nothing is kept after the gates"
+    assert all("!cancelled()" in str(one.get("if")) for one in kept), kept
