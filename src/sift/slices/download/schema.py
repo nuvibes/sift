@@ -52,7 +52,19 @@ CREATE TABLE IF NOT EXISTS downloads (
   folder_id      TEXT,
   username_from  TEXT CHECK(username_from IN ('address','resolver','page')),
   remember       INTEGER CHECK(remember IN (0,1)),
-  seen_at        INTEGER
+  seen_at        INTEGER,
+  post_id        TEXT,
+  title          TEXT,
+  posted         TEXT,
+  original       TEXT,
+  files_offered  INTEGER,
+  files_left_out INTEGER,
+  requested_by   TEXT REFERENCES users(id) ON DELETE SET NULL,
+  site_id        TEXT REFERENCES sites(id) ON DELETE SET NULL,
+  person_id      TEXT REFERENCES people(id) ON DELETE SET NULL,
+  reads_refused  TEXT,
+  waiting        TEXT,
+  left_out_files TEXT
 )
 """
 
@@ -104,11 +116,14 @@ CREATE TABLE IF NOT EXISTS site_options (
 # replaced. `path` is relative to the cache directory, and a missing file reads as no picture.
 _CREATE_SITE_ART = """
 CREATE TABLE IF NOT EXISTS site_art (
-  scope     TEXT PRIMARY KEY,
-  path      TEXT NOT NULL,
-  stored_at INTEGER NOT NULL
+  scope       TEXT PRIMARY KEY,
+  path        TEXT NOT NULL,
+  stored_at   INTEGER NOT NULL,
+  username_id TEXT REFERENCES usernames(id) ON DELETE SET NULL
 )
 """
+
+_ART_USERNAME_INDEX = "CREATE INDEX IF NOT EXISTS ix_site_art_username ON site_art(username_id)"
 
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_downloads_urlhash ON downloads(url_hash)",
@@ -116,6 +131,7 @@ _INDEXES = (
     # Where a file came from, for its History; only rows that name a file.
     "CREATE INDEX IF NOT EXISTS ix_downloads_asset ON downloads(asset_id) WHERE asset_id IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS ix_site_connections_site ON site_connections(site_id)",
+    _ART_USERNAME_INDEX,
 )
 
 
@@ -146,6 +162,8 @@ _REQUESTED_BY = (
 _BY_ID = (
     "ALTER TABLE downloads ADD COLUMN site_id TEXT REFERENCES sites(id) ON DELETE SET NULL",
     "ALTER TABLE downloads ADD COLUMN person_id TEXT REFERENCES people(id) ON DELETE SET NULL",
+)
+_DOWNLOAD_SITES = (
     """
 CREATE TABLE IF NOT EXISTS download_sites (
   key       TEXT PRIMARY KEY,
@@ -197,7 +215,7 @@ _HAS_CATALOG = (
 
 
 async def _by_id(connection: Connection) -> None:
-    for statement in _BY_ID:
+    for statement in (*_BY_ID, *_DOWNLOAD_SITES):
         await connection.execute(statement)
     await _fill_by_id(connection)
 
@@ -243,7 +261,7 @@ async def _fill_by_id(connection: Connection) -> None:
 # Version 35: a creator's picture keeps the id of its username (see `art.py`).
 _ART_BY_ID = (
     "ALTER TABLE site_art ADD COLUMN username_id TEXT REFERENCES usernames(id) ON DELETE SET NULL",
-    "CREATE INDEX IF NOT EXISTS ix_site_art_username ON site_art(username_id)",
+    _ART_USERNAME_INDEX,
 )
 _FILL_ART = """
 UPDATE site_art SET username_id = (
@@ -359,11 +377,12 @@ async def initialize_download(connection: Connection, on_disk: int) -> None:
             _CREATE_DOWNLOAD_ITEMS,
             _CREATE_SITE_OPTIONS,
             _CREATE_SITE_ART,
+            *_DOWNLOAD_SITES,
             *_INDEXES,
         ):
             await connection.execute(statement)
     for version, statements in ((31, _NAMED_FROM), (32, _LEFT_OUT), (33, _REQUESTED_BY)):
-        if on_disk < version:
+        if 0 < on_disk < version:
             for statement in statements:
                 await connection.execute(statement)
     await _later_steps(connection, on_disk)
@@ -371,22 +390,22 @@ async def initialize_download(connection: Connection, on_disk: int) -> None:
 
 async def _later_steps(connection: Connection, on_disk: int) -> None:
     """The steps from version 34 on, each a function of its own."""
-    if on_disk < 34:
+    if 0 < on_disk < 34:
         await _by_id(connection)
-    if on_disk < 35:
+    if 0 < on_disk < 35:
         await _art_by_id(connection)
     if on_disk < 36:
         await _relink(connection)
     if on_disk < 37:
         await _drop_photo_sets(connection)
-    if on_disk < 38:
+    if 0 < on_disk < 38:
         await _add_reads_refused(connection)
-    if on_disk < 39:
+    if 0 < on_disk < 39:
         await _add_waiting(connection)
     if on_disk < 40:
         for statement in POINTER_INDEXES:
             await connection.execute(statement)
-    if on_disk < 41:
+    if 0 < on_disk < 41:
         await _add_left_out_files(connection)
 
 

@@ -16,10 +16,12 @@ from sift.kernel.db import Connection, Database
 from sift.slices.download.schema import (
     _BY_ID,
     _CREATE_DOWNLOADS,
+    _DOWNLOAD_SITES,
     DOWNLOAD_VERSION,
     initialize_download,
 )
 from sift.slices.download.service import UsernameFrom
+from sift.slices.download.tests.schema_support import DOWNLOADS_AT_30
 
 pytestmark = pytest.mark.anyio
 
@@ -29,7 +31,7 @@ async def _named_by_id(connection: Connection) -> None:
     they name."""
     await connection.execute("CREATE TABLE sites (id TEXT PRIMARY KEY)")
     await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
-    for statement in _BY_ID[:2]:
+    for statement in _BY_ID:
         await connection.execute(statement)
 
 
@@ -106,7 +108,7 @@ async def test_the_step_to_33_adds_who_asked_and_leaves_older_rows_unasked(
                 "CREATE TABLE users (id TEXT PRIMARY KEY)",
             ):
                 await connection.execute(owner)
-            await connection.execute(_CREATE_DOWNLOADS)
+            await connection.execute(DOWNLOADS_AT_30)
             for statement in (*_NAMED_FROM, *_LEFT_OUT):
                 await connection.execute(statement)
             await connection.execute(
@@ -123,6 +125,52 @@ async def test_the_step_to_33_adds_who_asked_and_leaves_older_rows_unasked(
         await database.close()
 
 
+#: A creator's picture as version 34 kept it: under the site's key and the name, as words.
+_ART_AT_34 = (
+    "CREATE TABLE site_art (scope TEXT PRIMARY KEY, path TEXT NOT NULL, stored_at INTEGER NOT NULL)"
+)
+_USERNAMES = "CREATE TABLE usernames (id TEXT PRIMARY KEY, site_id TEXT, name TEXT)"
+
+
+@pytest.mark.parametrize(("usernames_kept", "linked"), [(True, "u1"), (False, None)])
+async def test_the_step_to_35_links_a_creators_picture_to_its_username(
+    tmp_path: Path, usernames_kept: bool, linked: str | None
+) -> None:
+    """The picture of a creator gets the id of the username its scope names, a site's own picture
+    gets none, and a database with no usernames table still gets the column."""
+    database = await _bare(tmp_path, "at34")
+    try:
+        async with database.write() as connection:
+            for owner in (
+                "CREATE TABLE folders (id TEXT PRIMARY KEY)",
+                "CREATE TABLE assets (id TEXT PRIMARY KEY)",
+                "CREATE TABLE jobs (id TEXT PRIMARY KEY)",
+                *((_USERNAMES,) if usernames_kept else ()),
+                _ART_AT_34,
+                *_DOWNLOAD_SITES,
+            ):
+                await connection.execute(owner)
+            await connection.execute(DOWNLOADS_AT_30)
+            await _named_by_id(connection)
+            await connection.execute("INSERT INTO sites (id) VALUES ('s1')")
+            await connection.execute(
+                "INSERT INTO download_sites (key, site_id, filed_at) VALUES ('tiktok', 's1', 0)"
+            )
+            if usernames_kept:
+                await connection.execute(
+                    "INSERT INTO usernames (id, site_id, name) VALUES ('u1', 's1', 'Riverbend')"
+                )
+            for scope in ("tiktok:riverbend", "tiktok"):
+                await connection.execute(
+                    "INSERT INTO site_art (scope, path, stored_at) VALUES (?, 'a.jpg', 0)", (scope,)
+                )
+            await initialize_download(connection, 34)
+        rows = await database.fetch_all("SELECT scope, username_id FROM site_art ORDER BY scope")
+        assert [tuple(row) for row in rows] == [("tiktok", None), ("tiktok:riverbend", linked)]
+    finally:
+        await database.close()
+
+
 async def test_the_step_to_38_adds_the_refused_reads_and_leaves_older_rows_without(
     tmp_path: Path,
 ) -> None:
@@ -135,7 +183,7 @@ async def test_the_step_to_38_adds_the_refused_reads_and_leaves_older_rows_witho
                 "CREATE TABLE jobs (id TEXT PRIMARY KEY)",
             ):
                 await connection.execute(owner)
-            await connection.execute(_CREATE_DOWNLOADS)
+            await connection.execute(DOWNLOADS_AT_30)
             await _named_by_id(connection)
             await connection.execute(
                 "INSERT INTO downloads (id, url, url_hash, created_at) VALUES ('d1', 'u', 'h', 0)"
@@ -159,7 +207,7 @@ async def test_the_step_to_39_adds_why_a_download_waits_and_leaves_older_rows_wi
                 "CREATE TABLE jobs (id TEXT PRIMARY KEY)",
             ):
                 await connection.execute(owner)
-            await connection.execute(_CREATE_DOWNLOADS)
+            await connection.execute(DOWNLOADS_AT_30)
             await _named_by_id(connection)
             await connection.execute("ALTER TABLE downloads ADD COLUMN reads_refused TEXT")
             await connection.execute(
@@ -184,7 +232,8 @@ async def test_the_step_to_41_adds_which_files_were_left_out_and_leaves_older_ro
                 "CREATE TABLE jobs (id TEXT PRIMARY KEY)",
             ):
                 await connection.execute(owner)
-            await connection.execute(_CREATE_DOWNLOADS)
+            await connection.execute(DOWNLOADS_AT_30)
+            await _named_by_id(connection)
             await connection.execute(
                 "INSERT INTO downloads (id, url, url_hash, created_at) VALUES ('d1', 'u', 'h', 0)"
             )

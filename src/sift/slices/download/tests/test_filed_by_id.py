@@ -15,10 +15,11 @@ import pytest
 
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.download.schema import _CREATE_DOWNLOADS, initialize_download
+from sift.slices.download.schema import initialize_download
 from sift.slices.download.service import DownloadService
 from sift.slices.download.sources import url_hash
 from sift.slices.download.sources.registry import classify, site_key
+from sift.slices.download.tests.schema_support import DOWNLOADS_AT_30
 
 _URL = "https://www.tiktok.com/@riverbend/video/1"
 
@@ -133,7 +134,7 @@ async def test_the_step_fills_the_ids_and_the_sites_from_the_names(tmp_path: Pat
                 " person_id TEXT)",
             ):
                 await connection.execute(owner)
-            await connection.execute(_CREATE_DOWNLOADS)
+            await connection.execute(DOWNLOADS_AT_30)
             from sift.slices.download.schema import _LEFT_OUT, _NAMED_FROM, _REQUESTED_BY
 
             for statement in (*_NAMED_FROM, *_LEFT_OUT, *_REQUESTED_BY):
@@ -182,7 +183,7 @@ async def test_the_step_files_a_site_renamed_before_it_by_the_record_of_its_rena
                 " subject_id TEXT)",
             ):
                 await connection.execute(owner)
-            await connection.execute(_CREATE_DOWNLOADS)
+            await connection.execute(DOWNLOADS_AT_30)
             from sift.slices.download.schema import _LEFT_OUT, _NAMED_FROM, _REQUESTED_BY
 
             for statement in (*_NAMED_FROM, *_LEFT_OUT, *_REQUESTED_BY):
