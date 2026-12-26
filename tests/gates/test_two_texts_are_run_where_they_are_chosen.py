@@ -33,6 +33,7 @@ OTHERS = {
     "kernel/db_repair.py": (4, "a damaged library written out again"),
     "slices/backup/service.py": (3, "a backup checked, and a copy made of the library"),
     "slices/stash_migration/reader.py": (3, "another application's library"),
+    "testing/sqlite_counter.py": (1, "the memory counter, asked in memory"),
     "testing/statement_ledger.py": (2, "a statement explained as it ran"),
 }
 
