@@ -33,6 +33,7 @@ import release_bytecode
 import release_gates
 import release_origin
 import release_signing
+import whole_runs
 from release_arguments import TOOLS_DIR_VARIABLE, arguments
 from release_artefacts import ARTEFACT, INTERMEDIATE, KEEP_RELEASES, OURS, put_on_the_desktop
 from release_changelog import (
@@ -696,15 +697,12 @@ def publish(
 
 
 def check_the_suite(gh: Gh | None = None, commit: str | None = None) -> None:
-    """Refuse to publish a commit the hosted suite has not passed."""
+    """Refuse to publish a commit whose tree the whole hosted suite has not passed."""
     call: Gh = gh if gh is not None else (lambda args, stdin: run_gh(args, stdin, where=ROOT))
-    if commit is None:
-        commit = _names("HEAD")
-    for workflow in release_gates.NEEDED:
-        runs = _github(call, release_gates.runs_path(release_repository(), commit, workflow))
-        found = release_gates.suite_verdict(runs, commit, workflow)
-        if found is not None:
-            raise ReleaseFailed(f"A release is published only from a commit that passed: {found}")
+    tree = _names(f"{commit or 'HEAD'}^{{tree}}")
+    found = whole_runs.against(release_repository(), tree, lambda path: _github(call, path))
+    if found is not None:
+        raise ReleaseFailed(f"A release is published only from a tree that passed: {found}")
 
 
 def check_the_notices(manifest: Path = MANIFEST) -> None:

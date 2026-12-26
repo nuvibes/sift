@@ -291,9 +291,7 @@ def test_the_command_line_dry_run_builds_nothing(
     monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
     monkeypatch.setattr(release, "check_the_notices", lambda: None)
     monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
-    for workflow in release.release_gates.NEEDED:
-        asked = release.release_gates.runs_path(REPOSITORY, COMMIT, workflow)
-        gh.documents[asked] = _runs(_run())
+    gh.documents.update(_suite(_run()).documents)
 
     assert release.main(["--publish", "--dry-run"]) == 0
     assert gh.writes() == []
@@ -329,24 +327,31 @@ class _Head:
 
 
 def _run(**given: Any) -> dict[str, Any]:
-    run = {"id": 7, "head_sha": COMMIT, "status": "completed", "conclusion": "success"}
+    """A whole run of the suite. The clone's names all stand for COMMIT here, its tree as well."""
+    run = {
+        "id": 7,
+        "head_commit": {"id": COMMIT, "tree_id": COMMIT},
+        "event": "push",
+        "path": ".github/workflows/suite.yml",
+        "conclusion": "success",
+    }
     return {**run, "html_url": f"https://github.com/{REPOSITORY}/actions/runs/{run['id']}", **given}
 
 
-def _runs(*runs: dict[str, Any]) -> dict[str, Any]:
-    return {"total_count": len(runs), "workflow_runs": list(runs)}
+def _suite(run: dict[str, Any] | None) -> FakeGh:
+    """GitHub with a record of this run for the tree, or with none."""
+    runs = release.whole_runs
+    record = {"name": f"{runs.RECORD}{COMMIT}", "workflow_run": {"id": 7}}
+    return FakeGh(
+        {
+            runs.records_path(REPOSITORY, COMMIT): {"artifacts": [record] if run else []},
+            runs.run_path(REPOSITORY, 7): run,
+        }
+    )
 
 
-def _suite(answer: dict[str, Any] | None) -> FakeGh:
-    """GitHub with this answer for the suite, and every other needed workflow green."""
-    green = _runs(_run())
-    asked = release.release_gates.runs_path
-    others = {asked(REPOSITORY, COMMIT, one): green for one in release.release_gates.NEEDED}
-    return FakeGh({**others, asked(REPOSITORY, COMMIT): answer})
-
-
-def test_a_commit_the_suite_passed_may_be_published(signer: Signer) -> None:
-    gh = _suite(_runs(_run(id=3, conclusion="failure"), _run(id=9)))
+def test_a_tree_the_whole_suite_passed_may_be_published(signer: Signer) -> None:
+    gh = _suite(_run())
 
     release.check_the_suite(gh, COMMIT)
 
@@ -356,36 +361,44 @@ def test_a_commit_the_suite_passed_may_be_published(signer: Signer) -> None:
         "api",
         "--method",
         "GET",
-        f"repos/{REPOSITORY}/actions/workflows/suite.yml/runs",
+        f"repos/{REPOSITORY}/actions/artifacts",
         "-f",
-        f"head_sha={COMMIT}",
+        f"name=whole-run-{COMMIT}",
         "-f",
         "per_page=100",
     ]
 
 
-@pytest.mark.parametrize(
-    ("answer", "said"),
-    [
-        (_runs(), "has no run on c0ffeec0ffee"),
-        (_runs(_run(head_sha="0" * 40)), "has no run on"),
-        (_runs(_run(status="in_progress", conclusion=None)), "is still running"),
-        (_runs(_run(conclusion="failure")), "concluded failure"),
-        (_runs(_run(id=9, conclusion="cancelled"), _run(id=3)), "concluded cancelled"),
-        (None, "no workflow suite.yml"),
-    ],
-)
-def test_a_commit_the_suite_has_not_passed_is_refused(
-    signer: Signer, answer: dict[str, Any] | None, said: str
+def test_the_tree_is_asked_for_and_not_the_commit(
+    signer: Signer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    with pytest.raises(release.ReleaseFailed, match=said):
-        release.check_the_suite(_suite(answer), COMMIT)
+    """A commit over a tree that already passed owes no run of its own."""
+    names = {f"{COMMIT}^{{tree}}": "7ree" * 10, "HEAD^{tree}": "7ree" * 10}
+    monkeypatch.setattr(release, "_names", names.__getitem__)
+    for commit in (COMMIT, None):
+        gh = FakeGh({})
+        with pytest.raises(release.ReleaseFailed, match="on the tree 7ree7ree7ree"):
+            release.check_the_suite(gh, commit)
+        assert f"name=whole-run-{'7ree' * 10}" in gh.calls[0][0]
+
+
+@pytest.mark.parametrize(
+    "run", [None, _run(conclusion="failure"), _run(conclusion=None), _run(event="pull_request")]
+)
+def test_a_tree_the_whole_suite_has_not_passed_is_refused(
+    signer: Signer, run: dict[str, Any] | None
+) -> None:
+    with pytest.raises(
+        release.ReleaseFailed,
+        match=r"the newest whole run of suite\.yml on the tree \w+ has not passed",
+    ):
+        release.check_the_suite(_suite(run), COMMIT)
 
 
 def test_a_publish_stops_before_it_builds_when_the_suite_is_red(
     tmp_path: Path, signer: Signer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    gh = _suite(_runs(_run(conclusion="failure")))
+    gh = _suite(_run(conclusion="failure"))
     monkeypatch.setattr(release, "run_gh", lambda args, stdin, **_kwargs: gh(args, stdin))
     monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
     monkeypatch.setattr(release, "check_the_changelog", lambda **_kwargs: "")

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a release proves beyond its build: the hosted suite passed on its commit, and every library
-inside a shipped program is named with its licence and where its source is."""
+"""What a release proves beyond its build: every library inside a shipped program is named with its
+licence and where its source is."""
 
 from __future__ import annotations
 
@@ -8,40 +8,8 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-SUITE = "suite.yml"
-#: The workflows a published commit has passed. The suite calls `quick.yml` as its first jobs, so
-#: its one verdict holds the advisories and rules too.
-NEEDED = (SUITE,)
 NOTICE = "THIRD-PARTY-NOTICES.txt"
 _GROUPS = ("tools", "built", "libraries", "wheels")
-
-
-def runs_path(repository: str, commit: str, workflow: str = SUITE) -> str:
-    """The API read listing one workflow's runs on one commit."""
-    return f"repos/{repository}/actions/workflows/{workflow}/runs?head_sha={commit}&per_page=100"
-
-
-def suite_verdict(
-    answer: dict[str, object] | None, commit: str, workflow: str = SUITE
-) -> str | None:
-    """None when the newest run of `workflow` on `commit` passed, else what was found, in one sentence."""
-    short = commit[:12]
-    if answer is None:
-        return f"GitHub shows no workflow {workflow}, so nothing says it passed on {short}."
-    listed = answer.get("workflow_runs")
-    runs = [one for one in listed if isinstance(one, dict)] if isinstance(listed, list) else []
-    runs = [one for one in runs if one.get("head_sha") == commit]
-    if not runs:
-        return f"{workflow} has no run on {short}: start it there, then publish."
-    # A run started again keeps its id, so the highest id is the newest verdict.
-    newest = max(runs, key=lambda one: one["id"] if isinstance(one.get("id"), int) else 0)
-    where = newest.get("html_url", "no address given")
-    if newest.get("status") != "completed":
-        return f"{workflow} on {short} is still running ({where}): publish once it passes."
-    if newest.get("conclusion") != "success":
-        found = newest.get("conclusion")
-        return f"{workflow} on {short} concluded {found} ({where}), and a release needs it green."
-    return None
 
 
 def read_manifest(path: Path) -> dict[str, object]:

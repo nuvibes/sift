@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A published release was built from a commit the suite, quick checks included, passed.
+"""A published release was built from a tree the whole suite, quick checks included, passed.
 
     python scripts/check_release_passed.py <owner/repository> <commit>
 
-scripts/release.py refuses to publish a commit that did not pass. This asks the same question
-again from outside, after the release is out, with the same rule (`release_gates.suite_verdict`),
+scripts/release.py refuses to publish a tree that did not pass. This asks the same question
+again from outside, after the release is out, with the same rule (`whole_runs.against`),
 so a release made any other way does not go unnoticed. Reads GitHub through `gh api`; an answer
 that cannot be read is not a pass.
 
@@ -13,39 +13,19 @@ Standard library only.
 
 from __future__ import annotations
 
-import json
-import subprocess
 import sys
-from collections.abc import Callable
 
-import release_gates
-
-Ask = Callable[[str], dict[str, object] | None]
+import whole_runs
 
 
-def ask_github(path: str) -> dict[str, object] | None:
-    """One API read, or None when GitHub did not answer with an object."""
-    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=False)
-    if done.returncode != 0:
-        return None
-    try:
-        found = json.loads(done.stdout)
-    except ValueError:
-        return None
-    return found if isinstance(found, dict) else None
-
-
-def not_passed(repository: str, commit: str, ask: Ask | None = None) -> list[str]:
-    """What stands against each needed workflow on `commit`, a sentence each; empty when all passed."""
-    ask = ask or ask_github
-    found = []
-    for workflow in release_gates.NEEDED:
-        said = release_gates.suite_verdict(
-            ask(release_gates.runs_path(repository, commit, workflow)), commit, workflow
-        )
-        if said is not None:
-            found.append(said)
-    return found
+def not_passed(repository: str, commit: str, ask: whole_runs.Ask | None = None) -> str | None:
+    """What stands against `commit`, in a sentence, or None when its tree passed."""
+    ask = ask or whole_runs.ask_github
+    tree = (ask(f"repos/{repository}/git/commits/{commit}") or {}).get("tree")
+    sha = tree.get("sha") if isinstance(tree, dict) else None
+    if not isinstance(sha, str):
+        return f"GitHub does not say which tree {commit[:12]} holds, so nothing says it passed."
+    return whole_runs.against(repository, sha, ask)
 
 
 def main(argv: list[str]) -> int:
@@ -54,11 +34,11 @@ def main(argv: list[str]) -> int:
         return 2
     repository, commit = argv
     against = not_passed(repository, commit)
-    for said in against:
-        print(f"::error::{said}")
-    if not against:
-        print(f"{', '.join(release_gates.NEEDED)} passed on {commit[:12]}.")
-    return 1 if against else 0
+    if against is not None:
+        print(f"::error::{commit[:12]}: {against}")
+        return 1
+    print(f"The whole suite passed on the tree of {commit[:12]}.")
+    return 0
 
 
 if __name__ == "__main__":
