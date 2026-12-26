@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS scan_rejections (
   detected      TEXT,
   first_seen_at INTEGER NOT NULL,
   last_seen_at  INTEGER NOT NULL,
+  identity      TEXT,
+  on_disk       INTEGER NOT NULL DEFAULT 1,
+  asset_id      TEXT,
   UNIQUE(root_id, rel_path)
 )
 """
@@ -163,11 +166,12 @@ async def initialize_scan_memory(connection: Connection, on_disk: int) -> None:
     if on_disk < 2:
         for reason in _RETIRED_REASONS:
             await connection.execute(_FORGET_RETIRED_REFUSALS, (reason,))
-    if on_disk < 3:
+    if 0 < on_disk < 3:
         if not await column_exists(connection, "scan_rejections", "identity"):
             await connection.execute(_ADD_IDENTITY)
         if not await column_exists(connection, "scan_rejections", "on_disk"):
             await connection.execute(_ADD_ON_DISK)
+    if on_disk < 3:
         await connection.execute(_INDEX_REMOVED_SIZES)
     if on_disk < 4:
         # Nothing to carry over: an existing library's next scan opens each archive once, finds
@@ -186,7 +190,7 @@ async def _change_location_memory(connection: Connection, on_disk: int) -> None:
         await connection.execute(_INDEX_MOVES_OWED)
     if on_disk < 7:
         await connection.execute(_INDEX_LISTED)
-    if on_disk < 8 and not await column_exists(connection, "scan_rejections", "asset_id"):
+    if 0 < on_disk < 8 and not await column_exists(connection, "scan_rejections", "asset_id"):
         await connection.execute(_ADD_ASSET_ID)
 
 

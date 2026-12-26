@@ -1401,6 +1401,43 @@ async def test_the_scan_memory_is_left_alone_when_it_is_already_current(
     assert [row["id"] for row in survivors] == ["r"]
 
 
+#: The refusals as version 2 had them: before the identity, the on-disk mark and the file's id.
+_REFUSALS_AT_2 = """
+CREATE TABLE scan_rejections (
+  id            TEXT PRIMARY KEY,
+  root_id       TEXT NOT NULL REFERENCES library_roots(id) ON DELETE CASCADE,
+  rel_path      TEXT NOT NULL,
+  size_bytes    INTEGER NOT NULL,
+  mtime_ns      INTEGER NOT NULL,
+  reason        TEXT NOT NULL,
+  detected      TEXT,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at  INTEGER NOT NULL,
+  UNIQUE(root_id, rel_path)
+)
+"""
+
+
+async def test_an_older_scan_memory_gets_its_later_columns_and_keeps_its_rows(
+    temp_db: Database, root: Root
+) -> None:
+    from sift.slices.library_roots.schema import initialize_scan_memory
+
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TABLE scan_rejections")
+        await connection.execute(_REFUSALS_AT_2)
+        await connection.execute(
+            "INSERT INTO scan_rejections"
+            " (id, root_id, rel_path, size_bytes, mtime_ns, reason, detected, first_seen_at,"
+            " last_seen_at) VALUES ('r', ?, 'a.mp4', 1, 1, 'why', 'what', 0, 0)",
+            (root.id,),
+        )
+        await initialize_scan_memory(connection, on_disk=2)
+
+    rows = await temp_db.fetch_all("SELECT id, identity, on_disk, asset_id FROM scan_rejections")
+    assert [tuple(row) for row in rows] == [("r", None, 1, None)]
+
+
 async def test_a_refusal_under_the_retired_name_rule_is_forgotten_once_so_a_scan_reads_it_again(
     temp_db: Database, service: LibraryService, root: Root
 ) -> None:
