@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS browse_grants (
 
 # `seen_mtime` makes the start catch-up cost folders rather than files; NULL means never recorded,
 # read as cannot be ruled out. A file rewritten in place does not move it (see `reconcile`).
+# The two marks are the catalog's (`access.schema_columns.mark_folders`).
 _CREATE_FOLDERS = """
 CREATE TABLE IF NOT EXISTS folders (
   id         TEXT PRIMARY KEY,
@@ -107,6 +108,8 @@ CREATE TABLE IF NOT EXISTS folders (
   rel_path   TEXT NOT NULL,
   name       TEXT NOT NULL,
   seen_mtime REAL,
+  keep_local INTEGER NOT NULL DEFAULT 0,
+  keep_from_swaps INTEGER NOT NULL DEFAULT 0,
   UNIQUE(root_id, rel_path)
 )
 """

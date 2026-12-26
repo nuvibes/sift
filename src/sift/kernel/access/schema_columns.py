@@ -69,12 +69,16 @@ async def name_the_box_on_filings(connection: Connection) -> None:
 
 
 async def mark_folders(connection: Connection) -> None:
-    """Step 88: a folder's two marks. A new library takes them here too, since `folders` is made
-    by the content component."""
+    """Step 88: a folder's two marks, and the indexes that find the few."""
     if not await column_exists(connection, "folders", "keep_local"):
         await connection.execute(_ADD_FOLDERS_KEPT_LOCAL)
     if not await column_exists(connection, "folders", "keep_from_swaps"):
         await connection.execute(_ADD_FOLDERS_KEPT_FROM_SWAPS)
+    await index_folder_marks(connection)
+
+
+async def index_folder_marks(connection: Connection) -> None:
+    """All a new library needs of step 88: its `folders` is made with the two marks."""
     await connection.execute(_INDEX_FOLDERS_KEPT_LOCAL)
     await connection.execute(_INDEX_FOLDERS_KEPT_FROM_SWAPS)
 

@@ -226,7 +226,7 @@ async def _edited_columns(connection: Connection) -> None:
 
 
 async def from_81(connection: Connection, on_disk: int) -> None:
-    """Catalog steps 81 to 89; 83 and 88 run on a new library too."""
+    """Catalog steps 81 to 89; 83 and 88's indexes run on a new library too."""
     if 0 < on_disk < 81:
         await _songs_of_their_own(connection)
     if 0 < on_disk < 82:
@@ -241,8 +241,10 @@ async def from_81(connection: Connection, on_disk: int) -> None:
         )
     if 0 < on_disk < 87:
         await schema_columns.name_the_box_on_filings(connection)
-    if on_disk < 88:
+    if 0 < on_disk < 88:
         await schema_columns.mark_folders(connection)
+    if on_disk < 1:
+        await schema_columns.index_folder_marks(connection)
     if 0 < on_disk < 89:
         await default_covers.out_of_hidden(connection)
 
