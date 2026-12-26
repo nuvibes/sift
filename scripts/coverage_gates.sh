@@ -300,6 +300,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_jobs_controls.py src/sift/kernel/tests/test_jobs_pool.py \
     src/sift/kernel/tests/test_jobs_pool_ledger.py src/sift/kernel/tests/test_jobs_pool_waits.py src/sift/kernel/tests/test_ledger.py \
     src/sift/kernel/tests/test_ledger_elapsed.py \
+    src/sift/kernel/tests/test_ledger_restart.py src/sift/kernel/tests/test_what_a_pause_covers.py \
     src/sift/kernel/tests/test_time_left.py \
     src/sift/kernel/tests/test_job_schedules.py src/sift/kernel/tests/test_switchboard.py \
     src/sift/kernel/tests/test_paging.py \
