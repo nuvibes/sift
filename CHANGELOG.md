@@ -83,7 +83,7 @@ is published.
   device id, and no longer ends the swap as a lost connection.
 - `1667cfad6` **A saved filter with more than 32 filters says why it offers no files.**
 - `1667cfad6` **A swap says how many files it couldn't compare for want of a fingerprint.**
-- `000000000` **A swap that loses its connection gives one new token to send.** A second
+- `e3bdc41eb` **A swap that loses its connection gives one new token to send.** A second
   token could replace the one you had just sent. If a token you paste can't reach the other
   person's Sift, you see that in about 10 seconds, where it took 80.
 
