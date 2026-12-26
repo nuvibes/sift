@@ -91,6 +91,10 @@ class GuestSession(_Receiving, _Live):
         self.back_streams: dict[int, asyncio.Task[Any]] = {}
         #: Set by a Join with this session's token while it is cut off: dial again now.
         self.nudged = asyncio.Event()
+        #: A token pasted while cut off and not dialled yet, and whether the last one pasted
+        #: reached nothing, which the screen says until the next dial.
+        self._pasted = False
+        self.token_missed = False
         #: Whether joining turned this side's tunnel on, to be turned off again at the end, and
         #: whether the drive has started (it holds the tunnel, so it turns it off once let go).
         self.switched_on = False
@@ -146,6 +150,7 @@ class GuestSession(_Receiving, _Live):
         its port moved names the new one), and a dial immediately if the session is cut off."""
         self.token = token
         self.address, self.port = token.address, token.port
+        self._pasted = self.cut_at is not None
         self.nudged.set()
 
     def streaming(self) -> list[asyncio.Task[Any]]:
@@ -158,17 +163,22 @@ class GuestSession(_Receiving, _Live):
         """Dial the host again every `RETRY_SECONDS`, or immediately on a Join, while cut off.
 
         After `REJOIN_DIALS` failures in a row it stops: the port in the token reaches nothing,
-        and the host, waiting less (`REHOST_DIALS`), has made a new one. `retry_at` goes to None, which the
-        screen reads as asking for the new token; a Join with it, or Try now, dials again. The
-        pace runs from each dial's start, so a dial that waits out its limit costs no extra."""
+        and the host, waiting less (`REHOST_DIALS`), has made a new one. A token just pasted gets
+        one dial, whose limit has room for several tries of the network's own. `retry_at` goes to
+        None, which the screen reads as asking for the new token; a Join with it, or Try now, dials
+        again. The pace runs from each dial's start, so a dial that waits out its limit costs no
+        extra."""
         loop = asyncio.get_running_loop()
         failed = 0
         while self.cut_at is not None and not self.ended.is_set():
             self.nudged.clear()
+            pasted, self._pasted = self._pasted, False
+            self.token_missed = False
             self.retry_at = self.owner.now()
             began = loop.time()
             try:
                 await self._rejoin()
+                self._pasted = False
                 return
             except (
                 asyncio.IncompleteReadError,
@@ -179,6 +189,8 @@ class GuestSession(_Receiving, _Live):
                 lock.LockFailed,
             ) as error:
                 failed += 1
+                # Any other failure came after the lock: the token did reach the other Sift.
+                self.token_missed = pasted and isinstance(error, lock.LockFailed)
                 log.info(
                     "swap.rejoin_failed",
                     swap=self.short_id,
@@ -186,7 +198,7 @@ class GuestSession(_Receiving, _Live):
                     error=type(error).__name__,
                     why=str(error) if isinstance(error, lock.LockFailed) else None,
                 )
-            if failed >= REJOIN_DIALS:
+            if failed >= REJOIN_DIALS or self.token_missed:
                 self.retry_at = None
                 log.info("swap.rejoin_given_up", swap=self.short_id, dials=failed)
                 if self.words.finishing:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """How long each screen takes after the path between two Sifts drops, timed against what it
-promises: the guest asks for the host's new token within two minutes, and the host shows one
-about a minute after it noticed.
+promises: the guest asks for the host's new token within two minutes, the host shows one about a
+minute after it noticed, and a pasted token that reaches nothing is said within one dial.
 
 A host and a guest on loopback, the guest's tunnel the session tests' own proxy. Every wait the
 sessions keep is shortened by one factor. What is held is the order the two sides' own waits end
@@ -42,6 +42,9 @@ _SCALE = 0.05
 #: noticed the cut, the few seconds over it being the new hosting's own.
 _GUEST_ASKS_WITHIN = 120.0
 _HOST_SHOWS_WITHIN = 65.0
+
+#: One dial's limit, and a moment for the screen to say it.
+_PASTE_SAID_WITHIN = 15.0
 
 
 async def _pass(seconds: float) -> None:
@@ -175,8 +178,25 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
             assert fresh is not None and hosted.token is not None
             assert fresh.token == hosted.token.text
 
+        async def a_dead_paste_said_in_time() -> None:
+            await guest.join(
+                viewer_id="viewer",
+                token_text=started.token.text,
+                dest_folder_id="folder",
+                master_key=_MASTER,
+            )
+            saying = asyncio.create_task(
+                _until(lambda: (e := guest.extras(joined)) is not None and e.token_missed)
+            )
+            promised = asyncio.create_task(_pass(_PASTE_SAID_WITHIN))
+            await asyncio.wait({saying, promised}, return_when=asyncio.FIRST_COMPLETED)
+            promised.cancel()
+            assert saying.done(), "nothing said of the pasted token"
+            await saying
+
         proxy.dropped.set()
         await asyncio.gather(the_guest_in_time(), the_host_in_time())
+        await a_dead_paste_said_in_time()
     finally:
         for task in tasks:
             task.cancel()

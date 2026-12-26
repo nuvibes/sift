@@ -228,9 +228,22 @@ describe('a swap cut off by a tunnel', () => {
 		} as const;
 		expect(gaveUp(stopped)).toBe(true);
 		expect(gaveUp({ ...stopped, role: 'host' })).toBe(false);
-		expect(cutOffWords(stopped)).toBe(
+		expect(cutOffWords({ ...stopped, token_missed: false })).toBe(
 			"The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here."
 		);
+	});
+
+	it('says a pasted token reached nothing, and only once Sift has stopped dialling', () => {
+		const missed = {
+			role: 'guest',
+			state: 'cut_off',
+			retry_at: null,
+			token_missed: true
+		} as const;
+		expect(cutOffWords(missed)).toBe(
+			"The token you pasted didn't reach the other person's Sift. Ask the other person for the token on the other person's screen now, then paste that token here."
+		);
+		expect(cutOffWords({ ...missed, retry_at: 5 })).not.toContain('The token you pasted');
 	});
 });
 

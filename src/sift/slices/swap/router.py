@@ -270,6 +270,7 @@ async def _session_view(
         kept_files=landed_here if extras is None else extras.kept_files,
         kept_bytes=0 if extras is None else extras.kept_bytes,
         retry_at=None if extras is None else extras.retry_at,
+        token_missed=extras is not None and extras.token_missed,
         added_files=None if facts is None else facts.added_files,
         finished=row.state == "done" if facts is None else facts.finished,
         ending=facts is not None and facts.ending,

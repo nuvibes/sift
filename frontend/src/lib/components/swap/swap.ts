@@ -421,12 +421,16 @@ export function gaveUp(
 /** A tunnel cut off: not ended, what the guest's Sift does about it, and what to do when it can't.
  * No time is said: a dial is counted, and one can take longer than another. */
 export function cutOffWords(
-	session: Pick<SwapSession, 'role'> & Partial<Pick<SwapSession, 'state' | 'retry_at' | 'token'>>
+	session: Pick<SwapSession, 'role'> &
+		Partial<Pick<SwapSession, 'state' | 'retry_at' | 'token' | 'token_missed'>>
 ): string {
 	if (session.role === 'host') {
 		return session.token
 			? 'The connection was lost, so send the new token below to the other person to paste in place of the old one.'
 			: "The connection was lost, and a new token to send appears here if the other person's Sift can't rejoin.";
+	}
+	if (gaveUp(session) && session.token_missed) {
+		return "The token you pasted didn't reach the other person's Sift. Ask the other person for the token on the other person's screen now, then paste that token here.";
 	}
 	if (gaveUp(session)) {
 		return "The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here.";

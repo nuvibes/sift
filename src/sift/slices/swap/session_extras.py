@@ -140,6 +140,7 @@ class LiveExtras:
     kept_files: int = 0
     kept_bytes: int = 0
     retry_at: int | None = None
+    token_missed: bool = False
 
 
 def crossing_now(

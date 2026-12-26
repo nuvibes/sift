@@ -51,10 +51,12 @@ def extras_of(live: _Live) -> LiveExtras:
     if isinstance(live, GuestSession):
         streams = sum(1 for task in live.streaming() if not task.done())
         expires = None
+        missed = live.token_missed and live.cut_at is not None
     else:
         host = cast(HostSession, live)
         streams = len(host.stream_tasks) + len(host.streams_in)
         expires = host.token.expires if host.token is not None else None
+        missed = False
     return LiveExtras(
         manifest=rows,
         now=now,
@@ -66,6 +68,7 @@ def extras_of(live: _Live) -> LiveExtras:
         kept_files=kept_files,
         kept_bytes=kept_bytes,
         retry_at=live.retry_at if live.cut_at is not None else None,
+        token_missed=missed,
     )
 
 

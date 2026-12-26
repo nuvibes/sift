@@ -119,6 +119,8 @@ class HostSession(_Sending, _Live):
         self.hosted_anew = False
         #: The cut the host last hosted again for, so one cut hosts again once.
         self._rehosted_for: int | None = None
+        #: The cut the token was last made again for: one cut gives one new token to send.
+        self._remade_for: int | None = None
         #: Whether the joining exchange is done: the token's secret opens nothing after it.
         self.hello_used = False
         #: Joinings that reached this side's values (`handshake.JOININGS_MOST`), and whether one
@@ -463,6 +465,7 @@ class HostSession(_Sending, _Live):
         self.token = Token(
             moved.address, moved.port, self.secret, token.expires, token.host_device, token.server
         )
+        self._remade_for = self.cut_at
         log.info("swap.token_remade", swap=self.short_id, joined=self.control is not None)
         if self.code is None or self.cut_at is not None:
             await self.owner.store.tell_asker(self.id)
@@ -510,9 +513,10 @@ class HostSession(_Sending, _Live):
         the provider forwards may reach nothing now, though its renewals still answer, and only
         the guest can tell from outside. So the hosting is made again on a fresh port, and the
         token with it, for the person to send; a guest that can still reach the old one has
-        joined again by then."""
+        joined again by then. A port that moved since the cut is fresh already, and its token may
+        have been sent, so that one stays."""
         await asyncio.sleep(self.owner.retry_seconds * REHOST_DIALS)
-        if self.ended.is_set() or self.cut_at != cut_at:
+        if self.ended.is_set() or self.cut_at != cut_at or self._remade_for == cut_at:
             return
         if self.hosting:
             self.hosting = False

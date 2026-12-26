@@ -594,6 +594,8 @@ class SwapSession(Wire):
     kept_bytes: int = 0
     #: The guest, cut off: when it dials again on its own.
     retry_at: int | None = None
+    #: The guest, cut off: the token pasted last reached nothing, and no dial has begun since.
+    token_missed: bool = False
     #: Of the files this side sent (a swap one way, on the host), how many the other side says it
     #: has added; None where it has said no count. On the guest, the files it added.
     added_files: int | None = None

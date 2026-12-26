@@ -200,3 +200,15 @@ it('a swap that has gone does not take the open one off the screen', async () =>
 	expect(said()).toContain('CODES2');
 	expect(said()).not.toContain("There's no such swap");
 });
+
+it('says a token pasted while cut off reached nothing, until the next dial', async () => {
+	const missed = { role: 'guest', state: 'cut_off', retry_at: null, token_missed: true };
+	sessions.S1 = session('S1', missed);
+	sessions.S2 = session('S2', { ...missed, ...CUT_OFF, token_missed: false });
+	await open();
+	expect(said()).toContain("The token you pasted didn't reach the other person's Sift");
+	expect(button('Paste a new token').disabled).toBe(false);
+	await go('S2');
+	expect(said()).toContain('Sift tries to reach the other person a few times');
+	expect(said()).not.toContain('The token you pasted');
+});

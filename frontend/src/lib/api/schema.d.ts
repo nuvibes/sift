@@ -26301,6 +26301,11 @@ export interface components {
             token: string | null;
             /** Token Expires */
             token_expires: number | null;
+            /**
+             * Token Missed
+             * @default false
+             */
+            token_missed: boolean;
             /** Tunnel Name */
             tunnel_name: string | null;
             /**

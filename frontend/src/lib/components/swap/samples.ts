@@ -46,6 +46,7 @@ export const SESSION: SwapSession = {
 	refused_count: 0,
 	moving_since: null,
 	retry_at: null,
+	token_missed: false,
 	rejoin_until: null,
 	started_at: 1,
 	ended_at: null,

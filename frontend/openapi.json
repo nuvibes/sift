@@ -32698,6 +32698,11 @@
             ],
             "title": "Token Expires"
           },
+          "token_missed": {
+            "default": false,
+            "title": "Token Missed",
+            "type": "boolean"
+          },
           "tunnel_name": {
             "anyOf": [
               {
@@ -32778,6 +32783,7 @@
           "kept_files",
           "kept_bytes",
           "retry_at",
+          "token_missed",
           "added_files",
           "finished",
           "ending"

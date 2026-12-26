@@ -208,26 +208,85 @@ async def test_a_guest_that_cannot_dial_back_stops_asks_for_a_new_token_and_join
             failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
             assert len(failed) == REJOIN_DIALS, "no dial after it stopped"
             assert all(one["why"] == "the connection couldn't be locked" for one in failed)
+            assert not extras.token_missed, "no token was pasted"
+
+            async def paste(port: int) -> str:
+                remade = token_module.mint(
+                    _ADDRESS, port, rig.host.id, rig.sessions.now(), secret=rig.secret
+                )
+                return await rig.sessions.join(
+                    viewer_id=VIEWER,
+                    token_text=remade.text,
+                    dest_folder_id="folder",
+                    master_key=_MASTER,
+                )
+
+            # A pasted token that reaches nothing is one dial, then said.
+            await paste(_PORT + 2)
+            await _until(lambda: live.token_missed)
+            missed = rig.sessions.extras(rig.id)
+            assert missed is not None and missed.token_missed and missed.retry_at is None
+            await asyncio.sleep(0.3)
+            failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
+            assert len(failed) == REJOIN_DIALS + 1, "one dial for the pasted token"
 
             # The host's new token: the same secret, for the port it hosts on now.
-            remade = token_module.mint(
-                _ADDRESS, _PORT + 1, rig.host.id, rig.sessions.now(), secret=rig.secret
-            )
             rig.lock_with[0] = rig.secret
-            same = await rig.sessions.join(
-                viewer_id=VIEWER,
-                token_text=remade.text,
-                dest_folder_id="folder",
-                master_key=_MASTER,
-            )
-            assert same == rig.id and live.port == _PORT + 1
+            assert await paste(_PORT + 1) == rig.id and live.port == _PORT + 1
             conn = await rig.conn()
+            dialling = rig.sessions.extras(rig.id)
+            assert dialling is not None and not dialling.token_missed, "cleared by the next dial"
             await rig.control_from(conn)
             await _until(lambda: live.cut_at is None)
             rig.pinger = asyncio.create_task(_keep_pinging(conn))
+            joined = rig.sessions.extras(rig.id)
+            assert joined is not None and not joined.token_missed
+            await paste(_PORT + 1)
+            assert not live._pasted, "a paste while joined marks no later cut's dial"
+    given_up = [one for one in written if one["event"] == "swap.rejoin_given_up"]
+    assert [one["dials"] for one in given_up] == [REJOIN_DIALS, 1]
+    assert [one["event"] for one in written].count("swap.rejoined") == 1
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_pasted_token_that_reaches_the_host_and_then_fails_is_dialled_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _quiet(monkeypatch)
+    with capture_logs() as written:
+        async with _guest_rig(tmp_path, retry_seconds=0.05) as rig:
+            control = await rig.connected()
+            live = rig.live
+            rig.lock_with[0] = os.urandom(32)
+            assert rig.pinger is not None
+            rig.pinger.cancel()
+            control.close()
+            await _until(lambda: live.cut_at and live.retry_at is None)
+
+            rig.lock_with[0] = rig.secret
+            await rig.sessions.join(
+                viewer_id=VIEWER,
+                token_text=token_module.mint(
+                    _ADDRESS, _PORT + 1, rig.host.id, rig.sessions.now(), secret=rig.secret
+                ).text,
+                dest_folder_id="folder",
+                master_key=_MASTER,
+            )
+            # Locked, so the token was right, and dropped before the host answered.
+            (await rig.conn()).close()
+            await _until(
+                lambda: [one["event"] for one in written].count("swap.rejoin_failed") > REJOIN_DIALS
+            )
+            assert not live.token_missed
+            again = await rig.conn()
+            await rig.control_from(again)
+            await _until(lambda: live.cut_at is None)
+            rig.pinger = asyncio.create_task(_keep_pinging(again))
+    failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
+    assert failed[REJOIN_DIALS]["why"] is None, "the dial after the paste locked"
     given_up = [one for one in written if one["event"] == "swap.rejoin_given_up"]
     assert [one["dials"] for one in given_up] == [REJOIN_DIALS]
-    assert [one["event"] for one in written].count("swap.rejoined") == 1
 
 
 # --- the host nobody rejoins ---------------------------------------------------------------------------
@@ -274,6 +333,38 @@ async def test_a_host_still_cut_off_after_the_guests_dials_hosts_again_and_shows
     events = [one["event"] for one in written]
     assert events.count("swap.hosting_anew") == 1
     assert [one["joined"] for one in written if one["event"] == "swap.token_remade"] == [False]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_port_moved_while_cut_off_gives_the_one_new_token_of_that_cut(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hoster = _Moving()
+    async with _host_rig(tmp_path, retry_seconds=0.05, hoster=hoster) as rig:
+        control = await rig.join()
+        live = rig.live
+        waited = asyncio.Event()
+        wait_then_host = live.unless_joined_again
+
+        async def watched(cut_at: int) -> None:
+            await wait_then_host(cut_at)
+            waited.set()
+
+        monkeypatch.setattr(live, "unless_joined_again", watched)
+        assert rig.pinger is not None
+        rig.pinger.cancel()
+        control.close()
+        await _until(lambda: live.cut_at)
+
+        await hoster.on_moved(_Hosted(_ADDRESS, _PORT + 7))
+        facts = rig.sessions.facts(rig.id)
+        assert facts is not None and facts.token not in (None, rig.started.token.text)
+        shown = facts.token
+        await asyncio.wait_for(waited.wait(), EVENTUALLY_SECONDS)
+        facts = rig.sessions.facts(rig.id)
+        assert facts is not None and facts.token == shown, "the token sent still works"
+        assert hoster.calls == 1 and hoster.stopped == [], "no second hosting for the cut"
 
 
 @pytest.mark.integration
