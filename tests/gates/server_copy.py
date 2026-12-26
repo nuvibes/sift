@@ -78,6 +78,7 @@ import ast
 import re
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -650,9 +651,16 @@ def _callee(call: ast.Call) -> str:
     return ""
 
 
+@lru_cache(maxsize=32)
+def _nodes(tree: ast.AST, *kinds: type[ast.AST]) -> list[ast.AST]:
+    """`ast.walk`'s nodes of these kinds (all, for none named) in its order, the tree walked once
+    however many rules ask. Keyed by the tree itself, which it holds: no other tree can match."""
+    return [node for node in _nodes(tree) if type(node) in kinds] if kinds else [*ast.walk(tree)]
+
+
 def _docstrings(tree: ast.Module) -> set[int]:
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef):
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             body = node.body
             if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
@@ -663,7 +671,7 @@ def _docstrings(tree: ast.Module) -> set[int]:
 def _log_subtrees(tree: ast.Module) -> set[int]:
     """Every node inside a log or print call, so nothing in one is read as copy."""
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Call):
         if isinstance(node, ast.Call) and _callee(node) in _LOG_CALLS:
             found.update(id(inner) for inner in ast.walk(node))
     return found
@@ -680,7 +688,7 @@ def _target_name(target: ast.expr) -> str | None:
 def _not_copy_constants(tree: ast.Module, where: str) -> set[int]:
     """Every node of an assignment `NOT_COPY_CONSTANTS` names, so no rule reads it."""
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Assign, ast.AnnAssign):
         if isinstance(node, ast.Assign | ast.AnnAssign):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             if any(f"{where}:{_target_name(one)}" in NOT_COPY_CONSTANTS for one in targets):
@@ -705,7 +713,7 @@ def copy_in(source: str, where: str) -> list[Copy]:
         seen[(line, text)] = via
         found.append(Copy(where, line, text, via))
 
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Call, ast.Assign, ast.AnnAssign):
         if id(node) in skip:
             continue
         if isinstance(node, ast.Call):
@@ -760,13 +768,14 @@ def copy_in(source: str, where: str) -> list[Copy]:
     for line, text, via in _notes_in(tree, skip):
         if sentence_shaped(text):
             emit(line, text, via)
-    for call in ast.walk(tree):
+    for call in _nodes(tree, ast.Call):
         if id(call) not in skip and isinstance(call, ast.Call) and _callee(call) == NOTE_CALL:
             for argument in call.args[:1]:
                 for line, text in _helped(argument, helpers):
                     emit(line, text, "note:helper")
 
-    for function in ast.walk(tree):
+    worded = any(_leads_a_line(node) for node in _nodes(tree, ast.Call, ast.Return))
+    for function in _nodes(tree, ast.FunctionDef, ast.AsyncFunctionDef) if worded else ():
         if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef) and _words_a_line(function):
             for line, text in _pieces_in(function, skip):
                 emit(line, text, PIECE)
@@ -775,7 +784,7 @@ def copy_in(source: str, where: str) -> list[Copy]:
         emit(line, text, "prose")
 
     if is_history_module(where):
-        for node in ast.walk(tree):
+        for node in _nodes(tree, ast.Call):
             if id(node) in skip or not isinstance(node, ast.Call):
                 continue
             if _callee(node) in LINE_CALLS:
@@ -784,7 +793,7 @@ def copy_in(source: str, where: str) -> list[Copy]:
                         if word_shaped(text):
                             emit(line, text, f"line:{_callee(node)}")
     if where in WORD_TABLE_MODULES:
-        for node in ast.walk(tree):
+        for node in _nodes(tree, ast.Dict):
             if id(node) in skip or not isinstance(node, ast.Dict):
                 continue
             for value in node.values:
@@ -793,30 +802,28 @@ def copy_in(source: str, where: str) -> list[Copy]:
                         emit(line, text, "table")
 
     if where in COPY_MODULES or is_history_module(where):
-        keys = {
-            id(key) for node in ast.walk(tree) if isinstance(node, ast.Dict) for key in node.keys
-        }
+        keys = {id(key) for node in _nodes(tree) if isinstance(node, ast.Dict) for key in node.keys}
         # What a comparison compares and what a subscript looks up are keys, never words shown.
         compared = {
             id(inner)
-            for node in ast.walk(tree)
+            for node in _nodes(tree)
             if isinstance(node, ast.Compare)
             for inner in ast.walk(node)
         } | {
             id(inner)
-            for node in ast.walk(tree)
+            for node in _nodes(tree)
             if isinstance(node, ast.Subscript)
             for inner in ast.walk(node.slice)
         }
         # The literal pieces of an f-string are read as the f-string, never again on their own.
         pieces = {
             id(part)
-            for node in ast.walk(tree)
+            for node in _nodes(tree)
             if isinstance(node, ast.JoinedStr)
             for part in node.values
         }
         excluded = skip | keys | compared | pieces
-        for node in ast.walk(tree):
+        for node in _nodes(tree):
             if not isinstance(node, ast.Constant | ast.JoinedStr):
                 continue
             if id(node) in excluded:
@@ -826,7 +833,7 @@ def copy_in(source: str, where: str) -> list[Copy]:
                 emit(node.lineno, written, "module")
 
     # The words an f-string read as copy substitutes are copy too, under the rule that read it.
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.JoinedStr):
         if isinstance(node, ast.JoinedStr) and id(node) not in skip:
             read_as = seen.get((node.lineno, _text_of(node) or ""))
             if read_as is not None:
@@ -899,18 +906,14 @@ def _helped(
 def _words_a_line(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     """Whether a function puts a decision's line together: it builds a `Worded`, or returns
     pieces led by `DOER`."""
-    for node in ast.walk(function):
-        if isinstance(node, ast.Call) and _callee(node) == "Worded":
-            return True
-        if (
-            isinstance(node, ast.Return)
-            and isinstance(node.value, ast.Tuple)
-            and node.value.elts
-            and isinstance(node.value.elts[0], ast.Name)
-            and node.value.elts[0].id == "DOER"
-        ):
-            return True
-    return False
+    return any(_leads_a_line(node) for node in ast.walk(function))
+
+
+def _leads_a_line(node: ast.AST) -> bool:
+    if isinstance(node, ast.Return):
+        first = node.value.elts[:1] if isinstance(node.value, ast.Tuple) else []
+        return any(isinstance(one, ast.Name) and one.id == "DOER" for one in first)
+    return isinstance(node, ast.Call) and _callee(node) == "Worded"
 
 
 def _pieces_in(
@@ -964,10 +967,11 @@ def _is_warnings_append(call: ast.Call) -> bool:
     )
 
 
+@lru_cache(maxsize=2)
 def _programming_errors(tree: ast.AST) -> set[int]:
     """Every node inside a builtin or internal exception's call, or a `description=`."""
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Call, ast.keyword):
         if isinstance(node, ast.Call) and _callee(node) in BUILTIN_EXCEPTIONS | INTERNAL_EXCEPTIONS:
             found.update(id(inner) for inner in ast.walk(node))
         if isinstance(node, ast.keyword) and node.arg in NOT_COPY_ARGUMENTS:
@@ -975,11 +979,12 @@ def _programming_errors(tree: ast.AST) -> set[int]:
     return found
 
 
+@lru_cache(maxsize=2)
 def _excluded(tree: ast.AST) -> set[int]:
     """A dict's keys, what a comparison compares and what a subscript looks up, and the literal
     pieces of an f-string: never words on their own."""
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Dict, ast.Compare, ast.Subscript, ast.JoinedStr, ast.Expr):
         if isinstance(node, ast.Dict):
             found.update(id(key) for key in node.keys if key is not None)
         elif isinstance(node, ast.Compare):
@@ -1006,7 +1011,16 @@ def _named_not_worded(tree: ast.AST) -> set[int]:
     `reason=`, which name a sweep as often as they say a sentence; the key a lookup is given; and
     a type written as a string, and a list of a module's or a structure's own names."""
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in _nodes(
+        tree,
+        ast.arg,
+        ast.AnnAssign,
+        ast.FunctionDef,
+        ast.AsyncFunctionDef,
+        ast.Assign,
+        ast.Call,
+        ast.keyword,
+    ):
         if isinstance(node, ast.arg | ast.AnnAssign) and node.annotation is not None:
             found.update(id(inner) for inner in ast.walk(node.annotation))
         elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.returns is not None:
@@ -1030,7 +1044,7 @@ def _named_not_worded(tree: ast.AST) -> set[int]:
 def _prose_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str]]:
     """Rule 7: every prose-shaped string not ruled out."""
     excluded = skip | _excluded(tree)
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Constant, ast.JoinedStr):
         if isinstance(node, ast.Constant | ast.JoinedStr) and id(node) not in excluded:
             text = _text_of(node)
             if text is not None and prose_shaped(text):
@@ -1046,7 +1060,7 @@ def _raised_notes(tree: ast.AST) -> set[int]:
     """Every message a `raise` carries that is written as a note rather than a sentence: no capital
     and no full stop, and is not `_ANSWERED`. `unplaced` lists them."""
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.Raise):
         if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
             if ast.unparse(node.exc.func).split(".")[-1] in _ANSWERED:
                 continue
@@ -1099,7 +1113,7 @@ def _worded_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str]]:
     """Rule 10: every string whose shape says it is words, not ruled out."""
     never = skip | _excluded(tree)
     excluded = never | _named_not_worded(tree)
-    for node in ast.walk(tree):
+    for node in _nodes(tree, ast.IfExp, ast.Constant, ast.JoinedStr):
         if isinstance(node, ast.IfExp) and _is_count(node.test):
             for arm in (node.body, node.orelse):
                 text = _text_of(arm)
@@ -1125,7 +1139,7 @@ def unplaced(source: str) -> list[tuple[int, str, str]]:
     notes = _raised_notes(tree) - skip
     read = {(one.line, one.text) for one in copy_in(source, "")}
     found = []
-    for node in ast.walk(tree):
+    for node in _nodes(tree):
         if isinstance(node, ast.Call) and _callee(node) in BUILTIN_EXCEPTIONS | INTERNAL_EXCEPTIONS:
             for inner in ast.walk(node):
                 if isinstance(inner, ast.Constant | ast.JoinedStr) and id(inner) not in skip:
@@ -1146,12 +1160,17 @@ def unplaced(source: str) -> list[tuple[int, str, str]]:
 
 def _notes_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str, str]]:
     """Every string a task's progress note can be, in the shapes `NOTE_CALL` names."""
+    noted = (
+        isinstance(call, ast.Call) and _callee(call) == NOTE_CALL for call in _nodes(tree, ast.Call)
+    )
+    if not any(noted):
+        return
     helpers = {
         node.name: node
         for node in tree.body
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
     }
-    for function in ast.walk(tree):
+    for function in _nodes(tree, ast.FunctionDef, ast.AsyncFunctionDef):
         if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         for call in ast.walk(function):

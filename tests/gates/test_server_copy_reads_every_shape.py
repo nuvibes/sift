@@ -5,6 +5,8 @@ it reads, and each that only looks like one."""
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -120,3 +122,61 @@ def test_a_note_another_rule_reads_goes_out_and_is_not_listed(name: str) -> None
         one.text for one in server_copy.copy_in(source, "src/sift/x.py")
     }
     assert server_copy.unplaced(source) == []
+
+
+def _kinds(node: ast.expr) -> set[str]:
+    """The node types an `isinstance` second argument names: one, or several joined by `|`."""
+    if isinstance(node, ast.BinOp):
+        return _kinds(node.left) | _kinds(node.right)
+    return {ast.unparse(node)}
+
+
+def test_a_rule_asks_the_walk_for_every_kind_of_node_it_tests() -> None:
+    """`_nodes(tree, kinds)` hands a loop only those kinds, so a test for another sees nothing."""
+    reader = ast.parse(Path(server_copy.__file__).read_text(encoding="utf-8"))
+    loops: list[tuple[ast.expr, ast.expr, ast.AST]] = [
+        (one.target, one.iter, one) for one in ast.walk(reader) if isinstance(one, ast.For)
+    ]
+    loops += [
+        (one.target, one.iter, whole)
+        for whole in ast.walk(reader)
+        for one in getattr(whole, "generators", [])
+    ]
+    asked = 0
+    for target, source, body in loops:
+        call = source.body if isinstance(source, ast.IfExp) else source
+        if not (
+            isinstance(call, ast.Call) and ast.unparse(call.func) == "_nodes" and call.args[1:]
+        ):
+            continue
+        asked += 1
+        kinds = {ast.unparse(kind) for kind in call.args[1:]}
+        assert isinstance(target, ast.Name), ast.unparse(source)
+        for test in ast.walk(body):
+            if (
+                isinstance(test, ast.Call)
+                and ast.unparse(test.func) == "isinstance"
+                and ast.unparse(test.args[0]) == target.id
+            ):
+                assert _kinds(test.args[1]) <= kinds, f"line {test.lineno}: {ast.unparse(test)}"
+    filtered = sum(
+        isinstance(node, ast.Call) and ast.unparse(node.func) == "_nodes" and bool(node.args[1:])
+        for node in ast.walk(reader)
+    )
+    assert asked and filtered == asked, "a filtered walk is read somewhere this test cannot follow"
+
+
+def test_a_module_is_walked_once_however_many_rules_read_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    walked: list[ast.AST] = []
+    walk = ast.walk
+
+    def counted(node: ast.AST) -> Iterator[ast.AST]:
+        walked.append(node)
+        return walk(node)
+
+    monkeypatch.setattr(ast, "walk", counted)
+    source = 'def note(job):\n    job.set_note("Still going through it")\n    return ("file", 1)\n'
+    assert server_copy.copy_in(source, server_copy.HISTORY_MODULES[0])
+    assert sum(isinstance(node, ast.Module) for node in walked) == 1

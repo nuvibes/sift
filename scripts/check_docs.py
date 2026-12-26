@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -318,6 +319,18 @@ def page_findings(site: dict[str, str]) -> list[str]:
     return found + check_coverage(site) + check_steps(site) + check_links(site, rail)
 
 
+def _checked_while_reading(generator: list[str]) -> subprocess.CompletedProcess[str]:
+    """The generator's check, with the copy in code read beside it: each takes seconds and neither
+    writes a file. `copy_extract` keeps what it read, and raises again there if a reader failed."""
+    with ThreadPoolExecutor() as pool:
+        stale = pool.submit(
+            subprocess.run, [*generator, "--check"], capture_output=True, text=True, check=False
+        )
+        pool.submit(copy_extract.client_pieces)
+        pool.submit(copy_extract.server_pieces)
+        return stale.result()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--record", action="store_true")
@@ -326,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     generator = [sys.executable, str(ROOT / "scripts" / "docs_generate.py")]
-    stale = subprocess.run([*generator, "--check"], capture_output=True, text=True, check=False)
+    stale = _checked_while_reading(generator)
     # A generator that raised says so in its finding: an empty finding hides the cause.
     findings = (
         [(stale.stdout + stale.stderr).strip() or "the generator failed and said nothing"]
