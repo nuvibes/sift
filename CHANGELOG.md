@@ -5,7 +5,7 @@ release page and the Updates screen show it whole, or its first notes and a link
 it's long. Changes land under Unreleased and move into a version's section, dated, when that version
 is published.
 
-## Unreleased
+## 0.2.6 - 2026-12-27
 
 ### ✨ Changes & Performance Improvements
 
@@ -215,6 +215,12 @@ is published.
   Hidden unlocked could see the wrong number.
 - `78cb01824` **While Hidden is locked, adding a song with a hidden song's name no longer gives back
   the hidden song.**
+
+**History**
+
+- `3b04d18ab` **History names a file that has no title in Collection, Photo Set and song lines.**
+  Such a file used to be left out of the sentence. These lines now say the file's name on disk, as
+  the rest of History does.
 
 **Security**
 

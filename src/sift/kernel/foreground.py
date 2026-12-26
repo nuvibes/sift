@@ -56,6 +56,11 @@ def answering() -> int:
     return _answering
 
 
+def serving() -> bool:
+    """Whether the task running now is answering a request."""
+    return _SERVING.get()
+
+
 def statements_answering() -> int:
     """How many of the requests' statements are running or queued now."""
     return _statements

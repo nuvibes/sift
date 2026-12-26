@@ -330,7 +330,8 @@ def test_the_survey_asked_for_is_the_one_the_screen_reads_back(client: TestClien
 
     deadline = time.monotonic() + 30
     payload = client.get("/api/tidy").json()
-    while surveyed_at(payload, "leftover-derivatives") is None:
+    # The count lands inside the job, a moment before the queue marks the job finished.
+    while surveyed_at(payload, "leftover-derivatives") is None or payload["surveying"]:
         assert time.monotonic() < deadline, "the survey never ran"
         time.sleep(0.05)
         payload = client.get("/api/tidy").json()

@@ -26,6 +26,16 @@ def one_request() -> Iterator[None]:
         foreground.request_ended()
 
 
+def test_a_task_is_serving_only_while_its_request_is_answered() -> None:
+    assert foreground.serving() is False
+    foreground.request_began()
+    try:
+        assert foreground.serving() is True
+    finally:
+        foreground.request_ended()
+    assert foreground.serving() is False
+
+
 @pytest.fixture
 def waits(monkeypatch: pytest.MonkeyPatch) -> RecordedAsyncio:
     """The bound of every wait a statement enters."""

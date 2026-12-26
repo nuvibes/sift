@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel import db as db_module
+from sift.kernel import foreground
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db_readers import PointRead
 from sift.slices.browse.service import BrowseService
@@ -24,7 +25,8 @@ MOST_STATEMENTS = 17
 
 @pytest.fixture
 def statements(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
-    """Every statement the database layer ran, by name."""
+    """Every statement a request ran, by name: a job's or a timer's is not the record's, and
+    the statements inside `in_one_trip` are not heard."""
     heard: Counter[str] = Counter()
     judged = db_module._judged
 
@@ -32,7 +34,8 @@ def statements(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
     def counted(
         stage: str, statement: str | PointRead, *rest: Any, **options: Any
     ) -> Iterator[Any]:
-        heard[db_module.statement_name(statement)] += 1
+        if foreground.serving():
+            heard[db_module.statement_name(statement)] += 1
         with judged(stage, statement, *rest, **options) as timing:
             yield timing
 
@@ -49,7 +52,7 @@ def test_a_files_record_is_read_in_a_handful_of_statements(
 
     assert client.get(f"/api/assets/{library.shared}").status_code == 200
 
-    assert sum(statements.values()) <= MOST_STATEMENTS, sorted(statements.items())
+    assert 0 < sum(statements.values()) <= MOST_STATEMENTS, sorted(statements.items())
     # The History tab counts its own lines when it is asked; the record never walks them.
     assert not [name for name in statements if name.startswith("history.")]
     assert not [name for name in statements if "sqlite_master" in name]
