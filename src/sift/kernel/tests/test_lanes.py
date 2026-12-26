@@ -262,7 +262,9 @@ async def test_a_whole_file_read_leaves_the_others_a_place_on_a_share() -> None:
 
     first = asyncio.create_task(copy("copy-1"))
     second = asyncio.create_task(copy("copy-2"))
-    await asyncio.sleep(0.01)
+    await until(
+        lambda: order == ["copy-1"] and len(lane._whole_waiters) == 1, "the second copy waits"
+    )
     await asyncio.wait_for(block(), EVENTUALLY_SECONDS)
 
     assert order == ["copy-1", "block"] and lane.whole == 1
