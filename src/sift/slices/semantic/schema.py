@@ -24,10 +24,11 @@ VERSION = 8
 
 _CREATE_INDEXED = """
 CREATE TABLE IF NOT EXISTS semantic_indexed (
-  asset_id   TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
+  asset_id   TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
   revision   TEXT NOT NULL,
   frames     INTEGER NOT NULL,
-  indexed_at INTEGER NOT NULL
+  indexed_at INTEGER NOT NULL,
+  PRIMARY KEY (asset_id, revision)
 )
 """
 
@@ -67,8 +68,9 @@ CREATE TABLE IF NOT EXISTS semantic_frame_keys (
     """
 CREATE TABLE IF NOT EXISTS semantic_file_keys (
   file     INTEGER PRIMARY KEY,
-  asset_id TEXT NOT NULL UNIQUE,
-  revision TEXT NOT NULL
+  asset_id TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  UNIQUE (asset_id, revision)
 )
 """,
 )
@@ -94,8 +96,9 @@ CREATE TABLE IF NOT EXISTS semantic_unrecorded (
 """
 
 # Each count's row is made on its model's first file. No conflict clause in a trigger body: the
-# statement that fired it would override it.
-_TRIGGERS = (
+# statement that fired it would override it. These are on the two tables version 8 makes again; a
+# file is unrecorded while it holds numbers under any set and is on record under none.
+_TRIGGERS_BY_SET = (
     """
 CREATE TRIGGER IF NOT EXISTS semantic_counts_file_added AFTER INSERT ON semantic_indexed BEGIN
   INSERT INTO semantic_counts (revision) SELECT NEW.revision
@@ -109,6 +112,7 @@ CREATE TRIGGER IF NOT EXISTS semantic_counts_file_removed AFTER DELETE ON semant
   UPDATE semantic_counts SET files = files - 1 WHERE revision = OLD.revision;
   INSERT INTO semantic_unrecorded (asset_id) SELECT OLD.asset_id
    WHERE EXISTS (SELECT 1 FROM semantic_file_keys WHERE asset_id = OLD.asset_id)
+     AND NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = OLD.asset_id)
      AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = OLD.asset_id);
 END
 """,
@@ -122,6 +126,23 @@ AFTER UPDATE OF revision ON semantic_indexed WHEN OLD.revision IS NOT NEW.revisi
 END
 """,
     """
+CREATE TRIGGER IF NOT EXISTS semantic_unrecorded_keyed AFTER INSERT ON semantic_file_keys BEGIN
+  INSERT INTO semantic_unrecorded (asset_id) SELECT NEW.asset_id
+   WHERE NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = NEW.asset_id)
+     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = NEW.asset_id);
+END
+""",
+    """
+CREATE TRIGGER IF NOT EXISTS semantic_unrecorded_unkeyed AFTER DELETE ON semantic_file_keys BEGIN
+  DELETE FROM semantic_unrecorded WHERE asset_id = OLD.asset_id
+   AND NOT EXISTS (SELECT 1 FROM semantic_file_keys WHERE asset_id = OLD.asset_id);
+END
+""",
+)
+
+_TRIGGERS = (
+    *_TRIGGERS_BY_SET,
+    """
 CREATE TRIGGER IF NOT EXISTS semantic_counts_frame_added AFTER INSERT ON semantic_frame_keys BEGIN
   INSERT INTO semantic_counts (revision) SELECT NEW.revision
    WHERE NOT EXISTS (SELECT 1 FROM semantic_counts WHERE revision = NEW.revision);
@@ -131,18 +152,6 @@ END
     """
 CREATE TRIGGER IF NOT EXISTS semantic_counts_frame_removed AFTER DELETE ON semantic_frame_keys BEGIN
   UPDATE semantic_counts SET frames = frames - 1 WHERE revision = OLD.revision;
-END
-""",
-    """
-CREATE TRIGGER IF NOT EXISTS semantic_unrecorded_keyed AFTER INSERT ON semantic_file_keys BEGIN
-  INSERT INTO semantic_unrecorded (asset_id) SELECT NEW.asset_id
-   WHERE NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = NEW.asset_id)
-     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = NEW.asset_id);
-END
-""",
-    """
-CREATE TRIGGER IF NOT EXISTS semantic_unrecorded_unkeyed AFTER DELETE ON semantic_file_keys BEGIN
-  DELETE FROM semantic_unrecorded WHERE asset_id = OLD.asset_id;
 END
 """,
 )
@@ -292,8 +301,8 @@ async def keep_the_print_triggers(connection: Connection) -> None:
 
 
 #: Version 8: a file may be described by two sets at once, the one the library reads and the one
-#: a switch-over writes beside it, so the record and the files' keys are keyed by both. Each table
-#: is made again and copied, its triggers with it, then the counts taken again.
+#: a switch-over writes beside it, so the record and the files' keys are keyed by both. An older
+#: library's are made again and copied, their triggers with them, then the counts taken again.
 _REKEY = (
     # Each names the other table, which a rename checks, so they go first and are made again.
     "DROP TRIGGER IF EXISTS semantic_unrecorded_keyed",
@@ -325,48 +334,16 @@ CREATE TABLE semantic_file_keys_by_set (
     " SELECT file, asset_id, revision FROM semantic_file_keys",
     "DROP TABLE semantic_file_keys",
     "ALTER TABLE semantic_file_keys_by_set RENAME TO semantic_file_keys",
-    # One revision's rows are cleared a batch at a time, found by these.
+)
+
+#: One revision's rows are cleared a batch at a time, found by these.
+_REVISION_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_semantic_file_keys_revision"
     " ON semantic_file_keys(revision, file)",
     "CREATE INDEX IF NOT EXISTS ix_semantic_frame_keys_revision"
     " ON semantic_frame_keys(revision, frame)",
 )
 
-
-def _trigger_named(name: str) -> str:
-    (found,) = (one for one in _TRIGGERS if one.split()[5] == name)
-    return found
-
-
-#: The counts' triggers on the two tables made again, as version 5 made them, but for the
-#: unrecorded files, counted now by file rather than by record: a file is unrecorded while it
-#: holds numbers under any set and is on record under none.
-_TRIGGERS_BY_SET = (
-    _trigger_named("semantic_counts_file_added"),
-    _trigger_named("semantic_counts_file_moved"),
-    """
-CREATE TRIGGER semantic_counts_file_removed AFTER DELETE ON semantic_indexed BEGIN
-  UPDATE semantic_counts SET files = files - 1 WHERE revision = OLD.revision;
-  INSERT INTO semantic_unrecorded (asset_id) SELECT OLD.asset_id
-   WHERE EXISTS (SELECT 1 FROM semantic_file_keys WHERE asset_id = OLD.asset_id)
-     AND NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = OLD.asset_id)
-     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = OLD.asset_id);
-END
-""",
-    """
-CREATE TRIGGER semantic_unrecorded_keyed AFTER INSERT ON semantic_file_keys BEGIN
-  INSERT INTO semantic_unrecorded (asset_id) SELECT NEW.asset_id
-   WHERE NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = NEW.asset_id)
-     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = NEW.asset_id);
-END
-""",
-    """
-CREATE TRIGGER semantic_unrecorded_unkeyed AFTER DELETE ON semantic_file_keys BEGIN
-  DELETE FROM semantic_unrecorded WHERE asset_id = OLD.asset_id
-   AND NOT EXISTS (SELECT 1 FROM semantic_file_keys WHERE asset_id = OLD.asset_id);
-END
-""",
-)
 
 #: Which set the library reads, and which a switch-over is writing beside it (NULL: none). One
 #: row. Filled from what is held: a library with any file described by `compact` reads it, and
@@ -423,8 +400,7 @@ async def _set_read(connection: Connection) -> tuple[str, str | None]:
     return chosen, beside
 
 
-async def _by_set(connection: Connection) -> None:
-    await _each(connection, (*_REKEY, *_TRIGGERS_BY_SET, *_MARKS, *_FILL))
+async def _keep_the_set(connection: Connection) -> None:
     await connection.execute(_CREATE_SET)
     await connection.execute(_FILL_SET, await _set_read(connection))
 
@@ -441,6 +417,7 @@ _MARKS = marks("semantic_indexed")
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await _each(connection, (_CREATE_INDEXED, *_INDEXES, _CREATE_POOLED))
+    # Version 3: the files' keys, by set already, which version 8 copies as they are.
     if on_disk < 3:
         await _each(connection, _CREATE_KEYS)
         await index_files(connection)
@@ -458,8 +435,11 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 7:
         await _each(connection, (*_CREATE_PRINTS, *_PRINT_TRIGGERS, *OWE_EVERY_PRINT))
     # Version 8: two sets of descriptions beside each other, and which one the library reads.
+    if 0 < on_disk < 8:
+        await _each(connection, (*_REKEY, *_TRIGGERS_BY_SET, *_MARKS, *_FILL))
     if on_disk < 8:
-        await _by_set(connection)
+        await _each(connection, _REVISION_INDEXES)
+        await _keep_the_set(connection)
 
 
 # On the content component for the tables its marks write into.

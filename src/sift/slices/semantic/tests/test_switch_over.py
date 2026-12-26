@@ -27,6 +27,11 @@ from sift.slices.semantic.frames import Moment
 from sift.slices.semantic.records import LibrarySet, Records
 from sift.slices.semantic.service import SemanticService
 from sift.slices.semantic.store import DIMENSION, VectorStore
+from sift.slices.semantic.tests.test_schema import (
+    _INDEXED_BY_FILE,
+    _KEYS_BY_FILE,
+    _TRIGGERS_BY_FILE,
+)
 from sift.slices.semantic.tests.test_service import (
     Preferences,
     StubReader,
@@ -149,10 +154,9 @@ async def test_a_library_on_compact_is_brought_forward_with_every_description_ke
             "DROP TABLE semantic_indexed",
             "DROP TABLE semantic_file_keys",
             "DROP TABLE semantic_set",
-            semantic_schema._CREATE_INDEXED,
-            *semantic_schema._INDEXES,
-            *[one for one in semantic_schema._CREATE_KEYS if "semantic_file_keys" in one],
-            *semantic_schema._TRIGGERS,
+            *_INDEXED_BY_FILE,
+            _KEYS_BY_FILE,
+            *_TRIGGERS_BY_FILE,
             *semantic_schema._MARKS,
         ):
             await connection.execute(statement)

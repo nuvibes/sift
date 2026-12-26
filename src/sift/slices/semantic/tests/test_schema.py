@@ -216,3 +216,175 @@ async def test_an_index_described_before_the_counts_is_counted_when_the_library_
     assert await temp_db.schema_version(COMPONENT) == VERSION
     assert await _counts(temp_db) == {"r1": (1, 3)}
     assert await _unrecorded(temp_db) == ["b"]
+
+
+# --- an older library ends as a new one does ---------------------------------------------------
+
+#: The tables keyed by file alone, as versions 1 to 7 made them.
+_INDEXED_BY_FILE = (
+    """
+CREATE TABLE semantic_indexed (
+  asset_id   TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
+  revision   TEXT NOT NULL,
+  frames     INTEGER NOT NULL,
+  indexed_at INTEGER NOT NULL
+)
+""",
+    "CREATE INDEX ix_semantic_revision ON semantic_indexed(revision)",
+)
+_KEYS_BY_FILE = """
+CREATE TABLE semantic_file_keys (
+  file     INTEGER PRIMARY KEY,
+  asset_id TEXT NOT NULL UNIQUE,
+  revision TEXT NOT NULL
+)
+"""
+#: The triggers on those two tables, as version 5 made them.
+_TRIGGERS_BY_FILE = (
+    """
+CREATE TRIGGER semantic_counts_file_added AFTER INSERT ON semantic_indexed BEGIN
+  INSERT INTO semantic_counts (revision) SELECT NEW.revision
+   WHERE NOT EXISTS (SELECT 1 FROM semantic_counts WHERE revision = NEW.revision);
+  UPDATE semantic_counts SET files = files + 1 WHERE revision = NEW.revision;
+  DELETE FROM semantic_unrecorded WHERE asset_id = NEW.asset_id;
+END
+""",
+    """
+CREATE TRIGGER semantic_counts_file_removed AFTER DELETE ON semantic_indexed BEGIN
+  UPDATE semantic_counts SET files = files - 1 WHERE revision = OLD.revision;
+  INSERT INTO semantic_unrecorded (asset_id) SELECT OLD.asset_id
+   WHERE EXISTS (SELECT 1 FROM semantic_file_keys WHERE asset_id = OLD.asset_id)
+     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = OLD.asset_id);
+END
+""",
+    """
+CREATE TRIGGER semantic_counts_file_moved
+AFTER UPDATE OF revision ON semantic_indexed WHEN OLD.revision IS NOT NEW.revision BEGIN
+  UPDATE semantic_counts SET files = files - 1 WHERE revision = OLD.revision;
+  INSERT INTO semantic_counts (revision) SELECT NEW.revision
+   WHERE NOT EXISTS (SELECT 1 FROM semantic_counts WHERE revision = NEW.revision);
+  UPDATE semantic_counts SET files = files + 1 WHERE revision = NEW.revision;
+END
+""",
+    """
+CREATE TRIGGER semantic_unrecorded_keyed AFTER INSERT ON semantic_file_keys BEGIN
+  INSERT INTO semantic_unrecorded (asset_id) SELECT NEW.asset_id
+   WHERE NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = NEW.asset_id)
+     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = NEW.asset_id);
+END
+""",
+    """
+CREATE TRIGGER semantic_unrecorded_unkeyed AFTER DELETE ON semantic_file_keys BEGIN
+  DELETE FROM semantic_unrecorded WHERE asset_id = OLD.asset_id;
+END
+""",
+)
+_SINCE_VERSION_2 = (
+    "semantic_file_keys",
+    "semantic_frame_keys",
+    "semantic_counts",
+    "semantic_unrecorded",
+    "semantic_frame_vectors",
+    "semantic_frame_vectors_owed",
+    "semantic_set",
+    "similar_prints",
+    "similar_prints_owed",
+)
+
+
+async def _made(database: Database) -> dict[str, str]:
+    """Every table, index and trigger of this feature with its text, but for the vector tables,
+    which are made on first use."""
+    rows = await database.fetch_all(
+        "SELECT type, name, COALESCE(sql, '') AS sql FROM sqlite_master"
+        " WHERE (tbl_name GLOB 'semantic_*' OR name GLOB '*similar_print*')"
+        " AND NOT (name GLOB '*semantic_frames*' OR name GLOB '*semantic_files*')"
+    )
+    # A renamed table's name is written in quotes.
+    return {
+        f"{row['type']} {row['name']}": " ".join(str(row["sql"]).replace('"', "").split())
+        for row in rows
+    }
+
+
+async def _as_version(database: Database, version: int, statements: tuple[str, ...]) -> None:
+    async with database.write() as connection:
+        for statement in statements:
+            await connection.execute(statement)
+        await connection.execute(
+            "UPDATE schema_version SET version = ? WHERE component = ?", (version, COMPONENT)
+        )
+
+
+async def test_a_version_2_library_ends_as_a_new_one_does(temp_db: Database) -> None:
+    from sift.slices.semantic.schema import PRINT_TRIGGERS
+    from sift.slices.semantic.store import DIMENSION, VectorStore
+
+    await temp_db.initialize_schema()
+    new = await _made(temp_db)
+    await _seed_asset(temp_db, "clip")
+    axis = [1.0] + [0.0] * (DIMENSION - 1)
+    await VectorStore(temp_db).put("clip", [(0, axis), (1000, axis)], revision="r1")
+    await _as_version(
+        temp_db,
+        2,
+        (
+            *(f"DROP TRIGGER {name}" for name in PRINT_TRIGGERS),
+            "DROP TABLE semantic_files",
+            "DROP TABLE semantic_indexed",
+            *(f"DROP TABLE {name}" for name in _SINCE_VERSION_2),
+            *_INDEXED_BY_FILE,
+        ),
+    )
+    await _mark_described(temp_db, "clip")
+
+    await temp_db.initialize_schema()
+
+    assert await _made(temp_db) == new
+    assert await _counts(temp_db) == {"r1": (1, 2)}
+    assert await _unrecorded(temp_db) == []
+    files = await temp_db.fetch_all("SELECT asset_id, revision FROM semantic_file_keys")
+    assert [tuple(row) for row in files] == [("clip", "r1")]
+    owed = await temp_db.fetch_all("SELECT after, upto FROM semantic_frame_vectors_owed")
+    assert [tuple(row) for row in owed] == [(0, 2)]
+
+
+async def test_a_version_7_library_ends_as_a_new_one_does(temp_db: Database) -> None:
+    from sift.slices.semantic.schema import _MARKS
+
+    await temp_db.initialize_schema()
+    new = await _made(temp_db)
+    await _as_version(
+        temp_db,
+        7,
+        (
+            "DROP TABLE semantic_set",
+            "DROP TABLE semantic_indexed",
+            "DROP TABLE semantic_file_keys",
+            "DROP INDEX ix_semantic_frame_keys_revision",
+            *_INDEXED_BY_FILE,
+            _KEYS_BY_FILE,
+            *_TRIGGERS_BY_FILE,
+            *_MARKS,
+        ),
+    )
+    for one in ("a", "b"):
+        await _seed_asset(temp_db, one)
+    await _mark_described(temp_db, "a")
+    await _keyed(temp_db, "a", "r1", 2)
+    await _keyed(temp_db, "b", "r1", 1)
+    assert await _made(temp_db) != new
+
+    await temp_db.initialize_schema()
+
+    assert await _made(temp_db) == new
+    assert await _counts(temp_db) == {"r1": (1, 3)}
+    assert await _unrecorded(temp_db) == ["b"]
+    record = await temp_db.fetch_all("SELECT * FROM semantic_indexed")
+    assert [tuple(row) for row in record] == [("a", "r1", 3, 1700000000)]
+    files = await temp_db.fetch_all("SELECT file, asset_id FROM semantic_file_keys ORDER BY file")
+    assert [tuple(row) for row in files] == [(1, "a"), (2, "b")]
+    # Described by a second set, then forgotten under the first: still on record.
+    await _mark_described(temp_db, "a", revision="r2")
+    await temp_db.execute("DELETE FROM semantic_indexed WHERE revision = 'r1'")
+    assert await _unrecorded(temp_db) == ["b"]
