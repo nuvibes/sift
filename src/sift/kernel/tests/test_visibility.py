@@ -248,6 +248,33 @@ async def test_the_repair_drops_a_trigger_an_earlier_build_left(
     await _nothing_differs(temp_db)
 
 
+_STEP_VIEWS = "SELECT name FROM sqlite_master WHERE type = 'view' AND name LIKE 'visibility_step_%'"
+
+
+@pytest.mark.parametrize("with_its_trigger", [True, False], ids=["with its trigger", "alone"])
+async def test_the_repair_drops_the_view_a_retired_step_sat_on(
+    temp_db: Database, world: World, with_its_trigger: bool
+) -> None:
+    """A step an earlier build had leaves its view behind once its trigger is retired, whether
+    this start retires the trigger or an earlier one did."""
+    kept = {str(row["name"]) for row in await temp_db.fetch_all(_STEP_VIEWS)}
+    retired = "vis_recompute_fold_answers_things"
+    assert retired in visibility.RETIRED_TRIGGERS
+    await temp_db.execute(
+        "CREATE VIEW visibility_step_fold_answers_things (user_id) AS SELECT NULL WHERE 0"
+    )
+    if with_its_trigger:
+        await temp_db.execute(
+            "CREATE TRIGGER vis_recompute_fold_answers_things INSTEAD OF INSERT"
+            " ON visibility_step_fold_answers_things BEGIN SELECT 1; END"
+        )
+    async with temp_db.write() as connection:
+        await visibility.keep_true(connection)
+    assert {str(row["name"]) for row in await temp_db.fetch_all(_STEP_VIEWS)} == kept
+    assert kept, "the steps this build has kept their views"
+    await _nothing_differs(temp_db)
+
+
 async def test_the_repair_rebuilds_what_a_missing_trigger_would_have_missed(
     temp_db: Database, world: World, actors: Actors
 ) -> None:

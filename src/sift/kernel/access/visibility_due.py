@@ -466,6 +466,17 @@ def views(
 _PRESENT = "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIKE ? || '%'"
 
 
+async def drop_views_but(connection: Connection, prefix: str, wanted: frozenset[str]) -> None:
+    """Drop every view named from `prefix` that is not `wanted`: one a step of an earlier build
+    sat on stays behind when its trigger is retired."""
+    for row in await connection.execute_fetchall(_PRESENT, (prefix,)):
+        name = str(row[0])
+        if name not in wanted:
+            # A name read from the schema under the caller's own prefix, quoted.
+            # nosemgrep: sift-no-string-built-sql
+            await connection.execute('DROP VIEW "' + name.replace('"', '""') + '"')
+
+
 async def write_views(connection: Connection, wanted: Sequence[tuple[str, str]]) -> None:
     """The views as this build has them: one that differs written again, one of no kind dropped."""
     made = {name: f"CREATE VIEW {name} AS {body}" for name, body in wanted}

@@ -475,7 +475,13 @@ async def _create_triggers(connection: Connection) -> None:
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
     await visibility_due.write_views(connection, _due_views())
+    await _drop_retired_step_views(connection)
     await visibility_made.record(connection)
+
+
+async def _drop_retired_step_views(connection: Connection) -> None:
+    steps = frozenset(table for _name, table, _ddl in _built().triggers)
+    await visibility_due.drop_views_but(connection, visibility_settled.RECOMPUTE, steps)
 
 
 async def refresh_everything(connection: Connection) -> None:
@@ -952,6 +958,7 @@ async def keep_true(connection: Connection) -> None:
         await _drop_triggers(connection)
         await _create_triggers(connection)
     await visibility_due.write_views(connection, _due_views())
+    await _drop_retired_step_views(connection)
     out_of_step = await connection.execute_fetchall(_ANCESTRY_CHECK)
     if out_of_step:
         log.warning("visibility.ancestry_repaired")
