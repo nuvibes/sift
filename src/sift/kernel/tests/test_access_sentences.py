@@ -503,6 +503,22 @@ def test_a_thing_with_no_name_still_has_words_in_its_line() -> None:
     assert say.text_of(line) == "You tagged clip.mp4 with an unnamed thing"
 
 
+def test_a_folded_press_names_the_one_file_it_was_about_as_its_object() -> None:
+    clip = thing("asset", "a1", "clip.mp4", href="/files/a1")
+    line = say.feed_folded(
+        "pressed",
+        by="You",
+        acts=2,
+        subjects=[("person", thing("person", "p1", "Nadia Vance"))],
+        subject_counts={"person": 1},
+        object_kind="asset",
+        objects=[clip],
+        payload={"passes": ["faces"]},
+    )
+    assert line.what == "You had Sift look for faces in clip.mp4"
+    assert clip in line.pieces
+
+
 def test_a_folded_press_whose_file_went_between_the_reads_never_counts_none() -> None:
     line = say.feed_folded("pressed", by="You", acts=2, payload={"passes": ["faces"]}).what
     assert line == "You had Sift look for faces in 1 file"

@@ -351,6 +351,8 @@ def _folded_from_template(
 ) -> Said:
     """Every other press: its FEED template, the subjects and objects counted."""
     if verb == "pressed":
+        if "asset" not in by_kind and object_kind == "asset":
+            by_kind = {**by_kind, "asset": list(objects)}
         return _pressed(by, acts, payload, counts, by_kind, groups_of)
     act = FEED.get(verb)
     preferred = act.about_kind if act is not None and act.about_kind in by_kind else None
