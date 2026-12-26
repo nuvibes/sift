@@ -96,8 +96,8 @@ describe('the Cookies column', () => {
 	});
 });
 
-/* The table draws its first five Sites and five more a press, the legend above the rows. */
-it('draws the first five Sites, five more a press, with what the badges mean above them', async () => {
+/* The table draws its first five Sites and more by a press, the legend above the rows. */
+it('draws the first five Sites, more by a press, with what the badges mean above them', async () => {
 	const many = Array.from({ length: 12 }, (_, at) =>
 		site(`s${at}`, `Site ${at}`, 'not_needed', 'Everything downloads without cookies.')
 	);

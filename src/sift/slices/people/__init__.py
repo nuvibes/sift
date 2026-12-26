@@ -16,6 +16,8 @@ site and its one resolver (name, alias, linked username) joins them.
 
 from __future__ import annotations
 
+from sift.slices.people.deleting_task import register as register_deletes
+from sift.slices.people.deleting_task import resume as resume_deletes
 from sift.slices.people.enrich import PersonWriter, SiteWriter
 from sift.slices.people.merge_task import register as register_handlers
 from sift.slices.people.merge_task import resume as resume_merges
@@ -45,7 +47,9 @@ __all__ = [
     "SiteWriter",
     "Username",
     "UsernameQueue",
+    "register_deletes",
     "register_handlers",
+    "resume_deletes",
     "resume_merges",
     "router",
 ]

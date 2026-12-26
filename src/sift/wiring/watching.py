@@ -23,12 +23,18 @@ async def start_watching(
     folders on a four-worker box would mean nothing else ever ran. It sits beside the queue and puts
     scans into it instead.
 
-    None at all while Scan runs only when pressed: every scan it would queue is work nobody
-    pressed. A change to that When takes effect at the next start.
+    It watches nothing while Scan runs only when pressed: every scan it would queue is work nobody
+    pressed. `watch_as_scan_starts` is asked again when that When is saved.
     """
 
     watcher = library_roots.LibraryWatcher(store.library, queue)
-    if await starts_on_its_own(hub, SCAN_TASK):
-        provide(app, library_roots.WATCHER, watcher)
-        await watcher.start()
+    provide(app, library_roots.WATCHER, watcher)
+    await watch_as_scan_starts(watcher, hub)
     return watcher
+
+
+async def watch_as_scan_starts(
+    watcher: library_roots.LibraryWatcher, hub: settings_hub.SettingsService
+) -> None:
+    """Watch the library folders exactly while Scan starts on its own."""
+    await watcher.follow(wanted=await starts_on_its_own(hub, SCAN_TASK))

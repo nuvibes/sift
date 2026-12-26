@@ -38,8 +38,8 @@ from sift.testing.fixtures import Actors, World
 _COLUMNS = ("people", "sites", "network", "songs")
 _EVERY = 200
 
-#: A thing of a kind that can be merged away, named by its own row.
-_NAMES_ONE = re.compile(r"\bJOIN (?:people|sites|songs) fx\b|FROM sites\b[^)]*\) fx\b")
+#: A thing of a kind that can be merged away or be deleted a page at a time, named by its own row.
+_NAMES_ONE = re.compile(r"\bJOIN (?:people|sites|songs|usernames) fx\b|FROM sites\b[^)]*\) fx\b")
 
 
 async def _answers(
@@ -155,7 +155,7 @@ async def test_no_column_offers_what_is_being_merged_away(
 
 @pytest.mark.unit
 def test_every_statement_naming_one_asks_whether_it_is_going() -> None:
-    """A column added over people, Sites or songs asks it too, however its counts are kept."""
+    """A column added over people, Sites, usernames or songs asks it too, however its counts are kept."""
     naming = {
         facet
         for table in (FACETS, THEIR_FACETS)
@@ -163,7 +163,7 @@ def test_every_statement_naming_one_asks_whether_it_is_going() -> None:
         if _NAMES_ONE.search(joins)
     }
     # A network's admin form names its root inside a walk of the Sites.
-    assert naming | {"network"} == set(_NOT_GOING) == set(_COLUMNS)
+    assert naming | {"network"} == set(_NOT_GOING) == {*_COLUMNS, "usernames"}
     assert all(_NOT_GOING[facet] in concealed_value(facet) for facet in _NOT_GOING)
     assert set(_NOT_GOING) <= set(SEARCHED_NAMES)
 

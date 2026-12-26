@@ -149,6 +149,8 @@ _REGISTRARS = frozenset({"register_handler"})
 #: Job types with a handler that nothing enqueues, each with why it is asked for from outside.
 NOT_ENQUEUED_BY_SIFT: dict[str, str] = {
     "CLEAR_GONE": "Maintenance's Delete enqueues it by the name its tidying gives (`tidy.job_of`)",
+    "DELETE_PEOPLE": "the delete press enqueues it by the kind deleted (`deleting_task._TYPES`)",
+    "DELETE_SITES": "the delete press enqueues it by the kind deleted (`deleting_task._TYPES`)",
     "MERGE_PEOPLE": "the merge press enqueues it by the kind merged (`merge_task._TYPES`)",
     "MERGE_SITES": "the merge press enqueues it by the kind merged (`merge_task._TYPES`)",
 }

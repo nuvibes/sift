@@ -692,14 +692,19 @@ def test_a_hidden_name_stays_out_of_the_search_with_hidden_shut(
     try:
         shut = _column(client, "tags", match="private")
         shut_video = _column(client, "tags", match="private", media="video")
+        # No count is kept for this question, so the files themselves are read.
+        shut_alone = _column(client, "tags", match="private", q="people:none")
         client.app.dependency_overrides[current_viewer] = lambda: viewer(True)  # type: ignore[attr-defined]
         opened = _column(client, "tags", match="notes")
+        opened_alone = _column(client, "tags", match="notes", q="people:none")
     finally:
         client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
 
     assert shut == [("private-beach", 1)]
     assert shut_video == [("private-beach", 1)]
+    assert shut_alone == [("private-beach", 1)]
     assert opened == [("private-notes", 1)]
+    assert opened_alone == [("private-notes", 1)]
 
 
 # --- sharing ------------------------------------------------------------------------------------

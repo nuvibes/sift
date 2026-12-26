@@ -43,6 +43,15 @@ _VERDICTED_IDS = "SELECT asset_id FROM file_verdicts WHERE product = ? AND trans
 
 _CLEAR_VERDICTS = "DELETE FROM file_verdicts WHERE product = ?"
 
+#: An empty `phash` is a file nothing was decoded from: back to "nobody has looked", in every
+#: column a refusal writes empty, or the file would still count as fingerprinted.
+_OFFER_THE_EMPTY_AGAIN = """
+UPDATE assets
+   SET phash = NULL, videohash = NULLIF(videohash, ''), oshash = NULLIF(oshash, ''),
+       video_phash = NULLIF(video_phash, '')
+ WHERE phash = ''
+"""
+
 _CLEAR_TRANSIENT_VERDICTS = "DELETE FROM file_verdicts WHERE asset_id = ? AND transient = 1"
 
 
@@ -128,6 +137,8 @@ class Verdicts(StoreCore):
         async with self._db.write() as connection:
             cursor = await connection.execute(_CLEAR_VERDICTS, (str(product),))
             cleared = max(cursor.rowcount, 0)
+            if str(product) == VerdictProduct.FINGERPRINTS.value:
+                await connection.execute(_OFFER_THE_EMPTY_AGAIN)
         if str(product) == VerdictProduct.IDENTITY.value:
             self._legacy_remaining = None
         return cleared

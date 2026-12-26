@@ -257,6 +257,11 @@ describe('the download folder, not set', () => {
 		const row = host.querySelector('[aria-label="Download folder"]');
 		expect(row?.textContent).toContain('Not set, so each download asks');
 		expect(row?.textContent?.trim()).not.toBe('Sift');
+		/* A sentence, so the press beside it goes under it before it is cut. */
+		expect(row?.closest('.folder')?.classList.contains('unset')).toBe(true);
+		expect(readFileSync('src/lib/settings-ui/NamingTemplate.svelte', 'utf8')).toMatch(
+			/\.folder\.unset \{\s*flex-wrap: wrap;/
+		);
 	});
 });
 

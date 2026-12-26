@@ -14,7 +14,7 @@ DETAIL_KEY = "logs.detail"
 KEEP_MB_KEY = "logs.keep_mb"
 HIDE_PERSONAL_KEY = "logs.hide_personal"
 
-BYTES_PER_MB = 1024 * 1024
+BYTES_PER_MB = 1_000_000
 
 
 def detailed_from(value: object) -> bool:

@@ -230,7 +230,7 @@ async def _folder_arrived(app: FastAPI, queue: JobQueue, root_id: str, finished:
     """The watcher follows a new library folder; once every file is there, a scan reads it."""
     watcher = wiring.part_of_app_or_none(app, library_roots.WATCHER)
     if watcher is not None:
-        await watcher.refresh()
+        await watcher.refresh_if_watching()
     if finished:
         await library_roots.queue_scan(queue, {"root_id": root_id}, requested_by=None)
 

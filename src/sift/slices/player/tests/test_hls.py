@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.attention import Played
 from sift.kernel.config import Settings
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
+from sift.kernel.jobs import DEFAULT_PRIORITY, PRESSED_PRIORITY
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.slices.player import policy, tuning
@@ -221,7 +221,7 @@ def test_a_read_already_waiting_behind_a_scan_is_raised_rather_than_skipped(
         "AND json_extract(payload, '$.asset_id') = ?",
         (asset_id,),
     )
-    assert [int(row["priority"]) for row in waiting] == [WAITED_ON_PRIORITY]
+    assert [int(row["priority"]) for row in waiting] == [PRESSED_PRIORITY]
 
 
 def test_a_file_the_read_gave_up_on_says_why_and_is_not_read_again(

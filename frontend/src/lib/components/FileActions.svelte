@@ -1,26 +1,3 @@
-<script lang="ts" module>
-	import { api } from '$lib/api/client';
-	import type { components } from '$lib/api/schema';
-
-	type Options = components['schemas']['OrganizeOptions'];
-
-	/** The one read the rows need, and the file it was asked about. */
-	export type OrganizeAsk = { id: string; read: Promise<Options | null> };
-
-	/** Asked by whoever begins reading the file, so the rows' answer comes with the file's own. */
-	export function askOrganize(assetId: string): OrganizeAsk {
-		const read = (async () => {
-			try {
-				return await api.get<Options>(`/assets/${assetId}/organize`);
-			} catch {
-				// Not on offer; nothing was asked yet, so no error.
-				return null;
-			}
-		})();
-		return { id: assetId, read };
-	}
-</script>
-
 <script lang="ts">
 	/*
 	 * Renaming a file and putting a move back, where ONE file is looked at: the server is asked
@@ -28,12 +5,13 @@
 	 * either way.
 	 */
 	import { untrack, type Snippet } from 'svelte';
-	import { ApiError } from '$lib/api/client';
+	import { api, ApiError } from '$lib/api/client';
+	import type { components } from '$lib/api/schema';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { Button, Field, Modal, TextInput, Hint } from '$lib/components/common';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
-	import { partsOf } from '$lib/organize/copies';
+	import { askOrganize, partsOf, type OrganizeAsk } from '$lib/organize/copies';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
@@ -61,6 +39,7 @@
 		>;
 	}
 
+	type Options = components['schemas']['OrganizeOptions'];
 	type Organized = components['schemas']['OrganizeDone'];
 
 	let { id, filename, onrenamed, held = false, first = null, children }: Props = $props();

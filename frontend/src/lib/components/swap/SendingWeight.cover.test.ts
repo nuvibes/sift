@@ -130,3 +130,13 @@ describe('picks weighed by group', () => {
 		expect(lines().join()).not.toContain('beach');
 	});
 });
+
+it('names a saved filter with too many filters to find a file, and the most it can hold', async () => {
+	mocks.post.mockResolvedValue(
+		weight({ files: 0, bytes: 0, too_long: [{ id: 'f', name: 'everywhere', most: 32 }] })
+	);
+	await draw([{ kind: 'filter', id: 'f' } as Chosen]);
+	expect(lines()).toContain(
+		'The saved filter "everywhere" has more than 32 filters, the most a search can hold. Remove some filters from the saved filter to send the files.'
+	);
+});

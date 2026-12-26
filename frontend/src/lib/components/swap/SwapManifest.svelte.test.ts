@@ -142,7 +142,7 @@ describe('the Manifest', () => {
 
 	it('folds a group open to its files, and reads the next page once', async () => {
 		api.groupFiles.mockResolvedValue({
-			files: [file('a3')],
+			files: ['a3', 'a4', 'a5', 'a6', 'a7'].map((key) => file(key)),
 			total: 152
 		});
 		const at = draw(SwapManifest, {
@@ -168,6 +168,23 @@ describe('the Manifest', () => {
 		expect(api.groupFiles).toHaveBeenCalledTimes(1);
 		expect(api.groupFiles).toHaveBeenCalledWith('S1', 'person:0', 2, 100);
 		expect(words(at.querySelector('[aria-label="The files of Ava Example"]'))).toContain('a3.mp4');
+	});
+
+	it('says no state before Start but for a row kept out', () => {
+		const kept = group({
+			key: 'left_out:tag:1',
+			kind: 'loose',
+			name: 'private',
+			state: 'left_out',
+			left_out: 'local'
+		});
+		const at = draw(SwapManifest, {
+			groups: [group(), kept],
+			label: 'What you are offering',
+			weighing: true
+		});
+		expect(words(at)).not.toContain('Queued');
+		expect(words(at)).toContain('Kept local');
 	});
 
 	it('says a swap of one thing as a sentence', () => {
@@ -251,6 +268,7 @@ describe('the offer as the Manifest', () => {
 					shared_file: null,
 					unfiled_files: 0,
 					unfiled_bytes: 0,
+					uncompared: 0,
 					held: []
 				},
 				manifest: [
@@ -304,6 +322,7 @@ describe('the offer as the Manifest', () => {
 					shared_file: { key: 'k1', title: 'clip 3 of 38', people: [0, 1] },
 					unfiled_files: 0,
 					unfiled_bytes: 0,
+					uncompared: 0,
 					held: []
 				},
 				manifest: [
@@ -396,7 +415,7 @@ describe('the transfer', () => {
 		expect(words(at)).toContain('clip 6.mp4');
 	});
 
-	it('names a first five refused files, and five more a press', () => {
+	it('names a first five refused files, and more by a press', () => {
 		const at = draw(SwapProgress, {
 			session: session({
 				refused: Array.from({ length: 8 }, (_, n) => ({ title: `clip ${n}.mp4`, reason: 'bytes' })),

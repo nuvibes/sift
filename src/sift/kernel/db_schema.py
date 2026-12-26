@@ -95,6 +95,16 @@ _INVARIANTS: dict[str, Invariant] = {}
 _RUNS_AFTER: dict[str, tuple[str, ...]] = {}
 
 
+#: The statement reading the last id of each table listed by id, by the component that owns it.
+_LAST_IDS: dict[str, str] = {}
+
+
+def register_last_id(name: str, statement: str) -> None:
+    """Have every start mint its ids after the last one `statement` reads, whatever the clock says
+    by then: a table paged newest first by id would otherwise hide what is new below it."""
+    _LAST_IDS[name] = statement
+
+
 def register_schema_invariant(name: str, apply: Invariant, *, after: Sequence[str] = ()) -> None:
     """Register something to hold on every boot, after every initializer has run, and after the
     invariants named in `after`."""

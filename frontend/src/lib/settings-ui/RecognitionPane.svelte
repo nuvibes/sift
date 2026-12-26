@@ -24,8 +24,9 @@
 		drilldown.open(page.title, page.body, page.door);
 	}
 
-	/** What a device choice is called, read off the setting's own declaration. */
-	export function deviceWords(
+	/** The device a status line ends "Running on" with, named by the setting's own declaration.
+	 * Automatic is a choice and not a device, so it takes no "the". */
+	export function runningOn(
 		entry: { choices?: unknown[] | null; choice_labels?: string[] | null } | undefined,
 		value: string | null | undefined,
 		/** What Automatic settled on here (`runs-on.svelte.ts`), said beside it when known. */
@@ -35,7 +36,8 @@
 		if (!value) return '';
 		const at = (entry?.choices ?? []).map(String).indexOf(value);
 		const label = (at >= 0 ? entry?.choice_labels?.[at] : undefined) ?? value.toUpperCase();
-		return value === 'auto' && settled ? `${label} (${settled})` : label;
+		if (value !== 'auto') return `the ${label}`;
+		return settled ? `${label} (${settled})` : label;
 	}
 </script>
 

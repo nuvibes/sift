@@ -128,7 +128,7 @@ def _register_fingerprints(
 
     async def fingerprint_file(context: JobContext) -> None:
         await media_jobs.fingerprint_one(
-            store.content, str(context.payload["asset_id"]), settings=settings
+            store.content, str(context.payload["asset_id"]), settings=settings, has_retries=True
         )
 
     async def _lacks_fingerprint() -> Lack:
@@ -397,6 +397,7 @@ def _registry(
         night_start=night_start,
         quiet_opens=quiet_opens,
         machine=machine,
+        measured_by=performance.BENCHMARK,
         # So a folder's own answer for a product's work counts for its files: see
         # `Product.governed_by`, named on each registration below.
         policy=policy,

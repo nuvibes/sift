@@ -25,6 +25,7 @@ from sift.kernel.jobs.time_left import ANY_KIND, MEASURING, RATIO, Steady
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork, PartOfWork
 from sift.slices.media_jobs.pooled import STALLED, priced_together
+from sift.slices.media_jobs.work_coming import less_standing
 from sift.testing.logs import uncached_log
 
 FAMILIES = {"probe": Family.SCAN, "thumbnail": Family.GENERATE}
@@ -156,7 +157,7 @@ async def test_a_least_and_a_row_measuring_are_logged_and_not_scored(temp_db: Da
     assert await _said(temp_db) == []
     floors = await _book(temp_db, scan=2.0, generate=0.5)
     with capture_logs() as logs:
-        await _priced_together(_answer(), WORK, KINDS, floors, 4, False, counting=True)
+        await _priced_together(_answer(), WORK, KINDS, floors, 4, False, counting=FAMILIES.values())
     assert {(one["family"], one["quick"]) for one in logs if one["event"] == "ledger.said"} == {
         ("scan", None),
         ("generate", None),
@@ -187,7 +188,7 @@ async def test_a_kind_nobody_priced_keeps_the_pass_calculating(
     temp_db: Database,
 ) -> None:
     book = await _book(temp_db, scan=2.0, generate=0.5)
-    work = {**WORK, "preview": KindOfWork(done=0, outstanding=1, failed=0, waiting=5)}
+    work = {**WORK, "preview": KindOfWork(done=0, outstanding=1, failed=0, waiting=50)}
     answer = _answer()
     answer["generate"] = answer["generate"].model_copy(update={"types": ["thumbnail", "preview"]})
     priced = await _priced_together(answer, work, KINDS, book, 4, False)
@@ -201,12 +202,30 @@ async def test_while_a_walk_counts_every_row_is_calculating(
     temp_db: Database,
 ) -> None:
     book = await _book(temp_db, scan=2.0, generate=0.5)
-    answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False, counting=True)
+    answer = await _priced_together(
+        _answer(), WORK, KINDS, book, 4, False, counting=FAMILIES.values()
+    )
     floors = {
         key: (row.quick_seconds, row.slow_seconds, row.time_unknown) for key, row in answer.items()
     }
     assert floors == {"scan": (None, None, MEASURING), "generate": (None, None, MEASURING)}
     assert await _said(temp_db) == []
+
+
+async def test_a_folder_read_before_and_listed_again_leaves_a_pass_the_range_it_had(
+    temp_db: Database,
+) -> None:
+    book = await _book(temp_db, scan=2.0, generate=0.5)
+    at_rest = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
+    for one in (Family.SCAN, Family.GENERATE):
+        pooled._STEADY.forget(one)
+
+    listing = await _priced_together(_answer(), WORK, KINDS, book, 4, False, counting=[Family.SCAN])
+
+    said = listing["generate"]
+    assert said.quick_seconds is not None and said.time_unknown is None
+    assert said.quick_seconds == at_rest["generate"].quick_seconds
+    assert (listing["scan"].quick_seconds, listing["scan"].time_unknown) == (None, MEASURING)
 
 
 async def test_before_the_read_has_a_pace_every_row_says_measuring(temp_db: Database) -> None:
@@ -234,9 +253,8 @@ async def test_a_pass_with_no_read_ahead_goes_at_its_own_measured_pace_less_its_
     assert (priced["generate"].quick_seconds, priced["generate"].slow_seconds) == (153, 260)
     # Half of them waiting for their task's own run: not this pass's work.
     pooled._STEADY.forget(Family.GENERATE)
-    halved = await _priced_together(
-        dict(answer), NO_READ, KINDS, book, 4, True, standing={"generate": 50}
-    )
+    work, kinds = less_standing(NO_READ, KINDS, {"thumbnail": 50}, {"thumbnail": {"image": 50.0}})
+    halved = await _priced_together(dict(answer), work, kinds, book, 4, True)
     assert (halved["generate"].quick_seconds, halved["generate"].slow_seconds) == (76, 130)
 
 
@@ -343,7 +361,7 @@ async def test_the_shown_range_holds_until_the_figure_has_stayed_off_for_a_minut
     assert shown is not None and before is not None and before - 1 <= shown <= before
 
 
-ROUTER = importlib.import_module("sift.slices.media_jobs.activity_families")
+ROUTER = importlib.import_module("sift.slices.media_jobs.share_pace")
 
 
 def test_the_read_is_a_shares_only_while_its_own_reads_waited_most_of_a_minute(
@@ -381,6 +399,39 @@ def test_a_pass_whose_files_wait_for_its_carrier_is_priced_at_the_carriers_item(
     # A type with a price of its own keeps it.
     own = {**prices, ("face_scan", ANY_KIND): 4.0}
     assert ("face_scan", "image") not in pooled._carried_prices(own, {Family.IDENTIFY: row}, work)
+
+
+async def test_a_type_of_a_few_files_costs_what_its_first_did_else_its_pass_s_dearest(
+    temp_db: Database,
+) -> None:
+    book = await _book(temp_db)
+    few = {("thumbnail", "image"): 100.0, ("preview", "video"): 9.0}
+    own = {Family.GENERATE: few}
+    prices = book.prices()
+    assert pooled._with_the_few(prices, own, book)[("preview", ANY_KIND)] == 1.0
+    for ms in (4000, 8000):
+        book.finished("preview", duration_ms=ms, ok=True, media_type="video")
+    assert pooled._with_the_few(prices, own, book)[("preview", ANY_KIND)] == 6.0
+    # Ten are enough to be priced from: they are waited for. A pass with no price at all is too.
+    enough = {Family.GENERATE: {**few, ("preview", "video"): 10.0}}
+    assert pooled._with_the_few(prices, enough, book) == prices
+    assert pooled._with_the_few({}, own, book) == {}
+
+
+def test_files_waiting_for_their_task_come_off_their_own_type_and_leave_the_arriving_mix() -> None:
+    work, kinds = less_standing(
+        {**WORK, "preview": KindOfWork(done=0, outstanding=0, failed=0, waiting=5)},
+        {**KINDS, "thumbnail": {"image": 40.0, "video": 60.0}},
+        {"thumbnail": 60, "preview": 5},
+        {"thumbnail": {"image": 40.0}},
+    )
+    assert {one: kind.waiting for one, kind in work.items()} == {
+        "probe": 100,
+        "thumbnail": 40,
+        "scan": None,
+        "preview": 0,
+    }
+    assert kinds == {"probe": {"image": 100.0}, "thumbnail": {"image": 40.0}, "preview": {}}
 
 
 async def test_a_pass_still_measuring_says_so_with_no_clock(temp_db: Database) -> None:
@@ -545,7 +596,7 @@ def test_a_pass_of_one_type_and_several_kinds_ends_when_its_minutes_say(
     def seconds(left: dict[tuple[str, str], float]) -> float | None:
         priced = {Family.SEMANTIC: (200.0, True)}
         return pooled._seconds(
-            Family.SEMANTIC, book, job, None, priced, False, {}, {}, left, spare=True
+            Family.SEMANTIC, book, job, None, priced, (), {}, {}, left, spare=True
         ).seconds
 
     assert seconds({("t", "image"): 9.0, ("t", "video"): 1.0}) == 40.0
@@ -809,7 +860,7 @@ def test_a_paced_pass_with_nothing_priced_is_timed_by_its_files_left_and_never_b
 
     def priced(read: float | None, files: float) -> pooled.Priced:
         return pooled._seconds(
-            Family.GENERATE, ledger, job, read, {}, False, {}, {Family.GENERATE: files}
+            Family.GENERATE, ledger, job, read, {}, (), {}, {Family.GENERATE: files}
         )
 
     assert priced(60.0, 100.0) == pooled.Priced(200.0, False, 2.0, None, None, 60.0)

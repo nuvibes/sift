@@ -28,7 +28,7 @@ from sift.slices.swap import refusal
 from sift.slices.swap.models import Chosen, KeptOutFile, KeptOutFiles, Offer, RefusedBy, WeighSwap
 from sift.slices.swap.router import left_out_of_picks, weigh_picks
 from sift.slices.swap.router_keep_out import kept_from_swaps
-from sift.slices.swap.tests.test_offer import Library, _NoFilters, library  # noqa: F401
+from sift.slices.swap.tests.test_offer import Library, _NoFilters, _SavedFilters, library  # noqa: F401
 from sift.slices.swap.weight import LeftOutBy, Weight, left_out, left_out_files, weigh
 from sift.testing.fixtures import hide
 
@@ -348,8 +348,42 @@ async def test_the_manifest_before_start_names_each_collection_and_photo_set_pic
     assert groups[f"photo_set:{ids['photo_set']}"].kind == "photo_set"
     assert any(one.state == "left_out" and one.left_out == "local" for one in weight.groups)
     assert weight.learns is not None and weight.learns.people == 1
-    # The offer's own groups count each file once, the picked groups beside them.
-    offered = [one for one in weight.groups if one.kind in ("person", "site", "songs", "loose")]
-    assert sum(one.files for one in offered if one.state != "left_out") == weight.files
+    # Each file is listed once: under its person, its Site, or the Collection or Photo Set picked.
+    assert sum(one.files for one in weight.groups if one.state != "left_out") == weight.files
     nobody = Viewer(id="nobody", role=Role.ADMIN)
-    assert await _picked(library.access, nobody, picks, Offer()) == []
+    assert await _picked(library.access, nobody, picks, Offer()) == ([], set())
+
+
+async def test_a_picked_collections_files_are_not_listed_again_as_other_files(
+    library: Library,  # noqa: F811
+) -> None:
+    ids = library.ids
+    collection = Chosen(kind="collection", id=ids["collection"])
+    alone = await weigh(library.access, library.db, _NoFilters(), library.admin, [collection])
+    assert [(one.kind, one.files) for one in alone.groups] == [("collection", 1)]
+    assert alone.files == 1
+
+    # A file picked beside the Collection is still listed, by itself.
+    picks = [collection, Chosen(kind="tag", id=ids["tag"])]
+    beside = await weigh(library.access, library.db, _NoFilters(), library.admin, picks)
+    listed = {one.kind: one for one in beside.groups}
+    assert set(listed) == {"collection", "loose"}
+    assert [one.key for one in listed["loose"].sample] == [ids["t1"]]
+    assert (listed["loose"].files, listed["loose"].bytes, listed["loose"].more) == (1, 100, 0)
+
+
+async def test_a_saved_filter_with_too_many_filters_is_named(
+    library: Library,  # noqa: F811
+) -> None:
+    """Such a filter finds no file, so its name and the most a search can hold are the reason."""
+    for saved_id, name, terms in (("long", "everywhere", 33), ("short", "beach", 1)):
+        await library.db.execute(
+            "INSERT INTO saved_searches (id, user_id, kind, name, query, created_at)"
+            " VALUES (?, ?, 'asset', ?, ?, 0)",
+            (saved_id, library.admin.id, name, "&".join(["tags=beach"] * terms)),
+        )
+    search = _SavedFilters(library.db, library.access)
+    picks = [Chosen(kind="filter", id="long"), Chosen(kind="filter", id="short")]
+    weight = await weigh(library.access, library.db, search, library.admin, picks)
+    assert [(one.id, one.name, one.most) for one in weight.too_long] == [("long", "everywhere", 32)]
+    assert weight.files == 1, "the filter that can be read still finds its file"

@@ -16,6 +16,7 @@ from sift.slices.suggestions.naming import (
     is_stop_folder,
     known_names_in,
     known_people_in,
+    mirror_in_folder,
     people_in,
     person_in_filename,
     read_chain,
@@ -459,6 +460,24 @@ def test_the_walk_stops_rather_than_climbing_to_the_shelf() -> None:
 def test_a_shelf_label_is_not_a_person(folder: str) -> None:
     """What somebody calls a shelf, not what is on it. Each of these claimed a person."""
     assert read_chain([folder]).name == ""
+
+
+@pytest.mark.parametrize(
+    "folder", ["Holiday", "Holidays", "Family", "Work", "Holiday 2023", "family photos"]
+)
+def test_an_everyday_folder_is_nobody_and_the_person_above_it_is_read(folder: str) -> None:
+    assert read_chain([folder]).name == ""
+    assert read_chain(["Nadia Vance", folder]).name == "Nadia Vance"
+
+
+def test_an_everyday_word_is_still_part_of_a_full_name_and_still_a_username() -> None:
+    assert read_chain(["Bryn holiday"]).name == "Bryn holiday"
+    assert mirror_in_folder("holiday (RedGifs)") == ("holiday", "RedGifs")
+
+
+def test_an_everyday_word_joined_to_somebody_known_is_not_a_second_person() -> None:
+    known = fold_known([("p1", "Nadia")])
+    assert people_in("Nadia & Family", known=known) == ["Nadia"]
 
 
 def test_a_sentence_is_refused_rather_than_shortened() -> None:

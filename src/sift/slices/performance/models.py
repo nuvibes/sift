@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from sift.kernel import sizes
 from sift.kernel.wire import Wire
 from sift.slices.performance.measure_encoder import CardCurve
 from sift.slices.performance.measure_models import ModelCurve
@@ -78,10 +79,6 @@ class MeasurementView(Wire):
     """The decoder's rates, or null where it could not be run."""
 
 
-def _megabytes(count: int | None) -> int | None:
-    return None if count is None else round(count / 1_000_000)
-
-
 class CardLevelView(Wire):
     """Previews built on the GPU at one width, with the command previews use."""
 
@@ -119,7 +116,7 @@ def card_view(curve: CardCurve | None) -> CardView | None:
                 per_second=round(one.throughput, 3),
                 responsive=one.responsive,
                 busy=one.busy,
-                card_megabytes=_megabytes(one.card_memory_bytes),
+                card_megabytes=sizes.megabytes(one.card_memory_bytes),
             )
             for one in curve.levels
         ],
@@ -129,7 +126,9 @@ def card_view(curve: CardCurve | None) -> CardView | None:
 class ModelLevelView(Wire):
     at_once: int
     files_per_second: float
+    """0 where no reading counted. With `failed`, the width was timed before its files failed."""
     failed: int = 0
+    """How many of the width's files failed in the run that ruled it out, so it is never the best."""
     busy: bool = False
     megabytes: int | None = None
     card_megabytes: int | None = None
@@ -158,16 +157,16 @@ def model_views(curves: tuple[ModelCurve, ...]) -> list[ModelView]:
                 failed=curve.failed,
                 best_at_once=None if best is None else best.at_once,
                 seconds_per_file=None if each is None else round(each, 2),
-                megabytes=_megabytes(curve.memory_bytes),
-                card_megabytes=_megabytes(curve.card_memory_bytes),
+                megabytes=sizes.megabytes(curve.memory_bytes),
+                card_megabytes=sizes.megabytes(curve.card_memory_bytes),
                 levels=[
                     ModelLevelView(
                         at_once=one.at_once,
                         files_per_second=round(one.files_per_second, 3),
                         failed=one.failed,
                         busy=one.busy,
-                        megabytes=_megabytes(one.memory_bytes),
-                        card_megabytes=_megabytes(one.card_memory_bytes),
+                        megabytes=sizes.megabytes(one.memory_bytes),
+                        card_megabytes=sizes.megabytes(one.card_memory_bytes),
                     )
                     for one in curve.levels
                 ],

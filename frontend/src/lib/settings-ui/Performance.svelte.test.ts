@@ -1621,7 +1621,13 @@ describe('testing this machine', () => {
 					seconds_per_file: 11.46,
 					megabytes: 1257,
 					card_megabytes: 596,
-					levels: [{ at_once: 4, files_per_second: 0.349, failed: 0, busy: true }]
+					levels: [
+						{ at_once: 4, files_per_second: 0.349, failed: 0, busy: true },
+						{ at_once: 6, files_per_second: 0, failed: 1, busy: false },
+						{ at_once: 8, files_per_second: 0, failed: 8, busy: false },
+						{ at_once: 12, files_per_second: 0, failed: 0, busy: true },
+						{ at_once: 16, files_per_second: 0.3, failed: 2, busy: false }
+					]
 				},
 				{
 					name: 'Smart Search',
@@ -1657,6 +1663,10 @@ describe('testing this machine', () => {
 		expect(models).toContain('Faces on the GPU');
 		expect(facts(panel()?.querySelector('[data-testid="self-test-models"]'))).toEqual([
 			['4 at the same time', '0.35 files a second'],
+			['6 at the same time', 'Not measured: 1 of 6 files failed'],
+			['8 at the same time', 'Not measured: 8 files failed'],
+			['12 at the same time', 'Not measured'],
+			['16 at the same time', '0.30 files a second, then 2 of 16 files failed'],
 			['1 at the same time', '0.50 files a second'],
 			['2 at the same time', '0.40 files a second']
 		]);

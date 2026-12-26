@@ -71,6 +71,7 @@ const taskRow = (id: string): TaskView => ({
 	locations: false,
 	dry: false,
 	dry_run: null,
+	paused: false,
 	dry_running: false,
 	explain: `What ${id} does.`,
 	when_help: '',
@@ -110,7 +111,8 @@ function sheet(files: number, cannot = 0): BuildSheet {
 		unread: 0,
 		running: false,
 		night_start: '23:00',
-		measure_first: false
+		measure_first: false,
+		measuring: false
 	};
 }
 

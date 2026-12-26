@@ -78,6 +78,27 @@ describe('the foot line', () => {
 	});
 });
 
+it("draws the fold after the control, so Tab reaches the row's own control first", () => {
+	host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(LabelledRow, {
+		target: host,
+		props: {
+			label: 'Picture length',
+			disclosure: 'A video has a length of its own.',
+			children: createRawSnippet(() => ({ render: () => '<button>Change</button>' }))
+		}
+	}) as Record<string, unknown>;
+	flushSync();
+	const row = host.querySelector<HTMLElement>('.row')!;
+	const stops = [...row.querySelectorAll('.control button, summary')].map((one) => one.tagName);
+	expect(stops).toEqual(['BUTTON', 'SUMMARY']);
+	applyStyles(source, row);
+	// Beside the name and the fold, and level with the name's line rather than with both.
+	expect(getComputedStyle(row.querySelector('.control')!).gridArea).toBe('1 / 2 / span 2');
+	expect(getComputedStyle(row).alignItems).toBe('start');
+});
+
 describe('the name', () => {
 	/* A wide row's foot is a line of the row's own, so a name with no help stands alone in its
 	   column, and must not sit at the top of the control beside it, half a line above its middle. */

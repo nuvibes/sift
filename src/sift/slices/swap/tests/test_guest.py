@@ -59,22 +59,31 @@ from sift.testing.logs import uncached_log
 
 @pytest.mark.integration
 @_needs_psk
-@pytest.mark.parametrize("way_out", ["no tunnel", "a tunnel that carries nothing"])
-async def test_a_guest_with_no_way_out_to_the_host_ends_as_lost(
-    tmp_path: Path, way_out: str, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("way_out", "reason"),
+    [
+        ("no tunnel", handshake.TUNNEL_DOWN),
+        ("a proxy that is gone", handshake.TUNNEL_DOWN),
+        ("a tunnel that carries nothing", handshake.NOT_REACHED),
+    ],
+)
+async def test_a_guest_that_never_got_through_says_which_side_to_look_at(
+    tmp_path: Path, way_out: str, reason: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The log line says why, in the words the dial failed with: a session that ends as lost
-    ten seconds after it joined is otherwise a blank."""
+    """No connection was made, so none was lost: this device's tunnel, or the other person's Sift."""
     uncached_log(monkeypatch, swap)
     refusing = await _refusing_proxy()
     port = refusing.sockets[0].getsockname()[1]
+    if way_out == "a proxy that is gone":
+        refusing.close()
+        await refusing.wait_closed()
     egress = _Egress(None if way_out == "no tunnel" else f"http://127.0.0.1:{port}")
     try:
         with capture_logs() as written:
             async with _guest_rig(tmp_path, egress=egress) as rig:
                 row = await rig.ended()
 
-                assert (row.state, row.end_reason) == ("failed", swap.LOST)
+                assert (row.state, row.end_reason) == ("failed", reason)
                 assert rig.accepted.empty(), "nothing reached the host"
     finally:
         refusing.close()

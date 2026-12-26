@@ -82,6 +82,8 @@
 		within?: Record<string, string | string[]>;
 		/** How many filters this panel's search carries, as the server counts them. */
 		carried?: number;
+		/** What the wall says when nothing matches, or empty: this panel covers it. */
+		none?: string;
 		/** Facets every row here has one value of, left out of the columns. */
 		fixed?: readonly string[];
 	}
@@ -100,6 +102,7 @@
 		pointing,
 		within = {},
 		carried = 0,
+		none = '',
 		fixed = []
 	}: Props = $props();
 
@@ -230,6 +233,9 @@
 			? filtersFull(facetCounts.most)
 			: ''
 	);
+
+	const unreadValues = $derived(facetCounts.unreadOf(question));
+	const says = $derived(refused !== null || unreadValues.length > 0 || full !== '' || none !== '');
 
 	/* Decided for the search, not by column: a column is counted without its own filters, so it can
 	   be answered, and be empty, under a search refused whole. */
@@ -472,14 +478,18 @@
 		<!-- What the columns are ABOUT, on a row of its own above them. -->
 		<div class="head">{@render head()}</div>
 	{/if}
-	{#if subject === 'asset'}
-		<!-- Above the columns and kept there as they scroll: the wall under a tall panel is covered. Its
-		     line is there before it says anything, so the last tick never moves a row off the pointer. -->
-		<div class="says" class:kept={refused !== null || full !== ''}>
-			{#if refused || full}
+	{#if subject === 'asset' || says}
+		<!-- Kept in sight as the columns scroll: the wall under a tall panel is covered. Its line is
+		     there before it says anything, or at the foot, so a tick never moves a row off the pointer. -->
+		<div class="says" class:kept={says} class:below={subject !== 'asset'}>
+			{#if says}
 				<div class="limit">
 					{#if refused}
 						<Problem message={refused} />
+					{:else if unreadValues.length > 0}
+						{#each unreadValues as sentence (sentence)}<Problem message={sentence} />{/each}
+					{:else if full === ''}
+						<div role="status"><Note>{none}</Note></div>
 					{:else if carried === facetCounts.most || !asking}
 						<div role="status"><Note>{full}</Note></div>
 					{/if}
@@ -630,6 +640,12 @@
 		background: var(--sift-surface-2);
 	}
 
+	/* At the foot, where it takes no room from the rows above it. */
+	.says.below {
+		order: 1;
+		inset-block: auto 0;
+	}
+
 	.limit :global(.note) {
 		max-inline-size: none;
 	}
@@ -654,9 +670,14 @@
 			padding-inline: 0;
 		}
 
-		/* The sentence takes several lines here, so no one line is kept for it. */
+		/* The sentence takes several lines here, so no line is kept for it and it stands at the foot. */
 		.says:not(.kept) {
 			display: none;
+		}
+
+		.says.kept {
+			order: 1;
+			inset-block: auto 0;
 		}
 	}
 

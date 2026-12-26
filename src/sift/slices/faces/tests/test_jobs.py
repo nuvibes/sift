@@ -256,6 +256,7 @@ class Context:
     #: Set to make `raise_if_canceled` raise, which is what a cancelled job looks like from inside.
     canceled: bool = False
     queue: RecordingQueue = field(default_factory=RecordingQueue)
+    hands_out_at: int = 50
 
     note: str | None = None
 
@@ -268,11 +269,14 @@ class Context:
 
     #: Every job this one started, in order.
     children: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    #: The urgency each was asked for at, None where none was named.
+    urgencies: list[int | None] = field(default_factory=list)
 
     async def enqueue_child(
-        self, job_type: str, payload: dict[str, Any] | None = None, **_options: Any
+        self, job_type: str, payload: dict[str, Any] | None = None, **options: Any
     ) -> str:
         self.children.append((job_type, payload or {}))
+        self.urgencies.append(options.get("priority"))
         return f"child-{len(self.children)}"
 
     async def raise_if_canceled(self) -> None:
@@ -935,6 +939,7 @@ async def test_a_sweep_asks_for_the_next_page_while_there_is_one() -> None:
             },
         )
     ]
+    assert context.urgencies == [context.hands_out_at]
 
 
 async def test_a_capped_page_moves_the_sweep_on_by_what_it_walked_not_by_what_it_asked() -> None:
@@ -1284,15 +1289,17 @@ class _StarterService:
 
 
 class _Door:
-    def __init__(self) -> None:
+    def __init__(self, *, sends: Any = (), linked: tuple[str, ...] = ("linked-one", "linked-two")):
         self.asked: list[str] = []
+        self.sends = sends
+        self.linked = linked
 
     async def linked_people(self, *, with_picture_lists: bool) -> list[str]:
-        return ["linked-one", "linked-two"]
+        return list(self.linked)
 
     async def pictures_of(self, person_id: str, key: bytes, *, most: int) -> Any:
         self.asked.append(person_id)
-        return []
+        return self.sends if self.sends is None else list(self.sends)
 
 
 @dataclass
@@ -1343,7 +1350,7 @@ async def test_a_link_asks_after_everybody_linked_and_skips_who_no_longer_wants_
     """With no People named, the door says who is linked, each asked again on her turn."""
     monkeypatch.setattr(face_jobs, "_PROGRESS_TICK", 0)
     service = _StarterService(wanting={"linked-two"})
-    door = _Door()
+    door = _Door(sends=[("a-box", b"picture")])
     context = _Keyed()
 
     await face_jobs.starters(context, service=service, door=door)  # type: ignore[arg-type]
@@ -1353,6 +1360,22 @@ async def test_a_link_asks_after_everybody_linked_and_skips_who_no_longer_wants_
     assert service.recorded == [{"linked-two": []}]
     assert 0.5 in context.reported and context.reported[-1] == 1.0
     assert context.note == "No stash-box picture was good enough to use as a starter"
+
+
+@pytest.mark.parametrize(
+    "door",
+    [_Door(linked=()), _Door(sends=None), _Door(sends=[])],
+    ids=["nobody", "not asked", "none"],
+)
+async def test_a_starter_run_no_picture_came_to_never_says_one_was_refused(door: _Door) -> None:
+    """Every box switched off, or none holding a picture: each person is asked about once at most."""
+    context = _Keyed()
+
+    await face_jobs.starters(context, service=_StarterService(), door=door)  # type: ignore[arg-type]
+
+    assert door.asked == list(door.linked)
+    assert context.reported[-1] == 1.0
+    assert context.note == "No stash-box sent a picture to use as a starter"
 
 
 async def test_a_download_with_nothing_left_to_fetch_releases_nothing(
@@ -1379,11 +1402,13 @@ async def test_a_download_with_nothing_left_to_fetch_releases_nothing(
 
 def test_a_starter_run_says_how_many_pictures_it_added_and_for_how_many_people() -> None:
     """The same count History's line gives, in Activity's words."""
-    assert face_jobs._started({"01P": ["a"]}) == "Added 1 starter picture for 1 person"
-    assert face_jobs._started({"01P": ["a", "b"], "01Q": ["c"], "01R": []}) == (
+    assert (
+        face_jobs._started({"01P": ["a"]}, any_came=True) == "Added 1 starter picture for 1 person"
+    )
+    assert face_jobs._started({"01P": ["a", "b"], "01Q": ["c"], "01R": []}, any_came=True) == (
         "Added 3 starter pictures for 2 people"
     )
     assert (
-        face_jobs._started({"01P": []})
+        face_jobs._started({"01P": []}, any_came=True)
         == "No stash-box picture was good enough to use as a starter"
     )

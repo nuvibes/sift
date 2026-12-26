@@ -24,6 +24,7 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { screenBar } from './screen-bar.svelte';
 	import SearchSuggestions from '$lib/components/shell/SearchSuggestions.svelte';
+	import { addressWith } from './wall-words';
 	import { leaves as leavesFor, pageFor, placeOf } from './search-places';
 	import { SMART_SEARCH_HINT } from '$lib/tips/hints';
 	import { matches, shortcut } from '$lib/shell/shortcuts';
@@ -340,8 +341,6 @@
 		}
 		/* Its model loads while the words are typed, not on the first search. */
 		if (on) prepareByLook();
-		// Claimed before the navigation, while "was this box being typed in" can still be answered.
-		owedTheCaret = true;
 		const url = new URL(page.url.href);
 		if (on) url.searchParams.set(MEANING, '1');
 		else url.searchParams.delete(MEANING);
@@ -350,8 +349,6 @@
 		if (url.searchParams.get('sort') === BY_MEANING_SORT) url.searchParams.delete('sort');
 		// A different question is a different page, so the offset goes.
 		url.searchParams.delete('offset');
-		// The sheet closes on a query change; this is not one. See `SearchBox.switching`.
-		searchBox.switching = true;
 		/* Only ever add what is in the box: the box seeds itself from `q` asynchronously, and clearing
 		   `q` from a box not yet seeded would wipe the search on screen. */
 		const carried = whole.trim();
@@ -359,12 +356,7 @@
 		if (carried && !screenBar.ownBox) url.searchParams.set('q', carried);
 		/* A second way to run a search, and the only one by Smart Search, so it is noted for Recent too. */
 		if (carried) void searchBox.remember(carried);
-		await goto(url);
-		/* Cleared as soon as this navigation is done: a shared flag left standing would make the
-		   next navigation, whatever it was, read as a mode switch. */
-		searchBox.switching = false;
-		await tick();
-		takeTheCaretBack();
+		await keepingTheBox(url);
 	}
 
 	function run(query: string) {
@@ -551,15 +543,30 @@
 		});
 	});
 
-	/* Everything in the box gone: the chips, a half-chosen field and the words, where the browser's
-	 * own clear emptied only the words. */
-	function clearAll() {
-		chips = [];
-		pending = null;
-		leading = '';
-		typed = '';
+	/* The search gone from the box and from the wall it was on, which stays with its other filters. */
+	async function clearAll() {
+		forgetWhatIsTyped();
 		input?.focus();
 		onInput();
+		if (!addressQuery(page.url.searchParams, screenBar.ownBox)) return;
+		const next = addressWith(page.url, '');
+		if (next === null) return;
+		// Read already, so words typed before the address moves are not emptied with it.
+		followed = '';
+		await keepingTheBox(next);
+	}
+
+	/** Go to an address with the box still in use: its sheet stays open and the caret comes back. */
+	async function keepingTheBox(to: URL | string): Promise<void> {
+		owedTheCaret = true;
+		// Or the sheet, which closes on a search, would shut on the box's own press.
+		searchBox.switching = true;
+		await goto(to);
+		/* Cleared as soon as this navigation is done: a shared flag left standing would make the
+		   next navigation, whatever it was, read as a mode switch. */
+		searchBox.switching = false;
+		await tick();
+		takeTheCaretBack();
 	}
 
 	/* Select all, where all is more than the text field: the whole query becomes one editable
@@ -699,7 +706,7 @@
 		}}
 	>
 		<Scroller>
-			<div class="fields">
+			<div class="fields" class:plain={chips.length === 0 && !pending}>
 				<!-- The two ways of searching, side by side at the head of the box, as one choice: whichever
 				     is lit is answering, and pressing the other comes back. -->
 				<!-- The pair sits tight together and is spaced off what follows, so it reads as one
@@ -921,6 +928,15 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		min-block-size: var(--inner-box);
+	}
+
+	/* Only chips take a second line: with none, the pair and the field share one at every width. */
+	.fields.plain {
+		flex-wrap: nowrap;
+	}
+
+	.search .fields.plain :global(.text-input) {
+		min-inline-size: 0;
 	}
 
 	/* At a phone's width the mode pair and the field share one line, and the field takes what the

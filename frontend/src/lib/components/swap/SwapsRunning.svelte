@@ -43,15 +43,15 @@
 		ShowMore
 	} from '$lib/components/common';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
+	import { readTo } from '$lib/api/read-to';
 	import { WalkingPace, jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { exactly, sayAgo } from '$lib/shell/when';
 	import { swapHref, SWAPS_SECTION } from '$lib/swap/swaps-page';
 	import { deviceWords } from './manifest';
 	import { gaveUp, runningSwaps, type RunningSwap } from './swap';
 
-	/** How many one read holds, and the most the server hands over in one. */
+	/** The fewest one read asks for. */
 	const PAGE = 25;
-	const READ_MOST = 200;
 
 	let running = $state<RunningSwap[] | null>(null);
 	let total = $state(0);
@@ -65,7 +65,7 @@
 
 	async function read(wanted = running?.length ?? 0): Promise<void> {
 		try {
-			const page = await runningSwaps(0, Math.min(READ_MOST, Math.max(PAGE, wanted)));
+			const page = await readTo(runningSwaps, (one) => one.session_id, Math.max(PAGE, wanted));
 			now = Date.now() / 1000;
 			running = page.items;
 			total = page.total;

@@ -1,5 +1,5 @@
 // What `check_first_few.js` refuses in one file's code: a whole list opened by "Show all", a
-// list stepping by hand (which is how a step of 48 came about), and a second step size.
+// list stepping by hand, and a second step size.
 
 /** Presses that begin "Show all" and open no list in place, with why. */
 export const SHOW_ALL_NAMED = {
@@ -13,11 +13,11 @@ export const SHOW_ALL_NAMED = {
 export const STEP_WORDS_NAMED = {
 	'lib/components/common/ShowMore.svelte': 'the one press under a list that opens in place',
 	'lib/components/common/Select.svelte':
-		'an option row of a listbox, walked to by the arrow keys; it steps by FIRST_FEW',
+		'an option row of a listbox, walked to by the arrow keys; it steps by nextStep',
 	'lib/components/shell/SearchSuggestions.svelte':
-		'an option row of the search listbox, walked to by the arrow keys; it steps by FIRST_FEW',
+		'an option row of the search listbox, walked to by the arrow keys; it steps by nextStep',
 	'lib/components/suggestions/FolderSuggestions.svelte':
-		'a sheet of pictures to deselect from, scrolling in its own box; a folder of 800 at five a press would be 160 presses',
+		'a sheet of pictures to deselect from, scrolling in its own box; its one press draws every picture left',
 	'lib/components/common/EntityRow.svelte':
 		'one line of chips cut at the box edge; N is the chips measured past it, which the press wraps into view'
 };
@@ -46,7 +46,15 @@ const RULES = [
 		what: 'a second step size (FIRST_FEW multiplied or added to a number, or defined again)',
 		pattern: /\bFIRST_FEW\s*[*+]\s*\d|\d\s*[*+]\s*FIRST_FEW\b|\b(?:const|let|var)\s+FIRST_FEW\s*=/g,
 		named: { 'lib/components/common/first-few.ts': 'where the one number is set' },
-		instead: 'step by FIRST_FEW, the one number'
+		instead: 'step by stepFrom, from the one number'
+	},
+	{
+		what: 'a step worked out by hand from FIRST_FEW',
+		// A number beside it is the second step size above.
+		pattern:
+			/(?<!\d\s*)\+=?\s*FIRST_FEW\b(?!\s*[*+]\s*\d)|\bFIRST_FEW\s*\+\s*[A-Za-z_$]|\bMath\.min\(\s*FIRST_FEW\b/g,
+		named: { 'lib/components/common/first-few.ts': 'where the step is worked out' },
+		instead: 'hold the list in a FirstFew, or step by stepFrom and say nextStep'
 	}
 ];
 

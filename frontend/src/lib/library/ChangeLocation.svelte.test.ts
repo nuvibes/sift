@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { pressWithMouse } from '../../test-setup';
@@ -178,4 +180,35 @@ it('closes on Cancel', async () => {
 
 it('ticks every folder when a place above them is chosen', async () => {
 	expect(await ticked(['clips'], PLACE, `${PLACE}\\clips`)).toEqual([true, true]);
+});
+
+it('stands the tick to go on between the folders and the presses, as one label', async () => {
+	await ticked(undefined);
+	vi.mocked(api.post).mockResolvedValue({
+		id: 'k1',
+		state: 'done',
+		folders: ['films', 'clips'].map((id) => ({
+			root_id: id,
+			name: id,
+			state: 'done',
+			verdict: 'some_missing',
+			said: '3 files are missing.',
+			said_pieces: [],
+			which: []
+		}))
+	});
+	button(COPY.check).click();
+	const label = await vi.waitFor(() => {
+		flushSync();
+		const found = document.querySelector<HTMLElement>('.planned > label.go-on');
+		expect(found).not.toBeNull();
+		return found!;
+	});
+	expect(label.previousElementSibling?.classList.contains('relocate-folders')).toBe(true);
+	expect(label.nextElementSibling?.classList.contains('buttons')).toBe(true);
+	label.querySelector<HTMLElement>('.quiet')!.click();
+	flushSync();
+	expect(label.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true');
+	const sheet = readFileSync(resolve('src/app.css'), 'utf8');
+	expect(sheet).toMatch(/\.sheet \.buttons \{[^}]*flex-wrap: wrap;/);
 });

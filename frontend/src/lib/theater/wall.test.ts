@@ -16,9 +16,13 @@ import { asFile, handedFiles } from './plays';
 import { vault } from '$lib/shell/vault.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { loudness } from '$lib/player/loudness.svelte';
+import { saveSettings } from '$lib/settings-ui/settings';
 
 /* The account's Theater row "Start playing when Theater opens", turned on. */
 const AUTOPLAY_ON = { sections: [{ settings: [{ key: 'theater.autoplay', value: true }] }] };
+
+/* And "theater.resume", which keeps the wall for the way back. */
+const RESUME_ON = { sections: [{ settings: [{ key: 'theater.resume', value: true }] }] };
 
 /* A saved custom wall: one wide cell over two, a shape no layout names. */
 const WIDE_OVER_TWO: Shape = {
@@ -1115,7 +1119,9 @@ describe('building the wall', () => {
 
 		expect(taking).toHaveBeenCalledWith(
 			expect.objectContaining({ source: 'in:holiday' }),
-			asFile(showing)
+			asFile(showing),
+			0,
+			null
 		);
 		expect(adopting, 'adopt would have picked a different file').not.toHaveBeenCalled();
 		/* Put back by hand: these two are on the CLASS, and this file has no `restoreMocks`, so
@@ -1357,6 +1363,19 @@ describe('leaving Theater and coming back', () => {
 			sessionStorage.clear();
 		});
 
+		it('keeps the place of a video that has not loaded since the last reload', () => {
+			const wall = showing.ensure();
+			wall.setLayout('side_by_side');
+			wall.cells[0].playing = FILE;
+			wall.cells[0].position = 0;
+			wall.cells[0].resumeAt = 18;
+			wall.resumes = true;
+
+			window.dispatchEvent(new Event('pagehide'));
+
+			expect(JSON.parse(sessionStorage.getItem(STORED) ?? '{}').playing[0].at).toBe(18);
+		});
+
 		it('writes the wall to the tab by file id, never by name', () => {
 			const named = { ...FILE, original_filename: 'holiday.mp4' } as Playable;
 			const wall = showing.ensure();
@@ -1390,7 +1409,7 @@ describe('leaving Theater and coming back', () => {
 
 			expect(back.cells).toHaveLength(2);
 			expect(back.focused).toBe(1);
-			expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'file', id: 'clip-1' }, 40]);
+			expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'file', id: 'clip-1' }, 40, null]);
 			expect(sessionStorage.getItem(STORED), 'the stored wall was taken up twice').toBeNull();
 			showing.drop(false);
 		});
@@ -1416,6 +1435,127 @@ describe('leaving Theater and coming back', () => {
 			showing.resumeChanged(false);
 
 			expect(sessionStorage.getItem(STORED)).toBeNull();
+		});
+	});
+
+	describe('a wall whose other cells were left empty', () => {
+		const STORED = 'sift.theater.kept.account-a';
+		const KNOWN = ['a', 'b', 'c'].map((id) => ({ id, media_type: 'video', concealed: false }));
+		/* What the library would fill a cell with, which nobody handed over. */
+		const LIBRARY = { id: 'z', media_type: 'video', concealed: false };
+		let pages = 0;
+
+		beforeEach(() => {
+			session.viewer = { id: 'account-a' } as Viewer;
+			sessionStorage.clear();
+			pages = 0;
+			vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+				if (path === '/settings') return RESUME_ON;
+				if (path === '/assets') {
+					pages += 1;
+					return { items: [LIBRARY], total: 1 };
+				}
+				return KNOWN.find((one) => `/assets/${one.id}` === path);
+			});
+			vi.spyOn(api, 'post').mockImplementation(async (path: string) => ({
+				route: 'direct',
+				streamable: true,
+				url: `${path}/stream`,
+				reason: '',
+				scale_height: null,
+				resume_ms: null
+			}));
+		});
+
+		afterEach(() => {
+			showing.resumeChanged(false);
+			session.viewer = undefined;
+			sessionStorage.clear();
+		});
+
+		/* Three cells opened with these handed to them, then left. */
+		async function openedAndLeft(ids: string[]) {
+			const wall = showing.ensure();
+			await wall.open();
+			wall.playList(handedFiles(ids));
+			await vi.waitFor(() => expect(wall.cells[0].playing?.id).toBe(ids[0]));
+			showing.drop(false);
+		}
+
+		function reload() {
+			const stored = sessionStorage.getItem(STORED) as string;
+			showing.resumeChanged(false);
+			sessionStorage.setItem(STORED, stored);
+		}
+
+		for (const [how, again] of [
+			['a reload', reload],
+			['another screen', () => {}]
+		] as const) {
+			it(`leaves them empty after ${how}`, async () => {
+				await openedAndLeft(['a']);
+				again();
+
+				const back = showing.ensure();
+				await back.open();
+				await vi.waitFor(() => expect(back.cells[0].playing?.id).toBe('a'));
+
+				expect(back.cells.map((cell) => cell.state)).toEqual(['ready', 'empty', 'empty']);
+				back.spawn();
+				back.vaultChanged(true);
+				await vi.waitFor(() => expect(back.cells[0].playing?.id).toBe('a'));
+				expect(back.cells.map((cell) => cell.playing?.id)).toEqual([
+					'a',
+					undefined,
+					undefined,
+					undefined
+				]);
+				expect(pages, 'an empty cell was filled from the library').toBe(0);
+				showing.drop(false);
+			});
+
+			it(`goes on through the files it was handed after ${how}`, async () => {
+				await openedAndLeft(['a', 'x', 'y', 'b', 'x', 'y', 'c']);
+				again();
+
+				const back = showing.ensure();
+				await back.open();
+				await vi.waitFor(() => expect(back.cells[0].playing?.id).toBe('a'));
+				const seen: (string | undefined)[] = [];
+				for (let turn = 0; turn < 3; turn += 1) {
+					await back.cells[0].advance();
+					seen.push(back.cells[0].playing?.id);
+				}
+
+				expect(seen).toEqual(['b', 'c', 'a']);
+				showing.drop(false);
+			});
+		}
+
+		it('offers its starts again when nothing was ever chosen', async () => {
+			const wall = showing.ensure();
+			await wall.open();
+			showing.drop(false);
+
+			const back = showing.ensure();
+			await back.open();
+
+			expect(back.waiting).toBe(true);
+			expect(pages).toBe(0);
+			showing.drop(false);
+
+			const [resume] = RESUME_ON.sections[0].settings;
+			const [autoplay] = AUTOPLAY_ON.sections[0].settings;
+			vi.mocked(api.get).mockImplementation(async (path: string) =>
+				path === '/settings'
+					? { sections: [{ settings: [resume, autoplay] }] }
+					: { items: [], total: 0 }
+			);
+			await saveSettings({ 'theater.autoplay': true });
+			const started = showing.ensure();
+			await started.open();
+			expect(started.waiting, 'told since to start on its own, it waited').toBe(false);
+			showing.drop(false);
 		});
 	});
 

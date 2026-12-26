@@ -136,7 +136,8 @@ async def ensure_device(
 
 
 async def device_of(store: SessionStore, secrets: SecretStore, master_key: bytes | None) -> Device:
-    """The id and the unsealed key, minting on first use. For a session task only."""
+    """The id and the unsealed key, minting on first use. A session task signs with it; a
+    press opens it once, to refuse there and then."""
     await ensure_device(store, secrets, master_key)
     row = await store.device()
     if row is None or master_key is None:

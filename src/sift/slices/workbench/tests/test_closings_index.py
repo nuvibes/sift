@@ -15,7 +15,6 @@ _VALUES = {
     "viewer": "someone",
     "reveal": 0,
     "admin": 1,
-    "unfiled": 0,
     "kind": None,
     "verb": None,
     "decisions": 0,

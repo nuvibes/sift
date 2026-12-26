@@ -26,19 +26,19 @@ export type RunPress = components['schemas']['RunPress'];
 /** THE NOW TAB'S COLUMNS, declared once and read by both of its lists: the passes and
  * housekeeping above, and the queue below. */
 export const ACTIVITY_COLUMNS: readonly Column[] = [
-	{ id: 'name', label: COPY.columns.task, width: 'minmax(0, 2fr)' },
+	{ id: 'name', label: COPY.columns.task, width: 'minmax(min(9rem, 14%), 1.35fr)' },
 	// Progress is the bar and its count, one heading over both.
-	{ id: 'bar', label: COPY.columns.progress, width: 'minmax(0, 1fr)' },
-	{ id: 'count', width: 'minmax(0, 1.4fr)' },
+	{ id: 'bar', label: COPY.columns.progress, width: 'minmax(0, 0.65fr)' },
+	{ id: 'count', width: 'minmax(0, 1.15fr)' },
 	// The longest range is 298px, whole at this share of a wide list; in a narrow one it takes two lines.
-	{ id: 'left', label: COPY.columns.left, width: 'minmax(min(11rem, 20%), 2.5fr)' },
-	// The longest state is 314px with its mark, and a narrow list keeps a share for the task's name.
-	{ id: 'status', label: COPY.columns.status, width: 'minmax(min(20rem, 34%), 2.65fr)' }
+	{ id: 'left', label: COPY.columns.left, width: 'minmax(min(11rem, 16%), 2.6fr)' },
+	// The longest state is 324px with its mark, and a narrow list keeps a share for the task's name.
+	{ id: 'status', label: COPY.columns.status, width: 'minmax(min(20.5rem, 24%), 2.85fr)' }
 ];
 
-/** How wide a row's actions are ("Run now" and two glyph buttons, or two glyph buttons and the
- * arrow): their track on a touch screen. */
-export const ACTIVITY_ACTIONS = '11rem';
+/** How wide a row's actions are at the most, "Run now", two glyph buttons and the arrow: their
+ * track, so they never stand over the status. */
+export const ACTIVITY_ACTIONS = '13rem';
 
 /** THE SAME LISTS ON A PHONE, as cards: one column, and each row draws its cells inside it, one
  * under another, in the order the columns read across (the name; its state, when and how many;
@@ -289,7 +289,7 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 				settingLink: !on,
 				// Done over what wants doing, from the library, so a finished library is full.
 				progress: total > 0 ? (finished / total) * 100 : 0,
-				done: doneOf(declared, finished, total),
+				done: doneOf(declared, finished, total, outstanding + waiting),
 				parts: partsOf(declared),
 				task: taskOf(declared),
 				runs: declared.runs ?? [],
@@ -342,24 +342,43 @@ function workOf(
 	return { outstanding, waiting };
 }
 
+/** The passes that make any of these products: what a stage on Tasks runs. */
+function passesMaking(products: readonly string[]): string[] {
+	return FAMILY_ORDER.filter((family) =>
+		(LEFT_OUT_OF[family] ?? []).some((one) => products.includes(one))
+	);
+}
+
+function hasWork(page: JobsPage | null, family: string): boolean {
+	const declared = page?.families?.[family];
+	if (!declared) return false;
+	const { outstanding, waiting } = workOf(page, declared);
+	return outstanding > 0 || waiting > 0;
+}
+
 /**
  * How long a stage on Tasks takes over what its products lack, from the same rows Activity's Time
  * left reads, so the two screens never say two times for one task: the ledger's range for a run
  * going, else the same pricing over what waits. The stage ends with the last of its passes, and
  * while any of them cannot say a range it says what that pass's row says (Calculating, or why it
- * has stopped), as a sentence. Null before Activity's page is read and while none of the stage's
- * passes has work. A range starts in lower case, a sentence with a capital.
+ * has stopped), as a sentence. A paused pass counts down to nothing: Paused where no other pass
+ * of the stage has work. Null
+ * before Activity's page is read and while none of the stage's passes has work. A range starts in
+ * lower case, a sentence with a capital.
  */
 export function stageTime(page: JobsPage | null, products: readonly string[]): string | null {
 	if (page === null) return null;
 	let low = 0;
 	let high = 0;
 	let ranged = 0;
-	for (const family of FAMILY_ORDER) {
+	let paused = false;
+	for (const family of passesMaking(products)) {
 		const declared = page.families?.[family];
-		if (!declared || !(LEFT_OUT_OF[family] ?? []).some((one) => products.includes(one))) continue;
-		const { outstanding, waiting } = workOf(page, declared);
-		if (waiting === 0 && outstanding === 0) continue;
+		if (!declared || !hasWork(page, family)) continue;
+		if (declared.paused) {
+			paused = true;
+			continue;
+		}
 		const { quick_seconds: quick, slow_seconds: slow } = declared;
 		if (typeof quick !== 'number' || typeof slow !== 'number' || quick > slow) {
 			return (
@@ -370,7 +389,8 @@ export function stageTime(page: JobsPage | null, products: readonly string[]): s
 		high = Math.max(high, slow);
 		ranged += 1;
 	}
-	return ranged > 0 ? sayWindow(low, high, inEcoMode(page)) : null;
+	if (ranged > 0) return sayWindow(low, high, inEcoMode(page));
+	return paused ? LABELS.paused : null;
 }
 
 /** Whether Sift keeps to a share of the device now (eco mode), so every time it says is slower on
@@ -400,15 +420,16 @@ function rangeOf(
 	return said === NOT_ENOUGH_TO_SAY ? NOT_ENOUGH : standsAlone(said);
 }
 
-/** The line under the bar: done of what wants doing; before the first count lands nothing is
- * known to be waiting, so nothing is said. */
+/** The line under the bar: done of what wants doing. With no count of it, up to date only where
+ * nothing is under way or waiting, and nothing before the first count lands. */
 function doneOf(
 	declared: NonNullable<JobsPage['families']>[string],
 	finished: number,
-	total: number
+	total: number,
+	left: number
 ): string {
 	if (total > 0) return `${grouped(finished)} of ${filesSaid(total)}`;
-	return declared.time_unknown === COUNTING_THE_LIBRARY ? '' : UP_TO_DATE;
+	return left > 0 || declared.time_unknown === COUNTING_THE_LIBRARY ? '' : UP_TO_DATE;
 }
 
 /** A pass's products' left-out files, and the When of the task it runs as. */
@@ -441,13 +462,12 @@ function timeLeft(
 	if (!how.on) return CHANGE_IN_IMPORTING;
 	// Why it can't run is a sentence (`Pass.aside`).
 	if (!how.ready) return '';
-	// Work nothing queued or held has no time left, the Now column says what starts it; nor has
-	// under a minute of work.
+	// Work nothing queued or held has no time left: the Now column says what starts it.
 	const held = declared.reason && declared.reason !== UP_TO_DATE;
 	// Held with no time of its own (waiting behind another pass, or put off): the Status column
 	// says why, and nothing here counts down to it.
 	const timeless = held && !declared.time_unknown && !priced(declared);
-	const quiet = (how.outstanding === 0 && !held) || range === UNDER_A_MINUTE || timeless;
+	const quiet = (how.outstanding === 0 && !held) || timeless;
 	const unknown = declared.time_unknown === MEASURING ? range : declared.time_unknown;
 	// Nothing to do, or files only a press starts: the Status column says which, and nothing here
 	// counts down to it.
@@ -511,8 +531,6 @@ interface How {
 	when?: string;
 }
 
-const UNDER_A_MINUTE = standsAlone(sayWindow(0, 0));
-
 /** A running STATUS, in the In progress chip's own word (`Badge`'s `running`): "In progress", or
  * "12 in progress" where several run together. */
 function inProgress(together: number): string {
@@ -554,8 +572,10 @@ function nowTone(how: How & { reason: string | null }): PassTone {
 	if (how.outstanding > 0 && how.reason && how.reason !== UP_TO_DATE) return 'warn';
 	if (how.outstanding > 0) return 'accent';
 	if (how.failed > 0) return 'warn';
-	if (how.idle) return how.waiting === 0 ? 'good' : 'plain';
-	return how.reason && how.reason !== UP_TO_DATE ? 'warn' : 'plain';
+	const held = Boolean(how.reason && how.reason !== UP_TO_DATE);
+	// Held with nothing waiting (paused) is not up to date: the tick would contradict its word.
+	if (how.idle && !held) return how.waiting === 0 ? 'good' : 'plain';
+	return held ? 'warn' : 'plain';
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -577,26 +597,27 @@ export function chores(page: JobsPage | null, now: number): ChoreView[] {
 	return (page?.housekeeping ?? []).map((one) => {
 		const running = one.running > 0;
 		const failed = one.failed > 0 && one.outstanding === 0;
-		/* Why it is not running, in the server's sentence: "Waiting for quiet hours." */
-		const held = !running && one.outstanding > 0 && one.reason ? one.reason : null;
-		const said = rangeOf(one);
-		const range = said === UNDER_A_MINUTE ? '' : said;
+		/* Why it is not running, in the server's sentence: "Waiting for quiet hours.", or, with
+		   nothing of it waiting, "Paused." */
+		const held = !running && one.reason ? one.reason : null;
+		const timeless = held !== null && !priced(one);
 		return {
 			id: one.job_type,
 			title: one.label,
 			now: running
 				? inProgress(one.running)
-				: failed
-					? failedWord(one.failed)
-					: held
-						? held.replace(/\.$/, '')
+				: held
+					? held.replace(/\.$/, '')
+					: failed
+						? failedWord(one.failed)
 						: one.outstanding > 0
 							? LABELS.queued
 							: UP_TO_DATE,
 			tone: running ? 'accent' : failed || held ? 'warn' : one.outstanding > 0 ? 'plain' : 'good',
 			/* Running and waiting on somebody (a swap, before the other side is there): the
 			   server's words for it, rather than a time that nothing is counting down. */
-			when: one.outstanding > 0 ? (running && one.reason ? one.reason : range) : '',
+			when:
+				one.outstanding > 0 && !timeless ? (running && one.reason ? one.reason : rangeOf(one)) : '',
 			last: lastRun(one, now),
 			why: one.last_state === 'failed' ? (one.last_error ?? null) : null,
 			task: taskOf(one)

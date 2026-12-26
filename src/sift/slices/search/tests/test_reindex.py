@@ -5,6 +5,7 @@ incremental writes produced, whatever order things happened in."""
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 
 import pytest
@@ -285,16 +286,15 @@ async def test_a_press_waits_for_a_few_files_and_queues_a_large_set(
     from sift.slices.search import reindex as module
 
     waited: list[list[str]] = []
-    queued: list[list[object]] = []
+    queued: list[object] = []
 
     async def index_assets(_database: object, *, asset_ids: list[str]) -> None:
         waited.append(asset_ids)
 
     class Queue:
-        async def enqueue_many(
-            self, _job_type: str, payloads: list[object], **_how: object
-        ) -> None:
-            queued.append(payloads)
+        async def enqueue(self, _job_type: str, payload: object, **_how: object) -> str:
+            queued.append(payload)
+            return "j1"
 
     monkeypatch.setattr(module, "index_assets", index_assets)
     seam = module.Reindexer(database=None, queue=Queue())  # type: ignore[arg-type]
@@ -303,30 +303,38 @@ async def test_a_press_waits_for_a_few_files_and_queues_a_large_set(
     assert (waited, queued) == ([few], [])
     await seam.touched_many([*few, "one-more"])
     assert waited == [few], "a large set is not waited for"
-    assert queued == [[{"asset_ids": [*few, "one-more"]}]]
+    assert queued == [{"asset_ids": [*few, "one-more"]}]
 
 
-@pytest.mark.anyio
-async def test_queue_many_queues_jobs_of_named_files_and_nothing_for_none() -> None:
+_JOB_ROWS = "SELECT id, parent_id, root_id, payload, timing FROM jobs WHERE type = ? ORDER BY rowid"
+
+
+async def test_queue_many_is_one_row_of_the_task_queue_however_many_jobs_it_takes(
+    temp_db: Database,
+    job_queue: JobQueue,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from sift.kernel.jobs.quiet_hours import AT_NOW
     from sift.slices.search import jobs
-    from sift.slices.search.reindex import Reindexer
+    from sift.slices.search import reindex as module
 
-    asked: list[tuple[str, list[object], dict[str, object]]] = []
+    jobs.register_handlers(database=temp_db)
+    monkeypatch.setattr(module, "IDS_PER_JOB", 2)
+    seam = module.Reindexer(database=temp_db, queue=job_queue)
 
-    class Queue:
-        async def enqueue_many(self, job_type: str, payloads: list[object], **how: object) -> None:
-            asked.append((job_type, payloads, how))
-
-    seam = Reindexer(database=None, queue=Queue())  # type: ignore[arg-type]
     await seam.queue_many([])
-    assert asked == []
-    ids = [f"a{index}" for index in range(jobs.IDS_PER_JOB + 1)]
-    await seam.queue_many(ids)
-    ((job_type, payloads, how),) = asked
-    assert job_type == FTS_REINDEX_FILES
-    assert payloads == [{"asset_ids": ids[: jobs.IDS_PER_JOB]}, {"asset_ids": ids[-1:]}]
-    assert how["at"] == AT_NOW
+    assert await temp_db.fetch_all(_JOB_ROWS, (FTS_REINDEX_FILES,)) == []
+    await seam.queue_many(["a", "b", "c", "d", "e"])
+
+    rows = await temp_db.fetch_all(_JOB_ROWS, (FTS_REINDEX_FILES,))
+    named = [json.loads(str(row["payload"]))["asset_ids"] for row in rows]
+    assert named == [["a", "b"], ["c", "d"], ["e"]]
+    assert {row["timing"] for row in rows} == {AT_NOW}
+    top = rows[0]["id"]
+    assert {row["root_id"] for row in rows} == {top}, "the set is more than one row"
+    page = await job_queue.list(tops_only=True)
+    assert [one.id for one in page.jobs] == [top]
 
 
 @pytest.mark.anyio
@@ -334,7 +342,7 @@ async def test_queue_many_logs_a_queue_that_refuses_and_raises_nothing() -> None
     from sift.slices.search.reindex import Reindexer
 
     class Broken:
-        async def enqueue_many(self, *_: object, **__: object) -> None:
+        async def enqueue(self, *_: object, **__: object) -> None:
             raise RuntimeError("the queue is unavailable")
 
     await Reindexer(database=None, queue=Broken()).queue_many(["a"])  # type: ignore[arg-type]

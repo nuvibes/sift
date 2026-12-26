@@ -12,6 +12,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import Job, JobQueue
+from sift.kernel.jobs.families import CHECKS
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.wire import Wire
 from sift.slices.auth import csrf_protect, require_admin
@@ -134,6 +135,6 @@ async def cancel_work(
     named = types_of(which)
     if named is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Name a task or one of its parts.")
-    ledger.stopped_by_hand(named[0])
+    ledger.stopped_by_hand([one for one in named[0] if one not in CHECKS])
     took = await queue.stop_types(*named)
     return Stopped(stopped=took.rows, task=await name_it(took.one))

@@ -54,6 +54,7 @@ class _Stills:
             media_jobs.LOOP_THUMBNAIL,
             {"asset_id": asset_id, "at_ms": at_ms},
             dedupe=True,
+            requested_by=None,
         )
 
 
@@ -69,15 +70,23 @@ def build_loops(app: FastAPI, store: Storage, queue: JobQueue) -> loops.LoopServ
 
 
 async def build_merges(app: FastAPI, store: Storage, queue: JobQueue) -> None:
-    """The tasks that carry out a large merge of people, Sites or songs, claimed once the search
-    index can be told; a merge a stop cut short is handed back to one, and nothing is written
-    where none is under way."""
+    """The tasks that carry out a large merge of people, Sites or songs, or a large delete of
+    people or Sites, claimed once the search index can be told; one a stop cut short is handed back
+    to its task, and nothing is written where none is under way."""
     reindexer = wiring.part_of_app(app, wiring.REINDEXER)
     people.register_handlers(
         database=store.database,
         access=store.access,
         service=wiring.part_of_app(app, people.SERVICE),
         reindexer=reindexer,
+    )
+
+    async def released() -> None:
+        # Asked for as a delete ends: the face feature is built after this.
+        await wiring.part_of_app(app, wiring.RECOGNITION).released()
+
+    people.register_deletes(
+        database=store.database, access=store.access, reindexer=reindexer, released=released
     )
     songs.register_handlers(
         database=store.database,
@@ -86,4 +95,5 @@ async def build_merges(app: FastAPI, store: Storage, queue: JobQueue) -> None:
     )
     if not store.database.damage.writing_stopped:
         await people.resume_merges(queue, store.database)
+        await people.resume_deletes(queue, store.database)
         await songs.resume_merges(queue, store.database)

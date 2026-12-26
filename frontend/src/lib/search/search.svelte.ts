@@ -8,7 +8,8 @@ import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { ReadonlyURLSearchParams } from '$app/state';
 import { quoted, valuesIn } from '$lib/search/quoting';
-import { FIRST_FEW } from '$lib/components/common/first-few';
+import { FIRST_FEW, stepFrom } from '$lib/components/common/first-few';
+import { nextStep } from '$lib/components/common/show-more.svelte';
 
 export { quoted };
 
@@ -82,7 +83,7 @@ export type Row =
 	 * The words themselves as a row, for "everything mentioning this" beside a person's own page.
 	 */
 	| { kind: 'text'; query: string }
-	/* "Show 5 more" is a row, not a button: anything outside `rows` is unreachable by keyboard. */
+	/* "Show N more" is a row, not a button: anything outside `rows` is unreachable by keyboard. */
 	| { kind: 'more'; group: Group; reveals: number };
 
 export type Group = 'match' | 'filter' | 'recent';
@@ -135,7 +136,7 @@ export class SearchBox {
 		this.sheetWanted += 1;
 	}
 
-	/* The next navigation changes HOW to search, so the sheet must not close; one-shot. */
+	/* The next navigation is the box's own press, so the sheet must not close; one-shot. */
 	switching = $state(false);
 
 	claim(who: symbol): void {
@@ -247,12 +248,13 @@ export class SearchBox {
 		/* `reveals` is what pressing it WILL show, so the label needs no arithmetic of its own. */
 		return [
 			...rows.slice(0, shown),
-			{ kind: 'more', group, reveals: Math.min(FIRST_FEW, rows.length - shown) }
+			{ kind: 'more', group, reveals: nextStep({ shown, total: rows.length }) }
 		];
 	}
 
 	showMore(group: Group): void {
-		this.#shown = { ...this.#shown, [group]: this.#shown[group] + FIRST_FEW };
+		const shown = this.#shown[group];
+		this.#shown = { ...this.#shown, [group]: shown + stepFrom(shown) };
 	}
 
 	/* The typed words, FIRST since they are what Enter does; never inside a token. */

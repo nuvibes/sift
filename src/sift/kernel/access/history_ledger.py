@@ -26,6 +26,7 @@ from sift.kernel.access.history_reads import _text_or_none
 from sift.kernel.access.history_removals import removals_named
 from sift.kernel.access.history_thing_acts import (
     DOWNLOADED_FROM,
+    STILL_LINKED,
     DownloadDay,
     acts_of_thing,
     download_days,
@@ -117,22 +118,7 @@ COUNTED_ON_ITS_PAGE = frozenset({"person", "tag", "site"})
 #: Acts whose line names what the event was about; a delete's file name exists nowhere else.
 _SAID_FROM_SUBJECTS = frozenset({"deleted"})
 
-#: Which of a file's links are still there; a site is two hops, through the username.
-_STILL_LINKED = point_read(
-    "history.still_linked",
-    """
-SELECT 'person' AS kind, person_id AS id FROM asset_people WHERE asset_id = :subject
- UNION ALL
-SELECT 'tag' AS kind, tag_id AS id FROM asset_tags WHERE asset_id = :subject
- UNION ALL
-SELECT 'site' AS kind, ac.site_id AS id
-  FROM asset_usernames link
-  JOIN usernames ac ON ac.id = link.username_id
- WHERE link.asset_id = :subject AND ac.site_id IS NOT NULL
-""",
-)
-
-#: Apart from the statement above because it serves every kind of page, not only a file.
+#: Apart from `STILL_LINKED` because it serves every kind of page, not only a file.
 _STILL_GRANTED = point_read(
     "history.still_granted",
     "SELECT subject_user_id AS id FROM acl_grants WHERE object_type = :type AND object_id = :subject",
@@ -241,7 +227,7 @@ async def _links_that_stand(
     """Every link this thing still has, as (what kind of thing it was made to, its id)."""
     standing: set[tuple[str, str]] = set()
     if kind == "asset":
-        for row in await database.fetch_all(_STILL_LINKED, {"subject": subject_id}):
+        for row in await database.fetch_all(STILL_LINKED, {"subject": subject_id}):
             standing.add((str(row["kind"]), str(row["id"])))
         # A copy whose row stands is drawn from `produced_files`; guarded, as that table is a
         # feature's.

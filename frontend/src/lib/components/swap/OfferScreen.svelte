@@ -53,7 +53,7 @@
 		type SwapWeight
 	} from './swap';
 	import SharedUnderTwo from './SharedUnderTwo.svelte';
-	import { HELD_SEEN, heldFileWords, heldWords } from './manifest';
+	import { HELD_SEEN, heldFileWords, heldWords, uncomparedWords } from './manifest';
 	import { GREYED } from '$lib/tips/greyed';
 	import { sentenceOf } from '$lib/tips/hints';
 
@@ -254,6 +254,9 @@
 			<ShowMore of={heldSteps} noun="files you have" />
 		{/if}
 		<p class="note">{heldWords(same, screen.held.length - same)} {HELD_SEEN}</p>
+	{/if}
+	{#if uncomparedWords(screen.uncompared)}
+		<p class="note">{uncomparedWords(screen.uncompared)}</p>
 	{/if}
 
 	<p class="bringing">You would receive {bringing}.</p>

@@ -252,6 +252,7 @@ JOB_REGISTRIES = (
     "_UNLISTED",
     "_BY_ITSELF",
     "_WATCHED",
+    "_OUTLIVES_ITS_FILE",
 )
 
 

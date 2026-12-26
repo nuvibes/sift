@@ -1193,6 +1193,49 @@ async def test_a_library_at_content_version_28_reads_its_heif_stills_again(
     assert all(row[1] == 5 and row[2] == "abcd" for row in rows if str(row[0]) not in again)
 
 
+async def test_a_library_at_content_version_41_offers_its_unread_files_again(
+    temp_db: Database,
+) -> None:
+    """A file left with blank fingerprints and no refusal is back to "nobody has looked", in every
+    column written blank; a refused file and a fingerprinted one keep what they have. A failed
+    read's passing mark is no refusal, nor is another picture's."""
+    blank = ("", "", "", "")
+    files = (
+        ("unread.jpg", "image", blank, None),
+        ("unread.mp4", "video", blank, None),
+        ("tried-again.jpg", "image", blank, ("fingerprints", 1)),
+        ("no-thumbnail.jpg", "image", blank, ("thumbnails", 0)),
+        ("refused.jpg", "image", blank, ("fingerprints", 0)),
+        ("small.mp4", "video", ("abcd", "ef", "", "12"), None),
+    )
+    async with temp_db.write() as connection:
+        await schema.initialize_library(connection, on_disk=0)
+        await schema.initialize_content(connection, on_disk=0)
+        for index, (name, kind, prints, mark) in enumerate(files):
+            asset_id = f"01HX00000000000000000000{index:02d}"
+            await connection.execute(
+                "INSERT INTO assets (id, identity, media_type, original_filename, added_at,"
+                " phash, videohash, oshash, video_phash) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
+                (asset_id, f"identity-{index}", kind, name, *prints),
+            )
+            if mark is not None:
+                await connection.execute(
+                    "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
+                    " VALUES (?, ?, 'not_decodable', 'no', ?, 1)",
+                    (asset_id, *mark),
+                )
+        await schema.initialize_content(connection, on_disk=41)
+        rows = await connection.execute_fetchall(
+            "SELECT original_filename, phash, videohash, oshash, video_phash FROM assets"
+        )
+    now = {str(row[0]): tuple(row[1:]) for row in rows}
+    nobody_looked = (None, None, None, None)
+    again = ("unread.jpg", "unread.mp4", "tried-again.jpg", "no-thumbnail.jpg")
+    assert {now[name] for name in again} == {nobody_looked}
+    assert now["refused.jpg"] == blank
+    assert now["small.mp4"] == ("abcd", "ef", "", "12")
+
+
 async def test_a_library_at_content_version_25_loses_the_index_over_the_unmeasured_stills(
     temp_db: Database,
 ) -> None:

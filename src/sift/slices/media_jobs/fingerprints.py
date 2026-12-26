@@ -8,11 +8,11 @@ import tempfile
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
-from sift.kernel import media
+from sift.kernel import lanes, media
 from sift.kernel import sampling as sampler
 from sift.kernel.config import Settings
 from sift.kernel.content import (
@@ -38,10 +38,10 @@ from sift.kernel.media import (
 )
 from sift.kernel.ml import steps
 from sift.kernel.ml.steps import Step, StepFailed
-from sift.kernel.subprocess import Priority
+from sift.kernel.subprocess import Priority, TookTooLong
 from sift.slices.media_jobs import ffmpeg, tuning
 from sift.slices.media_jobs.job_types import _GIF, _IMAGE, FINGERPRINT_FOR_STASH_BOXES, SettlingJobs
-from sift.slices.media_jobs.shared import Unusable, _asset_id, broken_bytes
+from sift.slices.media_jobs.shared import Unusable, _asset_id, undecodable
 
 log = get_logger(__name__)
 
@@ -195,7 +195,7 @@ async def _no_fingerprints(store: ContentStore, asset_id: str, refused: Unusable
 
 
 async def _fingerprint(
-    source: Source, probed: ffmpeg.Probed, *, settings: Settings, arriving: bool = False
+    source: Source, probed: ffmpeg.Probed, *, settings: Settings
 ) -> tuple[str | None, str | None]:
     """The near-duplicate fingerprints: one for a frame, one for the whole thing.
 
@@ -203,7 +203,7 @@ async def _fingerprint(
     two are different lengths on purpose, so nothing can compare a photograph to a video.
     """
     if source.asset.media_type == _IMAGE:
-        frame = await _grey_frame(source.path, 0, settings=settings, raise_unread=arriving)
+        frame = await _grey_frame(source.path, 0, settings=settings)
         (one,) = await _hashes_of([frame])
         return one, None
 
@@ -232,7 +232,7 @@ async def _video_phash(source: Source, probed: ffmpeg.Probed, *, settings: Setti
 
     Twenty-five stills at moments from the running time, as a grid reduced to one number. No
     running time, or a still that reads back nothing, is no fingerprint rather than a wrong one.
-    Nothing here fails the caller but a refusal that means the bytes are broken.
+    Nothing here fails the caller but a refusal of the bytes, or a read that failed.
     """
     if not probed.duration_seconds:
         return None
@@ -253,6 +253,7 @@ async def _video_phash(source: Source, probed: ffmpeg.Probed, *, settings: Setti
                 output=ffmpeg.STASH_BOX_OUTPUT,
                 settings=settings,
                 time_limit=tuning.SUBPROCESS_TIMEOUT_SECONDS,
+                raise_unread=True,
             )
             if any(one is None for one in files):
                 return None
@@ -262,9 +263,7 @@ async def _video_phash(source: Source, probed: ffmpeg.Probed, *, settings: Setti
         if "unread" in answer:
             raise OSError(str(answer["unread"]))
         return None if answer["hash"] is None else str(answer["hash"])
-    except (ffmpeg.FFmpegError, ValueError) as exc:
-        if isinstance(exc, ffmpeg.FFmpegError) and media.is_broken_data(str(exc)):
-            raise
+    except ValueError as exc:
         log.warning("probe.no_stash_box_fingerprint", asset_id=source.asset.id, reason=str(exc))
         return None
 
@@ -338,10 +337,11 @@ async def _hashes_of(frames: Sequence[bytes | None]) -> list[str | None]:
 
 
 async def _grey_frames(
-    path: Path, timestamps: Sequence[int], *, settings: Settings, raise_unread: bool = False
+    path: Path, timestamps: Sequence[int], *, settings: Settings
 ) -> list[bytes | None]:
     """The frames at these moments, each reduced to what the fingerprint reads, in order. None
-    where there is nothing there (a seek past the last frame; see `media.raw_moments`)."""
+    where there is nothing there (a seek past the last frame; see `media.raw_moments`); a read that
+    failed raises."""
     size = perceptual.HASH_FRAME_SIZE
     return await raw_moments(
         path,
@@ -351,18 +351,14 @@ async def _grey_frames(
         frame_bytes=size * size,
         settings=settings,
         time_limit=tuning.SUBPROCESS_TIMEOUT_SECONDS,
-        raise_unread=raise_unread,
+        raise_unread=True,
     )
 
 
-async def _grey_frame(
-    path: Path, timestamp_ms: int, *, settings: Settings, raise_unread: bool
-) -> bytes | None:
+async def _grey_frame(path: Path, timestamp_ms: int, *, settings: Settings) -> bytes | None:
     """One frame, reduced to what the fingerprint reads. None if there is nothing there. The
     one-moment form of `_grey_frames`, for a still."""
-    (frame,) = await _grey_frames(
-        path, [timestamp_ms], settings=settings, raise_unread=raise_unread
-    )
+    (frame,) = await _grey_frames(path, [timestamp_ms], settings=settings)
     return frame
 
 
@@ -387,13 +383,15 @@ def _has_its_fingerprints(asset: Asset) -> bool:
     return None not in (asset.phash, asset.videohash, asset.oshash, asset.video_phash)
 
 
-def _from(skip: int) -> dict[str, int] | None:
-    """The fingerprint chain's payload for a page, and nothing for the first one.
+def _from(skip: int, *, wrote: bool) -> dict[str, int | bool]:
+    """The fingerprint chain's payload for a page after the first: how many files it left behind,
+    which it is not to meet again, and whether any page has written."""
+    return {**({"skip": skip} if skip else {}), **({WROTE: True} if wrote else {})}
 
-    Nothing rather than `{"skip": 0}`: the settle collapses requests by matching the payload
-    exactly, so a first page carrying a field would no longer collapse onto an import's request.
-    """
-    return {"skip": skip} if skip else None
+
+#: In a page's payload: an earlier page of this chain recorded something, so what reads the
+#: fingerprints is asked for at the end whatever the last page did.
+WROTE = "wrote"
 
 
 def _may_step_over(skipped: int) -> bool:
@@ -420,8 +418,11 @@ async def fingerprint_stash_box(
     # payload rather than stored: anything that asks for the pass afresh reads from the beginning,
     # which is what makes a drive coming back fix itself.
     skipped = int(context.payload.get("skip", 0) or 0)
+    wrote = context.payload.get(WROTE) is True
     ids = await store.unfingerprinted(tuning.FINGERPRINT_BATCH, skip=skipped)
     if not ids:
+        if wrote:
+            await context.queue.settle_into(settles_into)
         return
 
     log.info("stash_box.backfill_start", count=len(ids), skip=skipped)
@@ -440,21 +441,35 @@ async def fingerprint_stash_box(
         "stash_box.backfill_done", read=len(ids), recorded=recorded, fingerprinted=fingerprinted
     )
     await _after_the_page(
-        context, page=len(ids), skipped=skipped, recorded=recorded, settles_into=settles_into
+        context,
+        page=len(ids),
+        skipped=skipped,
+        recorded=recorded,
+        wrote=wrote or recorded > 0,
+        settles_into=settles_into,
     )
 
 
 async def _after_the_page(
-    context: JobContext, *, page: int, skipped: int, recorded: int, settles_into: SettlingJobs
+    context: JobContext,
+    *,
+    page: int,
+    skipped: int,
+    recorded: int,
+    wrote: bool,
+    settles_into: SettlingJobs,
 ) -> None:
     """Ask for the chain's next page (at the chain's own urgency, read from the row), step over a
     stuck one, or ask for what reads the result."""
     # **`recorded` is what makes this terminate, and a full batch alone is not**: a file on a
     # drive that is not plugged in stays in the work list, so the next page would be the same page.
     if page == tuning.FINGERPRINT_BATCH and recorded > 0:
-        # What this page recorded has left the work list, so the same offset is the next batch.
+        # What this page recorded has left the work list; what it could not read is stepped over,
+        # so no file is read twice by one chain.
         await context.queue.enqueue_when_settled(
-            FINGERPRINT_FOR_STASH_BOXES, _from(skipped), priority=context.job.priority
+            FINGERPRINT_FOR_STASH_BOXES,
+            _from(skipped + page - recorded, wrote=wrote),
+            priority=context.hands_out_at,
         )
     elif recorded == 0 and page == tuning.FINGERPRINT_BATCH and _may_step_over(skipped):
         # NOTHING RECORDED, AND THERE IS MORE BEHIND IT: a drive that is away, or files the decoder
@@ -463,11 +478,11 @@ async def _after_the_page(
         log.info("stash_box.backfill_stepped_over", skipped=skipped, count=page)
         await context.queue.enqueue_when_settled(
             FINGERPRINT_FOR_STASH_BOXES,
-            _from(skipped + page),
-            priority=context.job.priority,
+            _from(skipped + page, wrote=wrote),
+            priority=context.hands_out_at,
         )
-    elif recorded > 0:
-        # The chain's last page, and it wrote something. The duplicate sweep probing settles into
+    elif wrote:
+        # The chain's last page, and the chain wrote something. The duplicate sweep probing settles into
         # ran before this chain started, so it compared fingerprints that did not exist yet.
         await context.queue.settle_into(settles_into)
 
@@ -478,19 +493,34 @@ async def fingerprint_one(
     *,
     settings: Settings,
     arriving: bool = False,
+    has_retries: bool = False,
     source: Source | None = None,
 ) -> bool | None:
     """Every near-duplicate fingerprint for one file, recorded. The unit the sweep, the Build and an
     arriving file's own job share; `arriving` is that last one's, and writes no line of history
     (see `ContentStore.record_fingerprints`). `source` is the file as a caller already resolved it.
 
-    None where the file could not be reached, left for the next pass. Otherwise whether the
-    stash-box grid was made; a file that is there and will not be read gets empty fingerprints.
+    Whether the stash-box grid was made; a file whose bytes the decoder refuses is written down.
+    A read that failed is never written as that: it raises for a job that `has_retries`, and is
+    None otherwise, the file left for the next pass. That job, which is this file's alone, is also
+    failed by the refusal.
     """
-    written, _refused = await _fingerprint_one(
-        store, asset_id, settings=settings, arriving=arriving, source=source
+    written, refused = await _fingerprint_one(
+        store,
+        asset_id,
+        settings=settings,
+        arriving=arriving,
+        has_retries=has_retries or arriving,
+        source=source,
     )
+    if has_retries and refused is not None:
+        raise _in_the_files_words(refused) from refused
     return written
+
+
+def _in_the_files_words(refused: Unusable) -> Unusable:
+    """The refusal as a failed task says it: in the words the file's page uses."""
+    return Unusable(why_left_out(refused.code, str(refused)), reason=refused.reason)
 
 
 async def _fingerprint_one(
@@ -499,6 +529,7 @@ async def _fingerprint_one(
     *,
     settings: Settings,
     arriving: bool,
+    has_retries: bool,
     source: Source | None,
 ) -> tuple[bool | None, Unusable | None]:
     """`fingerprint_one`, and the refusal written on the file where it could not be read."""
@@ -506,45 +537,30 @@ async def _fingerprint_one(
         try:
             source = await resolve_decodable(store, asset_id, settings=settings)
         except (MissingAsset, NoReadableCopy):
-            if arriving:
-                # The file's own job says so: held while its drive is away, failed where it is gone.
+            if has_retries:
+                # The file's own task says so: held while its drive is away, failed where it is gone.
                 raise
             return None, None
 
     video = source.asset.media_type not in (_IMAGE, _GIF)
     try:
-        probed = await probed_of(store, source, settings=settings)
-        async with _read_once(source, probed, settings=settings):
-            frame, whole = await _fingerprint(source, probed, settings=settings, arriving=arriving)
-            # Video only, as probing has it: a stash-box value for a photograph or a GIF would
-            # have nothing to compare to, and a file that can never satisfy the query never
-            # leaves it.
-            exact = await hashing.oshash_file(source.path) if video else None
-            scene = await _video_phash(source, probed, settings=settings) if video else None
-    except (ffmpeg.FFmpegError, OSError) as exc:
-        refused = broken_bytes(exc) if isinstance(exc, ffmpeg.FFmpegError) else None
-        if refused is None and arriving:
-            # An arriving file's own job keeps its retries for anything that is not about the
-            # BYTES (a share that blinked): a permanent empty answer on a good file cannot be
-            # taken back. The passes over the library have no retry, so they write one.
+        measured = await _measured(store, source, settings=settings)
+    except (ffmpeg.FFmpegError, OSError, hashing.FileStillChanging) as exc:
+        if has_retries:
             raise
-        await _unreadable(store, asset_id, source, exc, refused, arriving=arriving, video=video)
-        return False, refused
+        await _left_for_the_next_pass(store, asset_id, exc)
+        return None, None
+    if isinstance(measured, Unusable):
+        await _unreadable(store, asset_id, source, measured, arriving=arriving, video=video)
+        return False, measured
 
-    if frame is None:
-        # Not one frame decoded: a still the decoder refused says so here, never as a fingerprint.
-        nothing = Unusable("no frame of this file could be decoded")
-        await _unreadable(store, asset_id, source, nothing, nothing, arriving=arriving, video=video)
-        return False, nothing
-
+    frame, whole, exact, scene = measured
     if video and exact is None:
         # Too small to have an exact-file hash at all, which is also permanent: empty, not NULL.
         exact = ""
     await store.record_fingerprints(
         asset_id,
-        # A file that read but yielded no usable frame gets the same empty answer: NULL means
-        # nobody has looked, and this pass has.
-        phash=frame if frame is not None else "",
+        phash=frame,
         videohash=(
             None if source.asset.media_type == _IMAGE else (whole if whole is not None else "")
         ),
@@ -558,30 +574,87 @@ async def _fingerprint_one(
     return scene is not None, None
 
 
+class _Measured(NamedTuple):
+    """What one file gave; `exact` and `scene` are a video's only."""
+
+    frame: str
+    whole: str | None
+    exact: str | None
+    scene: str | None
+
+
+async def _measured(
+    store: ContentStore, source: Source, *, settings: Settings
+) -> _Measured | Unusable:
+    """The file's fingerprints, or its refusal once the decoder has refused it twice.
+
+    A read cut short is refused in the words a damaged file is, so between the two a picture is
+    read to its end, and the second look decodes afresh. A read that failed raises.
+    """
+    first = await _looked_at(store, source, settings=settings)
+    if not isinstance(first, Unusable):
+        return first
+    if source.asset.media_type in (_IMAGE, _GIF):
+        size = (await lanes.read(source.path, source.path.stat)).st_size
+        await hashing.whole_digest_of(source.path, size)
+    with media.prepared(media.PreparedFrames()):
+        return await _looked_at(store, source, settings=settings)
+
+
+async def _looked_at(
+    store: ContentStore, source: Source, *, settings: Settings
+) -> _Measured | Unusable:
+    video = source.asset.media_type not in (_IMAGE, _GIF)
+    try:
+        probed = await probed_of(store, source, settings=settings)
+        async with _read_once(source, probed, settings=settings):
+            frame, whole = await _fingerprint(source, probed, settings=settings)
+            # Video only, as probing has it: a stash-box value for a photograph or a GIF would
+            # have nothing to compare to, and a file that can never satisfy the query never
+            # leaves it.
+            exact = await hashing.oshash_file(source.path) if video else None
+            scene = await _video_phash(source, probed, settings=settings) if video else None
+    except ffmpeg.FFmpegError as exc:
+        if not media.refuses_the_bytes(str(exc)):
+            raise
+        return undecodable(exc)
+    if frame is None:
+        return Unusable("no frame of this file could be decoded")
+    return _Measured(frame, whole, exact, scene)
+
+
+async def _left_for_the_next_pass(store: ContentStore, asset_id: str, exc: Exception) -> None:
+    """Say on the file that its read failed. Transient, so the next pass still offers it and the
+    next scan reads it again."""
+    log.warning("stash_box.read_failed", asset_id=asset_id, reason=str(exc))
+    out_of_time = isinstance(exc.__cause__, TookTooLong)
+    await store.record_verdict(
+        asset_id,
+        VerdictProduct.FINGERPRINTS,
+        code="timed_out" if out_of_time else "unreadable",
+        reason="This file couldn't be read just now.",
+        transient=True,
+    )
+
+
 async def _unreadable(
     store: ContentStore,
     asset_id: str,
     source: Source,
-    exc: Exception,
-    refused: Unusable | None,
+    refused: Unusable,
     *,
     arriving: bool,
     video: bool,
 ) -> None:
-    """Write down a file whose fingerprints could not be taken.
-
-    A refusal about the bytes is written on the file in the decoder's own words; every column the
-    file's kind is asked for is written empty, since one left NULL brings it straight back.
-    """
-    if refused is not None:
-        await _no_fingerprints(store, asset_id, refused)
-        # AND WHAT THE FILE ALREADY HAD IS KEPT: empties would blank numbers it was given while
-        # it still decoded, and the verdict is what stops it being offered again. An arriving
-        # file's job writes no empties at all.
-        if arriving or _has_any_fingerprint(source.asset):
-            log.info("stash_box.refused_kept", asset_id=asset_id, reason=str(refused))
-            return
-    log.warning("stash_box.unreadable", asset_id=asset_id, reason=str(exc))
+    """Write down a file the decoder refused, in the decoder's own words, every column its kind is
+    asked for empty (`ContentStore.clear_verdicts` takes both back)."""
+    await _no_fingerprints(store, asset_id, refused)
+    # What the file already had is kept: empties would blank numbers it was given while it still
+    # decoded. An arriving file's job writes no empties at all.
+    if arriving or _has_any_fingerprint(source.asset):
+        log.info("stash_box.refused_kept", asset_id=asset_id, reason=str(refused))
+        return
+    log.warning("stash_box.unreadable", asset_id=asset_id, reason=str(refused))
     await store.record_fingerprints(
         asset_id,
         phash="",
@@ -612,10 +685,14 @@ async def fingerprint_arrival(
         return
     with timing_hook("fingerprint.file", asset_id=asset_id, media_type=asset.media_type):
         _written, refused = await _fingerprint_one(
-            context.content, asset_id, settings=settings, arriving=True, source=None
+            context.content,
+            asset_id,
+            settings=settings,
+            arriving=True,
+            has_retries=True,
+            source=None,
         )
     if refused is not None:
-        # In the words the file's page uses.
-        raise Unusable(why_left_out(refused.code, str(refused)), reason=refused.reason) from refused
+        raise _in_the_files_words(refused) from refused
     await context.queue.settle_into(settles_into)
     await context.set_progress(1.0)

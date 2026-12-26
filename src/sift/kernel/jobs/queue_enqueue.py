@@ -19,6 +19,8 @@ from sift.kernel.jobs.tuning import (
     DEFAULT_MAX_ATTEMPTS,
     DEFAULT_PRIORITY,
     MAX_ATTEMPTS_CEILING,
+    PRESSED_FILE_PRIORITY,
+    PRESSED_PRIORITY,
     PRIORITY_MAX,
     PRIORITY_MIN,
     SETTLE_LONGEST_SECONDS,
@@ -163,7 +165,7 @@ class Enqueuing(QueueCore):
         job_type: str,
         payload: Mapping[str, Any] | None = None,
         *,
-        priority: int = DEFAULT_PRIORITY,
+        priority: int | None = None,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         parent_id: str | None = None,
         run_after: int | None = None,
@@ -176,9 +178,9 @@ class Enqueuing(QueueCore):
     ) -> str:
         """Add a job. Returns its id.
 
-        A lower `priority` runs first; equal priorities run oldest first. `run_after` is a unix time
-        before which no worker may take it (None: as soon as one is free), a column rather than a
-        timer, so a time already past is simply claimable now and catching up works.
+        A lower `priority` runs first, the oldest of equals first; left out, a press for now is
+        `PRESSED_PRIORITY` and the rest ordinary. `run_after` is a unix time before which no worker
+        may take it (None: as soon as one is free), so a time already past is claimable now.
 
         An unregistered type is refused here, where the mistake is (`require_handler=False` is for
         a handler registered later, and for tests). Work switched off raises `JobSwitchedOff`.
@@ -302,7 +304,7 @@ class Enqueuing(QueueCore):
         job_type: str,
         payloads: Sequence[Mapping[str, Any]],
         *,
-        priority: int = DEFAULT_PRIORITY,
+        priority: int | None = None,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         require_handler: bool = True,
         dedupe: bool = False,
@@ -313,10 +315,11 @@ class Enqueuing(QueueCore):
         adopted: list[str] | None = None,
     ) -> list[str]:
         """Add one job of one type per payload, in ONE write transaction (`enqueue`'s checks once
-        for the batch, `dedupe` per row). Returns the ids in order. A press (`requested_by`) is one
-        family: a head row named `title` with every new file a step under it. `adopt_into` makes
-        each waiting row of another family a collapse met a step of that job (`_ADOPT`), in the
-        same write; the ids taken over are added to `adopted`."""
+        for the batch, `dedupe` per row). Returns the ids in order. A press (`requested_by`) is
+        `PRESSED_FILE_PRIORITY` where no `priority` is named, and one family: a head row named
+        `title` with every new file a step under it. `adopt_into` makes each waiting row of another
+        family a collapse met a step of that job (`_ADOPT`), in the same write; the ids taken over
+        are added to `adopted`."""
         if not payloads:
             return []
         priority, timing = await self._admit(
@@ -327,6 +330,7 @@ class Enqueuing(QueueCore):
             at=at,
             parent_id=None,
             require_handler=require_handler,
+            pressed=PRESSED_FILE_PRIORITY,
         )
         rows = [
             self._row(
@@ -412,25 +416,30 @@ class Enqueuing(QueueCore):
         self,
         job_type: str,
         *,
-        priority: int,
+        priority: int | None,
         max_attempts: int,
         requested_by: str | None,
         at: str | None,
         parent_id: str | None,
         require_handler: bool,
         held_to_urgency: bool = True,
+        pressed: int = PRESSED_PRIORITY,
     ) -> tuple[int, str | None]:
         """Whether this kind of work may be queued at all, and at what urgency and timing.
 
         The half of `enqueue` that is about the TYPE rather than the row, written once so that
         `enqueue_many` refuses and raises exactly what `enqueue` does. Returns the priority after
-        the type's ceiling and the timing word.
+        the type's ceiling and the timing word. A request that names no `priority` is `pressed`
+        where it is a press for now, and ordinary where it is Sift's own or waits for quiet hours.
         """
         from sift.kernel.jobs.worker_pool import registered_handlers, registered_urgency
 
         if at is not None and at not in ATS:
             raise ValueError(f"at must be one of {', '.join(ATS)}")
         timing = at if at is not None else (AT_NOW if requested_by is not None else None)
+        if priority is None:
+            is_press = requested_by is not None and timing == AT_NOW
+            priority = pressed if is_press else DEFAULT_PRIORITY
 
         # ONE URGENCY PER KIND OF WORK, declared at the handler (`register_handler(urgency=...)`),
         # so a pass asked for two ways cannot run twice for one answer. Only ever downwards.
@@ -582,7 +591,7 @@ class Enqueuing(QueueCore):
         payload: Mapping[str, Any] | None = None,
         *,
         delay: int = BATCH_SETTLE_SECONDS,
-        priority: int = DEFAULT_PRIORITY,
+        priority: int | None = None,
         requested_by: str | None = None,
     ) -> str:
         """Ask for whole-library work once the batch that asked for it has stopped arriving.
@@ -601,6 +610,8 @@ class Enqueuing(QueueCore):
         """
         from sift.kernel.jobs.worker_pool import keeps_its_urgency, registered_urgency
 
+        if priority is None:
+            priority = DEFAULT_PRIORITY if requested_by is None else PRESSED_PRIORITY
         asking = ASKED_AT.get()
         ceiling = registered_urgency(job_type) or PRIORITY_MIN
         if asking is not None and not keeps_its_urgency(job_type):

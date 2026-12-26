@@ -1130,14 +1130,15 @@ def test_a_named_picture_size_is_a_band_and_not_a_number() -> None:
 
 
 def test_a_file_size_written_in_a_unit_covers_that_unit() -> None:
-    """A size in a unit covers that unit; no two files share a byte count."""
+    """A size in a unit covers that unit, in thousands as every size on screen is said; no two
+    files share a byte count."""
     assert scalar(Term(Field.SIZE, "500mb"), now=NOW) == AllOf(
         (
-            Where("size_min", (500 * 1024**2,)),
-            Where("size_max", (501 * 1024**2 - 1,)),
+            Where("size_min", (500_000_000,)),
+            Where("size_max", (500_999_999,)),
         )
     )
-    assert scalar(Term(Field.SIZE, "1.5gb+"), now=NOW) == Where("size_min", (int(1.5 * 1024**3),))
+    assert scalar(Term(Field.SIZE, "1.5gb+"), now=NOW) == Where("size_min", (1_500_000_000,))
 
 
 def test_a_codec_is_folded_onto_the_spelling_the_probe_wrote() -> None:

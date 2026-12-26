@@ -48,6 +48,25 @@ it('opens on a greyed control, which is where it says why', async () => {
 	expect(bubble.querySelector('.heading')).not.toBeNull();
 });
 
+it('keeps its reason up when the greyed control is pressed, and goes when a live one is', async () => {
+	const press = () => {
+		host
+			?.querySelector('button')
+			?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		flushSync();
+	};
+	await opened(true);
+	press();
+	expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Library tasks');
+
+	unmount(mounted!);
+	mounted = undefined;
+	host?.remove();
+	await opened(false);
+	press();
+	expect(document.querySelector('[role="tooltip"]')).toBeNull();
+});
+
 it('leaves on Escape', async () => {
 	await opened();
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

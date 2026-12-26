@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +42,15 @@ PYTHON_BUILD = _declared_build()
 
 class ReleaseFailed(RuntimeError):
     """A step did not succeed, said in one sentence. Nothing later is attempted."""
+
+
+def as_spawned(command: list[str]) -> tuple[str | list[str], bool]:
+    """What `subprocess.run` takes for a command, and whether through a shell: on Windows a `.cmd`
+    or `.bat` runs only through one, as one quoted line, so a path with a space stays one word."""
+    program = shutil.which(command[0]) or command[0]
+    script = sys.platform == "win32" and program.lower().endswith((".cmd", ".bat"))
+    resolved = [program, *command[1:]]
+    return (subprocess.list2cmdline(resolved) if script else resolved), script
 
 
 def _sha256(path: Path) -> str:

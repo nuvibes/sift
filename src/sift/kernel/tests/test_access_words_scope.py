@@ -210,6 +210,26 @@ async def test_a_kept_list_answers_only_its_own_viewer_and_words(
     assert await access.word_matches(actors.admin, _searched("zqxv")) is None
 
 
+async def test_a_guest_made_an_admin_searches_past_the_list_kept_for_them(
+    access: Repository, actors: Actors, library: set[str], temp_db: Database
+) -> None:
+    """The list holds the files they were shown as a guest, and an admin is shown every match,
+    whichever order the wall is in and in each column beside it."""
+    searched = _searched("zqxv")
+    kept = await access.word_matches(actors.guest, searched)
+    assert kept is not None and kept.count == 1
+    await temp_db.execute("UPDATE users SET role = 'admin' WHERE id = ?", (actors.guest.id,))
+    promoted = replace(actors.guest, role=actors.admin.role)
+
+    page = await access.visible_assets(
+        promoted, limit=200, asset_filter=searched, sort="newest", words=kept
+    )
+    media = await access.facet_counts(promoted, "media", asset_filter=searched, words=kept)
+
+    assert page.total == len(page.items) == _HIDDEN_MATCHES + 1
+    assert [(one.value, one.count) for one in media] == [("video", _HIDDEN_MATCHES + 1)]
+
+
 async def test_what_a_kept_word_list_stands_on_moves_when_the_index_is_written(
     access: Repository, actors: Actors, library: set[str], temp_db: Database
 ) -> None:

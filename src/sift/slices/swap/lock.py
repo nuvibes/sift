@@ -53,6 +53,10 @@ class LockFailed(ConnectionError):
     """The connection could not be locked: wrong key, no key, no answer, or no handshake in time."""
 
 
+class ProxyFailed(LockFailed):
+    """This device's own tunnel gave no way out: nothing was dialled."""
+
+
 class KeyRefused(LockFailed):
     """The host answered and the handshake failed on TLS itself, or was dropped half-way: most
     often the key was not one it holds. What any dialler learns from a failed handshake, and
@@ -148,10 +152,13 @@ async def _through_proxy(
     """A plain connection to `address:port` through an HTTP CONNECT proxy on this device."""
     parts = urlsplit(proxy)
     if parts.scheme != "http" or not parts.hostname or parts.port is None:
-        raise LockFailed("the tunnel's proxy isn't an address Sift can use")
-    reader, writer = await asyncio.wait_for(
-        asyncio.open_connection(parts.hostname, parts.port), seconds
-    )
+        raise ProxyFailed("the tunnel's proxy isn't an address Sift can use")
+    try:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(parts.hostname, parts.port), seconds
+        )
+    except (TimeoutError, OSError) as error:
+        raise ProxyFailed("the tunnel's proxy didn't answer") from error
     target = f"{address}:{port}"
     writer.write(f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n".encode("ascii"))
     try:

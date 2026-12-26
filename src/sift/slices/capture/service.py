@@ -14,7 +14,7 @@ from sift.kernel.content import CHUNK_BYTES, LibraryStore
 from sift.kernel.destination import Destination, resolve_destination
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import PRESSED_FILE_PRIORITY, JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import Part
 from sift.slices.capture.jobs import IMPORT
@@ -75,7 +75,7 @@ class CaptureService:
         }
         if screenshot_of is not None:
             payload["screenshot_of"] = screenshot_of
-        job_id = await self._queue.enqueue(IMPORT, payload)
+        job_id = await self._queue.enqueue(IMPORT, payload, priority=PRESSED_FILE_PRIORITY)
         log.info("capture.staged", job_id=job_id, origin=str(origin))
         return job_id
 

@@ -511,7 +511,7 @@ describe("the phone's sheet", () => {
 
 	it('shuts on Escape, and the bar hears it', async () => {
 		await openSheet({ filterable: true, sorts: ORDERS });
-		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
 		expect(screenBar.open).toBeNull();
 	});

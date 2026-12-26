@@ -379,7 +379,7 @@ async def ask_for_creator_pictures(
         return
     try:
         for one in owed:
-            await queue.enqueue(STASH_CREATOR_PICTURE, one, dedupe=True)
+            await queue.enqueue(STASH_CREATOR_PICTURE, one, dedupe=True, requested_by=None)
     except Exception as exc:
         log.info("stashbox.creator_picture.not_queued", detail=str(exc))
 
@@ -416,6 +416,8 @@ def register_picture_handler(*, service: StashBoxService, pictures: CreatorPictu
         lambda context: keep_creator_picture(context, service=service, pictures=pictures),
         name="Keeping a creator's picture from a stash-box",
         alone=True,
+        # The picture is the creator's: the file only brought the username.
+        outlives_its_file=True,
     )
 
 
@@ -513,8 +515,7 @@ async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps
         await context.enqueue_child(
             STASH_SCAN,
             child,
-            # At the sweep's own urgency.
-            priority=context.job.priority,
+            priority=context.hands_out_at,
         )
 
     reached = offset + walked
@@ -536,7 +537,7 @@ async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps
         # A run that began as Sift's stays Sift's.
         if asked_by is not None:
             following["viewer"] = viewer.id
-        await context.enqueue_child(STASH_SWEEP, following, priority=context.job.priority)
+        await context.enqueue_child(STASH_SWEEP, following, priority=context.hands_out_at)
     else:
         await service.record_asking(
             actor=Actor.sift(VIA_STASH) if asked_by is None else Actor.user(viewer.id),
@@ -545,7 +546,7 @@ async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps
         )
         # People a box invented before they were linked are asked once a sweep ran with that box on.
         if await inventions_owed(service):
-            await context.enqueue_child(STASH_LINK_INVENTED, {}, priority=context.job.priority)
+            await context.enqueue_child(STASH_LINK_INVENTED, {}, priority=context.hands_out_at)
     await context.set_note(_swept(queued=queued, done=done))
     log.info("stashbox.sweep.queued", queued=queued, seen=reached, total=page.total)
 

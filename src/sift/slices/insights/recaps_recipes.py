@@ -15,7 +15,9 @@ from datetime import date, timedelta
 from operator import attrgetter
 
 from sift.kernel.access import arrivals
+from sift.kernel.access.merging import staying
 from sift.kernel.db import Database, in_clause
+from sift.kernel.sql_splice import splice
 from sift.slices.insights import statements, store, together
 from sift.slices.insights.metrics import split_file_key
 from sift.slices.insights.recaps_cards import (
@@ -213,10 +215,16 @@ _FIRST_VIEWED = (
 )
 
 
-_PEOPLE_NAMES = "SELECT id, name FROM people WHERE id IN (?*)"
+_PEOPLE_NAMES = splice(
+    "SELECT p.id, p.name FROM people p WHERE p.id IN (?*) AND {{STAYS}}",
+    STAYS=staying("'person'", "p.id"),
+)
 
 
-_SITE_NAMES = "SELECT id, name FROM sites WHERE id IN (?*)"
+_SITE_NAMES = splice(
+    "SELECT s.id, s.name FROM sites s WHERE s.id IN (?*) AND {{STAYS}}",
+    STAYS=staying("'site'", "s.id"),
+)
 
 
 _TAG_NAMES = "SELECT id, name FROM tags WHERE id IN (?*)"

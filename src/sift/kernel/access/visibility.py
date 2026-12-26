@@ -132,7 +132,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 44
+VERSION = 45
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -640,7 +640,23 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (41, 42, _alone(leave_what_is_taken)),
         (1, 43, _alone(read_what_is_still_theirs)),
         (42, 44, _alone(hide_without_staging)),
+        (31, 45, _alone(band_sizes_in_thousands)),
     )
+
+
+async def band_sizes_in_thousands(connection: Connection) -> None:
+    """The version 45 step, safe to run again: a file's size band is cut in thousands, as sizes are
+    said on screen. The triggers and the views are rewritten to the new cuts, and the counts of
+    the files' measures are dropped and filled again after start-up. A library from before those
+    counts were kept has none to drop."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    # With the triggers there, as a wall's totals follow its counts by one.
+    for statement in visibility_by_media.MEASURES_STARTED_OVER:
+        # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+        await connection.execute(statement)
+    await visibility_due.write_views(connection, _due_views())
+    log.info("visibility.sizes_in_thousands")
 
 
 async def hide_without_staging(connection: Connection) -> None:

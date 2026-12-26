@@ -21,3 +21,8 @@ def size_said(size: int) -> str:
         step += 1
     places = _WHOLE if step == 0 or amount >= 10 else _TENTH
     return f"{Decimal(amount).quantize(places, ROUND_HALF_UP)} {_UNITS[step]}"
+
+
+def megabytes(size: int | None) -> int | None:
+    """Whole megabytes as `size_said` counts them, for a field that carries the number alone."""
+    return None if size is None else (size + 500_000) // 1_000_000

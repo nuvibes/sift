@@ -214,8 +214,8 @@ async def test_the_sheet_is_told_how_many_are_inside_an_archive(
     member = await add_member(managed, content_store, settings)
     loose = await add_file(managed, "clip.mp4")
 
-    assert await deleter.inside_archives([member.asset.id, loose.asset.id], actor=admin) == 1
-    assert await deleter.inside_archives([loose.asset.id], actor=admin) == 0
+    assert (await deleter.reach([member.asset.id, loose.asset.id], actor=admin))[0] == 1
+    assert (await deleter.reach([loose.asset.id], actor=admin))[0] == 0
 
 
 async def test_a_folder_delete_leaves_the_pictures_of_an_archive_with_it(

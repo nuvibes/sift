@@ -69,6 +69,9 @@ describe('how a swap ended', () => {
 		['lost', 'The connection to NY-711 was lost'],
 		['disk full', 'This device ran out of disk space'],
 		['not taken', "NY-711 didn't accept the token"],
+		['not reached', "Sift couldn't reach NY-711"],
+		['tunnel down', "Your tunnel couldn't carry the swap"],
+		['device key', "Sift couldn't open the key for your device id"],
 		['something new', 'The swap ended'],
 		[null, 'The swap ended']
 	])('%s is said in words', (reason, said) => {

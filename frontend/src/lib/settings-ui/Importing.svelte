@@ -144,21 +144,28 @@
 
 	/* What a stage's row says beside its button: how many of EACH thing is missing, by name, and
 	 * how long that takes as Activity's Time left says it, a range or Calculating. */
-	function countNote(products: readonly string[]): string | undefined {
+	function countNote(products: readonly string[], stage: string): string | undefined {
 		if (sheet === null) return undefined;
 		const missing = rowsOf(products).filter((row) => row.files > 0);
 		// Nothing missing is not the word for files that were tried and could not be made: those
 		// are the row's foot line, and a note beside it would contradict it.
 		if (missing.length === 0)
-			return cannotIn(products).length > 0 ? undefined : COPY.nothingMissing;
+			return cannotIn(products).length > 0 || underWay(stage) ? undefined : COPY.nothingMissing;
 		const parts = missing.map(
 			(row) => `${row.files.toLocaleString()} ${naming(row.label, row.files)}`
 		);
 		const about = stageTime(activity.page, products);
-		if (about === null) return `${parts.join(', ')}.`;
+		// Paused, the row's chip says why there is no time.
+		if (about === null || taskList.row(stage)?.paused) return `${parts.join(', ')}.`;
 		// A sentence of the pass's own (Calculating, or why it stopped) rather than a range.
 		if (/^[A-Z]/.test(about)) return COPY.untimed(parts.join(', '), about);
 		return COPY.about(parts.join(', '), about);
+	}
+
+	/** Whether a stage's task runs or has runs queued, so nothing missing yet is not up to date. */
+	function underWay(stage: string): boolean {
+		const task = taskList.row(stage);
+		return task !== undefined && (task.running || task.waiting > 0);
 	}
 
 	/** The products in a stage a run has given up on, with how many files each. */
@@ -186,7 +193,7 @@
 	const scanNote = $derived.by(() => {
 		if (sheet === null) return undefined;
 		if (outOfReach.length > 0) return COPY.scan.outOfReach(sheet.unread, outOfReach);
-		if (sheet.unread === 0) return COPY.scan.nothingWaiting;
+		if (sheet.unread === 0) return underWay('scan') ? undefined : COPY.scan.nothingWaiting;
 		return COPY.scan.waiting(sheet.unread);
 	});
 
@@ -274,14 +281,16 @@
 	{/if}
 {/snippet}
 {#snippet generateFacts()}
-	{#if countNote(GENERATE_PRODUCTS)}
-		<span class="count sentence" data-count="generate">{countNote(GENERATE_PRODUCTS)}</span>
+	{@const note = countNote(GENERATE_PRODUCTS, 'generate')}
+	{#if note}
+		<span class="count sentence" data-count="generate">{note}</span>
 	{/if}
 	{@render gaveUp(GENERATE_PRODUCTS, COPY.generate.cannot)}
 {/snippet}
 {#snippet identifyFacts()}
-	{#if countNote(IDENTIFY_PRODUCTS)}
-		<span class="count sentence" data-count="identify">{countNote(IDENTIFY_PRODUCTS)}</span>
+	{@const note = countNote(IDENTIFY_PRODUCTS, 'identify')}
+	{#if note}
+		<span class="count sentence" data-count="identify">{note}</span>
 	{/if}
 	{@render gaveUp(IDENTIFY_PRODUCTS, COPY.identify.cannot)}
 {/snippet}
@@ -322,10 +331,14 @@
 	<!-- The note stands a group apart from the heading under it, as every block on a pane does. -->
 	<div class="note-block">
 		<Note tone="info">
-			{COPY.notMeasured.said}
-			<SettingLink section={COPY.notMeasured.section} setting={COPY.notMeasured.setting}>
-				{COPY.notMeasured.link}
-			</SettingLink>.
+			{#if sheet.measuring}
+				{COPY.measuring}
+			{:else}
+				{COPY.notMeasured.said}
+				<SettingLink section={COPY.notMeasured.section} setting={COPY.notMeasured.setting}>
+					{COPY.notMeasured.link}
+				</SettingLink>.
+			{/if}
 		</Note>
 	</div>
 {/if}

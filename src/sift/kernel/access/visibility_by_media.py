@@ -156,15 +156,15 @@ def resolution_band(width: str, height: str) -> str:
 
 
 def size_band(size: str) -> str:
-    """The `size` column's band of a file: binary, as `size:` scales by 1024; full digits, as a
+    """The `size` column's band of a file, in the thousands `size:` counts in; full digits, as a
     digit separator parses only on newer SQLite than Sift runs on."""
     return (
         f"CASE WHEN {size} IS NULL THEN NULL"
-        f" WHEN {size} < 1048576 THEN '0..<1mb'"
-        f" WHEN {size} < 10485760 THEN '1mb..<10mb'"
-        f" WHEN {size} < 104857600 THEN '10mb..<100mb'"
-        f" WHEN {size} < 1073741824 THEN '100mb..<1gb'"
-        f" WHEN {size} < 5368709120 THEN '1gb..<5gb'"
+        f" WHEN {size} < 1000000 THEN '0..<1mb'"
+        f" WHEN {size} < 10000000 THEN '1mb..<10mb'"
+        f" WHEN {size} < 100000000 THEN '10mb..<100mb'"
+        f" WHEN {size} < 1000000000 THEN '100mb..<1gb'"
+        f" WHEN {size} < 5000000000 THEN '1gb..<5gb'"
         " ELSE '5gb+' END"
     )
 
@@ -378,6 +378,15 @@ COLUMN_WHOLE_NOW = BY_COLUMN.sql(_WHOLE_NOW)
 _COLUMN_HELD = BY_COLUMN.sql(_HELD)
 #: A trigger's statement: the fourth set made stale, in a write of any size.
 COLUMN_STALED = BY_COLUMN.sql(_STALED)
+_MEASURES_NAMED = ", ".join(f"'{kind}'" for kind in _MEASURE_SOURCES)
+#: The measures at nothing held, for the step that moves a band's cut: no row of the cuts before is
+#: left to be read, or taken from by a file still owed to the counts.
+MEASURES_STARTED_OVER = (
+    "DELETE FROM viewer_entity_counts WHERE user_id IN (SELECT id FROM users)"  # noqa: S608
+    f" AND kind IN ({_MEASURES_NAMED})",
+    f"DELETE FROM visibility_members WHERE kind IN ({_MEASURES_NAMED})",  # noqa: S608
+    BY_MEASURE.sql("UPDATE <<MARKER>> SET upto = '', done = 0 WHERE id = 1"),
+)
 #: What a folder renamed, and a Photo Set renamed, makes stale.
 FOLDER_STALED = (COLUMN_STALED, BY_LINK_PLACE.sql(_STALED))
 SET_NAME_STALED = BY_SET_NAME.sql(_STALED)

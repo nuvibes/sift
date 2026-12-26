@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
+import json
 import threading
 from collections.abc import Sequence
 from dataclasses import replace
@@ -22,7 +23,10 @@ from sift.kernel.ml.runtime import DeviceUnavailable, Loaded
 from sift.kernel.ml.weights import Weight
 from sift.slices.performance import measure_models as mm
 from sift.slices.performance import selftest
+from sift.slices.performance.choosing import Figure
 from sift.slices.performance.models import model_views
+from sift.slices.performance.rates import measurement_to_json, more_from_json
+from sift.slices.performance.selftest import Measurement
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 
@@ -178,15 +182,115 @@ async def test_a_width_whose_files_fail_is_not_counted_and_said(tmp_path: Path) 
 
     async def file(*_args: Any, **_kwargs: Any) -> bool:
         calls["n"] += 1
-        return calls["n"] < 5
+        return calls["n"] not in (6, 7)
 
     curve = await _measure(tmp_path, a_pass(), file=file)
     four = curve.levels[-1]
-    assert four.failed == 4 - four.finished and four.failed > 0
+    assert (four.failed, four.files_per_second) == (2, 0)
     assert curve.best is not None and curve.best.at_once < 4
     assert curve.said() == [
         f"Faces at 4 at the same time: {four.failed} of its files failed, so it wasn't counted."
     ]
+
+
+LAST = mm.ModelLevel(at_once=4, seconds=2.0, finished=4)
+
+
+@pytest.mark.parametrize(
+    ("figure", "last", "rate", "failed", "busy", "said"),
+    [
+        (Figure(4, (2.0, 2.1)), LAST, True, 0, False, []),
+        (
+            Figure(4, (2.0,), 1),
+            LAST,
+            True,
+            0,
+            True,
+            ["Faces at 4 at the same time was measured while other programs were busy."],
+        ),
+        (
+            Figure(4, unfit="1 of 4 files failed"),
+            replace(LAST, finished=3, failed=1),
+            False,
+            1,
+            False,
+            ["Faces at 4 at the same time: 1 of its files failed, so it wasn't counted."],
+        ),
+        (
+            Figure(4, unfit="4 of 4 files failed"),
+            replace(LAST, finished=0, failed=4),
+            False,
+            4,
+            False,
+            ["Faces at 4 at the same time: 4 of its files failed, so it wasn't counted."],
+        ),
+        (
+            Figure(4, (), 2),
+            LAST,
+            False,
+            0,
+            True,
+            [
+                "Faces at 4 at the same time wasn't measured: the computer running Sift was too "
+                "busy."
+            ],
+        ),
+        (
+            Figure(4),
+            LAST,
+            False,
+            0,
+            False,
+            ["Faces at 4 at the same time wasn't measured for long enough to count."],
+        ),
+        (
+            Figure(4, (2.0, 2.1), 1, "1 of 4 files failed"),
+            replace(LAST, finished=3, failed=1),
+            True,
+            1,
+            True,
+            ["Faces at 4 at the same time: 1 of its files failed, so it wasn't counted."],
+        ),
+    ],
+    ids=["timed", "disturbed", "some", "all", "busy", "no time", "timed then failed"],
+)
+def test_a_level_says_what_came_of_its_width(
+    figure: Figure, last: mm.ModelLevel, rate: bool, failed: int, busy: bool, said: list[str]
+) -> None:
+    level = mm._from_figure(figure, last)
+    assert (level.files_per_second > 0, level.failed, level.busy) == (rate, failed, busy)
+    curve = mm.ModelCurve("Faces", "identify", "cuda", levels=(level,), chosen=4, why="none_fit")
+    assert curve.said() == said
+    assert (curve.best is None) == (failed > 0 or not rate)
+    kept = measurement_to_json(Measurement(cores=8), models=(curve,))
+    assert more_from_json(kept)[1] == (curve,), "read back as measured"
+
+
+def test_an_older_kept_level_claims_no_failure_it_cannot_tell_from_a_width_never_timed() -> None:
+    def back(level: mm.ModelLevel) -> mm.ModelLevel:
+        curve = mm.ModelCurve("Faces", "identify", "cuda", levels=(level,))
+        kept = json.loads(measurement_to_json(Measurement(cores=8), models=(curve,)))
+        del kept["models"][0]["levels"][0]["readings"]
+        return more_from_json(json.dumps(kept))[1][0].levels[0]
+
+    assert back(mm.ModelLevel(4, 2.0, 0, failed=4)).failed == 0
+    assert back(mm.ModelLevel(4, 2.0, 0, failed=1)).failed == 1
+    assert back(LAST) == LAST
+
+
+async def test_a_width_timed_and_then_failing_keeps_both_and_is_never_chosen(
+    tmp_path: Path,
+) -> None:
+    calls = {"n": 0}
+
+    async def file(*_args: Any, **_kwargs: Any) -> bool:
+        calls["n"] += 1
+        await asyncio.sleep(0.001)
+        return calls["n"] < 6
+
+    curve = await _measure(tmp_path, a_pass(), levels=(1,), file=file, repeats=9)
+    (one,) = curve.levels
+    assert one.failed == 1 and one.files_per_second > 0 and curve.best is None
 
 
 async def test_a_reading_while_other_programs_were_busy_is_taken_again_and_marked(

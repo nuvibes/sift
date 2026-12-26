@@ -98,7 +98,7 @@ const LONGEST: Record<string, object> = {
 	scan: { quick_seconds: 20 * 60, slow_seconds: 1000 * 86_400 },
 	generate: { quick_seconds: 45 * 60, slow_seconds: 47 * 3600, for_task: PACE },
 	fingerprint: { quick_seconds: null, slow_seconds: null, time_unknown: PACE },
-	semantic: { reason: 'Blocked: less than 5 GB free on the disk Sift works on.' }
+	semantic: { reason: 'Blocked: less than 5.0 GB free on the disk Sift works on.' }
 };
 
 for (const width of [1920, 2286]) {
@@ -166,4 +166,114 @@ test('a phone draws the same words as cards, inside the screen', async ({ page }
 			).length
 	);
 	expect(past, 'something is drawn past the right edge').toBe(0);
+});
+
+for (const width of [2286, 1100]) {
+	test(`a row's presses stand clear of its status at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 1200 });
+		await signInAsAdmin(page);
+		await page.route(
+			(url) => url.pathname === '/api/jobs',
+			async (route) => {
+				const answer = await route.fetch();
+				const body = await answer.json();
+				const still = { on: true, ready: true, outstanding: 5, paused: false, reason: null };
+				const { generate, semantic } = body.families;
+				body.families.generate = { ...generate, ...still, paused: true, left_out: 14 };
+				body.families.semantic = {
+					...semantic,
+					...still,
+					reason: 'Blocked: less than 5.0 GB free on the disk Sift works on.'
+				};
+				await route.fulfill({ response: answer, json: body });
+			}
+		);
+		await page.route(
+			(url) => url.pathname === '/api/importing/build',
+			async (route) => {
+				const answer = await route.fetch();
+				const sheet = await answer.json();
+				sheet.rows = (sheet.rows ?? []).map((row: { key: string }) => ({ ...row, cannot: 14 }));
+				await route.fulfill({ response: answer, json: sheet });
+			}
+		);
+		await page.goto('/settings/tasks?show=now');
+		await expect(page.locator('.now-cell', { hasText: 'files failed' }).first()).toBeVisible();
+		await expect(page.locator('.now-cell', { hasText: 'Blocked: less' }).first()).toBeVisible();
+		await page.waitForFunction(() =>
+			document
+				.getAnimations()
+				.every((one) => one.effect?.getComputedTiming().iterations === Infinity)
+		);
+
+		const rows = await page.evaluate(() =>
+			[...document.querySelectorAll('.row.columned')]
+				.filter((row) => row.querySelector('.now-cell') && row.querySelector('.actions button'))
+				.map((row) => {
+					const chips = [...row.querySelectorAll('.now-cell > *')];
+					const ends = chips.map((one) => one.getBoundingClientRect().right);
+					const name = row.querySelector('.pass-title')!;
+					return {
+						name: name.textContent!.trim(),
+						spill: Math.round(
+							(name.closest('.pass-named') ?? name).getBoundingClientRect().right -
+								name.closest('.cell')!.getBoundingClientRect().right
+						),
+						status: Math.round(Math.max(...ends)),
+						actions: Math.round(row.querySelector('.actions')!.getBoundingClientRect().left)
+					};
+				})
+		);
+		expect(rows.length).toBeGreaterThan(2);
+		for (const row of rows) {
+			expect(row.actions, `${row.name}: the presses stand over the status`).toBeGreaterThanOrEqual(
+				row.status
+			);
+			expect(row.spill, `${row.name}: the name runs past its cell`).toBeLessThanOrEqual(0);
+		}
+	});
+}
+
+test('a task card on a narrow window keeps its presses off its words', async ({ page }) => {
+	await page.setViewportSize({ width: 420, height: 900 });
+	await signInAsAdmin(page);
+	await page.route(
+		(url) => url.pathname === '/api/jobs',
+		async (route) => {
+			const answer = await route.fetch();
+			const body = await answer.json();
+			const failed = {
+				id: 'failed-one',
+				type: 'thumbnail',
+				name: 'Create previews',
+				state: 'failed',
+				attempts: 3,
+				max_attempts: 3,
+				created_at: Date.now(),
+				updated_at: Date.now(),
+				error: 'held open',
+				note: null,
+				parent_id: null,
+				position: null,
+				progress: null,
+				run_after: null,
+				subject: 'a holiday by the sea at sunset.mp4',
+				subject_id: null,
+				steps: null,
+				names: null,
+				waits_for_password: false,
+				reason:
+					'The file could not be opened because another program on this computer is holding it open.'
+			};
+			await route.fulfill({ response: answer, json: { ...body, jobs: [failed] } });
+		}
+	);
+	await page.goto('/settings/tasks?show=now');
+	const queue = page.getByRole('list', { name: 'Activity' });
+	const row = queue.locator('.row', { has: page.locator('.card') }).first();
+	await row.hover();
+	const press = row.getByRole('button', { name: /^Try again/ });
+	await expect(press).toBeVisible();
+	const [card, button] = [await row.locator('.card').boundingBox(), await press.boundingBox()];
+	expect(card!.x + card!.width).toBeLessThanOrEqual(button!.x + 1);
 });

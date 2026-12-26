@@ -28,8 +28,6 @@ _SHIFTS = frozenset(10 * power for power in range(2, 6))
 
 DIVIDED: Mapping[str, tuple[int, str]] = {
     "kernel/access/repository/asset_orders.py": (1, "the bits of a random stream"),
-    "kernel/log.py": (1, "a tool's memory, a logged field"),
-    "kernel/ml/child.py": (1, "a model's memory, a logged field"),
     "slices/diagnosis/router.py": (1, "a machine's memory, sold in whole 1024s"),
     "slices/diagnosis/verdict.py": (1, "a video's rate, in Mbps"),
     "slices/performance/megabytes.py": (2, "progress and its total, held to one unit"),
@@ -37,8 +35,6 @@ DIVIDED: Mapping[str, tuple[int, str]] = {
         4,
         "room needed beside room free, to a tenth so the two differ",
     ),
-    "slices/semantic/kept.py": (1, "a table's memory, a logged field"),
-    "slices/semantic/kept_prints.py": (1, "a table's memory, a logged field"),
 }
 
 #: The units written outside the slices, which the other gate does not read.
@@ -130,7 +126,7 @@ def _judged(lines: Mapping[str, list[int]], allowed: Mapping[str, tuple[int, str
     now = Counter({path: len(found) for path, found in lines.items()})
     more = [f"{path}:{found}" for path, found in lines.items() if len(found) > _most(allowed, path)]
     fewer = [path for path, (count, _reason) in allowed.items() if now[path] < count]
-    assert not more, f"say these with `kernel.sizes.size_said`: {more}"
+    assert not more, f"say these with `kernel.sizes`: {more}"
     assert not fewer, f"lower or remove these in this file's tables: {fewer}"
 
 

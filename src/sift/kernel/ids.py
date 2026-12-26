@@ -49,6 +49,21 @@ def new_id() -> str:
         return _encode(now_ms, _TIME_CHARS) + _encode(_last_random, _RANDOM_CHARS)
 
 
+def go_on_after(kept: str | None) -> None:
+    """Every id from here on sorts after `kept`, the last one a library holds: the floor is this
+    process's own, and a start on a clock put back would otherwise mint below it. None, or a value
+    that is no id, moves nothing."""
+    global _last_ms, _last_random
+
+    if kept is None or not is_id(kept):
+        return
+    with _lock:
+        if timestamp_ms(kept) >= _last_ms:
+            # A millisecond on, its random part drawn afresh: the next is not worked out from it.
+            _last_ms = timestamp_ms(kept) + 1
+            _last_random = int.from_bytes(os.urandom(10), "big")
+
+
 def floor_at(ms: int) -> str:
     """The lowest id that can be minted at or after this millisecond."""
     return _encode(max(0, ms), _TIME_CHARS) + _encode(0, _RANDOM_CHARS)

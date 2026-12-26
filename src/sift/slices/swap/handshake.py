@@ -119,8 +119,11 @@ REDIAL_PAUSE_MOST = 8.0
 #: How often a side that was cut off tries again: the host to host on its tunnel, the guest to dial.
 RETRY_SECONDS = 10.0
 
-#: Failed dials in a row before a cut-off guest asks for a new token, and the host hosts anew.
-REJOIN_DIALS = 6
+#: Failed dials in a row before a cut-off guest asks for a new token.
+REJOIN_DIALS = 8
+#: How many of the guest's dials a cut-off host waits before it hosts anew: fewer, so the new token
+#: is on the host's screen by the time the guest asks for one.
+REHOST_DIALS = 6
 
 #: What cut a session off, on its `swap.cut_off` line.
 CUT_SILENT = "silent"
@@ -164,6 +167,12 @@ MINE_OLDER = "mine older"
 #: The host refused the token's key while the joining connection was locked: a token of a swap it
 #: has ended or never made. Said by the guest from the failed lock alone; the host says nothing.
 NOT_TAKEN = "not taken"
+#: The guest's joining dial never got through, so there was no connection to lose: the other side was
+#: not there to answer, or this device's own tunnel gave no way out.
+NOT_REACHED = "not reached"
+TUNNEL_DOWN = "tunnel down"
+#: This device's key opened at the press and not when the task came to sign with it.
+DEVICE_KEY = "device key"
 #: A swap started for one device (Swap again), and another device's signature joined with its
 #: token: refused before anything about the library went, and the token is spent.
 OTHER_GUEST = "other guest"
@@ -182,7 +191,10 @@ REASONS = (
     OLDER,
     DISK_FULL,
     NOT_TAKEN,
+    NOT_REACHED,
+    TUNNEL_DOWN,
     OTHER_GUEST,
+    DEVICE_KEY,
 )
 
 #: Which state each reason leaves the row in.
@@ -199,8 +211,11 @@ _STATE_OF = {
     THEIRS_OLDER: "ended",
     MINE_OLDER: "ended",
     NOT_TAKEN: "failed",
+    NOT_REACHED: "failed",
+    TUNNEL_DOWN: "failed",
     OTHER_GUEST: "ended",
     LOST: "failed",
+    DEVICE_KEY: "failed",
     DISK_FULL: "failed",
 }
 
@@ -229,6 +244,17 @@ FAILED_WORDS = {
         "The other person's Sift didn't accept that token, so nothing was sent. The token may be "
         "from a swap that has ended, so ask for the one on the other person's screen now."
     ),
+    NOT_REACHED: (
+        "Sift couldn't reach the other person's Sift, so nothing was sent. Join again with the token "
+        "on the other person's screen."
+    ),
+    TUNNEL_DOWN: (
+        "Your tunnel couldn't carry the swap, so nothing was sent. Check your tunnel in Settings > "
+        "Sites and Tunnels, then join again."
+    ),
+    DEVICE_KEY: (
+        "Sift couldn't open the key for your device id, so nothing was sent. Try the swap again."
+    ),
     OTHER_GUEST: (
         "A different device tried to join this swap, so Sift refused the device and sent "
         "nothing. Swap again to get a new token."
@@ -251,6 +277,12 @@ _KEY_CONTEXT = b"sift-swap-key-2"
 
 #: What the screens say when a swap cannot start. Each is shown as it is.
 NO_TUNNEL = "A swap goes through a tunnel on your side too. Choose a tunnel, then join again."
+#: The saved keys are open and this device's own is not among them, as after a password reset, or
+#: is not its id's: nothing but a reset of the id gives a swap a key to sign with.
+DEVICE_KEY_GONE = (
+    "Sift can't open the key for your device id, so you can't swap. In Settings > Swaps, open the "
+    "three dots next to your device id and press Reset device id, then try again."
+)
 #: A guest tunnel on the server the token names, or leaving from its address, has its dial answered
 #: by that server and never reaches them. Refused before dialling (`SwapSessions.join`).
 SAME_SERVER = (

@@ -60,6 +60,10 @@ from sift.kernel.media_frames import position_among_pictures as position_among_p
 from sift.kernel.media_frames import seconds as seconds
 from sift.kernel.media_frames import select_expression as select_expression
 from sift.kernel.media_frames import the_moving_picture as the_moving_picture
+from sift.kernel.media_refusals import BROKEN_DATA_PHRASES as BROKEN_DATA_PHRASES
+from sift.kernel.media_refusals import is_broken_data as is_broken_data
+from sift.kernel.media_refusals import read_failed as read_failed
+from sift.kernel.media_refusals import refuses_the_bytes as refuses_the_bytes
 from sift.kernel.media_shape import Shape as Shape
 from sift.kernel.media_shape import shape_in as shape_in
 from sift.kernel.media_share import _PREPARED as _PREPARED
@@ -149,31 +153,6 @@ def cover_frame_args(
         str(quality),
         str(destination),
     ]
-
-
-#: What ffmpeg says when the data is broken rather than the moment, matched case-insensitively.
-#: Each phrase is one a real broken file produced: a phrase too loose costs a good file for ever.
-BROKEN_DATA_PHRASES: tuple[str, ...] = (
-    # A truncated or corrupt H.264 stream.
-    "invalid nal unit size",
-    "error splitting the input into nal units",
-    "missing picture in access unit",
-    # A corrupt still.
-    "invalid sbit size",
-    "decoding error: invalid data found when processing input",
-    "decode error rate",
-    # A colour matrix the filters refuse that `media_share.mend_colour` could not mend.
-    "invalid color space",
-)
-
-# Left out on purpose: `moov atom not found` is also a file still being copied, and the bare
-# `invalid data found when processing input` also a partial read.
-
-
-def is_broken_data(detail: str) -> bool:
-    """Whether what the tool said means the bytes are broken; unknown words keep their retries."""
-    lowered = detail.lower()
-    return any(phrase in lowered for phrase in BROKEN_DATA_PHRASES)
 
 
 async def run(
@@ -625,17 +604,16 @@ async def _raw_chunk(
                 seek=" ".join(moment.seek),
                 detail=str(error),
             )
-            if raise_unread and _read_failed(error):
+            # A picture asked whole has no end to be past: only its bytes refused is nothing.
+            whole = len(chunk) == 1 and not moment.seek
+            if raise_unread and (
+                read_failed(error) or (whole and not refuses_the_bytes(str(error)))
+            ):
                 raise FFmpegError(str(error)) from error
             pictures.append(None)
             continue
         pictures.append(raw if len(raw) == frame_bytes else None)
     return pictures
-
-
-def _read_failed(error: subprocess.SubprocessError) -> bool:
-    """Whether the read failed rather than the file: out of time, or an error from the storage."""
-    return isinstance(error, subprocess.TookTooLong) or "input/output error" in str(error).lower()
 
 
 async def moments_to_files(
@@ -650,9 +628,10 @@ async def moments_to_files(
     time_limit: float,
     shown: bool = False,
     priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
+    raise_unread: bool = False,
 ) -> list[Path | None]:
     """Every moment of `source` written as `into/NNNN{suffix}`, in order; None where none came.
-    `shown` as `FrameFiles` has it."""
+    `shown` as `FrameFiles` has it, `raise_unread` as `raw_moments` has it."""
     if not moments:
         return []
     destinations = [into / f"{index:04d}{suffix}" for index in range(len(moments))]
@@ -701,6 +680,8 @@ async def moments_to_files(
                     seek=" ".join(moment.seek),
                     detail=str(error),
                 )
+                if raise_unread and read_failed(error):
+                    raise
     present = await asyncio.to_thread(lambda: [one.exists() for one in destinations])
     return [one if there else None for one, there in zip(destinations, present, strict=True)]
 

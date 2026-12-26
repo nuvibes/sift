@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* A row that does something, rather than one that holds a value. */
 	import type { Snippet } from 'svelte';
-	import { Button, Hint, SplitButton } from '$lib/components/common';
+	import { Button, Hint, MoreAbout, SplitButton } from '$lib/components/common';
 	import { actGlyph } from '$lib/design/button-glyphs';
 	import type { IconName } from '$lib/design/icons';
 	import PathCopy from './PathCopy.svelte';
@@ -10,6 +10,8 @@
 	interface Props {
 		label: string;
 		help?: string;
+		/** What the help leaves out, under "More about this". */
+		disclosure?: string | Snippet;
 		/** What the button says. A verb: what pressing it does, not what the row is about. */
 		action: string;
 		/** The button's accessible name, where its visible verb repeats down a list. */
@@ -47,6 +49,7 @@
 		id,
 		label,
 		help,
+		disclosure,
 		action,
 		actionLabel,
 		onclick,
@@ -73,7 +76,7 @@
 	const held = paneHeld();
 </script>
 
-<div class="row ruled-row" {id}>
+<div class="row ruled-row" class:folded={Boolean(disclosure)} {id}>
 	<div class="named path-host">
 		<PathCopy name={label} />
 		<span class="name">{label}</span>
@@ -120,6 +123,12 @@
 					{/if}
 				</div>{/if}
 		</div>{/if}
+	<!-- After the press, which stands higher: Tab reaches the row's own press first. -->
+	{#if typeof disclosure === 'string'}
+		<div class="fold"><MoreAbout text={disclosure} /></div>
+	{:else if disclosure}
+		<div class="fold"><MoreAbout>{@render disclosure()}</MoreAbout></div>
+	{/if}
 </div>
 
 <style>
@@ -139,6 +148,21 @@
 
 	.foot:not(:has(:global(*))) {
 		display: none;
+	}
+
+	/* The fold under the name, with the press beside them both. */
+	.row.folded {
+		grid-template-rows: auto 1fr;
+		align-items: start;
+	}
+
+	.row.folded > .control {
+		grid-area: 1 / 2 / span 2;
+	}
+
+	.fold {
+		grid-column: 1;
+		min-inline-size: 0;
 	}
 
 	/* The line between rows, by the rule `LabelledRow` states: the lower row draws it, and only
@@ -220,6 +244,14 @@
 		.row {
 			grid-template-columns: minmax(0, 1fr);
 			row-gap: var(--space-3);
+		}
+
+		.row.folded {
+			grid-template-rows: none;
+		}
+
+		.row.folded > .control {
+			grid-area: auto;
 		}
 
 		.control {

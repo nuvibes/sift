@@ -13,6 +13,7 @@ from sift.kernel.access import (
     Viewer,
     alias_sources,
 )
+from sift.kernel.access.merging import staying
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
 from sift.kernel.content.tree import people_answered_for
@@ -38,10 +39,23 @@ _ALIASES_OF = splice(
     HELD=alias_sources.alias_held("person", "al"),
 )
 _PEOPLE_CALLED = splice(
-    "SELECT p.id FROM people p WHERE p.name LIKE :like ESCAPE '\\'"
+    "SELECT p.id FROM people p WHERE p.name LIKE :like ESCAPE '\\' AND {{STAYS}}"
     " UNION SELECT al.person_id FROM people_aliases al"
     " WHERE al.alias LIKE :like ESCAPE '\\' AND NOT {{HELD}}",
     HELD=alias_sources.alias_held("person", "al"),
+    STAYS=staying("'person'", "p.id"),
+)
+
+#: Everybody who has reference faces, by name (`PeopleStore.roster`).
+_ROSTER = splice(
+    """
+SELECT c.person_id AS person_id, p.name AS name, c.faces AS faces, c.starters AS starters
+  FROM face_reference_counts c
+  JOIN people p ON p.id = c.person_id
+ WHERE (? = '' OR p.name LIKE ? ESCAPE '\\') AND {{STAYS}}
+ ORDER BY COALESCE(p.name_sort, p.name), c.person_id
+""",
+    STAYS=staying("'person'", "p.id"),
 )
 
 #: How many files `answered_by_folders` reads in one turn of the event loop.
@@ -104,16 +118,7 @@ class PeopleStore(PicturesStore):
         ones (`face_reference_counts`), so no reference is read.
         """
         rows = await self._db.fetch_all(
-            """
-            SELECT c.person_id AS person_id,
-                   p.name      AS name,
-                   c.faces     AS faces,
-                   c.starters  AS starters
-              FROM face_reference_counts c
-              JOIN people p ON p.id = c.person_id
-             WHERE (? = '' OR p.name LIKE ? ESCAPE '\\')
-             ORDER BY COALESCE(p.name_sort, p.name), c.person_id
-            """,
+            _ROSTER,
             (prefix, f"%{prefix}%"),
         )
         return [

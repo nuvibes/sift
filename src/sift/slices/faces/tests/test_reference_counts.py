@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel.access.merging import CREATE_MERGING
 from sift.kernel.db import Connection, Database, in_clause, registered_invariants
 from sift.slices.faces import schema as faces_schema
 from sift.slices.faces.schema_kept import REFERENCE_COUNTS_NOW
@@ -77,6 +78,7 @@ async def test_the_counts_are_filled_once_for_references_held_before_them(
 async def test_the_roster_reads_the_kept_counts(temp_db: Database, tmp_path: Path) -> None:
     async with temp_db.write() as connection:
         await _library(connection)
+        await connection.execute(CREATE_MERGING)
         await connection.execute("ALTER TABLE people ADD COLUMN name TEXT")
         await connection.execute("ALTER TABLE people ADD COLUMN name_sort TEXT")
         await connection.execute("UPDATE people SET name = 'Ada' WHERE id = 'p1'")

@@ -33,7 +33,6 @@ _DELETES = re.compile(
 WITH_ITS_FILES = {
     ("kernel/access/catalog/people.py", "people"): "its two callers ask first, below",
     ("slices/collections/service.py", "collections"): "one statement, and the cascade after it",
-    ("slices/people/service_statements.py", "people"): "one statement, and the cascade after it",
     ("slices/tags_ratings/service.py", "tags"): "one statement, and the cascade after it",
 }
 
@@ -58,9 +57,10 @@ ASKED_FIRST: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
         ("slices/people/site_merge.py", "_one_into"),
         ("kernel/access/merging.py", "mark"),
     ),
-    ("slices/people/service_statements.py", "sites"): (
-        ("slices/people/service_sites.py", "delete_site"),
-    ),
+    **{
+        ("slices/people/deleting.py", table): (("kernel/access/merging.py", "mark_deleting"),)
+        for table in ("people", "sites")
+    },
     ("slices/photo_sets/service_deleting.py", "photo_sets"): (
         ("slices/photo_sets/service_deleting.py", "begin_delete_on"),
     ),

@@ -21,7 +21,7 @@ from sift.kernel.access.history_events import events_of_entity, events_recent
 from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.access.merged import FOLLOWS, acts_of, follow, follow_page, initialize
 from sift.kernel.db import Database
-from sift.kernel.db_writer import PagePacer
+from sift.kernel.db_writer import TIMED_WRITES, PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.sorting import sort_key
@@ -321,8 +321,7 @@ async def test_a_library_that_keeps_no_record_has_no_act_to_move(
 async def test_the_writer_is_left_free_after_a_page_only_where_the_page_held_it(
     monkeypatch: pytest.MonkeyPatch, held: float, pauses: int
 ) -> None:
-    """A page shorter than the clock's tick is timed at nothing, and the next follows at once."""
-    clock = [0.0]
+    """A page whose writes held the writer for nothing is followed immediately by the next."""
     slept: list[float] = []
     moved: list[int] = []
 
@@ -330,13 +329,14 @@ async def test_the_writer_is_left_free_after_a_page_only_where_the_page_held_it(
         slept.append(seconds)
 
     async def page(_size: int) -> int:
-        clock[0] += held
+        timed = TIMED_WRITES.get()
+        assert timed is not None
+        timed.add(held * 1000)
         return 0 if moved else 3
 
     async def told(rows: int) -> None:
         moved.append(rows)
 
-    monkeypatch.setattr(merge_pages, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     monkeypatch.setattr(merge_pages, "asyncio", SimpleNamespace(sleep=sleep))
     pacer = PagePacer(5, most=10)
     await merge_pages.paced(pacer, page, told)

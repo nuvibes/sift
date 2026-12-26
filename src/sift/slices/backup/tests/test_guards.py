@@ -18,7 +18,7 @@ from sift.kernel.changes import About
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue, JobState
+from sift.kernel.jobs import DEFAULT_PRIORITY, PRESSED_PRIORITY, JobQueue, JobState
 from sift.kernel.jobs.schedules import when_key
 from sift.slices.backup import service as service_module
 from sift.slices.backup.jobs import BACKUP_RUN, BUSY_RETRY_SECONDS, register_handlers, run_backup
@@ -102,18 +102,27 @@ async def test_a_restore_is_refused_while_the_library_is_being_duplicated(
     assert backup.refusal_while_busy() is None
 
 
-async def test_a_scheduled_backup_due_while_busy_waits_instead_of_failing(
+@pytest.mark.parametrize(
+    ("timing", "pressed", "urgency"),
+    [("quiet", False, DEFAULT_PRIORITY), ("now", True, PRESSED_PRIORITY)],
+    ids=["scheduled", "pressed"],
+)
+async def test_a_backup_due_while_busy_waits_as_what_it_was_instead_of_failing(
     backup: BackupService,
     preferences: SettingsService,
     queue: JobQueue,
     fake_clock: FakeClock,
     actors: Actors,
+    timing: str,
+    pressed: bool,
+    urgency: int,
 ) -> None:
     await preferences.apply(actors.admin, {when_key("backup"): "work"})
     register_handlers(service=backup, queue=queue)
+    presser = actors.admin.id if pressed else None
 
     class Context:
-        job = SimpleNamespace(timing="quiet")
+        job = SimpleNamespace(timing=timing, requested_by=presser)
 
         async def set_progress(self, _fraction: float) -> None:
             raise AssertionError("a deferred backup reports nothing")
@@ -132,8 +141,9 @@ async def test_a_scheduled_backup_due_while_busy_waits_instead_of_failing(
     waiting = await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED, limit=5)
     assert waiting.total == 1
     assert waiting.jobs[0].run_after == int(fake_clock.now()) + BUSY_RETRY_SECONDS
-    # Still the schedule's run, not a press: its timing came with it.
-    assert waiting.jobs[0].timing == "quiet"
+    # Still the schedule's run, or still the press: its timing, presser and place came with it.
+    (again,) = waiting.jobs
+    assert (again.timing, again.requested_by, again.priority) == (timing, presser, urgency)
 
 
 async def test_the_schedule_says_a_save_runs_and_every_admin_is_told_at_its_start_and_end(

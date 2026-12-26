@@ -884,6 +884,17 @@
 		}
 	}
 
+	/* The smallest square is too narrow for most labels on one line, and has the room for two. */
+	@container tile (height < 180px) {
+		.tile[data-shape='1x1'] .number :global(.label) {
+			display: -webkit-box;
+			white-space: normal;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
+	}
+
 	/* Too narrow for the words beside the drawing: tiles up to 184 px wide. */
 	@container tile (aspect-ratio > 3 / 2) and (width < 190px) {
 		.tile .card:has(> .words:not(.quiet)) > .art {
@@ -895,6 +906,17 @@
 	@container tile (height < 100px) {
 		.tile > .inside {
 			padding: var(--space-3);
+		}
+	}
+
+	/* The room of a figure on two lines under a label on two: up to 90 px. */
+	@container tile (height < 96px) {
+		.tile[data-shape='1x1'] > .inside {
+			padding: var(--space-2);
+		}
+
+		.tile[data-shape='1x1'] .number :global(.figure-card) {
+			gap: 0;
 		}
 	}
 

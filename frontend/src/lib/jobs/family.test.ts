@@ -165,21 +165,21 @@ describe("the Now tab's columns", () => {
 	it('give Time left a range on two lines and the status its longest words, less in a narrow list', () => {
 		const floor = (id: string) => {
 			const width = ACTIVITY_COLUMNS.find((one) => one.id === id)!.width;
-			const [, rem, share] = /^minmax\(min\((\d+)rem, (\d+)%\)/.exec(width)!;
+			const [, rem, share] = /^minmax\(min\(([\d.]+)rem, (\d+)%\)/.exec(width)!;
 			return { px: Number(rem) * 16, share: Number(share) };
 		};
-		// Measured in the page's faces: a range is at most 298px, a state with its mark 314px.
+		// Measured in the page's faces: a range is at most 298px, a state with its mark 324px.
 		expect(floor('left').px).toBeGreaterThanOrEqual(298 / 2 + 16);
-		expect(floor('status').px).toBeGreaterThanOrEqual(314);
+		expect(floor('status').px).toBeGreaterThanOrEqual(324);
 		// On the whole sheet, whose list is 306px narrower than the sheet, each has its whole line.
 		const sheet = /--settings-sheet-width: (\d+)rem;/.exec(appCss)![1];
 		const share = (id: string) =>
 			Number(/([\d.]+)fr/.exec(ACTIVITY_COLUMNS.find((one) => one.id === id)!.width)![1]);
 		const all = ACTIVITY_COLUMNS.reduce((sum, one) => sum + share(one.id), 0);
-		// Less the row's inset, its five gaps and the arrow's track.
-		const room = Number(sheet) * 16 - 306 - 20 - 5 * 16 - 36;
+		// Less the row's inset, its five gaps and the actions' track.
+		const room = Number(sheet) * 16 - 306 - 20 - 5 * 16 - parseFloat(ACTIVITY_ACTIONS) * 16;
 		expect((room * share('left')) / all).toBeGreaterThanOrEqual(298);
-		expect((room * share('status')) / all).toBeGreaterThanOrEqual(314);
+		expect((room * share('status')) / all).toBeGreaterThanOrEqual(324);
 		// The floors never take the whole of a narrow list, or the name is left nothing.
 		expect(floor('left').share + floor('status').share).toBeLessThan(60);
 	});
@@ -294,6 +294,16 @@ describe('the bar, which is done over what wants doing', () => {
 		expect(one.done).toBe('100,000 of 100,000 files');
 		expect(one.now).toBe('Up to date');
 		expect(one.when).toBe('');
+	});
+
+	it.each([
+		['tasks run or wait', { outstanding: 916, running: 4 }],
+		['files wait', { waiting: 3 }]
+	])('never says up to date with nothing counted while %s', (_when, over) => {
+		const row = { label: 'Fingerprint', types: ['fingerprint_file'], done: 0, total: 0 };
+		const said = (more: object) => passes(page({ fingerprint: { ...row, ...more } }, {}))[0].done;
+		expect(said(over)).toBe('');
+		expect(said({ outstanding: 0, waiting: 0 })).toBe('Up to date');
 	});
 
 	it('says nothing under it while the server is counting the library', () => {
@@ -659,6 +669,26 @@ describe('the bar, which is done over what wants doing', () => {
 		]);
 	});
 
+	it('draws a paused pass with nothing waiting as held, never with the tick of up to date', () => {
+		const one = passes(
+			page(
+				{
+					generate: {
+						label: 'Generate',
+						outstanding: 0,
+						waiting: 0,
+						done: 10,
+						total: 10,
+						reason: 'Paused.',
+						paused: true
+					}
+				},
+				{}
+			)
+		)[0];
+		expect([one.now, nowState(one.tone)]).toEqual(['Paused', 'blocked']);
+	});
+
 	it('says a pass up to date and, beside it, the files its products left out', () => {
 		const done = (leftOut: Record<string, number>) =>
 			passes(
@@ -751,8 +781,10 @@ describe('the estimate, as a range in words', () => {
 		expect(sayLeft('about 12 hours')).toBe('About 12 hours left');
 	});
 
-	it('says nothing for under a minute of work', () => {
-		expect(priced({ quick_seconds: 2, slow_seconds: 40 }).when).toBe('');
+	it('says under a minute, and nothing once no work is left', () => {
+		const short = { quick_seconds: 2, slow_seconds: 40 };
+		expect(priced(short).when).toBe('Under a minute');
+		expect(priced({ ...short, outstanding: 0, waiting: 0 }).when).toBe('');
 		expect(priced({ quick_seconds: 60, slow_seconds: 200 }).when).toBe('Under 5 minutes');
 	});
 
@@ -1014,6 +1046,50 @@ describe('a stage on Tasks', () => {
 		expect(stageTime(stopped, IDENTIFY)).toBe('Waiting for other work.');
 	});
 
+	const range = { quick_seconds: 600, slow_seconds: 900 };
+	const held = { paused: true, reason: 'Paused.' };
+	const busy = { outstanding: 678, waiting: 678 };
+	const none = { outstanding: 0, waiting: 0 };
+	const files = { outstanding: 0, waiting: 5 };
+
+	it.each([
+		['a pass with work queued', { identify: { ...held, ...busy } }, 'Paused'],
+		['a pass with files waiting and no run', { identify: { ...held, ...files } }, 'Paused'],
+		['its last task still finishing', { identify: { ...held, ...busy, running: 1 } }, 'Paused'],
+		[
+			'a pass sent with a time all the same',
+			{ identify: { ...held, ...busy, ...range } },
+			'Paused'
+		],
+		[
+			'every pass, with no work',
+			{ identify: { ...held, ...none }, semantic: { ...held, ...none } },
+			null
+		],
+		[
+			'one pass while another works',
+			{ identify: { ...held, ...busy }, semantic: { ...busy, ...range } },
+			'about 10 to 15 minutes'
+		],
+		[
+			'one pass with no work, the other idle',
+			{ identify: { ...held, ...none }, semantic: none },
+			null
+		]
+	] as const)('counts down to nothing while paused: %s', (_what, families, time) => {
+		const drawn = page(families);
+		expect(stageTime(drawn, IDENTIFY)).toBe(time);
+		// Eco mode slows a time and says nothing where there is none.
+		if (time === 'Paused')
+			expect(stageTime({ ...drawn, stepping_back: true }, IDENTIFY)).toBe('Paused');
+	});
+
+	it("draws a paused pass's row Paused with no time", () => {
+		const [identify] = passes(page({ identify: { ...held, ...busy } }));
+		expect(identify.now).toBe('Paused');
+		expect(identify.when).toBe('');
+	});
+
 	it('says nothing before the page is read or while none of its passes has work', () => {
 		expect(stageTime(null, IDENTIFY)).toBeNull();
 		expect(stageTime(page({ identify: { outstanding: 0, waiting: 0 } }), IDENTIFY)).toBeNull();
@@ -1122,6 +1198,17 @@ describe('the housekeeping', () => {
 		expect(why('failed', null)).toBeNull();
 	});
 
+	it.each([
+		['with nothing waiting', {}],
+		['with a run waiting, and no time', { outstanding: 1 }],
+		['with its last run failed', { failed: 1, last_state: 'failed' }]
+	])('says a chore is paused %s', (_what, over) => {
+		const housekeeping = [chore({ reason: 'Paused.', ...over })];
+		const [drawn] = chores({ ...page({}, {}), housekeeping }, 1000);
+		expect(drawn.now).toBe('Paused');
+		expect(drawn.when).toBe('');
+	});
+
 	it('says a chore is waiting for quiet hours when the server says so, as a held pass does', () => {
 		/* Find duplicate files set to "In quiet hours": the sweep a new file queued must read as
 		   waiting for quiet hours in the afternoon, not "Waiting, about 1 to 2 min", under
@@ -1182,15 +1269,17 @@ describe('the housekeeping', () => {
 		expect(moving.when).toBe('Under 5 minutes');
 	});
 
-	it('says nothing for a chore with under a minute of work', () => {
-		const [quick] = chores(
-			{
-				...page({}, {}),
-				housekeeping: [chore({ outstanding: 1, quick_seconds: 5, slow_seconds: 9 })]
-			},
-			1000
-		);
-		expect(quick.when).toBe('');
+	it('says under a minute for a chore as for a pass, and nothing once no work is left', () => {
+		const when = (outstanding: number) =>
+			chores(
+				{
+					...page({}, {}),
+					housekeeping: [chore({ outstanding, quick_seconds: 5, slow_seconds: 9 })]
+				},
+				1000
+			)[0].when;
+		expect(when(1)).toBe('Under a minute');
+		expect(when(0)).toBe('');
 	});
 
 	it('says never for a chore with no record of a run', () => {

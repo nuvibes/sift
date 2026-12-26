@@ -26,6 +26,7 @@ from sift.kernel.log_settings import (
     keep_bytes_from,
     per_file_bytes,
 )
+from sift.kernel.sizes import size_said
 
 
 class TestWhatTheLogRecords:
@@ -58,6 +59,10 @@ class TestWhetherPersonalDetailIsHidden:
 class TestHowMuchDiskTheLogMayTake:
     def test_a_stored_number_is_megabytes(self) -> None:
         assert keep_bytes_from(64) == 64 * BYTES_PER_MB
+
+    def test_the_most_it_may_take_is_said_back_in_the_settings_own_figure(self) -> None:
+        """The log's size is shown beside this setting."""
+        assert size_said(keep_bytes_from(512)) == "512 MB"
 
     def test_a_numeric_string_is_read_rather_than_refused(self) -> None:
         """A value written by an older version, or by hand, still means what it says."""

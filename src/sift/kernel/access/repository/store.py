@@ -28,6 +28,7 @@ from sift.kernel.access.repository.grants import (
     _DELETE_ITEM_GRANTS,
     _DELETE_OBJECT_GRANTS,
     _INSERT_GRANT,
+    _ITEMS_GRANTED,
 )
 from sift.kernel.access.repository.guest_groups import GuestGroup, GuestGroups
 from sift.kernel.access.repository.read_collections import CollectionReads
@@ -369,13 +370,15 @@ class Repository(
                 announce_taken(told)
 
     async def forget_items(self, asset_ids: Sequence[str]) -> None:
-        """Drop every grant naming files that have ended, in one write.
+        """Drop every grant naming files that have ended, in one write; none where no grant does.
 
         The batch form of `forget_object` for the one kind of object that ends in bulk. No picture
         counter is raised: the files are gone from every listing already, and the counter is for
         concealment (see `remove_asset_if_unplaced` for why a delete does not raise it).
         """
-        wanted = [asset_id for asset_id in dict.fromkeys(asset_ids) if _is_object_id(asset_id)]
+        files = json.dumps([one for one in dict.fromkeys(asset_ids) if _is_object_id(one)])
+        rows = await self._db.fetch_all(_ITEMS_GRANTED, {"files": files})
+        wanted = [str(row["object_id"]) for row in rows]
         if not wanted:
             return
         async with self._db.write() as connection:
@@ -507,8 +510,9 @@ class Repository(
         asked = pacer.size
         given = [group_id] * asked
         while len(given) == asked:
-            asked, began = pacer.size, time.monotonic()
+            asked = pacer.size
             async with self._db.write() as connection:
+                began = time.monotonic()
                 given = await groups.give_page(connection, self._now(), group_id, asked)
                 told = NOBODY
                 for user_id in sorted(set(given)):

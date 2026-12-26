@@ -133,11 +133,13 @@ it('says a total that the lines add up to', async () => {
 	expect(said).toContain('Watermarks, 1.6 MB still to download');
 });
 
-it('is never asked for, nor drawn, for a guest', async () => {
+it('is never asked for, nor drawn, for a guest, and is settled', async () => {
 	held.session.isAdmin = false;
-	await draw({ placed: 'browse' });
+	const props = $state({ placed: 'browse' as const, settled: false });
+	await draw(props);
 	expect(get).not.toHaveBeenCalled();
 	expect(host.textContent?.trim()).toBe('');
+	expect(props.settled).toBe(true);
 });
 
 it('is not suggested on a library that already has folders, nor once put off', async () => {
@@ -189,4 +191,27 @@ it('says a card whose support is not in this version runs the models on the CPU'
 	const said = words(host);
 	expect(said).toContain("isn't available in this version of Sift, so the models run on the CPU");
 	expect(said).not.toContain('GPU support for AMD Radeon RX 7800 XT, 25 MB');
+});
+
+/* What the first tour waits for: its first step hangs over the offer. */
+it('says it is settled only once it is read and nothing of it is drawn', async () => {
+	const props = $state({ placed: 'browse' as const, settled: false });
+	let answer = (_: ModelsOfferView) => {};
+	get.mockReturnValue(new Promise<ModelsOfferView>((resolve) => (answer = resolve)));
+	await draw(props);
+	expect(props.settled, 'settled before the answer').toBe(false);
+
+	answer(offer());
+	await vi.waitFor(() => expect(words(host)).toContain('Not now'));
+	expect(props.settled, 'settled under the offer').toBe(false);
+
+	[...host.querySelectorAll('button')].find((one) => one.textContent?.includes('Not now'))!.click();
+	await vi.waitFor(() => expect(props.settled).toBe(true));
+});
+
+it('is settled where the read fails, so nothing waits on it', async () => {
+	get.mockRejectedValue(new Error('no'));
+	const props = $state({ placed: 'browse' as const, settled: false });
+	await draw(props);
+	await vi.waitFor(() => expect(props.settled).toBe(true));
 });

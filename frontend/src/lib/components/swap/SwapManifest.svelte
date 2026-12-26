@@ -66,9 +66,11 @@
 		} | null;
 		/** The file crossing now, drawn on its group's row. */
 		now?: Crossing | null;
+		/** Before Start: only a row kept out has a state to say. */
+		weighing?: boolean;
 	}
 
-	let { groups, label, sessionId, choose = null, now = null }: Props = $props();
+	let { groups, label, sessionId, choose = null, now = null, weighing = false }: Props = $props();
 
 	const rows = $derived(inFilingOrder(groups));
 	const single = $derived(choose ? null : oneThing(rows));
@@ -211,8 +213,10 @@
 {/snippet}
 
 {#snippet pill(group: ManifestGroup)}
-	{@const said = pillOf(stateOf(group, ticked(group)), group)}
-	<Badge state={TONES[said.tone]} label={said.word} />
+	{#if !weighing || group.left_out}
+		{@const said = pillOf(stateOf(group, ticked(group)), group)}
+		<Badge state={TONES[said.tone]} label={said.word} />
+	{/if}
 {/snippet}
 
 {#snippet fileTick(group: ManifestGroup, file: ManifestFile)}

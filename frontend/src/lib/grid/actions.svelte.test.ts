@@ -144,6 +144,16 @@ describe('every verb that puts files on something', () => {
 		expect(lastToast().message).toBe("Sift couldn't add the files to the Collection");
 	});
 
+	it('says why files could not go in a collection where the server worded it', async () => {
+		const { actions } = around([file('a')]);
+		const why = 'Too many requests. Try again in a moment.';
+		store.collections.add.mockRejectedValueOnce(
+			Object.assign(new ApiError(429, why), { said: true })
+		);
+		expect(await actions.collect(['a'], [{ id: 'c1', name: 'Best of' }])).toBeNull();
+		expect(lastToast().message).toBe(why);
+	});
+
 	it('sends one call per destination when several were ticked, still with every id', async () => {
 		const { actions } = around([file('a'), file('b')]);
 

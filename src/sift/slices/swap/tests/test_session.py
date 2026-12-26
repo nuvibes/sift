@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import sift.slices.swap.schema
 import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
 from sift.kernel.db import Database
+from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.secret_store import SecretStore
 from sift.slices.swap import frames, lock, transfer
 from sift.slices.swap import session as swap
@@ -208,7 +209,7 @@ async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None
     task.cancel()
     with suppress(asyncio.CancelledError):
         await task
-    assert sent[:2] == [{"busy": 1}, {"ping": 1}]
+    assert sent[:2] == [{"busy": 1, "last": 1}, {"ping": 1, "last": 1}]
 
     said = iter([{"busy": 1}, {"ping": 1}])
     calls: list[str] = []
@@ -227,7 +228,9 @@ async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None
     async def end(*_args: object, **_kwargs: object) -> None:
         calls.append("end")
 
-    listener = SimpleNamespace(watchdog=dog, end=end, heard_added=lambda _said: None)
+    words = SimpleNamespace(known=False)
+    listener = SimpleNamespace(watchdog=dog, end=end, heard_added=lambda _said: None, words=words)
+    listener._heard_ping = lambda frame: _Live._heard_ping(listener, frame)  # type: ignore[arg-type]
     await _Live.listen(listener, SimpleNamespace(read=read))  # type: ignore[arg-type]
     assert calls == ["pinged", "busy", "pinged", "end"]
 
@@ -240,11 +243,11 @@ async def test_a_receiving_side_says_how_many_it_has_added_and_the_sender_keeps_
 
     receiving = SimpleNamespace(diff=object(), done_files={0, 1, 2})
     side = SimpleNamespace(landing_now=lambda: False, receiving_half=lambda: receiving)
-    assert _Live.ping_frame(side) == {"ping": 1, "added": 3}
+    assert _Live.ping_frame(side) == {"ping": 1, "last": 1, "added": 3}
     receiving.diff = None
-    assert _Live.ping_frame(side) == {"ping": 1}
+    assert _Live.ping_frame(side) == {"ping": 1, "last": 1}
     side.receiving_half = lambda: None
-    assert _Live.ping_frame(side) == {"ping": 1}
+    assert _Live.ping_frame(side) == {"ping": 1, "last": 1}
 
     sending = SimpleNamespace(wanted=["a", "b", "c", "d"], peer_added=None)
     told = SimpleNamespace(sending_half=lambda: sending)
@@ -962,13 +965,6 @@ async def test_before_the_code_a_connection_takes_one_small_message_at_a_time() 
 # --- the presses and the task, with nobody on the other end -------------------------------------
 
 
-class _WrongKey(_Context):
-    """A task whose admin's key is not the one the device key was sealed with."""
-
-    async def master_key(self) -> bytes:
-        return b"\x08" * 32
-
-
 class _NoQueue(_Jobs):
     async def enqueue(self, job_type: str, payload: Any = None, **options: Any) -> str:
         raise RuntimeError("the queue is closed")
@@ -1153,24 +1149,6 @@ async def test_a_task_for_a_session_that_is_over_or_was_lost_to_a_restart_ends_i
 
 @pytest.mark.integration
 @pytest.mark.skipif(not lock.PSK_AVAILABLE, reason="TLS with a key needs CPython 3.13")
-async def test_a_task_whose_device_key_will_not_open_ends_its_session(tmp_path: Path) -> None:
-    database = await _database(tmp_path / "s.sqlite3")
-    hoster = _Hoster()
-    sessions = _sessions(database, tmp_path, hoster=hoster)
-    try:
-        started = await _start_host(sessions)
-
-        await sessions.run(_WrongKey(started.session_id, tmp_path / "ws"))  # type: ignore[arg-type]
-
-        row = await sessions.row(started.session_id)
-        assert row is not None and (row.state, row.end_reason) == ("failed", swap.LOST)
-        assert hoster.stopped == ["tunnel-host"] and not sessions.any_live()
-    finally:
-        await database.close()
-
-
-@pytest.mark.integration
-@pytest.mark.skipif(not lock.PSK_AVAILABLE, reason="TLS with a key needs CPython 3.13")
 @pytest.mark.parametrize("how", ["fails", "returns"])
 async def test_a_session_whose_drive_fails_or_stops_without_an_end_is_lost(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
@@ -1215,8 +1193,6 @@ async def test_a_session_whose_drive_fails_or_stops_without_an_end_is_lost(
 async def test_a_swap_that_failed_fails_its_task_in_its_own_words_and_one_that_finished_does_not(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str
 ) -> None:
-    from sift.kernel.jobs import JobFailedPermanently
-
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path)
     try:

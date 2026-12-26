@@ -61,8 +61,10 @@ async def _scan(
     reindexer: RecordingReindexer,
     *,
     archive_settled: jobs.ArchiveSettled | None = None,
+    paths: list[str] | None = None,
 ) -> None:
-    context = await context_for(jobs.SCAN, {"root_id": root.id})
+    named = {} if paths is None else {"paths": paths}
+    context = await context_for(jobs.SCAN, {"root_id": root.id, **named})
     await jobs.scan(
         context,
         settings=settings,
@@ -324,9 +326,14 @@ async def test_two_scans_meeting_one_archive_take_it_in_once(
         groupings.append(asset_ids)
         grouping -= 1
 
+    watched = ["shoot.zip"]
     await asyncio.gather(
         _scan(context_for, root, settings, service, reindexer, archive_settled=remember),
-        _scan(context_for, root, settings, service, reindexer, archive_settled=remember),
+        _scan(
+            *(context_for, root, settings, service, reindexer),
+            archive_settled=remember,
+            paths=watched,
+        ),
     )
 
     assert sorted(pulled) == ["01.png", "02.png", "03.png"]

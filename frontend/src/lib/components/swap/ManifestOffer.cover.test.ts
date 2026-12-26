@@ -114,3 +114,17 @@ it('falls back to everything not here yet where the answer could not be weighed'
 	button('Take 4 files').click();
 	expect(ontake.mock.calls).toEqual([[[10], [], [], []]]);
 });
+
+it('says how many files could not be compared, and nothing where every file was', async () => {
+	expect(words(document.body)).not.toContain("couldn't compare");
+	await unmount(drawn!);
+	const offer = { uncompared: 3, files: 3, bytes: 1, offered_files: 3, offered_bytes: 1 };
+	drawn = mount(ManifestOffer, {
+		target: document.body,
+		props: { session: { ...SESSION, offer } as unknown as Session, ontake }
+	}) as Record<string, unknown>;
+	await settle();
+	expect(words(document.body)).toContain(
+		"Sift couldn't compare 3 files, because the files have no fingerprint, so a file offered may look like one you have."
+	);
+});

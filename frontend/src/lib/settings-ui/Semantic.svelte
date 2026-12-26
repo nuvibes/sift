@@ -46,7 +46,7 @@
 	import ActionRow from './ActionRow.svelte';
 	import RecognitionPane, {
 		DANGER_HEADING,
-		deviceWords,
+		runningOn,
 		openPage,
 		type SubPage
 	} from './RecognitionPane.svelte';
@@ -193,7 +193,7 @@
 		semanticStatusLine(
 			status,
 			enabled,
-			status ? deviceWords(entries.get(DEVICE_KEY), status.device, runsOn.byFeature.semantic) : '',
+			status ? runningOn(entries.get(DEVICE_KEY), status.device, runsOn.byFeature.semantic) : '',
 			describing.status ? { done: describing.done, left: describing.left } : undefined
 		)
 	);

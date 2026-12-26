@@ -606,7 +606,8 @@ async def test_what_the_walks_have_left_to_read_is_taken_on_the_same_count() -> 
         return read[0]
 
     async def walks() -> FilesToRead:
-        return FilesToRead(by_kind={"video": 769.0 - read[0]}, uncounted=added[0])
+        left = {"video": 769.0 - read[0]}
+        return FilesToRead(by_kind=left, uncounted=added[0], read_before=added[0])
 
     ahead = WorkAhead(fresh_for=3600.0, to_read=walks)
     ahead.register_total("probe", taken_in)
@@ -617,7 +618,9 @@ async def test_what_the_walks_have_left_to_read_is_taken_on_the_same_count() -> 
     now = await ahead.unread_now(held)
 
     assert held.wanted["probe"] + held.unread.by_kind["video"] == 769  # type: ignore[union-attr]
-    assert now == FilesToRead(by_kind={"video": 769.0}, uncounted=1), "a folder added is told now"
+    assert now == FilesToRead(by_kind={"video": 769.0}, uncounted=1, read_before=1), (
+        "a folder added is told now"
+    )
     assert first.unread == held.unread
     assert await WorkAhead().unread_now(held) is None
 

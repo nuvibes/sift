@@ -549,6 +549,13 @@ async def test_the_people_linked_to_a_box_are_read_oldest_link_first_and_narrowe
     assert await service.linked_people() == ["p-early", "p-mid", "p-late"]
     assert await service.linked_people(with_picture_lists=True) == ["p-mid", "p-late"]
 
+    # Nobody linked only to a switched-off box, and everybody again once it is on.
+    await service.set_enabled(box, False)
+    assert await service.linked_people() == []
+    assert await service.linked_people(with_picture_lists=True) == []
+    await service.set_enabled(box, True)
+    assert await service.linked_people() == ["p-early", "p-mid", "p-late"]
+
 
 async def test_a_box_removed_while_a_link_was_being_made_is_said_to_be_gone(
     service: StashBoxService,

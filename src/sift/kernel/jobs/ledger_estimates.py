@@ -88,6 +88,10 @@ class Estimates:
             if len(one) >= FEWEST_PRICED
         }
 
+    def timed(self, job_type: str) -> list[float]:
+        """The seconds a worker spent on each of the type's newest items, however few."""
+        return list(self._priced.get((job_type, ANY_KIND), ()))
+
     def throughput(self, family: Family) -> Throughput:
         return self._throughput.setdefault(family, Throughput())
 

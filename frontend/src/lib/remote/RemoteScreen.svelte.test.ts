@@ -604,7 +604,7 @@ describe('the Remote screen', () => {
 		);
 	});
 
-	it("opens every Hint of the player's rows below its control, clear of the name above", async () => {
+	it("opens every tip of the player's rows above its control, clear of the row under it", async () => {
 		const box = vi
 			.spyOn(Element.prototype, 'getBoundingClientRect')
 			.mockReturnValue(new DOMRect(150, 300, 44, 44));
@@ -628,7 +628,7 @@ describe('the Remote screen', () => {
 				one.dispatchEvent(new PointerEvent('pointerleave'));
 				flushSync();
 			}
-			expect(sides).toEqual(controls.map(() => 'bottom'));
+			expect(sides).toEqual(controls.map(() => 'top'));
 		} finally {
 			box.mockRestore();
 		}

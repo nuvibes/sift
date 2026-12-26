@@ -30,7 +30,7 @@ import {
 } from './facet-labels';
 import { ableTo, screenBar } from './screen-bar.svelte';
 import { countriesMatching } from '$lib/people/countries';
-import { refusalIn } from '$lib/search/refusal';
+import { refusalIn, unreadIn, unreadSays } from '$lib/search/refusal';
 
 type Query = Record<string, string | string[]>;
 
@@ -152,6 +152,8 @@ interface Column {
 	facet: string;
 	values: FacetValue[] | null;
 	refused: string | null;
+	/** Each filter of that search whose value could not be read, in a sentence. */
+	unread: string[];
 }
 
 /**
@@ -189,14 +191,14 @@ async function counted(
 		return facets.map((facet) => {
 			const answered = columns.find((one) => one.facet === facet) ?? unclaimed.shift();
 			const refused = refusalIn(answered?.problems);
-			if (refused !== null) return { facet, values: null, refused };
+			if (refused !== null) return { facet, values: null, refused, unread: [] };
 			const values = answered?.values ?? [];
 			/* The names beside the ids, kept for the chips, which hold only the id. */
 			rememberFacetNames(facet, values);
-			return { facet, values, refused };
+			return { facet, values, refused, unread: unreadIn(answered?.problems).map(unreadSays) };
 		});
 	} catch {
-		return facets.map((facet) => ({ facet, values: null, refused: null }));
+		return facets.map((facet) => ({ facet, values: null, refused: null, unread: [] }));
 	}
 }
 
@@ -282,6 +284,8 @@ interface Held {
 	failed: readonly string[];
 	/** The server's sentence where a column's search was refused whole: asking again changes nothing. */
 	refusal: string | null;
+	/** The filters whose value could not be read, a sentence each. */
+	unread: readonly string[];
 	bells: string;
 	/** The takings told of when it was asked: one since, and the window is a second. */
 	takings: number;
@@ -324,6 +328,11 @@ export class FacetCountStore {
 	/** The server's sentence where it refused to count over this search, or null. */
 	refusalOf(question: FacetQuestion): string | null {
 		return this.#held[keyOf(question)]?.refusal ?? null;
+	}
+
+	/** A sentence for each filter of this question whose value could not be read. */
+	unreadOf(question: FacetQuestion): readonly string[] {
+		return this.#held[keyOf(question)]?.unread ?? [];
 	}
 
 	/** Ask, unless the answer held is current and whole or the same question is already out. */
@@ -390,6 +399,7 @@ export class FacetCountStore {
 					.filter((one) => one.values === null && one.refused === null)
 					.map((one) => one.facet),
 				refusal: read.find((one) => one.refused !== null)?.refused ?? null,
+				unread: [...new Set(read.flatMap((one) => one.unread))],
 				bells: now,
 				takings,
 				at: Date.now()

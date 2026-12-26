@@ -11,7 +11,7 @@ from sift.kernel import wiring
 from sift.kernel.front_door import PUBLIC_ADDRESS_KEY
 from sift.kernel.jobs import JobQueue, JobSwitchedOff
 from sift.kernel.jobs.clock import TaskClock
-from sift.kernel.jobs.schedules import registered_schedules
+from sift.kernel.jobs.schedules import registered_schedules, when_key
 from sift.kernel.settings_registry import get_retired
 from sift.kernel.wiring import provide
 from sift.slices import (
@@ -23,7 +23,9 @@ from sift.slices import (
     tasks,
 )
 from sift.wiring.built import Understanding
+from sift.wiring.catch_up import SCAN_TASK
 from sift.wiring.sign_in import open_front_door
+from sift.wiring.watching import watch_as_scan_starts
 
 
 class _Reactions:
@@ -34,12 +36,14 @@ class _Reactions:
         app: FastAPI,
         queue: JobQueue,
         hub: settings_hub.SettingsService,
+        watcher: library_roots.LibraryWatcher,
         understanding: Understanding,
         task_clock: TaskClock,
     ) -> None:
         self.app = app
         self.queue = queue
         self.hub = hub
+        self.watcher = watcher
         self.understanding = understanding
         self.task_clock = task_clock
 
@@ -86,6 +90,8 @@ class _Reactions:
             # Asked again of quiet hours, so a task moved to "As soon as there is work" starts
             # immediately.
             queue.forget_quiet_hours()
+        if when_key(SCAN_TASK) in expanded:
+            await watch_as_scan_starts(self.watcher, self.hub)
         if expanded & quiet_range:
             await task_clock.reschedule_all()
         else:
@@ -105,5 +111,5 @@ def build_settings_reactions(
     provide(
         app,
         wiring.ON_SETTINGS_CHANGED,
-        _Reactions(app, queue, hub, understanding, task_clock),
+        _Reactions(app, queue, hub, watcher, understanding, task_clock),
     )

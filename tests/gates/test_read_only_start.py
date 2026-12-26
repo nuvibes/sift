@@ -32,7 +32,11 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "sift"
 #: `damage.writing_stopped` in its function.
 START_UP_WRITERS = {
     "wiring/storage.py": ("recover",),
-    "wiring/workers.py": ("book.start", "self._book.settle"),
+    "wiring/workers.py": (
+        "wiring.part_of_app(app, wiring.LEDGER).start",
+        "wiring.part_of_app(app, wiring.LEDGER).close",
+        "self._book.settle",
+    ),
     "wiring/tasks.py": ("clock.ensure_all", "check_for_an_update_at_start"),
     "wiring/lifespan.py": ("_keep_the_days_added_up", "catch_up", "pool.start"),
 }

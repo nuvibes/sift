@@ -10,9 +10,11 @@ from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
+from sift.kernel.access.merging import staying
 from sift.kernel.content import FolderNode, TreeReads
 from sift.kernel.db import Connection, Database, IntegrityError, Row, in_clause
 from sift.kernel.ids import new_id
+from sift.kernel.sql_splice import splice
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,13 +60,15 @@ def claim_from_row(row: Row) -> Claim:
     )
 
 
-_SITE_NAMES = "SELECT name FROM sites"
+_SITE_NAMES = splice("SELECT s.name FROM sites s WHERE {{STAYS}}", STAYS=staying("'site'", "s.id"))
 #: The Sites a filing must tell.
 _SITE_OF_USERNAME = "SELECT site_id FROM usernames WHERE id = ?"
 _SITE_NAMED = "SELECT id FROM sites WHERE name = ?"
 
 # Every name, since "almost called this" cannot be asked of an index.
-_PEOPLE_NAMES = "SELECT id, name FROM people"
+_PEOPLE_NAMES = splice(
+    "SELECT p.id, p.name FROM people p WHERE {{STAYS}}", STAYS=staying("'person'", "p.id")
+)
 
 _SIGNATURES = "SELECT folder_id, signature FROM folder_passes"
 #: Every folder a pass read, as `[folder_id, signature]` pairs, in one statement.
@@ -135,7 +139,7 @@ _FOLDER_PERSON_STANDS = "SELECT 1 FROM folder_people WHERE folder_id = ? AND per
 _FILED_BY_A_FOLDER = (
     "SELECT asset_id FROM asset_people WHERE person_id = ? AND source = ? AND asset_id IN (?*)"
 )
-_PERSON_NAME = "SELECT name FROM people WHERE id = ?"
+_PERSON_NAME = "SELECT rtrim(name) AS name FROM people WHERE id = ?"
 
 # Site-answered folders have no `folder_people` row, so this carries them forward.
 _CONFIRMED_SITE_FOLDERS = (

@@ -85,10 +85,7 @@ test('the wall does not come to rest anywhere it was not pushed', async ({ page 
 	expect(await scrollTop(page)).toBe(settled);
 });
 
-// FAULT: AssetGrid scrolls to the top whenever its page size changes, not only for a new page.
-test.fixme('a models offer arriving late leaves the wall where it was wheeled to', async ({
-	page
-}) => {
+test('a models offer arriving late leaves the wall where it was wheeled to', async ({ page }) => {
 	let answer = () => {};
 	const asked = new Promise<void>((resolve) => (answer = resolve));
 	// A library with no folder yet, where the offer is made; other files seed the shared server.

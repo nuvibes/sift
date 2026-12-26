@@ -16,7 +16,12 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel import paths
-from sift.kernel.content.library import NotWritable, check_folder_writable
+from sift.kernel.content.library import (
+    NotAFolder,
+    NotWritable,
+    check_folder_writable,
+    resolve_directory,
+)
 from sift.kernel.paths import (
     PathEscape,
     confine,
@@ -355,6 +360,33 @@ def test_the_read_only_attribute_does_not_make_a_folder_read_only(tmp_path: Path
         (folder / "new.txt").write_text("x")
     finally:
         subprocess.run(["attrib", "-R", str(folder)], check=True, timeout=30)
+
+
+def test_a_folder_the_disk_will_not_even_name_is_refused_as_kept_not_as_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses the first look at a folder whose read and open are both denied."""
+
+    def refuse(_self: Path, strict: bool = False) -> Path:
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(Path, "resolve", refuse)
+    with pytest.raises(NotAFolder, match="isn't allowed to read"):
+        resolve_directory(tmp_path)
+
+
+@WINDOWS_ONLY
+def test_a_folder_windows_permissions_keep_from_being_read_is_refused(tmp_path: Path) -> None:
+    folder = tmp_path / "unread"
+    folder.mkdir()
+    assert resolve_directory(folder) == folder.resolve()
+    permission(folder, "/deny", f"{EVERYONE}:(RD)")
+    try:
+        assert os.access(folder, os.R_OK)
+        with pytest.raises(NotAFolder, match="isn't allowed to read"):
+            resolve_directory(folder)
+    finally:
+        permission(folder, "/remove:d", EVERYONE)
 
 
 def test_asking_whether_a_folder_is_writable_changes_nothing_in_it(tmp_path: Path) -> None:

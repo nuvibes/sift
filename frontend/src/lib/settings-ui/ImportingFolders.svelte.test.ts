@@ -122,7 +122,7 @@ it("draws the server's folder words for a key and the help under it", async () =
 	expect(text).toContain('Default');
 });
 
-it('draws the first five folders, and five more a press, so the pane reads as its own rows first', async () => {
+it('draws the first five folders, and more by a press, so the pane reads as its own rows first', async () => {
 	mocks.fetchFolderAnswers.mockResolvedValue({
 		folders: Array.from({ length: 12 }, (_, at) => ({
 			root_id: `root-${at}`,

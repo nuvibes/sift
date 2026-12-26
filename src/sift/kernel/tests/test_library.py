@@ -892,6 +892,22 @@ def test_a_folder_sift_may_not_read_is_refused_with_what_to_check(
         library_module.resolve_directory(folder)
 
 
+def test_a_folder_that_goes_away_while_it_is_asked_about_is_said_to_be_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A drive pulled between two of the questions is not a permission to go and look at."""
+    folder = tmp_path / "unplugged"
+    folder.mkdir()
+
+    def gone(path: Path) -> None:
+        raise FileNotFoundError(2, "No such file or directory", str(path))
+
+    monkeypatch.setattr(os, "scandir", gone)
+
+    with pytest.raises(NotAFolder, match="can't find the folder"):
+        library_module.resolve_directory(folder)
+
+
 def test_a_folder_sift_cannot_write_in_is_refused_a_write(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

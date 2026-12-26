@@ -18,6 +18,7 @@ from sift.kernel.access import (
     Viewer,
     visibility_deferred,
 )
+from sift.kernel.access.merging import staying
 from sift.kernel.access.repository.guest_groups import (
     GroupGrant,
     GroupMember,
@@ -28,6 +29,7 @@ from sift.kernel.access.repository.guest_groups import (
 from sift.kernel.db import Database
 from sift.kernel.log import security_event
 from sift.kernel.messages import Kind, Thing, post_message
+from sift.kernel.sql_splice import splice
 
 __all__ = [
     "CannotBeGranted",
@@ -44,8 +46,10 @@ GROUP = "guest_group"
 _ROLES = "SELECT id, username, role FROM users WHERE id IN (SELECT value FROM json_each(?))"
 
 #: What a group shares, for the messages a guest joining it is sent.
-_SHARED_BY = (
-    "SELECT object_type, object_id FROM acl_group_grants WHERE group_id = ? AND effect = 'share'"
+_SHARED_BY = splice(
+    "SELECT object_type, object_id FROM acl_group_grants"
+    " WHERE group_id = ? AND effect = 'share' AND {{STAYS}}",
+    STAYS=staying("object_type", "object_id"),
 )
 
 #: Messages a write, when a guest joins a group that shares many things.

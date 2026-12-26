@@ -6,13 +6,14 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter, deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_store import MINUTES_KEPT, STEPPED_BACK
 from sift.kernel.jobs.run_failures import FilesDone, OnlyFile, RunFailures
-from sift.kernel.jobs.run_records import TOOK
+from sift.kernel.jobs.run_records import BEGAN, ENDED, TOOK
 from sift.kernel.jobs.time_left import (
     ANY_KIND,
     FIT_FEWEST,
@@ -63,6 +64,9 @@ class Run:
     stepped_seconds: float = 0.0
     #: Which products this run's jobs were for. See `started` and `_ADD_MADE_FOR`.
     made_for: set[str] = field(default_factory=set)
+    #: When the first job for each product began and the last ended, in wall seconds: a run is
+    #: shared, and a task's own part of it is from one to the other.
+    spans: dict[str, tuple[int, int]] = field(default_factory=dict)
     #: Why its jobs failed, in plain words, with how many of each.
     ended_with: dict[str, int] = field(default_factory=dict)
     #: The files behind them, for the run's History line.
@@ -116,6 +120,18 @@ class Run:
         if self.family in LONG_PASSES:
             self.only.add(asset_id, units)
             self.done.add(asset_id, units, new=new)
+
+    def spanned(self, products: Iterable[str]) -> None:
+        """A job for these products began or ended now."""
+        now = int(time.time())
+        for one in products:
+            self.spans[one] = (self.spans.get(one, (now, now))[0], now)
+
+    def _products(self) -> dict[str, dict[str, int]]:
+        made = {k: {"n": v.n, "ms": int(v.ms)} for k, v in self.products.items()}
+        for key, (first, last) in self.spans.items():
+            made.setdefault(key, {}).update({BEGAN: first, ENDED: last})
+        return made
 
     def worked(self, now: float, seconds: float) -> None:
         """A job that ended `now` (`time.monotonic`) was being worked for these seconds."""
@@ -177,7 +193,7 @@ class Run:
                 else self.settings
             ),
             self.version,
-            json.dumps({k: {"n": v.n, "ms": int(v.ms)} for k, v in self.products.items()}),
+            json.dumps(self._products()),
             self.accelerator,
             self.requested_by,
             json.dumps(sorted(self.made_for)),

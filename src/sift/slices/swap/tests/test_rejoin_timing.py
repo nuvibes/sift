@@ -56,14 +56,19 @@ async def _pass(seconds: float) -> None:
 
 class _Dropping(_Proxy):
     """The guest's tunnel, until the path drops: then what is open carries nothing and stays
-    open, and a dial is taken and never answered, as a forwarded port that reaches nothing."""
+    open, and a dial is taken and never answered, as a forwarded port that reaches nothing, or
+    with `refuses` is turned away immediately, as a port nobody forwards."""
 
-    def __init__(self, hoster: Any) -> None:
+    def __init__(self, hoster: Any, *, refuses: bool) -> None:
         super().__init__(hoster)
+        self.refuses = refuses
         self.dropped = asyncio.Event()
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         if self.dropped.is_set():
+            if self.refuses:
+                writer.close()
+                return
             await asyncio.Event().wait()
         head = await reader.readuntil(b"\r\n\r\n")
         up_reader, up_writer = await asyncio.open_connection("127.0.0.1", self.hoster.target)
@@ -84,8 +89,9 @@ class _Dropping(_Proxy):
 
 @pytest.mark.integration
 @_needs_psk
+@pytest.mark.parametrize("refuses", [False, True], ids=["silent", "refused"])
 async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_shows_one_in_time(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refuses: bool
 ) -> None:
     # A dial's own limit, shortened with the rest: a dial into a dead port waits it out.
     monkeypatch.setattr(lock, "dial", functools.partial(lock.dial, seconds=10.0 * _SCALE))
@@ -107,7 +113,7 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
         return OfferScreen(layout="rows"), lambda _taken: Diff(wanted=["k"], people={})
 
     hoster = _Moving()
-    proxy = _Dropping(hoster)
+    proxy = _Dropping(hoster, refuses=refuses)
     await proxy.start()
     host_db = await _database(tmp_path / "host.sqlite3")
     guest_db = await _database(tmp_path / "guest.sqlite3")
@@ -154,14 +160,20 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
             promised.cancel()
             assert asking.done(), "the guest was still dialling"
             await asking
+            assert host_shows(), "the guest asked for a token the host did not have yet"
 
         async def the_host_in_time() -> None:
             await _until(lambda: hosted._rehosted_for is not None)
+            stale = host.facts(started.session_id)
+            assert stale is not None and stale.token is None, "a token for the old port is shown"
             # The host's own wait begins in the loop's next turn, so this one ends after it.
             await asyncio.sleep(0)
             await asyncio.sleep(_HOST_SHOWS_WITHIN * _SCALE)
             assert hoster.stopped, "the host was still waiting on the old port"
             await _until(host_shows)
+            fresh = host.facts(started.session_id)
+            assert fresh is not None and hosted.token is not None
+            assert fresh.token == hosted.token.text
 
         proxy.dropped.set()
         await asyncio.gather(the_guest_in_time(), the_host_in_time())

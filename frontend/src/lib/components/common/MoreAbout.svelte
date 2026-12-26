@@ -41,6 +41,11 @@
 		color: var(--sift-ink-3);
 	}
 
+	/* A note after it stands as far below as this stands under what came before. */
+	.more + :global(.note) {
+		margin-block-start: var(--space-2);
+	}
+
 	summary {
 		cursor: pointer;
 		color: var(--sift-ink-2);

@@ -85,6 +85,19 @@ it('keeps a long figure and its press on one line, the column growing to hold bo
 	}
 });
 
+it("draws the fold after the press, so Tab reaches the row's own press first", () => {
+	glyphOf({ action: 'Scan again', disclosure: 'Every file is read again.' });
+	const stops = [...host!.querySelectorAll('.press button, summary')].map((one) => one.tagName);
+	expect(stops).toEqual(['BUTTON', 'SUMMARY']);
+	const row = host!.querySelector<HTMLElement>('.row')!;
+	applyStyles(source, row);
+	try {
+		expect(getComputedStyle(row.querySelector('.control')!).gridArea).toBe('1 / 2 / span 2');
+	} finally {
+		removeStyles();
+	}
+});
+
 it('turns its arc while busy, on a plain press and on a split one', () => {
 	glyphOf({ action: 'Save a backup', icon: 'save', busy: true });
 	expect(host!.querySelector('button .spinner')).not.toBeNull();

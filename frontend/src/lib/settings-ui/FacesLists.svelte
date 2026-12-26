@@ -6,7 +6,6 @@
 		Empty,
 		FirstFew,
 		LabelledRow,
-		MoreAbout,
 		NarrowBox,
 		Problem,
 		SettingLink,
@@ -316,9 +315,9 @@
 			busy={startingStarters}
 			disabled={starterPeople === 0}
 			why={starterPeople === 0 ? COPY.starters.none : ''}
+			disclosure={starterPeople > 0 ? COPY.starters.more : undefined}
 			onclick={() => void addStarters()}
 		>
-			{#if starterPeople > 0}<MoreAbout text={COPY.starters.more} />{/if}
 			<!-- Which People the count is: each name opens that person, so the press can be
 			     checked before it reaches out to a stash-box for every one of them. -->
 			{#if starterWho.length > 0}

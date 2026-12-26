@@ -252,7 +252,7 @@
 		wide
 		besideField
 	>
-		<div class="folder">
+		<div class="folder" class:unset={destination === UNSET}>
 			{#if movable.foldersRead === 'failed' && !problem}
 				<Problem message={FOLDERS_UNREAD} />
 			{:else}
@@ -432,6 +432,11 @@
 	.folder > :global(.ui-select) {
 		flex: 0 1 auto;
 		min-inline-size: 0;
+	}
+
+	/* What no folder means is a sentence, so the press goes under it before it is cut. */
+	.folder.unset {
+		flex-wrap: wrap;
 	}
 
 	@media (max-width: 767px) {

@@ -7,6 +7,7 @@ ever one a fresh answer lacks, and after the last page the stored answers are wh
 from __future__ import annotations
 
 from sift.kernel.access import visibility_refill
+from sift.kernel.access.visibility_deferred import NEXT_FILING, filing_page
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_visibility_moved_recorded import (
@@ -73,6 +74,13 @@ async def _taken(database: Database, user: str, files: set[str], *, had_them: bo
     assert await _over(database, user) == []
 
 
+async def _to_file(database: Database) -> set[str]:
+    """The files the one filing waiting has yet to decide."""
+    (filing,) = await database.fetch_all(NEXT_FILING)
+    rows = await database.fetch_all(*filing_page(filing, 10_000))
+    return {str(row["asset_id"]) for row in rows}
+
+
 async def _paged(database: Database, user: str, others: set[tuple[str, str, int]]) -> int:
     """Every page, one write each: after each no row is one a fresh answer lacks, nobody else's
     rows moved and no count of the User is above a fresh one; whole after the last."""
@@ -102,6 +110,7 @@ async def test_a_username_leaving_a_shared_site_takes_the_guests_files_at_once_a
     others = await _others(database, guest)
     await database.execute(_MOVE_USERNAME, (there, username))
     await _taken(database, guest, files)
+    assert await _to_file(database) == files, "its own files alone, not the library's"
     assert await _paged(database, guest, others) > 1
     assert not files & set(await _rows(database, guest))
     # And back: seen again only as the pages file them, whole at the end.
@@ -183,6 +192,35 @@ async def test_a_told_move_put_back_between_pages_takes_what_the_pages_filed(
     assert not files & set(await _rows(database, guest))
     await _paged(database, guest, others)
     assert files <= set(await _rows(database, guest))
+
+
+async def test_a_second_username_given_a_site_part_filed_is_filed_from_its_first_file(
+    library: Library,
+) -> None:
+    """The guest's filing of the Site stands past every file of the second Username when that one
+    is given the Site too: it starts over, or the guest is never shown those files."""
+    _lib, database = library
+    older, _here, there, older_files = await _username(database)
+    newer, elsewhere = new_id(), await _site(database, "moved-from-too")
+    async with database.write() as connection:
+        await connection.execute(
+            "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, 'newer', 0)",
+            (newer, elsewhere),
+        )
+        await connection.execute(
+            "INSERT INTO asset_usernames (username_id, asset_id) SELECT ?, id FROM assets"
+            " WHERE id > ? ORDER BY id LIMIT ?",
+            (newer, max(older_files), len(older_files)),
+        )
+    guest = await _guest(database, "site", there)
+    others = await _others(database, guest)
+    await database.execute(_MOVE_USERNAME, (there, newer))
+    assert await visibility_refill.next_page(database, _small())
+    (begun,) = await database.fetch_all("SELECT after FROM visibility_filing")
+    assert str(begun["after"]) > max(older_files)
+    await database.execute(_MOVE_USERNAME, (there, older))
+    await _paged(database, guest, others)
+    assert older_files <= set(await _rows(database, guest))
 
 
 async def test_a_told_username_given_no_site_files_every_file_of_the_guest_again(

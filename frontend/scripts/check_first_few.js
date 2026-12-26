@@ -1,4 +1,4 @@
-// A long list opens in steps of FIRST_FEW through ShowMore, never whole behind "Show all".
+// A long list opens in growing steps through ShowMore, never whole behind "Show all".
 //
 // The rule is in `lib/first-few.js`, which the unit suite drives with planted lines
 // (`src/lib/build/first-few-gate.test.ts`). Not a ratchet: the count is zero and one is a failure.
@@ -26,7 +26,7 @@ for (const path of await everyFile(SOURCE, ['.svelte', '.ts'])) {
 
 if (offenders.length > 0) {
 	console.error(
-		`\n  ${offenders.length} list(s) not opening in steps of FIRST_FEW:\n    ` +
+		`\n  ${offenders.length} list(s) not opening in the shared steps:\n    ` +
 			offenders.join('\n    ') +
 			'\n  A press that leads elsewhere or filters is named in scripts/lib/first-few.js with why.\n'
 	);

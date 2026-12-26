@@ -338,6 +338,30 @@ async def test_every_write_reaches_whoever_the_record_says(
     assert not wrong, "\nThese writes reach the wrong users:\n  " + "\n  ".join(wrong)
 
 
+async def test_forgetting_a_loop_tells_its_maker_while_their_counts_are_made_again(
+    bus: ChangeBus, temp_db: Database, access: Repository, bench: Bench
+) -> None:
+    """While a User's counts are made again in pages, a write to a file no page has reached moves
+    none of theirs: their other screens still hear that their own Loop went."""
+    maker = await create_user(temp_db, Role.GUEST)
+    await access.grant(ObjectType.PERSON, bench.world.person, maker.id, Effect.SHARE)
+    loop = await bench.loops.create(
+        asset_id=bench.world.solo,
+        start_ms=0,
+        end_ms=5_000,
+        name=None,
+        created_by=maker.id,
+        duration_ms=None,
+    )
+    # What a press that takes many files from a User calls, in a library too small to call it.
+    await temp_db.execute("INSERT INTO visibility_step_refill (user_id) VALUES (?)", (maker.id,))
+    listening = bus.subscribe(bench.actors.admin.id), bus.subscribe(maker.id)
+
+    assert await bench.loops.forget_many([loop.id]) == 1
+
+    assert _heard(bus, About.LIBRARY, *listening) == (True, True)
+
+
 async def test_a_write_that_moved_nothing_tells_nobody(
     bus: ChangeBus, temp_db: Database, access: Repository, bench: Bench
 ) -> None:

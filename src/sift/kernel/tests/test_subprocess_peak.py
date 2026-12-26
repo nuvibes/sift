@@ -65,9 +65,9 @@ async def test_a_line_with_no_tool_says_no_peak() -> None:
     assert JobCost().summary()["tool_peak_memory_mb"] is None
 
 
-def test_the_peak_is_carried_in_whole_mebibytes() -> None:
+def test_the_peak_is_carried_in_the_megabytes_the_screen_says() -> None:
     cost = JobCost()
-    cost.launched(0.0, 1.0, 0, 300 * _MIB + 1)
+    cost.launched(0.0, 1.0, 0, 300_000_001)
     cost.launched(1.0, 2.0, 0, None)
-    cost.launched(2.0, 3.0, 0, 5 * _MIB)
+    cost.launched(2.0, 3.0, 0, 5_000_000)
     assert cost.summary()["tool_peak_memory_mb"] == 300

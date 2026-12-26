@@ -117,9 +117,11 @@
 		}
 	}
 
-	/* The first look around is for a library with no folder yet; only this page has asked. */
+	/* The first look around is for a library with no folder yet; only this page has asked. Its first
+	   step hangs over the models offer, so it waits until that is off the screen. */
+	let modelsSettled = $state(false);
 	$effect(() => {
-		if (isNewLibrary(library)) void guide.offer('tour.first_run');
+		if (modelsSettled && isNewLibrary(library)) void guide.offer('tour.first_run');
 	});
 
 	onMount(() => {
@@ -337,7 +339,7 @@
 	<!-- The first thing a new install's admin sees: every model in one press. Only while the library
 	     has no folder yet, or while a press runs; put off, it lives in Settings > Performance. -->
 	{#if !library.loading}
-		<ModelsOffer placed="browse" fresh={library.roots.length === 0} />
+		<ModelsOffer placed="browse" fresh={library.roots.length === 0} bind:settled={modelsSettled} />
 	{/if}
 
 	{#if filtered && bare}
@@ -399,7 +401,7 @@
 
 {#snippet addFirstFolder()}
 	<div class="scan-now">
-		<AddFolder {library} {grants} {picker} scan={false} offer />
+		<AddFolder {library} {grants} {picker} offer />
 	</div>
 {/snippet}
 

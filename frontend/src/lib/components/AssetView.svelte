@@ -11,7 +11,8 @@
 	import { thumbUrl } from '$lib/entity/art';
 	import { runNowVerb, type Verb } from '$lib/grid/verbs';
 	import { loadRunNowGroups, runNow, runNowGroups } from '$lib/jobs/run-now.svelte';
-	import FileActions, { askOrganize, type OrganizeAsk } from '$lib/components/FileActions.svelte';
+	import FileActions from '$lib/components/FileActions.svelte';
+	import { askOrganize, type OrganizeAsk } from '$lib/organize/copies';
 	import FileRecordPanel from '$lib/components/FileRecordPanel.svelte';
 	import FileBandRows from '$lib/components/FileBandRows.svelte';
 	import { FileBand } from '$lib/components/file-band.svelte';
@@ -340,13 +341,6 @@
 		});
 	});
 
-	/* Escape shuts the sheet and nothing under it: heard before the frame's own Escape. */
-	function shutDetailsFirst(event: KeyboardEvent) {
-		if (event.key !== 'Escape' || !detailsOpen) return;
-		event.preventDefault();
-		detailsOpen = false;
-	}
-
 	/** Run task on this file: Importing's passes for one file, the same declared verb every
 	 *  surface draws (`$lib/jobs/run-now`). */
 	$effect(() => {
@@ -488,7 +482,7 @@
 </script>
 
 <!-- The stage stands outside the branch on media type: it is the element held fullscreen. -->
-<svelte:window onkeydown={onKeydown} onkeydowncapture={shutDetailsFirst} />
+<svelte:window onkeydown={onKeydown} />
 
 {#if failed}
 	<p class="note">Sift couldn't find this file, or you don't have access to it.</p>
@@ -592,6 +586,7 @@
 		<!-- The verbs from the one host every surface uses, around everything under the stage. -->
 		<FileVerbs
 			items={[file]}
+			organizing={organizing ?? undefined}
 			around={{
 				selection,
 				refresh: () => void load(),

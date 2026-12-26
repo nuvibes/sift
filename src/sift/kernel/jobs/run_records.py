@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from sift.kernel.db import Database, Row, in_clause
@@ -12,6 +12,8 @@ from sift.kernel.jobs.families import Family
 
 #: In a run's `files`, the elapsed microseconds a file of the kind took of it (`Run.took_each`).
 TOOK = "took_us"
+#: In a run's `products`, when the product's first job began and its last ended (`Run.spans`).
+BEGAN, ENDED = "from", "to"
 
 _RECENT = "SELECT * FROM work_runs ORDER BY started_at DESC LIMIT ?"
 _ONE = "SELECT * FROM work_runs WHERE id = ?"
@@ -19,10 +21,11 @@ _ONE = "SELECT * FROM work_runs WHERE id = ?"
 _RECORDED_AMONG = "SELECT id, ended_with FROM work_runs WHERE id IN (?*)"
 #: The last run of a family that ENDED, a stopped one included, on whichever machine: what a long
 #: pass's row on Tasks says ran last. A stopped run is the last run, and it was canceled; the pace's
-#: own read leaves it out, because its pace is not the machine's.
+#: own read leaves it out, because its pace is not the machine's. A run Sift's own stop cut short
+#: (`INTERRUPTED`) is not one here or below: the queue kept its work, and nobody canceled it.
 _LAST_ENDED_OF_FAMILY = """
 SELECT * FROM work_runs
- WHERE family = ? AND finished_at IS NOT NULL
+ WHERE family = ? AND finished_at IS NOT NULL AND stopped != 2
  ORDER BY finished_at DESC, id DESC
  LIMIT 1
 """
@@ -36,7 +39,7 @@ SELECT * FROM work_runs
 #: wherever that happened. Newest by when it ended, the id breaking a tie in one second.
 LAST_RUN_FOR_PRODUCTS = """
 SELECT * FROM work_runs
- WHERE finished_at IS NOT NULL
+ WHERE finished_at IS NOT NULL AND stopped != 2
    AND (EXISTS (SELECT 1 FROM json_each(work_runs.made_for) made
                  WHERE made.value IN (SELECT value FROM json_each(?)))
         OR (made_for IS NULL AND family = ?))
@@ -49,7 +52,7 @@ LAST_RUNS_FOR_PRODUCTS = """
 SELECT asked.key AS asked, r.* FROM json_each(?) AS asked
   JOIN work_runs r ON r.id = (
        SELECT w.id FROM work_runs w
-        WHERE w.finished_at IS NOT NULL
+        WHERE w.finished_at IS NOT NULL AND w.stopped != 2
           AND (EXISTS (SELECT 1 FROM json_each(w.made_for) made
                         WHERE made.value IN (SELECT value FROM json_each(asked.value, '$[0]')))
                OR (w.made_for IS NULL AND w.family = json_extract(asked.value, '$[1]')))
@@ -92,6 +95,11 @@ class RunRecord:
     """Why its jobs failed, in plain words, with how many of each."""
     time_left: dict[str, object] | None = None
     """How often its time left held the real finish (`time_left.score`)."""
+    updated_at: int | None = None
+    spans: dict[str, tuple[int, int]] = field(default_factory=dict)
+    """When each product's first job began and its last ended; empty for a run from before."""
+    interrupted: bool = False
+    """Whether Sift stopped before its work was done, which is not `stopped`: nobody canceled it."""
 
     @property
     def seconds(self) -> int | None:
@@ -123,13 +131,25 @@ class RunRecord:
         return self.files_total * 60 / took
 
 
+def own_part(
+    spans: Mapping[str, tuple[int, int]], products: Iterable[str]
+) -> tuple[int, int] | None:
+    """When a run's jobs for any of these products began and ended, or None where it does not say."""
+    mine = [spans[one] for one in products if one in spans]
+    return (min(one[0] for one in mine), max(one[1] for one in mine)) if mine else None
+
+
 def run_record(row: Row) -> RunRecord:
+    products = json.loads(str(row["products"]))
     return RunRecord(
         id=str(row["id"]),
         family=str(row["family"]),
         started_at=int(row["started_at"]),
         finished_at=None if row["finished_at"] is None else int(row["finished_at"]),
-        stopped=bool(row["stopped"]),
+        stopped=int(row["stopped"]) == 1,
+        updated_at=int(row["updated_at"]),
+        spans={k: (one[BEGAN], one[ENDED]) for k, one in products.items() if ENDED in one},
+        interrupted=int(row["stopped"]) == 2,
         jobs_done=int(row["jobs_done"]),
         jobs_failed=int(row["jobs_failed"]),
         worker_ms=int(row["worker_ms"]),
@@ -139,7 +159,11 @@ def run_record(row: Row) -> RunRecord:
         profile=str(row["profile"]),
         settings=json.loads(str(row["settings"])),
         version=str(row["version"]),
-        products=json.loads(str(row["products"])),
+        products={
+            key: {k: n for k, n in one.items() if k not in (BEGAN, ENDED)}
+            for key, one in products.items()
+            if one.keys() - {BEGAN, ENDED}
+        },
         accelerator=str(row["accelerator"]),
         requested_by=None if row["requested_by"] is None else str(row["requested_by"]),
         made_for=None if row["made_for"] is None else tuple(json.loads(str(row["made_for"]))),

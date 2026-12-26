@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
@@ -16,6 +16,7 @@ from sift.slices.suggestions.naming import (
     KnownName,
     Reading,
     fold_known,
+    never_a_person,
     read_chain,
 )
 from sift.slices.suggestions.service_base import Arrivals, FolderPass
@@ -33,6 +34,17 @@ def _signature(folder: FolderNode, stamp: object) -> str:
     """
     faces = stamp.as_text() if stamp is not None and hasattr(stamp, "as_text") else "-"
     return f"v{PARSER_VERSION}:{folder.files}:{folder.newest}:{faces}"
+
+
+def _places(folder: FolderNode) -> Iterator[tuple[str, str]]:
+    """Where a folder and every folder above it sit."""
+    for depth in range(len(folder.chain)):
+        yield folder.root_id, "/".join(folder.chain[1 : depth + 1])
+
+
+def _never_retired(looking: bool) -> set[str]:
+    """The evidence whose pending questions a pass never takes back."""
+    return {Evidence.BY_HAND.value} | (set() if looking else {Evidence.FACE_GROUP.value})
 
 
 def _read_all(
@@ -166,19 +178,36 @@ class PassMixin(FolderRuleMixin, FilenameRuleMixin):
         return changed, retired, cards
 
     async def plan(self) -> FolderPass:
-        """The folders a pass now would read: those whose signature moved. Writes nothing."""
+        """The folders a pass now would read: those whose signature moved, and those under a
+        question the reader no longer asks. Writes nothing."""
         by_names = bool(await self._preferences.get_app(FILE_FROM_FILENAMES_KEY))
         folders = await self._store.folders_with_files()
         if not folders:
             return FolderPass(folders=(), stamps={}, moved=(), by_names=by_names)
         stamps = await self._faces.stamps()
         seen = await self._store.signatures()
+        ended = await self._ended_questions()
         moved = tuple(
             folder
             for folder in folders
             if seen.get(folder.id) != _signature(folder, stamps.get(folder.id))
+            or (ended and not ended.isdisjoint(_places(folder)))
         )
         return FolderPass(folders=tuple(folders), stamps=stamps, moved=moved, by_names=by_names)
+
+    async def _ended_questions(self) -> set[tuple[str, str]]:
+        """The folders still asked about as a person by a name that is never one."""
+        ended = [
+            claim
+            for claim in await self._store.every_pending()
+            if claim.kind == "person" and claim.person_id is None and never_a_person(claim.proposed)
+        ]
+        if not ended:
+            return set()
+        kept = _never_retired(await self._faces.looking())
+        asked = {claim.folder_id for claim in ended if claim.evidence not in kept}
+        places = await self._store.folder_ids()
+        return {place for place, folder_id in places.items() if folder_id in asked}
 
     async def _unasked(
         self,
@@ -190,22 +219,22 @@ class PassMixin(FolderRuleMixin, FilenameRuleMixin):
         looking: bool,
     ) -> list[str]:
         """The pending questions this pass's readings no longer ask, by claim id."""
-        read = {folder.id for folder in moved}
-        unread: set[tuple[str, str]] = set()
-        for folder in folders:
-            if folder.id in read:
-                continue
-            for depth in range(len(folder.chain)):
-                unread.add((folder.root_id, "/".join(folder.chain[1 : depth + 1])))
+        moved_ids = {folder.id for folder in moved}
+        # A question sits on any folder above the files it was read from, not only on the ones
+        # this pass's readings name.
+        read = {place for folder in moved for place in _places(folder)}
+        unread = {
+            place for folder in folders if folder.id not in moved_ids for place in _places(folder)
+        }
+        only_read = read - unread
         place_of = {folder_id: place for place, folder_id in folders_by_place.items()}
         for folder in moved:
             place_of.setdefault(folder.id, (folder.root_id, folder.rel_path))
-        kept = {Evidence.BY_HAND.value} | (set() if looking else {Evidence.FACE_GROUP.value})
+        kept = _never_retired(looking)
         return [
             claim.id
             for claim in await self._store.every_pending()
-            if claim.folder_id in made
-            and place_of.get(claim.folder_id) not in unread
-            and claim.name_key not in made[claim.folder_id]
+            if place_of.get(claim.folder_id) in only_read
+            and claim.name_key not in made.get(claim.folder_id, set())
             and claim.evidence not in kept
         ]

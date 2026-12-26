@@ -22,7 +22,7 @@ from sift.kernel.content.opened import OpenedFile, open_in_root, open_path, open
 from sift.kernel.content.placeless import STRANDED
 from sift.kernel.content.still_there import still_there
 from sift.kernel.content.transfers import folder_moving, moving_at
-from sift.kernel.db import Connection, in_clause
+from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.forgetting import forget_everywhere
@@ -46,6 +46,15 @@ _MARK_MANY_MISSING = """
 UPDATE asset_locations
    SET status = 'missing'
  WHERE id IN (?*) AND status = 'present'
+RETURNING *
+"""
+
+# `_MARK_MISSING` for a copy judged from a row read earlier: a scan may have given the row a new
+# place since, and that place was not looked at.
+_MARK_GONE = """
+UPDATE asset_locations
+   SET status = 'missing'
+ WHERE id = ? AND root_id = ? AND rel_path = ? AND status = 'present'
 RETURNING *
 """
 
@@ -288,6 +297,16 @@ def _holds_anything(folder: Path) -> bool:
         return False
 
 
+def _say_missing(rows: Sequence[Row]) -> None:
+    for row in rows:
+        log.info(
+            "content.location_missing",
+            location_id=row["id"],
+            asset_id=row["asset_id"],
+            root_id=row["root_id"],
+        )
+
+
 class Places(LocalCopies):
     """Where each asset sits and whether its copies are there."""
 
@@ -479,7 +498,8 @@ class Places(LocalCopies):
 
     async def proved_gone(self, location: Location) -> bool:
         """Whether the disk says this copy is not there, in a library folder that answers and
-        holds something. Anything short of that is a no."""
+        holds something. Anything short of that is a no. The copy is asked about on both sides of
+        its folder: a drive back between the two would have the folder answer for a lost file."""
         row = await self._db.fetch_one(_ROOT_PATH, (location.root_id,))
         if row is None:
             return False
@@ -487,7 +507,9 @@ class Places(LocalCopies):
         try:
             if await still_there(self, location, root):
                 return False
-            return await lanes.ask(root / "any", partial(_holds_anything, root))
+            if not await lanes.ask(root / "any", partial(_holds_anything, root)):
+                return False
+            return not await still_there(self, location, root)
         except (lanes.StoppedAnswering, LookupError, OSError, ValueError, PathEscape):
             return False
 
@@ -536,15 +558,18 @@ class Places(LocalCopies):
         location_ids: Sequence[str],
         *,
         recorded: Callable[[Connection, list[str]], Awaitable[None]] | None = None,
+        pacer: PagePacer | None = None,
     ) -> list[str]:
         """Drop these copies and end every file left with none, in one transaction and one
         announcement; returns the files that ended. `recorded` writes what the caller keeps of
-        the files that ended in the same transaction, so neither lands without the other."""
+        the files that ended in the same transaction, so neither lands without the other. `pacer` is
+        told what the write held the writer for, by the files it touched."""
         wanted = list(dict.fromkeys(location_ids))
         if not wanted:
             return []
         ended: list[str] = []
         async with self._db.write() as connection:
+            began = time.monotonic()
             touched: list[str] = []
             for start in range(0, len(wanted), MAX_PAGE_SIZE):
                 sql, params = in_clause(_FILES_AT_LOCATIONS, wanted[start : start + MAX_PAGE_SIZE])
@@ -562,6 +587,8 @@ class Places(LocalCopies):
                 await recorded(connection, ended)
             if touched:
                 announce_arrival(gone)
+        if pacer is not None:
+            pacer.held((time.monotonic() - began) * 1000, carried=len(set(touched)))
         cleared = await forget_everywhere(self._db, ended)
         log.info(
             "content.locations_forgotten",
@@ -627,17 +654,21 @@ class Places(LocalCopies):
     async def mark_missing(self, location_id: str) -> bool:
         """The bytes are not at this path any more; the asset stays. False: nothing to lose."""
         rows = await self._write_moving_files(_MARK_MISSING, (location_id,))
-        if not rows:
-            return False
+        _say_missing(rows)
+        return bool(rows)
 
-        location = location_from_row(rows[0])
-        log.info(
-            "content.location_missing",
-            location_id=location.id,
-            asset_id=location.asset_id,
-            root_id=location.root_id,
-        )
-        return True
+    async def mark_gone(self, copies: Sequence[Location]) -> int:
+        """`mark_missing` for copies a read of the file did not find, each asked about again here
+        (`proved_gone`) and marked only at the place it was looked for: how many it marked."""
+        marked = 0
+        for one in copies:
+            if await self.proved_gone(one):
+                rows = await self._write_moving_files(
+                    _MARK_GONE, (one.id, one.root_id, one.rel_path)
+                )
+                _say_missing(rows)
+                marked += len(rows)
+        return marked
 
     async def mark_many_missing(self, location_ids: Sequence[str]) -> int:
         """`mark_missing` for many, one write a page rather than one a file: how many it marked."""
@@ -645,15 +676,9 @@ class Places(LocalCopies):
         marked = 0
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
             sql, params = in_clause(_MARK_MANY_MISSING, wanted[start : start + MAX_PAGE_SIZE])
-            for row in await self._write_moving_files(sql, tuple(params)):
-                location = location_from_row(row)
-                log.info(
-                    "content.location_missing",
-                    location_id=location.id,
-                    asset_id=location.asset_id,
-                    root_id=location.root_id,
-                )
-                marked += 1
+            rows = await self._write_moving_files(sql, tuple(params))
+            _say_missing(rows)
+            marked += len(rows)
         return marked
 
     async def stranded_asset_ids(self, stranded_before: int) -> list[str]:

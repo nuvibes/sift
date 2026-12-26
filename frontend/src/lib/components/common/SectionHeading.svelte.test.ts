@@ -289,3 +289,10 @@ describe('the band, the heading inside a page', () => {
 		expect(first.querySelector('.section-rule')?.matches(shown)).toBe(false);
 	});
 });
+
+it('is one line tall with a control beside it, so it stands level with a heading without one', () => {
+	expect(source).toMatch(/\.actions \{\s*block-size: 1lh;/);
+	expect(source).toMatch(
+		/\.heading-line:has\(> \.actions\) \{\s*align-items: flex-start;\s*padding-block-end: var\(--space-2\);/
+	);
+});

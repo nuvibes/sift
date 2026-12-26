@@ -13,13 +13,11 @@ from sift.kernel.access import (
     NO_NARROWING,
     AssetFilter,
     EntityNarrowing,
-    ObjectType,
     PeoplePage,
     Viewer,
     alias_sources,
 )
 from sift.kernel.access.entity_facets import tag_seen_binds
-from sift.kernel.access.history_events import FEED_FOLD_SHOWN
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.content.user_state import OpinionKind
@@ -49,8 +47,6 @@ from sift.slices.people.service_base import (
 from sift.slices.people.service_statements import (
     _ALIASES_OF_PERSON,
     _DELETE_LINK,
-    _DELETE_PERSON,
-    _FILES_OF_PERSON,
     _INSERT_ALIAS,
     _INSERT_LINK,
     _INSERT_PERSON,
@@ -70,9 +66,6 @@ from sift.slices.people.service_statements import (
 )
 
 log = get_logger(__name__)
-
-#: The first files a person is on, which the line about their delete opens to.
-_FIRST_FILES = "SELECT asset_id FROM asset_people WHERE person_id = ? ORDER BY asset_id LIMIT ?"
 
 
 class PersonRecordMixin(PeopleBase):
@@ -212,37 +205,12 @@ class PersonRecordMixin(PeopleBase):
         )
 
     async def delete_person(self, viewer: Viewer, person_id: str) -> bool:
-        """Delete a person, their aliases, their assignments, and every grant that named them."""
-        await self._access.forget_object(ObjectType.PERSON, person_id)
-        # Read BEFORE the row goes. A name looked up afterwards is nothing at all, and the one
-        # question somebody brings to a record of deletions is who it was.
-        existing = await self._db.fetch_one(_PERSON_BY_ID, (viewer.id, person_id))
-        async with telling(
-            self._db, whoever_sees("person", person_id), About.LIBRARY
-        ) as connection:
-            (on,) = await connection.execute_fetchall(_FILES_OF_PERSON, (person_id,))
-            first = await connection.execute_fetchall(_FIRST_FILES, (person_id, FEED_FOLD_SHOWN))
-            files = [str(row["asset_id"]) for row in first]
-            rows = list(await connection.execute_fetchall(_DELETE_PERSON, (person_id,)))
-            if rows:
-                await record_event(
-                    connection,
-                    actor=Actor.user(viewer.id),
-                    verb="deleted",
-                    subject=Subject(
-                        kind="person",
-                        id=person_id,
-                        name=None if existing is None else str(existing["name"]),
-                    ),
-                    # Ids and no names: a file is named as its reader may be told of it.
-                    payload=json.dumps({"was_on": int(on["n"]), "files": files}) if files else None,
-                )
-        deleted = bool(rows)
-        if deleted:  # pragma: no cover (the router resolves the person first, so this holds)
-            # The id and nothing else. A name in a log file is the one copy of it that none of
-            # the rules protecting this table reach.
-            log.info("people.deleted", person_id=person_id)
-        return deleted
+        """Delete a person, their aliases, their assignments, and every grant that named them.
+
+        They are gone to every reader once this returns. With more files than a press waits for,
+        the rest is left marked (`merging.deleting`) for `deleting_task`.
+        """
+        return await self._delete("person", person_id, viewer)
 
     async def get_person(self, viewer: Viewer, person_id: str) -> Person | None:
         row = await self._db.fetch_one(_PERSON_BY_ID, (viewer.id, person_id))

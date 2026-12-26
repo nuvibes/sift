@@ -197,3 +197,31 @@ async def test_a_library_at_version_thirty_keeps_its_counts_and_fills_after_star
     await bm.fill_in_background(temp_db)
     await _nothing_differs(temp_db)
     await columns_agree(access, actors)
+
+
+async def test_a_library_at_version_forty_four_counts_its_sizes_again_in_thousands(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """The version 45 step: a size counted under the band it was in before is dropped and counted
+    again after start-up, and meanwhile the column is read from the files."""
+    files = await measured(temp_db, access, world, actors)
+    # A gigabyte as it is said on screen, which 1,024s put under the band below.
+    await temp_db.execute("UPDATE assets SET size_bytes = 1000000000 WHERE id = ?", (files[3],))
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE viewer_entity_counts SET permitted = 77"
+            " WHERE kind = 'size' AND object_id = '1gb..<5gb'"
+        )
+    async with temp_db.write() as connection:
+        await visibility.initialize(connection, 44)
+    await _nothing_differs(temp_db)
+    await columns_agree(access, actors)
+    assert STORED_COLUMNS["size"] not in await _sent(temp_db, actors.admin, "size", AssetFilter())
+
+    await bm.fill_in_background(temp_db)
+
+    await _nothing_differs(temp_db)
+    assert STORED_COLUMNS["size"] in await _sent(temp_db, actors.admin, "size", AssetFilter())
+    counted = {one.value: one.count for one in await access.facet_counts(actors.admin, "size")}
+    assert "1gb..<5gb" in counted and 77 not in counted.values()
+    await columns_agree(access, actors)

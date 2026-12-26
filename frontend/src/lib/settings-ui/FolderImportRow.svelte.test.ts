@@ -138,7 +138,7 @@ it("says the task's report on the row when it ends", async () => {
 	expect(pressOf(host).textContent).toContain('Import folder');
 });
 
-it('lists the files under each count of the report, a first five and five more a press', async () => {
+it('lists the files under each count of the report, a first five and more by a press', async () => {
 	(window as { sift?: unknown }).sift = { chooseFolder: vi.fn().mockResolvedValue('D:\\Gallery') };
 	const host = draw();
 	await chooseInTheApp(host);

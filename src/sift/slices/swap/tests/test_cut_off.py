@@ -82,8 +82,8 @@ async def test_rejoin_the_same_guest_carries_the_file_on_from_the_chunk_it_had(
         stream.close()
         cut = await _cut_row(rig.sessions, rig.id)
         assert (cut.state, cut.live) == ("transferring", True)
-        facts = rig.sessions.facts(rig.id)
-        assert facts is not None and facts.token, "the token is shown again, to be sent again"
+        # Shown again once this side has hosted anew, to be sent again.
+        await _until(lambda: (facts := rig.sessions.facts(rig.id)) and facts.token)
 
         # The token's secret opens nothing now: the copy of it is no way in.
         with pytest.raises(lock.LockFailed):

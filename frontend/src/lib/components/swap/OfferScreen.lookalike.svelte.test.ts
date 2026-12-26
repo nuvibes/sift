@@ -35,6 +35,7 @@ const SCREEN: Screen = {
 	shared_file: null,
 	unfiled_files: 1,
 	unfiled_bytes: 1000,
+	uncompared: 0,
 	held: [
 		{ key: 'same-1', title: 'clip one', reason: 'same' },
 		{ key: 'look-1', title: 'clip two', reason: 'near' }

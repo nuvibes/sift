@@ -125,5 +125,6 @@ async def _probes_asked_again(queue: JobQueue, content: ContentStore, owed: list
         unread = await content.unread_among(page_of)
         payloads += [{"asset_id": one, "scan_only": True} for one in page_of if one in unread]
     for at in range(0, len(payloads), PLAN_WRITE_BATCH):
-        await queue.enqueue_many(PROBE, payloads[at : at + PLAN_WRITE_BATCH], dedupe=True)
+        page = payloads[at : at + PLAN_WRITE_BATCH]
+        await queue.enqueue_many(PROBE, page, dedupe=True, requested_by=None)
     return len(payloads)

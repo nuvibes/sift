@@ -282,7 +282,7 @@
 		<PageHeader title={SWAPS_WORDS.title} icon="swap_horiz" lede={here ? undefined : what} />
 	{/snippet}
 
-	<div class="swap">
+	<div class="swap" class:one-step={Boolean(sessionId || againDevice || door)}>
 		<Problem message={problem} />
 
 		{#if sessionId}
@@ -484,6 +484,11 @@
 		gap: var(--space-4);
 		/* The sections lay out by the room the page has, whatever the rail takes. */
 		container-type: inline-size;
+	}
+
+	/* One step's card, as wide as the receipt it ends in, so its buttons stay by its words. */
+	.one-step > :global(*) {
+		max-inline-size: var(--page-measure);
 	}
 
 	.doors {

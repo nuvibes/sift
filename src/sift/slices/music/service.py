@@ -13,7 +13,8 @@ from sift.kernel.config import Settings
 from sift.kernel.content import Lack
 from sift.kernel.jobs import JobContext
 from sift.kernel.log import get_logger
-from sift.kernel.media import MissingAsset, NoReadableCopy, resolve_decodable
+from sift.kernel.media import MissingAsset, resolve_decodable
+from sift.kernel.media_sources import CopiesAway
 from sift.kernel.wiring import Part
 from sift.slices.music.matching import Match, as_array, is_candidate, keys_of, pair
 from sift.slices.music.store import Candidate, Kept, MusicStore, Pair
@@ -113,8 +114,9 @@ class MusicService:
 
         try:
             source = await resolve_decodable(context.content, asset_id, settings=settings)
-        except (MissingAsset, NoReadableCopy):
-            # An unreachable file is a moment, not an answer, so the next pass tries again.
+        except (MissingAsset, CopiesAway):
+            # An unreachable file is a moment, not an answer, so the next pass tries again. One
+            # gone for good fails the task, which marks it missing.
             log.info("music.unreachable", asset_id=asset_id)
             return
         await self._keep(

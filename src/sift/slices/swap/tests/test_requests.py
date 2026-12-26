@@ -759,6 +759,16 @@ async def test_the_asker_alone_is_told_when_their_token_code_or_end_comes(
 
         live = rig.sessions.live(session_id)
         assert live is not None
+        # Cut off, then hosted again on another port: the guest needs the new token to join again.
+        await live.cut("silent")
+        assert (await mine())[1:] == (None, joined.code), "the old port reaches nothing"
+        _heard(asker)
+        await hoster.on_moved(_Hosted(_ADDRESS, _PORT + 2))
+        assert _heard(asker) == (About.MESSAGES,)
+        state, again, code = await mine()
+        assert (state, code) == ("moving", None) and again is not None
+        assert parse(again, rig.sessions.now()).port == _PORT + 2
+
         await live.end(REASON_DONE)
         assert _heard(asker) == (About.MESSAGES,)
         assert await mine() == ("done", None, None)

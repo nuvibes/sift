@@ -809,7 +809,7 @@ async def main() -> None:
     queued = await queue.enqueue("probe", {"asset_id": "01HQ"}, require_handler=False)
     job = await queue.claim("doomed-worker")
     assert job is not None and job.id == queued
-    sys.stderr.write(job.id + chr(10))
+    sys.stderr.write("claimed " + job.id + chr(10))
     sys.stderr.flush()
     await asyncio.sleep(300)
 
@@ -867,13 +867,19 @@ def test_a_job_whose_process_is_killed_runs_again_exactly_once(tmp_path: Path) -
     )
     try:
         assert doomed.stderr is not None
-        job_id = doomed.stderr.readline().strip()
+        # Anything else on that stream, such as a warning of Python's own, may be written first.
+        said: list[str] = []
+        for line in doomed.stderr:
+            said.append(line)
+            if line.startswith("claimed "):
+                break
+        job_id = said[-1].removeprefix("claimed ").strip() if said else ""
         # `kill()`, not `send_signal(SIGKILL)`: on POSIX it sends exactly that signal, and on
         # Windows it calls TerminateProcess, which is the same unconditional, uncatchable
         # stop. Written this way the recovery is proved on both sites rather than skipped
         # on the one Sift ships on.
         doomed.kill()
-        assert is_id(job_id), job_id + doomed.stderr.read()  # it really did claim it first
+        assert is_id(job_id), "".join(said)  # it really did claim it first
         doomed.wait(timeout=30)
     finally:
         doomed.kill()

@@ -178,6 +178,9 @@ UPDATE assets
  WHERE id = ?
 """
 
+#: A file that decoded has no refusal to keep, nor a failed read.
+_FINGERPRINTED_AFTER_ALL = "DELETE FROM file_verdicts WHERE asset_id = ? AND product = ?"
+
 _EVERY_FINGERPRINT = (
     "SELECT id, oshash, video_phash FROM assets WHERE oshash IS NOT NULL OR video_phash IS NOT NULL"
 )
@@ -428,6 +431,10 @@ class Probes(StoreCore):
                 _RECORD_FINGERPRINTS,
                 (phash, videohash, oshash, video_phash, FINGERPRINT_VERSION, asset_id),
             )
+            if phash:
+                await connection.execute(
+                    _FINGERPRINTED_AFTER_ALL, (asset_id, VerdictProduct.FINGERPRINTS.value)
+                )
             if arriving:
                 return
             await record_event(

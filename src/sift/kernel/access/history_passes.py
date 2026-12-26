@@ -17,9 +17,11 @@ from sift.kernel.access.history_presses import (
 )
 from sift.kernel.access.history_reads import _seconds
 from sift.kernel.access.history_unshown import shown_of
+from sift.kernel.access.merging import staying
 from sift.kernel.access.sentences import A_THING, SIFT, Part, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause, point_read
+from sift.kernel.sql_splice import splice
 
 # --- NINE MORE SOURCES --------------------------------------------------------------------------
 #
@@ -37,6 +39,9 @@ _WATERMARK_SCAN = point_read(
     "SELECT found, scanned_at FROM watermark_scans WHERE asset_id = ?",
 )
 
+#: A Site being deleted is said as the row recorded it.
+_SITE_STAYS = staying("'site'", "s.id")
+
 #: WHAT the watermark said, which is the whole point of the line. A reading names a site and often a
 #: username, and those are how a file with a meaningless name comes to be filed at all.
 #:
@@ -46,9 +51,13 @@ _WATERMARK_SCAN = point_read(
 #: The SITE ROW it filed under rides along, by id, for the link: see `_named_site`.
 _WATERMARK_READ = point_read(
     "history.watermark_read",
-    "SELECT COALESCE(s.name, w.site) AS site, w.username AS username, w.text AS text,"
-    " w.kind AS kind, w.read_at AS read_at, s.id AS site_id"
-    " FROM watermark_reads w LEFT JOIN sites s ON s.id = w.site_id WHERE w.asset_id = ?",
+    splice(
+        "SELECT COALESCE(s.name, w.site) AS site, w.username AS username, w.text AS text,"
+        " w.kind AS kind, w.read_at AS read_at, s.id AS site_id"
+        " FROM watermark_reads w LEFT JOIN sites s ON s.id = w.site_id AND {{STAYS}}"
+        " WHERE w.asset_id = ?",
+        STAYS=_SITE_STAYS,
+    ),
 )
 
 #: Somebody said the reading was wrong. Its own line rather than a silence, because a refusal is the
@@ -63,11 +72,15 @@ _WATERMARK_REFUSED = point_read(
 #: for the link (`_named_site`).
 _DOWNLOADED = point_read(
     "history.downloaded",
-    "SELECT d.id AS id, COALESCE(s.name, d.site) AS site, d.username AS username,"
-    " d.created_at AS created_at, d.finished_at AS finished_at, d.state AS state,"
-    " s.id AS site_id, d.requested_by AS requested_by"
-    " FROM downloads d LEFT JOIN sites s ON s.id = d.site_id WHERE d.asset_id = ?"
-    " ORDER BY d.id ASC",
+    splice(
+        "SELECT d.id AS id, COALESCE(s.name, d.site) AS site, d.username AS username,"
+        " d.created_at AS created_at, d.finished_at AS finished_at, d.state AS state,"
+        " s.id AS site_id, d.requested_by AS requested_by"
+        " FROM downloads d LEFT JOIN sites s ON s.id = d.site_id AND {{STAYS}}"
+        " WHERE d.asset_id = ?"
+        " ORDER BY d.id ASC",
+        STAYS=_SITE_STAYS,
+    ),
 )
 
 #: How long before a file's arrival the download that brought it in can have started and still be
@@ -112,12 +125,15 @@ _FACES_ASIDE = point_read(
 #: the only line that says a pass was told to stop proposing somebody here.
 _RULED_OUT = point_read(
     "history.ruled_out",
-    """
+    splice(
+        """
 SELECT p.id AS person_id, p.name AS name, r.refused_at AS refused_at
   FROM asset_person_refusals r
   JOIN people p ON p.id = r.person_id
- WHERE r.asset_id = ?
+ WHERE r.asset_id = ? AND {{STAYS}}
 """,
+        STAYS=staying("'person'", "p.id"),
+    ),
 )
 
 #: Whether the user READING this has concealed the file, and when.

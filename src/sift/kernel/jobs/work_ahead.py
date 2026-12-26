@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from time import monotonic
 
 from sift.kernel.audience import EVERY_ADMIN
@@ -164,9 +164,9 @@ class WorkAhead:
         if self._to_read is None or counted.unread is None:
             return None
         now = await self._to_read()
-        return FilesToRead(
+        return replace(
+            now,
             by_kind=dict(counted.unread.by_kind),
-            uncounted=now.uncounted,
             bytes=counted.unread.bytes,
             sized=counted.unread.sized,
         )

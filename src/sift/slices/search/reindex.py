@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from sift.kernel.access import index_assets
 from sift.kernel.db import Database
-from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
+from sift.kernel.jobs import PRESSED_FILE_PRIORITY, JobQueue
 from sift.kernel.jobs.quiet_hours import AT_NOW
 from sift.kernel.log import get_logger
 from sift.slices.search.jobs import (
@@ -55,17 +55,24 @@ class Reindexer:
             logger.exception("could not refresh the search index for a group of assets")
 
     async def queue_many(self, asset_ids: Sequence[str]) -> None:
-        """A set of assets whose text changed, reindexed by a job a chunk at a time."""
+        """A set of assets whose text changed, reindexed by jobs of a bounded size: one row in the
+        Task Queue, the first job's, with the others under it."""
         ids = list(asset_ids)
-        if not ids:
+        jobs = [
+            (FTS_REINDEX_FILES, {ASSET_IDS: ids[at : at + IDS_PER_JOB]})
+            for at in range(0, len(ids), IDS_PER_JOB)
+        ]
+        if not jobs:
             return
         try:
-            await self._queue.enqueue_many(
-                FTS_REINDEX_FILES,
-                [{ASSET_IDS: ids[at : at + IDS_PER_JOB]} for at in range(0, len(ids), IDS_PER_JOB)],
-                priority=WAITED_ON_PRIORITY,
-                at=AT_NOW,
+            (job_type, payload), *others = jobs
+            first = await self._queue.enqueue(
+                job_type, payload, priority=PRESSED_FILE_PRIORITY, at=AT_NOW
             )
+            if others:
+                await self._queue.enqueue_children(
+                    first, others, priority=PRESSED_FILE_PRIORITY, at=AT_NOW
+                )
         except Exception:
             logger.exception("could not queue a search index refresh for a group of assets")
 
@@ -74,6 +81,6 @@ class Reindexer:
         try:
             if await rebuild_pending(self._queue):
                 return
-            await self._queue.enqueue(FTS_REINDEX)
+            await self._queue.enqueue(FTS_REINDEX, requested_by=None)
         except Exception:
             logger.exception("could not queue a search index rebuild")

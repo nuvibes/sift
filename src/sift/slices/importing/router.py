@@ -23,7 +23,7 @@ from sift.kernel import wiring
 from sift.kernel.access import AssetFilter, Repository, Viewer, Where
 from sift.kernel.access.sentences import and_then
 from sift.kernel.content import ContentStore, LibraryStore
-from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY, JobQueue
+from sift.kernel.jobs import PRESSED_FILE_PRIORITY, JobQueue
 from sift.kernel.jobs.families import AGAIN, FAMILY_LABELS, Family
 from sift.kernel.jobs.ledger import PACE_OVER_ITEMS, Ledger, RunRecord
 from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
@@ -231,6 +231,7 @@ async def build_sheet(
         running=any(unfinished.get(job_type, 0) > 0 for pair in RUNS.values() for job_type in pair),
         night_start=str(await products.night_start()),
         measure_first=not await products.machine.answered(),
+        measuring=unfinished.get(products.measured_by or "", 0) > 0,
     )
 
 
@@ -354,7 +355,6 @@ async def start_runs(
                 run_type,
                 payload,
                 dedupe=True,
-                priority=WAITED_ON_PRIORITY if at == AT_NOW else DEFAULT_PRIORITY,
                 requested_by=requested_by,
                 at=at,
             )
@@ -549,7 +549,7 @@ async def _press_one(
         _live_types(chosen),
         wanted,
         chosen.key,
-        priority=WAITED_ON_PRIORITY,
+        priority=PRESSED_FILE_PRIORITY,
         requested_by=presser,
         wants=landing_makes,
     )
@@ -587,7 +587,6 @@ async def _press_one(
     await queue.enqueue_many(
         chosen.job_type if isinstance(chosen, Reading) else RUNS[chosen.family][1],
         tasks,
-        priority=WAITED_ON_PRIORITY,
         dedupe=True,
         requested_by=presser,
         title=f"{chosen.doing or chosen.label} {_files(len(tasks))}",

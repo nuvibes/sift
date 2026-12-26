@@ -31,7 +31,7 @@
 	import ActionRow from './ActionRow.svelte';
 	import RecognitionPane, {
 		DANGER_HEADING,
-		deviceWords,
+		runningOn,
 		openPage,
 		type SubPage
 	} from './RecognitionPane.svelte';
@@ -128,7 +128,7 @@
 		watermarksStatusLine(
 			status,
 			enabled,
-			status ? deviceWords(entries.get(DEVICE_KEY), status.device, runsOn.byFeature.watermarks) : ''
+			status ? runningOn(entries.get(DEVICE_KEY), status.device, runsOn.byFeature.watermarks) : ''
 		)
 	);
 	const needsModels = $derived(enabled && status !== null && !status.ready);

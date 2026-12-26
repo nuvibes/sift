@@ -9,6 +9,7 @@ never asked for twice, and nothing at all for somebody kept local.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import pytest
 
@@ -65,6 +66,13 @@ class _Door:
     kept_local_people: set[str] = field(default_factory=set)
     asked_again: list[str] = field(default_factory=list)
     fetched: list[str] = field(default_factory=list)
+    switched_off: set[str] = field(default_factory=set)
+
+    async def boxes(self) -> list[SimpleNamespace]:
+        return [
+            SimpleNamespace(id=one.source_id, enabled=one.source_id not in self.switched_off)
+            for one in await self.links_of(Subject.PERSON, "p")
+        ]
 
     async def kept_local(self, subject: Subject, local_id: str) -> bool:
         return local_id in self.kept_local_people
@@ -121,6 +129,49 @@ async def test_no_more_than_asked_for_is_fetched() -> None:
     assert got is not None
     assert [source for source, _ in got] == ["FANSDB"]
     assert door.fetched == ["https://f/1"]
+
+
+@dataclass
+class _TwoBoxes(_Door):
+    """A link to each of two boxes; the second kept no list, so it would be asked again."""
+
+    async def links_of(self, subject: Subject, local_id: str) -> list[SourceLink]:
+        def link(box: str, pictures: tuple[str, ...]) -> SourceLink:
+            record = FoundRecord(
+                source_id=box,
+                remote_id="1",
+                subject=Subject.PERSON,
+                name="Nadia Vance",
+                image_url=f"https://{box}.test/1",
+                pictures=pictures,
+            )
+            return SourceLink(box, box, "1", record, 0)
+
+        return [link("north", ("https://north.test/1",)), link("south", ())]
+
+
+async def test_a_box_that_is_switched_off_is_asked_nothing_and_the_others_still_are() -> None:
+    door = _TwoBoxes(switched_off={"south"})
+
+    got = await StarterPictures(door).pictures_of("p", b"key", most=5)  # type: ignore[arg-type]
+
+    assert got == [("north", b"https://north.test/1")]
+    assert door.asked_again == []
+
+
+async def test_with_every_box_switched_off_she_was_not_asked_about_and_can_be_later() -> None:
+    door = _TwoBoxes(switched_off={"north", "south"})
+    pictures = StarterPictures(door)  # type: ignore[arg-type]
+
+    # None, not an empty list, which the face feature would remember as "no box has a picture".
+    assert await pictures.pictures_of("p", b"key", most=5) is None
+    assert door.fetched == [] and door.asked_again == []
+
+    door.switched_off.clear()
+    assert await pictures.pictures_of("p", b"key", most=5) == [
+        ("north", b"https://north.test/1"),
+        ("south", b"https://south.test/1"),
+    ]
 
 
 @pytest.mark.parametrize("most", [0, 5])

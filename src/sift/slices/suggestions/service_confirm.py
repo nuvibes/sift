@@ -422,7 +422,7 @@ class ConfirmMixin(FolderRuleMixin):
         if not filed:
             return None
         rows = await connection.execute_fetchall(
-            "SELECT s.id AS id, s.name AS name FROM usernames un"
+            "SELECT s.id AS id, rtrim(s.name) AS name FROM usernames un"
             " JOIN sites s ON s.id = un.site_id WHERE un.id = ?",
             (filed[0][1],),
         )

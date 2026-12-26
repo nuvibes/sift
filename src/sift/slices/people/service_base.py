@@ -23,6 +23,7 @@ from sift.kernel.access import (
     UsernameNumber,
     Viewer,
     by_sift,
+    merging,
 )
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.audience import Audience
@@ -40,8 +41,8 @@ from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import MADE_VIAS, Subject, SubjectKind
 from sift.kernel.when import today as machine_today
 from sift.kernel.workbench import Recorder
+from sift.slices.people import deleting
 from sift.slices.people.service_statements import (
-    _COUNT_SITE_USERNAMES,
     _DELETE_ALIAS,
     _INSERT_ALIAS,
     _SITE_NAME,
@@ -53,6 +54,10 @@ def _and_the_actor(told: Audience, actor: Actor) -> Audience:
     if actor.kind == ACTOR_USER and actor.id:
         return told | Audience.of_user(actor.id)
     return told
+
+
+async def _nothing_to_say(_rows: int) -> None:
+    """A press shows no bar as its pages go."""
 
 
 def _made_by(actor: Actor) -> Made:
@@ -173,7 +178,7 @@ class Alias:
 class Site:
     id: str
     name: str
-    #: No attribution count here. "What a delete would strand" is `_COUNT_SITE_USERNAMES`,
+    #: No attribution count here. "What a delete would strand" is the Site's usernames,
     #: deliberately WITHOUT subtracting concealed people, because a concealed username is stranded
     #: just as thoroughly as a visible one; the card's number is `people_count` off the scoped
     #: wall. A number nobody draws, carrying a concealment rule written nowhere else, is where a
@@ -480,9 +485,18 @@ class PeopleBase:
                 found[site_id] = str(row["name"])
         return found
 
-    async def _count_usernames(self, site_id: str) -> int:
-        row = await self._db.fetch_one(_COUNT_SITE_USERNAMES, (site_id,))
-        return 0 if row is None else int(row["n"])
+    async def _delete(self, kind: str, one: str, viewer: Viewer) -> bool:
+        """The press of a delete, and the rest of it where that is few files. False where there is
+        no such thing."""
+        if not await deleting.begin(self._db, kind, one, actor=Actor.user(viewer.id)):
+            return False
+        if await deleting.small(self._db, kind, one):
+            await deleting.carry_out(self._db, self._access, kind, one, moved=_nothing_to_say)
+        return True
+
+    async def still_deleting(self, kind: str, one: str) -> bool:
+        """Whether a delete was begun and is left to its task."""
+        return any(each.id == one for each in await merging.deleting(self._db, kind))
 
     async def _ensure_alias_on(
         self, connection: Connection, person_id: str, alias: str

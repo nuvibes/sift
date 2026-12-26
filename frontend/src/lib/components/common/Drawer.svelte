@@ -24,6 +24,7 @@
 	import Scroller from './Scroller.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import { strokes } from '$lib/components/player/swipe';
+	import { answerEscape } from '$lib/shell/layers';
 
 	interface Props {
 		open?: boolean;
@@ -86,17 +87,11 @@
 		const press = (event: PointerEvent) => {
 			if (event.target instanceof Node && shield?.contains(event.target)) close();
 		};
-		const key = (event: KeyboardEvent) => {
-			if (event.key !== 'Escape' || event.defaultPrevented) return;
-			// Answered here, so a viewer under the sheet listening on the same window does not close too.
-			event.preventDefault();
-			close();
-		};
 		window.addEventListener('pointerdown', press, true);
-		window.addEventListener('keydown', key);
+		const stop = answerEscape(close);
 		return () => {
 			window.removeEventListener('pointerdown', press, true);
-			window.removeEventListener('keydown', key);
+			stop();
 		};
 	});
 </script>

@@ -16,6 +16,7 @@ from sift.kernel.db import Database
 from sift.kernel.forgetting import declared_tables, registered_forgettings
 from sift.slices.faces import forgetting
 from sift.slices.faces import schema as faces_schema
+from sift.testing.writes import Writes
 
 pytestmark = pytest.mark.regression
 
@@ -107,3 +108,32 @@ async def test_only_the_ids_handed_over_lose_their_claim(temp_db: Database) -> N
 
     assert cleared == 1
     assert (await _references(temp_db))["r-kept"] == (_TRACK, _KEPT)
+
+
+async def test_a_file_that_filed_no_reference_takes_no_write(
+    temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _library(temp_db)
+    writes = Writes(temp_db, monkeypatch)
+
+    assert await forgetting.ForgetReferenceFiles(temp_db).forget([_TRACK]) == 0
+
+    assert writes.opened == 0
+
+
+async def test_the_references_of_a_file_are_found_in_the_index_and_not_in_every_row(
+    temp_db: Database,
+) -> None:
+    """Each row holds the numbers of a face, so reading them all takes the time of a page of files."""
+    await _library(temp_db)
+
+    # nosemgrep: sift-no-string-built-sql
+    plan = await temp_db.fetch_all("EXPLAIN QUERY PLAN " + forgetting._FILED_FROM, ("[]",))
+    change = await temp_db.fetch_all(
+        # nosemgrep: sift-no-string-built-sql
+        "EXPLAIN QUERY PLAN " + forgetting._FORGET_THE_FILE,
+        ("[]", "[]"),
+    )
+
+    assert any("USING INDEX ix_face_references_asset" in str(row["detail"]) for row in plan)
+    assert not any(str(row["detail"]) == "SCAN face_references" for row in (*plan, *change))

@@ -36,6 +36,7 @@
 	import { glyphOf, pickRow } from '$lib/entity/entity-picture';
 	import { songs as songStore, type Song } from '$lib/entity/songs.svelte';
 	import { GREYED } from '$lib/tips/greyed';
+	import MovingFiles from './MovingFiles.svelte';
 
 	/** Every word that differs between the kinds, fixed here rather than by the caller. */
 	const WORDS: Record<MergeableKind, { one: string; many: string; find: string }> = {
@@ -273,6 +274,8 @@
 		text: string;
 		names?: string[];
 		beyond?: number;
+		/** How many files the line counts, where each can be listed. */
+		files?: number;
 	}
 
 	/** Which folded lines have been opened in place. Forgotten on every opening. */
@@ -351,7 +354,9 @@
 		if (w.files > 0)
 			lines.push({
 				id: 'files',
-				text: `${counted(w.files)} ${w.files === 1 ? 'file moves' : 'files move'} to ${survivor}`
+				text: `${counted(w.files)} ${w.files === 1 ? 'file moves' : 'files move'} to ${survivor}`,
+				/* A Site's own listing holds the files of the Sites under it, which don't move. */
+				files: kind === 'site' && w.children > 0 ? undefined : w.files
 			});
 		const onSite = (one: { name: string; where?: string | null }) =>
 			one.where ? `${one.name} on ${one.where}` : one.name;
@@ -601,6 +606,11 @@ merge runs. -->
 								and {counted(beyond)} more
 							{/if}
 							<ShowMore of={steps} noun="names" />
+							{#if line.files !== undefined}
+								{#key going}
+									<MovingFiles {kind} ids={going.map((one) => one.id)} total={line.files} />
+								{/key}
+							{/if}
 						</li>
 					{/each}
 				</ul>

@@ -28,6 +28,7 @@ def settled_at_once(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPa
     from sift.slices.media_jobs import pooled
 
     pooled.FIRST_PRICED.clear()
+    pooled.LAST_RAN.clear()
     pooled.POOL_HELD[0] = False
     pooled.READ_LEFT.clear()
     pooled.READ_FELL[0] = -math.inf

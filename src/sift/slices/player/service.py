@@ -24,7 +24,7 @@ from sift.kernel import lanes
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset
 from sift.kernel.content.opened import OpenedFile, open_path
-from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, JobState
+from sift.kernel.jobs import PRESSED_PRIORITY, JobQueue, JobState
 from sift.kernel.log import get_logger
 from sift.kernel.media import Accelerator, Encoder
 from sift.kernel.threads import on_serving_thread
@@ -449,7 +449,7 @@ class PlayerService:
             # Not retried: the player asks again if it still wants it.
             max_attempts=1,
             # Somebody is watching a spinner; at the ordinary priority this times out when busy.
-            priority=WAITED_ON_PRIORITY,
+            priority=PRESSED_PRIORITY,
             # The same segment asked twice is made once.
             dedupe=True,
         )

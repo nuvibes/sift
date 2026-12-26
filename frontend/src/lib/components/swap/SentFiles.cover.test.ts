@@ -67,9 +67,9 @@ it('names each file with the day it was sent, and opens its picture in place', a
 it('reads on from where the list has got to, and draws a file once', async () => {
 	const read = vi.fn(async (offset: number) => ({
 		items: offset === 0 ? [1, 2, 3, 4, 5].map((at) => file(at)) : [file(5), file(6)],
-		total: 7
+		total: 6
 	}));
-	await draw(7, read);
+	await draw(6, read);
 	expect(names()).toHaveLength(5);
 
 	document.querySelector<HTMLButtonElement>('.show-more button')!.click();

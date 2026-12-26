@@ -147,6 +147,13 @@ describe("a run's failures", () => {
 	});
 });
 
+async function settle(): Promise<void> {
+	for (let turn = 0; turn < 6; turn += 1) {
+		await Promise.resolve();
+		flushSync();
+	}
+}
+
 describe('a press on many files under "Show each"', () => {
 	function link(id: string): HistoryLink {
 		return { kind: 'asset', id, name: `${id}.jpg`, href: null, gone: false };
@@ -186,7 +193,7 @@ describe('a press on many files under "Show each"', () => {
 		expect(host.querySelector('a.asset-link')?.getAttribute('href')).toBe('/asset/f0');
 	});
 
-	it('steps five at a time, reading the next page where a step reaches past what it holds', async () => {
+	it('steps on from five, reading the next page where a step reaches past what it holds', async () => {
 		const more = vi.fn(async (offset: number) =>
 			Array.from({ length: Math.min(100, 12 - offset) }, (_, at) => link(`f${offset + at}`))
 		);
@@ -205,6 +212,24 @@ describe('a press on many files under "Show each"', () => {
 		expect(more, 'the last two were read with the page').toHaveBeenCalledTimes(1);
 		expect(button()?.textContent?.trim()).toBe('Show fewer');
 	});
+
+	it('keeps the files of every page it has read, in order', async () => {
+		const more = vi.fn(async (offset: number) =>
+			Array.from({ length: Math.min(5, 18 - offset) }, (_, at) => link(`f${offset + at}`))
+		);
+		drawPress(18, 5, more);
+
+		for (const held of [10, 18]) {
+			button()?.click();
+			await settle();
+			expect(rows()).toHaveLength(held);
+		}
+
+		expect(more.mock.calls).toEqual([[5], [10], [15]]);
+		expect([...rows()].map((one) => one.textContent?.trim())).toEqual(
+			Array.from({ length: 18 }, (_, at) => `f${at}.jpg`)
+		);
+	});
 });
 
 describe('a row drawn again for another press', () => {
@@ -222,12 +247,9 @@ describe('a row drawn again for another press', () => {
 		],
 		files: { of, total: 9, more }
 	});
-	const settle = async () => {
-		for (let turn = 0; turn < 6; turn += 1) {
-			await Promise.resolve();
-			flushSync();
-		}
-	};
+
+	/** The four files past the five a line holds. */
+	const rest = (name: string) => [name, 'two', 'three', 'four'].map(link);
 
 	function open(first: ReturnType<typeof press>) {
 		const props = reactiveProps(first);
@@ -245,12 +267,12 @@ describe('a row drawn again for another press', () => {
 	};
 
 	it('draws none of the files read for the last one', async () => {
-		const props = open(press('e1', async () => [link('late')]));
+		const props = open(press('e1', async () => rest('late')));
 		await showMore();
 		expect(host.textContent).toContain('late.jpg');
 		Object.assign(
 			props,
-			press('e2', async () => [link('own')])
+			press('e2', async () => rest('own'))
 		);
 		await settle();
 		expect(host.textContent).toContain('e2.jpg');
@@ -265,11 +287,11 @@ describe('a row drawn again for another press', () => {
 		await showMore();
 		Object.assign(
 			props,
-			press('e2', async () => [link('own')])
+			press('e2', async () => rest('own'))
 		);
 		await settle();
 		await showMore();
-		land([link('late')]);
+		land(rest('late'));
 		await settle();
 		expect(host.textContent).toContain('own.jpg');
 		expect(host.textContent).not.toContain('late.jpg');

@@ -58,6 +58,7 @@ function task(id: string, title: string, explain: string): TaskView {
 		locations: false,
 		dry: true,
 		dry_run: null,
+		paused: false,
 		dry_running: false
 	};
 }

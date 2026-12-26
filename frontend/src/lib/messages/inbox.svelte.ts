@@ -7,7 +7,8 @@
 
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
-import { FIRST_FEW } from '$lib/components/common/first-few';
+import { readTo } from '$lib/api/read-to';
+import { FIRST_FEW, stepFrom } from '$lib/components/common/first-few';
 import { messageChanges, mine } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { requestNow, saidDeclined } from '$lib/swap/bell-answers';
@@ -67,7 +68,7 @@ export class Inbox implements InboxLike {
 
 	/** Read the count, and the shown rows too while the panel is open. */
 	async again(): Promise<void> {
-		if (this.#open) await this.#read(0, this.#wanted, true);
+		if (this.#open) await this.#read(0, true);
 		else await this.count();
 	}
 
@@ -83,7 +84,7 @@ export class Inbox implements InboxLike {
 		this.#open = true;
 		if (this.state !== 'read') this.state = 'reading';
 		this.#wanted = FIRST_FEW;
-		await this.#read(0, FIRST_FEW, true);
+		await this.#read(0, true);
 	}
 
 	close(): void {
@@ -93,8 +94,9 @@ export class Inbox implements InboxLike {
 
 	/** The next few, after the ones shown. */
 	async more(): Promise<void> {
-		this.#wanted = this.messages.length + FIRST_FEW;
-		await this.#read(this.messages.length, FIRST_FEW, false);
+		const shown = this.messages.length;
+		this.#wanted = shown + stepFrom(shown);
+		await this.#read(shown, false);
 	}
 
 	/** Back to the first few. */
@@ -103,12 +105,21 @@ export class Inbox implements InboxLike {
 		this.messages = this.messages.slice(0, FIRST_FEW);
 	}
 
-	async #read(offset: number, limit: number, replace: boolean): Promise<void> {
+	/** Reads from `from` as far as the panel is open to. */
+	async #read(from: number, replace: boolean): Promise<void> {
 		const ask = (this.#asked += 1);
 		try {
-			const page = await api.get<MessagesPage>('/messages', { query: { offset, limit } });
+			const page = await readTo(
+				async (offset, limit) => {
+					const answer = await api.get<MessagesPage>('/messages', { query: { offset, limit } });
+					return { ...answer, items: answer.messages };
+				},
+				(one) => one.id,
+				this.#wanted,
+				{ from }
+			);
 			if (ask !== this.#asked) return;
-			const rows = replace ? page.messages : [...this.messages, ...page.messages];
+			const rows = replace ? page.items : [...this.messages, ...page.items];
 			// Folded back since it was asked for: no more than the panel is open to.
 			this.messages = rows.slice(0, this.#wanted);
 			this.total = page.total;

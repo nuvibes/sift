@@ -259,6 +259,12 @@ describe("a tile's room", () => {
 		for (const [, block] of blocks)
 			for (const [, selectors] of block.matchAll(/\n\t\t([^{}\n][^{}]*)\{/g))
 				for (const selector of selectors.split(/,(?![^(]*\))/))
-					expect(selector.trim()).toMatch(/^\.tile[ :]/);
+					expect(selector.trim()).toMatch(/^\.tile[ :[]/);
 	});
+});
+
+it('gives the label of the smallest square two lines', () => {
+	expect(source).toMatch(
+		/\.tile\[data-shape='1x1'\] \.number :global\(\.label\) \{[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2;/
+	);
 });

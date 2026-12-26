@@ -20,7 +20,8 @@
 		HELD_SEEN,
 		heldWords,
 		joined,
-		throughWords
+		throughWords,
+		uncomparedWords
 	} from './manifest';
 	import SharedUnderTwo from './SharedUnderTwo.svelte';
 	import SwapManifest from './SwapManifest.svelte';
@@ -129,6 +130,8 @@
 		)
 	);
 
+	const uncompared = $derived(uncomparedWords(session.offer?.uncompared));
+
 	function take(): void {
 		const said = answer();
 		ontake(said.skipped, said.unticked, said.groups, said.ticked);
@@ -148,6 +151,7 @@
 		<SharedUnderTwo screen={session.offer} sessionId={session.id} {people} />
 	{/if}
 	{#if held}<p class="note">{held} {HELD_SEEN}</p>{/if}
+	{#if uncompared}<p class="note">{uncompared}</p>{/if}
 	<p class="bringing">
 		{bringing.files > 0
 			? `You would receive ${joined(filesAndBytes(bringing.files, bringing.bytes), throughWords(bringing.bytes, rate, null))}.`

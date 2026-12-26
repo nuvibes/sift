@@ -63,6 +63,17 @@ it('draws no row for upkeep nobody times, on any pane', () => {
  * a task is started from one place and the owning pane keeps the choice and the facts. */
 const ON_TASKS = ['ScheduledTasks.svelte', 'Importing.svelte'];
 
+it('is told by no pane that its task is paused: the row reads the task', () => {
+	const told = readdirSync('src/lib/settings-ui')
+		.filter((name) => name.endsWith('.svelte'))
+		.filter((name) =>
+			(markupOf(name.replace(/\.svelte$/, '')).match(/<TaskWhen\b[\s\S]*?\/>/g) ?? []).some((tag) =>
+				/\bpaused\b/.test(tag)
+			)
+		);
+	expect(told).toEqual([]);
+});
+
 it('draws a press on no pane but Tasks', () => {
 	expect(markupOf('ScheduledTasks')).toMatch(/<Importing\b/);
 	const panes = readdirSync('src/lib/settings-ui').filter(

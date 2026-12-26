@@ -286,12 +286,7 @@
 				{#if offers.has(seekVerb) && screen.length !== null}
 					<!-- Dimmed under Every cell, never taken away: the row keeps its place under a thumb,
 					     and the line under it says why in place of one cell's times. -->
-					<Hint
-						heading={COPY.position}
-						sentence={scrubbable ? '' : COPY.positionOfEvery}
-						placement="bottom"
-						stretch
-					>
+					<Hint heading={COPY.position} sentence={scrubbable ? '' : COPY.positionOfEvery} stretch>
 						<div class="band grow">
 							<Slider
 								class="track"
@@ -321,7 +316,7 @@
 				{#if offers.has(backVerb) || offers.has(forwardVerb)}
 					<div class="row skips">
 						{#if offers.has(backVerb)}
-							<Tooltip label={COPY.back} placement="bottom">
+							<Tooltip label={COPY.back}>
 								<Button
 									tone="ghost"
 									icon="replay_5"
@@ -332,7 +327,7 @@
 							</Tooltip>
 						{/if}
 						{#if offers.has(forwardVerb)}
-							<Tooltip label={COPY.forward} placement="bottom">
+							<Tooltip label={COPY.forward}>
 								<Button
 									tone="ghost"
 									icon="forward_5"
@@ -345,8 +340,7 @@
 					</div>
 				{/if}
 
-				<!-- THE TRANSPORT, every bar's own. A wall's play press is the cell's. Its Hints open
-				     below, as the scrubber's does: above, they cover the name of what plays. -->
+				<!-- THE TRANSPORT, every bar's own. A wall's play press is the cell's. -->
 				<div class="row transport">
 					<Transport
 						playing={wallHoldOnly ? screen.playing : going}
@@ -369,7 +363,6 @@
 							why: offers.has(shuffleVerb) ? undefined : COPY.notHere
 						}}
 						keyboard={null}
-						placement="bottom"
 					/>
 				</div>
 

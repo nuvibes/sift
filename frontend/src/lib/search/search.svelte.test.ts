@@ -745,15 +745,19 @@ describe('how much of each band the dropdown draws', () => {
 		expect(history(7).rows.at(-1)).toEqual({ kind: 'more', group: 'recent', reveals: 2 });
 	});
 
-	it('shows five more each time, and stops offering once there are none left', () => {
-		const box = history(12);
+	it('shows as many more as are drawn, and stops offering once there are none left', () => {
+		const box = history(32);
 
 		box.showMore('recent');
 		expect(box.rows.filter((row) => row.kind === 'recent')).toHaveLength(10);
-		expect(box.rows.at(-1)).toEqual({ kind: 'more', group: 'recent', reveals: 2 });
+		expect(box.rows.at(-1)).toEqual({ kind: 'more', group: 'recent', reveals: 10 });
 
 		box.showMore('recent');
-		expect(box.rows.filter((row) => row.kind === 'recent')).toHaveLength(12);
+		expect(box.rows.filter((row) => row.kind === 'recent')).toHaveLength(20);
+		expect(box.rows.at(-1)).toEqual({ kind: 'more', group: 'recent', reveals: 12 });
+
+		box.showMore('recent');
+		expect(box.rows.filter((row) => row.kind === 'recent')).toHaveLength(32);
 		expect(box.rows.some((row) => row.kind === 'more')).toBe(false);
 	});
 

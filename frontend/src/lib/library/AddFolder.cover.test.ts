@@ -66,7 +66,7 @@ it('keeps the dialog open on a refusal, with the reason under the picker', async
 		flushSync();
 		expect(document.querySelector('#picker-error')).not.toBeNull();
 	});
-	expect(library.addRoot).toHaveBeenCalledWith(BEACH.path, true);
+	expect(library.addRoot).toHaveBeenCalledWith(BEACH.path);
 	expect(words(document.querySelector('#picker-error'))).toContain(said);
 	expect(document.querySelector('[aria-describedby="picker-help picker-error"]')).not.toBeNull();
 	expect(picker.open, 'the picker stays where it was').toHaveBeenCalledTimes(1);

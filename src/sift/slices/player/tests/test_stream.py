@@ -24,8 +24,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel import lanes
+from sift.kernel.access import Repository, Viewer
 from sift.kernel.attention import Played
-from sift.kernel.content import Location, identity_places
+from sift.kernel.content import Asset, Location, identity_places
 from sift.kernel.content.mounts import Storage
 from sift.kernel.content.opened import OpenedFile
 from sift.kernel.ids import new_id
@@ -506,6 +507,13 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
         return await checked(self, location)
 
     monkeypatch.setattr(identity_places.Places, "open_to_watch", slow_check)
+    allowed = Repository.open_asset
+
+    async def slow_answer(self: Repository, viewer: Viewer, asset_id: str) -> Asset | None:
+        await asyncio.sleep(0.05)
+        return await allowed(self, viewer, asset_id)
+
+    monkeypatch.setattr(Repository, "open_asset", slow_answer)
 
     assert client.get(f"/api/assets/{asset_id}/stream", headers=headers).status_code in (200, 206)
 
@@ -514,9 +522,10 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
     parts = [float(str(slow[name])) for name in ("found_ms", "open_ms", "read_ms")]
     assert slow["remote"] is False and min(parts) >= 0
     assert abs(sum(parts) - float(str(slow["first_bytes_ms"]))) < 1
-    # Finding it in its three steps, and the open, the slow one here, on its own.
+    # Finding it in its three steps, slow where its viewer is asked about (before the version is
+    # chosen and again before its copies are listed), and the open, slow here too, on its own.
     steps = [float(str(slow[name])) for name in ("access_ms", "derivative_ms", "locate_ms")]
-    assert min(steps) >= 0 and parts[1] >= 50
+    assert min(steps) >= 0 and min(steps[0], steps[2]) >= 40 and parts[1] >= 50
     assert abs(sum(steps) - parts[0]) <= 0.2
 
 

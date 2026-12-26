@@ -12,7 +12,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import PRESSED_PRIORITY, JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.media import MissingAsset, NoReadableCopy, resolve
 from sift.kernel.reach import OUT_OF_REACH
@@ -336,6 +336,7 @@ class EditService:
                 "filename": answer.output_filename,
                 "location_id": asked.location_id,
             },
+            priority=PRESSED_PRIORITY,
         )
         log.info(
             "edit.started",

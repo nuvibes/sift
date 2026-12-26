@@ -174,7 +174,9 @@ async def sweep(context: JobContext, *, service: FaceService) -> None:
         viewer, offset=offset, limit=SWEEP_PAGE, force=force
     )
     for asset_id in waiting:
-        await context.enqueue_child(FACE_SCAN, {"asset_id": asset_id, "run": run})
+        await context.enqueue_child(
+            FACE_SCAN, {"asset_id": asset_id, "run": run}, priority=context.hands_out_at
+        )
 
     # By what the page walked, never by what it asked for: the access layer caps a page.
     reached = offset + walked
@@ -198,6 +200,7 @@ async def sweep(context: JobContext, *, service: FaceService) -> None:
                 "queued": queued,
                 "run": run,
             },
+            priority=context.hands_out_at,
         )
     # A running count says it is still working; only the whole count reads as the answer.
     await context.set_note(_swept(queued=queued, done=done))
@@ -474,12 +477,14 @@ async def starters(
     )
     filed: dict[str, list[str]] = {}
     sources: set[str] = set()
+    any_came = False
     last = monotonic()
     try:
         for done, person_id in enumerate(people, start=1):
             if await service.wants_starters([person_id]):
                 pictures = await door.pictures_of(person_id, key, most=STARTERS_PER_PERSON)
                 # None is "could not be asked now"; an empty list is remembered (`BoxPicturesSeam`).
+                any_came = any_came or bool(pictures)
                 filed[person_id] = (
                     [] if pictures is None else await service.file_starters(person_id, pictures)
                 )
@@ -495,14 +500,16 @@ async def starters(
             # Faces nobody is on are compared again, and asked about, never named.
             await ask_for_rematching(context.queue)
     await context.set_progress(1.0)
-    await context.set_note(_started(filed))
+    await context.set_note(_started(filed, any_came=any_came))
     log.info("faces.starter.finished", people=len(people), filed=sum(map(len, filed.values())))
 
 
-def _started(filed: dict[str, list[str]]) -> str:
+def _started(filed: dict[str, list[str]], *, any_came: bool) -> str:
     """What the task says it did, in Activity: the same count History's line gives."""
     pictures = sum(len(ids) for ids in filed.values())
     people = sum(1 for ids in filed.values() if ids)
+    if not any_came:
+        return "No stash-box sent a picture to use as a starter"
     if pictures == 0:
         return "No stash-box picture was good enough to use as a starter"
     return (

@@ -127,11 +127,10 @@ function words(node: Element): string {
 	return (node.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 }
 
-function pick(count: number): void {
+function pick(...places: number[]): void {
 	const drawn = [...host.querySelectorAll('.placed')] as HTMLElement[];
-	expect(drawn.length).toBeGreaterThanOrEqual(count);
-	for (const tile of drawn.slice(0, count)) {
-		tile.dispatchEvent(
+	for (const place of places) {
+		drawn[place].dispatchEvent(
 			new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })
 		);
 		flushSync();
@@ -171,7 +170,7 @@ vi.setConfig({ testTimeout: 30_000 });
 describe('Open in Theater', () => {
 	it('hands the picked Loops on the Loops wall, two of one video as two', async () => {
 		await grid({ source: LOOP_SOURCE });
-		pick(2);
+		pick(1, 0);
 		expect(host.querySelectorAll('.picked').length).toBeGreaterThan(0);
 		const bar = document.querySelector('.bar');
 		expect(bar && words(bar)).toContain('2 Loops selected');
@@ -180,18 +179,18 @@ describe('Open in Theater', () => {
 		await pressOpenInTheater();
 
 		expect(hand).toHaveBeenCalledTimes(1);
-		expect(hand).toHaveBeenCalledWith(handedLoops(['m0', 'm1']));
+		expect(hand).toHaveBeenCalledWith(handedLoops(['m1', 'm0']));
 		expect(navigation.goto).toHaveBeenCalledWith('/theater');
 		// The bar leaves on a transition, so it is the tiles that say the pick was let go.
 		expect(host.querySelectorAll('.picked'), 'the selection was not let go').toHaveLength(0);
 	});
 
-	it('hands files on a wall of files, as before', async () => {
+	it('hands files on a wall of files, in the order they were picked', async () => {
 		await grid();
-		pick(2);
+		pick(1, 0);
 
 		await pressOpenInTheater();
 
-		expect(hand).toHaveBeenCalledWith(handedFiles(['a0', 'a1']));
+		expect(hand).toHaveBeenCalledWith(handedFiles(['a1', 'a0']));
 	});
 });

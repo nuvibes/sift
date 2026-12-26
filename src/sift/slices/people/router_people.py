@@ -28,12 +28,15 @@ from sift.kernel.access import (
     related_filter,
 )
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
+from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, RecognitionSeam, ReindexSeam
 from sift.kernel.serving import face_version
 from sift.kernel.wire import FacetCounts, FacetValue
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
+from sift.slices.people import deleting_task
+from sift.slices.people.merge_paged import PERSON
 from sift.slices.people.models import (
     MAX_NAME,
     AliasMatchView,
@@ -407,6 +410,7 @@ async def delete_person(
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     recognition: Annotated[RecognitionSeam, Depends(_recognition)],
     forgets: Annotated[ForgetGoneSeam, Depends(wiring.forget_gone)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Response:
     """Delete a person, their aliases, their assignments, and every grant naming them."""
@@ -417,14 +421,16 @@ async def delete_person(
     was_on = await service.assets_of_person(person_id)
     if not await service.delete_person(viewer, person_id):  # pragma: no cover (as above)
         raise _missing()
-    # The cascade took the joins, so every asset they were on indexes without them now: those
-    # files, and not the library.
-    await reindexer.touched_many(was_on)
-    # And whatever was recognized as them goes back to being a question. Said through the seam, so
-    # this stays a slice that does not know face recognition exists: their faces were cut loose by
-    # the key but left in no pile, which is a state no screen shows (neither identified nor
-    # waiting) until somebody happened to rebuild the piles by hand.
-    await recognition.released()
+    if await service.still_deleting(PERSON, person_id):
+        # What follows a small one is the task's, once their files are off them.
+        await deleting_task.start(queue, PERSON, by=viewer.id)
+    else:
+        # The files they were on, and not the library, index without them now.
+        await reindexer.touched_many(was_on)
+        # And whatever was recognized as them goes back to being a question. Said through the seam,
+        # so this stays a slice that does not know face recognition exists: their faces were cut
+        # loose but left in no pile, which no screen shows until the piles are rebuilt by hand.
+        await recognition.released()
     await forgets.forget_gone("person", person_id, name=person.name, by=viewer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

@@ -58,9 +58,6 @@ BOUNDED: dict[str, str] = {
     "slices/sharing/groups.py::_tell_what_is_shared::owed[start:start + TOLD_PER_WRITE]": (
         "100 messages a write"
     ),
-    "kernel/access/search_index.py::index_new_assets::rows": (
-        "one catch-up call, at most 2,000 files, a background job"
-    ),
     "kernel/content/backlog.py::_ensure::list(known.items())": "the terms of one query",
     "kernel/content/identity_fields.py::set_links::cleaned": "the links of one release",
     "kernel/content/library.py::create_root::await connection.execute_fetchall(_ROOTS)": (
@@ -282,6 +279,8 @@ BOUNDED: dict[str, str] = {
         "a merge of at most 40 files (`router_merges.MOST_SITE_FILES_WHILE_WAITING`); a larger"
         " one is a task"
     ),
+    "slices/people/deleting.py::begin::_CLEARED[kind]": "a few statements, one thing's own rows",
+    "slices/people/deleting.py::_remove::_PAGED[kind]": "a check of each of a few tables",
     "slices/people/service_files.py::write_page::gone.items()": (
         "the Sites of one press a page's files came off"
     ),

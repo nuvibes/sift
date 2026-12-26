@@ -12,7 +12,8 @@ from enum import StrEnum
 
 from sift.kernel.text import clean_stored_text
 
-#: WHICH GENERATION OF THIS READER A CONCLUSION CAME FROM. Bump it when the answer changes.
+#: WHICH GENERATION OF THIS READER A CONCLUSION CAME FROM. A bump has every folder read again; a
+#: name added to `STOP_PHRASES` needs none, as the pass finds the questions that ends.
 PARSER_VERSION = 3
 
 
@@ -203,6 +204,13 @@ STOP_PHRASES: frozenset[str] = frozenset(
         "documents",
         "desktop",
         "home",
+        "holiday",
+        "holidays",
+        "vacation",
+        "vacations",
+        "family",
+        "friends",
+        "work",
     }
 )
 
@@ -373,13 +381,18 @@ def is_date_like(name: str) -> bool:
     return all(token in _DATE_WORDS or token.isdigit() for token in tokens)
 
 
+def never_a_person(name: str) -> bool:
+    """Whether a name is one of `STOP_PHRASES` once the noise is off, as `Holiday 2023` is."""
+    return fold(strip_noise(name)) in STOP_PHRASES
+
+
 def is_stop_folder(name: str) -> bool:
     """Whether a whole folder name contributes nothing to who somebody is."""
     # Brackets come off first here too.
     folded = fold(_BRACKETED.sub(" ", clean_stored_text(name)))
     if not folded:
         return True
-    if folded in STOP_PHRASES:
+    if folded in STOP_PHRASES or never_a_person(name):
         return True
     if is_date_like(name):
         return True

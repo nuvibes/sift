@@ -285,8 +285,9 @@ class FileFacets(LackingColumns):
         grouped = _marked_files(facet, rest, asset_filter)
         listed = _lists_its_files(facet, rest)
         grouping = not (empty or bare or listed or stored_column)
-        # A list of every file of a kind is the library's, so only an admin's read takes one.
-        where, _, bound = _narrowed(viewer, grouped, words, whole=not (links_first or theirs))
+        # Every file of a kind is listed for an admin's read alone, and never beside marked files.
+        whole_kind = not (links_first or theirs or rest is not None)
+        where, _, bound = _narrowed(viewer, grouped, words, whole=whole_kind)
         # The folder column reads every name, each then counted as choosing it filters.
         size_read = _EVERY_VALUE if rest is not None or facet in ("in", "sharing") else size
         folders, shown = await self._folder_binds(viewer, facet)

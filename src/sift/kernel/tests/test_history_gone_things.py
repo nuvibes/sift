@@ -445,7 +445,7 @@ async def test_what_is_held_back_from_a_press_is_the_same_asked_alone(library: L
             "SELECT DISTINCT press_id FROM workbench_decisions WHERE press_id IS NOT NULL"
         )
     ]
-    values = {"viewer": library.admin.id, "admin": 1, "reveal": 0, "unfiled": 0, "ledger": "ledger"}
+    values = {"viewer": library.admin.id, "admin": 1, "reveal": 0, "ledger": "ledger"}
     held = await withheld(library.db, values, presses)
     assert sum(one.acts for one in held.values()) == 5
 

@@ -17,6 +17,8 @@ function wall(): KeptWall {
 				plays: asFile({ id: 'k', original_filename: 'beach.mp4' } as Playable)
 			}
 		],
+		runs: [{ empty: false, list: [{ kind: 'file', id: 'k' }] }],
+		draws: false,
 		focused: 0,
 		vaultOpen: true
 	};
@@ -35,6 +37,8 @@ describe('the wall kept in the tab', () => {
 
 		expect(back?.playing).toEqual([{ id: 'k', at: 9, seed: 3 }]);
 		expect(back?.preset.cells).toEqual([CELL]);
+		expect(back?.runs).toEqual([{ empty: false, list: [{ kind: 'file', id: 'k' }] }]);
+		expect(back?.draws).toBe(false);
 		expect(back?.vaultOpen, 'the server judges each file again').toBe(false);
 		expect(takeStoredWall('a'), 'it was read twice').toBeNull();
 	});
@@ -72,6 +76,25 @@ describe('the wall kept in the tab', () => {
 			at: 0,
 			seed: null
 		});
+	});
+
+	it('reads a wall without what its cells were handed, and drops what is not a list of ids', () => {
+		const key = 'sift.theater.kept.a';
+		sessionStorage.setItem(key, '{"preset":{"layout":"x","cells":[]},"playing":[]}');
+		const old = takeStoredWall('a');
+		expect(old?.runs).toEqual([]);
+		expect(old?.draws, 'a wall that says nothing draws, as every wall once did').toBe(true);
+
+		const runs = [4, { empty: 1, list: 'k' }, { empty: true, list: [{ kind: 'x', id: 'k' }, {}] }];
+		sessionStorage.setItem(
+			key,
+			JSON.stringify({ preset: { layout: 'x', cells: [] }, playing: [], runs, draws: false })
+		);
+		expect(takeStoredWall('a')?.runs).toEqual([
+			{ empty: false, list: null },
+			{ empty: false, list: null },
+			{ empty: true, list: [] }
+		]);
 	});
 
 	it('is read only by the account that wrote it', () => {

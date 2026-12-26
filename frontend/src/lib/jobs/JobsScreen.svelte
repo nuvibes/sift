@@ -629,6 +629,7 @@
 						columns={phoneWidth.yes ? ACTIVITY_CARD : ACTIVITY_COLUMNS}
 						actions={phoneWidth.yes ? ACTIVITY_CARD_ACTIONS : ACTIVITY_ACTIONS}
 						folds
+						standing
 						edges
 					>
 						{#snippet row(job: Job)}

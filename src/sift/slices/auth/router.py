@@ -28,6 +28,7 @@ from sift.slices.auth.errors import (
     SetupAlreadyDone,
     SignInBusy,
     TooManyRenames,
+    UnusableUsername,
     UsernameTaken,
     WrongCode,
 )
@@ -112,7 +113,7 @@ async def setup(
         result = await service.create_first_admin(body.username, body.password, ttl_seconds=seconds)
     except SetupAlreadyDone as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "setup has already been completed") from exc
-    except PasswordPolicyError as exc:
+    except (UnusableUsername, PasswordPolicyError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     set_session_cookie(request, response, settings, result.session_token, seconds)
     await service.signed_in_here(
@@ -346,7 +347,7 @@ async def create_guest(
     """Add a guest with a first password an admin chooses; this route makes no admin."""
     try:
         user = await service.create_guest(admin, body.username, body.password)
-    except UsernameTaken as exc:
+    except (UsernameTaken, UnusableUsername) as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
@@ -392,7 +393,7 @@ async def rename_user(
         raise _user_gone() from exc
     except TooManyRenames as exc:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
-    except UsernameTaken as exc:
+    except (UsernameTaken, UnusableUsername) as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 

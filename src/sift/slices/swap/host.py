@@ -58,8 +58,7 @@ from sift.slices.swap.handshake import (
     LOST,
     NOT_TAKEN,
     OTHER_GUEST,
-    REASON_DONE,
-    REJOIN_DIALS,
+    REHOST_DIALS,
     TRIED,
     UNLOCKED_CAP,
     HostJoining,
@@ -116,6 +115,8 @@ class HostSession(_Sending, _Live):
         #: The listener's port on loopback: what the tunnel's listener targets, again after a cut.
         self.port = 0
         self.hosting = False
+        #: Hosted again since the cut, so the token names a port the guest may reach.
+        self.hosted_anew = False
         #: The cut the host last hosted again for, so one cut hosts again once.
         self._rehosted_for: int | None = None
         #: Whether the joining exchange is done: the token's secret opens nothing after it.
@@ -388,14 +389,14 @@ class HostSession(_Sending, _Live):
         receiving = self.receiving_half()
         if receiving is None:
             if await self.offer_and_send():
-                await self.end(REASON_DONE)
+                await self.words.finish()
             return
         if self.receive_only:
             if await receiving.take_and_receive():
-                await self.end(REASON_DONE)
+                await self.words.finish()
             return
         if await self.both_ways(self.offer_and_send(), receiving.take_and_receive()):
-            await self.end(REASON_DONE)
+            await self.words.finish()
 
     async def _stream(self, conn: Conn, first: Mapping[str, Any]) -> None:
         """A stream carrying this side's files to the guest, while the transfer is on."""
@@ -441,7 +442,10 @@ class HostSession(_Sending, _Live):
         token = self.token
         if token is None or self.ended.is_set():
             return
+        self.hosted_anew = True
         if (hosting.public_ipv4, hosting.external_port) == (token.address, token.port):
+            if self.cut_at is not None:
+                await self.owner.store.tell_asker(self.id)
             return
         try:
             moved = mint(
@@ -460,7 +464,7 @@ class HostSession(_Sending, _Live):
             moved.address, moved.port, self.secret, token.expires, token.host_device, token.server
         )
         log.info("swap.token_remade", swap=self.short_id, joined=self.control is not None)
-        if self.code is None:
+        if self.code is None or self.cut_at is not None:
             await self.owner.store.tell_asker(self.id)
         if self.control is not None:
             with contextlib.suppress(Exception):
@@ -487,19 +491,27 @@ class HostSession(_Sending, _Live):
     async def on_cut(self) -> None:
         if self.ended.is_set():
             return
+        self.hosted_anew = False
         if not self.hosting:
             self.spawn(self.host_again(), "rehost")
         if self.cut_at is not None and self._rehosted_for != self.cut_at:
             self._rehosted_for = self.cut_at
             self.spawn(self.unless_joined_again(self.cut_at), "port")
 
+    async def resume(self, control: Conn) -> None:
+        shown = self.hosted_anew
+        await super().resume(control)
+        if shown:
+            # The asker's request goes back from the token to the code.
+            await self.owner.store.tell_asker(self.id)
+
     async def unless_joined_again(self, cut_at: int) -> None:
-        """Still cut off once the guest would have given up dialling (`REJOIN_DIALS`): the port
+        """Still cut off after most of the guest's dials (`REHOST_DIALS`): the port
         the provider forwards may reach nothing now, though its renewals still answer, and only
         the guest can tell from outside. So the hosting is made again on a fresh port, and the
         token with it, for the person to send; a guest that can still reach the old one has
         joined again by then."""
-        await asyncio.sleep(self.owner.retry_seconds * REJOIN_DIALS)
+        await asyncio.sleep(self.owner.retry_seconds * REHOST_DIALS)
         if self.ended.is_set() or self.cut_at != cut_at:
             return
         if self.hosting:

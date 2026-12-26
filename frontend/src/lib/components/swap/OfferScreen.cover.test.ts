@@ -48,6 +48,7 @@ const SCREEN = {
 	shared_file: null,
 	unfiled_files: 0,
 	unfiled_bytes: 0,
+	uncompared: 0,
 	held: []
 } as unknown as Screen;
 

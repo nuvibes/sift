@@ -52,11 +52,13 @@ from sift.kernel.access.history_events import (
 )
 from sift.kernel.access.history_names import names_now
 from sift.kernel.access.history_receipts import placed, receipt_link
+from sift.kernel.access.merging import staying
 from sift.kernel.access.sentences import A_GONE, A_THING, LINKED_KINDS, SIFT
 from sift.kernel.access.sentences_pieces import NOT_NAMED
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.ledger import ACTOR_BOX, ACTOR_SIFT, ACTOR_USER
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
 from sift.kernel.where import folder_name
 from sift.kernel.wire import HistoryLink
@@ -336,9 +338,10 @@ async def _learn(
     return _Now(present=present, names=names, merged=merged, actors=actors, sites=sites)
 
 
-_SITES_OF = (
+_SITES_OF = splice(
     "SELECT un.id AS id, s.id AS site_id, s.name AS site"
-    " FROM usernames un JOIN sites s ON s.id = un.site_id WHERE un.id IN (?*)"
+    " FROM usernames un JOIN sites s ON s.id = un.site_id WHERE un.id IN (?*) AND {{STAYS}}",
+    STAYS=staying("'site'", "s.id"),
 )
 
 

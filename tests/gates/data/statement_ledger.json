@@ -301,15 +301,6 @@
    },
    "count": 1
   },
-  "delete:acl_grants#1c4214ce": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 592,
-    "80000": 592
-   },
-   "count": 1,
-   "why": "a grant removed; its triggers keep the word index of a viewer who holds one in step with the files they are no longer shown; flat with the library"
-  },
   "delete:acl_grants#af26916e": {
    "stage": "db.write",
    "steps": {
@@ -341,15 +332,6 @@
    "steps": {
     "20000": 0,
     "80000": 0
-   },
-   "count": 1,
-   "why": "groups of guests: a share, a forgotten file or a merge also settles the rows a group gave, by the grant's own keys"
-  },
-  "delete:acl_group_grants#3452c08a": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 16,
-    "80000": 16
    },
    "count": 1,
    "why": "groups of guests: a share, a forgotten file or a merge also settles the rows a group gave, by the grant's own keys"
@@ -401,8 +383,8 @@
   "delete:assets#6f5e661f": {
    "stage": "db.write",
    "steps": {
-    "20000": 133040,
-    "80000": 162208
+    "20000": 100672,
+    "80000": 135248
    },
    "count": 1,
    "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts"
@@ -1099,6 +1081,16 @@
    "count": 1,
    "why": "a page of things' marks: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 64 more steps for 704 before"
   },
+  "select:acl_grants#959bca82": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "count": 1,
+   "why": "Which of the files a delete lets go are shared one by one, asked once a page so a page with none takes no write: two indexed probes a file",
+   "per": "file"
+  },
   "select:acl_grants_by_group#218b5bcb": {
    "stage": "db.read",
    "steps": {
@@ -1193,7 +1185,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 45,
+   "count": 43,
    "why": "the files the new Smart Search models could not describe, counted on the pane while a library moves to them"
   },
   "select:asset_locations#4cef1b74": {
@@ -1202,7 +1194,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 45,
+   "count": 43,
    "why": "the Smart Search pane's waiting count builds its kept term a page at a time, the files given up on left out by a seek each: priced by the page"
   },
   "select:asset_locations#63c0aa2f": {
@@ -1225,19 +1217,6 @@
     "asset_locations"
    ],
    "why": "Maintenance counts the files gone from disk by library folder through an index holding only the missing copies, in the whole-library lane",
-   "per": "library"
-  },
-  "select:asset_locations#8ad5cea6": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 203072,
-    "80000": 803088
-   },
-   "count": 2,
-   "scans": [
-    "assets"
-   ],
-   "why": "costs this before the ledger: a debt on the record, not a decision; the search words of a collection leave out a guest's own",
    "per": "library"
   },
   "select:asset_locations#9158c3fe": {
@@ -1308,13 +1287,23 @@
    },
    "count": 161
   },
+  "select:asset_locations#c8b49b2d": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 3056,
+    "80000": 3120
+   },
+   "count": 2,
+   "why": "The search text of named files, found by their ids where the read it replaces scanned every file on each index write",
+   "per": "file"
+  },
   "select:asset_locations#d68a36fe": {
    "stage": "db.write",
    "steps": {
     "20000": 26080,
     "80000": 26016
    },
-   "count": 160,
+   "count": 161,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1446,31 +1435,32 @@
    },
    "count": 1
   },
-  "select:asset_usernames#29fc5495": {
+  "select:asset_usernames#9622f6f2": {
    "stage": "db.read",
    "steps": {
     "20000": 32,
-    "80000": 16
+    "80000": 32
    },
    "count": 1,
-   "why": "a file's people read a person or a Site being merged away as the one kept, so a file between two pages of a merge names the one kept once"
+   "why": "The people a file was put on automatically, in the file's own sheet, now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
-  "select:asset_usernames#5605f804": {
+  "select:asset_usernames#a4339c50": {
    "stage": "db.read",
    "steps": {
     "20000": 80,
     "80000": 80
    },
-   "count": 1
+   "count": 1,
+   "why": "The Usernames files were filed under from a folder or a download, grouped, now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
-  "select:asset_usernames#b1696bd3": {
+  "select:asset_usernames#bea8409d": {
    "stage": "db.read",
    "steps": {
     "20000": 16,
     "80000": 16
    },
    "count": 1,
-   "why": "a file's filings read a person or a Site being merged away as the one kept, so a file between two pages of a merge names the one kept once"
+   "why": "The Usernames a file is filed under, in the file's own sheet, now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
   "select:asset_usernames#d7c4bbec": {
    "stage": "db.read",
@@ -1721,7 +1711,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1736
+   "count": 1737
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1780,7 +1770,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1753,
+   "count": 1754,
    "why": "whether any cover is owed, counted no further than 4,000 so that many recorded files start the picks from the things: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -1898,6 +1888,16 @@
    },
    "count": 1,
    "why": "How many rows of face_confirmations name the person going: asked once as a merge starts, so its task knows how many paced pages that table needs before the last write. One indexed count, no row read"
+  },
+  "select:face_references#481acea8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 11632,
+    "80000": 46496
+   },
+   "count": 1,
+   "why": "The reference pictures filed from the files a delete lets go, found through the index by file, so a page with none takes no write",
+   "per": "file"
   },
   "select:face_references#49b558b6": {
    "stage": "db.read",
@@ -2194,10 +2194,11 @@
   "select:job_tallies#78da5cb6": {
    "stage": "db.read",
    "steps": {
-    "20000": 192,
-    "80000": 192
+    "20000": 448,
+    "80000": 448
    },
-   "count": 1
+   "count": 2,
+   "why": "The work due by type, one row read for each type and state that has a tally: 448 steps at both sizes, so it does not grow with the library"
   },
   "select:job_tallies#89017114": {
    "stage": "db.read",
@@ -2278,14 +2279,6 @@
    },
    "count": 1
   },
-  "select:jobs#47ecedfc": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1168,
-    "80000": 1168
-   },
-   "count": 1
-  },
   "select:jobs#4e7a32a9": {
    "stage": "db.read",
    "steps": {
@@ -2310,7 +2303,7 @@
     "20000": 352,
     "80000": 368
    },
-   "count": 6
+   "count": 8
   },
   "select:jobs#65eb48bf": {
    "stage": "db.read",
@@ -2335,6 +2328,16 @@
     "80000": 2896
    },
    "count": 2
+  },
+  "select:jobs#848f559e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "count": 1,
+   "why": "The waiting tasks of the files a delete lets go of, so they leave with their files: found by the live rows' index by file, a few rows a file and none where nothing waits",
+   "per": "file"
   },
   "select:jobs#8caf61e8": {
    "stage": "db.write",
@@ -2402,7 +2405,7 @@
     "20000": 48,
     "80000": 48
    },
-   "count": 1
+   "count": 2
   },
   "select:jobs#b89e8578": {
    "stage": "db.read",
@@ -2414,15 +2417,13 @@
    "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
    "per": "library"
   },
-  "select:jobs#ba27b686": {
+  "select:jobs#baba34c6": {
    "stage": "db.read",
    "steps": {
-    "20000": 48,
-    "80000": 48
+    "20000": 0,
+    "80000": 0
    },
-   "count": 2,
-   "why": "round P wave 2: the live lookup answers both shapes of an archive picture in one read; the schema read counts the queue's three new indexes and two plan tables",
-   "per": "library"
+   "count": 1
   },
   "select:jobs#d886afa2": {
    "stage": "db.read",
@@ -2431,6 +2432,24 @@
     "80000": 256
    },
    "count": 1
+  },
+  "select:jobs#de108860": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "count": 2,
+   "why": "Whether a task of this type and payload is waiting or running besides one named task, so a press beside a running scan can tell its own follow-up from the scan it follows: one row through the live-payload index"
+  },
+  "select:jobs#f0dcfea8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1248,
+    "80000": 1248
+   },
+   "count": 1,
+   "why": "The live tasks by the press that started them, now with the products each names, so a pass counts the work another pass's task does for it: the live rows only"
   },
   "select:jobs#f305db4a": {
    "stage": "db.read",
@@ -2461,6 +2480,24 @@
    "count": 1,
    "why": "the Folder column for anybody but an admin, read off their own kept counts, led from them to each folder: one kept row per folder the viewer sees, the largest first",
    "per": "folder"
+  },
+  "select:json_each#4799f1be": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 144,
+    "80000": 144
+   },
+   "count": 1,
+   "why": "A folder's walk held for quiet hours is not one about to be counted, and one nobody timed is. The live walks only, one row a library folder; the held types are a bound list of job types"
+  },
+  "select:json_each#4ef3eda5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "count": 1,
+   "why": "The last run of each asked product, now leaving out a run a stop of Sift interrupted: one sought row a product"
   },
   "select:json_each#6430f476": {
    "stage": "db.read",
@@ -2555,23 +2592,6 @@
    "why": "the folders above the kept files: now given the folders that hold them, so it is priced by folders, not by one folder",
    "per": "folder"
   },
-  "select:json_each#deae33bc": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 80,
-    "80000": 80
-   },
-   "count": 1
-  },
-  "select:json_each#e818393a": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 144,
-    "80000": 144
-   },
-   "count": 1,
-   "why": "The tasks page counts a scan nobody timed as not held by quiet hours; the comparison now answers for a task with no timing."
-  },
   "select:json_each#ec5f4959": {
    "stage": "db.read",
    "steps": {
@@ -2589,6 +2609,16 @@
     "80000": 75984
    },
    "count": 2
+  },
+  "select:json_each#fb55ba99": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 368,
+    "80000": 368
+   },
+   "count": 1,
+   "why": "the files a per-file task still has waiting, each file once, for the count beside the task: one row read for each waiting row of those types, found by the type index; the queue keeps the answer by what it cost, so only the first ask waits",
+   "per": "file"
   },
   "select:library_roots#3915581c": {
    "stage": "db.read",
@@ -2622,13 +2652,21 @@
    },
    "count": 1
   },
-  "select:merging#55283bd2": {
+  "select:merging#bcbd4e85": {
    "stage": "db.read",
    "steps": {
     "20000": 16,
     "80000": 16
    },
    "count": 3
+  },
+  "select:merging#ce2e9228": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 2
   },
   "select:merging#f64c6275": {
    "stage": "db.read",
@@ -2639,14 +2677,14 @@
    "count": 1,
    "why": "whether either side of a merge is already in one under way: one read by its key; flat with the library"
   },
-  "select:messages#7a28c6fc": {
+  "select:messages#1ba3479f": {
    "stage": "db.read",
    "steps": {
-    "20000": 64,
-    "80000": 64
+    "20000": 80,
+    "80000": 80
    },
    "count": 1,
-   "why": "the bell's page of messages: the read already on the record, named again because a sign-in from outside became one more kind in its order; still one page by its LIMIT, flat with the library"
+   "why": "A User's messages now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
   "select:ml_automatic#cb12a11c": {
    "stage": "db.read",
@@ -2709,13 +2747,33 @@
    },
    "count": 1
   },
-  "select:people#57c9abc5": {
+  "select:people#31b12123": {
    "stage": "db.read",
    "steps": {
-    "20000": 48,
-    "80000": 48
+    "20000": 2416,
+    "80000": 9680
    },
-   "count": 2
+   "count": 1,
+   "why": "Every person's name for the suggestions, the read already on the record as a debt priced by the library. It now also leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read.",
+   "per": "library"
+  },
+  "select:people#460c8c83": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "count": 2,
+   "why": "One person by id now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
+  },
+  "select:people#46ae4e8d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2112,
+    "80000": 2112
+   },
+   "count": 1,
+   "why": "Which of a History page's people still have a page now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
   "select:people#732ffbda": {
    "stage": "db.read",
@@ -2725,14 +2783,14 @@
    },
    "count": 8
   },
-  "select:people#b71dd147": {
+  "select:people#883e6e3b": {
    "stage": "db.read",
    "steps": {
-    "20000": 1104,
-    "80000": 1104
+    "20000": 1904,
+    "80000": 1312
    },
-   "count": 1,
-   "why": "which people a History page names still exist: the ids go in as one JSON value, so a page may name more than a statement can bind"
+   "count": 2,
+   "why": "A read of people by id or name now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
   "select:people#c002cb14": {
    "stage": "db.read",
@@ -2742,14 +2800,6 @@
    },
    "count": 7
   },
-  "select:people#e4156e5d": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1984,
-    "80000": 1200
-   },
-   "count": 2
-  },
   "select:people#f1ecf709": {
    "stage": "db.read",
    "steps": {
@@ -2758,16 +2808,6 @@
    },
    "count": 1,
    "why": "the people on a file are found through the merging mark, so somebody being merged away is read as the one kept"
-  },
-  "select:people#f2b022ad": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 688,
-    "80000": 2768
-   },
-   "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
   },
   "select:people_aliases#2640091f": {
    "stage": "db.read",
@@ -3954,7 +3994,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1753,
+   "count": 1754,
    "why": "whether any kept count is waiting to be built, the same read as before asking one set more (Enriched by): 32 steps at both sizes"
   },
   "select:visibility_by_column#fc1f621a": {
@@ -4086,15 +4126,6 @@
    "count": 1,
    "why": "whether the counts kept under one thing are filled, one row by its key: flat"
   },
-  "select:visibility_filing#0ba09b08": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 16,
-    "80000": 16
-   },
-   "count": 1,
-   "why": "whether a filing for this User is still in progress, asked once beside a page of History: one row by its key; it decides whether the files with no place must still be walked"
-  },
   "select:visibility_filing#462526b7": {
    "stage": "db.write",
    "steps": {
@@ -4110,8 +4141,18 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 3506,
+   "count": 3508,
    "why": "whether a share is still being filed, asked with who is signed in: one row by its key"
+  },
+  "select:visibility_filing#ffd397e6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 160,
+    "80000": 528
+   },
+   "count": 2,
+   "why": "Whether a filing of the viewer's is under way and how many files their Hidden holds, asked once a page of App History so the page chooses the cheaper of its two reads: one count from the index of a viewer's hidden files",
+   "per": "library"
   },
   "select:visibility_owed#84436425": {
    "stage": "db.write",
@@ -4146,7 +4187,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1753,
+   "count": 1754,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#ded483bc": {
@@ -4165,7 +4206,7 @@
     "20000": 64,
     "80000": 64
    },
-   "count": 1753,
+   "count": 1754,
    "why": "whether any background page is owed, now also asking whether a file taken from a User has keys or words to clear: the first row of one more table"
   },
   "select:visibility_refill#bb2e9832": {
@@ -4182,7 +4223,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 3506,
+   "count": 3508,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
   },
   "select:visibility_was_list#b43a310c": {
@@ -4193,7 +4234,16 @@
    "count": 3,
    "why": "the record of a move of a Username, a Site or a folder: one write records it and its files are settled in pages, where one statement used to stage every file under it"
   },
-  "select:work_runs#55ccd370": {
+  "select:work_runs#715e5106": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "A pass's last ended run, now leaving out a run a stop of Sift interrupted: the newest row by the index"
+  },
+  "select:work_runs#9994e76e": {
    "stage": "db.read",
    "steps": {
     "20000": 0,
@@ -4293,6 +4343,14 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
+  "select:workbench_decisions#8cbadaac": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
+  },
   "select:workbench_decisions#cbd5e54f": {
    "stage": "db.read",
    "steps": {
@@ -4301,6 +4359,16 @@
    },
    "count": 1,
    "why": "How many rows of History name the one going, as what an act was done with and as what it was about: asked once as a merge starts, to choose its task and size its pages of acts. Two indexed counts"
+  },
+  "select:workbench_decisions#e3157816": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "How many lines App History has, asked once a page beside the count of files in Hidden to choose the cheaper read: one count from the closings index alone, no row read",
+   "per": "library"
   },
   "select:workbench_press_totals#075d4a74": {
    "stage": "db.read",
@@ -4316,7 +4384,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1753,
+   "count": 1754,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -4450,16 +4518,6 @@
     "80000": 0
    },
    "count": 1
-  },
-  "update:face_references#488f2182": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 6656,
-    "80000": 26560
-   },
-   "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
   },
   "update:face_references#a8b4b4c8": {
    "stage": "db.write",
@@ -4807,14 +4865,6 @@
    "why": "the files a reader is owed after a share or a hide over many files, marked in one write: as many as the files the share covers; seen at 80,000 files only (108,512 steps); its text was not read, the reason is the large hide's design",
    "per": "library"
   },
-  "update:work_runs#6ea648a3": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 0,
-    "80000": 0
-   },
-   "count": 1
-  },
   "update:workbench_decision_subjects#fa04fe38": {
    "stage": "db.write",
    "steps": {
@@ -4893,14 +4943,14 @@
    "why": "the claim itself, which now lets one pressed scan go ahead of older pressed work; 1,155 to 1,402 steps, the same at 6,000 and 120,000 waiting rows",
    "per": "page"
   },
-  "with:jobs#f26ade22": {
+  "with:jobs#8b4e6367": {
    "stage": "db.read",
    "steps": {
     "20000": 192,
     "80000": 192
    },
    "count": 1,
-   "why": "the downloads list reads each row's first left-out file name beside the row"
+   "why": "The Downloads list now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
   "with:json_each#008cd32c": {
    "stage": "db.read",
@@ -4994,6 +5044,19 @@
    "count": 1,
    "why": "The same read as with:json_each#3fbdd82e on the record (14,448 and 14,448 steps there, 14,528 and 14,528 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the Sites wall by largest"
   },
+  "with:json_each#1c5260be": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 73952,
+    "80000": 278736
+   },
+   "count": 1,
+   "scans": [
+    "asset_usernames"
+   ],
+   "why": "The Usernames wall as a viewer is shown it, the read already on the record priced by the library. It now also leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read.",
+   "per": "library"
+  },
   "with:json_each#1d0486f2": {
    "stage": "db.read",
    "steps": {
@@ -5053,19 +5116,6 @@
     "assets"
    ],
    "why": "The wall a sharing status opens: the files the tile's mark says it of, by any route, listed from the kept verdicts and the restricts; it follows how many files guests are shown.",
-   "per": "library"
-  },
-  "with:json_each#290c4b6e": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 73904,
-    "80000": 278688
-   },
-   "count": 1,
-   "scans": [
-    "asset_usernames"
-   ],
-   "why": "The same read as with:json_each#541860c4 on the record (75,648 and 286,128 steps there, 73,904 and 278,688 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a debt on the record, not a decision",
    "per": "library"
   },
   "with:json_each#299cc9d7": {
@@ -5258,6 +5308,15 @@
    },
    "count": 1
   },
+  "with:json_each#590f3bb5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 17648,
+    "80000": 17648
+   },
+   "count": 1,
+   "why": "The Usernames wall from its stored counts now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
+  },
   "with:json_each#5aceb922": {
    "stage": "db.read",
    "steps": {
@@ -5425,15 +5484,6 @@
    "count": 1,
    "why": "a guest's page of one collection reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
-  },
-  "with:json_each#7d8f0c9c": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 17200,
-    "80000": 17184
-   },
-   "count": 1,
-   "why": "The same read as with:json_each#c147a84f on the record (17,072 and 17,072 steps there, 17,184 and 17,184 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a page of usernames for the Organize board, with how many people each one's name is the name of"
   },
   "with:json_each#80459ced": {
    "stage": "db.read",
@@ -5632,19 +5682,6 @@
    },
    "count": 1,
    "why": "the people a page of Browse names by id, each with its other names read through the rule that keeps one from a User whose Hidden holds where it came from: 720 steps at both sizes"
-  },
-  "with:json_each#a8b5a0c5": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 10352,
-    "80000": 24336
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "the acts held back near a page of History, in the same form: the files with no place read from the kept list instead of a walk of every file; priced by how many files have no place, which grows with the library",
-   "per": "library"
   },
   "with:json_each#aa5baa46": {
    "stage": "db.read",
@@ -5849,6 +5886,15 @@
    "count": 1,
    "why": "the newest file this viewer may see under each username on the page, one seek per username into its filings newest first, which stops at the first it may see"
   },
+  "with:json_each#ce5c9a0c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 160,
+    "80000": 208
+   },
+   "count": 1,
+   "why": "What deleted files were on, for the delete's History line, now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
+  },
   "with:json_each#d01ebbf0": {
    "stage": "db.read",
    "steps": {
@@ -5858,15 +5904,6 @@
    "count": 1,
    "why": "every file of the most-filed person, read from that person's files",
    "per": "person"
-  },
-  "with:json_each#d26a1786": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 192,
-    "80000": 192
-   },
-   "count": 1,
-   "why": "a delete reads what the files going were on, each link sought by the file"
   },
   "with:json_each#d2cb7c8b": {
    "stage": "db.read",
@@ -5982,6 +6019,16 @@
    "count": 1,
    "why": "The panel page with Sharing status on it, asked by the ledger for the first time; the columns beside Sharing status are as they were."
   },
+  "with:json_each#fb3d679c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 15568,
+    "80000": 35232
+   },
+   "count": 1,
+   "why": "What a locked Hidden takes off the lines of one page of App History, asked of the page's own presses. It lists the viewer's hidden files once, so it is priced by the library as the read it replaces was (10,352 and 24,336 steps there; 15,568 and 35,232 here, more on a small Hidden and less on a large one, where the page no longer joins every hidden file to its acts)",
+   "per": "library"
+  },
   "with:json_each#fc4171bc": {
    "stage": "db.read",
    "steps": {
@@ -6042,6 +6089,15 @@
    "why": "The same read as with:people#aee37128 on the record (6,512 and 15,232 steps there, 6,704 and 15,536 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: a debt on the record, not a decision",
    "per": "library"
   },
+  "with:person_user_state#4af6cafc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2272,
+    "80000": 2192
+   },
+   "count": 1,
+   "why": "A page of App History for a viewer whose Hidden holds more files than there are lines: each line's newest act read from the indexes, and a press walked only where that act may be held"
+  },
   "with:sites#32be2066": {
    "stage": "db.read",
    "steps": {
@@ -6050,19 +6106,6 @@
    },
    "count": 1,
    "why": "the counts on a page of cards: a Photo Set being deleted and a person, Site or song being merged away are left out, and a guest's count of Loops and collections asks whose they are in every case; it grows with the things each card shares files with, not with the people in the library",
-   "per": "library"
-  },
-  "with:viewer_assets#5f420b9a": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 10416,
-    "80000": 21920
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "History's page for an admin: the files with no place are read from the kept list, and the files themselves are walked only while a filing is in progress; priced by how many files have no place, which grows with the library",
    "per": "library"
   },
   "with:viewer_entity_counts#034c9667": {

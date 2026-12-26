@@ -39,6 +39,7 @@
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import SearchRefused from '$lib/components/shell/SearchRefused.svelte';
+	import { unreadIn, unreadSays } from '$lib/search/refusal';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { wallHeld } from '$lib/components/entity/TabLayer.svelte';
 	import type { IconName } from '$lib/design/icons';
@@ -219,7 +220,7 @@
 		const open = (row: string) => !(grid.byId.get(row) ?? filesBeyond.get(row))?.concealed;
 		const handing = handingLoops(
 			all,
-			() => rows.filter(open),
+			() => selection.asPicked(rows).filter(open),
 			() => selection.clear()
 		);
 		return withoutVerbs(handing, hideVerbs);
@@ -464,9 +465,16 @@
 		const at = start;
 		untrack(() => {
 			const asked = grid.ask(`${order.asked}\n${order.askedOrder}`, order.fullQuery, at);
-			if (asked === null) return;
-			void asked.then(rememberWhereWeAre);
-			// Back to the top for a new page: its previous scroll position means nothing.
+			void asked?.then(rememberWhereWeAre);
+		});
+	});
+
+	/* A new page starts at its top; the same page holding more or fewer rows stays where it is. */
+	$effect(() => {
+		void order.asked;
+		void order.askedOrder;
+		void start;
+		untrack(() => {
 			if (scroller) scroller.scrollTop = 0;
 		});
 	});
@@ -656,8 +664,8 @@
 			<!-- A filter whose value could not be read matches nothing, and the page says which and why
 			     rather than captioning an empty wall as if the library held no such file. Keyed by
 			     position too: the same bad term twice is two equal problems. -->
-			{#each grid.problems.filter((one) => one.kind !== 'too_many') as problem, at (`${at}:${problem.field}:${problem.value}`)}
-				<Problem message="{problem.field}:{problem.value} couldn't be read: {problem.reason}." />
+			{#each unreadIn(grid.problems) as problem, at (`${at}:${problem.field}:${problem.value}`)}
+				<Problem message={unreadSays(problem)} />
 			{/each}
 
 			{#if grid.failed}

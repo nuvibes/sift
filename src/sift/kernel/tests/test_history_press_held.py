@@ -6,18 +6,20 @@ show an act's subject; it costs what is held back and not the press; a guest rea
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import cast
 
 import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import history_feed
-from sift.kernel.access.history_events import NOTHING_HIDDEN
+from sift.kernel.access import history_feed, history_held, visibility_refill
+from sift.kernel.access.history_events import _FILTERED, NOTHING_HIDDEN
 from sift.kernel.access.history_feed import Press, presses_recent
 from sift.kernel.access.history_press_totals import totals_differences
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database, statement_budget
 from sift.kernel.db_readers import StatementRun
 from sift.kernel.sql_splice import splice
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.anyio
 
@@ -133,19 +135,42 @@ async def _walked(db: Database, viewer: Viewer) -> list[tuple[object, ...]]:
 
 _SHOWN_PRESSES = splice(
     "SELECT COUNT(DISTINCT d.press_id) AS n FROM workbench_decisions d"
-    " WHERE d.press_id IS NOT NULL {{NOTHING_HIDDEN}}",
+    " WHERE d.press_id IS NOT NULL {{NOTHING_HIDDEN}} {{FILTERED}}",
     NOTHING_HIDDEN=NOTHING_HIDDEN,
+    FILTERED=_FILTERED,
 )
+KINDS = (None, "asset", "person", "tag", "folder")
+
+
+async def _shown(db: Database, viewer: Viewer, kind: str | None) -> int:
+    """How many presses the feed holds, every act of the record asked of the vault."""
+    values = {"viewer": viewer.id, "reveal": int(viewer.show_hidden), "admin": 1, "kind": kind}
+    row = await db.fetch_one(
+        _SHOWN_PRESSES, {**values, "verb": None, "decisions": 0, "ledger": "ledger"}
+    )
+    assert row is not None
+    return int(row["n"])
 
 
 async def _same_as_walked(db: Database) -> None:
+    """The page read both ways, whichever its size would choose, and narrowed to each kind."""
     assert await totals_differences(db) == []
     for viewer in (ADMIN, replace(ADMIN, show_hidden=True)):
-        stored, total = await presses_recent(db, viewer)
-        assert [_line(one) for one in stored] == await _walked(db, viewer), viewer.show_hidden
-        values = {"viewer": viewer.id, "reveal": int(viewer.show_hidden), "admin": 1}
-        shown = await db.fetch_one(_SHOWN_PRESSES, values)
-        assert shown is not None and total == shown["n"] == len(stored), viewer.show_hidden
+        for closings in (False, True):
+            with pytest.MonkeyPatch.context() as patch:
+
+                async def asked(*_args: object, answer: bool = closings) -> bool:
+                    return answer
+
+                patch.setattr(history_feed, "_asked_of_closings", asked)
+                patch.setattr(history_held, "ACTS_A_FILE", 10_000 if closings else -1)
+                stored, total = await presses_recent(db, viewer)
+                way = (viewer.show_hidden, closings)
+                assert [_line(one) for one in stored] == await _walked(db, viewer), way
+                assert total == await _shown(db, viewer, None) == len(stored), way
+        for kind in KINDS[1:]:
+            lines, total = await presses_recent(db, viewer, kind=kind)
+            assert total == len(lines) == await _shown(db, viewer, kind), (viewer.show_hidden, kind)
 
 
 async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
@@ -228,6 +253,140 @@ async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
     for file in ("a0290", "a0292"):
         await record.execute("UPDATE viewer_assets SET concealed = 1 WHERE asset_id = ?", (file,))
         await _same_as_walked(record)
+
+
+#: Presses of one act, each held back in one way alone, and one that is not: what each was done
+#: with, and what it was about.
+HELD_ONE_WAY: dict[str, tuple[str | None, tuple[tuple[str, str], ...]]] = {
+    "nothing held": ("p1", (("asset", "a0001"),)),
+    "done with a person in Hidden": ("p4", ()),
+    "about a person in Hidden": (None, (("person", "p4"),)),
+    "about a file in Hidden": (None, (("asset", "a0010"),)),
+    "about two files, the second in Hidden": (None, (("asset", "a0002"), ("asset", "a0010"))),
+    "about a folder no longer there": (None, (("folder", "gone"),)),
+    "of a person merged away": ("p1", ()),
+}
+
+
+async def test_a_press_held_back_in_one_way_alone_is_off_the_page(record: Database) -> None:
+    async with record.write() as connection:
+        await connection.execute(
+            "INSERT INTO library_roots (id, name, abs_path, created_at)"
+            " VALUES ('r1', 'Shelf', '/library/shelf', 0)"
+        )
+        for n, (person, about) in enumerate(HELD_ONE_WAY.values()):
+            await connection.execute(
+                "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at,"
+                " verb, actor_kind, actor_id, object_kind, object_id)"
+                " VALUES (?, 'faces', '', '', '{}', ?, 'filed', 'sift', 'tagger', ?, ?)",
+                (_id(n), AT + n * 9_000, person and "person", person),
+            )
+            for kind, thing in about:
+                await connection.execute(
+                    "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)"
+                    " VALUES (?, ?, ?)",
+                    (_id(n), kind, thing),
+                )
+    assert (await presses_recent(record, ADMIN))[1] == len(HELD_ONE_WAY)
+    ways = list(HELD_ONE_WAY)
+    merged = _id(ways.index("of a person merged away"))
+    two_files = _id(ways.index("about two files, the second in Hidden"))
+    for held, bound in (
+        ("UPDATE viewer_assets SET concealed = 1 WHERE asset_id = 'a0010'", ()),
+        (
+            "INSERT INTO person_user_state (person_id, user_id, hidden, updated_at)"
+            " VALUES ('p4', ?, 1, 0)",
+            (ADMIN.id,),
+        ),
+        (
+            "INSERT INTO root_user_state (root_id, user_id, hidden, updated_at)"
+            " VALUES ('r1', ?, 1, 0)",
+            (ADMIN.id,),
+        ),
+        (
+            "INSERT INTO gone_from_hidden (user_id, kind, thing_id) VALUES (?, 'person', 'p9')",
+            (ADMIN.id,),
+        ),
+        (
+            "INSERT INTO merged_lines (kind, thing_id, decision_id) VALUES ('person', 'p9', ?)",
+            (merged,),
+        ),
+    ):
+        await record.execute(held, bound)
+        await _same_as_walked(record)
+    ((line,), total) = await presses_recent(record, ADMIN)
+    assert (total, line.event.id) == (1, _id(0))
+    # A press on many files is shown while any of them may be.
+    await record.execute("UPDATE workbench_decisions SET touched = 2 WHERE id = ?", (two_files,))
+    await _same_as_walked(record)
+    assert (await presses_recent(record, ADMIN))[1] == 2
+
+
+@pytest.mark.parametrize("filing", [False, True])
+async def test_the_way_a_page_is_read_is_the_one_that_costs_less(
+    record: Database, filing: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The closings where Hidden holds more files than there are presses, or while a filing of the
+    admin's may leave one of its files without a row; what Hidden holds everywhere else."""
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    for n in range(4):
+        await _press(record, 1, first=n, at=AT + n * 9_000)
+    if filing:
+        await record.execute(
+            "INSERT INTO visibility_filing (user_id, object_type, object_id, after)"
+            " VALUES (?, 'global', '', '')",
+            (ADMIN.id,),
+        )
+    for files, closings in ((4, False), (5, True)):
+        await record.execute(
+            "UPDATE viewer_assets SET concealed = (asset_id < ?)", (f"a{files:04d}",)
+        )
+        await _same_as_walked(record)
+        _steps_taken, statements = await _steps(record, ADMIN)
+        asked = any("maybe_held" in sql for sql in statements)
+        assert asked is (closings or filing), files
+        assert any("held_back" in sql for sql in statements) is not asked
+
+
+async def _cost(db: Database, holding: str, kind: str | None = None) -> int:
+    """The engine steps of the page's one statement holding `holding`."""
+    counted = Counted(db.path)
+    try:
+        await presses_recent(cast(Database, counted), ADMIN, kind=kind)
+        (cost,) = (
+            steps
+            for steps, text in zip(counted.each, counted.texts, strict=True)
+            if holding in text
+        )
+        return cost
+    finally:
+        counted.connection.close()
+
+
+async def test_what_hidden_holds_is_sought_and_not_walked_for_each_press(record: Database) -> None:
+    """Every press is asked whether a thing it names is in Hidden: each by a seek."""
+    for n in range(60):
+        await _press(record, 1, first=n, at=AT + n * 9_000)
+    await record.execute("UPDATE viewer_assets SET concealed = (asset_id > 'a0200')")
+    await record.execute("DELETE FROM workbench_decision_subjects WHERE kind = 'asset'")
+    few = await _cost(record, "maybe_held")
+    await record.execute(
+        "INSERT INTO gone_from_hidden (user_id, kind, thing_id)"
+        " SELECT ?, 'tag', 'gone ' || id FROM assets",
+        (ADMIN.id,),
+    )
+    many = await _cost(record, "maybe_held")
+    assert few < many < few + 200 * FILES, (few, many)
+
+
+async def test_a_kind_costs_its_presses_and_never_their_acts(record: Database) -> None:
+    async def steps(acts: int) -> int:
+        await record.execute("DELETE FROM workbench_decisions")
+        await _press(record, acts)
+        return await _cost(record, "hits AS", "person")
+
+    small, large = await steps(300), await steps(1_200)
+    assert 0 < large <= small * 1.1, (small, large)
 
 
 async def test_a_press_held_back_by_what_it_was_done_with_alone_is_off_the_page(

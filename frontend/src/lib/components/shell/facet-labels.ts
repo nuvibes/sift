@@ -386,7 +386,7 @@ function durationBandLabel(value: string): string {
 	return DURATION_BANDS[value] ?? DURATION_BEFORE[value] ?? value;
 }
 
-// MB and GB though `size:` scales by 1024: the unit typed is the unit the row shows.
+// MB and GB as `size:` counts them, in thousands: the unit typed is the unit the row shows.
 const SIZE_BANDS: Record<string, string> = {
 	'0..<1mb': 'Under 1 MB',
 	'1mb..<10mb': '1 to 10 MB',

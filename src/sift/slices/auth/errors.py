@@ -56,6 +56,10 @@ class UsernameTaken(AuthError):
     """The name is already a user's, said plainly to the admin who typed it."""
 
 
+class UnusableUsername(AuthError):
+    """No user can have this name: it is blank, or no sign-in form could type it."""
+
+
 class TooManyRenames(AuthError):
     """This user has spent their name changes for the window. Applies to renaming yourself only."""
 

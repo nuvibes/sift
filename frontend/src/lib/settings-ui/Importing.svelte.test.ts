@@ -9,9 +9,10 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import type { SettingEntry } from '$lib/settings-ui/settings';
 import type { BuildRow, BuildSheet } from '$lib/library/importing';
-import type { TaskView } from '$lib/jobs/tasks.svelte';
+import { taskList, type TaskView } from '$lib/jobs/tasks.svelte';
 import type { components } from '$lib/api/schema';
 import { sayWindow } from '$lib/shell/when';
+import { jobChanges } from '$lib/library/changes.svelte';
 
 type FamilyOfWork = components['schemas']['FamilyOfWork'];
 
@@ -85,6 +86,7 @@ function sheet(over: Partial<BuildSheet> = {}): BuildSheet {
 		running: false,
 		night_start: '23:00',
 		measure_first: false,
+		measuring: false,
 		...over
 	};
 }
@@ -104,6 +106,7 @@ function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 		locations: false,
 		dry: false,
 		dry_run: null,
+		paused: false,
 		dry_running: false,
 		explain: `What ${id} does.`,
 		when_help: '',
@@ -143,6 +146,14 @@ const TASKS = [
 	'watermarks'
 ];
 
+/** The Tasks page with nothing running or queued. */
+const AT_REST = {
+	quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
+	keep_awake: true,
+	awake_now: false,
+	tasks: TASKS.map((id) => taskRow(id))
+};
+
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
@@ -156,17 +167,15 @@ beforeEach(() => {
 	mocks.retryBuild.mockResolvedValue({ forgotten: 0 });
 	mocks.fetchFolderAnswers.mockResolvedValue({ folders: [] });
 	mocks.foldersOutOfReach.mockResolvedValue([]);
-	mocks.get.mockResolvedValue({
-		quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
-		keep_awake: true,
-		awake_now: false,
-		tasks: TASKS.map((id) => taskRow(id))
-	});
+	mocks.get.mockResolvedValue(AT_REST);
 	host = document.createElement('div');
 	document.body.append(host);
 });
 
-afterEach(() => {
+afterEach(async () => {
+	// The task list is module state too: the next test's rows are at rest until it says otherwise.
+	mocks.get.mockResolvedValue(AT_REST);
+	await taskList.load();
 	if (drawn) unmount(drawn);
 	drawn = null;
 	host?.remove();
@@ -319,6 +328,42 @@ it("says the time Activity states for the stage's run going, never a second esti
 	expect(note).not.toContain('tasks at the same time');
 });
 
+it.each(['scan', 'generate', 'identify'])(
+	'reads Paused with no time while %s is paused, and In progress with one after Resume',
+	async (stage) => {
+		mocks.fetchBuildSheet.mockResolvedValue(
+			sheet({ rows: [...IDENTIFY_ROWS, row('thumbnails', 'Thumbnails', { files: 678 })] })
+		);
+		const answers = (paused: boolean) =>
+			mocks.get.mockResolvedValue({
+				quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
+				keep_awake: true,
+				awake_now: false,
+				tasks: TASKS.map((id) => taskRow(id, { running: true, paused: paused && id === stage }))
+			});
+		answers(true);
+		const work = { outstanding: 678, waiting: 678, quick_seconds: 600, slow_seconds: 1500 };
+		const fact = (name: string) => stageRow(stage).querySelector(`[data-fact="${name}"]`);
+
+		// Activity's page is read apart and may be behind: the chip and the time follow the task.
+		activity({ [stage]: work });
+		await taskList.load();
+		await draw();
+		await vi.waitFor(() => expect(fact('paused')?.textContent).toContain('Paused'));
+		expect(fact('running')).toBeNull();
+		expect(stageRow(stage).textContent).not.toMatch(/minutes|Calculating/);
+		if (stage !== 'scan') await vi.waitFor(async () => expect(await noteOf(stage)).not.toBe(''));
+		expect(await noteOf(stage)).not.toContain('Paused');
+
+		answers(false);
+		activity({ [stage]: work });
+		jobChanges.changed();
+		await vi.waitFor(() => expect(fact('running')?.textContent).toContain('In progress'));
+		expect(fact('paused')).toBeNull();
+		if (stage !== 'scan') expect(await noteOf(stage)).toContain(sayWindow(600, 1500));
+	}
+);
+
 it('with no run going, says the same pricing over what waits, until the last pass ends', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: IDENTIFY_ROWS }));
 	activity({
@@ -397,6 +442,20 @@ it('says Scan is up to date only where every library folder could be read', asyn
 	await draw();
 
 	expect(await noteOf(SCAN)).toBe('Up to date');
+});
+
+it.each([
+	['a run of it is queued', { waiting: 1 }],
+	['it runs', { running: true }]
+])('never says a stage is up to date while %s', async (_when, over) => {
+	mocks.get.mockResolvedValue({ ...AT_REST, tasks: TASKS.map((id) => taskRow(id, over)) });
+	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: [row('faces', 'Faces')] }));
+	await taskList.load();
+	await draw();
+
+	await vi.waitFor(() => expect(stageRow(SCAN).querySelector('.facts')).not.toBeNull());
+	expect(stageRow(SCAN).textContent).not.toContain('Up to date');
+	expect(stageRow(IDENTIFY).textContent).not.toContain('Up to date');
 });
 
 it('names the library folder a scan cannot reach, as a way to Folders', async () => {
@@ -692,6 +751,23 @@ it('says so when the left-out files cannot be read', async () => {
 	await vi.waitFor(() =>
 		expect(host.textContent).toContain("Couldn't load the files that failed.")
 	);
+});
+
+it('says a benchmark is going while one is, and that none has run once it ends without a result', async () => {
+	mocks.fetchBuildSheet.mockResolvedValue(sheet({ measure_first: true, measuring: true }));
+	await draw();
+	const note = () => host.querySelector('.note-block')?.textContent ?? '';
+	await vi.waitFor(() =>
+		expect(note()).toContain(
+			'Benchmarking\u2026 the computer running Sift is busy until the benchmark finishes.'
+		)
+	);
+	expect(note()).not.toContain("hasn't benchmarked");
+
+	mocks.fetchBuildSheet.mockResolvedValue(sheet({ measure_first: true }));
+	jobChanges.changed();
+	await vi.waitFor(() => expect(note()).toContain("hasn't benchmarked"));
+	expect(note()).not.toContain('Benchmarking');
 });
 
 it('links the benchmark sentence to the row it runs from, by its breadcrumb', async () => {

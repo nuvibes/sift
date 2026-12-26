@@ -6,6 +6,7 @@ A second copy of the check is refused by `tests/gates/test_one_write_door.py`.""
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,6 +121,30 @@ async def create_directory(directory: Path, name: str) -> Path:
     return made
 
 
+#: Windows' access, sharing and lock refusals: it renames no folder while a file in it is open.
+_HELD = frozenset({5, 32, 33})
+#: How long a move waits for the files in the folder to be closed, and how often it tries again.
+#: Sift's own tasks open every file they read, so a folder just imported is held file by file.
+HELD_WAIT_SECONDS = 5.0
+HELD_TRY_SECONDS = 0.1
+
+
+async def _rename_once_free(source: Path, destination: Path) -> None:
+    """Rename a folder, trying again for a moment while something in it is open."""
+    until = time.monotonic() + HELD_WAIT_SECONDS
+    while True:
+        try:
+            # Not `os.replace`: on Windows it replaces a file with a directory without complaint.
+            await asyncio.to_thread(source.rename, destination)
+        except OSError as failure:
+            held = getattr(failure, "winerror", None) in _HELD
+            if not held or time.monotonic() >= until:
+                raise
+        else:
+            return
+        await asyncio.sleep(HELD_TRY_SECONDS)
+
+
 async def move_directory(source: Path, destination: Path) -> None:
     """Rename or move a folder inside a library, refusing a move into itself."""
     await check_folder_may_change(source.parent)
@@ -135,8 +160,7 @@ async def move_directory(source: Path, destination: Path) -> None:
             "one of the two, or choose another folder."
         )
     try:
-        # Not `os.replace`: on Windows it replaces a file with a directory without complaint.
-        await asyncio.to_thread(source.rename, destination)
+        await _rename_once_free(source, destination)
     except OSError as failure:
         raise LibraryWriteRefused(
             f"Sift couldn't move that folder ({failure.strerror}). Check that nothing in it is open "

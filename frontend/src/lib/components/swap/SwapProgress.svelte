@@ -25,7 +25,7 @@
 	 * ## Ended, and adding what came
 	 *
 	 * End on either side adds every file received whole before the swap is over; while it does, the
-	 * screen says so (`ADDING_RECEIVED`) and End is not offered again.
+	 * screen says so (`endingWords`) and End is not offered again.
 	 *
 	 * ## The Manifest under it
 	 *
@@ -58,7 +58,7 @@
 	import { LABELS } from '$lib/components/common/Badge.svelte';
 	import { size, sizeOf } from '$lib/library/facts';
 	import {
-		ADDING_RECEIVED,
+		endingWords,
 		addingWords,
 		isExchange,
 		LIST_UNREAD,
@@ -231,7 +231,7 @@
 		<ShowMore of={refusedSteps} noun="files" />
 	{/if}
 	{#if session.ending}
-		<Empty busy scope="block">{ADDING_RECEIVED}</Empty>
+		<Empty busy scope="block">{endingWords(session)}</Empty>
 	{:else}
 		<div class="finish">
 			<Button tone="quiet" {busy} onclick={onend}>End the {noun}</Button>

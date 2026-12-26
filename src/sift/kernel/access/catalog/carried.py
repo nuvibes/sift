@@ -10,7 +10,9 @@ from dataclasses import dataclass
 
 from sift.kernel.access.catalog.people import _LINK_ASSET_PERSON
 from sift.kernel.access.catalog.usernames import _LINK_ASSET_USERNAME
+from sift.kernel.access.merging import staying
 from sift.kernel.db import Connection, Database
+from sift.kernel.sql_splice import splice
 
 # Copies of the same bytes are one asset already. This carries onto a file that merely looks the
 # same (a re-encode, a second download), as an offer somebody presses on a group, and only where
@@ -40,23 +42,29 @@ class Carried:
 
 #: Who is on these files and where they are filed: two tables, two reads, a page of files at a time
 #: through one `IN` rather than two statements per file.
-_PEOPLE_ON = """
+_PEOPLE_ON = splice(
+    """
 SELECT link.asset_id AS asset_id, p.id AS id, p.name AS name
   FROM asset_people link
   JOIN people p ON p.id = link.person_id
- WHERE link.asset_id IN (SELECT value FROM json_each(?))
+ WHERE link.asset_id IN (SELECT value FROM json_each(?)) AND {{STAYS}}
  ORDER BY link.asset_id, p.id
-"""
+""",
+    STAYS=staying("'person'", "p.id"),
+)
 
-_USERNAMES_ON = """
+_USERNAMES_ON = splice(
+    """
 SELECT link.asset_id AS asset_id, ac.id AS id, ac.name AS name,
        pl.id AS site_id, pl.name AS site
   FROM asset_usernames link
   JOIN usernames ac ON ac.id = link.username_id
   LEFT JOIN sites pl ON pl.id = ac.site_id
- WHERE link.asset_id IN (SELECT value FROM json_each(?))
+ WHERE link.asset_id IN (SELECT value FROM json_each(?)) AND {{STAYS}}
  ORDER BY link.asset_id, ac.id
-"""
+""",
+    STAYS=staying("'username'", "ac.id"),
+)
 
 
 #: Taking back exactly what a carry wrote: `source = 'copy'` in the WHERE leaves a row somebody

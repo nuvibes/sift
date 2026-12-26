@@ -9,12 +9,14 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
 from sift.kernel.access import catalog
+from sift.kernel.access.merging import staying
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.access.viewer import ObjectType
 from sift.kernel.changes import About, announce
 from sift.kernel.content import Lack
 from sift.kernel.db import Connection, Database, in_clause, point_read
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.slices.watermarks import signatures, weights
 
 #: Paged so a sweep is resumable and never holds a worker for hours.
@@ -48,12 +50,15 @@ SELECT ac.name AS name
 """
 
 #: A bare `@name` names no site, so the library answers; NOCASE matches the column's index.
-_SITES_WITH_USERNAME = """
+_SITES_WITH_USERNAME = splice(
+    """
 SELECT p.name AS site, ac.id AS id, ac.name AS name
   FROM usernames ac
   JOIN sites p ON p.id = ac.site_id
- WHERE ac.name = ? COLLATE NOCASE AND ac.name <> ''
-"""
+ WHERE ac.name = ? COLLATE NOCASE AND ac.name <> '' AND {{STAYS}}
+""",
+    STAYS=staying("'username'", "ac.id"),
+)
 
 #: Made if missing; `sift` and `watermark` are the words a filing from this pass carries.
 _MAKE_TAG = """

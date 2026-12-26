@@ -1,31 +1,33 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What the end of a file takes out of the face references: the file's name, and nothing else.
 
-A reference picture is a face somebody's confirmation taught Sift, and it deliberately OUTLIVES the
-appearance it was cut from: that is the whole point of filing one (see schema v24). So the end of
-a file must not delete it, and `face_references.asset_id` carries no foreign key for exactly that
-reason: `ON DELETE CASCADE` would throw away somebody's learned pictures, and `ON DELETE SET NULL`
-would be the right shape but cannot be added to an existing column without rebuilding the table.
+A reference picture outlives the appearance it was cut from, so `face_references.asset_id` carries no
+foreign key: a cascade would throw away what somebody taught Sift. What ends with the file is the
+claim that a rescan of it may take the reference back (`FaceStore.claim_references_in`), so the id is
+set to NULL, as it is for a reference that never came from a file here.
 
-What must end with the file is the CLAIM. `asset_id` says which file the reference came from, so a
-rescan can hand it to the appearance that replaces the one it came from
-(`FaceStore.claim_references_in`). Once the file is gone there is nothing to rescan and the id names
-nothing, so it is set to NULL, the same answer a reference from a pack or a folder has always
-had, because none of those ever came from a file in this library.
-
-`track_id` is left as it is, and that is deliberate rather than tidy-minded. A NULL `track_id`
-reads as "orphaned by a rescan" to the matching that re-pins a reference by description to
-another of the person's appearances. Nulling it here would hand a picture from a deleted file to
-some other file at the next match. The appearance it names was
-removed with the file (`face_tracks` cascades), so the id matches nothing and marks nothing.
+`track_id` stays, though the appearance it names went with the file: a NULL there reads as orphaned by
+a rescan, and the next match would hand the picture to some other file.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 
-from sift.kernel.db import Database, in_clause
+from sift.kernel.db import Database
 from sift.kernel.forgetting import register_forgetting
+
+# A pass over the index, which holds the file's id: the table holds a face's numbers in every row.
+_FILED_FROM = """
+SELECT id FROM face_references INDEXED BY ix_face_references_asset
+ WHERE asset_id IN (SELECT value FROM json_each(?))
+"""
+_FORGET_THE_FILE = """
+UPDATE face_references SET asset_id = NULL
+ WHERE id IN (SELECT value FROM json_each(?)) AND asset_id IN (SELECT value FROM json_each(?))
+RETURNING id
+"""
 
 
 class ForgetReferenceFiles:
@@ -41,13 +43,14 @@ class ForgetReferenceFiles:
     async def forget(self, asset_ids: Sequence[str]) -> int:
         # The registry hands over ids whose asset row is already committed away; that contract
         # is the whole guard, as it is for every other forgetting here.
-        sql, values = in_clause(
-            "UPDATE face_references SET asset_id = NULL WHERE asset_id IN (?*) RETURNING id",
-            list(asset_ids),
-        )
+        gone = json.dumps(list(asset_ids))
+        filed = [str(row["id"]) for row in await self._database.fetch_all(_FILED_FROM, (gone,))]
+        # Most files filed no reference, and those take no turn of the writer.
+        if not filed:
+            return 0
         async with self._database.write() as connection:
-            rows = list(await connection.execute_fetchall(sql, tuple(values)))
-        return len(rows)
+            rows = await connection.execute_fetchall(_FORGET_THE_FILE, (json.dumps(filed), gone))
+        return len(list(rows))
 
 
 register_forgetting(ForgetReferenceFiles.name, ForgetReferenceFiles.tables, ForgetReferenceFiles)

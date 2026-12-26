@@ -166,6 +166,7 @@ class ProductRegistry:
         night_start: Callable[[], Awaitable[str]],
         quiet_opens: Callable[[], Awaitable[int]] | None = None,
         machine: Machine | None = None,
+        measured_by: str | None = None,
         one_pass: OnePass | None = None,
         policy: FolderPolicy | None = None,
     ) -> None:
@@ -181,6 +182,8 @@ class ProductRegistry:
         start hour comes round, which is the same answer whenever the range is shut."""
         self.machine: Machine = machine or AlreadyMeasured()
         """The self-test, for the pass's first step. See `Machine`."""
+        self.measured_by = measured_by
+        """The queue type of the benchmark `machine` asks for, so the sheet says one is going."""
         self.one_pass: OnePass = one_pass or EachOnItsOwn()
         """The reader that reads a file once for every product of a task. See `OnePass`."""
         self._policy = policy

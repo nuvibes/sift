@@ -19,7 +19,8 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import PRODUCT_TYPES, Family
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.slices.importing.products import Product, ProductRegistry
-from sift.slices.media_jobs.router import KindOfWork, _with_unread
+from sift.slices.media_jobs.router import KindOfWork
+from sift.slices.media_jobs.work_coming import with_unread
 from sift.testing.fixtures import LibraryRoot
 from sift.wiring import work_ahead
 
@@ -175,7 +176,7 @@ def test_a_file_taken_in_leaves_the_walk_as_the_library_counts_it(key: str) -> N
     walking = {job_type: KindOfWork(done=4, outstanding=0, failed=0, waiting=6, total=10)}
     a_row = {job_type: KindOfWork(done=4, outstanding=0, failed=0, waiting=7, total=11)}
 
-    before = _with_unread(walking, {}, FilesToRead(by_kind={"video": 1.0}))[0][job_type]
-    after = _with_unread(a_row, {}, FilesToRead())[0][job_type]
+    before = with_unread(walking, {}, FilesToRead(by_kind={"video": 1.0}))[0][job_type]
+    after = with_unread(a_row, {}, FilesToRead())[0][job_type]
 
     assert (before.waiting, before.total) == (after.waiting, after.total) == (7, 11)

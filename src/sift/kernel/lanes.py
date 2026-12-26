@@ -22,12 +22,12 @@ reader taking its place again for every block (a swap's whole-file digest) would
 back each time before anybody it woke has run, and two of them would hold both places of a
 two-place share for the whole of their files.
 
-**Four kinds of reader, and every fourth place to the kinds below.** A scan somebody or the
+**Three kinds of reader, and every fourth place to the kinds below.** A scan somebody or the
 watcher asked for (`ahead_of_passes()`: a move, a rename, a pressed folder) is handed a place before
-a reader that asked to go first (`first()`: a whole walk's reads, a swap somebody is watching), that
-before a file's read (`the_read()`: a probe), and that before everything else (a picture, a
-fingerprint). Strictly so, the rest would wait out a whole import; so of the places handed on while
-a lower kind also waits, every `ORDINARY_TURN`th goes to the lower kinds, by the same rule.
+a reader that asked to go first (`first()`: a whole walk's reads, a swap somebody is watching), and
+that before everything else (a probe, a picture, a fingerprint). Strictly so, the rest would wait
+out a whole import; so of the places handed on while a lower kind also waits, every
+`ORDINARY_TURN`th goes to the lower kinds, by the same rule.
 
 **What a storage gives is recorded as it is read**: the bytes each read says it took
 (`note_read`) over the time the lane had a reader in it, per minute for the last
@@ -80,11 +80,8 @@ WAIT_WARN_SECONDS = 0.25
 #: the lower kinds. See the module docstring.
 ORDINARY_TURN = 4
 
-#: Off, a file's read (`the_read()`) waits in line with the work made from files already read.
-READS_FIRST = False
-
 #: The kinds of reader, lowest first.
-ORDINARY, READ, FIRST, ASKED = 0, 1, 2, 3
+ORDINARY, FIRST, ASKED = 0, 1, 2
 
 #: How often a lane with somebody waiting says so, in seconds.
 REPORT_SECONDS = 60.0
@@ -190,17 +187,15 @@ class Lane:
     #: Seconds waited in all, by readers of a kind above the ordinary and by the rest.
     urgent_wait: float = 0.0
     ordinary_wait: float = 0.0
-    #: When a file's read last took a place here (`time.monotonic`), or None.
-    read_at: float | None = None
-    #: Who is waiting, oldest first, by kind (`ORDINARY`, `READ`, `FIRST`, `ASKED`).
+    #: Who is waiting, oldest first, by kind (`ORDINARY`, `FIRST`, `ASKED`).
     _waiters: tuple[deque[asyncio.Future[None]], ...] = field(
-        default_factory=lambda: (deque(), deque(), deque(), deque())
+        default_factory=lambda: (deque(), deque(), deque())
     )
     #: The reads holding a place for a whole file start to end (`whole_file`), and who waits to.
     whole: int = 0
     _whole_waiters: deque[asyncio.Future[None]] = field(default_factory=deque)
     #: How many places were handed on while a lower kind also waited, by kind. See `_next`.
-    _contested: list[int] = field(default_factory=lambda: [0, 0, 0, 0])
+    _contested: list[int] = field(default_factory=lambda: [0, 0, 0])
     #: Bytes read here since Sift started, by what the reads said (`note_read`).
     bytes_read: int = 0
     #: Per minute of the clock (`time.monotonic() // 60`): bytes read and seconds with a reader in.
@@ -279,7 +274,7 @@ class Lane:
     def _next(self) -> asyncio.Future[None] | None:
         """The oldest waiter of the highest kind waiting, except every `ORDINARY_TURN`th place
         handed on while a lower kind also waits, which goes to the lower kinds by the same rule."""
-        ranks = [rank for rank in (ASKED, FIRST, READ, ORDINARY) if self._waiters[rank]]
+        ranks = [rank for rank in (ASKED, FIRST, ORDINARY) if self._waiters[rank]]
         for at, rank in enumerate(ranks):
             if at + 1 < len(ranks):
                 self._contested[rank] += 1
@@ -404,7 +399,6 @@ class Lane:
             waiting=self.waiting,
             asked=len(self._waiters[ASKED]),
             first=len(self._waiters[FIRST]),
-            read=len(self._waiters[READ]),
             ordinary=len(self._waiters[ORDINARY]),
             waits=self.said_waits,
             waited_seconds=round(self.said_waited, 1),
@@ -527,15 +521,6 @@ class StorageLanes:
     def network_reads_at_once(self) -> int:
         return self._network
 
-    def reading_first(self, within: float) -> set[str]:
-        """The storages where a file's read took a place in the last `within` seconds."""
-        now = time.monotonic()
-        return {
-            key
-            for key, lane in self._lanes.items()
-            if lane.read_at is not None and now - lane.read_at < within
-        }
-
     def lane_for(self, path: Path) -> Lane:
         storage = storage_for(path)
         lane = self._lanes.get(storage.key)
@@ -583,8 +568,6 @@ class StorageLanes:
             turn[0] = False
         asked = time.perf_counter()
         waited = await lane.take(rank)
-        if rank == READ:
-            lane.read_at = time.monotonic()
         urgent = rank > ORDINARY
         if waited is not None:
             note_storage_wait(asked, time.perf_counter())
@@ -643,8 +626,9 @@ class StorageLanes:
 #: no cap at all.
 _LANES: StorageLanes | None = None
 
-#: The kind of reader the reads under way in this task are. Set by `first()` and `the_read()`, read
-#: by `reading()`; a context variable so it follows a job through every helper it calls.
+#: The kind of reader the reads under way in this task are. Set by `first()` and
+#: `ahead_of_passes()`, read by `reading()`; a context variable so it follows a job through every
+#: helper it calls.
 _RANK: ContextVar[int] = ContextVar("lanes_rank", default=ORDINARY)
 
 #: The capped storages this task holds a place in right now, by key: what a gate asks of a read.
@@ -730,20 +714,6 @@ def ahead_of_passes(asked: bool = True) -> None:
     own, so this ends with the job."""
     if asked:
         _RANK.set(ASKED)
-
-
-@asynccontextmanager
-async def the_read() -> AsyncIterator[None]:
-    """Every read made under this, a file's read, goes ahead of the work made from files already
-    read, behind `first()`: on a share an import's files are all read first, to the last."""
-    if not READS_FIRST or _RANK.get() >= READ:
-        yield
-        return
-    token = _RANK.set(READ)
-    try:
-        yield
-    finally:
-        _RANK.reset(token)
 
 
 def reads_at_once(path: Path) -> int:

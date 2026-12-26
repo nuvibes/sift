@@ -904,7 +904,6 @@
 65.9	src/sift/slices/media_jobs/tests/test_presses.py
 94.7	src/sift/slices/media_jobs/tests/test_previews.py
 367.4	src/sift/slices/media_jobs/tests/test_probing.py
-15.9	src/sift/slices/media_jobs/tests/test_reads_first.py
 53.4	src/sift/slices/media_jobs/tests/test_repairs.py
 0.2	src/sift/slices/media_jobs/tests/test_room.py
 45.7	src/sift/slices/media_jobs/tests/test_shown_size.py

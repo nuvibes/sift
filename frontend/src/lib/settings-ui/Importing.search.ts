@@ -14,6 +14,8 @@ export const COPY = {
 		section: 'performance',
 		setting: MEASURE_ANCHOR
 	},
+	/* While that benchmark waits or runs, in Performance's own words. */
+	measuring: PERFORMANCE.measure.busy,
 	edit: 'Edit',
 	/** An Edit button's accessible name: which stage it opens, so the two are not both "Edit". */
 	editStage: (stage: string) => `Edit ${stage}`,

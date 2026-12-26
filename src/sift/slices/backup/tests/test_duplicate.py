@@ -235,22 +235,35 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
     """The form's figures may be minutes old: they let the press through, and the job, measuring
     the room afresh before it copies anything, refuses in the press's own words."""
     register_library_handlers(service)
+    databases: list[int] = []
+    measure = copying._database_bytes
+
+    def measured(database: Path) -> int:
+        databases.append(measure(database))
+        return databases[-1]
+
+    monkeypatch.setattr(libraries, "_database_bytes", measured)
     await service.duplicate_plan()
     await service._sizes.settled()
     told = await service.duplicate_plan()
-    _write(settings.cache_dir / "covers" / "large.jpg", b"x" * 4096)
+    folders_told = told["records_bytes"] - databases[-1]
+    grown = 10_000_000
+    _write(settings.cache_dir / "covers" / "large.jpg", b"x" * grown)
     enough_for_the_figures = told["records_bytes"] + 1024 + ROOM_TO_SPARE
     monkeypatch.setattr(libraries, "_free_bytes", lambda _place: enough_for_the_figures)
 
     assert (await service.duplicate_plan())["records_bytes"] == told["records_bytes"]
     await service.ask_to_duplicate("Copy", pictures=False, actor=MAKER, queue=queue)
     assert (await queue.list(job_type=LIBRARY_DUPLICATE, limit=5)).total == 1
+    databases.clear()
     with pytest.raises(JobFailedPermanently) as refused:
         await _duplicate(service, "Copy", pictures=False)
     assert str(refused.value).startswith(
         "There isn't enough free space for the copy, which needs about "
     )
-    assert size_said(told["records_bytes"] + ROOM_TO_SPARE) in str(refused.value)
+    # The job's own measure of the database, which the press grew by writing the job down.
+    (database,) = databases
+    assert size_said(database + folders_told + grown + ROOM_TO_SPARE) in str(refused.value)
     assert not (service.folder / "Copy").exists()
 
 

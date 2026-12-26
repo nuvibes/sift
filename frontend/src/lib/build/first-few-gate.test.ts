@@ -1,6 +1,6 @@
 /** What the first-few gate refuses, driven with lines written for the purpose.
  *
- * `scripts/check_first_few.js` holds every long list to steps of FIRST_FEW through `ShowMore`.
+ * `scripts/check_first_few.js` holds every long list to the growing steps of `ShowMore`.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -29,6 +29,16 @@ describe('the first-few gate', () => {
 	});
 
 	it.each([
+		['a step added by hand', 'unfolded += FIRST_FEW;', 'by hand from FIRST_FEW'],
+		['a step added to what is held', 'const wanted = files.length + FIRST_FEW;', 'by hand from'],
+		['a step with the number first', 'wanted = FIRST_FEW + files.length;', 'by hand from'],
+		['a step said by hand', 'reveals: Math.min(FIRST_FEW, left)', 'by hand from']
+	])('refuses %s', (_name, code, what) => {
+		expect(faults(code)).toEqual([expect.stringContaining(what)]);
+		expect(faults(code, 'lib/components/common/first-few.ts')).toEqual([]);
+	});
+
+	it.each([
 		['a doubled step', 'let shown = $state(FIRST_FEW * 2);'],
 		['a step and a bit', 'shown += FIRST_FEW + 1;'],
 		['the number defined again', 'const FIRST_FEW = 6;']
@@ -52,5 +62,6 @@ describe('the first-few gate', () => {
 		expect(faults('<Button>Show the queue of {counted(n)} runs</Button>')).toEqual([]);
 		expect(faults('<Button>Show allowed Sites</Button>')).toEqual([]);
 		expect(faults('steps.more(); // FIRST_FEW a press')).toEqual([]);
+		expect(faults('const folds = stepping.shown > FIRST_FEW;')).toEqual([]);
 	});
 });

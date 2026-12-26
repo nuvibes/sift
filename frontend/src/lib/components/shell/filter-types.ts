@@ -248,7 +248,7 @@ export function typeOf(column: Facet): string {
 }
 
 /** What each wall's cards are, as a greyed row's reason names them. */
-const NOUNS: Record<Subject, string> = {
+export const NOUNS: Record<Subject, string> = {
 	asset: 'files',
 	person: 'people',
 	site: 'Sites',

@@ -141,7 +141,7 @@ describe('a wall of Loops put away', () => {
 
 		showing.ensure();
 
-		expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'loop', id: 'l1' }, 7]);
+		expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'loop', id: 'l1' }, 7, null]);
 	});
 
 	it('reads a wall stored before a cell could carry a Loop as files, for good', () => {
@@ -155,7 +155,7 @@ describe('a wall of Loops put away', () => {
 
 		showing.ensure();
 
-		expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'file', id: 'clip-1' }, 40]);
+		expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'file', id: 'clip-1' }, 40, null]);
 	});
 
 	it('keeps a file, not a Loop, once the marks were cleared in the cell', async () => {

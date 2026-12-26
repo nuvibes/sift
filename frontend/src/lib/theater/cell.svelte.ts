@@ -252,13 +252,6 @@ export class Cell {
 		return [...list.slice(at + 1), ...list.slice(0, at + 1)];
 	}
 
-	/** Another cell's settings and handed list, from the first of `handed`. */
-	async takeOverList(saved: SavedCell, handed: readonly Handed[]): Promise<void> {
-		this.#take(saved);
-		this.#list = [...handed];
-		await this.restart();
-	}
-
 	/** The order this cell draws in; a fresh cell is Random with its own seed. */
 	sort = $state<string | null>(RANDOM);
 
@@ -417,9 +410,23 @@ export class Cell {
 		void this.restart();
 	}
 
-	/** Take over another cell's source and what it plays, from `at`: a copy, or a wall taken up again. */
-	async takeOver(saved: SavedCell, plays: Plays | null, at = 0): Promise<void> {
+	/** Take over a cell's settings and leave it empty, for the person to choose. */
+	takeEmpty(saved: SavedCell): void {
 		this.#take(saved);
+		this.release();
+	}
+
+	/**
+	 * Take over another cell's source and what it plays, from `at`: a copy, or a wall taken up
+	 * again. A cell handed a `list` goes on through it rather than its filter.
+	 */
+	async takeOver(
+		saved: SavedCell,
+		plays: Plays | null,
+		at = 0,
+		list: readonly Handed[] | null = null
+	): Promise<void> {
+		this.#take(saved, list);
 		if (plays === null) {
 			await this.restart();
 			return;
@@ -480,10 +487,15 @@ export class Cell {
 
 	/**
 	 * Take up a saved cell on a file or a Loop known by id, asked of the server so Hidden is obeyed;
-	 * one that is gone leaves the cell to its filter.
+	 * one that is gone leaves the cell to its list or its filter.
 	 */
-	async resumeOn(saved: SavedCell, kept: Handed, at = 0): Promise<void> {
-		this.#take(saved);
+	async resumeOn(
+		saved: SavedCell,
+		kept: Handed,
+		at = 0,
+		list: readonly Handed[] | null = null
+	): Promise<void> {
+		this.#take(saved, list);
 		const era = ++this.#era;
 		// Out of `empty` now, or the wall's opening draw fills this cell too (`Wall.open`).
 		this.state = 'loading';
@@ -492,9 +504,9 @@ export class Cell {
 		await (plays === null ? this.restart() : this.#begin(plays, at));
 	}
 
-	#take(saved: SavedCell): void {
+	#take(saved: SavedCell, list: readonly Handed[] | null = null): void {
 		this.#pending = null;
-		this.#list = null;
+		this.#list = list === null ? null : [...list];
 		this.source = saved.source;
 		this.mediaKind = isMediaKind(saved.media_kind) ? saved.media_kind : 'video_gif';
 		this.endBehaviour = isLoopMode(saved.end_behaviour) ? saved.end_behaviour : 'loop_all';

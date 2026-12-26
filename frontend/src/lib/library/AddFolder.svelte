@@ -15,13 +15,11 @@
 		library,
 		grants,
 		picker,
-		scan = true,
 		offer = false
 	}: {
 		library: Library;
 		grants: Grants;
 		picker: Picker;
-		scan?: boolean;
 		offer?: boolean;
 	} = $props();
 
@@ -30,10 +28,14 @@
 		"Import a folder of photos and videos, and every new file that's added to the folder later.";
 
 	let addOpen = $state(false);
-	let addError = $state<string | undefined>(undefined);
+	/* A refusal is about one folder: it goes when the picker stands somewhere else. */
+	let refused = $state<{ at: string | undefined; said: string } | undefined>(undefined);
+	const addError = $derived(
+		refused && picker.target?.path === refused.at ? refused.said : undefined
+	);
 
 	async function openAdd() {
-		addError = undefined;
+		refused = undefined;
 		// Opened fresh each time, so the dialog starts at the top of the media area rather than
 		// wherever it was left after the last folder was added.
 		await picker.open();
@@ -48,20 +50,18 @@
 		void addPath(chosen.path, picker.scope === 'machine');
 	}
 
-	/* `scan` goes to `addRoot` as the screen decided it: `false` here is a folder added and NOT
-	 * read, so it must never be passed for any other meaning. */
 	async function addPath(path: string, outside: boolean) {
-		addError = undefined;
+		refused = undefined;
 		/* A folder picked off the machine or in its dialog has never been handed over, so it is
 		   handed over here, silently, because the grant and the add read as one job to the person
 		   doing them, and `ensure` says nothing when the folder was already granted or sits inside
 		   one that was. */
 		if (outside) await grants.ensure(path);
 
-		const refusal = await library.addRoot(path, scan);
+		const refusal = await library.addRoot(path);
 		if (refusal) {
 			// Under the picker, not in a toast that slides away.
-			addError = refusal;
+			refused = { at: picker.target?.path, said: refusal };
 			return;
 		}
 		addOpen = false;

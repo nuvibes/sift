@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode
 
@@ -11,7 +12,7 @@ from starlette.datastructures import QueryParams
 
 from sift.kernel.access import ENTITY_FACETS, Viewer
 from sift.kernel.ids import is_id
-from sift.slices.search.filter_parse import _unquote
+from sift.slices.search.filter_parse import _as_field, _scan, _unquote, quoted
 from sift.slices.search.filters import (
     ALIASES,
     ENTITY_FIELDS,
@@ -177,8 +178,62 @@ def swapped(query: str, swaps: Swaps) -> str:
     return urlencode(pairs)
 
 
+def old_refusals(text: str) -> list[tuple[int, str, Field, str]]:
+    """Each `field:"-X"` piece: where it starts, the piece, its field, and X."""
+    out: list[tuple[int, str, Field, str]] = []
+    for begin, piece in _scan(text):
+        name, colon, value = piece.partition(":")
+        found = _as_field(name) if colon and not piece.startswith("-") else None
+        quoted_minus = value.startswith('"-') and value.endswith('"') and value.count('"') == 2
+        if found is not None and found in ENTITY_FIELDS and quoted_minus and len(value) > 3:
+            out.append((begin, piece, found, value[2:-1]))
+    return out
+
+
+def _refused_names(body: str) -> list[str]:
+    return [one.strip() for one in re.split(r"[|,]", body)]
+
+
+def respelled(text: str, named: Callable[[Field, str], bool]) -> tuple[str, list[str]]:
+    """Typed text with each old refusal written `-field:X`, where `-X` names nothing and X does."""
+    fields: list[str] = []
+    for begin, piece, found, body in reversed(old_refusals(text)):
+        names = _refused_names(body)
+        if named(found, f"-{body}") or not all(one and named(found, one) for one in names):
+            continue
+        parts = re.split(r"([|,])", body)
+        parts[0::2] = [quoted(one) for one in names]
+        written = f"-{piece.partition(':')[0]}:{''.join(parts)}"
+        text = text[:begin] + written + text[begin + len(piece) :]
+        fields.append(found.value)
+    return text, fields
+
+
+async def _refusals_on_the_token(compiler: FilterCompiler, viewer: Viewer, query: str) -> str:
+    """The filter with each old refusal respelled: a page opened before an update still sends it."""
+    pairs = parse_qsl(query, keep_blank_values=True)
+    old = [one for name, raw in pairs if name == TYPED for one in old_refusals(raw)]
+    if not old:
+        return query
+    asked: dict[Field, set[str]] = {}
+    for _, _, found, body in old:
+        asked.setdefault(found, set()).update((f"-{body}", *filter(None, _refused_names(body))))
+    answers = {
+        found: await compiler.resolve(viewer, found, sorted(values))
+        for found, values in asked.items()
+    }
+
+    def named(found: Field, value: str) -> bool:
+        return bool(answers[found].get(value))
+
+    return urlencode(
+        [(name, respelled(raw, named)[0] if name == TYPED else raw) for name, raw in pairs]
+    )
+
+
 async def as_kept(compiler: FilterCompiler, viewer: Viewer, query: str) -> str:
     """The filter as it is stored: each name that names exactly one thing as that thing's id."""
+    query = await _refusals_on_the_token(compiler, viewer, query)
     swaps: dict[Field, dict[str, str]] = {}
     for found, values in entity_values(query).items():
         names = sorted(value for value in values if not is_id(value))

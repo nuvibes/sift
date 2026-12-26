@@ -117,10 +117,7 @@ test('the popout plays on to the next clip within the bar', async ({ page }) => 
 	if (process.env.E2E_BAR) expect(gap).toBeLessThan(BAR.gap);
 });
 
-// FAULT: a wall opens at full height, then slides its cells up 59px to make room for the bar.
-test.fixme('a Theater wall opens with nothing moving in its first five seconds', async ({
-	page
-}) => {
+test('a Theater wall opens with nothing moving in its first five seconds', async ({ page }) => {
 	await page.addInitScript(() => {
 		(window as any).__shift = 0;
 		new PerformanceObserver((list) => {

@@ -388,7 +388,15 @@ describe('pictures inside a ZIP file', () => {
 	const WHY =
 		'That picture is inside a ZIP file, which Sift never changes: remove it from Sift instead.';
 
-	async function answered(answer: { inside_archives: number; why: string | null }, props = {}) {
+	async function answered(
+		answer: {
+			inside_archives: number;
+			why: string | null;
+			unwritable?: number;
+			unwritable_why?: string | null;
+		},
+		props = {}
+	) {
 		asked.post.mockReset();
 		asked.post.mockResolvedValue(answer);
 		open({ ids: ['a1'], ...props });
@@ -422,6 +430,41 @@ describe('pictures inside a ZIP file', () => {
 		expect(tier('Delete from disk').textContent).toContain(
 			'One of these is a picture inside a ZIP file, and Sift leaves it there.'
 		);
+	});
+
+	it('a folder Sift may not write in: the disk card gives way to why', async () => {
+		const LOCKED = "Sift isn't allowed to write in this folder.";
+		await answered({ inside_archives: 0, why: null, unwritable: 1, unwritable_why: LOCKED });
+		expect(text()).toContain(LOCKED);
+		expect(text()).not.toContain('Delete from disk');
+		expect(chosen('Remove from Sift')).toBe(true);
+	});
+
+	it('every file kept, for either reason: both reasons are said', async () => {
+		await answered(
+			{ inside_archives: 1, why: WHY, unwritable: 1, unwritable_why: 'That folder is locked.' },
+			{ ids: ['a1', 'a2'], count: 2 }
+		);
+		expect(text()).toContain(`${WHY} That folder is locked.`);
+		expect(text()).not.toContain('Delete from disk');
+	});
+
+	it('some kept: the disk card says which, and both questions count only the rest', async () => {
+		await answered(
+			{ inside_archives: 0, why: null, unwritable: 2, unwritable_why: 'x' },
+			{ ids: ['a1', 'a2', 'a3', 'a4', 'a5'], count: 5 }
+		);
+		expect(text()).toContain(
+			"2 of these are in a folder Sift can't change, and Sift leaves those files there."
+		);
+		tier('Delete from disk').click();
+		flushSync();
+		expect(text()).toContain('Delete 3 files from disk?');
+		expect(text()).toContain('This deletes 3 files from your disk');
+		confirmButton().click();
+		flushSync();
+		expect(text()).toContain('Permanently delete 3 files?');
+		expect(text()).toContain('Sift deletes 3 files from your disk immediately');
 	});
 
 	it('an ordinary file changes nothing on the sheet', async () => {

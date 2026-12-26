@@ -19,6 +19,7 @@ from sift.kernel.access.history_folds import _receipt_for
 from sift.kernel.access.history_line import Actor, Event, Link, piece_of
 from sift.kernel.access.history_presses import Pressers, by_pressed
 from sift.kernel.access.history_reads import _TABLES, _count_or_none, _seconds
+from sift.kernel.access.merging import staying
 from sift.kernel.access.sentences import SIFT, Line, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
@@ -158,26 +159,32 @@ async def face_run_events(
 #: (`ix_face_tracks_asset`).
 _FACE_MATCHES = point_read(
     "history.face_matches",
-    """
+    splice(
+        """
 SELECT p.id AS person_id, p.name AS name, t.confidence AS confidence,
        t.attributed_at AS attributed_at
   FROM face_tracks t
   JOIN people p ON p.id = t.person_id
- WHERE t.asset_id = ? AND t.attribution = 'matched'
+ WHERE t.asset_id = ? AND t.attribution = 'matched' AND {{STAYS}}
  ORDER BY t.attributed_at ASC, t.id ASC
 """,
+        STAYS=staying("'person'", "p.id"),
+    ),
 )
 
 
 #: `_FACE_MATCHES` for many files in one read, each file's in the same order.
-_FACE_MATCHES_OF_FILES = """
+_FACE_MATCHES_OF_FILES = splice(
+    """
 SELECT t.asset_id AS asset_id, t.person_id AS person_id, t.confidence AS confidence
   FROM json_each(:files) j
   JOIN face_tracks t ON t.asset_id = j.value
   JOIN people p ON p.id = t.person_id
- WHERE t.attribution = 'matched'
+ WHERE t.attribution = 'matched' AND {{STAYS}}
  ORDER BY t.asset_id, t.attributed_at ASC, t.id ASC
-"""
+""",
+    STAYS=staying("'person'", "p.id"),
+)
 
 
 async def face_matches_of_asset(

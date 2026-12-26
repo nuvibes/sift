@@ -103,6 +103,31 @@ def test_setup_rejects_a_weak_password(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("username", "password"),
+    [("ka\nte", PASSWORD), (" \n", PASSWORD), ("kate", PASSWORD + "\n")],
+)
+def test_setup_refuses_what_no_form_can_type(
+    client: TestClient, username: str, password: str
+) -> None:
+    response = client.post("/api/auth/setup", json={"username": username, "password": password})
+    assert response.status_code == 422
+    assert client.get("/api/auth/status").json()["needs_setup"] is True
+
+
+@pytest.mark.parametrize("typed", ["kate\n", "kate ", " kate"])
+def test_setup_keeps_the_name_without_its_outer_spaces_and_either_signs_in(
+    client: TestClient, typed: str
+) -> None:
+    """A browser that saved the name as it was typed must still sign in with it."""
+    _setup(client, username=typed)
+    assert client.get("/api/auth/me").json()["username"] == "kate"
+    for name in ("kate", typed):
+        signed_in = client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+        assert signed_in.status_code == 200
+        assert signed_in.json()["username"] == "kate"
+
+
 def test_nothing_is_authorized_before_setup(client: TestClient) -> None:
     assert client.get("/api/auth/me").status_code == 401
 

@@ -177,6 +177,7 @@ async def apply_matches(
                 "subjects": unlinked,
                 "box": await box_for(settings, ""),
             },
+            requested_by=viewer.id,
         )
     if tally.kept_local and not tally.files:
         # Every answer on the page was about something kept local: only the refusal to report.

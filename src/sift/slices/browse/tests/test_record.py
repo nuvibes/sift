@@ -250,14 +250,15 @@ def test_a_shared_song_names_the_file_it_came_from_only_to_a_viewer_who_may_see_
     assert seen["music_from"] is None
 
 
+_EDITS = "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = 'edited'"
+
+
 def _edits(client: TestClient) -> int:
     """How many edits the record holds, read through the application's own database handle."""
     database = client.app.state.database  # type: ignore[attr-defined]
     portal = client.portal
     assert portal is not None, "the client is used inside its context, where its portal is open"
-    row = portal.call(
-        database.fetch_one, "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = 'edited'"
-    )
+    row = portal.call(database.fetch_one, _EDITS)
     assert row is not None
     return int(row["n"])
 
@@ -272,6 +273,33 @@ def test_a_save_that_moves_nothing_writes_no_edit(client: TestClient, library: L
     assert client.put(f"/api/assets/{library.shared}", json={"title": "A Name"}).status_code == 204
 
     assert _edits(client) == before
+
+
+def test_a_save_is_told_again_once_its_history_is_written(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The title lands before the History line that says so, so a tab that read the file again in
+    between is told once more, and finds the line."""
+    from sift.kernel.content.identity import ContentStore
+
+    admin = sign_in(client, "admin")
+    tab = part_of_app(client.app, CHANGES).subscribe(admin)  # type: ignore[arg-type]
+    before = _edits(client)
+    set_title = ContentStore.set_title
+    read_between: list[int] = []
+    database = client.app.state.database  # type: ignore[attr-defined]
+
+    async def titled(self: ContentStore, asset_id: str, title: str | None) -> None:
+        await set_title(self, asset_id, title)
+        if About.LIBRARY in tab.take(as_admin=True).about:
+            read_between.append(int((await database.fetch_one(_EDITS))["n"]))
+
+    monkeypatch.setattr(ContentStore, "set_title", titled)
+    client.put(f"/api/assets/{library.shared}", json={"title": "A Better Name"})
+
+    assert read_between == [before]
+    assert About.LIBRARY in tab.take(as_admin=True).about
+    assert _edits(client) == before + 1
 
 
 def test_a_file_whose_row_vanishes_around_the_save_still_records_the_links_it_moved(

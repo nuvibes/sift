@@ -26,12 +26,12 @@ PAGE_FILES: Final = 32
 
 #: Its writes are sized by what the last one held the writer for, from this many files and up to
 #: this many: each file's rows and what is kept about them cost milliseconds to remove.
-PAGE_FIRST: Final = 8
+PAGE_FIRST: Final = 4
 PAGE_MOST: Final = 200
 
-#: What one of those writes aims to hold the writer for: well over what any commit costs, and well
-#: inside the quarter second a press queued behind it may wait.
-WRITE_TARGET_MS: Final = 100.0
+#: What one of those writes aims to hold the writer for: well over what any commit costs, and as
+#: files differ in what hangs off them, low enough that most pages of heavy ones end within 100 ms.
+WRITE_TARGET_MS: Final = 60.0
 
 
 def deletes_at_once(path: Path) -> int:

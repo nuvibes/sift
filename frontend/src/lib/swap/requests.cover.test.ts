@@ -73,12 +73,18 @@ describe('the lists', () => {
 		]);
 	});
 
-	it('of guests who were sent files is at least a page, and never past what one answer holds', async () => {
-		for (const wanted of [0, 45, 900]) await guestsSent(wanted);
+	it('of guests who were sent files is at least a page, and read on past what one answer holds', async () => {
+		get.mockImplementation(async (_path, options) => ({
+			items: [{ guest_id: `g${options?.query?.offset}` }],
+			total: 260
+		}));
+		for (const wanted of [0, 45]) await guestsSent(wanted);
+		expect((await guestsSent(900)).items).toHaveLength(2);
 		expect(get.mock.calls).toEqual([
 			['/swap/sent', { query: { limit: 20, offset: 0 } }],
 			['/swap/sent', { query: { limit: 45, offset: 0 } }],
-			['/swap/sent', { query: { limit: 200, offset: 0 } }]
+			['/swap/sent', { query: { limit: 200, offset: 0 } }],
+			['/swap/sent', { query: { limit: 200, offset: 200 } }]
 		]);
 	});
 

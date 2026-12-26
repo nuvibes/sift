@@ -1,6 +1,7 @@
 <script lang="ts" module>
 	import type { DesignEntry } from '$lib/design/entry';
 	import { FIRST_FEW } from './first-few';
+	import { nextStep } from './show-more.svelte';
 
 	export const design = {
 		name: 'Select',
@@ -193,7 +194,7 @@
 	const folded = $derived.by(() => {
 		let seen = 0;
 		const rows = inward.filter((one) => !one.unavailable || ++seen <= unfolded);
-		return { rows, hidden: Math.max(0, seen - unfolded) };
+		return { rows, more: nextStep({ shown: unfolded, total: seen }) };
 	});
 	const listed = $derived(
 		typed.trim() === ''
@@ -203,7 +204,7 @@
 				)
 	);
 	/** What the "Show N more" row will reveal, or 0 when it is not drawn. */
-	const reveals = $derived(typed.trim() === '' ? Math.min(FIRST_FEW, folded.hidden) : 0);
+	const reveals = $derived(typed.trim() === '' ? folded.more : 0);
 	const shown = $derived(value === '' && answerable ? NOTHING : value);
 	/** Whether the filtering box is drawn: the length of the list, unless a caller said not to. */
 	const narrowing = $derived(searchable !== false && options.length > NARROW_PAST);
@@ -238,7 +239,7 @@
 		if (event.key !== 'Enter' && event.key !== ' ') return false;
 		event.preventDefault();
 		event.stopImmediatePropagation();
-		if (value === MORE) unfolded += FIRST_FEW;
+		if (value === MORE) unfolded += reveals;
 		return true;
 	}
 
@@ -509,7 +510,7 @@
 					label="Show {counted(reveals)} more"
 					onpointerup={(event: PointerEvent) => {
 						event.preventDefault();
-						unfolded += FIRST_FEW;
+						unfolded += reveals;
 					}}
 					class="ui-select-item ui-select-more"
 				>

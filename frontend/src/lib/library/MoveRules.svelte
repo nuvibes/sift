@@ -192,7 +192,7 @@
 	.presses {
 		display: flex;
 		gap: var(--space-2);
-		justify-content: flex-end;
+		justify-content: var(--row-pack, flex-end);
 	}
 
 	.said {

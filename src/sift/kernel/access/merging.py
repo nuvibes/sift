@@ -4,6 +4,9 @@
 The walls leave a marked row out, so it is offered nowhere and no route resolves it; a merge that
 names either side of one under way is refused. The mark outlives a restart, which is how a merge
 cut short is found and finished.
+
+A thing being deleted a page at a time carries the same mark with nothing kept (`NOBODY`), so it is
+off every wall by the same clause; `staying` leaves out only that one, where a merge is still read.
 """
 
 from __future__ import annotations
@@ -11,9 +14,14 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Final
 
 from sift.kernel.access import gone_from_hidden
+from sift.kernel.being_deleted import staying as staying
 from sift.kernel.db import Connection, Database
+
+#: What a mark names as kept when nothing is: the thing is being deleted.
+NOBODY: Final = ""
 
 CREATE_MERGING = """
 CREATE TABLE IF NOT EXISTS merging (
@@ -46,7 +54,24 @@ SELECT 1 FROM merging
 """
 _DONE = "DELETE FROM merging WHERE kind = ? AND losing_id = ?"
 _LET_GO = "DELETE FROM merging WHERE kind = ? AND keeping_id = ? RETURNING losing_id"
-_SURVIVORS = "SELECT DISTINCT keeping_id FROM merging WHERE kind = ? ORDER BY keeping_id"
+_SURVIVORS = (
+    "SELECT DISTINCT keeping_id FROM merging WHERE kind = ? AND keeping_id <> ''"
+    " ORDER BY keeping_id"
+)
+_MARK_WITH = """
+INSERT OR IGNORE INTO merging (kind, losing_id, keeping_id, name, place, rows, started_at)
+SELECT ?, value, '', '', 0, 0, ? FROM json_each(?)
+"""
+#: A username's mark goes once its row has.
+_USERNAMES_GONE = """
+DELETE FROM merging
+ WHERE kind = 'username' AND keeping_id = ''
+   AND NOT EXISTS (SELECT 1 FROM usernames u WHERE u.id = losing_id)
+"""
+_DELETING = """
+SELECT losing_id, name, rows FROM merging WHERE kind = ? AND keeping_id = ''
+ ORDER BY started_at, losing_id
+"""
 
 
 def going(kind: str) -> str:
@@ -88,6 +113,31 @@ async def mark(
     await gone_from_hidden.keep_never_shown(connection, kind, *(one.id for one in going))
     for place, one in enumerate(going):
         await connection.execute(_MARK, (kind, one.id, keeping, one.name, place, one.rows, now))
+
+
+async def mark_deleting(
+    connection: Connection, kind: str, one: Going, *, under: Sequence[str] = (), now: int
+) -> None:
+    """Mark a thing as being deleted, with the usernames `under` it. It is gone to every reader from
+    here, so whose Hidden held it is settled now."""
+    await gone_from_hidden.keep(connection, kind, one.id)
+    await gone_from_hidden.goes(connection, kind, one.id)
+    await connection.execute(_MARK, (kind, one.id, NOBODY, one.name, 0, one.rows, now))
+    await connection.execute(_MARK_WITH, ("username", now, json.dumps(list(under))))
+
+
+async def deleting(database: Database, kind: str) -> list[Going]:
+    """What of this kind is being deleted, the first asked first."""
+    return [
+        Going(id=str(row["losing_id"]), name=str(row["name"]), rows=int(row["rows"]))
+        for row in await database.fetch_all(_DELETING, (kind,))
+    ]
+
+
+async def deleted(connection: Connection, kind: str, one: str) -> None:
+    """The thing being deleted has gone: its mark with it, and those of the usernames that went."""
+    await connection.execute(_DONE, (kind, one))
+    await connection.execute(_USERNAMES_GONE)
 
 
 async def into(database: Database, kind: str, keeping: str) -> list[Going]:

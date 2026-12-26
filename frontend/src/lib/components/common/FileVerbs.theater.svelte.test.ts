@@ -1,5 +1,5 @@
 /*
- * Open in Theater over picked files: the picks go to the wall in their order, carried in memory,
+ * Open in Theater over picked files: the picks go to the wall in the order picked, carried in memory,
  * never in the address; a picture and a locked tile stay out, and the pictures are counted first.
  */
 import { flushSync, mount, unmount } from 'svelte';

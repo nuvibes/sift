@@ -53,6 +53,11 @@ SWAP_ENDED: Mapping[str, str] = {
     "mine older": "{swap} ended with nothing sent, because this device's Sift needs updating",
     # Their Sift turned the token's key down: a token of a swap it had ended, or another one.
     "not taken": "{swap} ended with nothing sent, because the other person's Sift didn't let this device join",
+    # The guest's joining dial never got through: no connection was ever made.
+    "not reached": "{swap} ended with nothing sent, because the other person's Sift couldn't be reached",
+    "tunnel down": "{swap} ended with nothing sent, because this device's tunnel couldn't carry the swap",
+    # This device's own key would not open when the swap's task came to sign with it.
+    "device key": "{swap} ended with nothing sent, because this device's key couldn't be opened",
     # Swap again: a device other than the one the swap was for tried its token, and was refused.
     "other guest": "{swap} ended with nothing sent, because the wrong device tried to join",
 }

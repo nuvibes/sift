@@ -71,10 +71,18 @@ def _assessor(store: Storage, hub: settings_hub.SettingsService) -> Any:
         viewer = await store.access.load_viewer(admin_id)
         if viewer is None:
             raise swap.SwapRefused("There's no admin to receive a swap on this device.")
-        held = swap_diff.held_from(await DuplicateReads(store.database).fingerprints())
+        duplicates = DuplicateReads(store.database)
+        held = swap_diff.held_from(await duplicates.fingerprints())
         rule = swap_diff.NearRule.from_bound(await dedup_service.bound_rule(hub))
         return await swap_diff.assess(
-            store.database, store.access, viewer, offer, held=held, rule=rule, device=device
+            store.database,
+            store.access,
+            viewer,
+            offer,
+            held=held,
+            rule=rule,
+            device=device,
+            awaiting=await duplicates.awaiting_fingerprint(),
         )
 
     return assess

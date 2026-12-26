@@ -114,7 +114,7 @@ async def test_the_beat_pushes_the_stored_cap_onto_the_running_cache(
     assert applied[0]["hide_personal"] is False, "the log is written whole unless asked"
     # PER FILE, not the total: the setting says what the WHOLE log may take and there are
     # `backups + 1` files, so handing the number straight to the handler would take six times it.
-    assert applied[0]["per_file_bytes"] == log_settings.per_file_bytes(512 * 1024 * 1024, 5)
+    assert applied[0]["per_file_bytes"] == log_settings.per_file_bytes(512_000_000, 5)
 
 
 async def test_a_beat_that_lands_while_the_database_is_swapped_is_skipped_not_fatal(
@@ -274,7 +274,10 @@ def test_each_product_asks_the_feature_that_owns_its_answer(
     app = cast(Any, assembled.app)
     fingerprinted: list[str] = []
 
-    async def fingerprint_one(_content: Any, asset_id: str, *, settings: Any) -> bool | None:
+    async def fingerprint_one(
+        _content: Any, asset_id: str, *, settings: Any, has_retries: bool
+    ) -> bool | None:
+        assert has_retries
         fingerprinted.append(asset_id)
         return True
 

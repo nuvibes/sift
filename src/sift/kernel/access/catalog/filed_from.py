@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from sift.kernel.access.default_covers import ART_MARKS
+from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.db import Database, in_clause, point_read
@@ -53,12 +54,13 @@ SELECT link.username_id AS username_id, a.name AS name, p.name AS site,
   FROM asset_usernames link
   JOIN usernames a ON a.id = link.username_id
   LEFT JOIN sites p ON p.id = a.site_id
- WHERE link.source IN (:first, :second) AND {{SEEN}}
+ WHERE link.source IN (:first, :second) AND {{SEEN}} AND {{STAYS}}
  GROUP BY link.username_id, a.name, p.name, a.person_id
  ORDER BY files DESC, link.username_id
  LIMIT :limit OFFSET :offset
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    STAYS=staying("'username'", "a.id"),
 )
 
 #: Where one username sits on that list, counting from zero, or no row when it is not on this
@@ -69,7 +71,7 @@ WITH filed AS (
   SELECT link.username_id AS username_id, COUNT(DISTINCT link.asset_id) AS files
     FROM asset_usernames link
     JOIN usernames a ON a.id = link.username_id
-   WHERE link.source IN (:first, :second) AND {{SEEN}}
+   WHERE link.source IN (:first, :second) AND {{SEEN}} AND {{STAYS}}
    GROUP BY link.username_id
 )
 SELECT (SELECT COUNT(*) FROM filed o
@@ -79,6 +81,7 @@ SELECT (SELECT COUNT(*) FROM filed o
  WHERE t.username_id = :username
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
+    STAYS=staying("'username'", "a.id"),
 )
 
 #: The files one username holds from one pass, capped, read in `ix_asset_usernames_source` order so

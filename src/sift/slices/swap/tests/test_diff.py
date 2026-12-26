@@ -531,6 +531,20 @@ async def test_an_offered_identity_is_held_by_its_own_bytes_or_by_what_a_swap_la
 
     assert reply(_Choices()).wanted == ["c", "d"]
     assert [(one.key, one.reason) for one in drawn.held] == [("a", "same"), ("b", "same")]
+    assert drawn.uncompared == 2, "the two asked for with no fingerprint to compare"
+
+
+async def test_videos_here_with_no_fingerprint_yet_count_where_a_video_is_offered(
+    temp_db: Database, access: Repository
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+
+    async def uncompared(offer: Offer) -> int:
+        drawn, _reply = await assess(temp_db, access, admin, offer, held=[], rule=RULE, awaiting=3)
+        return drawn.uncompared
+
+    assert await uncompared(_offer(_file("a"))) == 3
+    assert await uncompared(_offer(_file("b", kind="image", phash="0123456789abcdef"))) == 0
 
 
 async def test_do_not_swap_here_shapes_nothing_the_other_side_reads(

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { counted } from '$lib/entity/entity-counts';
+	import { counted, filesSaid } from '$lib/entity/entity-counts';
 	/*
 	 * The two-tier delete, the safe tier chosen when it opens and listed first; the disk tier,
-	 * which has no undo, asks again. Disk is an admin's; writability is the server's to refuse.
-	 * Asked on open: pictures inside a ZIP are never deleted from disk, so that card gives way for
-	 * them.
+	 * which has no undo, asks again. Disk is an admin's.
+	 * Asked on open: pictures inside a ZIP, and files in a folder Sift may not write in, are never
+	 * deleted from disk, so that card gives way for them.
 	 */
 	import { api } from '$lib/api/client';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -47,6 +47,9 @@
 		onconfirm
 	}: Props = $props();
 
+	/** How many of the files a delete from disk leaves where they are. */
+	const keptBy = (answer: DeleteReach) => answer.inside_archives + (answer.unwritable ?? 0);
+
 	/* Nothing yet reads as an ordinary selection. */
 	let reach = $state<DeleteReach | null>(null);
 
@@ -60,7 +63,7 @@
 			.then((answer) => {
 				if (asked !== ids) return;
 				reach = answer;
-				if (answer.inside_archives >= count) mode = 'sift';
+				if (keptBy(answer) >= count) mode = 'sift';
 			})
 			.catch(() => {
 				// Unknown: the card stays and the route says why if it refuses.
@@ -75,7 +78,7 @@
 			.then((answer) => {
 				if (asked !== ids || JSON.stringify(answer) === JSON.stringify(reach)) return;
 				reach = answer;
-				if (answer.inside_archives >= count) mode = 'sift';
+				if (keptBy(answer) >= count) mode = 'sift';
 			})
 			.catch(() => {
 				// The answer as drawn stays.
@@ -85,9 +88,15 @@
 	const allInside = $derived(
 		reach !== null && reach.inside_archives > 0 && reach.inside_archives >= count
 	);
-	const someInside = $derived(reach !== null && reach.inside_archives > 0 && !allInside);
-	const offersDisk = $derived(canDeleteFromDisk && !allInside);
-	const unavailable = $derived(allInside ? (reach?.why ?? undefined) : unavailableReason);
+	const allKept = $derived(reach !== null && keptBy(reach) > 0 && keptBy(reach) >= count);
+	/* Some, not all: the disk card stays, and says how many it leaves. */
+	const kept = $derived(reach !== null && !allKept ? keptBy(reach) : 0);
+	const offersDisk = $derived(canDeleteFromDisk && !allKept);
+	const unavailable = $derived(
+		allKept
+			? [reach?.why, reach?.unwritable_why].filter(Boolean).join(' ') || undefined
+			: unavailableReason
+	);
 
 	// The safe tier, every time it opens; never remembered.
 	let mode = $state<DeleteMode>('sift');
@@ -105,6 +114,8 @@
 	});
 
 	const things = $derived(count === 1 ? name || 'this file' : `${counted(count)} files`);
+	/* What a delete from disk takes, without the files it leaves. */
+	const taken = $derived(kept > 0 ? filesSaid(count - kept) : things);
 
 	/* Says BOTH halves: gone from the disk AND from Sift. */
 	const diskConsequence = $derived(
@@ -112,14 +123,14 @@
 	);
 
 	const title = $derived(
-		mode === 'sift' ? `Remove ${things} from Sift?` : `Delete ${things} from disk?`
+		mode === 'sift' ? `Remove ${things} from Sift?` : `Delete ${taken} from disk?`
 	);
 
 	/* The safe tier's way back, for a file and an archived picture alike, is Try again under
 	   Organize > Skipped: a scan leaves a removed file out until then. */
 	const consequence = $derived(
 		mode === 'disk'
-			? `This deletes ${count === 1 ? 'the file' : `all ${counted(count)} files`} from your disk and from Sift. Nothing goes to the Recycle Bin, so you can't get deleted files back.`
+			? `This deletes ${kept > 0 ? taken : count === 1 ? 'the file' : `all ${counted(count)} files`} from your disk and from Sift. Nothing goes to the Recycle Bin, so you can't get deleted files back.`
 			: allInside
 				? `The ZIP file stays as it is, and later scans skip ${count === 1 ? 'this picture' : 'these pictures'}. To get ${count === 1 ? 'the picture' : 'the pictures'} back, press Try again under Organize > Skipped.`
 				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk, and later scans skip ${count === 1 ? 'it' : 'them'}. To get ${count === 1 ? 'the file' : 'the files'} back in Sift, press Try again under Organize > Skipped.`
@@ -131,11 +142,20 @@
 			: 'Your files stay on disk, and scans skip the files until you press Try again under Organize > Skipped.'
 	);
 
-	const leftInside = $derived(
-		someInside && reach
-			? `${reach.inside_archives === 1 ? 'One of these is a picture' : `${counted(reach.inside_archives)} of these are pictures`} inside a ZIP file, and Sift leaves ${reach.inside_archives === 1 ? 'it' : 'them'} there.`
-			: undefined
-	);
+	const leftBehind = $derived.by(() => {
+		if (!reach || kept === 0) return undefined;
+		const { inside_archives: inside, unwritable = 0 } = reach;
+		const said: string[] = [];
+		if (inside > 0)
+			said.push(
+				`${inside === 1 ? 'One of these is a picture' : `${counted(inside)} of these are pictures`} inside a ZIP file, and Sift leaves ${inside === 1 ? 'it' : 'them'} there.`
+			);
+		if (unwritable > 0)
+			said.push(
+				`${unwritable === 1 ? 'One of these is' : `${counted(unwritable)} of these are`} in a folder Sift can't change, and Sift leaves ${unwritable === 1 ? 'that file' : 'those files'} there.`
+			);
+		return said.join(' ');
+	});
 
 	const confirmLabel = $derived(mode === 'sift' ? 'Remove from Sift' : 'Delete from disk');
 
@@ -188,7 +208,7 @@
 						icon="delete"
 						name="Delete from disk"
 						note={diskConsequence}
-						footnote={leftInside}
+						footnote={leftBehind}
 					/>
 				{/if}
 			</ChoiceGroup>
@@ -203,10 +223,12 @@
 <!-- The second question: plainer, the number and "permanently". -->
 <ConfirmDialog
 	bind:open={confirming}
-	title="Permanently delete {things}?"
-	consequence="Sift deletes {count === 1
-		? name || 'this file'
-		: `these ${counted(count)} files`} from your disk immediately and keeps no copy. A deleted file can't be recovered."
+	title="Permanently delete {taken}?"
+	consequence="Sift deletes {kept > 0
+		? taken
+		: count === 1
+			? name || 'this file'
+			: `these ${counted(count)} files`} from your disk immediately and keeps no copy. A deleted file can't be recovered."
 	confirmLabel="Delete permanently"
 	consequenceClass="asked-again"
 	destructive={true}

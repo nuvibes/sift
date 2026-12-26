@@ -468,6 +468,7 @@ _NOT_GOING: dict[str, str] = {
     "sites": not_going("'site'", "fx.id"),
     "network": not_going("'site'", "fx.root_id"),
     "songs": not_going("'song'", "fx.id"),
+    "usernames": not_going("'username'", "fx.id"),
 }
 
 

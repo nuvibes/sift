@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from sift.kernel.access.filter_parts import ALIAS_OF_A_PERSON_ON, ALIAS_OF_A_SITE_ON
+from sift.kernel.access.merging import staying
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PRESS_HOLD_TARGET_MS, PagePacer
 from sift.kernel.forgetting import register_forgetting
@@ -20,8 +21,7 @@ from sift.kernel.sql_splice import splice
 BATCH = 500
 
 #: Named files in the first write of a set; later writes are sized by `PagePacer` at a press's
-#: aim. A write here costs about 20 ms whatever it holds, so the background aim of 25 ms shrank
-#: pages to 5 files: 1,000 files took 88 writes and 3.2 s, against 1.5 s.
+#: aim.
 NAMED_FIRST_PAGE = PRESS_FIRST_PAGE
 
 #: Map rows the orphan sweep reads in its first write; later writes are sized by `PagePacer`.
@@ -34,8 +34,7 @@ SWEEP_MOST_PAGE = 100_000
 #: The record fields read as free text: a write moving one reindexes.
 INDEXED_RECORD_FIELDS: frozenset[str] = frozenset({"title", "music"})
 
-_TEXT_OF_ASSETS = splice(
-    """
+_TEXT_OF_ASSETS = """
 SELECT a.id AS asset_id,
        COALESCE(a.title, '') AS title,
        -- The track a file is set to, which for a large part of this kind of library IS what the
@@ -63,7 +62,7 @@ SELECT a.id AS asset_id,
        COALESCE((SELECT group_concat(names.name, ' ') FROM (
                    SELECT p.name AS name
                      FROM asset_people ap JOIN people p ON p.id = ap.person_id
-                    WHERE ap.asset_id = a.id
+                    WHERE ap.asset_id = a.id AND {{PERSON_STAYS}}
                     UNION
                    SELECT al.alias
                      FROM {{OF_A_PERSON}}
@@ -71,11 +70,12 @@ SELECT a.id AS asset_id,
        COALESCE((SELECT group_concat(named.name, ' ') FROM (
                    SELECT u.name AS name
                      FROM asset_usernames au JOIN usernames u ON u.id = au.username_id
-                    WHERE au.asset_id = a.id
+                    WHERE au.asset_id = a.id AND {{USERNAME_STAYS}}
                     UNION
                    SELECT u.display_name
                      FROM asset_usernames au JOIN usernames u ON u.id = au.username_id
-                    WHERE au.asset_id = a.id AND u.display_name IS NOT NULL) AS named), '')
+                    WHERE au.asset_id = a.id AND u.display_name IS NOT NULL
+                      AND {{USERNAME_STAYS}}) AS named), '')
          AS usernames,
        -- The names somebody gave their own groupings. A vaulted collection's name is left in, the
        -- same as a vaulted person's, because concealment here is decided when the search RUNS:
@@ -103,27 +103,34 @@ SELECT a.id AS asset_id,
                      FROM asset_usernames aa
                      JOIN usernames ac ON ac.id = aa.username_id
                      JOIN sites pl ON pl.id = ac.site_id
-                    WHERE aa.asset_id = a.id
+                    WHERE aa.asset_id = a.id AND {{SITE_STAYS}}
                    UNION
                    SELECT DISTINCT pa.alias AS name
                      FROM {{OF_A_SITE}}
                     WHERE aa.asset_id = a.id) AS sites), '') AS sites
   FROM assets a
- WHERE (:asset_id IS NULL OR a.id = :asset_id)
-   -- A named set, for a selection written in one go. Uncorrelated and indexed on the primary key,
-   -- and NULL means "not filtering by a set" the same way `:asset_id` does. Both are bound on
-   -- every call: SQLite refuses a statement with a named parameter nobody supplied.
-   AND (:asset_ids IS NULL OR a.id IN (SELECT value FROM json_each(:asset_ids)))
-   -- Paged by the last id read, never by OFFSET: a rebuild commits between pages (below), and an
-   -- asset landing between two pages would shift an OFFSET so that one row is read twice or not at
-   -- all. The id is the primary key, so this is one range per page whatever the offset would be.
-   AND (:after IS NULL OR a.id > :after)
- ORDER BY a.id
- LIMIT :limit
-""",
-    OF_A_PERSON=ALIAS_OF_A_PERSON_ON,
-    OF_A_SITE=ALIAS_OF_A_SITE_ON,
-)
+ WHERE {{WHICH}}
+"""
+
+
+def _text_of(which: str) -> str:
+    return splice(
+        _TEXT_OF_ASSETS,
+        OF_A_PERSON=ALIAS_OF_A_PERSON_ON,
+        OF_A_SITE=ALIAS_OF_A_SITE_ON,
+        PERSON_STAYS=staying("'person'", "p.id"),
+        USERNAME_STAYS=staying("'username'", "u.id"),
+        SITE_STAYS=staying("'site'", "pl.id"),
+        WHICH=which,
+    )
+
+
+# Two statements: one asked to do both, by a parameter left NULL, reads every file of the library.
+#: The text of the files named, each a seek by its id.
+_TEXT_OF_NAMED = _text_of("a.id IN (SELECT value FROM json_each(:asset_ids)) ORDER BY a.id")
+#: The text of the next page of every file. By the last id read, never by OFFSET: a file landing
+#: between two pages would shift it.
+_TEXT_AFTER = _text_of("a.id > :after ORDER BY a.id LIMIT :limit")
 
 # Delete before insert on every path but a rebuild, so a row is never written twice; through the
 # map's rowid, since `asset_id` is UNINDEXED and VACUUM may renumber `assets.rowid`.
@@ -201,7 +208,7 @@ async def index_assets(
         named = [asset_id] if asset_id is not None else list(dict.fromkeys(asset_ids or ()))
         return await _index_named(database, named)
     async with database.write() as connection:
-        written = await _write_pages(connection, asset_id=None, asset_ids=None)
+        written = await _write_every(connection)
         await _sweep_orphans(connection)
     return written
 
@@ -226,10 +233,10 @@ async def _rebuild(database: Database) -> int:
     """Every file's rows replaced a page per write, then the rows of files gone swept. The index
     is never emptied, so a search during a rebuild still finds, and no write clears it whole."""
     written = 0
-    after: str | None = None
+    after = ""
     while True:
         async with database.write() as connection:
-            rows = await _read_page(connection, asset_id=None, asset_ids=None, after=after)
+            rows = await _read_after(connection, after)
             await _write_page(connection, rows, replace=True)
         written += len(rows)
         if len(rows) < BATCH:
@@ -249,39 +256,27 @@ async def index_on(connection: Connection, asset_ids: Sequence[str]) -> int:
 
 async def _write_named(connection: Connection, asset_ids: Sequence[str]) -> int:
     """At most a page of named files: their old rows out, a gone file's included, theirs back."""
-    rows = await _read_page(connection, asset_id=None, asset_ids=asset_ids, after=None)
+    rows = await _read_named(connection, asset_ids)
     await _write_page(connection, rows, replace=True, named=asset_ids)
     return len(rows)
 
 
-async def _read_page(
-    connection: Connection,
-    *,
-    asset_id: str | None,
-    asset_ids: Sequence[str] | None,
-    after: str | None,
-) -> list[Any]:
-    return list(
-        await connection.execute_fetchall(
-            _TEXT_OF_ASSETS,
-            {
-                "asset_id": asset_id,
-                "asset_ids": json.dumps(list(asset_ids)) if asset_ids is not None else None,
-                "after": after,
-                "limit": BATCH,
-            },
-        )
-    )
+async def _read_named(connection: Connection, asset_ids: Sequence[str]) -> list[Any]:
+    named = {"asset_ids": json.dumps(list(asset_ids))}
+    return list(await connection.execute_fetchall(_TEXT_OF_NAMED, named))
 
 
-async def _write_pages(
-    connection: Connection, *, asset_id: str | None, asset_ids: Sequence[str] | None
-) -> int:
-    """Every page of the named rows, in the caller's transaction."""
+async def _read_after(connection: Connection, after: str) -> list[Any]:
+    page = {"after": after, "limit": BATCH}
+    return list(await connection.execute_fetchall(_TEXT_AFTER, page))
+
+
+async def _write_every(connection: Connection) -> int:
+    """Every file's rows, in the caller's transaction."""
     written = 0
-    after: str | None = None
+    after = ""
     while True:
-        rows = await _read_page(connection, asset_id=asset_id, asset_ids=asset_ids, after=after)
+        rows = await _read_after(connection, after)
         await _write_page(connection, rows, replace=True)
         written += len(rows)
         if len(rows) < BATCH:
@@ -376,15 +371,7 @@ async def index_new_assets(database: Database, *, limit: int = 2_000) -> int:
     written = 0
     async with database.write() as connection:
         rows = list(await connection.execute_fetchall(_NOT_YET_INDEXED, {"limit": limit}))
-        texts: list[Any] = []
-        for row in rows:
-            texts.extend(
-                await connection.execute_fetchall(
-                    _TEXT_OF_ASSETS,
-                    # Every named parameter must be bound, or the statement is refused.
-                    {"asset_id": row["id"], "asset_ids": None, "after": None, "limit": 1},
-                )
-            )
+        texts = await _read_named(connection, [str(row["id"]) for row in rows])
         await _write_page(connection, texts, replace=False)
         written += len(texts)
     return written

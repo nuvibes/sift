@@ -13,12 +13,14 @@ from typing import Any, Literal, get_args
 from sift.kernel.access import (
     read_pick,
 )
+from sift.kernel.access.merging import staying
 from sift.kernel.access.sites import site_names_for_keys_on
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.db_functions import fold_case
 from sift.kernel.jobs import Workspaces
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.slices.download.service_base import (
     _GET_DOWNLOAD,
     _JOB_STATE,
@@ -271,7 +273,8 @@ _NARROWED = """
    AND (:refused IS NULL OR s.host NOT IN (SELECT value FROM json_each(:refused)))
    AND (:q = '' OR instr(s.words, :q) > 0)"""
 
-_LIST_DOWNLOADS = """
+_LIST_DOWNLOADS = splice(
+    """
 WITH waiting AS (
   SELECT j.id AS job_id, ROW_NUMBER() OVER (ORDER BY j.priority, j.id) AS place
     FROM jobs j
@@ -301,14 +304,15 @@ shown AS (
    WHERE d.hidden_at IS NULL
 )
 SELECT d.id, d.state, d.dest_folder_id,
-       COALESCE((SELECT sn.name FROM sites sn WHERE sn.id = d.site_id), d.site) AS site,
+       COALESCE((SELECT sn.name FROM sites sn WHERE sn.id = d.site_id AND {{SITE_STAYS}}),
+                d.site) AS site,
        d.username,
        d.asset_id, d.error, d.created_at, d.finished_at, d.error_code, d.error_tier, d.via,
        d.via_address, d.folder_id,
        d.url, d.filename AS remembered_filename, d.files_offered, d.files_left_out, d.reads_refused,
        d.waiting, json_extract(d.left_out_files, '$[0].name') AS left_out_name,
-       d.site_id AS site_id,
-       d.person_id AS person_id,
+       CASE WHEN {{SITE_STAYS}} THEN d.site_id END AS site_id,
+       CASE WHEN {{PERSON_STAYS}} THEN d.person_id END AS person_id,
        d.job_id,
        j.state AS job_state,
        w.place AS position
@@ -330,7 +334,10 @@ SELECT d.id, d.state, d.dest_folder_id,
           CASE WHEN :sort = 'oldest' THEN s.id END ASC,
           COALESCE(s.finished_at, s.created_at) DESC, s.id DESC
  LIMIT :limit OFFSET :offset
-"""
+""",
+    SITE_STAYS=staying("'site'", "d.site_id"),
+    PERSON_STAYS=staying("'person'", "d.person_id"),
+)
 
 #: How many rows stand before one in the newest-first order with nothing narrowed, the row named by
 #: its own id or by its job's. The order is `_LIST_DOWNLOADS`'s.

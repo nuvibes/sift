@@ -4,6 +4,24 @@
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
+type Options = components['schemas']['OrganizeOptions'];
+
+/** Whether Sift may rename or move one file, and the file it was asked about. */
+export type OrganizeAsk = { id: string; read: Promise<Options | null> };
+
+/** Asked by whoever begins reading the file, so the rows' answer comes with the file's own. */
+export function askOrganize(assetId: string): OrganizeAsk {
+	const read = (async () => {
+		try {
+			return await api.get<Options>(`/assets/${assetId}/organize`);
+		} catch {
+			// Not on offer; nothing was asked yet, so no error.
+			return null;
+		}
+	})();
+	return { id: assetId, read };
+}
+
 /** One place a file is stored; `reason` says why it cannot be renamed or moved, null when it can. */
 export type FileCopy = components['schemas']['OrganizeCopy'];
 

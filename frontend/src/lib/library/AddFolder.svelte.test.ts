@@ -53,7 +53,7 @@ function doubles(canAdd: boolean) {
 	return { library, grants, picker };
 }
 
-function render(canAdd: boolean, scan?: boolean, offer?: boolean) {
+function render(canAdd: boolean, offer?: boolean) {
 	const made = doubles(canAdd);
 	host = document.createElement('div');
 	document.body.append(host);
@@ -63,7 +63,6 @@ function render(canAdd: boolean, scan?: boolean, offer?: boolean) {
 			library: made.library as unknown as Library,
 			grants: made.grants as unknown as Grants,
 			picker: made.picker as unknown as Picker,
-			...(scan === undefined ? {} : { scan }),
 			...(offer === undefined ? {} : { offer })
 		}
 	});
@@ -101,16 +100,7 @@ describe('on the desktop', () => {
 
 		expect(picker.open).toHaveBeenCalled();
 		expect(grants.ensure).toHaveBeenCalledWith('D:\\media');
-		expect(library.addRoot).toHaveBeenCalledWith('D:\\media', true);
-	});
-
-	it('adds without reading where the screen says so: the empty Browse wall', async () => {
-		choose.mockResolvedValue('D:\\media');
-		const { library } = render(true, false);
-
-		await throughExplorer();
-
-		expect(library.addRoot).toHaveBeenCalledWith('D:\\media', false);
+		expect(library.addRoot).toHaveBeenCalledWith('D:\\media');
 	});
 
 	it('does nothing when the dialog is closed without choosing', async () => {
@@ -173,7 +163,7 @@ describe('in a browser', () => {
 		expect(add.disabled).toBe(false);
 		add.form!.dispatchEvent(new SubmitEvent('submit', { cancelable: true, bubbles: true }));
 		await settle();
-		expect(library.addRoot).toHaveBeenCalledWith('D:\\media', true);
+		expect(library.addRoot).toHaveBeenCalledWith('D:\\media');
 	});
 
 	/* The picker stands where its last listing put it until the next one answers, so an Add
@@ -198,7 +188,7 @@ describe('in a browser', () => {
 		const off = await submitWith(picker, { loading: false });
 
 		expect(off).toBe(false);
-		expect(library.addRoot).toHaveBeenCalledWith('D:\\media\\Holiday', true);
+		expect(library.addRoot).toHaveBeenCalledWith('D:\\media\\Holiday');
 	});
 
 	it('and adds nothing while a pressed folder is still opening', async () => {
@@ -216,7 +206,7 @@ describe('in a browser', () => {
    which stretches across the wall and puts the button a screen's width from its words. */
 describe('where it stands', () => {
 	it('is one column on the empty wall: the name, the sentence, then the button', () => {
-		render(true, false, true);
+		render(true, true);
 		expect(host.querySelector('.row'), 'a pane row on the wall').toBeNull();
 		const offer = host.querySelector('.offer');
 		expect(offer).not.toBeNull();
@@ -234,5 +224,53 @@ describe('where it stands', () => {
 		render(true);
 		expect(host.querySelector('.offer')).toBeNull();
 		expect(host.querySelector('#library\\.add.row')).not.toBeNull();
+	});
+});
+
+describe('a refusal under the picker', () => {
+	const BEACH = { name: 'beach', path: 'D:\\media\\beach' };
+	const HARBOUR = { name: 'harbour', path: 'D:\\media\\harbour' };
+
+	it('stays while the picker stands in that folder and goes when it stands in another', async () => {
+		const made = doubles(false);
+		const stand = $state({ at: BEACH });
+		Object.defineProperty(made.picker, 'target', { get: () => stand.at });
+		Object.defineProperty(made.picker, 'selected', { get: () => stand.at });
+		made.picker.atTopLevel = false;
+		made.library.addRoot.mockResolvedValue('That folder is already in your library.');
+		host = document.createElement('div');
+		document.body.append(host);
+		mounted = mount(AddFolder, {
+			target: host,
+			props: {
+				library: made.library as unknown as Library,
+				grants: made.grants as unknown as Grants,
+				picker: made.picker as unknown as Picker
+			}
+		});
+		flushSync();
+		press('Add a folder');
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('form.add')).not.toBeNull();
+		});
+		document
+			.querySelector('form.add')!
+			.dispatchEvent(new SubmitEvent('submit', { cancelable: true, bubbles: true }));
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('#picker-error')).not.toBeNull();
+		});
+		await tick();
+		flushSync();
+		expect(document.querySelector('#picker-error'), 'still said of that folder').not.toBeNull();
+
+		stand.at = HARBOUR;
+		flushSync();
+		expect(document.querySelector('#picker-error'), 'said of the folder left').toBeNull();
+
+		stand.at = BEACH;
+		flushSync();
+		expect(document.querySelector('#picker-error'), 'said again on the way back').not.toBeNull();
 	});
 });

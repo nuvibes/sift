@@ -22,7 +22,6 @@ from sift.kernel.content import songs
 from sift.kernel.content.identity import MUSIC_FROM_ACOUSTID, cleaned_song, seed_music_on
 from sift.kernel.jobs import (
     BACKGROUND_PRIORITY,
-    WAITED_ON_PRIORITY,
     JobContext,
     JobFailedPermanently,
     WaitingForPassword,
@@ -212,7 +211,6 @@ class LookupStarter:
         job_id = await self._enqueue(
             MUSIC_LOOKUP_CATCH_UP,
             {"again": True},
-            priority=WAITED_ON_PRIORITY,
             requested_by=requested_by,
             dedupe=True,
         )
@@ -222,7 +220,7 @@ class LookupStarter:
         """Why a press of the lookup task would send nothing, in words, or None when it can run."""
         return None if await self._ready() else NOT_READY
 
-    async def start_catch_up(self, *, at: str, requested_by: str, priority: int) -> str | None:
+    async def start_catch_up(self, *, at: str, requested_by: str) -> str | None:
         """Queue the one walk a press of the lookup task is; its id, or None when no file is owed one.
         Refused with `LookupNotReady`; a second press collapses onto it.
         """
@@ -234,7 +232,6 @@ class LookupStarter:
         return await self._enqueue(
             MUSIC_LOOKUP_CATCH_UP,
             {},
-            priority=priority,
             requested_by=requested_by,
             at=at,
             dedupe=True,
@@ -266,7 +263,6 @@ class LookupStarter:
         job_id = await self._enqueue(
             MUSIC_LOOKUP_CATCH_UP,
             {"files": wanted, "again": True} if again else {"files": wanted},
-            priority=WAITED_ON_PRIORITY,
             requested_by=requested_by,
             dedupe=True,
         )
@@ -304,7 +300,7 @@ class LookupStarter:
                     await context.enqueue_child(
                         MUSIC_LOOKUP,
                         {"asset_id": asset_id, "again": True} if again else {"asset_id": asset_id},
-                        priority=context.job.priority,
+                        priority=context.hands_out_at,
                         dedupe=True,
                     )
                     queued += 1

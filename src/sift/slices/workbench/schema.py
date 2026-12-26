@@ -4,7 +4,12 @@
 from __future__ import annotations
 
 from sift.kernel.access.history_presses import DROP_CLOSINGS, keep_presses
-from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
+from sift.kernel.db import (
+    Connection,
+    register_last_id,
+    register_schema_initializer,
+    register_schema_invariant,
+)
 from sift.kernel.migrations import column_exists
 
 COMPONENT = "workbench"
@@ -128,5 +133,6 @@ async def _add_under(connection: Connection) -> None:
 register_schema_initializer(
     COMPONENT, VERSION, initialize_workbench, depends_on=["identity"], baseline=15, leads=True
 )
+register_last_id(COMPONENT, "SELECT MAX(id) AS last FROM workbench_decisions")
 # Every boot as well: a rebuild of the table takes its triggers.
 register_schema_invariant("workbench_presses", keep_presses)

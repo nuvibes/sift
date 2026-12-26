@@ -242,7 +242,10 @@ class StorageWatch:
         # Never asked again at the next look, even where the run ends without a word (`missed`).
         tries.after = self._clock() + RETRY_SECONDS[min(tries.count, len(RETRY_SECONDS) - 1)]
         job_id = await self._queue.enqueue(
-            BENCHMARK, {STORAGE: True, ON: storage_id(one.storage)}, max_attempts=1
+            BENCHMARK,
+            {STORAGE: True, ON: storage_id(one.storage)},
+            max_attempts=1,
+            requested_by=None,
         )
         said = storage_said(last=await self._runner.lasted(STORAGE))
         self._first.now(AutomaticRun(job_id=job_id, state="waiting", said=said, holds=False))

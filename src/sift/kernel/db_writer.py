@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -126,6 +127,38 @@ PRESS_MOST_PAGE = 5000
 #: The pause after a page, as a share of its own hold: the background work takes at most four
 #: fifths of the writer, however its pages are sized.
 PAGE_PAUSE_SHARE = 0.25
+
+
+class WriterTime:
+    """How long the write blocks inside one `timed_writes` held the writer, in all. A task started
+    inside it is given its context and not its count: its writes are not the page's."""
+
+    __slots__ = ("_of", "ms")
+
+    def __init__(self) -> None:
+        self.ms = 0.0
+        self._of = asyncio.current_task()
+
+    def add(self, held_ms: float) -> None:
+        if asyncio.current_task() is self._of:
+            self.ms += held_ms
+
+
+#: What `Database.write` tells each block's hold to, or None where nobody asked.
+TIMED_WRITES: ContextVar[WriterTime | None] = ContextVar("db_timed_writes", default=None)
+
+
+@contextmanager
+def timed_writes() -> Iterator[WriterTime]:
+    """What the writes inside held the writer for, for a `PagePacer` whose page writes in a call of
+    its own: a clock around the call would count the wait behind other writes, and shrink the page
+    for it."""
+    held = WriterTime()
+    token = TIMED_WRITES.set(held)
+    try:
+        yield held
+    finally:
+        TIMED_WRITES.reset(token)
 
 
 class PagePacer:

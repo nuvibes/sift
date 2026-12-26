@@ -162,6 +162,14 @@ export function heldFileWords(held: ManifestFile['held']): string | null {
 export const HELD_SEEN =
 	"The other person can tell which of these files you already have, because Sift doesn't ask for them.";
 
+/** Files with no fingerprint: a lookalike among them has no tick and no word of its own. */
+export function uncomparedWords(files: number | undefined): string | null {
+	if (!files) return null;
+	const why =
+		files === 1 ? 'because the file has no fingerprint' : 'because the files have no fingerprint';
+	return `Sift couldn't compare ${filesSaid(files)}, ${why}, so a file offered may look like one you have.`;
+}
+
 /* The very same files are held back for good; those that only look like one here are shown apart,
    unticked, and a tick takes one anyway. */
 export function heldWords(same: number, look: number): string | null {

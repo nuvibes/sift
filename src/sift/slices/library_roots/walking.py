@@ -343,6 +343,22 @@ class FolderMoving(JobHeld):
         super().__init__(message, retry_in=retry_in)
 
 
+#: How long a scan waits before it looks again whether another scan of its folder has ended.
+ANOTHER_SCAN_WAIT = 15.0
+
+ANOTHER_SCAN = (
+    "Waiting for an earlier scan of this library folder to finish. This scan starts after that."
+)
+
+
+class AnotherScanRunning(JobHeld):
+    """Another scan walks this whole library folder: two at once would read and sweep the same
+    files twice, so this one waits and then finds what was added meanwhile."""
+
+    def __init__(self, message: str = ANOTHER_SCAN, *, retry_in: float = ANOTHER_SCAN_WAIT) -> None:
+        super().__init__(message, retry_in=retry_in)
+
+
 def _root_answer(root_abs: Path) -> OSError | None:
     """Whether the root's own directory answers, as the error it gave if not. Blocking.
 

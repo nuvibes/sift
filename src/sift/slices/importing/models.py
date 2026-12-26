@@ -74,6 +74,8 @@ class BuildSheet(Wire):
     night_start: str = "23:00"
     #: Whether this machine was never measured, so the run measures it first.
     measure_first: bool = False
+    #: Whether a benchmark is waiting or running now.
+    measuring: bool = False
 
 
 class BuildRequest(Wire):

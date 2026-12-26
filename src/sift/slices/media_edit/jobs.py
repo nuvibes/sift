@@ -407,10 +407,10 @@ async def _index(
     )
     await duplicates.mark_unrelated(source_asset_id, copy_id)  # a copy matches its original
     await reindexer.touched(copy_id)  # its tags were added after indexing
-    for job_type in follow_on:  # named by the composition root
-        await context.enqueue_child(job_type, {"asset_id": copy_id})
-    for job_type, extra in also:
-        await context.enqueue_child(job_type, {"asset_id": copy_id, **extra})
+    for job_type, extra in (*((one, {}) for one in follow_on), *also):  # by the composition root
+        await context.enqueue_child(
+            job_type, {"asset_id": copy_id, **extra}, priority=context.hands_out_at
+        )
 
     log.info(
         "produced.indexed",

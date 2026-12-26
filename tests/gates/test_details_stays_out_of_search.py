@@ -34,7 +34,7 @@ _NOT_INDEXED = ("notes",)
 
 def test_the_gathered_text_does_not_include_what_an_admin_wrote() -> None:
     """A person's Details stays out of the index it would otherwise be found through."""
-    gathered = search_index._TEXT_OF_ASSETS.lower()
+    gathered = search_index._TEXT_OF_NAMED.lower()
 
     for column in _NOT_INDEXED:
         assert f".{column}" not in gathered, (
@@ -51,7 +51,7 @@ def test_the_gate_is_looking_at_the_right_statement() -> None:
     Without this the check above passes just as happily against a constant that was renamed, moved
     or emptied: the gate would go green for ever while indexing whatever it liked.
     """
-    gathered = search_index._TEXT_OF_ASSETS.lower()
+    gathered = search_index._TEXT_OF_NAMED.lower()
 
     assert "assets" in gathered
     # The things that ARE indexed, so an empty or unrelated statement cannot satisfy this file.

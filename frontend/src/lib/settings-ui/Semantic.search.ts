@@ -23,7 +23,7 @@ export const COPY = {
 		offKept:
 			'Turned off. The descriptions Sift created are kept, so you can turn Smart Search back on without waiting.',
 		notReady: "On, but the models aren't downloaded yet.",
-		ready: (device: string) => `Ready. Running on the ${device}.`,
+		ready: (device: string) => `Ready. Running on ${device}.`,
 		counts: (described: number, waiting: number, unread = 0) =>
 			`${described.toLocaleString()} ${described === 1 ? 'file' : 'files'} described, ${waiting.toLocaleString()} not described yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`
 	},

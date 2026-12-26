@@ -10,6 +10,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import AssetView from './AssetView.svelte';
+import ConfirmDialog from './common/ConfirmDialog.svelte';
 import { api } from '$lib/api/client';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -755,12 +756,28 @@ describe('on a phone', () => {
 		});
 		expect(sheet.textContent).toContain('File info');
 
-		const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-		window.dispatchEvent(escape);
-		flushSync();
+		const press = () => {
+			const escape = { key: 'Escape', bubbles: true, cancelable: true };
+			document.body.dispatchEvent(new KeyboardEvent('keydown', escape));
+			flushSync();
+		};
+		/* A question asked from the sheet, as removing a person asks one, is what Escape is for. */
+		const question = mount(ConfirmDialog, {
+			target: host,
+			props: { open: true, title: 'Remove?', consequence: '', confirmLabel: '', onconfirm() {} }
+		});
+		onTestFinished(() => void unmount(question));
+		await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+		press();
+		expect(frameHeard).toEqual([true]);
+		expect(document.querySelector('aside.drawer.open'), 'the sheet shut with it').not.toBeNull();
+		await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
 
-		expect(escape.defaultPrevented).toBe(true);
-		expect(frameHeard, 'the frame under the sheet heard an Escape nobody answered').toEqual([true]);
+		press();
+		expect(frameHeard, 'the frame under the sheet heard an Escape nobody answered').toEqual([
+			true,
+			true
+		]);
 		expect(document.querySelector('aside.drawer.open')).toBeNull();
 	});
 

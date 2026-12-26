@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
@@ -56,6 +56,10 @@ class CopiesGone(NoReadableCopy, JobFailedPermanently):
 
     expected = True
 
+    def __init__(self, message: str, *, gone: Sequence[Location] = ()) -> None:
+        super().__init__(message)
+        self.gone = gone
+
 
 @dataclass(frozen=True, slots=True)
 class Source:
@@ -90,22 +94,22 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
     present = [one for one in locations if one.status is LocationStatus.PRESENT]
     if present and (kept := await store.local_copy(asset_id)) is not None:
         return Source(asset=asset, location=present[0], path=kept, original=kept)
-    away = 0
+    lost: dict[str, list[Location]] = {_AWAY: [], _GONE: []}
     for location in locations:
         if location.status is not LocationStatus.PRESENT:
             continue
         found = await _answered(store, location)
         if found is None:
             continue
-        if found == _AWAY:
-            away += 1
-        elif isinstance(found, Path):
-            path = await _opened(store, location, found)
-            if path is not None:
-                return Source(asset=asset, location=location, path=path, original=path)
-            away += 1
+        if isinstance(found, str):
+            lost[found].append(location)
+            continue
+        path = await _opened(store, location, found)
+        if path is not None:
+            return Source(asset=asset, location=location, path=path, original=path)
+        lost[_AWAY].append(location)
 
-    if away:
+    if lost[_AWAY]:
         raise CopiesAway(
             f"None of the {len(locations)} known copies of this file could be opened. The drive "
             "or network share the file is on may not be connected, so the task waits for the "
@@ -113,7 +117,8 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
         )
     raise CopiesGone(
         f"None of the {len(locations)} known copies of this file is where it was. The file may "
-        "have been moved or deleted, and scanning its folder brings the library up to date."
+        "have been moved or deleted, and scanning its folder brings the library up to date.",
+        gone=lost[_GONE],
     )
 
 

@@ -366,6 +366,8 @@ access_part() {  # access_part <k>
     $(_access_tests) src/sift/slices/people/tests/test_site_merge.py \
     src/sift/slices/people/tests/test_merge.py src/sift/slices/people/tests/test_enrich.py \
     src/sift/slices/people/tests/test_merge_task.py \
+    src/sift/slices/people/tests/test_delete_in_pages.py \
+    src/sift/slices/people/tests/test_deleting_task.py \
     src/sift/slices/people/tests/test_facets.py src/sift/slices/sharing/tests/test_sharing.py \
     src/sift/slices/people/tests/test_facets_every_wall.py \
     src/sift/slices/sharing/tests/test_sharing_filed.py \
@@ -809,6 +811,8 @@ _cov_cover_frame() { _cov src/sift/kernel/tests/test_cover_frame.py --cov=sift.k
 # stops the application starting: a marker left unfilled, a fragment never named, a marker inside a
 # comment. Each one let through is a statement that runs with a rule missing from it.
 _cov_sql_splice() { _cov src/sift/kernel/tests/test_sql_splice.py --cov=sift.kernel.sql_splice; }
+# One clause many reads splice: left wrong, a thing being deleted shows again on every one of them.
+_cov_being_deleted() { _cov src/sift/kernel/tests/test_being_deleted.py --cov=sift.kernel.being_deleted; }
 # The four watches, and the two readings that are not about waiting for anything. Every other gate
 # can be green while the application is freezing outright, and these are what can see it, so an
 # untested branch here is not a coverage statistic, it is a screen that reads clean while somebody
@@ -958,7 +962,7 @@ _cov_sizes() { _cov src/sift/kernel/tests/test_sizes.py --cov=sift.kernel.sizes;
 _cov_attribution() { _cov src/sift/kernel/tests/test_attribution.py --cov=sift.kernel.attribution; }
 # The ffmpeg seam: which encoder this machine gets, and finding a copy of a file that opens. Its
 # own file plus the slices that drive it. The failures here are a job that cannot run.
-_cov_media() { _cov src/sift/kernel/tests/test_media.py src/sift/kernel/tests/test_moments.py src/sift/kernel/tests/test_moving_stream.py src/sift/kernel/tests/test_media_colour.py src/sift/kernel/tests/test_media_seek.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_media_stills.py src/sift/kernel/tests/test_media_shape.py --cov=sift.kernel.media --cov=sift.kernel.media_shape --cov=sift.kernel.media_stills --cov=sift.kernel.media_seek --cov=sift.kernel.media_share --cov=sift.kernel.media_card --cov=sift.kernel.media_frames --cov=sift.kernel.media_sources; }
+_cov_media() { _cov src/sift/kernel/tests/test_media.py src/sift/kernel/tests/test_media_refusals.py src/sift/kernel/tests/test_moments.py src/sift/kernel/tests/test_moving_stream.py src/sift/kernel/tests/test_media_colour.py src/sift/kernel/tests/test_media_seek.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_media_stills.py src/sift/kernel/tests/test_media_shape.py --cov=sift.kernel.media --cov=sift.kernel.media_shape --cov=sift.kernel.media_stills --cov=sift.kernel.media_seek --cov=sift.kernel.media_share --cov=sift.kernel.media_card --cov=sift.kernel.media_refusals --cov=sift.kernel.media_frames --cov=sift.kernel.media_sources; }
 # The shapes a write to the library is described by, and the permission behind them. Reached
 # through the editor and the deleter, which are the two features allowed to move a FILE, and
 # through the library slice, which is the one allowed to arrange the FOLDERS they sit in.
@@ -1132,6 +1136,7 @@ COV_LABELS=(
   "coverage: whole file gate"
   "coverage: cover frame gate"
   "coverage: sql splice gate"
+  "coverage: being deleted gate"
   "coverage: tasks slice gate"
   "coverage: country names gate"
   "coverage: reach gate"
@@ -1281,6 +1286,7 @@ COV_FNS=(
   _cov_whole_file
   _cov_cover_frame
   _cov_sql_splice
+  _cov_being_deleted
   _cov_tasks
   _cov_countries
   _cov_reach

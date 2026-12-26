@@ -127,6 +127,15 @@ describe('Start with something missing', () => {
 		expect(alerts()).toEqual(['Choose a tunnel for the swap to go through.']);
 		expect(sent()).toEqual([]);
 	});
+
+	it('offers the tunnel there is, and never says that none is there', async () => {
+		await draw();
+		expect(words(host)).not.toContain("You don't have a tunnel yet");
+		expect(button('Open Sites and Tunnels settings')).toBeUndefined();
+		const chooser = host.querySelector('#swap-tunnel-host')!;
+		expect(words(chooser)).toContain('dunes');
+		expect(chooser.closest('.gone')).toBeNull();
+	});
 });
 
 describe('Start', () => {

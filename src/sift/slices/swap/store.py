@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sift.kernel.access.alias_sources import alias_held, reader
+from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About, announce, announce_now, telling
@@ -70,6 +71,8 @@ _SET_WANTED = "UPDATE swap_sessions SET wanted_files = ? WHERE id = ?"
 _ADD_SENT = (
     "UPDATE swap_sessions SET sent_files = sent_files + ?, sent_bytes = sent_bytes + ? WHERE id = ?"
 )
+_SET_SENT_FILES = "UPDATE swap_sessions SET sent_files = ? WHERE id = ?"
+_SET_BACK_FILES = "UPDATE swap_sessions SET back_files = ? WHERE id = ?"
 # The same three for the direction from the guest to the host (see `schema.py`).
 _SET_BACK_OFFERED = "UPDATE swap_sessions SET back_offered = ? WHERE id = ?"
 _SET_BACK_WANTED = "UPDATE swap_sessions SET back_wanted = ? WHERE id = ?"
@@ -458,6 +461,13 @@ class SessionStore:
                 _ADD_BACK if back else _ADD_SENT, (max(0, files), max(0, sent_bytes), session_id)
             )
 
+    async def set_sent_files(self, session_id: str, files: int, *, back: bool = False) -> None:
+        """The files this side sent whole, as the session counted them by its end."""
+        async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
+            await connection.execute(
+                _SET_BACK_FILES if back else _SET_SENT_FILES, (files, session_id)
+            )
+
     async def set_two_way(self, session_id: str, *, only: str | None = None) -> None:
         """The host's hello said files go both ways, or (`only` 'send') only from this guest:
         the guest's row says so too."""
@@ -762,7 +772,7 @@ _COUNT_LANDED = (
 )
 # The person a guest's diff matched, as this library calls them now, or nothing, when they were
 # deleted while the swap ran. Read inside the landing's own transaction.
-_PERSON_NAME = "SELECT name FROM people WHERE id = ?"
+_PERSON_NAME = "SELECT rtrim(name) AS name FROM people WHERE id = ?"
 # A session by the short id History carries: the last eight characters of its ULID, which are its
 # random part. Two rows are read so that two sessions sharing those eight characters (one chance
 # in a trillion) answer nothing rather than the wrong device.
@@ -818,10 +828,11 @@ _BOX_IDS_OF_PEOPLE = (
 )
 
 #: Who here each of these stash-box ids names.
-_PEOPLE_BY_BOX = (
+_PEOPLE_BY_BOX = splice(
     "SELECT remote_id, person_id FROM person_stash_box_links"
-    " WHERE remote_id IN (SELECT value FROM json_each(?))"
-    " ORDER BY remote_id, person_id"
+    " WHERE remote_id IN (SELECT value FROM json_each(?)) AND {{STAYS}}"
+    " ORDER BY remote_id, person_id",
+    STAYS=staying("'person'", "person_id"),
 )
 
 

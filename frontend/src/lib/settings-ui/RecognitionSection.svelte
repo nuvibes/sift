@@ -40,7 +40,8 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import RecognitionNote from './RecognitionNote.svelte';
-	import { deviceWords } from './RecognitionPane.svelte';
+	import { runningOn } from './RecognitionPane.svelte';
+	import { runsOn } from './runs-on.svelte';
 	import { labelFor } from './sections';
 	import { facesStatus } from './Faces.search';
 	import { semanticStatusLine } from './Semantic.search';
@@ -86,7 +87,7 @@
 			status: facesStatus(
 				faces,
 				facesOn,
-				faces ? deviceWords(entries.get(FACES_DEVICE_KEY), faces.device) : ''
+				faces ? runningOn(entries.get(FACES_DEVICE_KEY), faces.device, runsOn.byFeature.faces) : ''
 			),
 			offered: true,
 			ready: facesReady,
@@ -109,7 +110,9 @@
 			status: semanticStatusLine(
 				semantic,
 				semanticOn,
-				semantic ? deviceWords(entries.get(SEMANTIC_DEVICE_KEY), semantic.device) : ''
+				semantic
+					? runningOn(entries.get(SEMANTIC_DEVICE_KEY), semantic.device, runsOn.byFeature.semantic)
+					: ''
 			),
 			offered: semantic?.supported !== false,
 			ready: semanticReady,
@@ -127,7 +130,13 @@
 			status: watermarksStatusLine(
 				watermarks,
 				watermarksOn,
-				watermarks ? deviceWords(entries.get(WATERMARKS_DEVICE_KEY), watermarks.device) : ''
+				watermarks
+					? runningOn(
+							entries.get(WATERMARKS_DEVICE_KEY),
+							watermarks.device,
+							runsOn.byFeature.watermarks
+						)
+					: ''
 			),
 			offered: true,
 			ready: watermarksReady,
@@ -138,6 +147,7 @@
 
 	onMount(() => {
 		void load();
+		void runsOn.read();
 	});
 
 	/* And again when a switch moves on its feature's pane, in a second window or by another admin. */

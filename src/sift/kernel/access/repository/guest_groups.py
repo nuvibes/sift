@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from sift.kernel.access import groups
+from sift.kernel.access.merging import staying
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.viewer import Effect, ObjectType
 from sift.kernel.audience import EVERY_ADMIN
@@ -19,14 +20,18 @@ from sift.kernel.sql_splice import splice
 #: The longest name a group may carry.
 MAX_NAME = 60
 
-_GROUPS = """
+_GROUPS = splice(
+    """
 SELECT g.id, g.name,
        (SELECT COUNT(*) FROM acl_group_members m WHERE m.group_id = g.id) AS members,
-       (SELECT COUNT(*) FROM acl_group_grants gg WHERE gg.group_id = g.id) AS things
+       (SELECT COUNT(*) FROM acl_group_grants gg
+         WHERE gg.group_id = g.id AND {{STAYS}}) AS things
   FROM acl_groups g
  WHERE :group IS NULL OR g.id = :group
  ORDER BY g.name_folded, g.id
-"""
+""",
+    STAYS=staying("gg.object_type", "gg.object_id"),
+)
 
 _MEMBERS = """
 SELECT u.id, u.username FROM acl_group_members m
@@ -75,9 +80,10 @@ SELECT COUNT(DISTINCT a.subject_user_id) AS guests,
        AND a.object_id IS NULLIF(given.object_id, '') AND a.effect = 'share'
  WHERE mine.group_id = :group AND (:user IS NULL OR mine.user_id = :user)
    AND EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = a.id)
-   AND NOT {{ANOTHER_GIVES}}
+   AND NOT {{ANOTHER_GIVES}} AND {{STAYS}}
 """,
     ANOTHER_GIVES=groups.ANOTHER_GROUP_GIVES,
+    STAYS=staying("given.object_type", "given.object_id"),
 )
 
 

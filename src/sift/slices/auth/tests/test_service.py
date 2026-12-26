@@ -141,6 +141,15 @@ async def test_login_is_case_insensitive_in_the_username(service: AuthService) -
     assert (await service.login("kate", PASSWORD)).username == "Kate"
 
 
+async def test_a_name_kept_with_a_space_is_not_taken_for_the_one_without_it(
+    service: AuthService, auth_db: Database, hasher: Hasher
+) -> None:
+    spaced = await _make_guest(auth_db, hasher, username="kate ")
+    plain = await _make_guest(auth_db, hasher, username="kate")
+    assert (await service.login("kate ", PASSWORD)).user_id == spaced
+    assert (await service.login("kate", PASSWORD)).user_id == plain
+
+
 async def test_login_fails_with_the_wrong_password(service: AuthService) -> None:
     await service.create_first_admin("kate", PASSWORD)
     with pytest.raises(InvalidCredentials):

@@ -44,8 +44,8 @@ log = get_logger(__name__)
 #: What each kind the `enriched` event is written for is called, read inside the run's write.
 #: A FILE is not here: its run writes no event. See `StashBoxService.record_enrichment`.
 _NAMED_SUBJECT: Mapping[Subject, str] = {
-    Subject.PERSON: "SELECT name FROM people WHERE id = ?",
-    Subject.SITE: "SELECT name FROM sites WHERE id = ?",
+    Subject.PERSON: "SELECT rtrim(name) AS name FROM people WHERE id = ?",
+    Subject.SITE: "SELECT rtrim(name) AS name FROM sites WHERE id = ?",
     Subject.TAG: "SELECT name FROM tags WHERE id = ?",
 }
 
@@ -283,10 +283,11 @@ class LinkingBoxes(AskingBoxes):
         return await self.link(subject, local_id, box_id, str(row["remote_id"]), master_key)
 
     async def linked_people(self, *, with_picture_lists: bool = False) -> list[str]:
-        """Everybody linked to at least one box, by id, oldest link first. Read from Sift's own table."""
+        """Everybody linked to at least one switched-on box, by id, oldest link first."""
         rows = await self._db.fetch_all(
             "SELECT person_id FROM person_stash_box_links "
-            "WHERE ? = 0 OR json_extract(payload, '$[0].pictures') IS NOT NULL "
+            "WHERE box_id IN (SELECT id FROM stash_boxes WHERE enabled = 1) "
+            "AND (? = 0 OR json_extract(payload, '$[0].pictures') IS NOT NULL) "
             "GROUP BY person_id ORDER BY MIN(fetched_at), person_id",
             (int(with_picture_lists),),
         )

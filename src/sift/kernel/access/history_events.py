@@ -19,6 +19,7 @@ from sift.kernel.access.history_names import names_now as names_now
 from sift.kernel.access.history_names import objects_named
 from sift.kernel.access.kept_counts import SAID_LISTED, said_in_hidden
 from sift.kernel.access.merged import MERGED_HELD
+from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.sql_splice import splice
@@ -709,17 +710,28 @@ END""",
     PRESSED_PASSES=_PRESSED_PASSES,
 )
 
+
+def _there(table: str, kind: str) -> str:
+    """Those of these ids that are there. One being deleted is gone already."""
+    return splice(
+        "SELECT t.id AS id, t.id AS address FROM {{TABLE}} t"
+        " WHERE t.id IN (SELECT value FROM json_each(?)) AND {{STAYS}}",
+        TABLE=table,
+        STAYS=staying(f"'{kind}'", "t.id"),
+    )
+
+
 #: Where each kind of subject with a screen lives, and what it is addressed by. The ids go in as one
 #: JSON value: a page may name more than a statement can bind.
 _STILL_THERE: Final[Mapping[str, str]] = {
     "asset": "SELECT id AS id, id AS address FROM assets WHERE id IN (SELECT value FROM json_each(?))",
-    "person": "SELECT id AS id, id AS address FROM people WHERE id IN (SELECT value FROM json_each(?))",
-    "site": "SELECT id AS id, id AS address FROM sites WHERE id IN (SELECT value FROM json_each(?))",
+    "person": _there("people", "person"),
+    "site": _there("sites", "site"),
     "tag": "SELECT id AS id, id AS address FROM tags WHERE id IN (SELECT value FROM json_each(?))",
     "collection": "SELECT id AS id, id AS address FROM collections WHERE id IN (SELECT value FROM json_each(?))",
     "photo_set": "SELECT id AS id, id AS address FROM photo_sets WHERE id IN (SELECT value FROM json_each(?))",
     "song": "SELECT id AS id, id AS address FROM songs WHERE id IN (SELECT value FROM json_each(?))",
-    "username": "SELECT id AS id, id AS address FROM usernames WHERE id IN (SELECT value FROM json_each(?))",
+    "username": _there("usernames", "username"),
     # Probed only for whether it is still there; a user has no page.
     "login": "SELECT id AS id, id AS address FROM users WHERE id IN (SELECT value FROM json_each(?))",
     # The same: a group has no page.

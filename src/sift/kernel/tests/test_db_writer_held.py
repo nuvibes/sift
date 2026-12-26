@@ -10,17 +10,21 @@ needed. The writer itself keeps talking: a line every few seconds while a block 
 
 from __future__ import annotations
 
+import ast
 import asyncio
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+import sift
 from sift.kernel import db as db_module
 from sift.kernel import db_writer
+from sift.kernel.access.merge_pages import paced
 from sift.kernel.db import Database
 from sift.kernel.db_base import Connection
 from sift.kernel.db_judged import Run, in_one_trip
+from sift.kernel.db_writer import PagePacer
 from sift.testing.eventually import until
 
 pytestmark = pytest.mark.integration
@@ -487,3 +491,87 @@ def test_a_page_whose_cost_falls_with_it_is_sized_the_same_either_way() -> None:
         plain = _steady(db_writer.PagePacer(50, most=1_000), apart_ms, each_ms, 30)
         told = _steady(db_writer.PagePacer(50, most=1_000, apart=True), apart_ms, each_ms, 30)
         assert told == plain
+
+
+async def test_a_page_that_waited_for_the_writer_is_sized_by_its_hold_alone(
+    tmp_path: Path,
+) -> None:
+    """Behind another write, a paced move's page is timed from winning the writer."""
+    database = Database(tmp_path / "paced.sqlite3")
+    await database.connect()
+    sizes: list[int] = []
+    holding, waited = asyncio.Event(), asyncio.Event()
+
+    async def another() -> None:
+        async with database.write():
+            holding.set()
+            await waited.wait()
+
+    async def page(size: int) -> int:
+        sizes.append(size)
+        if len(sizes) == 2:
+            return 0
+        other = asyncio.create_task(another())
+        await holding.wait()
+        asyncio.get_running_loop().call_later(1.0, waited.set)
+        async with database.write() as connection:
+            await connection.execute("SELECT 1")
+        await other
+        return size
+
+    async def nothing(_took: int) -> None:
+        return None
+
+    try:
+        await paced(PagePacer(100, most=1000, target_ms=200), page, nothing)
+    finally:
+        await database.close()
+
+    assert sizes[1] >= 100, "the wait behind the other write shrank the next page"
+
+
+#: Where a page's clock starts before its write is asked for: every `began` a pacer is told of is
+#: read inside the write it times, or the writes time themselves (`timed_writes`).
+_SOURCES = Path(sift.__file__).parent
+
+
+def _clocks_outside_a_write(tree: ast.AST) -> list[int]:
+    """The lines telling a pacer of a `began` that no write block opens before."""
+    wrong: list[int] = []
+    for function in ast.walk(tree):
+        if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        told = [
+            node
+            for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "held"
+            and any(isinstance(one, ast.Name) and one.id == "began" for one in ast.walk(node))
+        ]
+        inside = {
+            id(one)
+            for block in ast.walk(function)
+            if isinstance(block, ast.AsyncWith)
+            for one in ast.walk(block)
+        }
+        begun = [
+            node
+            for node in ast.walk(function)
+            if isinstance(node, ast.Assign)
+            and any(isinstance(one, ast.Name) and one.id == "began" for one in ast.walk(node))
+            and "monotonic" in ast.dump(node.value)
+        ]
+        if told and begun and any(id(node) not in inside for node in begun):
+            wrong.extend(node.lineno for node in told)
+    return wrong
+
+
+def test_every_pacer_is_told_of_a_hold_and_never_of_a_wait() -> None:
+    wrong = [
+        f"{path.relative_to(_SOURCES).as_posix()}:{line}"
+        for path in sorted(_SOURCES.rglob("*.py"))
+        if "tests" not in path.parts and "PagePacer" in (text := path.read_text(encoding="utf-8"))
+        for line in _clocks_outside_a_write(ast.parse(text))
+    ]
+    assert wrong == []

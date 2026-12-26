@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * How far a long list is open: the first few, then the next few on each press of "Show N more",
- * and back to the first few on "Show fewer". `ShowMore` draws the presses; this holds the count.
- * The step is `FIRST_FEW` and nothing else, so every list keeps one promise.
+ * How far a long list is open: the first few, as many again on each press of "Show N more", and
+ * back to the first few on "Show fewer". `ShowMore` draws the presses; this holds the count.
  */
-import { FIRST_FEW } from './first-few';
+import { FIRST_FEW, stepFrom } from './first-few';
 
 /** What `ShowMore` presses: how many are drawn, of how many, and the two acts. */
 export interface Stepping {
@@ -14,7 +13,7 @@ export interface Stepping {
 	fewer(): void;
 }
 
-/** A list read from the server a page at a time: what is held so far, and how to read further. */
+/** A list read from the server a page at a time: what is held so far, and how to read a page further. */
 export interface Fetched {
 	held: () => number;
 	fetch: () => Promise<void>;
@@ -22,13 +21,15 @@ export interface Fetched {
 
 /** How many the next press of "Show N more" adds: a step, or what is left when that is fewer. */
 export function nextStep(stepping: Pick<Stepping, 'shown' | 'total'>): number {
-	return Math.max(0, Math.min(FIRST_FEW, stepping.total - stepping.shown));
+	return Math.max(0, Math.min(stepFrom(stepping.shown), stepping.total - stepping.shown));
 }
 
 export class FirstFew implements Stepping {
 	#open = $state(FIRST_FEW);
 	readonly #total: () => number;
 	readonly #fetched?: Fetched;
+	/** Raised by each press, so pages still being read open nothing after a newer one. */
+	#press = 0;
 
 	/** `total` is how many the list holds; `fetched` where only some are read yet. */
 	constructor(total: () => number, fetched?: Fetched) {
@@ -51,18 +52,30 @@ export class FirstFew implements Stepping {
 		return list.slice(0, this.shown);
 	}
 
-	/** Opens the next few at once, or once the page holding them is read. */
+	/** Opens the next step at once, or once the pages holding it are read. */
 	more(): void | Promise<void> {
-		const wanted = this.shown + FIRST_FEW;
+		const wanted = this.shown + stepFrom(this.shown);
+		this.#press += 1;
 		if (this.#fetched && this.#fetched.held() < Math.min(wanted, this.total)) {
-			return this.#fetched.fetch().then(() => {
-				this.#open = wanted;
-			});
+			return this.#readTo(wanted, this.#fetched);
 		}
 		this.#open = wanted;
 	}
 
+	/** A page may hold fewer rows than the press promised; one that adds none ends the reading. */
+	async #readTo(wanted: number, { held, fetch }: Fetched): Promise<void> {
+		const press = this.#press;
+		let before: number;
+		do {
+			before = held();
+			await fetch();
+			if (press !== this.#press) return;
+		} while (held() > before && held() < Math.min(wanted, this.total));
+		this.#open = wanted;
+	}
+
 	fewer(): void {
+		this.#press += 1;
 		this.#open = FIRST_FEW;
 	}
 }
@@ -82,7 +95,8 @@ export class FirstFewEach {
 				return Math.min(open(), total());
 			},
 			more: () => {
-				this.#open = { ...this.#open, [key]: Math.min(open(), total()) + FIRST_FEW };
+				const shown = Math.min(open(), total());
+				this.#open = { ...this.#open, [key]: shown + stepFrom(shown) };
 			},
 			fewer: () => {
 				this.#open = { ...this.#open, [key]: FIRST_FEW };

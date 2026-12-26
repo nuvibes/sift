@@ -17,6 +17,7 @@ from pydantic import ConfigDict, Field
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.jobs import unlisted_job_types
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.settings_registry import get_registered
@@ -39,6 +40,12 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 def _service(request: Request) -> TasksService:
     return part_of(request, SERVICE)
+
+
+def _pause(request: Request) -> Pause:
+    """What is paused now; nothing where no workers run."""
+    pool = part_or_none(request, wiring.POOL)
+    return Pause() if pool is None else pool.holding.pause
 
 
 class PlanLineView(Wire):
@@ -136,6 +143,11 @@ class TaskView(Wire):
     running: bool = Field(
         description="Whether a run of it is going: any of its work running this moment, or its "
         "pass's run still open in the work ledger, which closes a little after its last task."
+    )
+    paused: bool = Field(
+        description="Whether a pause holds its work, so none of it starts until Resume: every "
+        "task's, its pass's or its own, whether or not any of it waits. True beside `running` "
+        "while a pass finishes the files in hand; false for a task that is one job already going."
     )
     off: SwitchedOff | None = Field(
         description="The switch its feature is turned off by, or null when nothing is switched off."
@@ -283,6 +295,7 @@ def _parts_of(service: TasksService, task_id: str) -> list[PartView]:
 async def read_tasks(
     viewer: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[TasksService, Depends(_service)],
+    request: Request,
 ) -> Tasks:
     """Every task a settings pane draws, when it runs, how its last run ended and when next.
 
@@ -291,12 +304,12 @@ async def read_tasks(
     """
     # Every setting the screen asks, read once for it.
     async with one_reading():
-        return await _tasks(viewer, service)
+        return await _tasks(viewer, service, _pause(request))
 
 
-async def _tasks(viewer: Viewer, service: TasksService) -> Tasks:
+async def _tasks(viewer: Viewer, service: TasksService, pause: Pause) -> Tasks:
     quiet = await service.quiet_hours()
-    states = await service.states(viewer)
+    states = await service.states(viewer, pause)
     return Tasks(
         quiet_hours=QuietHoursView(
             starts=quiet.starts,
@@ -330,6 +343,7 @@ async def _tasks(viewer: Viewer, service: TasksService) -> Tasks:
                 units=state.task.unit[1],
                 held=state.held,
                 running=state.running,
+                paused=state.paused,
                 off=_switched_off(state),
                 parts=_parts_of(service, state.task.id),
                 locations=service.parts_of(state.task.id).locations,
@@ -379,7 +393,6 @@ async def run_task(
     except TaskRefused as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     task = get_schedule(task_id)
-    pool = part_or_none(request, wiring.POOL)
     return TaskStarted(
         job_ids=ids,
         starts_at=starts,
@@ -387,5 +400,5 @@ async def run_task(
         named=await service.described(task_id, only),
         dry=body.dry,
         on_activity=task is None or task.job_type not in unlisted_job_types(),
-        paused=pool is not None and await service.any_paused(ids, pool.holding.pause),
+        paused=await service.any_paused(ids, _pause(request)),
     )

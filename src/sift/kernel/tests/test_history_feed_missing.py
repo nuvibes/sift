@@ -11,7 +11,7 @@ from typing import cast
 import pytest
 
 from sift.kernel.access import Role, Viewer, history_feed, visibility_refill
-from sift.kernel.access.history_held import _HIDDEN_ASSETS
+from sift.kernel.access.history_held import _HIDDEN_ASSETS, _file_held, files_to_walk
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
@@ -21,11 +21,17 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-# With Hidden open, and nothing gone from it, what a page holds back is the files without a row.
+# With Hidden open, and nothing gone from it, what a page holds back is the files without a row:
+# found from what is kept, or asked of each file.
 _FOUND = splice("WITH {{HIDDEN_ASSETS}} SELECT id FROM hidden_assets", HIDDEN_ASSETS=_HIDDEN_ASSETS)
+_ASKED = splice("SELECT one.id AS id FROM assets one WHERE {{HELD}}", HELD=_file_held("one.id"))
 _WALKED = (
     "SELECT a.id AS id FROM assets a WHERE NOT EXISTS"
     " (SELECT 1 FROM viewer_assets r WHERE r.user_id = ? AND r.asset_id = a.id)"
+)
+_FILED = (
+    "INSERT INTO visibility_filing (user_id, object_type, object_id, after)"
+    " VALUES (?, 'root', ?, '')"
 )
 
 Library = tuple[FixtureLibrary, Database]
@@ -46,11 +52,15 @@ async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
 
 
 async def _same(database: Database, viewer: str) -> bool:
-    """Whether any file is without a row, the page's answer held to a walk of every file."""
+    """Whether any file is without a row, the page's answer held to a walk of every file: asked of
+    each while a filing of theirs is under way, and found from what is kept at any other time."""
     walked = {str(row["id"]) for row in await database.fetch_all(_WALKED, (viewer,))}
-    unfiled = await history_feed.rows_unfiled(database, Viewer(id=viewer, role=Role.ADMIN))
-    values = {"viewer": viewer, "reveal": 1, "unfiled": int(unfiled)}
-    assert {str(row["id"]) for row in await database.fetch_all(_FOUND, values)} == walked
+    values = {"viewer": viewer, "reveal": 1, "admin": 1}
+    assert {str(row["id"]) for row in await database.fetch_all(_ASKED, values)} == walked
+    filing = await files_to_walk(database, values) is None
+    assert filing is await _filing(database, viewer)
+    if not filing:
+        assert {str(row["id"]) for row in await database.fetch_all(_FOUND, values)} == walked
     return bool(walked)
 
 
@@ -130,11 +140,7 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     assert not await _same(database, lib.admin)
 
     # A filing of theirs with every row already there.
-    await database.execute(
-        "INSERT INTO visibility_filing (user_id, object_type, object_id, after)"
-        " VALUES (?, 'root', ?, '')",
-        (lib.admin, lib.root),
-    )
+    await database.execute(_FILED, (lib.admin, lib.root))
     assert await _filing(database, lib.admin)
     assert not await _same(database, lib.admin)
     while await visibility_refill.next_page(database):
@@ -142,28 +148,30 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     assert not await _same(database, lib.admin)
 
 
-async def _steps(lib: FixtureLibrary) -> int:
-    """What a page of History steps through to find what is held back, one file having no place."""
+async def _steps(lib: FixtureLibrary, *, filing: bool) -> int:
+    """What a page of a History with no acts steps through: with one file having no place, and with
+    a filing of the admin's whose files all have their row."""
     database = Database(lib.path, readers=1)
     await database.connect()
     try:
         await _file(database, lib, placed=False)
+        await database.execute("DELETE FROM workbench_decisions")
+        if filing:
+            await database.execute(_FILED, (lib.admin, lib.root))
     finally:
         await database.close()
     stepped = Counted(lib.path)
     try:
         admin = Viewer(id=lib.admin, role=Role.ADMIN)
         await history_feed.presses_recent(cast(Database, stepped), admin)
-        return sum(
-            steps
-            for steps, text in zip(stepped.each, stepped.texts, strict=True)
-            if _HIDDEN_ASSETS in text
-        )
+        return stepped.steps
     finally:
         stepped.connection.close()
 
 
-async def test_its_cost_is_not_the_library_s(tmp_path: Path) -> None:
-    few = await _steps(await fixture_library(1_000, 7, tmp_path / "small.sqlite3"))
-    many = await _steps(await fixture_library(4_000, 7, tmp_path / "large.sqlite3"))
+@pytest.mark.parametrize("filing", [False, True])
+async def test_its_cost_is_not_the_library_s(tmp_path: Path, filing: bool) -> None:
+    small = await fixture_library(1_000, 7, tmp_path / "small.sqlite3")
+    large = await fixture_library(4_000, 7, tmp_path / "large.sqlite3")
+    few, many = await _steps(small, filing=filing), await _steps(large, filing=filing)
     assert many <= few * 1.1, f"{few} steps among 1,000 files, {many} among 4,000"

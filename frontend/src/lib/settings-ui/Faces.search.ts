@@ -63,7 +63,7 @@ export const COPY = {
 		off: 'Turned off. The faces Sift already found are kept.',
 		notReady: "On, but the models aren't downloaded yet.",
 		notRunning: (problem: string) => `Not running. ${problem}`,
-		ready: (device: string) => `Ready. Running on the ${device}.`,
+		ready: (device: string) => `Ready. Running on ${device}.`,
 		never: (count: number, unread = 0) =>
 			`${count.toLocaleString()} ${count === 1 ? 'file' : 'files'} not scanned for faces yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`,
 		/* Files not read yet, in Importing's words for its Scan stage. */
@@ -322,7 +322,7 @@ export const COPY = {
 		help: 'Help Sift recognize People with no confirmed faces yet, using up to five stash-box pictures of each person.',
 		/* Folded under More about this: how the starters behave once they are there. */
 		more: "Sift uses stash-box pictures that show one clear face, only for People linked to a stash-box. Each picture is checked the way a picture in an imported folder is. A face that looks like the person waits under Needs your input, because Sift never names a face from a starter picture without you. Sift stops using the starter pictures once you confirm one of the person's faces, or answer No about one.",
-		none: 'Everyone linked to a stash-box already has confirmed faces or starter pictures.',
+		none: "Nobody linked to a stash-box that's turned on is waiting for starter pictures.",
 		action: 'Add',
 		started: (people: number) =>
 			`Adding starter pictures for ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}. Activity shows the task.`,

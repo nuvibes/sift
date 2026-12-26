@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Any, TypeVar, cast
 
+from sift.kernel.being_deleted import staying
 from sift.kernel.changes import About, mark_of
 from sift.kernel.content.backlog import StoredCounts, Term, Totals
 from sift.kernel.content.identity_derivatives import owed_again
@@ -244,19 +245,22 @@ _WANTING_OF = {key: _bar_statement(_WANTING, key) for key in _NARROWED}
 _COUNT_COMING_OF = {key: _bar_statement(_COUNT_COMING, key) for key in _NARROWED}
 
 #: The facts a naming template can use. The username is the one filed first (a download's own).
-_NAMING_FACTS = """
+_NAMING_FACTS = splice(
+    """
 SELECT a.id AS id, a.title AS title, a.release_date AS release_date, a.added_at AS added_at,
        a.site_code AS site_code, u.name AS creator, s.name AS site
   FROM assets a
   LEFT JOIN usernames u ON u.id = (
         SELECT au.username_id
           FROM asset_usernames au
-         WHERE au.asset_id = a.id
+         WHERE au.asset_id = a.id AND {{STAYS}}
          ORDER BY au.decided_at IS NULL, au.decided_at, au.username_id
          LIMIT 1)
   LEFT JOIN sites s ON s.id = u.site_id
  WHERE a.id IN (?*)
-"""
+""",
+    STAYS=staying("'username'", "au.username_id"),
+)
 
 _NAMING_FACTS_AT_ONCE = 500
 

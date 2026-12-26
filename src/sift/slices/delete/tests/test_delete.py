@@ -9,6 +9,7 @@ import json
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -17,12 +18,12 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.job_lines import MOST_KEPT
-from sift.kernel.content import ContentStore, DerivativeKind
+from sift.kernel.content import ContentStore, DerivativeKind, Location
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import MOST_SUBJECTS
 from sift.kernel.reach import VAULT_LOCKED
-from sift.slices.delete import service
+from sift.slices.delete import service, unwritable
 from sift.slices.delete.service import (
     IN_USE,
     IN_USE_MANY,
@@ -207,6 +208,63 @@ async def test_disk_delete_is_refused_on_a_root_nobody_opted_in_for(
 
     assert (read_only.path / "clip.mp4").exists()
     assert await content_store.get(added.asset.id) is not None
+
+
+async def test_only_the_files_in_a_folder_sift_may_not_write_in_are_counted(
+    deleter: Deleter,
+    managed: Library,
+    read_only: Library,
+    add_file: Any,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A folder is asked once however many files are in it, and no more folders than the limit."""
+    free = await add_file(managed, "clip.mp4")
+    held = await add_file(read_only, "one.mkv", source="accepted.mkv")
+    also = await add_file(read_only, "two.webm", source="accepted.webm")
+    ids = [free.asset.id, held.asset.id, also.asset.id]
+    asked: list[str] = []
+    real = deleter._writable_path
+
+    async def counted(location: Location) -> Path:
+        asked.append(location.root_id)
+        return await real(location)
+
+    monkeypatch.setattr(deleter, "_writable_path", counted)
+
+    _, count, why = await deleter.reach(ids, actor=admin)
+
+    assert count == 2
+    assert "allowed to write" in why
+    assert sorted(asked) == sorted([managed.root.id, read_only.root.id])
+
+    monkeypatch.setattr(unwritable, "MOST_FOLDERS_ASKED", 0)
+    assert (await deleter.reach(ids, actor=admin))[1:] == (0, "")
+
+
+async def test_a_picture_inside_an_archive_is_not_counted_for_its_folder_too() -> None:
+    places: Any = {
+        "both": [
+            SimpleNamespace(root_id="r", rel_path="a.zip", inside_an_archive=True),
+            SimpleNamespace(root_id="r", rel_path="a.jpg", inside_an_archive=False),
+        ],
+        "loose": [SimpleNamespace(root_id="r", rel_path="b.jpg", inside_an_archive=False)],
+    }
+
+    async def no(_location: Location) -> str:
+        return "No."
+
+    assert await unwritable.refused_for_the_folder(places, no) == (1, "No.")
+
+
+async def test_a_file_whose_folder_is_gone_is_not_counted_as_unwritable(
+    deleter: Deleter, managed: Library, add_file: Any, admin: Viewer
+) -> None:
+    """It has moved, which the delete says in its own words."""
+    added = await add_file(managed, "away/clip.mp4")
+    (managed.path / "away").rename(managed.path / "renamed")
+
+    assert (await deleter.reach([added.asset.id], actor=admin))[1:] == (0, "")
 
 
 async def test_the_safe_tier_still_works_on_a_read_only_root(
@@ -1037,7 +1095,7 @@ async def test_a_delete_over_a_selection_names_each_file_s_own_things(
     )
 
 
-async def test_a_folder_whose_file_has_a_copy_elsewhere_ends_nothing_and_says_nothing_ended(
+async def test_a_folder_whose_file_has_a_copy_elsewhere_says_the_folder_went_and_no_file(
     deleter: Deleter,
     content_store: ContentStore,
     temp_db: Database,
@@ -1047,7 +1105,8 @@ async def test_a_folder_whose_file_has_a_copy_elsewhere_ends_nothing_and_says_no
 ) -> None:
     """The folder's copy goes from the disk; the file does not leave the library, because another
     copy of it is outside the folder. So no "deleted" line is written for it: a line saying a file
-    was deleted while it is still on every wall would describe what did not happen."""
+    was deleted while it is still on every wall would describe what did not happen. The folder
+    itself went, and its own line says so."""
     folder = await deleter._library.upsert_folder(managed.root.id, "clips")
     inside = await add_file(managed, "clips/one.mp4", folder_id=folder.id)
     await add_file(managed, "two.mp4")
@@ -1058,10 +1117,7 @@ async def test_a_folder_whose_file_has_a_copy_elsewhere_ends_nothing_and_says_no
     assert not (managed.path / "clips" / "one.mp4").exists()
     assert (managed.path / "two.mp4").exists()
     assert await content_store.get(inside.asset.id) is not None
-    deleted = await temp_db.fetch_all(
-        "SELECT id FROM workbench_decisions WHERE verb = 'deleted'", ()
-    )
-    assert deleted == []
+    assert await subjects_of_events(temp_db) == [("folder", "clips")]
 
 
 @pytest.mark.parametrize("together", [True, False])

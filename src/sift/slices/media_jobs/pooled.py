@@ -256,9 +256,8 @@ def _own_work(
     rows: Mapping[Family, FamilyOfWork],
     work: Mapping[str, KindOfWork],
     kinds: Mapping[str, Mapping[str, float]],
-    standing: Mapping[str, int] | None,
 ) -> tuple[dict[Family, dict[Key, float]], dict[Key, float], dict[str, int]]:
-    """Each pass's own items left less its task's files, all of them together, and their queues."""
+    """Each pass's own items left, all of them together, and their queues."""
     passes: dict[Key, float] = {}
     queued: dict[str, int] = {}
     own: dict[Family, dict[Key, float]] = {}
@@ -268,14 +267,33 @@ def _own_work(
         # A sub-task switched off never runs, so its waiting files have no price to wait for.
         off = {part.type for part in row.parts if not part.on}
         types = [one for one in row.types if one in work and one not in off]
-        left = _left(_without_carriers(types, work), work, kinds)
-        whole = sum(left.values())
-        share = max(0.0, whole - (standing or {}).get(family.value, 0)) / whole if whole else 0.0
-        own[family] = {key: n * share for key, n in left.items()}
+        own[family] = _left(_without_carriers(types, work), work, kinds)
         for key, n in own[family].items():
             passes[key] = passes.get(key, 0.0) + n
         queued.update({one: work[one].outstanding for one in types})
     return own, passes, queued
+
+
+def _with_the_few(
+    prices: Mapping[Key, float], own: Mapping[Family, Mapping[Key, float]], ledger: Ledger
+) -> dict[Key, float]:
+    """`prices`, with a type of fewer files left than a price is quoted from at the mean of those
+    timed, or before any at the dearest of its pass: waiting for a price would wait for its end."""
+    found = dict(prices)
+    for mine in own.values():
+        priced = [
+            each
+            for (job_type, kind), n in mine.items()
+            if n > 0
+            and (each := prices.get((job_type, kind), prices.get((job_type, ANY_KIND)))) is not None
+        ]
+        for job_type in {job_type for (job_type, _kind), n in mine.items() if n > 0}:
+            left = sum(n for (one, _kind), n in mine.items() if one == job_type)
+            if (job_type, ANY_KIND) in prices or left >= time_left.FEWEST_PRICED or not priced:
+                continue
+            timed = ledger.timed(job_type)
+            found[(job_type, ANY_KIND)] = sum(timed) / len(timed) if timed else max(priced)
+    return found
 
 
 def _without_carriers(types: list[str], work: Mapping[str, KindOfWork]) -> list[str]:
@@ -412,7 +430,7 @@ def _seconds(
     job: Import,
     read_seconds: float | None,
     priced: Mapping[Family, tuple[float, bool]],
-    counting: bool,
+    uncounted: Collection[Family],
     alone: Mapping[Family, float],
     items: Mapping[Family, float],
     types_left: Mapping[Key, float] | None = None,
@@ -424,6 +442,7 @@ def _seconds(
     as it costs with no read beside it, `items` its items left. With `spare` workers in a pool
     the read is bound by, nothing waits on a worker: no type of the row goes faster when the read
     or a sibling type ends, so the row ends with its slowest of `types_left` at its own pace."""
+    counting = family in uncounted
     if family is Family.SCAN:
         work = time_left.work(job.read, job.prices)
         if spare and read_seconds is not None:
@@ -732,22 +751,21 @@ async def priced_together(
     workers: int,
     pool_bound: bool,
     alone: Collection[str] = (),
-    standing: Mapping[str, int] | None = None,
-    counting: bool = False,
+    counting: Collection[Family] = (),
     figures: dict[str, Priced] | None = None,
     unread: FilesToRead | None = None,
     recount: float | None = None,
 ) -> dict[str, FamilyOfWork]:
     """Each row at its own pace measured across its runs, else "Measuring."; `alone` rows keep their
-    own, `standing` files wait for their task. While a walk is `counting`, each time is the least
-    the files counted so far take. What each row was priced from goes in `figures`, for `say`.
+    own. The time of a row still `counting` is the least the files counted so far take. What each
+    row was priced from goes in `figures`, for `say`.
     `recount` is given while the count is older than a run's end: a row then keeps what it showed."""
     figures = {} if figures is None else figures
     rows = {one: answer[one.value] for one in LONG_PASSES if one.value in answer}
     stopped = _all_stopped(rows, ledger)
-    prices = _carried_prices(ledger.prices(), rows, work, kinds)
     reading = Family.SCAN in rows and rows[Family.SCAN].waiting > 0
-    own, passes, queued = _own_work(rows, work, kinds, standing)
+    own, passes, queued = _own_work(rows, work, kinds)
+    prices = _with_the_few(_carried_prices(ledger.prices(), rows, work, kinds), own, ledger)
     read = _left([PROBE], work, kinds) if reading else {}
     if (settling := _settling(ledger, sum(read.values()))) is not None:
         stopped.discard(Family.SCAN)
@@ -766,7 +784,7 @@ async def priced_together(
         files_pace=files_pace,
     )
     read_seconds = time_left.read_seconds(job) if reading and Family.SCAN not in stopped else None
-    if read_seconds is None and settling is not None and not counting:
+    if read_seconds is None and settling is not None and Family.SCAN not in counting:
         read_seconds = sum(read.values()) / settling
     # A kind nothing has priced yet is left out: the rest is the least the pass takes.
     priced = {family: _fitted(ledger, family, mine, prices) for family, mine in own.items()}
@@ -774,7 +792,7 @@ async def priced_together(
     spare = pool_bound and _spare(rows, workers)
     tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
-    price = partial(price, counting=counting, alone=by_itself, spare=spare)
+    price = partial(price, uncounted=counting, alone=by_itself, spare=spare)
     price = partial(price, items={family: sum(mine.values()) for family, mine in own.items()})
     figs: dict[Family, Priced] = {}
     for family, row in rows.items():

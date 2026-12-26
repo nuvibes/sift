@@ -35,6 +35,18 @@ describe('how tall a row of feeds is', () => {
 		expect(tall! * LANDSCAPE * 2 + GAP).toBeCloseTo(WINDOW.width, 0);
 	});
 
+	it('fills the wall with two wide feeds and an upright one, leaving no room to spare', () => {
+		const shapes = [LANDSCAPE, LANDSCAPE, PORTRAIT];
+		const tall = feedHeight(
+			shapeOf('side_by_side_by_side'),
+			{ width: 1600, height: 900 },
+			shapes,
+			GAP
+		)!;
+		const across = shapes.reduce((sum, shape) => sum + tall * shape, 2 * GAP);
+		expect(across).toBeCloseTo(1600, 0);
+	});
+
 	it('splits the height between rows, and the gaps between them', () => {
 		const tall = feedHeight(shapeOf('grid'), WINDOW, [PORTRAIT, PORTRAIT, PORTRAIT, PORTRAIT], GAP);
 		expect(tall).toBe((800 - GAP) / 2);

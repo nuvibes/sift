@@ -114,6 +114,7 @@ class _Walk:
 
     def __init__(self, *, priority: int = 7) -> None:
         self.job = SimpleNamespace(priority=priority, payload={})
+        self.hands_out_at = priority
         self.children: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
         self.notes: list[str] = []
         self.progress: list[float] = []
@@ -398,7 +399,7 @@ async def test_the_files_fingerprinted_before_the_lookup_are_counted_and_caught_
         on = LookupStarter(names, _Settings({LOOKUP_KEY: True}), enqueue=enqueue)
 
         async def press(starter: LookupStarter) -> str | None:
-            return await starter.start_catch_up(at="now", requested_by="user-1", priority=3)
+            return await starter.start_catch_up(at="now", requested_by="user-1")
 
         # Nothing is owed, and nothing starts, while nothing could be asked: refused in words.
         assert await on.owed() == 0
@@ -814,7 +815,7 @@ async def test_an_answer_is_asked_and_answered_and_only_a_failed_ask_is_owed_aga
         assert planned.files == expected and len(walk.children) == expected
         assert await starter.not_known() == (1 if status == "nothing" else 0)
         # A press with nothing left to ask queues nothing, and says so through the task's press.
-        started = await starter.start_catch_up(at="now", requested_by="user-1", priority=3)
+        started = await starter.start_catch_up(at="now", requested_by="user-1")
         assert (started is not None) is owed
         assert queued == (["music_lookup_catch_up"] if owed else [])
     finally:
@@ -835,7 +836,7 @@ async def test_a_file_kept_local_is_not_counted_as_owed(tmp_path: Path) -> None:
         assert await starter.owed() == 1
         await database.execute("UPDATE assets SET keep_local = 1 WHERE id = 'pmv'")
         assert await starter.owed() == 0
-        assert await starter.start_catch_up(at="now", requested_by="user-1", priority=3) is None
+        assert await starter.start_catch_up(at="now", requested_by="user-1") is None
     finally:
         await database.close()
 

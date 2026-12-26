@@ -9,26 +9,37 @@
  * `stopPropagation` cannot help: a window listener is the last stop, so by the time it runs there
  * is nothing left to stop.
  *
- * ## The rule, and the one that looks right and is not
+ * ## The rule
  *
- * A sheet that answers Escape calls `preventDefault` on it. So a keystroke that arrives here
- * already prevented was answered by a layer above, and this panel is not what it was aimed at.
- * Bubbling is what makes that reliable rather than a race: a sheet listens on the DOCUMENT and this
- * listens on the WINDOW, and the document is always reached first.
+ * A sheet that answers Escape calls `preventDefault` on it, on the DOCUMENT, which is reached before
+ * the WINDOW this listens on: a keystroke arriving prevented was answered by a layer above.
  *
- * "Is focus inside this panel" reads better and is WRONG: a sheet puts focus back on whatever
- * opened it, and it does so while the Escape is still being delivered, so by the time the window
- * hears it focus is already back on a button inside the panel. That test says "yes, mine" on the
- * exact keystroke it exists to refuse.
+ * "Is focus inside this panel" is WRONG: a sheet puts focus back on whatever opened it while the
+ * Escape is still being delivered, so it says "yes, mine" on the keystroke it exists to refuse.
  */
 
-/**
- * Whether a key event reaching the window still belongs to this panel.
- *
- * False once something above has answered it. Nothing here reads the DOM: what a layer above did
- * with the keystroke is a fact about the EVENT, and asking the document instead means guessing
- * which of several open things the person was in.
- */
+/** Whether a key event reaching the window still belongs to this panel: a fact about the event. */
 export function keystrokeIsUnanswered(event: KeyboardEvent): boolean {
 	return !event.defaultPrevented;
+}
+
+/**
+ * Answers the Escape key for a sheet with layers above it and a frame under it. The document is joined on each
+ * keystroke, so it comes last there, whatever opened first.
+ */
+export function answerEscape(answer: () => void): () => void {
+	const last = (event: KeyboardEvent) => {
+		if (event.key !== 'Escape' || !keystrokeIsUnanswered(event)) return;
+		event.preventDefault();
+		answer();
+	};
+	const join = () => {
+		document.removeEventListener('keydown', last);
+		document.addEventListener('keydown', last, { once: true });
+	};
+	window.addEventListener('keydown', join, true);
+	return () => {
+		window.removeEventListener('keydown', join, true);
+		document.removeEventListener('keydown', last);
+	};
 }

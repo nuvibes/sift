@@ -31,7 +31,7 @@ it('says the files not read yet after the ones not described', () => {
 	const line = semanticStatusLine(
 		status({ described_files: 42423, waiting_files: 4, unread_files: 51793 }),
 		true,
-		'GPU'
+		'the GPU'
 	);
 	expect(line).toBe(
 		`Ready. Running on the GPU. ${(42423).toLocaleString()} files described, 4 not described yet, and ${(51793).toLocaleString()} more waiting for the Scan task.`
@@ -39,19 +39,19 @@ it('says the files not read yet after the ones not described', () => {
 });
 
 it('says what it said before when nothing is unread', () => {
-	expect(semanticStatusLine(status({ described_files: 1, waiting_files: 0 }), true, 'CPU')).toBe(
-		'Ready. Running on the CPU. 1 file described, 0 not described yet.'
-	);
+	expect(
+		semanticStatusLine(status({ described_files: 1, waiting_files: 0 }), true, 'the CPU')
+	).toBe('Ready. Running on the CPU. 1 file described, 0 not described yet.');
 });
 
 it('says it is counting, never a figure of nothing, before the first count', () => {
-	expect(semanticStatusLine(status({ counted: false }), true, 'CPU')).toBe(
+	expect(semanticStatusLine(status({ counted: false }), true, 'the CPU')).toBe(
 		'Ready. Running on the CPU. Calculating: counting the files in your library.'
 	);
 });
 
 it('says the running count while the library is counted', () => {
-	expect(semanticStatusLine(status({ counted: false }), true, 'CPU', { done: 2, left: 5 })).toBe(
-		'Ready. Running on the CPU. 2 files described, 5 not described yet.'
-	);
+	expect(
+		semanticStatusLine(status({ counted: false }), true, 'the CPU', { done: 2, left: 5 })
+	).toBe('Ready. Running on the CPU. 2 files described, 5 not described yet.');
 });

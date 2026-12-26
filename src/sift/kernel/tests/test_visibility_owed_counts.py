@@ -17,6 +17,7 @@ from sift.kernel.access import (
     Role,
     Viewer,
     visibility,
+    visibility_by_media,
     visibility_deferred,
     visibility_made,
     visibility_owing,
@@ -713,13 +714,14 @@ async def _rows_each_hide_leaves(database: Database, user: str, root: str) -> di
 
 
 _STEP_43, _STEP_44 = "visibility.owed_read_from_their_files", "visibility.hides_unstaged"
+_STEP_45 = "visibility.sizes_in_thousands"
 
 
 async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
     library: Library,
 ) -> None:
     """The version 44 step, from 42 and from 43: the triggers rewritten as the library opens, every
-    stored row kept."""
+    stored row kept but the counts by measure, which the version 45 step fills again."""
     lib, database, root = library
     # Every total one too many: a recount would put it right.
     await database.execute("UPDATE viewer_stats SET permitted = permitted + 1")
@@ -730,7 +732,12 @@ async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
     built = {name: visibility._body_of(ddl) for name, _table, ddl in visibility.triggers()}
     differ = {name for name, body in built.items() if older[name] != body}
     assert older.keys() == built.keys() and len(differ) == 3 * len(vt._KIND_OF)
-    for at, steps in ((42, [_STEP_43, _STEP_44]), (43, [_STEP_44]), (visibility.VERSION, [])):
+    opened: tuple[tuple[int, list[str]], ...] = (
+        (42, [_STEP_43, _STEP_44, _STEP_45]),
+        (43, [_STEP_44, _STEP_45]),
+        (visibility.VERSION, []),
+    )
+    for at, steps in opened:
         if at == 43:
             await _at_version(database, at)
         await database.close()
@@ -744,6 +751,7 @@ async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
             async with database.write() as connection:
                 assert await visibility_made.by_a_build(connection)
             if steps:
+                await visibility_by_media.fill_in_background(database)
                 after = await _rows_each_hide_leaves(database, lib.admin, root)
                 assert [name for name, rows in before.items() if after[name] != rows] == []
         except BaseException:

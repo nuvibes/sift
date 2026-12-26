@@ -10,6 +10,7 @@ from sift.kernel.jobs import JobQueue, JobState, WorkerPool, WorkKind, WorkSumma
 from sift.kernel.jobs.failure_words import in_plain_words
 from sift.kernel.jobs.families import HOUSEKEEPING, Family, own_estimate
 from sift.kernel.jobs.families import Chore as HousekeepingChore
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.schedules import get_schedule
 from sift.slices.media_jobs.activity_families import NO_ROOM, _running_together
@@ -17,6 +18,7 @@ from sift.slices.media_jobs.activity_families import (
     WAITING_FOR_QUIET_HOURS as WAITING_FOR_QUIET_HOURS,
 )
 from sift.slices.media_jobs.activity_wire import Chore
+from sift.slices.media_jobs.router_controls import PAUSED
 
 #: A chore with work outstanding, none of it running, and some of it parked until somebody gives
 #: the password (`WaitingForPassword`): the row's own rows say which key, and the unlock bar asks.
@@ -27,6 +29,18 @@ def _run_type(chore: HousekeepingChore) -> str:
     """The job type a chore's runs are: its task's own, where it is a task, else its own."""
     task = get_schedule(chore.task) if chore.task is not None else None
     return task.job_type if task is not None and task.job_type is not None else chore.job_type
+
+
+def _paused(pool: WorkerPool | None, chore: HousekeepingChore, summary: WorkSummary) -> bool:
+    """Whether a pause holds this chore, as its task's row on Tasks says it: a run already going
+    goes on."""
+    types = sorted({chore.job_type, _run_type(chore)})
+    if any(summary.states.get(one, {}).get(JobState.RUNNING.value, 0) for one in types):
+        return False
+    live: list[tuple[str, tuple[str, ...]]] = [
+        (one, ()) for one in types if summary.run.get(one, WorkKind()).outstanding > 0
+    ]
+    return (Pause() if pool is None else pool.holding.pause).covers(types, live)
 
 
 async def _housekeeping(
@@ -48,8 +62,10 @@ async def _housekeeping(
     for chore in HOUSEKEEPING:
         one = summary.run.get(chore.job_type, WorkKind())
         states = summary.states.get(chore.job_type, {})
+        paused = _paused(pool, chore, summary)
         estimate = None
-        if chore.priced and ledger is not None and one.outstanding > 0:
+        # Paused, nothing counts down to a time until its Resume.
+        if chore.priced and ledger is not None and one.outstanding > 0 and not paused:
             estimate = await ledger.estimate(
                 Family.OTHER,
                 [chore.job_type],
@@ -84,7 +100,9 @@ async def _housekeeping(
                 last_error=None if run is None or run.error is None else in_plain_words(run.error),
                 last_job=None if run is None else run.id,
                 task=chore.task,
-                reason=NO_ROOM
+                reason=PAUSED
+                if paused
+                else NO_ROOM
                 if waits and not room
                 else WAITING_FOR_QUIET_HOURS
                 if quiet

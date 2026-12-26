@@ -402,6 +402,16 @@
 	   and then moves its neighbours when its file arrives. */
 	const settling = $derived(wall.opening && wall.cells.some((cell) => cell.shape === null));
 
+	/* The room for the bar eases only once the cells are in sight: read here, so it is laid out
+	   first, or the cells open at full height and slide up. */
+	let placed = $state(false);
+
+	$effect(() => {
+		const measured = barRoom > 0 || !roomForTheBar;
+		void pictures?.offsetHeight;
+		placed = !settling && measured;
+	});
+
 	/* Every cell's shape comes from the CELL (`Cell.shape`), which this arithmetic and the cell's own
 	   `aspect-ratio` must share exactly. */
 	const tall = $derived(
@@ -454,6 +464,7 @@
 			class="grid"
 			class:held
 			class:settling
+			class:unplaced={!placed}
 			bind:this={pictures}
 			bind:clientWidth={boxWide}
 			bind:clientHeight={boxTall}
@@ -538,6 +549,10 @@
 	.grid.held {
 		margin-block-end: var(--band);
 		transition: margin-block-end var(--dur-slow) var(--ease);
+	}
+
+	.grid.unplaced {
+		transition: none;
 	}
 
 	/* The same corner on every feed, since the gap shows every corner; what a feed draws on its

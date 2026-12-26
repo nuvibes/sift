@@ -1382,6 +1382,28 @@ async def test_a_cancel_of_a_product_stops_only_the_steps_making_nothing_else(
         assert (await job_queue.get(one)).state is JobState.QUEUED  # type: ignore[union-attr]
 
 
+async def test_a_cancel_of_a_pass_leaves_the_steps_it_hands_out_for_another_pass(
+    job_queue: JobQueue,
+) -> None:
+    """One type makes both passes' products: Generate's Cancel is not Fingerprint's."""
+    asked: dict[str, dict[str, object]] = {
+        "own": {"products": ["thumbs"]},
+        "both": {"products": ["thumbs", "prints"]},
+        "plain": {"n": 1},
+        "empty": {"products": []},
+        "other": {"products": ["prints"]},
+    }
+    made = {
+        key: await job_queue.enqueue("media_step", payload, require_handler=False)
+        for key, payload in asked.items()
+    }
+
+    assert await job_queue.cancel_types(["media_step"], ["thumbs", "previews"]) == 4
+
+    left = [key for key, one in made.items() if (await job_queue.get(one)).state is JobState.QUEUED]  # type: ignore[union-attr]
+    assert left == ["other"]
+
+
 async def test_a_chunk_already_finished_when_its_stop_lands_is_passed_over(
     job_queue: JobQueue,
 ) -> None:

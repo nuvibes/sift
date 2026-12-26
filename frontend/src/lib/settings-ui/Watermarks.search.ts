@@ -25,7 +25,7 @@ export const COPY = {
 		off: 'Turned off.',
 		offKept: 'Turned off. The watermark results are kept.',
 		notReady: "On, but the models aren't downloaded yet.",
-		ready: (device: string) => `Ready. Running on the ${device}.`,
+		ready: (device: string) => `Ready. Running on ${device}.`,
 		counts: (read: number, marks: number) =>
 			`${read.toLocaleString()} ${read === 1 ? 'file' : 'files'} scanned, ${marks.toLocaleString()} with a watermark.`,
 		waiting: (count: number, unread = 0) =>

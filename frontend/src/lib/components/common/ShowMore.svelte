@@ -4,7 +4,7 @@
 	export const design = {
 		name: 'ShowMore',
 		category: 'composition',
-		role: 'the presses under a long list that draw its next few and fold it back to the first few',
+		role: 'the presses under a long list that draw as many again and fold it back to the first few',
 		basis: 'composes:Button',
 		states: [
 			'the first few',
@@ -18,9 +18,9 @@
 
 <script lang="ts">
 	/* WHY NOT BITS-UI: it has no such primitive; this is two Buttons and a count.
-	 * Under a long list: "Show N more" adds the next few (N is what that press adds), "Show fewer"
-	 * goes back to the first few, and the count says how many of how many are drawn. Drawn only
-	 * where the list holds more than the first few. The count lives in `FirstFew`. */
+	 * Under a long list: "Show N more" adds as many as are drawn (N is what that press adds), "Show
+	 * fewer" goes back to the first few, and the count says how many of how many are drawn. Drawn
+	 * only where the list holds more than the first few. The count lives in `FirstFew`. */
 	import { tick } from 'svelte';
 
 	import { counted } from '$lib/entity/entity-counts';
@@ -29,7 +29,7 @@
 	import { nextStep, type Stepping } from './show-more.svelte';
 
 	interface Props {
-		/** The list's stepping: a `FirstFew`, or a store that reads its pages itself. */
+		/** The list's stepping: a `FirstFew`, or a store that reads its rows itself. */
 		of: Stepping;
 		/** What the rows are, plural ("devices"), said after the count; unset under a heading
 		 * that already names them. */

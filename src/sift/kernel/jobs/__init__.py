@@ -18,6 +18,7 @@ Payloads carry ids, not paths: see `queue._check_payload`, which enforces it.
 
 from __future__ import annotations
 
+from sift.kernel.jobs import file_gone as file_gone
 from sift.kernel.jobs import schema
 from sift.kernel.jobs.families import FAMILY_LABELS, LONG_PASSES, Family
 from sift.kernel.jobs.queue import (
@@ -70,6 +71,8 @@ from sift.kernel.jobs.tuning import (
     DEFAULT_PRIORITY,
     HEARTBEAT_SECONDS,
     MAX_ERROR_CHARACTERS,
+    PRESSED_FILE_PRIORITY,
+    PRESSED_PRIORITY,
     SHUTDOWN_GRACE_SECONDS,
     STALE_AFTER_SECONDS,
     WAITED_ON_PRIORITY,
@@ -113,6 +116,8 @@ __all__ = [
     "LONG_PASSES",
     "MAX_ERROR_CHARACTERS",
     "MAX_PAGE_SIZE",
+    "PRESSED_FILE_PRIORITY",
+    "PRESSED_PRIORITY",
     "SHUTDOWN_GRACE_SECONDS",
     "STALE_AFTER_SECONDS",
     "STEP_COUNT_CAP",

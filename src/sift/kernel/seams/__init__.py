@@ -73,6 +73,10 @@ class SavedFilterSeam(Protocol):
     """A saved search as the viewer-scoped file constraints it compiles to, or None."""
 
     async def saved_filter(self, viewer: Viewer, saved_id: str) -> AssetFilter | None: ...
+    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
+        """The name of a saved search with more filters than a search may hold, and that most:
+        such a search finds nothing. None for any other."""
+        ...
 
 
 @runtime_checkable

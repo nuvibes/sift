@@ -2535,6 +2535,11 @@
             "title": "Measure First",
             "type": "boolean"
           },
+          "measuring": {
+            "default": false,
+            "title": "Measuring",
+            "type": "boolean"
+          },
           "night_start": {
             "default": "23:00",
             "title": "Night Start",
@@ -2565,7 +2570,8 @@
           "running",
           "unread",
           "night_start",
-          "measure_first"
+          "measure_first",
+          "measuring"
         ],
         "title": "BuildSheet",
         "type": "object"
@@ -3376,7 +3382,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why this chore is not running although work is outstanding, in one sentence ('Waiting for quiet hours.' while its task waits for them and the range is shut), or null. The same sentence a long pass carries in its own `reason`.",
+            "description": "Why this chore is not running, in one sentence, or null: 'Waiting for quiet hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.",
             "title": "Reason"
           },
           "running": {
@@ -5250,6 +5256,22 @@
             "title": "Inside Archives",
             "type": "integer"
           },
+          "unwritable": {
+            "default": 0,
+            "title": "Unwritable",
+            "type": "integer"
+          },
+          "unwritable_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unwritable Why"
+          },
           "why": {
             "anyOf": [
               {
@@ -5264,7 +5286,9 @@
         },
         "required": [
           "inside_archives",
-          "why"
+          "why",
+          "unwritable",
+          "unwritable_why"
         ],
         "title": "DeleteReach",
         "type": "object"
@@ -19103,6 +19127,11 @@
               }
             ]
           },
+          "uncompared": {
+            "default": 0,
+            "title": "Uncompared",
+            "type": "integer"
+          },
           "unfiled_bytes": {
             "default": 0,
             "title": "Unfiled Bytes",
@@ -19126,7 +19155,8 @@
           "shared_file",
           "unfiled_files",
           "unfiled_bytes",
-          "held"
+          "held",
+          "uncompared"
         ],
         "title": "OfferScreen",
         "type": "object"
@@ -32270,7 +32300,7 @@
         "type": "object"
       },
       "SwapRoom": {
-        "description": "The free space an answer is weighed against: on the drive with the least to spare, what the\nfiles need there and what it has. `folder` names the library folder whose drive it is, or is\nNone for the drive received files wait on before they land.",
+        "description": "The free space an answer is weighed against: on the drive with the least to spare, what the\nfiles need there and what it has. `folder` names the library folder whose drive it is, or is\nNone for the drive received files wait on before they land. `spare` is the part of `needed` the\nswap leaves free.",
         "properties": {
           "fits": {
             "title": "Fits",
@@ -32294,11 +32324,17 @@
           "needed": {
             "title": "Needed",
             "type": "integer"
+          },
+          "spare": {
+            "default": 0,
+            "title": "Spare",
+            "type": "integer"
           }
         },
         "required": [
           "fits",
           "needed",
+          "spare",
           "free",
           "folder"
         ],
@@ -32920,6 +32956,14 @@
                 "type": "null"
               }
             ]
+          },
+          "too_long": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TooLongFilter"
+            },
+            "title": "Too Long",
+            "type": "array"
           }
         },
         "required": [
@@ -32930,6 +32974,7 @@
           "left_out_file",
           "groups",
           "learns",
+          "too_long",
           "room"
         ],
         "title": "SwapWeight",
@@ -33725,6 +33770,11 @@
             "title": "Parts",
             "type": "array"
           },
+          "paused": {
+            "description": "Whether a pause holds its work, so none of it starts until Resume: every task's, its pass's or its own, whether or not any of it waits. True beside `running` while a pass finishes the files in hand; false for a task that is one job already going.",
+            "title": "Paused",
+            "type": "boolean"
+          },
           "press": {
             "description": "What its press says: Run now, or a stage's own verb.",
             "title": "Press",
@@ -33821,6 +33871,7 @@
           "units",
           "held",
           "running",
+          "paused",
           "off",
           "parts",
           "locations",
@@ -34131,6 +34182,30 @@
           "swapped_before"
         ],
         "title": "TokenRead",
+        "type": "object"
+      },
+      "TooLongFilter": {
+        "description": "A saved filter picked that has more filters than a search may hold, so it finds no file.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "most": {
+            "title": "Most",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "most"
+        ],
+        "title": "TooLongFilter",
         "type": "object"
       },
       "TunnelItem": {

@@ -78,7 +78,8 @@ def report_text(run: RunRecord, told: RunTold | None = None) -> str:
     when = machine_stamp(run.started_at, "%Y-%m-%d %H:%M")
     lines = [
         f"Sift {run.version}, {_label(run.family)} run, {when}, took {_took(run.seconds)}"
-        + (" (stopped by hand)" if run.stopped else ""),
+        + (" (stopped by hand)" if run.stopped else "")
+        + (" (Sift stopped before it was done)" if run.interrupted else ""),
         f"Machine: {run.machine or 'unknown'}",
     ]
     if run.settings:

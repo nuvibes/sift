@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -360,6 +361,48 @@ def test_a_symlink_that_stays_inside_the_media_area_is_allowed(
     assert [entry["name"] for entry in body["entries"]] == ["holidays"]
 
 
+def _holds_a_link(media: Path) -> None:
+    where = media / "library" / "shortcut"
+    target = media / "library" / "holidays"
+    (target / "2024").mkdir()
+    if WINDOWS:
+        junction(where, target)
+    else:
+        where.symlink_to(target)
+
+
+def test_a_linked_folder_is_shown_under_its_own_path_not_its_targets(
+    client: TestClient, media: Path
+) -> None:
+    """Where the person went: its path, the way back out, and what is inside."""
+    _holds_a_link(media)
+    library = media / "library"
+    sign_in(client, "admin")
+
+    body = client.get(BROWSE, params={"path": str(library / "shortcut")}).json()
+
+    assert body["path"] == str(library / "shortcut")
+    assert [crumb["path"] for crumb in body["breadcrumb"]] == [
+        str(library),
+        str(library / "shortcut"),
+    ]
+    assert [entry["path"] for entry in body["entries"]] == [str(library / "shortcut" / "2024")]
+
+
+def test_a_step_up_out_of_a_linked_folder_is_shown_where_it_really_leads(
+    client: TestClient, media: Path
+) -> None:
+    _holds_a_link(media)
+    library = media / "library"
+    asked = library / "shortcut" / ".." / "holidays"
+    sign_in(client, "admin")
+
+    body = client.get(BROWSE, params={"path": str(asked)}).json()
+
+    assert ".." not in Path(body["path"]).parts
+    assert Path(body["path"]) == (library / "holidays").resolve()
+
+
 # --- who may ask ------------------------------------------------------------------------------
 
 
@@ -585,17 +628,15 @@ def _refusing(name: str) -> Callable[[str | os.PathLike[str]], object]:
     return refuse
 
 
-async def test_a_folder_the_machine_will_not_list_reads_as_empty_rather_than_failing(
+async def test_a_folder_the_machine_will_not_list_is_refused_with_its_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder the machine will not list reads as empty rather than failing."""
+    """Listed as empty, it read as a folder with nothing in it."""
     (tmp_path / "library").mkdir()
     monkeypatch.setattr(os, "scandir", _refusing("library"))
 
-    listing = await look([tmp_path], tmp_path / "library")
-
-    assert listing.entries == ()
-    assert listing.file_count == 0
+    with pytest.raises(BrowseRefused, match="isn't allowed to read"):
+        await look([tmp_path], tmp_path / "library")
 
 
 async def test_a_file_is_not_a_folder_and_is_refused_as_one(tmp_path: Path) -> None:
@@ -604,3 +645,23 @@ async def test_a_file_is_not_a_folder_and_is_refused_as_one(tmp_path: Path) -> N
 
     with pytest.raises(BrowseRefused, match="a folder"):
         await look([tmp_path], tmp_path / "notes.txt")
+
+
+async def test_a_folder_that_is_gone_is_refused_as_gone(tmp_path: Path) -> None:
+    with pytest.raises(BrowseRefused, match="can't find"):
+        await look([tmp_path], tmp_path / "never-made")
+
+
+@WINDOWS_ONLY
+async def test_a_folder_kept_from_sift_is_refused_and_never_listed_as_empty(tmp_path: Path) -> None:
+    folder = tmp_path / "kept"
+    folder.mkdir()
+    (folder / "clip.jpg").write_bytes(b"x")
+    change = ["icacls", str(folder), "/deny", "*S-1-1-0:(RD)"]
+    subprocess.run(change, capture_output=True, check=True, timeout=30)
+    try:
+        with pytest.raises(BrowseRefused, match="isn't allowed to read"):
+            await look([tmp_path], folder)
+    finally:
+        back = ["icacls", str(folder), "/remove:d", "*S-1-1-0"]
+        subprocess.run(back, capture_output=True, check=True, timeout=30)

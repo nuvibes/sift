@@ -55,6 +55,8 @@ _WINDOWS = sys.platform == "win32"
 
 NOT_INSTALLED = "not installed"
 NO_SOURCE = "the 1080p test clip couldn't be created"
+#: Without `DISTURBED`'s words, which mark a reading that may be off: here there is none.
+TOO_BUSY = "the computer running Sift was too busy"
 
 
 class _Runs(Protocol):
@@ -123,18 +125,30 @@ class ModelLevel:
     at_once: int
     seconds: float
     finished: int
+    """The files behind the rate: the width's number where a reading counted, else none."""
     failed: int = 0
+    """How many of the width's files failed in the run that ruled it out; 0 where none did."""
     low: float | None = None
     high: float | None = None
     busy: bool = False
+    """Whether a reading was thrown away because other programs were busy."""
     memory_bytes: int | None = None
     """The most the model process committed, where a run at this width raised it that far; None
     where none did, or it cannot be read."""
     card_memory_bytes: int | None = None
+    readings: int | None = None
+    """How many readings counted; None on a level kept from before this was."""
 
     @property
     def files_per_second(self) -> float:
         return self.finished / self.seconds if self.seconds > 0 else 0.0
+
+    def as_kept(self) -> ModelLevel:
+        """This level read back: an older one that kept every file as failed did so for a width
+        never timed too, so it claims no failure."""
+        if self.readings is None and not self.finished and self.failed >= self.at_once:
+            return replace(self, failed=0)
+        return self
 
 
 @dataclass(frozen=True)
@@ -188,7 +202,15 @@ class ModelCurve:
             for one in self.levels
             if one.failed
         ]
-        busy = [str(one.at_once) for one in self.levels if one.busy]
+        said += [
+            f"{self.name} at {one.at_once} at the same time wasn't measured"
+            + (f": {TOO_BUSY}." if one.busy else " for long enough to count.")
+            for one in self.levels
+            if not one.failed and not one.finished
+        ]
+        busy = [
+            str(one.at_once) for one in self.levels if one.busy and one.finished and not one.failed
+        ]
         if busy:
             said.append(f"{self.name} at {', '.join(busy)} at the same time was {BUSY}.")
         if self.share_key and self.still_gaining:
@@ -410,18 +432,21 @@ async def model_file(
 
 
 def _from_figure(figure: choosing.Figure, last: ModelLevel) -> ModelLevel:
-    """A width's level from its readings: the middle as files a second, and their spread."""
-    finite = figure.readings and math.isfinite(figure.half)
-    if not figure.readings:
-        return replace(last, finished=0, failed=last.failed or last.at_once)
+    """A width's level from its readings: the middle as files a second, and their spread. What
+    failed is the last run's, since a run with a failed file is the width's last."""
+    count = len(figure.readings)
+    busy = figure.discarded > 0
+    if not count:
+        return replace(last, finished=0, busy=busy, readings=0)
+    finite = math.isfinite(figure.half)
     return replace(
         last,
         seconds=last.at_once / figure.middle if figure.middle > 0 else last.seconds,
         finished=last.at_once,
-        failed=0,
         low=min(figure.readings) if finite else None,
         high=max(figure.readings) if finite else None,
-        busy=bool(figure.discarded),
+        busy=busy,
+        readings=count,
     )
 
 

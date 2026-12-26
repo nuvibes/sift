@@ -16,7 +16,7 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 	pressTask: vi.fn(async () => true)
 }));
 
-import RecognitionPane, { deviceWords } from './RecognitionPane.svelte';
+import RecognitionPane, { runningOn } from './RecognitionPane.svelte';
 import { drilldown } from './drilldown.svelte';
 
 function said(html: string) {
@@ -145,12 +145,28 @@ it('lets the claim go when the page is no longer offered', async () => {
 });
 
 it("names the device by the menu's own label, so the line and the menu agree", () => {
-	const entry = { choices: ['cpu', 'nvidia'], choice_labels: ['CPU', 'GPU'] };
+	const entry = {
+		choices: ['auto', 'cpu', 'nvidia', 'amd'],
+		choice_labels: ['Automatic', 'CPU', 'NVIDIA GPU', 'AMD GPU']
+	};
 
-	expect(deviceWords(entry, 'nvidia')).toBe('GPU');
-	expect(deviceWords(entry, 'cpu')).toBe('CPU');
+	expect(runningOn(entry, 'nvidia')).toBe('the NVIDIA GPU');
+	expect(runningOn(entry, 'amd', 'GPU')).toBe('the AMD GPU');
+	expect(runningOn(entry, 'cpu', 'CPU')).toBe('the CPU');
 	// A device the declaration has never heard of is still named, never dropped.
-	expect(deviceWords(entry, 'npu')).toBe('NPU');
+	expect(runningOn(entry, 'npu')).toBe('the NPU');
+	expect(runningOn(entry, null)).toBe('');
+});
+
+it.each([
+	[null, 'Automatic'],
+	['CPU', 'Automatic (CPU)'],
+	['GPU', 'Automatic (GPU)'],
+	['GPU: harbor card, 8 faces together', 'Automatic (GPU: harbor card, 8 faces together)']
+])('says Automatic without "the", settled on %s', (settled, said) => {
+	const entry = { choices: ['auto', 'cpu'], choice_labels: ['Automatic', 'CPU'] };
+
+	expect(runningOn(entry, 'auto', settled)).toBe(said);
 });
 
 it('puts the status and what is in flight in one shaded box under the switch', async () => {

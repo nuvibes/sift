@@ -116,7 +116,11 @@ async def test_the_room_names_the_library_folder_and_is_none_with_nothing_to_wei
     monkeypatch.setattr(shutil, "disk_usage", lambda place: _Usage(0, 0, 10 * _MB))
     room = await _receiving(tmp_path, "f", library).room_for([1])
     assert room == SwapRoom(
-        fits=False, needed=1 + 3 + transfer.ROOM_TO_SPARE, free=10 * _MB, folder="Received"
+        fits=False,
+        needed=1 + 3 + transfer.ROOM_TO_SPARE,
+        spare=transfer.ROOM_TO_SPARE,
+        free=10 * _MB,
+        folder="Received",
     )
 
 

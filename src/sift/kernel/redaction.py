@@ -58,9 +58,6 @@ _ALLOWED_KEYS = frozenset(
         "query_ms",
         "file_size",
         "file_type",
-        "path_exists",
-        "path_readable",
-        "path_size",
         "session_count",
         # A route template, not a place on disk.
         "route",
@@ -227,12 +224,41 @@ _HOSTNAME = _own_hostname()
 _hostname_pattern: tuple[str, re.Pattern[str]] | None = None
 
 
+#: Where a machine's name stands, whatever the name: after a URL's `//`, heading a network path
+#: (its backslashes doubled in a JSON line), after `@`, and before a home network's suffix.
+_AS_A_MACHINE = (
+    r"(?i:(?P<lead>://(?:[^\s/@]*@)?|(?<![\w:/\\])(?:\\{{4}}|\\{{2}}|//)|@){name}\b"
+    r"|\b{name}(?=\.(?:local|lan|home|internal|localdomain)\b))"
+)
+#: A word standing by itself: no segment of a path, no part of a dotted or hyphened name, no
+#: placeholder of a route.
+_BY_ITSELF = r"(?<![\w./\\{{-]){name}(?![\w/\\}}-]|\.\w)"
+
+
 def _hostname_matcher(name: str) -> re.Pattern[str]:
-    """The machine's name as a word, compiled once per name (a test may set another)."""
+    """Where the machine's name is hidden, compiled once per name (a test may set another).
+
+    A name no word can be (a digit or a hyphen in it) goes wherever it is written. A name of
+    letters alone may be a word Sift writes (`/api/desktop`, `desktop.started`), so it goes where
+    a machine's name stands and where it stands by itself, in the machine's own capitals if it
+    has any: a PC named DESKTOP leaves "desktop" readable.
+    """
     global _hostname_pattern
     if _hostname_pattern is None or _hostname_pattern[0] != name:
-        _hostname_pattern = (name, re.compile(rf"(?i)\b{re.escape(name)}\b"))
+        said = re.escape(name)
+        if not name.isalpha():
+            text = rf"(?i)\b{said}\b"
+        else:
+            by_itself = _BY_ITSELF.format(name=said)
+            if name.islower():
+                by_itself = f"(?i:{by_itself})"
+            text = f"{_AS_A_MACHINE.format(name=said)}|{by_itself}"
+        _hostname_pattern = (name, re.compile(text))
     return _hostname_pattern[1]
+
+
+def _hidden_machine(match: re.Match[str]) -> str:
+    return (match.groupdict().get("lead") or "") + REDACTED
 
 
 def _hide_own_names(text: str) -> str:
@@ -246,7 +272,7 @@ def _hide_own_names(text: str) -> str:
                 result = result[: -len(_OS_USERNAME)] + REDACTED
 
     if _HOSTNAME and _HOSTNAME.lower() in result.lower():
-        result = _hostname_matcher(_HOSTNAME).sub(REDACTED, result)
+        result = _hostname_matcher(_HOSTNAME).sub(_hidden_machine, result)
 
     return result
 

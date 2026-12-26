@@ -53,7 +53,6 @@ async def start(queue: JobQueue, mode: Mode, *, actor: Viewer) -> str:
     return await queue.enqueue(
         EXTRA_COPIES,
         {"mode": mode, "title": title_of(mode)},
-        priority=BACKGROUND_PRIORITY,
         requested_by=actor.id,
     )
 

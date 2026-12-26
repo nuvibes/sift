@@ -87,7 +87,7 @@ async def _rewatch(request: Request) -> None:
     """Tell the watcher, if one runs, that the roots changed, rather than wait for a restart."""
     watcher = part_or_none(request, WATCHER)
     if watcher is not None:
-        await watcher.refresh()
+        await watcher.refresh_if_watching()
 
 
 #: Enough for a busy share.
@@ -339,7 +339,7 @@ async def add_root(
     except LibraryError as refusal:
         raise _refused(refusal) from refusal
     await _rewatch(request)
-    # Read it now, since watching only reports later changes; the first-run flow says not to.
+    # Read it now, since watching only reports later changes.
     # The folder-added reaction goes first and may hold the scan behind a benchmark.
     react = part_or_none(request, wiring.ON_FOLDER_ADDED)
     taken_over = await react(root.id, viewer.id, body.scan) if react is not None else False

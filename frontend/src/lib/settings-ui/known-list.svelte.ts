@@ -2,12 +2,11 @@
  * at a time, read a page at a time as the steps reach it. */
 import { untrack } from 'svelte';
 
+import { readTo } from '$lib/api/read-to';
 import { knownPeople, type KnownPerson } from '$lib/people/faces.svelte';
 import { FirstFew } from '$lib/components/common/show-more.svelte';
 
 const KNOWN_PAGE = 50;
-/** The most one read may ask for: the server's page limit. */
-const READ_MOST = 200;
 
 export class KnownList {
 	people = $state<KnownPerson[]>([]);
@@ -33,17 +32,22 @@ export class KnownList {
 			if (words !== this.#for) this.steps.fewer();
 			return words === this.#for ? this.people.length : 0;
 		});
-		await this.#read(words, 0, Math.min(READ_MOST, Math.max(KNOWN_PAGE, held)));
+		await this.#read(words, 0, Math.max(KNOWN_PAGE, held));
 	}
 
-	async #read(words: string, offset: number, limit: number): Promise<void> {
+	async #read(words: string, from: number, count: number): Promise<void> {
 		this.#ask?.abort();
 		const ask = new AbortController();
 		this.#ask = ask;
 		try {
-			const answer = await knownPeople(words, ask.signal, { limit, offset });
+			const answer = await readTo(
+				(offset, limit) => knownPeople(words, ask.signal, { limit, offset }),
+				(one) => one.id,
+				from + count,
+				{ from }
+			);
 			if (ask.signal.aborted) return;
-			this.people = offset === 0 ? answer.items : [...this.people, ...answer.items];
+			this.people = from === 0 ? answer.items : [...this.people, ...answer.items];
 			this.total = answer.total;
 			this.shareable = answer.shareable;
 			this.declined = answer.declined ?? null;

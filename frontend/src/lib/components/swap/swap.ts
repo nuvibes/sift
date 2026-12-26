@@ -421,10 +421,12 @@ export function gaveUp(
 /** A tunnel cut off: not ended, what the guest's Sift does about it, and what to do when it can't.
  * No time is said: a dial is counted, and one can take longer than another. */
 export function cutOffWords(
-	session: Pick<SwapSession, 'role'> & Partial<Pick<SwapSession, 'state' | 'retry_at'>>
+	session: Pick<SwapSession, 'role'> & Partial<Pick<SwapSession, 'state' | 'retry_at' | 'token'>>
 ): string {
 	if (session.role === 'host') {
-		return "The connection was lost. The other person's Sift tries to rejoin a few times, then asks the other person for a new token. If the other person asks you for a new token, send the token below.";
+		return session.token
+			? 'The connection was lost, so send the new token below to the other person to paste in place of the old one.'
+			: "The connection was lost, and a new token to send appears here if the other person's Sift can't rejoin.";
 	}
 	if (gaveUp(session)) {
 		return "The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here.";
@@ -458,6 +460,8 @@ export function keptWords(
 }
 
 /** In the reason's own words; an unknown reason is said as it came. */
+const bothSides = (words: string) => ({ host: words, guest: words });
+
 /* Ends before anything could move, the same whichever way the swap went, by who reads them. */
 const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
 	older: {
@@ -482,10 +486,22 @@ const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
 		guest:
 			"The other person's Sift didn't accept that token, so nothing was sent. The token may be from a swap that has ended, so ask for the one on the other person's screen now."
 	},
+	/* The joining dial never got through, so no connection was ever made. */
+	'not reached': bothSides(
+		"Sift couldn't reach the other person's Sift, so nothing was sent. Join again with the token on the other person's screen."
+	),
+	'tunnel down': bothSides(
+		"Your tunnel couldn't carry the swap, so nothing was sent. Check your tunnel in Settings > Sites and Tunnels, then join again."
+	),
 	/* Swap again: another device than the one it was for tried its token. */
 	'other guest': {
 		host: 'A different device tried to join this swap, so Sift refused the device and sent nothing. Swap again to get a new token.',
 		guest: "The other person's Sift didn't accept that token, so nothing was sent."
+	},
+	/* The key was there at the press and could not be opened when the task came to sign with it. */
+	'device key': {
+		host: "Sift couldn't open the key for your device id, so nothing was sent. Try the swap again.",
+		guest: "Sift couldn't open the key for your device id, so nothing was sent. Try the swap again."
 	},
 	/* Each joining is a guess at the code, so a token tried too often ends the swap. */
 	tried: {
@@ -550,9 +566,17 @@ export function addingWords(
 		: null;
 }
 
-/** Ended, and adding what was received whole before the receipt is written. */
-export const ADDING_RECEIVED =
-	'Adding the files you received. The swap ends when the files are in your library.';
+/** End pressed, and what the receipt still waits for: files received whole are added first, and a
+ *  side that sent hears how many of its files the other side kept. */
+export function endingWords(session: Pick<SwapSession, 'role' | 'two_way' | 'only'>): string {
+	if (isExchange(session)) {
+		return 'Both sides are adding the files received whole before the exchange ends.';
+	}
+	const sends = session.only ? session.only === 'send' : session.role === 'host';
+	return sends
+		? "Waiting for the other person's Sift to add what you sent before the swap ends."
+		: 'Adding the files you received to your library before the swap ends.';
+}
 
 /** Received counts a whole checked file, filed counts one landed; `received` is null once ended. */
 export function receivedWords(
@@ -642,6 +666,14 @@ export function leftOutWords(
 	return lines;
 }
 
+/** Why a saved filter picked offers no files, one line each. */
+export function tooLongWords(filters: SwapWeight['too_long'] | undefined): string[] {
+	return (filters ?? []).map(
+		(one) =>
+			`The saved filter "${one.name}" has more than ${one.most.toLocaleString()} filters, the most a search can hold. Remove some filters from the saved filter to send the files.`
+	);
+}
+
 /**
  * Why Start is off, the screen's own rule: a send-only swap of no files has nothing to send; an
  * exchange still receives; fingerprints go without files; before the weigh, as it was.
@@ -679,7 +711,8 @@ export function roomWords(room: SwapRoom): string {
 	const where = room.folder
 		? `the disk the folder "${room.folder}" is on`
 		: "the disk where Sift keeps received files until they're added to your library";
-	const figures = `${size(room.needed) ?? '0 B'} needed, ${size(room.free) ?? '0 B'} free`;
+	const spare = room.spare ? `, ${size(room.spare)} always left free` : '';
+	const figures = `${size(room.needed - (room.spare ?? 0)) ?? '0 B'} needed${spare}, ${size(room.free) ?? '0 B'} free`;
 	return room.fits
 		? `There's room on ${where}: ${figures}.`
 		: `There isn't enough free space on ${where} for these files: ${figures}. Take fewer, or free some space.`;

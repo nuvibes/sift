@@ -370,7 +370,7 @@ async def test_a_file_that_cannot_be_reached_right_now_is_not_written_down(
 ) -> None:
     """An unreachable file is a moment, not an answer: an empty row would stop it ever being asked
     again, so nothing is written and the next pass tries again."""
-    from sift.kernel.media import MissingAsset, NoReadableCopy
+    from sift.kernel.media_sources import CopiesAway, MissingAsset
     from sift.slices.music import service as service_module
 
     database = await _library(tmp_path)
@@ -378,13 +378,36 @@ async def test_a_file_that_cannot_be_reached_right_now_is_not_written_down(
     service = _service(store)
 
     async def unreachable(content: object, asset_id: str, *, settings: Settings) -> object:
-        raise MissingAsset(asset_id) if why == "missing" else NoReadableCopy(asset_id)
+        raise MissingAsset(asset_id) if why == "missing" else CopiesAway(asset_id)
 
     monkeypatch.setattr(service_module, "resolve_decodable", unreachable)
     try:
         assets = {"asset-1": _Asset("asset-1", "identity-1", "aac")}
         await service.fingerprint(_context("asset-1", assets), settings=Settings())
         assert not await store.has("asset-1")
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_a_file_gone_from_disk_ends_its_task_saying_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The task's end is what marks the file missing, so the next run is not owed work for it."""
+    from sift.kernel.media_sources import CopiesGone
+    from sift.slices.music import service as service_module
+
+    database = await _library(tmp_path)
+    service = _service(MusicStore(database))
+
+    async def gone(content: object, asset_id: str, *, settings: Settings) -> object:
+        raise CopiesGone("no copy is where it was")
+
+    monkeypatch.setattr(service_module, "resolve_decodable", gone)
+    try:
+        assets = {"asset-1": _Asset("asset-1", "identity-1", "aac")}
+        with pytest.raises(CopiesGone):
+            await service.fingerprint(_context("asset-1", assets), settings=Settings())
     finally:
         await database.close()
 

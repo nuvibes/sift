@@ -209,10 +209,9 @@
 			busy={saving}
 			disabled={held}
 			why={whyHeld}
+			disclosure={COPY.fileMore}
 			onclick={() => void view.exportNow()}
-		>
-			<MoreAbout text={COPY.fileMore} />
-		</ActionRow>
+		/>
 		{#if view.saving.running}
 			<p class="saving" role="status">
 				{view.saving.waiting

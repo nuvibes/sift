@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import fnmatch
 import os
+import stat
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -68,23 +69,25 @@ class _Contents:
     named: tuple[Entry, ...] = ()
 
 
-def _read(here: Path, names: Sequence[str] = ()) -> _Contents:
+def _read(here: Path, names: Sequence[str] = (), *, shown: Path | None = None) -> _Contents:
     """The subdirectories of one directory, in reading order, a count of its files, and the files
-    whose names match one of `names` (patterns, any case). No other file is named.
+    whose names match one of `names` (patterns, any case). No other file is named. Each is given
+    under `shown`, where that is what `here` is called.
     Symlinked directories are not followed; an unreadable directory lists as empty."""
     found: list[Entry] = []
     named: list[Entry] = []
     files = 0
     patterns = [name.casefold() for name in names]
+    under = shown or here
     try:
         with os.scandir(here) as entries:
             for entry in entries:
                 if entry.is_dir(follow_symlinks=False):
-                    found.append(_entry(Path(entry.path)))
+                    found.append(_entry(under / entry.name))
                     continue
                 files += 1
                 if any(fnmatch.fnmatchcase(entry.name.casefold(), one) for one in patterns):
-                    named.append(_entry(Path(entry.path)))
+                    named.append(_entry(under / entry.name))
     except OSError:
         return _Contents(entries=(), files=0)
     return _Contents(
@@ -119,6 +122,24 @@ def _top(roots: Sequence[Path]) -> Listing:
     )
 
 
+_KEPT_FROM_SIFT = (
+    "Sift isn't allowed to read that folder. Check who owns the folder and that Sift may read it."
+)
+
+
+def _opens(here: Path) -> None:
+    """Refuse what cannot be listed, by its reason: a folder that is gone or kept from Sift would
+    otherwise list as an empty one."""
+    try:
+        if not stat.S_ISDIR(here.stat().st_mode):
+            raise BrowseRefused("That isn't a folder.")
+        os.scandir(here).close()
+    except PermissionError as exc:
+        raise BrowseRefused(_KEPT_FROM_SIFT) from exc
+    except OSError as exc:
+        raise BrowseRefused("Sift can't find that folder.") from exc
+
+
 def _look(roots: Sequence[Path], requested: Path | None, names: Sequence[str] = ()) -> Listing:
     """The blocking half: resolve, confine, and read. Runs in a thread."""
     if requested is None:
@@ -141,20 +162,33 @@ def _look(roots: Sequence[Path], requested: Path | None, names: Sequence[str] = 
             "them. Choose the folder through Browse the computer running Sift."
         )
 
-    if not here.is_dir():
-        raise BrowseRefused("That isn't a folder.")
+    _opens(here)
 
-    contents = _read(here, names)
+    root, shown = _as_asked(requested, here, reachable)
+    contents = _read(here, names, shown=shown)
     return Listing(
-        path=str(here),
+        path=str(shown),
         entries=contents.entries,
-        breadcrumb=_breadcrumb(_resolved_root_of(here, reachable), here),
+        breadcrumb=_breadcrumb(root, shown),
         file_count=contents.files,
         nothing_granted=False,
         writable=is_writable(here),
         read_only_mount=mount_is_readonly(here),
         files=contents.named,
     )
+
+
+def _as_asked(
+    requested: Path, here: Path, reachable: Sequence[tuple[Path, Path]]
+) -> tuple[Path, Path]:
+    """The folder and its root as the person knows them: a linked folder under its own path, not its
+    target's. The resolved pair where the path asked for is under no stored root as written."""
+    # A step up after a link leads out of the target, so only the resolved path says where.
+    if ".." not in requested.parts:
+        for stored, _resolved in reachable:
+            if requested == stored or stored in requested.parents:
+                return stored, stored / requested.relative_to(stored)
+    return _resolved_root_of(here, reachable), here
 
 
 def _resolved_root_of(here: Path, reachable: Sequence[tuple[Path, Path]]) -> Path:

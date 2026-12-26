@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task counted in files whose types are each a product of the same files: a video waiting for
-its preview, its strip and its fingerprint is one file waiting, not three."""
+"""A task counted in files counts each file once, however many of its tasks wait: its preview, its
+strip and its fingerprint by themselves, and the task of a run that names them."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ import sift.main  # noqa: F401 (every task, and every schema, is declared by imp
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.kernel.settings_registry import get_registered
-from sift.slices.tasks import EVERYTHING, KeepAwake, Selection, TasksService
-from sift.slices.tasks.service import _work_of
+from sift.slices.tasks import EVERYTHING, KeepAwake, Selection, TasksService, TaskState
 from sift.wiring.tasks import TASK_ORDER, rows_products
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("clean_handlers")]
@@ -41,28 +41,8 @@ async def _nothing(at: str, viewer: Viewer, only: Selection = EVERYTHING) -> lis
     return []
 
 
-def test_one_files_products_are_one_file_waiting() -> None:
-    """The night's import: 4,470 previews, 4,473 strips and 12,660 fingerprints were 12,660 files,
-    said as 21,603."""
-    live = {
-        "preview": {"queued": 4470},
-        "sprite": {"queued": 4473},
-        "fingerprint_file": {"queued": 12660},
-    }
-    held = {"preview": 10, "fingerprint_file": 30}
-    types = ("generate", *live)
-    kept = {"live": live, "held": {}, "held_waiting": held, "carried": []}
-
-    summed = _work_of(types, ("previews",), **kept, uncounted=frozenset({"generate"}))  # type: ignore[arg-type]
-    assert (summed.waiting, summed.held) == (21_603, 40)
-    files = _work_of(types, ("previews",), **kept, uncounted=frozenset({"generate"}), per_file=True)  # type: ignore[arg-type]
-    assert (files.waiting, files.held) == (12_660, 30)
-
-
-async def test_the_generate_row_counts_files_not_products(temp_db: Database) -> None:
-    await temp_db.initialize_schema()
-    queue = JobQueue(temp_db)
-    service = TasksService(
+def _service(queue: JobQueue, temp_db: Database) -> TasksService:
+    return TasksService(
         queue=queue,
         read=_Settings().get,
         database=temp_db,
@@ -73,14 +53,57 @@ async def test_the_generate_row_counts_files_not_products(temp_db: Database) -> 
         order=TASK_ORDER,
         products=rows_products({"generate": ("previews", "sprites", "fingerprints")}),
         carriers=("generate", "generate_file"),
-        passes=("generate", "identify"),
         now=lambda: datetime.now().replace(hour=13).timestamp(),
     )
-    for job_type in ("preview", "sprite", "fingerprint_file"):
-        await queue.enqueue(job_type, {"asset_id": "a-video"}, require_handler=False)
-    await queue.enqueue("fingerprint_file", {"asset_id": "a-photo"}, require_handler=False)
 
+
+async def _generate(service: TasksService) -> TaskState:
     rows = {one.task.id: one for one in await service.states(Viewer(id="a", role=Role.ADMIN))}
-
     assert rows["generate"].task.unit[0] == "file"
-    assert rows["generate"].waiting == 2
+    return rows["generate"]
+
+
+@pytest.mark.regression
+async def test_the_generate_row_counts_each_file_once_across_all_its_tasks(
+    temp_db: Database,
+) -> None:
+    """Three files: a video with four tasks of its own and a run's, a second video only a run's,
+    and a photo with one. Eight waiting tasks are three files."""
+    await temp_db.initialize_schema()
+    queue = JobQueue(temp_db)
+    service = _service(queue, temp_db)
+
+    async def add(job_type: str, payload: dict[str, object], at: str | None = None) -> None:
+        await queue.enqueue(job_type, payload, require_handler=False, at=at)
+
+    for job_type in ("preview", "sprite", "fingerprint_file"):
+        await add(job_type, {"asset_id": "a-video"})
+    for product in ("previews", "sprites"):
+        await add("generate_file", {"asset_id": "a-video", "products": [product]})
+    await add("generate_file", {"asset_id": "b-video", "products": ["previews", "sprites"]})
+    await add("generate_file", {"asset_id": "c-video", "products": ["music"]})
+    await add("fingerprint_file", {"asset_id": "a-photo"})
+    # The run's own page walks the library: it is no file.
+    await add("generate", {"products": ["previews"]})
+
+    generate = await _generate(service)
+    assert (generate.waiting, generate.held) == (3, 0)
+
+
+@pytest.mark.regression
+async def test_a_file_is_held_to_quiet_hours_only_when_all_its_tasks_are(
+    temp_db: Database,
+) -> None:
+    await temp_db.initialize_schema()
+    queue = JobQueue(temp_db)
+    service = _service(queue, temp_db)
+    for asset, job_type, at in (
+        ("a-video", "preview", AT_QUIET),
+        ("a-video", "sprite", AT_QUIET),
+        ("b-video", "preview", AT_QUIET),
+        ("b-video", "sprite", AT_NOW),
+    ):
+        await queue.enqueue(job_type, {"asset_id": asset}, require_handler=False, at=at)
+
+    generate = await _generate(service)
+    assert (generate.waiting, generate.held) == (2, 1)

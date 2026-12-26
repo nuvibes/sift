@@ -435,9 +435,9 @@ class Chore(Wire):
     )
     reason: str | None = Field(
         default=None,
-        description="Why this chore is not running although work is outstanding, in one sentence "
-        "('Waiting for quiet hours.' while its task waits for them and the range is shut), or "
-        "null. The same sentence a long pass carries in its own `reason`.",
+        description="Why this chore is not running, in one sentence, or null: 'Waiting for quiet "
+        "hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while "
+        "a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.",
     )
 
 

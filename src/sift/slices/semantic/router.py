@@ -15,7 +15,7 @@ from sift.kernel.access import (
     Viewer,
     Where,
 )
-from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, family_of, time_left
+from sift.kernel.jobs import JobQueue, family_of, time_left
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.switchboard import one_reading
@@ -314,9 +314,7 @@ async def remove_index(
 ) -> IndexRemoved:
     """Throw the whole index away, as a job: how many moments go, and the job."""
     removed = await service.indexed_frames()
-    job_id = await queue.enqueue(
-        SEMANTIC_FORGET, {}, dedupe=True, priority=WAITED_ON_PRIORITY, requested_by=viewer.id
-    )
+    job_id = await queue.enqueue(SEMANTIC_FORGET, {}, dedupe=True, requested_by=viewer.id)
     return IndexRemoved(removed_frames=removed, job_id=job_id)
 
 

@@ -293,6 +293,25 @@ def _repacked(manifest: Path, cache: Path, keep: Callable[[str], bool], *extra: 
     manifest.write_text(json.dumps(entry), encoding="utf-8")
 
 
+@pytest.mark.parametrize("odd", ["msvcp140.dll", "vccorlib140.dll"], ids=["one of it", "beside it"])
+def test_a_pinned_package_holding_a_file_of_another_release_is_refused(
+    tmp_path: Path, odd: str
+) -> None:
+    """Each file is where it belongs and the digest is the pin's, so the mix is what refuses it:
+    carried, a release would load two runtimes that were never built to run together."""
+    manifest, cache = _pinned(tmp_path)
+    _repacked(manifest, cache, lambda name: name != f"{CRT}/{odd}")
+    with zipfile.ZipFile(cache / "vc-crt.zip", "a") as bundle:
+        bundle.write(_dll(tmp_path / "older" / odd, OLD), f"{CRT}/{odd}")
+    _repacked(manifest, cache, lambda _name: True)
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+
+    with pytest.raises(release.ReleaseFailed, match="holds C\\+\\+ runtime of more than one"):
+        release.carry_the_cpp_runtime(runtime, manifest, cache)
+    assert list(runtime.iterdir()) == []
+
+
 def test_an_archive_missing_a_runtime_file_is_refused_by_name(tmp_path: Path) -> None:
     manifest, cache = _pinned(tmp_path)
     _repacked(manifest, cache, lambda name: name != f"{CRT}/msvcp140_1.dll")

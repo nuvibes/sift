@@ -17,7 +17,7 @@ from sift.kernel import lanes
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, VerdictProduct
 from sift.kernel.hardware import HardwareReport
-from sift.slices.media_jobs import activity_families, corrections, jobs, tuning
+from sift.slices.media_jobs import corrections, jobs, share_pace, tuning
 from sift.slices.media_jobs.tests.support import Context
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
@@ -72,12 +72,12 @@ async def test_activity_says_which_library_folders_stopped_answering(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(lanes, "installed", lambda: SimpleNamespace(readings=dict))
-    monkeypatch.setattr(activity_families._SHARE_WAITS, "busiest", lambda *_: None)
+    monkeypatch.setattr(share_pace._SHARE_WAITS, "busiest", lambda *_: None)
     monkeypatch.setattr(lanes, "storage_for", lambda path: SimpleNamespace(key=path.parts[1]))
     monkeypatch.setattr(lanes, "stuck", lambda: {"nas": 1})
 
     folders: Any = _Folders("/nas/Films", "/disk/Local", "/nas/Trips")
-    said = await activity_families._paced_by(folders)
-    assert said == activity_families.NOT_ANSWERING.format(folders="Films and Trips")
+    said = await share_pace._paced_by(folders)
+    assert said == share_pace.NOT_ANSWERING.format(folders="Films and Trips")
     local: Any = _Folders("/disk/Local")
-    assert await activity_families._paced_by(local) is None
+    assert await share_pace._paced_by(local) is None

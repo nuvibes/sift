@@ -66,6 +66,7 @@ from sift.kernel.tests.access_helpers import (
     _somebody,
 )
 from sift.testing.fixtures import Actors, World, hide
+from sift.testing.writes import Writes
 
 # --- counting a dimension
 
@@ -106,12 +107,10 @@ async def test_a_size_band_and_the_filter_it_writes_hold_the_same_files(
     ten megabytes is in the band ABOVE, and the half-open value the row writes returns exactly what
     it counted. Sizes are seeded because a null size is left out of the dimension."""
     await temp_db.execute("UPDATE assets SET size_bytes = ? WHERE id = ?", (1024, world.solo))
-    # Exactly ten megabytes, binary (`size:` scales by 1024): the FIRST byte of the second band.
+    # Exactly ten megabytes, a thousand thousands each: the FIRST byte of the second band.
+    await temp_db.execute("UPDATE assets SET size_bytes = ? WHERE id = ?", (10_000_000, world.twin))
     await temp_db.execute(
-        "UPDATE assets SET size_bytes = ? WHERE id = ?", (10 * 1024**2, world.twin)
-    )
-    await temp_db.execute(
-        "UPDATE assets SET size_bytes = ? WHERE id = ?", (2 * 1024**3, world.loose)
+        "UPDATE assets SET size_bytes = ? WHERE id = ?", (1_000_000_000, world.loose)
     )
 
     counted = {row.value: row.count for row in await access.facet_counts(actors.admin, "size")}
@@ -121,7 +120,7 @@ async def test_a_size_band_and_the_filter_it_writes_hold_the_same_files(
 
     # `1mb..<10mb` returns the file under the cut and not the one on it.
     under = await access.visible_assets(
-        actors.admin, asset_filter=AssetFilter(where=Where("size_max", (10 * 1024**2 - 1,)))
+        actors.admin, asset_filter=AssetFilter(where=Where("size_max", (9_999_999,)))
     )
     assert {item.asset.id for item in under.items} == {world.solo}
 
@@ -794,6 +793,24 @@ async def test_forget_items_drops_every_grant_naming_the_files_that_ended(
         (ObjectType.FOLDER, world.other)
     ]
     assert await access.can_view(actors.guest, world.solo) is False
+
+
+async def test_forget_items_takes_no_write_where_no_grant_names_the_files(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
+    writes = Writes(temp_db, monkeypatch)
+
+    await access.forget_items([world.twin, world.loose])
+    assert writes.opened == 0
+
+    await access.forget_items([world.twin, world.solo])
+    assert writes.opened == 1
+    assert await access.grants_of(actors.guest.id) == []
 
 
 # --- a page continued after a row

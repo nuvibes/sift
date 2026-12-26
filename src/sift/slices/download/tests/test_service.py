@@ -14,7 +14,7 @@ import pytest
 from sift.kernel.access.sites import site_address
 from sift.kernel.db import Database
 from sift.kernel.jobs import Workspaces, register_handler
-from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
+from sift.kernel.jobs.tuning import PRESSED_FILE_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.sql_splice import splice
 from sift.slices.download.service import (
     DownloadService,
@@ -1180,8 +1180,8 @@ async def test_a_download_is_queued_ahead_of_a_library_wide_pass(
         (f"%{download_id}%",),
     )
 
-    assert [row["priority"] for row in rows] == [WAITED_ON_PRIORITY]
-    assert WAITED_ON_PRIORITY < DEFAULT_PRIORITY
+    assert [row["priority"] for row in rows] == [PRESSED_FILE_PRIORITY]
+    assert PRESSED_FILE_PRIORITY < WAITED_ON_PRIORITY
 
 
 # --- What a paused row kept, after a restart ----------------------------------------------------

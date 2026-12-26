@@ -100,6 +100,7 @@
 	 */
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { Tabs } from 'bits-ui';
+	import { goto } from '$app/navigation';
 	import Icon from '$lib/components/Icon.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import Pressable from './Pressable.svelte';
@@ -198,6 +199,15 @@
 
 	function choose(id: string) {
 		if (id !== current) onselect?.(id);
+	}
+
+	/* Gone to in the press itself: the router follows a link a repaint later, and a Back pressed
+	   meanwhile would have its entry replaced by the tab. A modified press stays the browser's. */
+	function follow(event: MouseEvent, href: string | undefined) {
+		if (href === undefined || event.defaultPrevented || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		void goto(href, { replace: true });
 	}
 
 	function press(tab: TabChoice) {
@@ -577,7 +587,7 @@
 				class:here={tab.id === current}
 				href={hrefOf(tab)}
 				aria-current={tab.id === current ? 'page' : undefined}
-				data-sveltekit-replacestate
+				onclick={(event) => follow(event, hrefOf(tab))}
 			>
 				{@render words(tab)}
 			</a>

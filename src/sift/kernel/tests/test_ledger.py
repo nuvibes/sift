@@ -189,23 +189,6 @@ async def test_a_run_opened_during_a_pass_is_left_to_the_next(
     assert run.finished_at is not None and run.settings == {"jobs together": 4}
 
 
-async def test_a_run_left_open_by_a_process_that_stopped_is_closed_at_the_next_start(
-    temp_db: Database,
-) -> None:
-    await temp_db.initialize_schema()
-    book = Ledger(temp_db, families_of=FAMILIES)
-    book.started("probe")
-    book.finished("probe", duration_ms=10, ok=True)
-    run = book.open_run(Family.SCAN)
-    assert run is not None
-    await book._write(run, int(time.time()))  # the minute-by-minute write-through
-
-    again = Ledger(temp_db, families_of=FAMILIES)
-    await again.start()
-    (row,) = await again.recent()
-    assert row.finished_at is not None and row.stopped
-
-
 async def test_a_job_about_many_files_counts_as_that_many(ledger: Ledger) -> None:
     """A scan holding thousands of files is one job and thousands of files; the run counts the
     files.

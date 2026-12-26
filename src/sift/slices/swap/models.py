@@ -414,6 +414,9 @@ class OfferScreen(Wire):
     unfiled_files: int = 0
     unfiled_bytes: int = 0
     held: list[HeldFile] = Field(default=[])
+    #: Files with no fingerprint to compare: those offered, and the videos here still waiting for
+    #: one where a video is offered. A lookalike among them goes unmarked.
+    uncompared: int = 0
 
 
 # The session: the token is answered only to the host who pressed Start, and only once.
@@ -643,6 +646,14 @@ class LeftOut(Wire):
     files: int
 
 
+class TooLongFilter(Wire):
+    """A saved filter picked that has more filters than a search may hold, so it finds no file."""
+
+    id: str
+    name: str
+    most: int
+
+
 class Learns(Wire):
     """What the other side will learn from the offer, counted: the people named and their other
     names, the Sites and Usernames the files are filed under, and the faces sent."""
@@ -657,10 +668,12 @@ class Learns(Wire):
 class SwapRoom(Wire):
     """The free space an answer is weighed against: on the drive with the least to spare, what the
     files need there and what it has. `folder` names the library folder whose drive it is, or is
-    None for the drive received files wait on before they land."""
+    None for the drive received files wait on before they land. `spare` is the part of `needed` the
+    swap leaves free."""
 
     fits: bool
     needed: int
+    spare: int = 0
     free: int
     folder: str | None = None
 
@@ -677,6 +690,7 @@ class SwapWeight(Wire):
     left_out_file: KeptOutFile | None = None
     groups: list[ManifestGroup] = Field(default=[])
     learns: Learns | None = None
+    too_long: list[TooLongFilter] = Field(default=[])
     room: SwapRoom | None = None
 
 

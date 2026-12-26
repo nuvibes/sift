@@ -459,6 +459,43 @@ describe('the band the bar sits in', () => {
 		expect(gridOf().classList.contains('held'), 'the pictures ran under the bar').toBe(true);
 	});
 
+	/* What the page would lay out with as the grid's room is read: the classes it wore then. */
+	function laidOutWith(): string[] {
+		const seen: string[] = [];
+		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+			this: HTMLElement
+		) {
+			if (this.classList.contains('grid')) seen.push(this.className);
+			return this.classList.contains('stage-bar') ? 85 : 0;
+		});
+		return seen;
+	}
+
+	it('is there from the first sight of a wall waiting for its start, with nothing sliding', async () => {
+		const seen = laidOutWith();
+		const wall = draw();
+		wall.opening = true;
+		flushSync();
+		expect(gridOf().classList.contains('unplaced')).toBe(true);
+		seen.length = 0;
+
+		await wall.open();
+		flushSync();
+
+		expect(wall.waiting).toBe(true);
+		const landing = seen.find((one) => one.includes('held') && !one.includes('settling'));
+		expect(landing, 'the cells were seen before their room was given').toContain('unplaced');
+		expect(gridOf().classList.contains('unplaced'), 'the band never eases again').toBe(false);
+	});
+
+	it('eases once the wall is in sight, when a hand reaches for the bar', () => {
+		laidOutWith();
+		draw();
+		reachTheTop();
+		expect(gridOf().classList.contains('held')).toBe(true);
+		expect(gridOf().classList.contains('unplaced')).toBe(false);
+	});
+
 	it('arrives and leaves on the bars\u2019 own token and curves, so a cell never dips', () => {
 		const source = readFileSync(
 			join(dirname(fileURLToPath(import.meta.url)), 'TheaterWall.svelte'),
@@ -472,6 +509,9 @@ describe('the band the bar sits in', () => {
 		);
 		expect(source, 'the room eased under the cells while the wall moved them').toContain(
 			'.wall.following .grid {\ntransition: none;\n}'
+		);
+		expect(source.indexOf('.grid.unplaced {\ntransition: none;\n}')).toBeGreaterThan(
+			source.indexOf('.grid.held {')
 		);
 	});
 });

@@ -162,6 +162,62 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	await expect(rule).toHaveCount(0);
 });
 
+test('the presses of Change location stay inside the sheet on a narrow window', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 420, height: 1000 });
+	const folder = {
+		root_id: roots[0],
+		name: SOURCE,
+		path: join(MEDIA, SOURCE),
+		new_path: join(MEDIA, TARGET)
+	};
+	const base = '**/api/library/roots/change-location';
+	await page.route(`${base}/plan`, (route) => route.fulfill({ json: { folders: [folder] } }));
+	await page.route(`${base}/check`, (route) =>
+		route.fulfill({
+			json: {
+				id: 'k1',
+				state: 'done',
+				folders: [
+					{
+						root_id: roots[0],
+						name: SOURCE,
+						state: 'done',
+						verdict: 'some_missing',
+						said: '3 files are missing.',
+						said_pieces: [],
+						which: [],
+						folders_listed: 1,
+						files_found: 4
+					}
+				]
+			}
+		})
+	);
+	await page.goto('/settings/library');
+	await page.locator('.subject', { hasText: SOURCE }).first().click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'Change location' }).click();
+	const sheet = page.locator('.change-location');
+	// The press takes its field's label as its name.
+	await sheet.getByRole('button', { name: 'New location' }).click();
+	const picker = page.getByRole('dialog').last();
+	await picker.locator('ul.entries button').first().click();
+	await picker.getByRole('button', { name: 'Use this folder' }).click();
+	await sheet.getByRole('button', { name: 'Show library folders' }).click();
+	const check = sheet.getByRole('button', { name: 'Check the new location' });
+	await check.click();
+	const tick = sheet.getByRole('checkbox', { name: 'Go on without the missing files' });
+	await expect(tick).toBeVisible();
+	const [list, ticked, press] = [
+		await sheet.locator('.relocate-folders').boundingBox(),
+		await tick.boundingBox(),
+		await check.boundingBox()
+	];
+	expect(press!.x).toBeGreaterThanOrEqual(list!.x);
+	expect(press!.y - (ticked!.y + ticked!.height)).toBeGreaterThanOrEqual(12);
+});
+
 test('a folder inside a library folder refuses a new place inside a library folder', async ({
 	page
 }) => {

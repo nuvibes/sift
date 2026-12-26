@@ -29,7 +29,15 @@ from sift.kernel.access.history_events import (
     subjects_of,
     verdict_of,
 )
-from sift.kernel.access.history_held import HELD_BACK, HELD_SURELY, Withheld, withheld
+from sift.kernel.access.history_held import (
+    FILES_ALLOW,
+    HELD_BACK,
+    HELD_SURELY,
+    Withheld,
+    files_to_walk,
+    maybe_held,
+    withheld,
+)
 from sift.kernel.access.history_presses import told_again
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause
@@ -160,9 +168,8 @@ _NEAR = """,
          WHERE press_id IN (SELECT press_id FROM page)) AS near"""
 
 # `_FOLDED_PAGE` and `_FOLDED_TOTAL` for an admin, counted as above.
-_ADMIN_PAGE = splice(
-    """
-WITH {{HELD_BACK}}{{UNSHOWN}},
+_ADMIN_LINES = """
+{{UNSHOWN}},
 page AS (
   SELECT c.id AS id, c.decided_at AS decided_at, c.press_id AS press_id
     FROM workbench_decisions c
@@ -170,9 +177,10 @@ page AS (
      AND c.id NOT IN (SELECT id FROM unshown)
    ORDER BY c.decided_at DESC, c.id DESC
    LIMIT :limit OFFSET :offset
-){{LINES}}""",
-    HELD_BACK=HELD_BACK,
-    UNSHOWN=_UNSHOWN,
+){{LINES}}"""
+_ADMIN_PAGE = splice(
+    _ADMIN_LINES,
+    UNSHOWN=splice("WITH {{HELD_BACK}}{{UNSHOWN}}", HELD_BACK=HELD_BACK, UNSHOWN=_UNSHOWN),
     KEPT=splice(_NARROWED, C="c"),
     LINES=_lines(_ADMIN_COUNT, _NEAR),
 )
@@ -183,36 +191,56 @@ _ADMIN_TOTAL = splice(
     COUNT=_ADMIN_COUNT,
 )
 
-# Whether a filing of this admin's has a file still to reach: only then are the files themselves
-# asked, by a statement of its own, since an engine may run a constant subquery before its AND.
-_FILING = "SELECT EXISTS (SELECT 1 FROM visibility_filing WHERE user_id = :viewer) AS filing"
-_ROWS_UNFILED = """
-SELECT EXISTS (SELECT 1 FROM assets a WHERE NOT EXISTS (
-         SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)) AS unfiled
+# The same, with the presses not shown found from the closings instead (`maybe_held`), for a Hidden
+# holding more files than the record has presses. What comes off its lines is asked of the page's
+# own presses after it.
+_LARGE_UNSHOWN = splice(
+    """WITH {{MAYBE_HELD}},
+unshown AS MATERIALIZED (
+  SELECT m.id AS id FROM maybe_held m
+   WHERE NOT EXISTS (SELECT 1 FROM workbench_decisions d
+                      WHERE d.press_id = m.press_id AND {{FILES_ALLOW}}
+{{NOTHING_HIDDEN}})
+)""",
+    MAYBE_HELD=maybe_held(splice(_NARROWED, C="t")),
+    FILES_ALLOW=FILES_ALLOW,
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+_LARGE_PAGE = splice(
+    _ADMIN_LINES, UNSHOWN=_LARGE_UNSHOWN, KEPT=splice(_NARROWED, C="c"), LINES=_lines(_ADMIN_COUNT)
+)
+_LARGE_TOTAL = splice(
+    "{{UNSHOWN}}\nSELECT {{COUNT}} AS total\n", UNSHOWN=_LARGE_UNSHOWN, COUNT=_ADMIN_COUNT
+)
+_PRESSES = """
+SELECT COUNT(*) AS presses FROM workbench_decisions t INDEXED BY ix_workbench_closings
+ WHERE t.closes = 1
 """
 
 
-async def rows_unfiled(database: Database, viewer: Viewer) -> bool:
-    """Whether a file with a place may have no row of this admin's yet."""
-    kept = await database.fetch_one(_FILING, {"viewer": viewer.id})
-    if not (kept and kept["filing"]):
-        return False
-    left = await database.fetch_one(_ROWS_UNFILED, {"viewer": viewer.id})
-    return bool(left and left["unfiled"])
+async def _asked_of_closings(database: Database, values: dict[str, object]) -> bool:
+    """Whether `_LARGE_PAGE` is the page to read: Hidden holds more files than there are presses,
+    or not every file it holds can be told from its rows."""
+    files = await files_to_walk(database, values)
+    if not files:
+        return files is None
+    (held,) = await database.fetch_all(_PRESSES)
+    return files > int(held["presses"])
 
 
-# The presses a narrowing to one kind holds: the closing (its press's newest act) of each act the
-# feed holds that named a thing of that kind, read from the kind's side, so a rare kind costs its
-# own acts.
+# The presses a narrowing to one kind holds: of the presses about a thing of that kind, each with an
+# act the feed holds, which ends at the first one found; so a kind costs its presses, not its acts.
 _KIND_HITS = """
 WITH hits AS MATERIALIZED (
-  SELECT DISTINCT (SELECT x.id FROM workbench_decisions x WHERE x.press_id = d.press_id
-                    ORDER BY x.decided_at DESC, x.id DESC LIMIT 1) AS id
-    FROM workbench_decisions d
-   WHERE d.id IN (SELECT s.decision_id FROM workbench_decision_subjects s WHERE s.kind = :kind)
-     AND d.under IS NULL
-{{NOTHING_HIDDEN}}
+  SELECT t.id AS id
+    FROM workbench_decisions t INDEXED BY ix_workbench_closings
+   WHERE t.closes = 1 AND {{KEPT}}
+     AND EXISTS (SELECT 1 FROM workbench_press_subjects s
+                  WHERE s.press_id = t.press_id AND s.kind = :kind)
+     AND EXISTS (SELECT 1 FROM workbench_decisions d
+                  WHERE d.press_id = t.press_id AND {{FILES_ALLOW}}
 {{FILTERED}}
+{{NOTHING_HIDDEN}})
 )"""
 
 # `_FOLDED_PAGE` narrowed to one kind.
@@ -226,6 +254,8 @@ page AS (
    LIMIT :limit OFFSET :offset
 ){{LINES}}""",
     HITS=_KIND_HITS,
+    KEPT=splice(_NARROWED, C="t"),
+    FILES_ALLOW=FILES_ALLOW,
     LINES=_lines("(SELECT COUNT(*) FROM hits)"),
     NOTHING_HIDDEN=NOTHING_HIDDEN,
     FILTERED=_FILTERED,
@@ -235,6 +265,8 @@ page AS (
 _FOLDED_KIND_TOTAL = splice(
     "{{HITS}}\nSELECT COUNT(*) AS total FROM hits\n",
     HITS=_KIND_HITS,
+    KEPT=splice(_NARROWED, C="t"),
+    FILES_ALLOW=FILES_ALLOW,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
     FILTERED=_FILTERED,
 )
@@ -470,8 +502,10 @@ async def presses_recent(
         (_FOLDED_PAGE, _FOLDED_TOTAL) if kind is None else (_FOLDED_KIND_PAGE, _FOLDED_KIND_TOTAL)
     )
     if kind is None and viewer.is_admin:
-        page, total = _ADMIN_PAGE, _ADMIN_TOTAL
-        values["unfiled"] = int(await rows_unfiled(database, viewer))
+        if await _asked_of_closings(database, values):
+            page, total = _LARGE_PAGE, _LARGE_TOTAL
+        else:
+            page, total = _ADMIN_PAGE, _ADMIN_TOTAL
     rows = [
         dict(row)
         for row in await database.fetch_all(
@@ -496,7 +530,7 @@ async def presses_recent(
     ]
     held: dict[str, _Held] = {}
     if viewer.is_admin and kind is None and not decisions and spans:
-        held = await _stored(database, values, spans, near=str(rows[0]["near"]))
+        held = await _stored(database, values, spans, near=rows[0].get("near"))
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
     # A line of one act that is a receipt may have acts written under it.
     alone = [key for row in rows if (key := str(row["id"])) not in firsts and key in events]
@@ -625,7 +659,9 @@ async def _stored(
     totals = await database.fetch_all(_STORED_TOTALS, {"presses": json.dumps(list(tops))})
     if not totals:
         return {}
-    taken = await withheld(database, values, [str(row["press_id"]) for row in totals], near)
+    acts = sum(int(row["acts"]) for row in totals)
+    presses = [str(row["press_id"]) for row in totals]
+    taken = await withheld(database, values, presses, near, acts=acts)
     held: dict[str, _Held] = {}
     wanted: list[list[object]] = []
     more = 0
@@ -755,7 +791,6 @@ async def _written_under(
     ]  # fmt: skip
     held: dict[str, _Held] = {}
     if viewer.is_admin:
-        values["unfiled"] = int(await rows_unfiled(database, viewer))
         held = await _stored(database, values, spans)
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
     return {

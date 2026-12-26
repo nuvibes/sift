@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* Turning the graphics card on. A SCREEN THAT ONLY SAYS NO IS NOT AN ANSWER. */
 	import { onMount } from 'svelte';
-	import { MoreAbout, ProgressBar } from '$lib/components/common';
+	import { ProgressBar } from '$lib/components/common';
 	import { accelWatch } from '$lib/jobs/accelerator.svelte';
 	import { size } from '$lib/library/facts';
 	import ActionRow from './ActionRow.svelte';
@@ -93,10 +93,10 @@
 			note={COPY.install.note(download, room)}
 			onclick={() => void card.install()}
 		>
-			<MoreAbout>
+			{#snippet disclosure()}
 				<p>{COPY.why}</p>
 				<p>{COPY.install.more}</p>
-			</MoreAbout>
+			{/snippet}
 		</ActionRow>
 	{/if}
 

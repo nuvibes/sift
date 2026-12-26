@@ -959,8 +959,9 @@ class SwapRequests:
         return self._now()
 
     def handed(self, request: SwapRequest) -> tuple[str | None, str | None, int | None]:
-        """The token while the swap waits for the guest's Sift, the code once it has joined, and
-        when the token runs out: read from the running swap, never from a row."""
+        """The token while the swap waits for the guest's Sift and once a cut-off swap has a new one,
+        the code while it is joined, and when the token runs out: read from the running swap, never
+        from a row."""
         if request.session_id is None:
             return None, None, None
         facts = self._sessions.facts(request.session_id)
@@ -972,5 +973,7 @@ class SwapRequests:
         if phase == "open":
             return facts.token, None, expires
         if phase == "moving":
+            if facts.token is not None:
+                return facts.token, None, expires
             return None, facts.code, None
         return None, None, None

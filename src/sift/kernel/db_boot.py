@@ -18,6 +18,7 @@ from sift.kernel.db_base import DatabaseError, Params, Row
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.db_schema import (
     _INVARIANTS,
+    _LAST_IDS,
     SchemaComponent,
     _ordered_components,
     invariants_in_order,
@@ -34,6 +35,7 @@ from sift.kernel.db_statistics import (
 )
 from sift.kernel.db_two_texts import Choosing
 from sift.kernel.db_upkeep import LogUpkeep
+from sift.kernel.ids import go_on_after
 from sift.kernel.log import get_logger, timing_hook
 
 if TYPE_CHECKING:
@@ -247,10 +249,23 @@ class SchemaAtStart(LogUpkeep):
         refused = too_old_to_bring_forward(recorded)
         if refused is not None:
             raise DatabaseError(refused)
+        await self._ids_after_the_last(recorded)
 
         due = [one for one in _ordered_components() if recorded.get(one.name, 0) != one.version]
         uncounted = await self._step(due, recorded) if due else None
         await self._settle_after_steps(uncounted)
+
+    async def _ids_after_the_last(self, recorded: Mapping[str, int]) -> None:
+        """Before anything here mints an id. A damaged file is started on as it stands."""
+        for name, statement in _LAST_IDS.items():
+            if not recorded.get(name):
+                continue
+            try:
+                row = await self.fetch_one(statement)
+            except (sqlite3.DatabaseError, DatabaseError):
+                log.warning("db.last_id_unread", component=name)
+                continue
+            go_on_after(None if row is None or row["last"] is None else str(row["last"]))
 
     async def _versions_as_they_stand(self) -> dict[str, int]:
         """Each component's recorded version. A damaged file is read as it stands: the start goes

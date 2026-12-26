@@ -66,6 +66,7 @@ async def run_import(context: JobContext, *, settings: Settings, reindexer: Rein
             ctx=context,
             settings=settings,
             reindexer=reindexer,
+            probe_priority=context.hands_out_at,
         )
         if outcome.already_at is not None:
             # Nothing landed: the note is the sentence the drop answers with.

@@ -14,6 +14,7 @@ from sift.kernel.access import (
     Viewer,
     Where,
     visibility,
+    visibility_by_media,
     visibility_due,
     visibility_owing,
     visibility_refill,
@@ -100,10 +101,16 @@ async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
     library: Library, moving: Moving
 ) -> None:
     """The steps from visibility 42, on a library that still owes a take: its owing readers have
-    no way of reading kept beside them, and are read from what is owed as they were."""
+    no way of reading kept beside them, and are read from what is owed as they were. The counts by
+    measure alone are dropped, and come out true once what is owed is folded and they are filled."""
     _lib, database = library
     await _press(moving, None)
-    kept = "SELECT * FROM viewer_entity_counts ORDER BY user_id, kind, object_id"
+    measures = ", ".join(f"'{kind}'" for kind in visibility_by_media.BY_MEASURE_KINDS)
+    kept = (
+        f"SELECT * FROM viewer_entity_counts WHERE kind NOT IN ({measures})"  # noqa: S608
+        " ORDER BY user_id, kind, object_id"
+    )
+    # nosemgrep: sift-no-string-built-sql
     before = [tuple(row) for row in await database.fetch_all(kept)]
     async with database.write() as connection:
         # Every view of what is owed reads the column, and the step that names a User writes it.
@@ -112,19 +119,23 @@ async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
         await connection.execute("DROP VIEW visibility_step_owing")
         await connection.execute("ALTER TABLE visibility_owing DROP COLUMN theirs")
         await connection.execute("CREATE VIEW visibility_due_library AS SELECT 1 AS user_id")
-        moved = connection.total_changes
         with structlog.testing.capture_logs() as said:
             await visibility.initialize(connection, 42)
-        # Each of the two steps writes the triggers and records them: one row, twice.
-        assert connection.total_changes == moved + 2
     assert [line["event"] for line in said] == [
         "visibility.owed_read_from_their_files",
         "visibility.hides_unstaged",
+        "visibility.sizes_in_thousands",
     ]
+    # nosemgrep: sift-no-string-built-sql
     assert [tuple(row) for row in await database.fetch_all(kept)] == before
     read = await database.fetch_all("SELECT theirs FROM visibility_owing")
     assert read and {row["theirs"] for row in read} == {0}
     assert await counts_read.apart(database, moving.guests[0].id, every_way=True) == {}
+    while await visibility_refill.next_page(database):
+        pass
+    await visibility_by_media.fill_in_background(database)
+    async with database.write() as connection:
+        assert await visibility.differences(connection) == []
 
 
 async def test_a_later_smaller_loss_leaves_a_reader_read_from_their_files(

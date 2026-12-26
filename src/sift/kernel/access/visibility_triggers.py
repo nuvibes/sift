@@ -171,15 +171,21 @@ def _pair(
     before: Sequence[str],
     after: Sequence[str],
     when: str = "",
+    after_when: str = "",
 ) -> _Named:
-    # The guard is the BEFORE half's alone: AFTER fires only for a change that landed.
+    # `when` is the BEFORE half's alone: AFTER fires only for a change that landed.
     return [
         (
             stem + "_before",
             _trigger(stem + "_before", event, table, before, when=when, timing="BEFORE"),
         ),
-        (stem, _trigger(stem, event, table, after)),
+        (stem, _trigger(stem, event, table, after, when=after_when)),
     ]
+
+
+# Whether the file of the row going is still there. A file's own delete takes its answers and counts
+# whole (`_file_going`) before the cascade takes its rows, which then have nothing left to move.
+_FILE_STAYS = "EXISTS (SELECT 1 FROM assets WHERE id = OLD.asset_id)"
 
 
 def _folders(halves: _Recompute) -> _Named:
@@ -321,7 +327,7 @@ def _memberships(halves: _Recompute, by_table: dict[str, Watched]) -> _Named:
     for table, one in by_table.items():
         events = (
             ("insert", "INSERT", new, ("NEW",), _not_already_held(table, one.keys, updating=False)),
-            ("delete", "DELETE", old, ("OLD",), ""),
+            ("delete", "DELETE", old, ("OLD",), "" if halves.version_13 else _FILE_STAYS),
             (
                 "update",
                 one.update,
@@ -336,7 +342,14 @@ def _memberships(halves: _Recompute, by_table: dict[str, Watched]) -> _Named:
                 held = " AND ".join(guard for guard in (held, f"({either})") if guard)
             stem = "vis_" + table + "_" + verb
             if halves.version_13 or table not in PLAIN_MEMBERSHIPS:
-                made += _pair(stem, event, table, *halves.split(pairs, table=table), when=held)
+                made += _pair(
+                    stem,
+                    event,
+                    table,
+                    *halves.split(pairs, table=table),
+                    when=held,
+                    after_when=_FILE_STAYS if verb == "delete" and not halves.version_13 else "",
+                )
                 continue
             made.append(_filed_once(halves, stem + "_before", event, table, pairs, rows, held))
     return made
@@ -754,7 +767,8 @@ def _viewing(halves: _Recompute, viewed: Watched) -> _Named:
             "DELETE",
             table,
             *halves.split(_EVERY_USER_ONE_FILE.format(asset="OLD.asset_id"), table=table),
-            when=viewed_state("OLD"),
+            when=viewed_state("OLD") + " AND " + _FILE_STAYS,
+            after_when=_FILE_STAYS,
         ),
         *_pair(
             "vis_" + table + "_update",
@@ -783,7 +797,7 @@ def _viewing(halves: _Recompute, viewed: Watched) -> _Named:
             "delete",
             "DELETE",
             "OLD",
-            "OLD.hidden = 1 AND NOT " + viewed_state("OLD"),
+            "OLD.hidden = 1 AND NOT " + viewed_state("OLD") + " AND " + _FILE_STAYS,
         ),
         _hidden(halves, table, "update", update, "NEW", _hidden_alone()),
     ]

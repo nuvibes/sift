@@ -28,6 +28,8 @@ import {
 	cutOffWords,
 	gaveUp,
 	endedWords,
+	endingWords,
+	roomWords,
 	joinSwap,
 	keptWords,
 	inFours,
@@ -61,6 +63,7 @@ const OFFER = {
 	shared_file: null,
 	unfiled_files: 0,
 	unfiled_bytes: 0,
+	uncompared: 0,
 	held: []
 };
 
@@ -198,8 +201,11 @@ describe('a swap cut off by a tunnel', () => {
 	});
 
 	it('says the connection was lost and that the tries to rejoin end, with no time for them', () => {
-		expect(cutOffWords({ role: 'host' })).toBe(
-			"The connection was lost. The other person's Sift tries to rejoin a few times, then asks the other person for a new token. If the other person asks you for a new token, send the token below."
+		expect(cutOffWords({ role: 'host', token: null })).toBe(
+			"The connection was lost, and a new token to send appears here if the other person's Sift can't rejoin."
+		);
+		expect(cutOffWords({ role: 'host', token: 'the-new-one' })).toBe(
+			'The connection was lost, so send the new token below to the other person to paste in place of the old one.'
 		);
 		const trying = {
 			role: 'guest',
@@ -400,6 +406,47 @@ describe('what the receiver and the picks say', () => {
 		expect(endedWords(session({ ...ended, role: 'host' }))).toBe(
 			"The other person's Sift didn't accept that token, so nothing was sent."
 		);
+	});
+
+	it('says a swap that never got through was not reached, never lost', () => {
+		const ended = (end_reason: string) =>
+			endedWords(session({ state: 'failed', end_reason, role: 'guest' }));
+		expect(ended('not reached')).toBe(
+			"Sift couldn't reach the other person's Sift, so nothing was sent. Join again with the token on the other person's screen."
+		);
+		expect(ended('tunnel down')).toBe(
+			"Your tunnel couldn't carry the swap, so nothing was sent. Check your tunnel in Settings > Sites and Tunnels, then join again."
+		);
+	});
+
+	it('says what End still waits for, by what this side does', () => {
+		const sent = "Waiting for the other person's Sift to add what you sent before the swap ends.";
+		const received = 'Adding the files you received to your library before the swap ends.';
+		expect(endingWords(session({ role: 'host' }))).toBe(sent);
+		expect(endingWords(session({ role: 'guest' }))).toBe(received);
+		expect(endingWords(session({ role: 'host', two_way: true, only: 'receive' }))).toBe(received);
+		expect(endingWords(session({ role: 'guest', two_way: true, only: 'send' }))).toBe(sent);
+		expect(endingWords(session({ role: 'host', two_way: true }))).toBe(
+			'Both sides are adding the files received whole before the exchange ends.'
+		);
+	});
+
+	it('says the free space kept back apart from what the files need', () => {
+		const spare = 256 * 1024 ** 2;
+		const room = { fits: true, needed: 5_200_000 + spare, spare, free: 500_000_000_000 };
+		expect(roomWords({ ...room, folder: 'Inbox' })).toBe(
+			'There\'s room on the disk the folder "Inbox" is on: 5.2 MB needed, 268 MB always left free, 500 GB free.'
+		);
+	});
+
+	it('says a key that would not open is the cause on both sides, never a lost connection', () => {
+		for (const role of ['host', 'guest'] as const)
+			for (const two_way of [false, true])
+				expect(
+					endedWords(session({ state: 'failed', end_reason: 'device key', role, two_way }))
+				).toBe(
+					"Sift couldn't open the key for your device id, so nothing was sent. Try the swap again."
+				);
 	});
 
 	it('says received and filed, and only filed where the count is not said', () => {

@@ -95,9 +95,11 @@ async function draw(over: Partial<Props>): Promise<void> {
 const sheet = () => document.querySelector<HTMLElement>('.merge-sheet');
 const text = () => sheet()?.textContent?.replace(/\s+/g, ' ') ?? '';
 const lines = () =>
-	[...document.querySelectorAll('.merge-sheet li')].map((one) =>
-		one.textContent?.replace(/\s+/g, ' ').trim()
-	);
+	[...document.querySelectorAll('.merge-sheet li')].map((one) => {
+		const line = one.cloneNode(true) as HTMLElement;
+		line.querySelector('.moving')?.remove();
+		return line.textContent?.replace(/\s+/g, ' ').trim();
+	});
 const act = () =>
 	[...document.querySelectorAll<HTMLButtonElement>('.merge-sheet .buttons button')].at(-1);
 
@@ -225,6 +227,21 @@ it('says a Site published under one that goes is moved, not removed', async () =
 			"marram, published under Bryn Calloway, is published under Nadia Vance instead, and isn't removed"
 		);
 	});
+});
+
+it('lists the files that move, except of a Site whose listing holds more than moves', async () => {
+	const offered = () => sheet()?.querySelector('.moving button')?.textContent?.trim();
+	await saysOf({ files: 2 });
+	expect(offered()).toBe('Show each');
+	unmount(drawn!);
+
+	mocks.weigh.mockResolvedValue(weighed({ files: 2, children: 1 }));
+	await draw({ ids: ['p1', 'p2'], kind: 'site', withButton: false, open: true });
+	await vi.waitFor(() => {
+		flushSync();
+		expect(lines()[0]).toBe('2 files move to Nadia Vance');
+	});
+	expect(offered()).toBeUndefined();
 });
 
 it('merges songs by their files alone, promising nothing about names', async () => {

@@ -9,12 +9,13 @@ from pathlib import Path
 import pytest
 
 from sift.kernel.config import Settings
-from sift.kernel.content import Root
+from sift.kernel.content import LibraryStore, Root
 from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities
 from sift.slices.library_roots import jobs, scan_pass
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 from sift.slices.library_roots.tests.test_scan_count import _files, _run_count, _run_scan
+from sift.wiring.work_ahead import _walks_to_read
 
 pytestmark = pytest.mark.usefixtures("handlers")
 
@@ -42,6 +43,29 @@ async def test_a_count_writes_the_kinds_to_read_and_the_folder_is_counted(
     unread = await job_queue.files_to_read([jobs.SCAN])
     assert unread.uncounted == 0
     assert unread.by_kind == {"image": 3.0, "video": 1.0, "gif": 1.0}
+
+
+async def test_a_walk_is_of_a_folder_read_before_once_a_whole_walk_of_it_ended(
+    job_queue: JobQueue,
+    capabilities: SystemCapabilities,
+    service: LibraryService,
+    settings: Settings,
+    reindexer: RecordingReindexer,
+    library_store: LibraryStore,
+    root: Root,
+    root_path: Path,
+) -> None:
+    draw(root_path / "still.png", "testsrc2=size=32x32:rate=1")
+    first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
+    never_read = await _walks_to_read(job_queue, library_store)
+    assert (never_read.uncounted, never_read.read_before) == (1, 0)
+
+    await _run_count(job_queue, capabilities, service)
+    await _run_scan(job_queue, capabilities, settings, service, reindexer, first)
+    await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
+
+    again = await _walks_to_read(job_queue, library_store)
+    assert (again.uncounted, again.read_before) == (1, 1)
 
 
 async def test_a_scans_progress_is_files_read_and_a_finished_read_leaves_nothing(

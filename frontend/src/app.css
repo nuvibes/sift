@@ -1198,6 +1198,8 @@
 	   primitive, so no two panes can start their controls in different places. */
 	--settings-control-col: 15rem;
 	--settings-control-col-wide: min(26rem, 60%);
+	/* The least a number box in that column takes: two digits, or a short word for zero. */
+	--settings-number-min: 4.75rem;
 	/* The widest a page of READING is allowed to get: settings, forms, prose.
 	 *
 	 * An absolute length rather than a share of the window, and that is the rule rather than a
@@ -2533,6 +2535,8 @@ input[type='search']::-webkit-search-cancel-button {
    screen elsewhere could reasonably want for something of its own. */
 .sheet .buttons {
 	display: flex;
+	/* Two long presses take a line each on a phone, rather than running off the sheet. */
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: var(--space-2);
 }

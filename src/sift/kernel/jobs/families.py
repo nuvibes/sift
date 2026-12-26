@@ -124,6 +124,11 @@ BACKGROUND: frozenset[str] = frozenset(
 )
 
 
+#: Tasks that look for a pass's work and are no run of it: its row counts them as work under way,
+#: with no files of their own, and its Pause and Cancel take them too.
+CHECKS: dict[str, Family] = {"library_reconcile": Family.SCAN}
+
+
 #: Which family each product's work is counted under, as its coordinator's type says nothing.
 PRODUCT_FAMILIES: dict[str, Family] = {
     "thumbnails": Family.GENERATE,

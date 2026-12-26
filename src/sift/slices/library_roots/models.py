@@ -122,7 +122,7 @@ class NewRoot(Wire):
 
     abs_path: str = Field(min_length=1)
     vault: bool = False
-    #: False in the first-run flow, so a scan does not compete with setting up.
+    #: False adds the folder unread; no screen asks for it.
     scan: bool = True
 
 

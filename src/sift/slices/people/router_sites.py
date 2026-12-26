@@ -32,6 +32,7 @@ from sift.kernel.access.history_entity import history_of_site, press_files_page
 from sift.kernel.changes import told_whole
 from sift.kernel.covers import CoveredEvent, history_covered
 from sift.kernel.db import Database
+from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam
@@ -40,6 +41,8 @@ from sift.kernel.text import clean_token_text
 from sift.kernel.wire import FacetCounts, FacetValue, HistoryFilesPage
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
+from sift.slices.people import deleting_task
+from sift.slices.people.merge_paged import SITE
 from sift.slices.people.models import (
     MAX_NAME,
     SiteDetailsWrite,
@@ -438,6 +441,7 @@ async def delete_site(
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     forgets: Annotated[ForgetGoneSeam, Depends(wiring.forget_gone)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Response:
     """Delete a site, every grant that named it, and what it recorded about where files came from.
@@ -451,8 +455,11 @@ async def delete_site(
     was_under = await service.assets_of_site(site_id)
     if not await service.delete_site(viewer, site_id):
         raise _missing()
-    # The site's name and its other names were indexed on each of those files, and the usernames that
-    # carried them have gone.
-    await reindexer.touched_many(was_under)
+    if await service.still_deleting(SITE, site_id):
+        await deleting_task.start(queue, SITE, by=viewer.id)
+    else:
+        # The site's name and its other names were indexed on each of those files, and the usernames
+        # that carried them have gone.
+        await reindexer.touched_many(was_under)
     await forgets.forget_gone("site", site_id, name=site.name, by=viewer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

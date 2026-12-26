@@ -106,6 +106,7 @@ NAMED_KINDS: Final = frozenset(
 
 #: What each kind is called now, the one definition the writer and the history reader share.
 #: An asset answers in the file page's order: title, name on disk, then the name it arrived under.
+#: A person or Site being deleted keeps its name with a space after it (`deleting.FREE_THE_NAME`).
 NAME_NOW: Final[Mapping[str, str]] = {
     "asset": (
         "SELECT a.id AS id, COALESCE(NULLIF(a.title, ''),"
@@ -114,8 +115,8 @@ NAME_NOW: Final[Mapping[str, str]] = {
         " a.original_filename) AS name"
         " FROM assets a WHERE a.id IN (?*)"  # nosemgrep: sift-no-asset-sql-outside-kernel
     ),
-    "person": "SELECT id AS id, name AS name FROM people WHERE id IN (?*)",
-    "site": "SELECT id AS id, name AS name FROM sites WHERE id IN (?*)",
+    "person": "SELECT id AS id, rtrim(name) AS name FROM people WHERE id IN (?*)",
+    "site": "SELECT id AS id, rtrim(name) AS name FROM sites WHERE id IN (?*)",
     "tag": "SELECT id AS id, name AS name FROM tags WHERE id IN (?*)",
     "collection": "SELECT id AS id, name AS name FROM collections WHERE id IN (?*)",
     "photo_set": "SELECT id AS id, name AS name FROM photo_sets WHERE id IN (?*)",

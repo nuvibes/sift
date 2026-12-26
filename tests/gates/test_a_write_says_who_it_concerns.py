@@ -677,6 +677,10 @@ SILENT: dict[str, str] = {
         "writes running passes through `_write` and closes them through `_finish`, which rings"
         " the jobs bell"
     ),
+    "kernel.jobs.ledger.close": (
+        "as Sift stops: ends the passes whose work is done through `_finish`, which rings the jobs"
+        " bell, and writes the others through `_write`"
+    ),
     "kernel.jobs.ledger._write": (
         "a running pass's figures written through while its jobs run; the queue's own writes ring"
         " the jobs bell Activity follows (`JobQueue._writing`)"

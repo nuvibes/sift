@@ -20,6 +20,7 @@ beforeEach(() => {
 	out = {};
 	recorder.shown = null;
 	recorder.failed = false;
+	recorder.unread = false;
 	held.get.mockImplementation((path: string) =>
 		path === '/diagnosis'
 			? Promise.resolve({ running: null, kept: [] })
@@ -46,7 +47,12 @@ it('says nothing of a failure to read the one no longer wanted', async () => {
 	await second;
 	out['/diagnosis/r1'].refuse(new Error('offline'));
 	await first;
-	expect(recorder.failed).toBe(false);
+	expect(recorder.unread).toBe(false);
+
+	const wanted = recorder.open('r3');
+	out['/diagnosis/r3'].refuse(new Error('offline'));
+	await wanted;
+	expect(recorder.unread, 'the one still wanted is said').toBe(true);
 });
 
 it('shows none once a recording has started, nor over the verdict of the one stopped', async () => {

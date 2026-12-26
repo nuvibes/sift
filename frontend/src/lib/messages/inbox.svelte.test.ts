@@ -29,6 +29,7 @@ beforeEach(() => {
 		const unread = held.filter((one) => !one.read).length;
 		if (path === '/messages/unread') return { unread };
 		const { offset, limit } = options!.query;
+		if (limit > 200) throw new Error('refused');
 		return { messages: held.slice(offset, offset + limit), total: held.length, unread };
 	}) as never);
 	vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
@@ -63,6 +64,35 @@ describe('the list', () => {
 
 		inbox.fewer();
 		expect(inbox.messages).toHaveLength(FIRST_FEW);
+	});
+
+	it('adds as many as are drawn on each press', async () => {
+		held = Array.from({ length: 50 }, (_, n) => message(n));
+		const inbox = await opened();
+		const drawn = [];
+		while (inbox.messages.length < held.length) {
+			await inbox.more();
+			drawn.push(inbox.messages.length);
+		}
+		expect(drawn).toEqual([10, 20, 40, 50]);
+	});
+
+	it('is read past what the server hands over in one answer, by a press and by the bell', async () => {
+		held = Array.from({ length: 500 }, (_, n) => message(n));
+		const inbox = await opened();
+		for (let press = 0; press < 6; press += 1) await inbox.more();
+		expect(inbox.messages).toHaveLength(320);
+
+		vi.mocked(api.get).mockClear();
+		await inbox.again();
+		expect(inbox.messages).toHaveLength(320);
+		expect(reads()).toEqual([
+			['/messages', { offset: 0, limit: 200 }],
+			['/messages', { offset: 200, limit: 120 }]
+		]);
+
+		await inbox.more();
+		expect(inbox.messages.map((one) => one.id)).toEqual(held.map((one) => one.id));
 	});
 
 	it('says it failed only where nothing could be drawn', async () => {

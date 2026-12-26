@@ -6,6 +6,7 @@
  */
 
 import { api } from '$lib/api/client';
+import { readTo } from '$lib/api/read-to';
 import type { components } from '$lib/api/schema';
 import { filesNamed, place, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import type { Verb } from '$lib/components/common/verbs';
@@ -34,38 +35,30 @@ export const REQUESTS_HREF = sectionHref(SWAPS_SECTION.requests);
 /** Where an admin opens a guest: Settings, under Users. */
 export const USERS_HREF = '/settings/users';
 
-/** Requests read at a time, and the most the server hands over in one answer. */
+/** Requests read at a time. */
 export const REQUESTS_A_PAGE = 20;
-const MOST_A_PAGE = 200;
 
 export function askForSwap(assetIds: string[], things: AskedThing[] = []): Promise<MySwapRequest> {
 	return api.post<MySwapRequest>('/swap/requests', { body: { asset_ids: assetIds, things } });
 }
 
-/** The first `wanted` requests, at least a page of them, in as few answers as hold them; with
- * `holding`, as many more as it takes to reach that one. */
-async function readTo<T extends { id: string }>(
+/** The first `wanted` of a list, at least a page of them; with `holding`, on to that one. */
+function pageOf<T>(
 	path: Parameters<typeof api.get>[0],
+	keyOf: (row: T) => string,
 	wanted: number,
 	holding?: string
 ): Promise<RequestPage<T>> {
-	const upTo = Math.max(REQUESTS_A_PAGE, wanted);
-	const found = new Map<string, T>();
-	let offset = 0;
-	for (;;) {
-		const limit = upTo > offset ? Math.min(MOST_A_PAGE, upTo - offset) : MOST_A_PAGE;
-		const page = await api.get<RequestPage<T>>(path, { query: { limit, offset } });
-		for (const one of page.items) found.set(one.id, one);
-		offset += limit;
-		const reached = holding === undefined || found.has(holding);
-		if (offset >= page.total || (offset >= upTo && reached)) {
-			return { items: [...found.values()], total: page.total };
-		}
-	}
+	return readTo(
+		(offset, limit) => api.get<RequestPage<T>>(path, { query: { limit, offset } }),
+		keyOf,
+		Math.max(REQUESTS_A_PAGE, wanted),
+		{ holding }
+	);
 }
 
 export function myRequests(wanted = 0, holding?: string): Promise<RequestPage<MySwapRequest>> {
-	return readTo<MySwapRequest>('/swap/requests/mine', wanted, holding);
+	return pageOf<MySwapRequest>('/swap/requests/mine', (one) => one.id, wanted, holding);
 }
 
 /** The next files of a request, from where the list has got to. */
@@ -84,8 +77,7 @@ export function sentBefore(id: string, offset: number): Promise<SentFiles> {
 
 /** The guests who were sent files in swaps opened for their requests, the newest sending first. */
 export function guestsSent(wanted = 0): Promise<RequestPage<GuestSent>> {
-	const limit = Math.min(MOST_A_PAGE, Math.max(REQUESTS_A_PAGE, wanted));
-	return api.get<RequestPage<GuestSent>>('/swap/sent', { query: { limit, offset: 0 } });
+	return pageOf<GuestSent>('/swap/sent', (one) => one.guest_id, wanted);
 }
 
 /** The next files one guest was sent, newest first. */
@@ -98,7 +90,7 @@ export function withdrawRequest(id: string): Promise<void> {
 }
 
 export function everyRequest(wanted = 0, holding?: string): Promise<RequestPage<SwapRequestRow>> {
-	return readTo<SwapRequestRow>('/swap/requests', wanted, holding);
+	return pageOf<SwapRequestRow>('/swap/requests', (one) => one.id, wanted, holding);
 }
 
 /** Approve leaves out the files the guest was already sent, unless `sendAgain`. */

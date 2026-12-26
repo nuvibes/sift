@@ -15,24 +15,31 @@ from sift.kernel.access import groups
 from sift.kernel.access.held_places import FOLDER_HELD, ROOT_HELD
 from sift.kernel.access.history_names import names_now
 from sift.kernel.access.kept_counts import only_in_hidden
+from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Effect, ObjectType, Viewer
 from sift.kernel.db import Database, Row
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
 
-_THINGS = """
+_THINGS = splice(
+    """
 SELECT object_type, object_id, effect, NULL AS guest, COUNT(*) OVER () AS total
   FROM acl_group_grants
- WHERE group_id = :group
+ WHERE group_id = :group AND {{STAYS}}
  ORDER BY object_type, object_id, effect
  LIMIT :limit OFFSET :offset
-"""
+""",
+    STAYS=staying("object_type", "object_id"),
+)
 
 #: The one thing of each group that was given only one.
-_ONLY = """
+_ONLY = splice(
+    """
 SELECT group_id, object_type, object_id, effect, NULL AS guest FROM acl_group_grants
- WHERE group_id IN (SELECT value FROM json_each(?))
-"""
+ WHERE group_id IN (SELECT value FROM json_each(?)) AND {{STAYS}}
+""",
+    STAYS=staying("object_type", "object_id"),
+)
 
 #: A share only this group gives a guest in it: what `guest_groups._LOST_WITH` counts, by row.
 _LOSING = splice(
@@ -46,11 +53,12 @@ SELECT given.object_type, given.object_id, 'share' AS effect, u.username AS gues
        AND a.object_id IS NULLIF(given.object_id, '') AND a.effect = 'share'
  WHERE mine.group_id = :group
    AND EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = a.id)
-   AND NOT {{ANOTHER_GIVES}}
+   AND NOT {{ANOTHER_GIVES}} AND {{STAYS}}
  ORDER BY u.username, u.id, given.object_type, given.object_id
  LIMIT :limit OFFSET :offset
 """,
     ANOTHER_GIVES=groups.ANOTHER_GROUP_GIVES,
+    STAYS=staying("given.object_type", "given.object_id"),
 )
 
 #: A library folder's name, and the folder Browse opens for it.

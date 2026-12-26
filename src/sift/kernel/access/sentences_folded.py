@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 
 from sift.kernel.access.sentences_edited import _value_said, passes_of, setting_changed
 from sift.kernel.access.sentences_feed import (
@@ -334,6 +335,36 @@ def _folded_delete(
     return said(by, " deleted ", what, why)
 
 
+def _from_templates(
+    verb: str,
+    by: str,
+    object_kind: str | None,
+    kinds: Sequence[str],
+    payload: Mapping[str, object],
+    subjects_said: Callable[[Sequence[str], bool], Line],
+    objects_said: Callable[[bool], Line],
+) -> Line:
+    """The act's template with its things in it. Kinds the act words apart are a clause each: a
+    group of guests is created, never "added to the library" beside a tag."""
+    has_object = bool(objects_said(False))
+    worded: dict[str, list[str]] = {}
+    each: Sequence[str | None] = kinds or [None]
+    for kind in each:
+        # `by` too: a save says whose device it went to, or a fold of your own saves would say
+        # "their device".
+        template = _template(verb, object_kind, kind, has_object, payload, by=by)
+        worded.setdefault(template, []).extend([kind] if kind else [])
+
+    def filled(template: str, of: Sequence[str]) -> Line:
+        subjects = slot("subjects", partial(subjects_said, of))
+        return _fill(template, {"by": said(by), **subjects, **slot("object", objects_said)})
+
+    if len(worded) == 1:
+        return filled(*worded.popitem())
+    clauses = [filled(template.removeprefix("{by} "), of) for template, of in worded.items()]
+    return said(by, " ", listed(clauses, None))
+
+
 def _folded_from_template(
     *,
     verb: str,
@@ -360,13 +391,13 @@ def _folded_from_template(
     kinds = kinds or list(by_kind)
     always = act is not None and act.kinded
 
-    def subjects_said(with_kind: bool) -> Line:
+    def subjects_said(of: Sequence[str], with_kind: bool) -> Line:
         # A press whose acts recorded no subject this viewer may be told about still says how
         # many: in the words the act counts in ("3 files"), never "3 times".
         return listed(
             [
                 things_said(k, by_kind[k], counts.get(k, 0), kind_said=with_kind, always=always)
-                for k in kinds
+                for k in of
             ]
         ) or counted_line(acts, act.counted if act is not None else "files")
 
@@ -380,30 +411,13 @@ def _folded_from_template(
         named = {k: things_said(k, by_kind[k], counts.get(k, 0), always=True) for k in kinds}
         line = _folded_delete(by, acts, named, payload)
     elif recognized:
-        line = said(by, " recognized ", objects_said(False), " in ", subjects_said(False))
+        line = said(by, " recognized ", objects_said(False), " in ", subjects_said(kinds, False))
     elif verb == "enriched" and not many_objects and objects and objects[0].text == by:
         # A box filling in on its own is the line's actor and its object both: said once, as one
         # act says it (`_filled_in`), never "FansDB filled in 3 Sites from FansDB".
-        line = said(by, " filled in ", subjects_said(False))
+        line = said(by, " filled in ", subjects_said(kinds, False))
     else:
-        # `by` too: a save says whose device it went to, or a fold of your own saves would say
-        # "their device".
-        template = _template(
-            verb,
-            object_kind,
-            kinds[0] if kinds else None,
-            bool(objects_said(False)),
-            payload,
-            by=by,
-        )
-        line = _fill(
-            template,
-            {
-                "by": said(by),
-                **slot("subjects", subjects_said),
-                **slot("object", objects_said),
-            },
-        )
+        line = _from_templates(verb, by, object_kind, kinds, payload, subjects_said, objects_said)
     if _tailed(by, task, verb, object_kind, recognized=recognized):
         # Several acts on one file read one file's name: "from the file's name".
         several = None if counts.get("asset", 0) == 1 else TASK_TAIL_MANY.get(task or "")

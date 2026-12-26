@@ -368,6 +368,12 @@ export function headlineWords(
 			return 'This device ran out of disk space';
 		case 'not taken':
 			return `${other} didn't accept the token`;
+		case 'not reached':
+			return `Sift couldn't reach ${deviceWords(receipt)}`;
+		case 'tunnel down':
+			return "Your tunnel couldn't carry the swap";
+		case 'device key':
+			return "Sift couldn't open the key for your device id";
 		default:
 			return `The ${noun} ended`;
 	}

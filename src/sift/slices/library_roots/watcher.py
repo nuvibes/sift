@@ -297,6 +297,15 @@ class LibraryWatcher:
         self._reattach_seconds = reattach_seconds
         self._known: set[str] | None = None
         self._matching = asyncio.Lock()
+        self._switching = asyncio.Lock()
+
+    async def follow(self, *, wanted: bool) -> None:
+        """Watch, or stop watching, from now on; nothing where that is already so."""
+        async with self._switching:
+            if wanted and self._task is None:
+                await self.start()
+            elif not wanted and self._task is not None:
+                await self.stop()
 
     async def start(self) -> None:
         """Begin watching every root in the background; attaching can walk a slow share for minutes."""
@@ -307,6 +316,11 @@ class LibraryWatcher:
         """Wait until the observers are attached, which `start` does not."""
         if self._attaching is not None:
             await self._attaching
+
+    async def refresh_if_watching(self) -> None:
+        """`refresh` after a change to the library folders; nothing while nobody wants a watch."""
+        if self._task is not None:
+            await self.refresh()
 
     async def refresh(self) -> None:
         """Match the watches to the library folders: drop the removed and moved, attach the rest."""
@@ -332,13 +346,25 @@ class LibraryWatcher:
                 running = self._reattaching.get(root.id)
                 if root.id in self._watches or (running is not None and not running.done()):
                     continue
-                watching = await asyncio.to_thread(self._observe, root, loop)
+                watching = await self._attached(root, loop)
                 if watching is not None:
                     self._keep(root, watching)
                 # After attaching, so a file landing between the two belongs to one of them.
                 if first or (root.id in (self._known or set()) and root.id not in moved):
                     await self._catch_up(root.id)
             self._known = set(roots)
+
+    async def _attached(
+        self, root: Root, loop: asyncio.AbstractEventLoop
+    ) -> tuple[BaseObserver, _Events] | None:
+        """One root's new watch. A cancel does not wait out a slow share: the watch is let go of
+        when it does attach."""
+        attaching = asyncio.ensure_future(asyncio.to_thread(self._observe, root, loop))
+        try:
+            return await asyncio.shield(attaching)
+        except asyncio.CancelledError:
+            attaching.add_done_callback(_let_go_late)
+            raise
 
     def _keep(self, root: Root, watching: tuple[BaseObserver, _Events]) -> None:
         """Record a watch that attached, under its root. On the loop."""
@@ -654,7 +680,12 @@ class LibraryWatcher:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
-        await asyncio.to_thread(self._stop_observers)
+        # A refresh under way finishes first, or it would keep a watch past this.
+        async with self._matching:
+            self._pending.clear()
+            # So the next start catches up on every folder.
+            self._known = None
+            await asyncio.to_thread(self._stop_observers)
 
 
 def _let_go(watching: list[BaseObserver], handlers: list[_Events]) -> None:
@@ -679,6 +710,17 @@ def _let_go(watching: list[BaseObserver], handlers: list[_Events]) -> None:
     asking.join(_STOP_SECONDS * 2)
     if asking.is_alive():
         log.warning("library.watch_stop_abandoned", observers=len(watching))
+
+
+def _let_go_late(attaching: asyncio.Future[tuple[BaseObserver, _Events] | None]) -> None:
+    """A watch nobody waits for any more attached: let go of it, off the loop."""
+    if attaching.cancelled() or attaching.exception() is not None:
+        return
+    late = attaching.result()
+    if late is not None:
+        threading.Thread(
+            target=_let_go, args=([late[0]], [late[1]]), name="library-watch-late", daemon=True
+        ).start()
 
 
 WATCHER: Part[LibraryWatcher] = Part("watcher")

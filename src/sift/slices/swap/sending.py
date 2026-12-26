@@ -376,6 +376,26 @@ class _Sending(_Figures):
         await self._release(out)
         self._stir()
 
+    def received_whole(self, said: object) -> None:
+        """The files the other side's last word says it received whole, whose own word went with
+        its stream. One this side never sent all of is passed over."""
+        if not isinstance(said, list):
+            return
+        moved_until = self.last_moved_at
+        for index in said:
+            if not isinstance(index, int) or isinstance(index, bool):
+                continue
+            out = self.outgoing.get(index)
+            put = self.put.get(index, {})
+            if out is None or not set(range(out.count)) <= put.keys() | out.landed:
+                continue
+            for chunk in put:
+                self._count(index, chunk)
+            del self.outgoing[index]
+            self.done_files.add(index)
+        # Those bytes crossed before the end, not when the word came.
+        self.last_moved_at = moved_until
+
     async def _release(self, out: _Outgoing) -> None:
         """The stripped copy goes once its file is settled and no share of it is on a stream."""
         if out.index not in self.outgoing and not out.holders:

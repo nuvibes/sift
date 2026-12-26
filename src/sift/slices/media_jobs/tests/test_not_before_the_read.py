@@ -22,21 +22,24 @@ from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs.activity_families import (
     AFTER_THE_BENCHMARK,
     CALCULATING_THE_COUNT,
-    PACE_WINDOW_SECONDS,
-    PACED_BY_SHARE,
     PAUSED_FOR_THE_BENCHMARK,
-    ShareWaits,
+    _counting,
     _families,
+    _listing_again,
     _running_together,
     not_before_the_read,
     not_known_yet,
     pictured_in_the_read,
 )
 from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.share_pace import PACE_WINDOW_SECONDS, PACED_BY_SHARE, ShareWaits
 
 pytestmark = pytest.mark.unit
 
+#: What a folder never read leaves without a time.
+EVERY_ROW = _counting(FilesToRead(uncounted=1))
 ROUTER = sys.modules[not_known_yet.__module__]
+share_pace = sys.modules[ShareWaits.__module__]
 ROUTES = sys.modules["sift.slices.media_jobs.router"]
 
 
@@ -173,6 +176,54 @@ async def test_while_a_folder_is_uncounted_nothing_from_the_scan_on_shows_a_time
         assert row.time_unknown == CALCULATING_THE_COUNT
 
 
+async def test_while_a_folder_read_before_is_listed_again_only_the_scan_row_waits_for_it() -> None:
+    """Its files are in the library's own count already, so the passes after the read know what
+    they have left."""
+    ledger = _Book()
+
+    families = await _families(
+        _first_import(),
+        ledger,  # type: ignore[arg-type]
+        Switchboard(),
+        unread=FilesToRead(uncounted=2, read_before=2),
+    )
+
+    assert families["scan"].time_unknown == CALCULATING_THE_COUNT
+    for family in ("generate", "fingerprint", "identify", "semantic"):
+        row = families[family]
+        assert row.time_unknown is None, f"{family} waits for a listing it does not need"
+        assert row.quick_seconds is not None
+
+
+async def test_one_folder_never_read_among_those_listed_again_holds_every_time() -> None:
+    families = await _families(
+        _first_import(),
+        _Book(),  # type: ignore[arg-type]
+        Switchboard(),
+        unread=FilesToRead(uncounted=2, read_before=1),
+    )
+
+    for family in ("scan", "generate", "fingerprint", "identify", "semantic"):
+        assert families[family].time_unknown == CALCULATING_THE_COUNT
+
+
+def test_a_read_listing_a_folder_it_read_before_leaves_a_pass_its_own_range() -> None:
+    measuring = _family("Scan", waiting=48, quick=None, slow=None).model_copy(
+        update={"time_unknown": "Measuring."}
+    )
+    answer = {"scan": measuring, "generate": _family("Generate", waiting=230, quick=60, slow=100)}
+
+    listing = not_before_the_read(dict(answer), listing=True)["generate"]
+    reading = not_before_the_read(dict(answer))["generate"]
+
+    assert (listing.quick_seconds, listing.time_unknown) == (60, None)
+    assert (reading.quick_seconds, reading.time_unknown) == (None, "Measuring.")
+    # With files listed and not read yet a pass waits for the read, whatever folder is listed.
+    assert _listing_again(FilesToRead(uncounted=1, read_before=1))
+    assert not _listing_again(FilesToRead({"video": 4.0}, uncounted=1, read_before=1))
+    assert not _listing_again(None)
+
+
 async def test_once_every_folder_is_counted_the_files_left_include_the_unread_ones() -> None:
     book = _Book()
 
@@ -216,34 +267,34 @@ def test_the_share_is_named_on_each_pass_with_a_task_running_and_on_no_other() -
     )
     said = "Reading is limited by the network share that holds Films."
 
-    assert not_known_yet({"scan": read}, uncounted=0, pace=said)["scan"].pace == said
+    assert not_known_yet({"scan": read}, counting=(), pace=said)["scan"].pace == said
     idle = read.model_copy(update={"outstanding": 0, "running": 0})
-    assert not_known_yet({"scan": idle}, uncounted=0, pace=said)["scan"].pace is None
+    assert not_known_yet({"scan": idle}, counting=(), pace=said)["scan"].pace is None
     # Work waiting with nothing of it running reads nothing from the share: no blame.
     held = read.model_copy(update={"outstanding": 11, "running": 0})
-    assert not_known_yet({"scan": held}, uncounted=0, pace=said)["scan"].pace is None
+    assert not_known_yet({"scan": held}, counting=(), pace=said)["scan"].pace is None
     making = _family("Generate", waiting=9, quick=30, slow=60).model_copy(update={"running": 3})
-    answer = not_known_yet({"scan": held, "generate": making}, uncounted=0, pace=said)
+    answer = not_known_yet({"scan": held, "generate": making}, counting=(), pace=said)
     assert (answer["scan"].pace, answer["generate"].pace) == (None, said)
 
 
 def test_while_a_folder_is_uncounted_no_row_says_a_time() -> None:
     read = _family("Scan", waiting=20, quick=30, slow=30)
     blank = _family("Generate", waiting=20, quick=None, slow=None)
-    answer = not_known_yet({"scan": read, "generate": blank}, uncounted=2)
+    answer = not_known_yet({"scan": read, "generate": blank}, counting=EVERY_ROW)
     assert (answer["scan"].quick_seconds, answer["scan"].time_unknown) == (
         None,
         CALCULATING_THE_COUNT,
     )
     assert answer["generate"].time_unknown == CALCULATING_THE_COUNT
     waiting = blank.model_copy(update={"reason": "Waiting for Generate."})
-    kept = not_known_yet({"scan": read, "identify": waiting}, uncounted=2)["identify"]
+    kept = not_known_yet({"scan": read, "identify": waiting}, counting=EVERY_ROW)["identify"]
     assert (kept.reason, kept.time_unknown) == ("Waiting for Generate.", None)
 
 
 def test_a_pass_with_no_row_is_left_out_while_a_folder_is_uncounted() -> None:
     read = _family("Scan", waiting=20, quick=30, slow=60)
-    answer = not_known_yet({"scan": read}, uncounted=2)
+    answer = not_known_yet({"scan": read}, counting=EVERY_ROW)
     assert list(answer) == ["scan"] and answer["scan"].time_unknown == CALCULATING_THE_COUNT
 
 
@@ -258,13 +309,13 @@ class _Folders:
 async def test_the_share_setting_the_pace_is_named_by_its_folders(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(ROUTER.lanes, "installed", lambda: SimpleNamespace(readings=dict))
-    monkeypatch.setattr(ROUTER._SHARE_WAITS, "busiest", lambda *_: "nas")
+    monkeypatch.setattr(share_pace.lanes, "installed", lambda: SimpleNamespace(readings=dict))
+    monkeypatch.setattr(share_pace._SHARE_WAITS, "busiest", lambda *_: "nas")
 
     def storage_for(path: Any) -> SimpleNamespace:
         return SimpleNamespace(key="nas" if path.parts[1] == "nas" else "disk")
 
-    monkeypatch.setattr(ROUTER.lanes, "storage_for", storage_for)
+    monkeypatch.setattr(share_pace.lanes, "storage_for", storage_for)
     films, shows, trips = "/nas/Films", "/nas/Shows", "/nas/Trips"
     named = {
         (films,): "Films",
@@ -274,13 +325,15 @@ async def test_the_share_setting_the_pace_is_named_by_its_folders(
         (trips, films, shows, "/nas/Zoo", "/nas/Art"): "Art, Films and 3 more",
     }
     for where, folders in named.items():
-        said = await ROUTER._paced_by(_Folders(*where))
+        said = await share_pace._paced_by(_Folders(*where))
         assert said == PACED_BY_SHARE.format(folders=folders)
-    assert await ROUTER._paced_by(_Folders("/disk/Local")) is None
+    assert await share_pace._paced_by(_Folders("/disk/Local")) is None
     given = {"nas": {"remote": True, "achieved_mb_per_second": 23.04}}
-    monkeypatch.setattr(ROUTER.lanes, "installed", lambda: SimpleNamespace(readings=lambda: given))
+    monkeypatch.setattr(
+        share_pace.lanes, "installed", lambda: SimpleNamespace(readings=lambda: given)
+    )
     # The share's own count leaves out what the tools read through it: no figure is said.
-    said = await ROUTER._paced_by(_Folders(films))
+    said = await share_pace._paced_by(_Folders(films))
     assert said == "Reading is limited by the network share that holds Films."
 
 

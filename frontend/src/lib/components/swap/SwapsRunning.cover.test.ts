@@ -64,6 +64,23 @@ it('are read further once the ones held are all shown', async () => {
 	]);
 });
 
+it('are read past what the server hands over in one answer', async () => {
+	mocks.read.mockImplementation(async (from: number, count: number) => ({
+		items: Array.from({ length: Math.min(count, 230 - from) }, (_, at) => swap(from + at)),
+		total: 230
+	}));
+	await draw();
+
+	for (let press = 0; press < 6; press += 1) {
+		document.querySelector<HTMLButtonElement>('.show-more [data-step="more"]')!.click();
+		await settle();
+		await settle();
+	}
+
+	expect(rows()).toHaveLength(230);
+	expect(mocks.read.mock.calls.every(([, count]) => count <= 200)).toBe(true);
+});
+
 it('says to open one that is at any other step', async () => {
 	mocks.read.mockResolvedValue({ items: [swap(1, 'confirmed')], total: 1 });
 	await draw();

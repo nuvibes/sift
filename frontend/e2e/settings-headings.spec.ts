@@ -182,3 +182,22 @@ test('and enough groups are drawn across Settings for that to have meant anythin
 	}
 	expect(groups).toBeGreaterThanOrEqual(40);
 });
+
+test('a heading with a button beside it starts where a heading without one does', async ({
+	page
+}) => {
+	await page.goto('/settings/performance');
+	await drawn(page);
+	const gaps = await page.locator('.section-body .heading-line').evaluateAll((lines) =>
+		lines
+			.filter((line) => line.querySelector('h2'))
+			.map((line) => ({
+				button: line.querySelector(':scope > .actions') !== null,
+				down: Math.round(
+					line.querySelector('h2')!.getBoundingClientRect().top - line.getBoundingClientRect().top
+				)
+			}))
+	);
+	expect(gaps.some((one) => one.button)).toBe(true);
+	for (const one of gaps) expect(one.down).toBe(0);
+});

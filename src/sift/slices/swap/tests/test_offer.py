@@ -54,6 +54,9 @@ class _NoFilters:
     async def saved_filter(self, viewer: Viewer, saved_id: str) -> AssetFilter | None:
         return None
 
+    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
+        return None
+
 
 class _SavedFilters:
     """The search feature's saved filters, parsed by its own compiler: the shape the composition
@@ -69,6 +72,9 @@ class _SavedFilters:
             if kept.id == saved_id and kept.kind == ASSET_WALL:
                 return await self._compiler.constrain(viewer, QueryParams(kept.query))
         return None
+
+    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
+        return await self._service.past_the_most(viewer, saved_id)
 
 
 @dataclass

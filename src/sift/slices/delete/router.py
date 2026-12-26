@@ -260,6 +260,9 @@ class DeleteReach(Wire):
     inside_archives: int
     #: The refusal in the server's words, or None.
     why: str | None = None
+    #: How many are in a folder Sift may not write in, and what the delete would say of it.
+    unwritable: int = 0
+    unwritable_why: str | None = None
 
 
 @router.post("/assets/delete/check", dependencies=[Depends(csrf_protect)])
@@ -269,9 +272,11 @@ async def check_delete(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DeleteReach:
     """Whether the sheet may offer the disk tier for these files. Admin-only; writes nothing."""
-    inside = await deleter.inside_archives(body.asset_ids, actor=viewer)
+    inside, unwritable, refusal = await deleter.reach(body.asset_ids, actor=viewer)
     why = None if inside == 0 else INSIDE_AN_ARCHIVE if inside == 1 else INSIDE_AN_ARCHIVE_MANY
-    return DeleteReach(inside_archives=inside, why=why)
+    return DeleteReach(
+        inside_archives=inside, why=why, unwritable=unwritable, unwritable_why=refusal or None
+    )
 
 
 class FolderDeleted(Wire):

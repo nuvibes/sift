@@ -4,7 +4,7 @@ import type { Searchable } from './search';
 import { sayDuration } from '$lib/shell/duration';
 import { sayWindow } from '$lib/shell/when';
 import { CALCULATING } from '$lib/jobs/calculating';
-import { counted } from '$lib/entity/entity-counts';
+import { counted, filesSaid } from '$lib/entity/entity-counts';
 
 /* The two hand-drawn blocks' addresses, so a search result and a link can ring them the way a
    setting's row is rung. */
@@ -180,6 +180,9 @@ export const COPY = {
 		models: 'Installed models',
 		modelOn: (name: string, device: string) => `${name} on the ${device === 'cpu' ? 'CPU' : 'GPU'}`,
 		files: (each: number) => `${each.toFixed(2)} files a second`,
+		/* A level whose files failed, some or all; its rate where it was timed before they did. */
+		levelFailed: (failed: number, atOnce: number, each: number) =>
+			`${each > 0 ? `${COPY.measure.files(each)}, then` : `${COPY.measure.unmeasuredShort}:`} ${failed < atOnce ? `${counted(failed)} of ${filesSaid(atOnce)}` : filesSaid(failed)} failed`,
 		perFile: (seconds: number, memory?: number | null, gpu?: number | null) =>
 			`One task takes about ${seconds.toFixed(1)} seconds for each file.${memory ? ` One task takes up to ${counted(memory)} MB of memory.` : ''}${gpu ? ` Loading the model took ${counted(gpu)} MB on the GPU.` : ''}`,
 		cannotStart: "Couldn't start the benchmark.",

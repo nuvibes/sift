@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
-from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
+from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, PRESSED_PRIORITY
 from sift.kernel.jobs.worker_pool import WorkerPool, registered_alone
 from sift.slices.faces import folder_import
 from sift.slices.faces import jobs as faces_jobs
@@ -105,10 +105,10 @@ def test_a_fetch_somebody_pressed_goes_in_front_of_the_library_wide_work(
 
     answer = client.post("/api/faces/weights/fetch")
 
-    assert priority_of(db_path(client), answer.json()["job_id"]) == WAITED_ON_PRIORITY
+    assert priority_of(db_path(client), answer.json()["job_id"]) == PRESSED_PRIORITY
     fetches = pressed_by(db_path(client), faces_jobs.FACE_FETCH_WEIGHTS)
     assert [who is not None for who in fetches] == [True]
-    assert WAITED_ON_PRIORITY < DEFAULT_PRIORITY, "a press would run LAST"
+    assert PRESSED_PRIORITY < DEFAULT_PRIORITY, "a press would run LAST"
 
 
 def _fetches(client: TestClient, *, end: str | None = None) -> dict[str, dict[str, object]]:

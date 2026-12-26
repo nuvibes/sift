@@ -535,3 +535,12 @@ describe('a run, and which way it paints', () => {
 		expect(selection.ordered(items)).toEqual(['a', 'b', 'c', 'd']);
 	});
 });
+
+it('gives an act the order things were picked in, and leaves a list it did not pick alone', () => {
+	const picks = new Selection();
+	for (const id of ['c', 'a', 'b', 'd']) picks.toggle(id);
+	expect(picks.ordered(['a', 'b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd']);
+	expect(picks.asPicked(['a', 'b', 'c', 'd'])).toEqual(['c', 'a', 'b', 'd']);
+	expect(picks.asPicked(['b', 'c'])).toEqual(['c', 'b']);
+	expect(picks.asPicked(['b', 'x', 'a'])).toEqual(['b', 'x', 'a']);
+});

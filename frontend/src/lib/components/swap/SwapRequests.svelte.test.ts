@@ -193,6 +193,10 @@ it('shows the first few requests and reads more as they are asked for', async ()
 
 	expect(held.mine).toHaveBeenLastCalledWith(25, undefined);
 	expect(drawn.querySelectorAll('.list > li')).toHaveLength(8);
+
+	drawn.querySelector<HTMLElement>('[data-step="fewer"]')?.click();
+	await settle();
+	expect(drawn.querySelectorAll('.list > li'), 'the first few again').toHaveLength(5);
 });
 
 const row = (state: string, more: object = {}) => ({

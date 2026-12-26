@@ -282,6 +282,21 @@ def storages_of_assets(
     return storages
 
 
+async def close_the_last_runs(app: FastAPI, store: Storage, queue: JobQueue) -> None:
+    """Close the runs the last process left open, once the ledger knows what each task is called.
+    A damaged library opens read-only: nothing is closed, nor once the check finds damage here."""
+    if not store.database.damage.writing_stopped:
+        with suppress(LibraryDamaged):
+            await wiring.part_of_app(app, wiring.LEDGER).start(await queue.due_by_type())
+
+
+async def keep_the_open_runs(app: FastAPI, store: Storage, queue: JobQueue) -> None:
+    """The workers have stopped: end the runs whose work is done, and write the others through."""
+    if not store.database.damage.writing_stopped:
+        with suppress(LibraryDamaged):
+            await wiring.part_of_app(app, wiring.LEDGER).close(await queue.due_by_type())
+
+
 async def build_workers(
     app: FastAPI,
     store: Storage,
@@ -304,11 +319,6 @@ async def build_workers(
         # Which product each maker's job type is for, from `Product.governed_by`.
         products_of=_makers_of(wiring.part_of_app(app, importing.PRODUCTS)),
     )
-    # A damaged library opens read-only (the read-only start): nothing is closed, nor once the
-    # start-up check finds damage while this closes.
-    if not store.database.damage.writing_stopped:
-        with suppress(LibraryDamaged):
-            await book.start()
     set_stage_sink(book.stage)
     provide(app, wiring.LEDGER, book)
     book.first_prices = wiring.part_of_app(app, performance.SELF_TEST_RUNNER).prices

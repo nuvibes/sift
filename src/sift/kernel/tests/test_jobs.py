@@ -1449,7 +1449,7 @@ async def test_the_live_lookups_read_the_live_rows_index(job_queue: JobQueue) ->
     await job_queue.enqueue(kind, {"asset_id": "A", "shape": 2})
     assert await job_queue.any_live(kind, [{"asset_id": "A"}, {"asset_id": "A", "shape": 2}])
     assert not await job_queue.any_live(kind, [{"asset_id": "A"}, {"asset_id": "B"}])
-    for sql, params in ((_PENDING_LIKE, (kind, "{}")), (_LIVE_LIKE, (kind, '["{}"]'))):
+    for sql, params in ((_PENDING_LIKE, (kind, "{}")), (_LIVE_LIKE, (kind, '["{}"]', None))):
         explained = "EXPLAIN QUERY PLAN " + sql  # nosemgrep: sift-no-string-built-sql
         db = job_queue._db
         plan = await db.fetch_all(explained, params)  # nosemgrep: sift-no-string-built-sql

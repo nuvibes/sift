@@ -17,7 +17,13 @@ from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger, security_event
 from sift.kernel.vocabulary import Subject
 from sift.slices.auth.crypto import Hasher
-from sift.slices.auth.errors import NoSuchUser, NotAGuestUser, TooManyRenames, UsernameTaken
+from sift.slices.auth.errors import (
+    NoSuchUser,
+    NotAGuestUser,
+    TooManyRenames,
+    UnusableUsername,
+    UsernameTaken,
+)
 from sift.slices.auth.invites import (
     Invite,
     Invited,
@@ -27,7 +33,12 @@ from sift.slices.auth.invites import (
     who_is_invited,
 )
 from sift.slices.auth.keys import MasterKeyStore
-from sift.slices.auth.passwords import generated_password, generated_username, validate_password
+from sift.slices.auth.passwords import (
+    generated_password,
+    generated_username,
+    holds_line_break,
+    validate_password,
+)
 from sift.slices.auth.second_step import forget_codes
 from sift.slices.auth.tuning import (
     GENERATED_NAME_ATTEMPTS,
@@ -93,6 +104,16 @@ _SPEND_RENAME = "UPDATE users SET renames = renames + 1 WHERE id = ?"
 _RESET_RENAME_WINDOW = "UPDATE users SET renames = 1, renames_since = ? WHERE id = ?"
 
 _DELETE_USER = "DELETE FROM users WHERE id = ?"
+
+
+def clean_username(username: str) -> str:
+    """The name without its outer spaces, or a refusal for one no sign-in form can type."""
+    cleaned = username.strip()
+    if not cleaned:
+        raise UnusableUsername("A username can't be blank.")
+    if holds_line_break(cleaned):
+        raise UnusableUsername("A username can't contain a line break.")
+    return cleaned
 
 
 def _user_from_row(row: Row) -> User:
@@ -169,9 +190,7 @@ class ManagedUsers:
 
     async def create_guest(self, by: Viewer, username: str, password: str) -> User:
         """Add a guest with a password an admin chooses and hands over; a guest holds no key."""
-        cleaned = username.strip()
-        if not cleaned:
-            raise UsernameTaken("A username can't be blank.")
+        cleaned = clean_username(username)
         validate_password(password)
         password_hash = await self._hash(self._hasher.hash, password)
         user_id = new_id()
@@ -251,9 +270,7 @@ class ManagedUsers:
         The master key is salted, not derived from the name, so nothing is re-wrapped; no session
         ends. The name check and the write share one transaction.
         """
-        cleaned = username.strip()
-        if not cleaned:
-            raise UsernameTaken("A username can't be blank.")
+        cleaned = clean_username(username)
 
         async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
             existing = list(await connection.execute_fetchall(_MANAGED_USER_BY_ID, (user_id,)))

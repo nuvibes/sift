@@ -184,6 +184,12 @@
 		hide();
 	}
 
+	/* A press on a greyed control opens nothing, and the label is its answer: why it is greyed. */
+	function onPointerPress(event: Event) {
+		const control = (event.target as HTMLElement | null)?.closest('button, input, textarea');
+		if (!control?.matches(':disabled')) onPress();
+	}
+
 	/** A pending check that focus really left, on its own timer. */
 	let leaving: ReturnType<typeof setTimeout> | undefined;
 
@@ -246,8 +252,8 @@
 	onfocusin={onFocus}
 	onfocusout={onFocusOut}
 	onkeydown={onKeydown}
-	onpointerdowncapture={onPress}
-	onclickcapture={onPress}
+	onpointerdowncapture={onPointerPress}
+	onclickcapture={onPointerPress}
 >
 	<span class="target" aria-describedby={shown ? id : undefined}>
 		{@render children()}

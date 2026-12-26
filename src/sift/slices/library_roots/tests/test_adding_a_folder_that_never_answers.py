@@ -72,6 +72,7 @@ QUESTIONS: dict[str, tuple[Any, str]] = {
     "where the path leads": (Path, "resolve"),
     "whether it is a folder": (Path, "is_dir"),
     "whether it may be read": (os, "access"),
+    "whether it may be listed": (os, "scandir"),
 }
 
 

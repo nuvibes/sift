@@ -90,7 +90,7 @@ describe('Drawer', () => {
 	it('closes on Escape over the page', () => {
 		const onclose = vi.fn();
 		draw({ open: true, onclose });
-		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
 		expect(onclose).toHaveBeenCalledTimes(1);
 	});
@@ -103,7 +103,7 @@ describe('Drawer', () => {
 		document
 			.querySelector('.page-thing')!
 			.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
 		expect(onclose).not.toHaveBeenCalled();
 		expect(sheet.getAttribute('aria-hidden')).toBe('false');

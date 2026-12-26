@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from sift.kernel import wiring
-from sift.kernel.content import ContentStore
+from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.jobs import JobQueue, WorkAhead, by_itself_job_types, registered_families
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import FilesToRead
@@ -164,11 +164,16 @@ def _declare_readiness(
     queue.switchboard.declare_window(Family.IDENTIFY, products.night_start)
 
 
-async def _walks_to_read(queue: JobQueue) -> FilesToRead:
+async def _walks_to_read(queue: JobQueue, library: LibraryStore) -> FilesToRead:
     """Not the probes: tens of thousands wait during an import, and none is a walk."""
     quiet = by_itself_job_types()
     walks = [kind for kind, family in registered_families().items() if family is Family.SCAN]
-    return await queue.files_to_read([kind for kind in walks if kind not in quiet])
+    unread = await queue.files_to_read([kind for kind in walks if kind not in quiet])
+    for root_id in unread.uncounted_in:
+        top = await library.root_folder(root_id)
+        # A folder's time is recorded only at the end of a whole walk of it.
+        unread.read_before += top is not None and top.seen_mtime is not None
+    return unread
 
 
 def build_work_ahead(
@@ -180,7 +185,9 @@ def build_work_ahead(
 ) -> None:
     """What is still to come per kind of job, and whether each pass can run at all."""
     # Each counter belongs to whoever owns the record it reads.
-    ahead = WorkAhead(live_files=queue.live_files, to_read=partial(_walks_to_read, queue))
+    ahead = WorkAhead(
+        live_files=queue.live_files, to_read=partial(_walks_to_read, queue, store.library)
+    )
     ahead.register(media_jobs.PROBE, store.content.unread_count)
 
     # One counter per pass; a run's page job weighs nothing, or its files would count twice.

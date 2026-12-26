@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS work_runs (
   started_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL,
   finished_at  INTEGER,
+  -- 0 ended by itself, 1 (`BY_HAND`) or 2 (`INTERRUPTED`).
   stopped      INTEGER NOT NULL DEFAULT 0,
   jobs_done    INTEGER NOT NULL DEFAULT 0,
   jobs_failed  INTEGER NOT NULL DEFAULT 0,
@@ -195,12 +196,12 @@ ON CONFLICT(id) DO UPDATE SET
   ended_with = excluded.ended_with
 """
 
-#: A run left open by a process that stopped is closed at the moment it was last written.
-_CLOSE_INTERRUPTED = """
-UPDATE work_runs
-   SET finished_at = updated_at, stopped = 1
- WHERE finished_at IS NULL
-"""
+#: A run's `stopped`: somebody canceled it, or Sift stopped with its work unfinished.
+BY_HAND, INTERRUPTED = 1, 2
+
+#: The runs a process that stopped left open, each closed at the moment it was last written.
+_LEFT_OPEN = "SELECT * FROM work_runs WHERE finished_at IS NULL ORDER BY started_at, id"
+_CLOSE_LEFT_OPEN = "UPDATE work_runs SET finished_at = updated_at, stopped = ? WHERE id = ?"
 
 #: WHAT ONE ITEM OF THIS KIND OF WORK COST, over the last few hundred finished jobs (kept a week):
 #: only job rows hold each item's cost, where a run holds one mean. Divided by `units`, as a walk

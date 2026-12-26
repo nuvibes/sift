@@ -44,20 +44,12 @@ function accepting() {
 }
 
 describe('adding a library folder', () => {
-	it('reads it straight away unless told not to', async () => {
+	it('never asks for it to be left unread: every add is read', async () => {
 		const fetched = accepting();
 
 		await new Library().addRoot('/media/photos');
 
-		expect(sentBody(fetched).scan).toBe(true);
-	});
-
-	it('and can be told to add it without reading it yet', async () => {
-		const fetched = accepting();
-
-		await new Library().addRoot('/media/photos', false);
-
-		expect(sentBody(fetched).scan).toBe(false);
+		expect(sentBody(fetched)).toEqual({ abs_path: '/media/photos' });
 	});
 });
 
@@ -90,21 +82,7 @@ describe('reading the library from an effect', () => {
 });
 
 describe('what adding a folder says out loud', () => {
-	/* NO SCAN, NO SENTENCE ABOUT READING. Setup adds folders with the scan switched off, on
-	 * purpose: somebody three questions from the end of a walk has not been told the machine is
-	 * about to be taken. */
-	it('says the folder was added when nothing was queued to read it', async () => {
-		accepting();
-		const library = new Library();
-
-		await library.addRoot('D:\\media\\Holiday', false);
-
-		const said = toasts.items.at(-1)?.message ?? '';
-		expect(said).toContain('Sift has added Holiday');
-		expect(said).not.toContain('reading');
-	});
-
-	it('and says it is reading when a scan really was queued', async () => {
+	it('says it is reading the folder', async () => {
 		accepting();
 		const library = new Library();
 

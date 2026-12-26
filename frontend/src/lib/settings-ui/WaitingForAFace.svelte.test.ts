@@ -190,7 +190,7 @@ it('draws the list on the pane, Remove first and Create a person last', async ()
 	expect(presses).toEqual(['Remove', 'Create a person']);
 });
 
-it('draws a first five on the pane and five more a press, never scrolling it inside the pane', async () => {
+it('draws a first five on the pane and more by a press, never scrolling it inside the pane', async () => {
 	const many = Array.from({ length: 12 }, (_, index) => ({
 		...WREN,
 		entry_id: `e${index}`,

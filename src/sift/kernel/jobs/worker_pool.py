@@ -53,6 +53,7 @@ from sift.kernel.jobs.registry import (
     _KEEPS_URGENCY,
     _NAMES,
     _NOT_GATED,
+    _OUTLIVES_ITS_FILE,
     _TRAILS,
     _UNLISTED,
     _URGENCY,
@@ -127,6 +128,7 @@ __all__ = [
     "_NAMES",
     "_NOT_GATED",
     "_NO_HANDLER",
+    "_OUTLIVES_ITS_FILE",
     "_TRAILS",
     "_UNLISTED",
     "_URGENCY",
@@ -823,15 +825,28 @@ class WorkerPool:
                 # Its time is the summary's `ran_ms`; the line itself only at Detailed (`log._fold`).
                 timing_hook("job", job_type=context.job.type, job_id=context.job.id),
             ):
-                if context.job.type in exclusive_job_types():
-                    await handler(context)
-                else:
-                    with may_give_way():
+                try:
+                    if context.job.type in exclusive_job_types():
                         await handler(context)
+                    else:
+                        with may_give_way():
+                            await handler(context)
+                except JobFailedPermanently as error:
+                    if error.gone:
+                        await self._mark_gone(context, error)
+                    raise
         finally:
             CURRENT_FAMILY.reset(token)
             ASKED_AT.reset(asked_at)
             MADE_WITH.reset(made)
+
+    async def _mark_gone(self, context: JobContext, error: JobFailedPermanently) -> None:
+        """Write down the copies a task found gone, so no later run is owed work for them. Before
+        the task's row settles, as the run's next page is claimed once it has."""
+        try:
+            await context.content.mark_gone(error.gone)
+        except Exception:
+            log.exception("job.gone_copies_unmarked", job_id=context.job.id)
 
     async def _beat(self, context: JobContext, wake: asyncio.Event | None = None) -> None:
         """Keep saying the job is alive, and return the moment it is no longer ours.

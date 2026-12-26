@@ -1407,6 +1407,12 @@ async def test_the_last_look_through_is_a_run_for_faces_not_any_identify_run(
     await temp_db.execute(write, ("faces-run", 1_000, 1_900, 1_900, 1, '["faces"]'))
     await temp_db.execute(write, ("marks-run", 2_000, 2_100, 2_100, 0, '["watermarks"]'))
     assert await store.last_run_at() == 1_900_000, "the faces run, not the newer watermarks one"
+
+    await temp_db.execute(
+        "UPDATE work_runs SET products = ? WHERE finished_at = 1900",
+        ('{"faces": {"n": 4, "ms": 9, "from": 1100, "to": 1200}}',),
+    )
+    assert await store.last_run_at() == 1_200_000, "its own part of a run it shared"
     assert await store.last_run_canceled() is True
 
 

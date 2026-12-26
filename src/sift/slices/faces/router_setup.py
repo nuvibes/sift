@@ -24,7 +24,7 @@ from sift.kernel import wiring
 from sift.kernel.access import PersonSuggestion, Repository, Viewer
 from sift.kernel.access.catalog import refused_over
 from sift.kernel.db import Database
-from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
+from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.serving import face_version
 from sift.slices.auth import csrf_protect, require_admin
@@ -136,14 +136,12 @@ async def fetch_weights(
         raise _off()
     newest = [job.id for job in await queue.newest_of(FACE_FETCH_WEIGHTS, limit=1)]
     live = await queue.unfinished_among(newest)
-    # Ahead of the library-wide work: somebody is watching the bar (`WAITED_ON_PRIORITY`).
     job_id = (
         live.pop()
         if live
         else await queue.enqueue(
             FACE_FETCH_WEIGHTS,
             {"again": again},
-            priority=WAITED_ON_PRIORITY,
             dedupe=True,
             requested_by=viewer.id,
         )
@@ -562,7 +560,5 @@ async def forget_faces(
     moment to press this is straight after switching it off. A job, because on a large library it
     is minutes of batched writes (`forget_all`) that nothing else may wait on.
     """
-    job_id = await queue.enqueue(
-        FACE_FORGET, {}, dedupe=True, priority=WAITED_ON_PRIORITY, requested_by=viewer.id
-    )
+    job_id = await queue.enqueue(FACE_FORGET, {}, dedupe=True, requested_by=viewer.id)
     return FetchStarted(job_id=job_id)

@@ -732,10 +732,9 @@
 			help={COPY.chooseSays}
 			action={COPY.chooseFile}
 			disabled={momentary(busy !== null)}
+			disclosure={COPY.chooseMore}
 			onclick={() => void choose()}
-		>
-			<MoreAbout text={COPY.chooseMore} />
-		</ActionRow>
+		/>
 	{:else if server !== null}
 		<LabelledRow
 			id="backup.import"

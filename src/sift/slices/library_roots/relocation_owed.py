@@ -22,7 +22,7 @@ from pathlib import Path
 from sift.kernel.content.library import LibraryStore
 from sift.kernel.content.relocation import NewTimes
 from sift.kernel.db import Connection, Database, Row
-from sift.kernel.db_writer import PagePacer
+from sift.kernel.db_writer import PagePacer, timed_writes
 from sift.slices.library_roots.relocation_check import FolderCheck
 
 #: Owed rows in the first write; later writes are sized by what the last held the writer for.
@@ -115,8 +115,8 @@ async def write_down(database: Database, rows: Sequence[tuple[object, ...]]) -> 
     at = 0
     while at < len(rows):
         page = rows[at : at + pacer.size]
-        began = time.monotonic()
         async with database.write() as connection:
+            began = time.monotonic()
             await connection.executemany(_OWE, page)
         at += len(page)
         pacer.held((time.monotonic() - began) * 1000)
@@ -143,11 +143,11 @@ async def settle_held(database: Database, library: LibraryStore, root_id: str) -
     paid = 0
     while rows:
         page = [row for row in rows if row["change_id"] == claimed]
-        began = time.monotonic()
-        await library.write_times(
-            _times(root_id, page), inside=_taking_out(root_id, page, int(rows[-1]["seq"]))
-        )
-        pacer.held((time.monotonic() - began) * 1000)
+        with timed_writes() as held:
+            await library.write_times(
+                _times(root_id, page), inside=_taking_out(root_id, page, int(rows[-1]["seq"]))
+            )
+        pacer.held(held.ms)
         paid += len(page)
         await asyncio.sleep(pacer.pause)
         rows = await database.fetch_all(_OWED_PAGE, (root_id, pacer.size))

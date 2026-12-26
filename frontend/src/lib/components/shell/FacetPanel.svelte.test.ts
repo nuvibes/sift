@@ -1243,7 +1243,7 @@ describe('a column of numbers, and a column the wall is made of', () => {
 });
 
 describe('a long column', () => {
-	it('shows five more a press, says how many the next press adds, and folds back', async () => {
+	it('shows more by a press, says how many the next press adds, and folds back', async () => {
 		const { api } = await import('$lib/api/client');
 		const values = Array.from({ length: 13 }, (_, at) => ({ value: `v${at}`, count: 13 - at }));
 		vi.mocked(api.get).mockImplementation(
@@ -1510,6 +1510,44 @@ describe('a search that holds all the filters it can', () => {
 		expect(SOURCE).toMatch(
 			/\.limit :global\(\.problem\) \{[^}]*margin-block: 0;[^}]*padding-block: 0;/
 		);
+	});
+
+	/* The wall says it too, but under a tall panel. */
+	it('names the value that could not be read, once, on every wall', async () => {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation((async (
+			_path: string,
+			options?: { query?: Record<string, unknown> }
+		) => {
+			const problems = [
+				{ field: 'rating', value: '9', reason: 'a rating is one to five', kind: 'value' }
+			];
+			const columns = [options?.query?.facet ?? ''].flat();
+			return {
+				values: [],
+				problems,
+				columns: columns.map((facet) => ({ facet, values: [], problems }))
+			};
+		}) as never);
+		for (const extra of [{ lead: ['tags', 'people'] }, { subject: 'person', lead: [] }]) {
+			draw(extra);
+			await new Promise((done) => setTimeout(done, 0));
+			flushSync();
+			const said = [...(host?.querySelectorAll('.says .problem') ?? [])].map((one) =>
+				one.textContent?.trim()
+			);
+			expect(said).toEqual(["rating:9 couldn't be read: a rating is one to five."]);
+			unmount(drawn!);
+			host?.remove();
+		}
+		drawn = undefined;
+	});
+
+	/* Several lines above the rows would push the one just ticked off the finger. */
+	it('stands its sentence at the foot where no line is kept for it', () => {
+		const narrow = SOURCE.slice(SOURCE.indexOf('@media (max-width: 900px)'));
+		expect(narrow).toMatch(/\.says\.kept \{\s*order: 1;\s*inset-block: auto 0;/);
+		expect(SOURCE).toMatch(/\.says\.below \{\s*order: 1;\s*inset-block: auto 0;/);
 	});
 
 	it("draws the server's sentence for a refused search, and calls no column empty", async () => {

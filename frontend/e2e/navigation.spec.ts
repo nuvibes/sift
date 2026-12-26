@@ -118,6 +118,40 @@ test('a wall you step back to is where you left it', async ({ page }) => {
 	await expect.poll(() => scrollTop(page), { timeout: 5000 }).toBe(420);
 });
 
+/** A person to open, created through the API as this session. */
+async function person(page: Page, name: string): Promise<string> {
+	const me = await page.request.get('/api/auth/me');
+	const made = await page.request.post('/api/people', {
+		data: { name, vault: false },
+		headers: { 'x-csrf-token': (await me.json()).csrf_token as string }
+	});
+	expect(made.ok(), await made.text()).toBeTruthy();
+	return (await made.json()).id as string;
+}
+
+test('Back pressed on the heels of a tab leaves the page it was pressed on', async ({ page }) => {
+	const id = await person(page, `e2e-heels-${Date.now()}`);
+	await page.goto('/browse');
+	await page.locator('nav[aria-label="Main"] a[data-rail-row="people"]').click();
+	await expect(page).toHaveURL(/\/people(\?|$)/);
+	await page.locator(`a[href="/people/${id}"]`).first().click();
+	const tabs = page.getByRole('navigation', { name: /^What to show for / });
+	const tag = tabs.getByRole('link', { name: /^Tags/ });
+	await expect(tag).toBeVisible();
+
+	// Both in one task, which is as near together as a tab and a Back can be.
+	await tag.evaluate((link: HTMLElement) => {
+		link.click();
+		history.back();
+	});
+
+	await expect(page).toHaveURL(/\/people(\?|$)/);
+	await page.waitForTimeout(500);
+	expect(new URL(page.url()).pathname, 'the tab was written over the wall').toBe('/people');
+	await page.goBack();
+	await expect(page).toHaveURL(/\/browse(\?|$)/);
+});
+
 test('a wall you arrive at fresh starts at the top', async ({ page }) => {
 	// Coming back by the rail is a new visit and starts at the top.
 	peopleWall(page);

@@ -110,8 +110,8 @@ async def test_with_two_workers_a_pressed_walk_goes_before_older_pressed_files(
         for kind in ("read", "later")
         for n in range(10)
     ]
-    # Pressed with no urgency of its own, as adding a folder is.
-    walk = await _walk(job_queue, "meadow")
+    # Pressed at the ordinary urgency, as adding a folder is.
+    walk = await _walk(job_queue, "meadow", priority=DEFAULT_PRIORITY)
     after = await _walk(job_queue, "orchard", priority=WAITED_ON_PRIORITY)
 
     took = [await _claimed(job_queue, one) for one in (WORKER, OTHER_WORKER)]
@@ -142,8 +142,8 @@ async def test_the_place_in_line_is_the_order_the_claim_takes_them_in(
         )
         for n in range(3)
     ]
-    walk = await _walk(job_queue, "meadow")
-    after = await _walk(job_queue, "orchard")
+    walk = await _walk(job_queue, "meadow", priority=DEFAULT_PRIORITY)
+    after = await _walk(job_queue, "orchard", priority=DEFAULT_PRIORITY)
     line = [urgent, walk, *files, after]
 
     assert await job_queue.positions_of(line) == {one: n for n, one in enumerate(line, 1)}
@@ -197,8 +197,9 @@ async def test_a_pressed_folder_leaves_a_scan_of_what_changed_its_place(
         ({"priority": JUST_CHANGED_PRIORITY}, DEFAULT_PRIORITY),
         ({"priority": JUST_CHANGED_PRIORITY, "requested_by": PRESSER}, WAITED_ON_PRIORITY),
         ({"priority": WAITED_ON_PRIORITY + 1}, WAITED_ON_PRIORITY + 1),
+        ({"requested_by": PRESSER}, WAITED_ON_PRIORITY),
     ],
-    ids=["a change", "a change pressed", "its own"],
+    ids=["a change", "a change pressed", "its own", "a press"],
 )
 async def test_what_a_scan_of_a_change_asks_for_waits_as_sifts_own(
     job_queue: JobQueue, asked: dict[str, Any], handed: int

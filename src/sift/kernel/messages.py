@@ -17,6 +17,7 @@ from enum import StrEnum
 from typing import Final
 
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.merging import staying
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, announce
 from sift.kernel.db import Connection, Database, Row, register_schema_initializer
@@ -206,6 +207,7 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
      ELSE EXISTS (SELECT 1 FROM {{KEPT}} ve
        WHERE ve.user_id = :viewer AND ve.kind = m.about_kind AND ve.object_id = m.about_id
          AND ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0)
+       AND {{STAYS}}
    END)
  ORDER BY m.at DESC, m.id DESC
  LIMIT :limit OFFSET :offset
@@ -213,6 +215,7 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
     KEPT=kept_counts(
         CountsOf.THING, *FILES, reader=":viewer", kind="m.about_kind", object_id="m.about_id"
     ),
+    STAYS=staying("m.about_kind", "m.about_id"),
 )
 
 

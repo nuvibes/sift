@@ -117,9 +117,18 @@ describe('the Activity list on a phone', () => {
 		const list = await open();
 
 		expect(list.style.getPropertyValue('--data-tracks')).toBe(
-			'minmax(0, 1fr) var(--control-height)'
+			'minmax(0, 1fr) calc(3 * var(--control-height) + 2 * var(--space-1))'
 		);
 		expect(list.querySelector('.heads')).toBeNull();
+	});
+
+	/* Else a mouse on a narrow window finds them over the words. */
+	it("gives a card's presses their own room, never a place over its words", async () => {
+		phoneWidth.yes = true;
+		const list = await open();
+		expect(list.style.getPropertyValue('--data-tracks')).toBe(
+			list.style.getPropertyValue('--data-tracks-touch')
+		);
 	});
 
 	it('keeps the columns and their headings on a desktop window', async () => {

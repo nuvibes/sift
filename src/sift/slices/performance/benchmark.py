@@ -434,7 +434,9 @@ class WhenQuiet:
                 return
             if any((await self._queue.due_by_type()).values()):
                 return
-            job_id = await self._queue.enqueue(BENCHMARK, {QUIET: True}, max_attempts=1)
+            job_id = await self._queue.enqueue(
+                BENCHMARK, {QUIET: True}, max_attempts=1, requested_by=None
+            )
             said = running_said(last=await self._runner.lasted(WHOLE_RUN))
             self._first.now(AutomaticRun(job_id=job_id, state="waiting", said=said, holds=False))
             log.info("performance.benchmark.asked_when_quiet", job_id=job_id)

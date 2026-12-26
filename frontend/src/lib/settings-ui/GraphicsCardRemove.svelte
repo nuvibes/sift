@@ -1,7 +1,6 @@
 <script lang="ts">
 	/* Deleting GPU support: the way out, as the pane's last group, the place every settings pane
 	 * keeps the one act that takes something away. */
-	import { MoreAbout } from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY } from './GraphicsCard.search';
@@ -41,10 +40,8 @@
 			action={COPY.remove.action}
 			destructive
 			busy={card.removing}
+			disclosure={COPY.remove.lede}
 			onclick={() => void remove()}
-		>
-			<!-- What GPU support is, folded: the row already says what deleting it does. -->
-			<MoreAbout text={COPY.remove.lede} />
-		</ActionRow>
+		/>
 	</SettingGroup>
 {/if}

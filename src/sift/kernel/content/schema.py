@@ -14,7 +14,7 @@ LIBRARY_COMPONENT = "library"
 LIBRARY_VERSION = 7
 
 CONTENT_COMPONENT = "content"
-CONTENT_VERSION = 41
+CONTENT_VERSION = 42
 
 USER_STATE_COMPONENT = "user_state"
 USER_STATE_VERSION = 9
@@ -496,6 +496,15 @@ _REREAD_THE_HEIF_STILLS = (
     " AND COALESCE(mime, '') IN ('image/heic', 'image/avif')"
 )
 
+#: Content version 42: a blank fingerprint with no refusal beside it was a read that failed, not
+#: the file's own answer; the next pass looks again.
+_OFFER_THE_UNREAD_AGAIN = (
+    "UPDATE assets SET phash = NULL, videohash = NULLIF(videohash, ''),"
+    " oshash = NULLIF(oshash, ''), video_phash = NULLIF(video_phash, '')"
+    " WHERE phash = '' AND NOT EXISTS (SELECT 1 FROM file_verdicts v"
+    " WHERE v.asset_id = assets.id AND v.product = 'fingerprints' AND v.transient = 0)"
+)
+
 #: Content version 28: rows the classifier's second generation reads again, by MIME and extension.
 _RECLASSIFY_THE_WEBP_AND_HEIF_ROWS = (
     "UPDATE assets SET classified_version = 2 WHERE classified_version = 1"
@@ -619,6 +628,7 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     ),
     (40, (_INDEX_MISSING_COPIES,)),
     (41, (_INDEX_COPIES,)),
+    (42, (_OFFER_THE_UNREAD_AGAIN,)),
 )
 
 

@@ -966,3 +966,24 @@ def test_a_merge_names_what_it_moved_and_skips_a_name_it_cannot_read() -> None:
     assert brought_over({"usernames": 2, "named": named}, "person", "Jane Roe") == (
         "2 usernames (riverbend on X and 1 more)",
     )
+
+
+def test_a_press_that_adds_several_kinds_puts_no_group_of_guests_in_the_library() -> None:
+    def added(*subjects: tuple[str, str], **counts: int) -> str:
+        return say.feed_folded(
+            "added",
+            by="You",
+            acts=4,
+            subjects=[(kind, say.Piece(name, kind=kind, id=name)) for kind, name in subjects],
+            subject_counts=counts,
+        ).what
+
+    assert added(("tag", "poolside"), ("guest_group", "Friends"), guest_group=3) == (
+        "You added the tag poolside to the library and created 3 groups of guests"
+    )
+    assert added(("login", "wren"), ("guest_group", "Friends"), ("tag", "poolside")) == (
+        "You added guest wren, created the group Friends and added the tag poolside to the library"
+    )
+    assert added(("tag", "poolside"), ("site", "Northlight")) == (
+        "You added the tag poolside and the Site Northlight to the library"
+    )

@@ -536,6 +536,7 @@ async def weigh_picks(
         left_out_file=weight.left_out_file,
         groups=list(weight.groups),
         learns=weight.learns,
+        too_long=list(weight.too_long),
     )
 
 

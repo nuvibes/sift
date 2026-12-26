@@ -13495,6 +13495,11 @@ export interface components {
              */
             measure_first: boolean;
             /**
+             * Measuring
+             * @default false
+             */
+            measuring: boolean;
+            /**
              * Night Start
              * @default 23:00
              */
@@ -13859,7 +13864,7 @@ export interface components {
             quick_seconds: number | null;
             /**
              * Reason
-             * @description Why this chore is not running although work is outstanding, in one sentence ('Waiting for quiet hours.' while its task waits for them and the range is shut), or null. The same sentence a long pass carries in its own `reason`.
+             * @description Why this chore is not running, in one sentence, or null: 'Waiting for quiet hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.
              */
             reason: string | null;
             /**
@@ -14638,6 +14643,13 @@ export interface components {
         DeleteReach: {
             /** Inside Archives */
             inside_archives: number;
+            /**
+             * Unwritable
+             * @default 0
+             */
+            unwritable: number;
+            /** Unwritable Why */
+            unwritable_why: string | null;
             /** Why */
             why: string | null;
         };
@@ -20578,6 +20590,11 @@ export interface components {
             shared: number;
             shared_file: components["schemas"]["SharedFile"] | null;
             /**
+             * Uncompared
+             * @default 0
+             */
+            uncompared: number;
+            /**
              * Unfiled Bytes
              * @default 0
              */
@@ -26151,7 +26168,8 @@ export interface components {
          * SwapRoom
          * @description The free space an answer is weighed against: on the drive with the least to spare, what the
          *     files need there and what it has. `folder` names the library folder whose drive it is, or is
-         *     None for the drive received files wait on before they land.
+         *     None for the drive received files wait on before they land. `spare` is the part of `needed` the
+         *     swap leaves free.
          */
         SwapRoom: {
             /** Fits */
@@ -26162,6 +26180,11 @@ export interface components {
             free: number;
             /** Needed */
             needed: number;
+            /**
+             * Spare
+             * @default 0
+             */
+            spare: number;
         };
         /**
          * SwapSession
@@ -26366,6 +26389,11 @@ export interface components {
              */
             left_out_other: number;
             room: components["schemas"]["SwapRoom"] | null;
+            /**
+             * Too Long
+             * @default []
+             */
+            too_long: components["schemas"]["TooLongFilter"][];
         };
         /**
          * SwitchStarted
@@ -26752,6 +26780,11 @@ export interface components {
              */
             parts: components["schemas"]["PartView"][];
             /**
+             * Paused
+             * @description Whether a pause holds its work, so none of it starts until Resume: every task's, its pass's or its own, whether or not any of it waits. True beside `running` while a pass finishes the files in hand; false for a task that is one job already going.
+             */
+            paused: boolean;
+            /**
              * Press
              * @description What its press says: Run now, or a stage's own verb.
              */
@@ -26963,6 +26996,18 @@ export interface components {
             expires: number;
             /** Swapped Before */
             swapped_before: number | null;
+        };
+        /**
+         * TooLongFilter
+         * @description A saved filter picked that has more filters than a search may hold, so it finds no file.
+         */
+        TooLongFilter: {
+            /** Id */
+            id: string;
+            /** Most */
+            most: number;
+            /** Name */
+            name: string;
         };
         /**
          * TunnelItem

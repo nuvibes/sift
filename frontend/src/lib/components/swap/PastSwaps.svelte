@@ -23,6 +23,7 @@
 	import { pastSwaps, type PastSwap } from './swap';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { size } from '$lib/library/facts';
+	import { readTo } from '$lib/api/read-to';
 	import { WalkingPace, jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { exactly } from '$lib/shell/when';
 	import { SWAPS_SECTION } from '$lib/swap/swaps-page';
@@ -33,8 +34,6 @@
 
 	/** How many past swaps one read from the server holds. */
 	const PAGE = 25;
-	/** The most one read may ask for: the server's page limit. */
-	const READ_MOST = 200;
 
 	let swaps = $state<PastSwap[] | null>(null);
 	let total = $state(0);
@@ -51,8 +50,16 @@
 	/** Reads `count` from `start`: from the top it replaces what is held, past it adds on. */
 	async function read(start: number, count: number): Promise<void> {
 		try {
-			const page = await pastSwaps(start, count);
-			swaps = start === 0 ? page.swaps : [...(swaps ?? []), ...page.swaps];
+			const page = await readTo(
+				async (offset, limit) => {
+					const answer = await pastSwaps(offset, limit);
+					return { items: answer.swaps, total: answer.total };
+				},
+				(one) => one.session_id,
+				start + count,
+				{ from: start }
+			);
+			swaps = start === 0 ? page.items : [...(swaps ?? []), ...page.items];
 			total = page.total;
 			problem = null;
 		} catch {
@@ -63,10 +70,7 @@
 	onMount(() => void read(0, PAGE));
 	/* A swap ending is a task ending: what is held is read again, and stays drawn until it is.
 	   At a pace, since every other task rings the same bell. */
-	whenChanged(
-		jobChanges,
-		new WalkingPace(() => read(0, Math.min(READ_MOST, Math.max(PAGE, swaps?.length ?? 0))))
-	);
+	whenChanged(jobChanges, new WalkingPace(() => read(0, Math.max(PAGE, swaps?.length ?? 0))));
 
 	/* Which way the files went, from this side. */
 	function wayOf(one: PastSwap): string {

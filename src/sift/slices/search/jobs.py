@@ -160,7 +160,7 @@ async def ensure_scheduled(*, queue: JobQueue, database: Database) -> None:
         return
     if await anything_unindexed(database):
         # A catch-up, never the whole index: a restart leaves a few files behind, not all.
-        await queue.enqueue(FTS_REINDEX, {SCOPE: CATCH_UP})
+        await queue.enqueue(FTS_REINDEX, {SCOPE: CATCH_UP}, requested_by=None)
 
 
 async def catch_up_if_behind(*, queue: JobQueue, database: Database) -> bool:
@@ -169,7 +169,7 @@ async def catch_up_if_behind(*, queue: JobQueue, database: Database) -> bool:
         return False
     if await _pending(queue):
         return False
-    await queue.enqueue(FTS_REINDEX, {SCOPE: CATCH_UP})
+    await queue.enqueue(FTS_REINDEX, {SCOPE: CATCH_UP}, requested_by=None)
     return True
 
 

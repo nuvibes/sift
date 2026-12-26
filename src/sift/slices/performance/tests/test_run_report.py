@@ -24,6 +24,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, report_text
 from sift.kernel.jobs.ledger_report import RunTold
 from sift.kernel.jobs.run_records import RunRecord
+from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.kernel.wiring import LEDGER, part_of_app
 from sift.main import create_app
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
@@ -148,6 +149,11 @@ def sift(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sift]:
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0)
+
+    # The pool settles the ledger on a timer of its own, which would close a run before `scan` does.
+    async def _no_workers(self: WorkerPool) -> None: ...
+
+    monkeypatch.setattr(WorkerPool, "start", _no_workers)
     get_settings.cache_clear()
     clips = tmp_path / "clips"
     clips.mkdir()

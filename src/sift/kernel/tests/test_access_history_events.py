@@ -22,6 +22,8 @@ from sift.kernel.access.history_feed import (
     _FOLDED_PAGE,
     _FOLDED_THINGS,
     _FOLDED_TOTAL,
+    _LARGE_PAGE,
+    _LARGE_TOTAL,
     press_of,
     presses_recent,
 )
@@ -328,11 +330,12 @@ async def test_a_page_of_the_feed_reads_the_presses_it_draws(
         "limit": 50,
         "offset": 0,
         "event": "01HX0000000000000000000971",
-        "unfiled": 0,
     }
     for statement in (
         _FOLDED_PAGE,
         _FOLDED_TOTAL,
+        _LARGE_PAGE,
+        _LARGE_TOTAL,
         _FOLDED_KIND_PAGE,
         _FOLDED_MEMBERS,
         _ADMIN_PAGE,
@@ -444,10 +447,9 @@ async def test_an_admin_count_read_from_what_is_held_back_equals_the_vault_asked
                     "ledger": "ledger",
                 }
                 asked = int((await temp_db.fetch_all(_FOLDED_TOTAL, values))[0]["total"])
-                read = int(
-                    (await temp_db.fetch_all(_ADMIN_TOTAL, {**values, "unfiled": 0}))[0]["total"]
-                )
-                assert read == asked, (reveal, narrowed, decisions)
+                for total in (_ADMIN_TOTAL, _LARGE_TOTAL):
+                    read = int((await temp_db.fetch_all(total, values))[0]["total"])
+                    assert read == asked, (reveal, narrowed, decisions)
                 seen.add(asked)
     assert len(seen) > 2, "the cases tell the counts apart"
     # Hidden shut: the gone file's, the plain one's and the press of two; open: all but the file

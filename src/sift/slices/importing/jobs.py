@@ -13,7 +13,14 @@ from functools import partial
 from typing import Protocol
 
 from sift.kernel.content import ContentStore
-from sift.kernel.jobs import JobBlocked, JobContext, JobHeld, held_for, register_handler
+from sift.kernel.jobs import (
+    JobBlocked,
+    JobContext,
+    JobFailedPermanently,
+    JobHeld,
+    held_for,
+    register_handler,
+)
 from sift.kernel.jobs.families import AGAIN, Family
 from sift.kernel.jobs.ledger import BUILD_STAGE_PREFIX
 from sift.kernel.log import get_logger, timing_hook
@@ -125,7 +132,7 @@ async def build(
     if first and not context.payload.get(MEASURED_FIRST) and not await products.machine.answered():
         await products.machine.measure()
         await context.enqueue_child(
-            run_type, {**context.payload, MEASURED_FIRST: True}, priority=context.job.priority
+            run_type, {**context.payload, MEASURED_FIRST: True}, priority=context.hands_out_at
         )
         await context.set_progress(1.0)
         await context.set_note(MEASURING_FIRST)
@@ -215,7 +222,7 @@ async def _hand_out(
         return 0, added
     # The page's tasks in one write, not one write and one heartbeat a file.
     await context.raise_if_canceled()
-    await context.enqueue_children(file_type, payloads, priority=context.job.priority)
+    await context.enqueue_children(file_type, payloads, priority=context.hands_out_at)
     return len(payloads), added
 
 
@@ -249,7 +256,7 @@ async def _ask_next(
         following.update({WALK: walk + 1, WALK_FROM: queued})
     else:
         return
-    await context.enqueue_child(run_type, following, priority=context.job.priority)
+    await context.enqueue_child(run_type, following, priority=context.hands_out_at)
 
 
 def _walks_again(walk: int, *, handed: int) -> bool:
@@ -287,7 +294,7 @@ async def _take_over_coming(
             types,
             file_ids,
             key,
-            priority=context.job.priority,
+            priority=context.hands_out_at,
             requested_by=context.job.requested_by,
             at=context.job.timing,
             wants=None if arriving is None else partial(_arrival_wants, arriving),
@@ -340,6 +347,34 @@ class _ProductsSee:
         return None
 
 
+class _NotMade:
+    """What one file's products were not made for, while the rest of them are."""
+
+    def __init__(self) -> None:
+        #: The first one's words: the one a person would expect to see named.
+        self.waiting: JobBlocked | None = None
+        #: A product this machine cannot make just now is held rather than failed (`held_for`).
+        self.holding: Exception | None = None
+        #: One the file is refused for good fails the task last: no retry makes it.
+        self.refused: JobFailedPermanently | None = None
+
+    def keep(self, product: str, error: Exception) -> bool:
+        """Whether the rest are still made; otherwise the error ends the task."""
+        if isinstance(error, JobBlocked):
+            self.waiting, how = self.waiting or error, "waiting"
+        elif held_for(error) is not None:
+            self.holding, how = self.holding or error, "held"
+        elif isinstance(error, JobFailedPermanently) and not error.expected:
+            self.refused, how = self.refused or error, "refused"
+        else:
+            return False
+        log.info("importing.build.product_not_made", product=product, how=how, why=str(error))
+        return True
+
+    def first(self) -> Exception | None:
+        return self.holding or self.waiting or self.refused
+
+
 async def build_file(
     context: JobContext,
     *,
@@ -360,9 +395,7 @@ async def build_file(
     wanted = await _wanted(context, asset_id, arriving)
     made = [products.get(key) for key in wanted]
     steps = [one for one in made if one is not None]
-    waiting: JobBlocked | None = None
-    # A product this machine cannot make just now is held rather than failed (`held_for`).
-    holding: Exception | None = None
+    not_made = _NotMade()
     settles: dict[str, None] = {}
     # A video read once where that is cheaper; a still decoded once for every product.
     still = pictures.prepared(asset_id, steps) if pictures is not None else contextlib.nullcontext()
@@ -379,27 +412,17 @@ async def build_file(
             with timing_hook(BUILD_STAGE_PREFIX + product.key, asset_id=asset_id):
                 try:
                     await product.build(quiet)
-                except JobBlocked as blocked:
-                    # The first one's words: the one a person would expect to see named.
-                    waiting = waiting or blocked
-                    log.info(
-                        "importing.build.product_waiting", product=product.key, why=str(blocked)
-                    )
                 except Exception as error:
-                    if held_for(error) is None:
+                    if not not_made.keep(product.key, error):
                         raise
-                    holding = holding or error
-                    log.info("importing.build.product_held", product=product.key, why=str(error))
                 else:
                     settles.update(dict.fromkeys(product.settles_into))
             await context.set_progress((index + 1) / len(steps))
     # The passes that read what was just made, asked for once the run's files stop landing.
     # None asked is no write: `settle_into` asks for each in turn.
     await context.queue.settle_into(list(settles))
-    if holding is not None:
-        raise holding
-    if waiting is not None:
-        raise waiting
+    if (why := not_made.first()) is not None:
+        raise why
 
 
 async def _wanted(context: JobContext, asset_id: str, arriving: Arriving | None) -> list[str]:

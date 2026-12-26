@@ -19,7 +19,7 @@ from sift.kernel.access import (
 from sift.kernel.audience import EVERY_ADMIN, NOBODY
 from sift.kernel.changes import About, announce
 from sift.kernel.db import Connection, Row, in_clause
-from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PRESS_MOST_PAGE, PagePacer
+from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PRESS_MOST_PAGE, PagePacer, timed_writes
 from sift.kernel.ids import new_id
 from sift.slices.faces import recognize
 from sift.slices.faces.models import (
@@ -137,9 +137,11 @@ class RemovalsStore(TracksStore):
                 await asyncio.sleep(pacer.pause)
             page = wanted[done : done + pacer.size]
             done += len(page)
-            began = time.monotonic()
-            taken += await self._take_page_off(person_id, page, now, receipt=receipt, before=taken)
-            pacer.held((time.monotonic() - began) * 1000)
+            with timed_writes() as held:
+                taken += await self._take_page_off(
+                    person_id, page, now, receipt=receipt, before=taken
+                )
+            pacer.held(held.ms)
         return taken
 
     async def _take_page_off(
@@ -209,9 +211,9 @@ class RemovalsStore(TracksStore):
                 await asyncio.sleep(pacer.pause)
             page = rows[done : done + pacer.size]
             done += len(page)
-            began = time.monotonic()
-            back += await self._put_page_back(person_id, page)
-            pacer.held((time.monotonic() - began) * 1000)
+            with timed_writes() as held:
+                back += await self._put_page_back(person_id, page)
+            pacer.held(held.ms)
         return back
 
     async def _put_page_back(self, person_id: str, page: Sequence[FiledOff]) -> list[str]:
@@ -259,12 +261,12 @@ class RemovalsStore(TracksStore):
                     await asyncio.sleep(pacer.pause)
                 page = wanted[done : done + pacer.size]
                 done += len(page)
-                began = time.monotonic()
-                went, theirs = await self._remove_page(page, stamp)
+                with timed_writes() as held:
+                    went, theirs = await self._remove_page(page, stamp)
                 # Only a page that landed: a write rolled back keeps its faces, and their pictures.
                 removed += went
                 pictures += theirs
-                pacer.held((time.monotonic() - began) * 1000)
+                pacer.held(held.ms)
         finally:
             await asyncio.to_thread(_remove_pictures, pictures)
         return removed

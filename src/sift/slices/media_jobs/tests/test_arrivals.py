@@ -4,6 +4,7 @@ while only the arriving files run, the time left is theirs."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import pytest
@@ -16,9 +17,10 @@ from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
-from sift.kernel.jobs.time_left import RATIO, Steady
+from sift.kernel.jobs.time_left import MEASURING, RATIO, Steady
 from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
+from sift.slices.media_jobs.job_types import PROBE
 from sift.slices.media_jobs.pooled import FIRST_FILES
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
@@ -223,3 +225,82 @@ async def test_files_standing_for_work_not_counted_yet_are_not_said_as_none_wait
 
     row = families["generate"]
     assert (row.waiting_files, row.for_task) == (5, said)
+
+
+#: What Generate has left of each type: a picture's thumbnail each, and strips for a few videos.
+PICTURES = 4000
+
+
+async def _generate_beside_a_read(
+    book: Ledger, clock: Clock, strips: int, standing: Mapping[str, int]
+) -> list[FamilyOfWork]:
+    """Generate's row each quarter minute of four beside a read of the same new files, two of its
+    thumbnails done a second, `strips` scrubbing previews left and none of them made."""
+    register_handler(PROBE, _nothing, name="Reading", family=Family.SCAN, by_itself=True)
+    for job_type in ("picturing", "stripping"):
+        register_handler(job_type, _nothing, name=job_type, family=Family.GENERATE, by_itself=True)
+    book.learn_families(
+        {PROBE: Family.SCAN, "picturing": Family.GENERATE, "stripping": Family.GENERATE}
+    )
+    rows = []
+    for tick in range(1, 17):
+        clock.now += 15.0
+        left = PICTURES - 30 * tick
+        for job_type, family in ((PROBE, Family.SCAN), ("picturing", Family.GENERATE)):
+            book.throughput(family).busy(clock.monotonic(), 15.0)
+            for _ in range(30):
+                book.finished(job_type, duration_ms=500.0, ok=True, media_type="image")
+        work = {
+            PROBE: KindOfWork(done=1, outstanding=9, failed=0, waiting=left, total=PICTURES),
+            "picturing": KindOfWork(done=1, outstanding=9, failed=0, waiting=left, total=PICTURES),
+            "stripping": KindOfWork(done=0, outstanding=0, failed=0, waiting=strips, total=strips),
+        }
+        families = await _families(
+            work,
+            book,
+            Switchboard(),
+            _Pool(concurrency=4),  # type: ignore[arg-type]
+            held={},
+            states={PROBE: {"running": 2}, "picturing": {"running": 2}},
+            kinds={
+                PROBE: {"image": float(left)},
+                "picturing": {"image": float(left)},
+                "stripping": {"video": float(strips)},
+            },
+            standing=standing,
+            arriving={"picturing": {"image": float(left)}},
+        )
+        assert families["scan"].running > 0
+        rows.append(families["generate"])
+    return rows
+
+
+async def test_files_left_for_their_own_task_hold_no_time_back_from_the_files_running(
+    temp_db: Database, clock: Clock
+) -> None:
+    """The strips wait for a press, so no price of theirs is coming: the thumbnails running beside
+    the read are priced without them, at 3,520 files and two a second."""
+    rows = await _generate_beside_a_read(
+        await _ledger(temp_db), clock, strips=40, standing={"stripping": 40}
+    )
+    last = rows[-1]
+    assert (last.quick_seconds, last.slow_seconds) != (None, None), last.time_unknown
+    assert (last.quick_seconds or 0) <= 1760 <= (last.slow_seconds or 0)
+    assert last.for_task == "40 more wait until their own task runs."
+
+
+async def test_a_type_with_too_few_files_ever_to_price_holds_no_time_back(
+    temp_db: Database, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
+    rows = await _generate_beside_a_read(await _ledger(temp_db), clock, strips=4, standing={})
+    assert rows[-1].quick_seconds is not None, rows[-1].time_unknown
+    # Two minutes to a rate, and two more for the cost of a task to settle.
+    assert {row.quick_seconds for row in rows[:14]} == {None}
+
+
+async def test_a_type_with_enough_files_to_price_is_waited_for(
+    temp_db: Database, clock: Clock
+) -> None:
+    rows = await _generate_beside_a_read(await _ledger(temp_db), clock, strips=40, standing={})
+    assert (rows[-1].quick_seconds, rows[-1].time_unknown) == (None, MEASURING)

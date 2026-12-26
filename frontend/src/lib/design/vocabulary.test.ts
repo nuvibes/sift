@@ -389,13 +389,14 @@ describe('the copy reader reads every string a person sees, and only those', () 
 
 	it('reads the shapes the word gates missed', () => {
 		const svelte = `<script lang="ts">
-	const LABELS = { canceled: 'Canceled', running: 'In progress' };
+	const LABELS = { canceled: 'canceled', running: 'In progress' };
+	const STATES = { canceled: 'canceled' };
 	toasts.show(ok ? 'Link copied' : 'Could not copy the link');
 </script>
 <ConfirmDialog consequence="What has been fetched so far is thrown away." confirmLabel="Stop it" />
 <p>{busy ? 'Saving the file' : ''}</p>`;
 		expect(read(svelte)).toEqual([
-			'Canceled',
+			'canceled',
 			'In progress',
 			'Link copied',
 			'Could not copy the link',
@@ -447,9 +448,14 @@ describe('the copy reader reads every string a person sees, and only those', () 
 	it('reads every string in a copy module, however short, and nothing beside it', () => {
 		/* A pane's words moved into its copy module must not leave the word checks: 'Tonight'
 		   under a key that names no words, and one word long, would be read by nobody. */
-		const module = `export const COPY = { title: 'Tasks', run: { action: 'Generate', short: 'Tonight' } } as const;
-const other = { mode: 'Tonight' };`;
-		expect(read(module, 'lib/settings-ui/X.search.ts')).toEqual(['Tasks', 'Generate', 'Tonight']);
+		const module = `export const COPY = { title: 'Tasks', run: { action: 'Generate', short: 'Tonight', late: 'tonight' } } as const;
+const other = { mode: 'Tonight', late: 'tonight' };`;
+		expect(read(module, 'lib/settings-ui/X.search.ts')).toEqual([
+			'Tasks',
+			'Generate',
+			'Tonight',
+			'tonight'
+		]);
 	});
 
 	it('reads a sentence in a copy module under a name that is never copy elsewhere', () => {
@@ -491,9 +497,13 @@ const other = { mode: 'Tonight' };`;
 			'Performer'
 		]);
 		// The other arm of a ternary, whose words alone are too few to tell it by.
-		expect(caught(`const t = n === 1 ? 'it stays' : 'performers stay';`, 'lib/x.ts')).toEqual([
-			'performers'
-		]);
+		for (const asked of ['n === 1', 'kept']) {
+			expect(
+				caught(`const t = ${asked} ? 'it stays' : 'performers stay';`, 'lib/x.ts'),
+				asked
+			).toEqual(['performers']);
+		}
+		expect(caught(`const t = kept ? 'grid' : 'performers stay';`, 'lib/x.ts')).toEqual([]);
 		// A sentence with a \`name\` or a size in it.
 		expect(
 			caught(
@@ -518,8 +528,8 @@ const other = { mode: 'Tonight' };`;
 
 		it('catches a wrong word under every key of a noun table', () => {
 			for (const key of NOUN_KEYS) {
-				expect(caught(`const KINDS = { person: { ${key}: 'Performer' } };`), key).toEqual([
-					'Performer'
+				expect(caught(`const KINDS = { person: { ${key}: 'performer' } };`), key).toEqual([
+					'performer'
 				]);
 			}
 			// The same word under a key that holds a wire value is not on screen.
@@ -529,10 +539,10 @@ const other = { mode: 'Tonight' };`;
 		it('catches a wrong word handed to every helper, and only where its words go', () => {
 			for (const [helper, places] of WORD_ARGUMENTS) {
 				for (const place of places) {
-					const handed = ['n', 'n', 'n'].map((other, at) => (at === place ? `'Performer'` : other));
+					const handed = ['n', 'n', 'n'].map((other, at) => (at === place ? `'performer'` : other));
 					const call = `${helper}(${handed.join(', ')});`;
-					if (!helper.startsWith('#')) expect(caught(call), call).toEqual(['Performer']);
-					expect(caught(`paging.${call}`), `paging.${call}`).toEqual(['Performer']);
+					if (!helper.startsWith('#')) expect(caught(call), call).toEqual(['performer']);
+					expect(caught(`paging.${call}`), `paging.${call}`).toEqual(['performer']);
 				}
 			}
 			expect(caught(`place('Activity', 'performer');`)).toEqual([]);

@@ -172,6 +172,18 @@
 		gap: var(--space-2);
 	}
 
+	/* One line tall whatever it holds, so a heading with a control stands level with one without;
+	   the control's own room is kept under the line. */
+	.actions {
+		block-size: 1lh;
+		font: var(--text-h2);
+	}
+
+	.heading-line:has(> .actions) {
+		align-items: flex-start;
+		padding-block-end: var(--space-2);
+	}
+
 	/* No rule but where the one below draws it; its top margin collapses with the group above. */
 	.section-heading :global(.separator.section-rule) {
 		display: none;

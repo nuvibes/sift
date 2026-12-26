@@ -8,6 +8,8 @@ unscoped: who may see a row is decided when it is READ, against the person askin
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from sift.kernel.access import (
@@ -19,6 +21,8 @@ from sift.kernel.access import (
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import World
+from sift.testing.steps import Counted
+from sift.testing.writes import some_files
 
 _ROWS = "SELECT asset_id, filename, path, tags, people, usernames FROM assets_fts ORDER BY asset_id"
 
@@ -151,16 +155,16 @@ async def test_a_file_indexed_by_its_own_write_during_a_rebuild_is_not_written_t
     for number, asset_id in enumerate(extra):
         await temp_db.execute(_INSERT, (asset_id, f"digest-mid-{number}", f"mid{number}.mp4"))
     reads = 0
-    read_page = search_index._read_page
+    read_after = search_index._read_after
 
-    async def read_then_change(connection, **asked):  # type: ignore[no-untyped-def]
+    async def read_then_change(connection, after):  # type: ignore[no-untyped-def]
         nonlocal reads
         reads += 1
         if reads == 2:
             await search_index.index_on(connection, [extra[-1]])
-        return await read_page(connection, **asked)
+        return await read_after(connection, after)
 
-    monkeypatch.setattr(search_index, "_read_page", read_then_change)
+    monkeypatch.setattr(search_index, "_read_after", read_then_change)
 
     await index_assets(temp_db, rebuild=True)
 
@@ -492,3 +496,25 @@ async def test_the_deletes_of_a_named_set_seek_the_map_by_its_key(temp_db: Datab
         details = " / ".join(str(row["detail"]) for row in plan)
         assert "SCAN assets_fts_rows" not in details, details
         assert "assets_fts_rows" in details, details
+
+
+async def test_the_words_of_a_few_files_cost_the_same_in_a_library_of_any_size(
+    temp_db: Database,
+) -> None:
+    """Of a file that has gone, and of one that is there: neither reads the files it was not asked
+    for."""
+    await temp_db.initialize_schema()
+    files = await some_files(temp_db, 200)
+    counted = Counted(temp_db.path)
+
+    async def steps(named: list[str]) -> int:
+        counted.steps = 0
+        await counted.fetch_all(search_index._TEXT_OF_NAMED, {"asset_ids": json.dumps(named)})
+        return counted.steps
+
+    # The first text a connection compiles carries steps of its own.
+    await steps([new_id()])
+    few = [await steps([new_id()]), await steps(files[:2])]
+    await some_files(temp_db, 2_000)
+
+    assert [await steps([new_id()]), await steps(files[:2])] == few

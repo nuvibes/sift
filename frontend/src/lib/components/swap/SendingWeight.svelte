@@ -12,7 +12,14 @@
 	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import { leftOutPieces, namedFile } from './left-out';
 	import ShowWhich from './ShowWhich.svelte';
-	import { leftOutFiles, leftOutWords, sendingWords, weighPicks, type Chosen } from './swap';
+	import {
+		leftOutFiles,
+		leftOutWords,
+		sendingWords,
+		tooLongWords,
+		weighPicks,
+		type Chosen
+	} from './swap';
 	import type { KeptOutFile, Weight } from './wire';
 
 	interface Props {
@@ -75,9 +82,12 @@
 {#if sending}
 	<p class="weight">{sending}</p>
 {/if}
+{#each tooLongWords(shown?.too_long) as line, at (at)}
+	<p class="left-out">{line}</p>
+{/each}
 {#if groups}
 	{#if kinds}<p class="left-out">{kinds}</p>{/if}
-	<SwapManifest {groups} label="What you are offering" />
+	<SwapManifest {groups} label="What you are offering" weighing />
 {/if}
 {#key shown}
 	{#each leftOut as line, at (at)}

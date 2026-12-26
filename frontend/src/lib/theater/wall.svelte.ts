@@ -319,8 +319,7 @@ export class Wall {
 		this.all.splice(index + 1, 0, spare);
 		// A handed cell's copy goes on through the same list, one ahead, rather than its filter.
 		const list = source.listAfter;
-		if (list !== null) void spare.takeOverList(source.saved, list);
-		else void spare.takeOver(source.saved, source.plays);
+		void spare.takeOver(source.saved, list === null ? source.plays : null, 0, list);
 		this.reshape(next);
 	}
 
@@ -361,8 +360,12 @@ export class Wall {
 				const plays = cell.plays;
 				if (plays === null) return null;
 				const loop = plays.kind === 'loop' ? { loop: plays.loop.id } : {};
-				return { id: plays.file.id, ...loop, plays, at: cell.position, seed: cell.seed };
+				// A video not loaded yet still holds its place in `resumeAt`.
+				const at = cell.position > 0 ? cell.position : (cell.resumeAt ?? 0);
+				return { id: plays.file.id, ...loop, plays, at, seed: cell.seed };
 			}),
+			runs: this.cells.map((cell) => ({ empty: cell.state === 'empty', list: cell.listAfter })),
+			draws: this.#draws,
 			focused: this.focused,
 			vaultOpen: vault.unlocked
 		};
@@ -371,20 +374,28 @@ export class Wall {
 	/** Take up a wall put away: the same shape, each cell on its file from where it reached. */
 	resume(kept: KeptWall): void {
 		this.#shaped = true;
-		this.#chosen = true;
+		// A wall nobody had started is still the person's to start.
+		this.#chosen = kept.draws || kept.runs.some((run) => !run.empty);
+		this.#draws = kept.draws;
 		this.shape = readShape(kept.preset.shape) ?? layoutNamed(kept.preset.layout).shape;
 		const wanted = this.cells;
 		this.focused = Math.min(Math.max(kept.focused, 0), wanted.length - 1);
 		kept.preset.cells.slice(0, wanted.length).forEach((saved, at) => {
 			const was = kept.playing[at] ?? null;
+			const run = kept.runs[at];
 			const cell = wanted[at];
+			if (run?.empty && !kept.draws) {
+				cell.takeEmpty(saved);
+				return;
+			}
+			const list = run?.list ?? null;
 			// A wall read back from the tab's storage has only ids, so each cell asks for what it played.
 			if (was !== null && was.plays === undefined) {
 				const kept: Handed = was.loop
 					? { kind: 'loop', id: was.loop }
 					: { kind: 'file', id: was.id };
-				void cell.resumeOn(saved, kept, was.at);
-			} else void cell.takeOver(saved, was?.plays ?? null, was?.at ?? 0);
+				void cell.resumeOn(saved, kept, was.at, list);
+			} else void cell.takeOver(saved, was?.plays ?? null, was?.at ?? 0, list);
 			if (was !== null && was.seed !== null && cell.sort === RANDOM) cell.seed = was.seed;
 		});
 	}
@@ -457,6 +468,8 @@ export class Wall {
 	vaultChanged(locked: boolean): void {
 		if (this.waiting) return;
 		for (const cell of this.cells) {
+			// One left empty has nothing to hide, and is the person's to fill.
+			if (cell.state === 'empty' && !this.#draws) continue;
 			if (locked) cell.release('loading');
 			void cell.restart();
 		}

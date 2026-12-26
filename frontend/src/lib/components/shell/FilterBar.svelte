@@ -18,6 +18,7 @@
 	import BarDrawers from '$lib/components/shell/BarDrawers.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
+	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { FILTER_CHIP, sentenceOf } from '$lib/tips/hints';
 	import { ratingScale } from '$lib/library/rating.svelte';
 	import { asAQuestion, savedSearches } from '$lib/search/saved-searches.svelte';
@@ -68,10 +69,11 @@
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import { menuVerbs } from '$lib/components/common/verbs';
-	import { WORDS } from './wall-words';
+	import { emptyWallSays, WORDS } from './wall-words';
+	import { NOUNS } from './filter-types';
 	import ScreenMenus from './ScreenMenus.svelte';
 	import { stage } from './stage.svelte';
-	import { keptClear } from './kept-clear.svelte';
+	import { keptClear, panelPlace } from './kept-clear.svelte';
 
 	/** The parameter a username's files are filtered by. See `narrowedToUsername`. */
 	const USERNAME = 'username';
@@ -390,6 +392,16 @@
 			names.filings.length > 0
 	);
 
+	/* What the wall says when nothing matches, said in the panel too, which covers it. */
+	const emptySaid = $derived.by(() => {
+		if (tools.count !== 0 || editingHere !== null) return '';
+		const words = (parsed.text || ownWords || (describing.read().get(WORDS) ?? '')).trim();
+		const filtered =
+			named.length + parsed.clauses.length + names.filings.length > 0 ||
+			narrowedToUsername !== null;
+		return emptyWallSays(NOUNS[subject], words, filtered, '');
+	});
+
 	/* The names a kept filter is compared by: this wall's filters, and on a wall of files the username
 	   and History lines too, which draw chips of their own rather than through `filterNames`. */
 	const keptNames = $derived<readonly string[]>(
@@ -443,21 +455,22 @@
 	   and one whose trigger is at the top is drawn from neither end, though it opens here. */
 	const trailing = $derived(panels.filter((one) => !one.lead && !one.atTheTop));
 
-	/* How far below this row the open panel hangs, so the screen's title row stays in reach. */
+	/* How far below this row the open panel hangs, so the screen's title row stays in reach, and
+	   the height it has: a taller panel scrolls. */
 	let row = $state<HTMLElement | null>(null);
-	let clear = $state(0);
+	let place = $state<{ clear: number; room: number } | null>(null);
 	$effect(() => {
 		const title = keptClear.row;
 		if (showing === null || row === null) return;
 		const bar = row;
 		const measure = () => {
-			const below = title
-				? title.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom
-				: 0;
-			clear = Math.max(0, Math.round(below));
+			place = panelPlace(bar, title);
 		};
 		measure();
 		const watching = new ResizeObserver(measure);
+		watching.observe(bar);
+		const screen = bar.closest('.screen-box');
+		if (screen) watching.observe(screen);
 		if (title) watching.observe(title);
 		window.addEventListener('resize', measure);
 		return () => {
@@ -649,6 +662,7 @@
 		pointing={columnsPoint}
 		within={panelWithin}
 		{carried}
+		none={emptySaid}
 		fixed={tools.fixed}
 	/>
 {/snippet}
@@ -812,7 +826,12 @@
 	{/if}
 {/snippet}
 
-<div class="bar-row" bind:this={row} style:--panel-clear="{clear}px">
+<div
+	class="bar-row"
+	bind:this={row}
+	style:--panel-clear="{place?.clear ?? 0}px"
+	style:--panel-room={place === null ? null : `${place.room}px`}
+>
 	<!-- The row opens as the drawer does and drops into place on the spring; `inert` while folded. -->
 	<div class="bar-fold" class:folded={nothing} inert={nothing || undefined}>
 		<div class="bar-clip">
@@ -827,33 +846,37 @@
 				     carries filters for a tab. -->
 				{#if ableTo(tools.filterable) || named.length > 0}
 					<div class="filters">
-						<!-- The screen's own constraint is not drawn: the heading says it better. What is filtered,
+						<Scroller>
+							<div class="narrowed">
+								<!-- The screen's own constraint is not drawn: the heading says it better. What is filtered,
 						     when it is not this screen (a Theater cell), comes first, with no cross. -->
-						{#if tools.narrowingName}
-							<Chip icon="filter_alt">{tools.narrowingName}</Chip>
-						{/if}
+								{#if tools.narrowingName}
+									<Chip icon="filter_alt">{tools.narrowingName}</Chip>
+								{/if}
 
-						{#if unfiltered}
-							<span class="unfiltered">No filters yet. The filters you choose show here.</span>
-						{/if}
+								{#if unfiltered}
+									<span class="unfiltered">No filters yet. The filters you choose show here.</span>
+								{/if}
 
-						<!-- Whatever the screen wants BESIDE that chip. The one caller is Theater, whose two controls
+								<!-- Whatever the screen wants BESIDE that chip. The one caller is Theater, whose two controls
 				     about the whole wall have nowhere else to be while the screen is filled: the top bar they
 				     live on is not drawn then. See `besideTheName`. -->
-						{@render tools.besideTheName?.()}
+								{@render tools.besideTheName?.()}
 
-						<!-- Every chip that filters, in one box that lays nothing out (`display: contents`), so
+								<!-- Every chip that filters, in one box that lays nothing out (`display: contents`), so
 				     pointing at any of them lights what they narrow. The name chip before it and the
 				     wall's two verbs are left outside: neither filters anything. -->
-						<span {...chipsPoint} class="narrows">
-							{@render inForce(true)}
+								<span {...chipsPoint} class="narrows">
+									{@render inForce(true)}
 
-							<!-- A word at the end of the chips rather than a slab among them: this acts on the row it
+									<!-- A word at the end of the chips rather than a slab among them: this acts on the row it
 				     sits in and it is not one of the things ON that row. See the button's `quiet` tone. -->
-							{#if anything}
-								<Button tone="quiet" onclick={clearAll}>Clear all</Button>
-							{/if}
-						</span>
+									{#if anything}
+										<Button tone="quiet" onclick={clearAll}>Clear all</Button>
+									{/if}
+								</span>
+							</div>
+						</Scroller>
 					</div>
 				{/if}
 
@@ -935,6 +958,7 @@
 	/* Not the phone's sheet, a drawer too: it hangs from the window's edge. */
 	.bar-row > :global(.drawer:not([data-side])) {
 		inset-block-start: calc(100% + var(--panel-clear));
+		max-block-size: var(--panel-room, none);
 	}
 
 	/* Faded and out of reach, as the wall's own bar fades. */
@@ -1017,12 +1041,23 @@
 	}
 
 	.filters {
+		flex: 1;
+		min-width: 0;
+	}
+
+	/* Many chips scroll here: past a third of the window they would leave the wall no room. */
+	.filters > :global(.scroll-root) {
+		max-block-size: 33vh;
+		margin: calc(-1 * var(--space-1));
+	}
+
+	/* The inset the ring of a focused chip is drawn in. */
+	.narrowed {
+		padding: var(--space-1);
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		flex: 1;
-		min-width: 0;
 	}
 
 	.unfiltered {

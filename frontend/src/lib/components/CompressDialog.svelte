@@ -500,6 +500,9 @@
 		display: flex;
 		gap: var(--space-2);
 		align-items: flex-start;
+		inline-size: 100%;
+		/* The focus ring is drawn inside the edge, so the box and the words stand clear of it. */
+		padding: var(--space-2) var(--space-3);
 		text-align: start;
 	}
 

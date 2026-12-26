@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from sift.kernel.access.alias_sources import alias_held
 from sift.kernel.access.kept_counts import BYTES, FILES, LENGTHS, CountsOf, kept_counts
+from sift.kernel.access.merging import not_going
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     HIDDEN_SITES,
@@ -180,6 +181,8 @@ SELECT ac.id, ac.name, ac.display_name, ac.url, ac.site_id,
   -- people have no row here at all and a concealment nobody made is `COALESCE(..., 0)`.
   LEFT JOIN person_user_state pst ON pst.person_id = ac.person_id AND pst.user_id = :viewer
  WHERE (:username_id IS NULL OR ac.id = :username_id)
+   -- One going with the Site being deleted is on no wall and behind no id from the press on.
+   AND {{NOT_GOING}}
    AND (:site_id IS NULL OR ac.site_id = :site_id)
    AND (:person_id IS NULL OR ac.person_id = :person_id)
    -- Unattached only, for the queue of usernames nobody has said who they belong to. NULL is
@@ -235,6 +238,7 @@ SELECT ac.id, ac.name, ac.display_name, ac.url, ac.site_id,
     SITE_CONCEALED_USERNAME=SITE_CONCEALED.format(site="ac.site_id"),
     SHOWN=shown("username", "ac"),
     PERSON_SHOWN=shown("person", "pe"),
+    NOT_GOING=not_going("'username'", "ac.id"),
 )
 _USERNAMES_HEAD, _USERNAMES_ACCESS = _cut(_VISIBLE_USERNAMES, "_VISIBLE_USERNAMES")
 #: The usernames wall in pieces: the list Organize's Usernames Waiting pages through, which is the

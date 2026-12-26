@@ -3,13 +3,7 @@
 	import { runsOn } from './runs-on.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { onMount } from 'svelte';
-	import {
-		AssetLink,
-		ConfirmDialog,
-		MoreAbout,
-		Problem,
-		ProgressBar
-	} from '$lib/components/common';
+	import { AssetLink, ConfirmDialog, Problem, ProgressBar } from '$lib/components/common';
 	import {
 		fetchSettings,
 		refusalOf,
@@ -25,7 +19,7 @@
 	import FacesLists from './FacesLists.svelte';
 	import RecognitionPane, {
 		DANGER_HEADING,
-		deviceWords,
+		runningOn,
 		openPage,
 		type SubPage
 	} from './RecognitionPane.svelte';
@@ -81,7 +75,7 @@
 		facesStatus(
 			feature,
 			enabled,
-			feature ? deviceWords(entries.get(DEVICE_KEY), feature.device, runsOn.byFeature.faces) : ''
+			feature ? runningOn(entries.get(DEVICE_KEY), feature.device, runsOn.byFeature.faces) : ''
 		)
 	);
 	/* Switched on and unable to run: no models, or a device it cannot use. */
@@ -304,10 +298,9 @@
 				action={COPY.rescan.action}
 				disabled={sweep.jobId !== null}
 				why={sweep.jobId === null ? '' : GREYED.scanRunning}
+				disclosure={COPY.rescan.more}
 				onclick={() => void scanEverything(true)}
-			>
-				<MoreAbout text={COPY.rescan.more} />
-			</ActionRow>
+			/>
 			{#if sweepFailed}
 				<Problem message="Couldn't start the scan." />
 			{/if}

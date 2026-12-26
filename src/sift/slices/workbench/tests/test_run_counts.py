@@ -188,8 +188,38 @@ async def test_a_file_deleted_since_is_counted_unless_it_was_in_hidden(library: 
     # So that there is something in Hidden still.
     await library.files("other.mp4", hidden=1)
     await library.database.execute("DELETE FROM assets WHERE id IN (?, ?)", (sealed, beach))
-    assert (await library.line())[0].endswith(": 2 files, 2 new")
-    assert (await library.line(show_hidden=True))[0].endswith(": 3 files, 3 new")
+    line, opens = await library.line()
+    assert (line.partition(": ")[2], opens) == (
+        "2 files, 2 new",
+        ["1 new file", "1 file since deleted"],
+    )
+    line, opens = await library.line(show_hidden=True)
+    assert (line.partition(": ")[2], opens) == (
+        "3 files, 3 new",
+        ["1 new file", "2 files since deleted"],
+    )
+
+
+@pytest.mark.parametrize("pin", [False, True])
+async def test_a_run_whose_every_file_was_deleted_says_so_where_its_count_opens(
+    library: Library, pin: bool
+) -> None:
+    files = await library.files("beach.mp4", "dune.mp4")
+    if pin:
+        await library.give_pin()
+    await library.scan([(one, False) for one in files])
+    await library.database.execute("DELETE FROM assets")
+    assert await library.line() == (
+        "You ran Scan in 42 s: 2 files, none new",
+        ["2 files since deleted"],
+    )
+
+
+async def test_a_run_over_one_file_since_deleted_says_it_once(library: Library) -> None:
+    (beach,) = await library.files("beach.mp4")
+    await library.scan([(beach, True)])
+    await library.database.execute("DELETE FROM assets")
+    assert await library.line() == ("You ran Scan in 42 s: beach.mp4 (since deleted), new", [])
 
 
 async def test_a_file_a_run_finished_twice_is_left_out_twice(library: Library) -> None:

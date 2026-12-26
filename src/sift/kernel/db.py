@@ -157,6 +157,7 @@ from sift.kernel.db_schema import (
     _ordered_components,
     add_schema_dependency,
     register_connection_extension,
+    register_last_id,
     register_schema_initializer,
     register_schema_invariant,
     registered_components,
@@ -219,6 +220,7 @@ from sift.kernel.db_upkeep import _INSIDE_A_WRITE
 from sift.kernel.db_writer import (
     CHECKPOINT_INTERVAL_SECONDS,
     RECLAIM_WORTH_SAYING_BYTES,
+    TIMED_WRITES,
     WRITE_HELD_BUDGET_MS,
     WRITE_HELD_SAY_SECONDS,
     WRITER_HELD_SECONDS,
@@ -332,6 +334,7 @@ __all__ = [
     "probe_sqlite",
     "readers_for",
     "register_connection_extension",
+    "register_last_id",
     "register_schema_initializer",
     "register_schema_invariant",
     "registered_components",
@@ -663,6 +666,11 @@ class Database(InlinePointReads, SchemaAtStart):
         and schema steps at start, while the screens are already served."""
         await self._first_check.wait()
 
+    @property
+    def being_checked(self) -> bool:
+        """Whether the first check of the open file is still reading it, which no work runs beside."""
+        return self._checking is not None and not self._first_check.is_set()
+
     async def after_boot_settled(self) -> None:
         """Return once the work started behind start-up (`after_boot`) has finished."""
         await asyncio.gather(*self._after_boot, return_exceptions=True)
@@ -776,6 +784,9 @@ class Database(InlinePointReads, SchemaAtStart):
                 _IN_WRITE.reset(held)
                 _AFTER_COMMIT.reset(carried)
                 held_ms = (time.monotonic() - began) * 1000
+                timed = TIMED_WRITES.get()
+                if timed is not None:
+                    timed.add(held_ms)
                 if held_ms >= WRITE_HELD_BUDGET_MS:
                     waited_ms = (got - asked) * 1000
                     self._holds_said.held(held_ms, counting, waited_ms, WRITE_HELD_SAY_SECONDS)

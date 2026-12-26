@@ -67,6 +67,7 @@ from sift.slices.library_roots.walking import (
     _walk_confined,
     look_at,
 )
+from sift.slices.library_roots.whole_walks import one_at_a_time, walked_by
 
 if TYPE_CHECKING:
     from sift.kernel.content.identity_places import MoveRecord
@@ -268,6 +269,7 @@ async def _decide_and_read(one: _ScanPass, root_id: str) -> None:
         )
 
 
+@one_at_a_time
 async def scan(
     context: JobContext,
     *,
@@ -367,35 +369,73 @@ def _named_paths(context: JobContext) -> list[str] | None:
     return list(dict.fromkeys(named))
 
 
+def _scanned_again(root_ids: Sequence[str], top: FolderRow | None) -> list[Run]:
+    """What a pass says of the folders it found being scanned: the one by its name, or how many."""
+    if not root_ids:
+        return []
+    if len(root_ids) > 1:
+        return [
+            f" {len(root_ids):,} folders are still being scanned. Another scan of each follows."
+        ]
+    one: Run = "1 folder" if top is None else Kept("folder", top.id, "1 folder")
+    return [" ", one, " is still being scanned. Another scan of it follows."]
+
+
+async def _say_handed_out(
+    context: JobContext, *, handed: int, folders: int, again: Sequence[str]
+) -> None:
+    """The pass's note, and the folders another scan follows in, which its row names."""
+    tops = [await context.library.root_folder(one) for one in again[:MOST_KEPT]]
+    ids = [one.id for one in tops if one is not None]
+    note: list[Run] = [
+        f"Started scanning {handed} of {folders} folders.",
+        *_scanned_again(again, tops[0] if tops else None),
+    ]
+    which = ("folder", ids if len(again) > 1 else ())
+    await context.keep(kept(note=note, which=which, total=len(again)))
+    await context.set_note(plain(note))
+
+
 async def scan_everything(context: JobContext) -> None:
     """Scan every library folder, as ONE job with a scan of each hanging off it.
 
     The roots are read here, now, so a folder added since the screen loaded is not missed. The parts
     are separate jobs so a dozen folders walk side by side and one cancel stops them all. A folder
-    already being walked (`is_live`, not `dedupe`, which would claim another pass's row) is skipped,
-    and the note says so: `Started scanning 7 of 12 folders.`.
+    whose scan waits is skipped (`is_live`, not `dedupe` alone, which would claim another pass's
+    row): that scan will list every file. One being walked is scanned once more after it, as files
+    added since it was listed are in no scan; the note says how many of each.
     """
     roots = await context.library.roots()
     # Left out rather than false, so ordinary scans keep their dedupe identity.
     narrowed = {"scan_only": True} if context.payload.get("scan_only") else {}
     handed = 0
+    again: list[str] = []
     for root in roots:
         await context.raise_if_canceled()
         shape = {**scan_shape(root.id), **narrowed}
-        if await context.queue.is_live(SCAN, shape):
+        walker = walked_by(root.id)
+        if walker is not None:
+            again.append(root.id)
+        if await context.queue.is_live(SCAN, shape, besides=walker):
             continue
-        # The parts inherit this pass's own priority, so a press is not first in name only.
-        scan_id = await context.enqueue_child(SCAN, shape, priority=context.job.priority)
+        # The parts are as urgent as what this pass hands out, so a press is not first in name only.
+        # Deduped as well, for two passes that both found nothing waiting.
+        scan_id = await context.enqueue_child(
+            SCAN, shape, priority=context.hands_out_at, dedupe=True
+        )
+        if walker is not None:
+            # Its files are the ones being read now: counted ahead, each would count twice.
+            await context.queue.set_to_read(scan_id, {}, nbytes=0)
+            continue
         await count_ahead(context.queue, scan_id, shape, at=context.job.timing)
         handed += 1
     await context.set_progress(1.0)
     # A pass that handed out nothing says so; see `JobContext.set_note`.
-    await context.set_note(
-        f"Started scanning {handed} of {len(roots)} folders."
-        if roots
-        else "There are no library folders to scan."
-    )
-    log.info("library.scan_everything", folders=len(roots), handed=handed)
+    if roots:
+        await _say_handed_out(context, handed=handed, folders=len(roots), again=again)
+    else:
+        await context.set_note("There are no library folders to scan.")
+    log.info("library.scan_everything", folders=len(roots), handed=handed, scanned_again=len(again))
 
 
 async def _whole_walk_coming(context: JobContext, root_id: str) -> bool:

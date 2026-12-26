@@ -8,11 +8,9 @@ import json
 from collections.abc import Mapping, Sequence
 
 from sift.kernel.access import (
-    ObjectType,
     Viewer,
     alias_sources,
     ensure_site,
-    gone_from_hidden,
 )
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.access.entity_facets import tag_seen_binds
@@ -42,8 +40,6 @@ from sift.slices.people.service_base import (
 from sift.slices.people.service_statements import (
     _CLEAR_SITE_ALIASES,
     _CLEAR_SITE_LINKS,
-    _DELETE_SITE,
-    _DELETE_SITE_USERNAMES,
     _INSERT_SITE_ALIAS,
     _INSERT_SITE_LINK,
     _LINKS_OF_SITE,
@@ -63,7 +59,6 @@ from sift.slices.people.service_statements import (
     _UPDATE_SITE,
     _UPDATE_SITE_DETAILS,
 )
-from sift.slices.people.site_merge import _COUNT_FILES
 
 log = get_logger(__name__)
 
@@ -168,30 +163,9 @@ class SiteRecordMixin(PeopleBase):
     async def delete_site(self, viewer: Viewer, site_id: str) -> bool:
         """Delete a site, every grant that named it, and what it recorded about where files came from.
 
-        **No file is touched and nobody goes.**
+        **No file is touched and nobody goes.** A large one is finished as `delete_person` says.
         """
-        attached = await self._count_usernames(site_id)
-        await self._access.forget_object(ObjectType.SITE, site_id)
-        # Read before the row goes; see `delete_person` for why a name looked up afterwards is no
-        # name at all.
-        was_called = (await self._site_names([site_id])).get(site_id)
-        async with telling(self._db, whoever_sees("site", site_id), About.LIBRARY) as connection:
-            (on,) = await connection.execute_fetchall(_COUNT_FILES, (site_id,))
-            await gone_from_hidden.keep(connection, "site", site_id)
-            await connection.execute(_DELETE_SITE_USERNAMES, (site_id,))
-            rows = list(await connection.execute_fetchall(_DELETE_SITE, (site_id,)))
-            if rows:
-                await record_event(
-                    connection,
-                    actor=Actor.user(viewer.id),
-                    verb="deleted",
-                    subject=Subject(kind="site", id=site_id, name=was_called),
-                    payload=json.dumps({"filed": int(on["n"])}) if int(on["n"]) else None,
-                )
-        deleted = bool(rows)
-        if deleted:
-            log.info("sites.deleted", site_id=site_id, usernames=attached)
-        return deleted
+        return await self._delete("site", site_id, viewer)
 
     async def site_links(self, site_id: str) -> list[str]:
         """Where a site can be found, oldest first. Addresses only; a site's link has no label yet."""

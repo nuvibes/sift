@@ -179,18 +179,42 @@ def resolve_directory(candidate: Path) -> Path:
     try:
         resolved = candidate.resolve(strict=True)
     except OSError as exc:
-        raise NotAFolder(f"Sift can't find the folder '{candidate}' ({exc.strerror}).") from exc
+        raise _unanswered(candidate, exc) from exc
 
     if not resolved.is_dir():
         raise NotAFolder(
             f"'{candidate}' is a file, not a folder. Choose the folder that holds the file."
         )
-    if not os.access(resolved, os.R_OK | os.X_OK):
-        raise NotAFolder(
+    try:
+        readable = _may_list(resolved)
+    except OSError as exc:
+        raise _unanswered(candidate, exc) from exc
+    if not readable:
+        raise _unanswered(candidate, PermissionError())
+    return resolved
+
+
+def _unanswered(candidate: Path, exc: OSError) -> NotAFolder:
+    """The refusal for a folder the disk would not answer for: kept from Sift, or not there."""
+    if isinstance(exc, PermissionError):
+        return NotAFolder(
             f"Sift isn't allowed to read the folder '{candidate}'. Check who owns the folder and "
             "that Sift may read it."
         )
-    return resolved
+    return NotAFolder(f"Sift can't find the folder '{candidate}' ({exc.strerror}).")
+
+
+def _may_list(folder: Path) -> bool:
+    """Whether this account may list a folder and open what is in it; raises where the folder is
+    gone. Blocking."""
+    if not os.access(folder, os.R_OK | os.X_OK):
+        return False
+    try:
+        # `os.access` says yes for every folder on Windows. Opened, never read through.
+        os.scandir(folder).close()
+    except PermissionError:
+        return False
+    return True
 
 
 def check_not_reserved(candidate: Path, settings: Settings) -> None:

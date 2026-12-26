@@ -25,6 +25,7 @@ from sift.kernel.jobs.registry import (
 from sift.kernel.jobs.tuning import (
     DEFAULT_PRIORITY,
     JUST_CHANGED_PRIORITY,
+    PRESSED_PRIORITY,
     PROGRESS_INTERVAL_SECONDS,
     WAITED_ON_PRIORITY,
 )
@@ -154,8 +155,10 @@ class JobContext:
 
     @property
     def hands_out_at(self) -> int:
-        """The urgency of the work this job asks for: its own, but for a scan of what just
-        changed, whose urgency is its one row's."""
+        """The urgency of the work this job asks for: its own, but for a pressed task and a scan
+        of what just changed, whose urgency is their one row's."""
+        if self.job.priority == PRESSED_PRIORITY:
+            return WAITED_ON_PRIORITY
         if self.job.priority != JUST_CHANGED_PRIORITY:
             return self.job.priority
         return DEFAULT_PRIORITY if self.job.requested_by is None else WAITED_ON_PRIORITY

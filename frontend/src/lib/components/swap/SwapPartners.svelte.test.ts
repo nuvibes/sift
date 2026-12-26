@@ -76,7 +76,7 @@ describe("devices you've swapped with", () => {
 		expect(went).toEqual(['/swap?again=abcd1234']);
 	});
 
-	it('shows the first five, and five more a press', async () => {
+	it('shows the first five, and more by a press', async () => {
 		list.mockResolvedValue(
 			Array.from({ length: 7 }, (_, at) => ({
 				device: `abcd123${at}`,

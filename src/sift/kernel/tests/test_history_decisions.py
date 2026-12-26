@@ -377,6 +377,36 @@ async def test_a_receipt_that_does_not_restate_a_line_folds_nothing(
     assert [event.kind for event in events] == ["added", "named", "decided"]
 
 
+@pytest.mark.parametrize("first", [True, False], ids=["the earlier", "the later"])
+async def test_a_receipt_for_one_of_two_tags_a_pass_gave_leaves_the_other_its_line(
+    temp_db: Database, access: Repository, actors: Actors, first: bool
+) -> None:
+    """The tags one pass gave are one line, less the tag whose own receipt says it: folded the
+    other way round, the receipt would take both tags with it, or say one of them twice."""
+    await make_file(temp_db)
+    await tag_it(temp_db, source="folder", at=TAGGED_AT)
+    await temp_db.execute(
+        "INSERT INTO tags (id, name, created_at) VALUES ('t-second', 'harbour', ?)", (ADDED_AT,)
+    )
+    await temp_db.execute(
+        "INSERT INTO asset_tags (asset_id, tag_id, source, decided_at)"
+        " VALUES (?, 't-second', 'folder', ?)",
+        (ASSET, TAGGED_AT + 1),
+    )
+    told, left = (TAG, "t-second") if first else ("t-second", TAG)
+    await decide(temp_db, by=None, verb="tagged", object_kind="tag", object_id=told)
+
+    events = await history_of_asset(temp_db, access, actors.admin, ASSET)
+
+    tagged = {
+        one.kind: [link.id for link in _others(one) if link.kind == "tag"]
+        for one in events
+        if one.kind != "added"
+    }
+    assert len(events) == 3
+    assert tagged == {"decided": [told], "tagged": [left]}
+
+
 def test_a_receipt_that_names_half_an_object_is_not_a_key_a_line_could_meet() -> None:
     """A receipt with no object, or with only one half of it, is skipped rather than keyed: a key
     made from the half it has would be an invented one, which a line could meet by accident."""

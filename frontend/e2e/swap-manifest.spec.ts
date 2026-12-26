@@ -263,3 +263,30 @@ test('a thousand picked files fold to a few chips, and more are shown a step at 
 	await drawer.getByRole('button', { name: 'Show fewer' }).click();
 	await expect(chips).toHaveCount(5);
 });
+
+test('a step of a swap is no wider than a page of reading on a wide window', async ({ page }) => {
+	await signInAsAdmin(page);
+	await page.setViewportSize({ width: 2286, height: 1200 });
+	await serve(page, '**/api/swap/tunnels', []);
+	const waits = { role: 'host', state: 'waiting', code: null, offer: null, manifest: null };
+	const steps = {
+		token: session({ ...waits, token: 'ABCD-EFGH-JKLM', sentence: 'Works once.' }),
+		connecting: session({ ...waits, state: 'connecting' })
+	};
+	for (const [step, body] of Object.entries(steps)) {
+		await serve(page, '**/api/swap/sessions/m1', body);
+		await page.goto('/swap?session=m1');
+		const end = page.getByRole('button', { name: 'End the swap' });
+		await expect(end).toBeVisible();
+		const card = (await page.locator('.swap .panel').first().boundingBox())!;
+		const press = (await end.boundingBox())!;
+		const most = await page.evaluate(() =>
+			parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--page-measure'))
+		);
+		expect(card.width, `${step}: the card's width`).toBeLessThanOrEqual(most);
+		expect(card.width, `${step}: the card gave up its room`).toBeGreaterThan(most * 0.9);
+		expect(press.x + press.width, `${step}: the press is past its card`).toBeLessThanOrEqual(
+			card.x + card.width + 1
+		);
+	}
+});

@@ -596,8 +596,8 @@ async def _let_go(
     while done < len(rows):
         page = rows[done : done + pacer.size]
         done += len(page)
-        began = time.monotonic()
         async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+            began = time.monotonic()
             went = await _let_go_page_on(connection, page, session_id)
             if session_id is not None:
                 await undo_plan.struck_on(connection, session_id, page, went)

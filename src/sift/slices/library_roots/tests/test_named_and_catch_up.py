@@ -924,18 +924,16 @@ async def test_a_press_of_scan_only_asks_every_folder_for_the_reading_alone(
     assert [job.payload.get("scan_only") for job in page.jobs] == [True]
 
 
-async def test_a_folder_already_being_walked_is_not_walked_twice(
+async def test_a_folder_whose_scan_has_listed_nothing_yet_is_not_scanned_twice(
     context_for: Context,
     root: Root,
     job_queue: JobQueue,
 ) -> None:
     """Asked with `is_live`, and the note says what was skipped.
 
-    Not `enqueue(dedupe=True)`, which is the other tool and answers a different question: dedupe
-    collapses onto a WAITING row and hands back its id, so the folder would count as a part of this
-    pass while actually belonging to whichever pass queued it, and its run would be filed under
-    that pass in the history. Asking first is this caller's question, and a RUNNING scan answers it
-    as well as a waiting one does.
+    Not `enqueue(dedupe=True)` alone: it collapses onto a WAITING row and hands back its id, so the
+    folder would count as a part of this pass while belonging to whichever pass queued it. A scan
+    claimed and not yet begun is one that waits: it lists every file when it does.
     """
     await job_queue.enqueue(jobs.SCAN, {"root_id": root.id})
 

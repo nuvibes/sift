@@ -11,7 +11,7 @@ from typing import Any
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import Asset
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import PRESSED_FILE_PRIORITY, PRESSED_PRIORITY, JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, conceals
 from sift.kernel.seams import LibraryWriteSeam
@@ -247,6 +247,7 @@ class CompressService:
                         "filename": verdict.output_filename,
                         "location_id": request.location_id,
                     },
+                    priority=PRESSED_FILE_PRIORITY,
                 )
             )
 
@@ -275,6 +276,7 @@ class CompressService:
                 "target_bytes": target.bytes,
                 "compatibility": target.compatibility,
             },
+            priority=PRESSED_PRIORITY,
         )
         facts = source_facts(asset)
         rewrapped = plan.rewrap_is_enough(facts, target_bytes=target.bytes)

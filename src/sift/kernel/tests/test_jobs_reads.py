@@ -23,6 +23,7 @@ from sift.kernel.jobs import (
     queue_rows,
 )
 from sift.kernel.jobs import schema as jobs_schema
+from sift.kernel.jobs.queue import WaitingWork
 from sift.kernel.tests.jobs_helpers import (
     OTHER_WORKER,
     WORKER,
@@ -217,6 +218,12 @@ async def test_asking_whether_work_is_already_happening(job_queue: JobQueue) -> 
     assert await job_queue.is_live(handler, {"asset_id": "a"}) is True, (
         "a job under way is still work that is happening"
     )
+
+    # Leaving that one out, only another identical one counts.
+    assert await job_queue.is_live(handler, {"asset_id": "a"}, besides=queued) is False
+    other = await job_queue.enqueue(handler, {"asset_id": "a"})
+    assert await job_queue.is_live(handler, {"asset_id": "a"}, besides=queued) is True
+    await job_queue.cancel(other)
 
     await job_queue.complete(queued, WORKER)
     assert await job_queue.is_live(handler, {"asset_id": "a"}) is False
@@ -1043,6 +1050,16 @@ async def test_live_rows_are_counted_by_the_products_they_name_and_read_as_files
     await job_queue.enqueue("face_scan", {"asset_id": "a-1"}, require_handler=False)
     assert sorted(await job_queue.live_files()) == ["a-1", "a-2", "a-3"], "any type, each once"
     assert await job_queue.live_products([]) == []
+    held_scan = WaitingWork("face_scan", True, ())
+    waiting = await job_queue.waiting_files(
+        ["identify_file", "face_scan"], frozenset({"face_scan"})
+    )
+    assert {(one.count, frozenset(one.work)) for one in waiting} == {
+        (1, frozenset({WaitingWork("identify_file", False, ("faces",)), held_scan})),
+        (1, frozenset({WaitingWork("identify_file", False, ("faces",))})),
+        (1, frozenset({WaitingWork("identify_file", False, ("faces", "meaning"))})),
+    }, "each file once, a row about no file left out"
+    assert await job_queue.waiting_files([], frozenset()) == []
     newest = await job_queue.newest_of("identify_file", limit=2)
     assert [one.id for one in newest] == sorted((one.id for one in newest), reverse=True)
     assert newest[0].id == finished, "every state, newest first"
@@ -1151,6 +1168,14 @@ async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_r
         for row in whole
         if row.type != "thumbnail" and not row.folders
     )
+    async with job_queue._writing() as connection:
+        await connection.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (pressed[0],))
+    now = await job_queue.live_by_press(["identify_file"])
+    assert {(line.pressed, line.folders): (line.count, line.running) for line in now} == {
+        (True, False): (2, 1),
+        (False, False): (1, 0),
+        (False, True): (1, 0),
+    }
     assert await job_queue.live_by_press([]) == []
     assert await job_queue.pressed_since([], since) == []
     async with job_queue._writing() as connection:
@@ -1364,6 +1389,7 @@ async def test_the_walks_files_to_read_are_shared_out_by_kind_and_the_uncounted_
 
     assert unread.by_kind == {"video": 200.0, "image": 900.0}
     assert unread.uncounted == 1, "a named-path walk and one not due yet are not waited on"
+    assert unread.uncounted_in == ["r-3"]
     assert (await job_queue.files_to_read(["probe"])).by_kind == {}
 
 
@@ -1418,6 +1444,26 @@ async def test_a_walk_nobody_timed_counts_while_closed_hours_hold_other_work(
     await _walk(job_queue, {"root_id": "r-2"}, units=9, to_read=None)
 
     assert (await job_queue.files_to_read(["walk"])).uncounted == 2
+
+
+async def test_each_uncounted_walk_counts_once_and_one_quiet_hours_do_not_hold_is_among_them(
+    job_queue: JobQueue,
+) -> None:
+    """Closed hours that hold other kinds of work say nothing of a walk nobody timed."""
+    from sift.kernel.jobs.switchboard import QuietHold
+
+    async def quiet() -> QuietHold:
+        return QuietHold(open=False, types=frozenset({"generate_run"}))
+
+    job_queue.switchboard.declare_quiet_hours(quiet)
+    for name in ("", "one", "two"):
+        await _walk(job_queue, {"root_id": "r-1", "folder_id": name}, units=9, to_read=None)
+    await _walk(job_queue, {"root_id": "r-2"}, units=9, to_read=None)
+
+    unread = await job_queue.files_to_read(["walk"])
+
+    assert unread.uncounted == 4, "one a walk, whatever its units and however many of one folder"
+    assert sorted(unread.uncounted_in) == ["r-1", "r-1", "r-1", "r-2"]
 
 
 async def test_a_counted_walk_still_waiting_has_all_it_counted_left(job_queue: JobQueue) -> None:

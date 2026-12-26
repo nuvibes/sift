@@ -287,8 +287,7 @@ async def test_run_now_for_enrichment_queues_a_pressed_sweep_of_the_box_it_resol
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A press carries the box and applies certain matches (without them a Run now would run as an
-    unattended sweep), and waits ahead of the queue only when it is for now."""
-    from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
+    unattended sweep), and names its presser and no urgency, which is the queue's to give."""
     from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 
     async def the_auto_box(_hub: object, _named: str | None) -> str:
@@ -310,12 +309,12 @@ async def test_run_now_for_enrichment_queues_a_pressed_sweep_of_the_box_it_resol
         (
             stash_boxes.STASH_SWEEP,
             payload,
-            {"priority": WAITED_ON_PRIORITY, "requested_by": "u1", "at": AT_NOW},
+            {"requested_by": "u1", "at": AT_NOW},
         ),
         (
             stash_boxes.STASH_SWEEP,
             payload,
-            {"priority": DEFAULT_PRIORITY, "requested_by": "u1", "at": AT_QUIET},
+            {"requested_by": "u1", "at": AT_QUIET},
         ),
     ]
 
@@ -323,7 +322,6 @@ async def test_run_now_for_enrichment_queues_a_pressed_sweep_of_the_box_it_resol
 async def test_run_now_for_scan_walks_each_folder_asked_for_and_nothing_else(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
     from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 
     handed, queue = await _built_tasks(monkeypatch, _Hub(), products=_Products())
@@ -336,10 +334,10 @@ async def test_run_now_for_scan_walks_each_folder_asked_for_and_nothing_else(
     ]
     assert await scan(AT_QUIET, _PRESSER, tasks.Selection(locations=("r3",))) == ["job-3"]
     assert await scan(AT_NOW, _PRESSER) == [], "a whole Scan is its own job, not this"
-    assert [(payload["root_id"], kw["priority"]) for _job, payload, kw in queue.enqueued] == [
-        ("r1", WAITED_ON_PRIORITY),
-        ("r2", WAITED_ON_PRIORITY),
-        ("r3", DEFAULT_PRIORITY),
+    assert [(payload["root_id"], kw["at"]) for _job, payload, kw in queue.enqueued] == [
+        ("r1", AT_NOW),
+        ("r2", AT_NOW),
+        ("r3", AT_QUIET),
     ]
     assert all(payload["scan_only"] for _job, payload, _kw in queue.enqueued)
 
@@ -624,13 +622,16 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
         async def fingerprints(self) -> list[str]:
             return ["print"]
 
+        async def awaiting_fingerprint(self) -> int:
+            return 3
+
     async def bound_rule(_hub: object) -> str:
         return "bound"
 
     assessed: list[tuple[Any, ...]] = []
 
-    async def assess(*args: Any, held: Any, rule: Any, device: str) -> str:
-        assessed.append((*args, held, rule, device))
+    async def assess(*args: Any, held: Any, rule: Any, device: str, awaiting: int) -> str:
+        assessed.append((*args, held, rule, device, awaiting))
         return "the reading"
 
     monkeypatch.setattr(swapping, "DuplicateReads", _Reads)
@@ -649,6 +650,7 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
             ("held", ("print",)),
             ("rule", "bound"),
             "their-device",
+            3,
         )
     ]
 

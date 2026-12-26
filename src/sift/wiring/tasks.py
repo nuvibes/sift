@@ -12,11 +12,11 @@ from fastapi import FastAPI
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.db_damage import LibraryDamaged
-from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY, JobQueue
+from sift.kernel.jobs import JobQueue
 from sift.kernel.jobs.clock import TaskClock
 from sift.kernel.jobs.clock import install as install_task_clock
 from sift.kernel.jobs.families import Family
-from sift.kernel.jobs.quiet_hours import AT_NOW, WHEN_PRESS
+from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.jobs.schedules import registered_schedules, retire_into_whens, when_key
 from sift.kernel.jobs.switchboard import Switch
 from sift.kernel.wiring import provide
@@ -152,15 +152,6 @@ TASK_ORDER: tuple[str, ...] = (
 #: The products of the three recognition tasks, which the Identify stage runs together: its press,
 #: its parts, its dry run, and what its row on Tasks answers for.
 IDENTIFY_PRODUCTS: tuple[str, ...] = (faces.PRODUCT, "meaning", "watermarks")
-
-
-#: The rows that walk the library rather than being one file of it: a task counting files never
-#: counts one (`ScheduledTask.unit`).
-PASSES: tuple[str, ...] = (
-    *(run for run, _ in importing.RUNS.values()),
-    stash_boxes.STASH_SWEEP,
-    music.MUSIC_LOOKUP_CATCH_UP,
-)
 
 
 def rows_products(task_products: Mapping[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
@@ -364,7 +355,6 @@ def _library_starters(
                 library_roots.SCAN,
                 {"root_id": root_id, "scan_only": True},
                 dedupe=True,
-                priority=WAITED_ON_PRIORITY if at == AT_NOW else DEFAULT_PRIORITY,
                 requested_by=viewer.id,
                 at=at,
             )
@@ -394,7 +384,6 @@ def _library_starters(
                     "box": box,
                     "apply": True,
                 },
-                priority=WAITED_ON_PRIORITY if at == AT_NOW else DEFAULT_PRIORITY,
                 requested_by=viewer.id,
                 at=at,
             )
@@ -410,7 +399,6 @@ def _library_starters(
             walk = await wiring.part_of_app(app, music.LOOKUP_STARTER).start_catch_up(
                 at=at,
                 requested_by=viewer.id,
-                priority=WAITED_ON_PRIORITY if at == AT_NOW else DEFAULT_PRIORITY,
             )
         except music.LookupNotReady as refused:
             raise tasks.TaskRefused(str(refused)) from refused
@@ -515,7 +503,6 @@ def _tasks_service(
         products=rows_products(task_products),
         # A run and the tasks it hands out name their products: a row is the work of those tasks.
         carriers=tuple(job_type for pair in importing.RUNS.values() for job_type in pair),
-        passes=PASSES,
         parts=_parts(products, task_products),
         planners=planners,
         folders=folders,

@@ -204,7 +204,16 @@ async def _read(
         work[run.task] = KindOfWork(done=done, outstanding=run.live, failed=0)
         work[run.page] = KindOfWork(done=0, outstanding=1 if run.left else 0, failed=0)
         live += [
-            LiveWork(run.task, False, run.products, False, run.live, 0, run.folders),
+            LiveWork(
+                run.task,
+                False,
+                run.products,
+                False,
+                run.live,
+                0,
+                run.folders,
+                running=round(run.workers),
+            ),
             LiveWork(run.page, False, run.products, False, 1 if run.left else 0, 0, run.folders),
         ]
         weighing = run.weighing and now < run.kept_after

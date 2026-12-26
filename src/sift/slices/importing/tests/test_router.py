@@ -319,18 +319,25 @@ async def test_the_sheet_says_when_the_run_will_measure_the_machine_first(
             return None
 
     registry.machine = Never()
+    registry.measured_by = "a_benchmark"
     ledger = Ledger(temp_db, families_of={})
 
-    sheet = await build_sheet(
-        content=content_store,
-        access=_wall(content_store),
-        queue=job_queue,
-        ledger=ledger,
-        products=registry,
-        viewer=NOBODY,
-    )
+    async def says() -> tuple[bool, bool]:
+        sheet = await build_sheet(
+            content=content_store,
+            access=_wall(content_store),
+            queue=job_queue,
+            ledger=ledger,
+            products=registry,
+            viewer=NOBODY,
+        )
+        return sheet.measure_first, sheet.measuring
 
-    assert sheet.measure_first is True
+    assert await says() == (True, False)
+    job_id = await job_queue.enqueue("a_benchmark", require_handler=False)
+    assert await says() == (True, True)
+    await job_queue.cancel(job_id)
+    assert await says() == (True, False)
 
 
 async def test_the_sheet_says_the_worker_time_a_file_of_the_last_build_on_this_machine(
@@ -874,7 +881,7 @@ async def test_a_press_queues_one_task_per_file_ahead_and_named_for_the_presser(
 ) -> None:
     """Again means again: the task carries the key the picture's maker reads, it runs ahead of the
     library-wide work, it names who pressed, and the sentence is the pass's own words."""
-    from sift.kernel.jobs import WAITED_ON_PRIORITY
+    from sift.kernel.jobs import PRESSED_FILE_PRIORITY
 
     a, b = new_id(), new_id()
     started = await _press(
@@ -890,7 +897,7 @@ async def test_a_press_queues_one_task_per_file_ahead_and_named_for_the_presser(
     assert sorted(job.payload["asset_id"] for job in tasks.jobs) == sorted([a, b])
     for job in tasks.jobs:
         assert job.payload["products"] == ["pictures"] and job.payload[AGAIN] is True
-        assert job.priority == WAITED_ON_PRIORITY and job.requested_by == PRESSER.id
+        assert job.priority == PRESSED_FILE_PRIORITY and job.requested_by == PRESSER.id
 
 
 async def test_a_file_whose_work_is_already_running_is_not_queued_twice(
@@ -920,7 +927,7 @@ async def test_a_press_pulls_the_files_own_waiting_work_forward(
     quiet hours are not left there ("already waiting for it") until the range opens: the press
     collapses onto the waiting row instead, runs it now, ahead, named for the presser, and adds no
     second row. Pressed twice, it is still one row."""
-    from sift.kernel.jobs import WAITED_ON_PRIORITY
+    from sift.kernel.jobs import PRESSED_FILE_PRIORITY
 
     a, b = new_id(), new_id()
     held = await job_queue.enqueue("preview", {"asset_id": a})
@@ -932,7 +939,7 @@ async def test_a_press_pulls_the_files_own_waiting_work_forward(
 
     row = await job_queue.get(held)
     assert row is not None and row.timing == "now", "run now, not at quiet hours"
-    assert row.priority == WAITED_ON_PRIORITY and row.requested_by == PRESSER.id
+    assert row.priority == PRESSED_FILE_PRIORITY and row.requested_by == PRESSER.id
     assert (await job_queue.list(job_type="preview", limit=10)).total == 1, "no second row"
 
     again = await _press(registry, job_queue, "pictures", [b], policy=saying(**_ALL_ON))

@@ -67,6 +67,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		locations: false,
 		dry: false,
 		dry_run: null,
+		paused: false,
 		dry_running: false,
 		// What one waiting row is, as the route says it (`ScheduledTask.unit`).
 		...({ unit: 'file', units: 'files' } as object),
@@ -639,6 +640,32 @@ it('says a run going now on the In progress chip, and not when the run before it
 	expect(chip, 'the In progress chip').not.toBeNull();
 	expect(chip?.textContent?.trim()).toBe('In progress');
 	expect(host.querySelector('.facts')?.textContent).not.toContain('Last finished');
+});
+
+/* A row with its press (Tasks), one on the pane that owns the task, and one that links there. */
+it.each([
+	{ task: 'faces' },
+	{ task: 'faces', press: false },
+	{ task: 'faces', setOn: { section: 'backup', setting: 'tasks.backup.when' } }
+])("says Paused by the server's answer, a run open or not: %o", async (props) => {
+	await draw(list(task({ running: true, paused: true, waiting: 495 })), props);
+	const facts = host.querySelector('.facts')?.textContent;
+	expect(facts).toContain('495 files');
+	expect(facts).not.toContain('In progress');
+	expect(host.querySelector('[data-fact="paused"] .word')?.textContent?.trim()).toBe('Paused');
+	expect(host.querySelector('[data-fact="running"]')).toBeNull();
+
+	const { taskList } = await import('$lib/jobs/tasks.svelte');
+	mocks.get.mockResolvedValue(list(task({ running: false, paused: true })));
+	await taskList.load();
+	svelte.flushSync();
+	expect(host.querySelector('[data-fact="paused"]')).not.toBeNull();
+
+	mocks.get.mockResolvedValue(list(task({ running: true })));
+	await taskList.load();
+	svelte.flushSync();
+	expect(host.querySelector('[data-fact="paused"]')).toBeNull();
+	expect(host.querySelector('[data-fact="running"]')).not.toBeNull();
 });
 
 it('says when the last run finished once no run is open', async () => {

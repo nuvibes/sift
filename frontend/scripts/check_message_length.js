@@ -24,6 +24,8 @@ import { loadVocabulary } from './lib/vocabulary.js';
 export const ASSEMBLED = {
 	'lib/components/AssetGrid.svelte  Empty children':
 		"the wall's empty sentence, handed in by each wall",
+	'lib/components/shell/FacetPanel.svelte  Note children':
+		"the wall's empty sentence, handed in by the bar",
 	'lib/components/FileRecordPanel.svelte  Note children':
 		'why the frames could not be read, a sentence the server writes',
 	'lib/components/common/ConfirmDialog.svelte  Modal description={consequence}':

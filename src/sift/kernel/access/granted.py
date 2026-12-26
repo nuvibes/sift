@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 
 from sift.kernel.access.group_things import held_from
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Effect, ObjectType, Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -30,9 +31,15 @@ SELECT u.id, u.username, u.role,
     KEPT=kept_counts(CountsOf.LIBRARY, *FILES, reader="?1"),
 )
 
-_BY_KIND = """
-SELECT object_type, effect, COUNT(*) AS n FROM acl_grants
- WHERE subject_user_id = ? GROUP BY object_type, effect"""
+#: What a grant names, less anything being deleted: its grants go once its files have.
+_STAYS = staying("g.object_type", "g.object_id")
+
+_BY_KIND = splice(
+    """
+SELECT g.object_type, g.effect, COUNT(*) AS n FROM acl_grants g
+ WHERE g.subject_user_id = ? AND {{STAYS}} GROUP BY g.object_type, g.effect""",
+    STAYS=_STAYS,
+)
 
 # A share is undone in part by a restrict on the same thing, on a folder inside or above a folder,
 # or on everything: a restrict always wins.
@@ -69,6 +76,7 @@ SELECT g.object_id AS id, g.created_at, {{NAME}} AS name, {{WITHIN}} AS within,
   FROM acl_grants g{{JOINS}}
   LEFT JOIN {{STATE}} h ON h.{{STATE_KEY}} = g.object_id AND h.user_id = g.subject_user_id
  WHERE g.subject_user_id = :user AND +g.object_type = :kind AND g.effect = :effect
+   AND {{STAYS}}
  ORDER BY g.id DESC
  LIMIT :limit OFFSET :offset"""
 
@@ -95,6 +103,7 @@ def _entity_page(table: str, state: str, key: str) -> str:
         RESTRICTED=_RESTRICTED_EVERYWHERE,
         JOINS=splice(_NAMED_FROM, TABLE=table),
         STATE=state,
+        STAYS=_STAYS,
         STATE_KEY=key,
     )
 
@@ -111,6 +120,7 @@ _FOLDER_PAGE = splice(
     + splice(_RESTRICTED_NEAR_FOLDER, ROOT="t.root_id", AT="g.object_id"),
     JOINS="\n  LEFT JOIN folders t ON t.id = g.object_id" + _COUNTED,
     STATE="folder_user_state",
+    STAYS=_STAYS,
     STATE_KEY="folder_id",
 )
 
@@ -143,6 +153,7 @@ _ROOT_PAGE = splice(
         KEPT=kept_counts(CountsOf.THING, *FILES, reader=":user", kind="'folder'"),
     ),
     STATE="root_user_state",
+    STAYS=_STAYS,
     STATE_KEY="root_id",
 )
 
@@ -159,6 +170,7 @@ _ITEM_PAGE = splice(
         "\n  LEFT JOIN viewer_assets v ON v.user_id = g.subject_user_id AND v.asset_id = g.object_id"
     ),
     STATE="asset_user_state",
+    STAYS=_STAYS,
     STATE_KEY="asset_id",
 )
 

@@ -120,6 +120,13 @@ export class Selection {
 		return [...shown, ...[...this.#ids].filter((id) => !seen.has(id))];
 	}
 
+	/** These in the order they were picked, for an act that lines them up; as given unless all are. */
+	asPicked(ids: readonly string[]): string[] {
+		const wanted = new Set(ids);
+		const picked = [...this.#ids].filter((id) => wanted.has(id));
+		return picked.length === wanted.size ? picked : [...ids];
+	}
+
 	clear(): void {
 		// A step, deliberately. Clearing is the gesture most worth being able to take back.
 		this.#step();

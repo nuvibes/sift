@@ -55,6 +55,7 @@ from release_common import (
     ReleaseFailed,
     _sha256,
     _version_key,
+    as_spawned,
 )
 from release_cpp import (
     CPP_COMPANIONS,
@@ -153,13 +154,14 @@ MINISIGN_KEY = Path(os.environ.get("RELEASE_SIGNING_KEY", Path.home() / ".minisi
 
 
 def run(command: list[str], *, where: Path, quiet: bool = False) -> str:
-    """Run one command, stopping the release if it fails; a shell on Windows runs `.cmd` tools."""
+    """Run one command, stopping the release if it fails."""
     shown = " ".join(command)
     print(f"\n$ {shown}")
+    line, script = as_spawned(command)
     done = subprocess.run(
-        shown if sys.platform == "win32" else command,
+        line,
         cwd=where,
-        shell=sys.platform == "win32",
+        shell=script,
         capture_output=quiet,
         text=True,
         check=False,
@@ -576,12 +578,11 @@ def signed_release(version: str = VERSION, folder: Path = ARTIFACTS) -> list[Pat
 
 
 def run_gh(args: list[str], stdin: str | None, *, where: Path = ARTIFACTS) -> GhRun:
-    """Run the GitHub CLI from the artefacts folder, files by bare name; a `.bat` needs a shell.
+    """Run the GitHub CLI from the artefacts folder, files by bare name.
     Bytes both ways: Windows would write each line ending as two characters."""
-    argv = [gh_program(), *args]
-    script = sys.platform == "win32" and argv[0].lower().endswith((".cmd", ".bat"))
+    line, script = as_spawned([gh_program(), *args])
     done = subprocess.run(
-        subprocess.list2cmdline(argv) if script else argv,
+        line,
         cwd=where,
         shell=script,
         input=None if stdin is None else stdin.encode("utf-8"),

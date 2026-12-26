@@ -9,7 +9,7 @@ the claim already reads as paused, so the queue's rows never change and Resume i
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.log import get_logger
@@ -34,6 +34,24 @@ class Pause:
             (self.everything and job_type not in watched_job_types())
             or job_type in self.types
             or (bool(products) and set(products) <= self.products)
+        )
+
+    def covers(
+        self,
+        types: Collection[str],
+        live: Sequence[tuple[str, Collection[str]]],
+        own: Collection[str] = (),
+    ) -> bool:
+        """Whether work of these types reads Paused, on Activity and on Tasks alike: every type of
+        it is held, or every row of it queued or running is (`live`, by type and products). A row
+        held by a type of neither `types` nor `own` is another pass's to resume, and not this
+        work's pause."""
+        if types and all(self.holds(one) for one in types):
+            return True
+        ours = {*types, *own}
+        return bool(live) and all(
+            self.holds(one, products) and (one in ours or one not in self.types)
+            for one, products in live
         )
 
 

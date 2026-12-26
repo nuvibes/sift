@@ -147,9 +147,16 @@ RETURNING id
 """
 _USERNAMES_OF = "SELECT COUNT(*) AS n FROM usernames WHERE site_id = ?"
 _GRANTED_AS = {PERSON: ObjectType.PERSON, SITE: ObjectType.SITE}
+#: One being deleted is not there to merge into.
 _STILL_THERE = {
-    PERSON: "SELECT 1 FROM people WHERE id = ?",
-    SITE: "SELECT 1 FROM sites WHERE id = ?",
+    PERSON: splice(
+        "SELECT 1 FROM people p WHERE p.id = ? AND {{STAYS}}",
+        STAYS=merging.staying("'person'", "p.id"),
+    ),
+    SITE: splice(
+        "SELECT 1 FROM sites s WHERE s.id = ? AND {{STAYS}}",
+        STAYS=merging.staying("'site'", "s.id"),
+    ),
 }
 
 

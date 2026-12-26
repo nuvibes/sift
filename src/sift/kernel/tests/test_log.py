@@ -25,7 +25,6 @@ from sift.kernel.log import (
     hashed,
     hide_identity,
     hide_identity_in_path,
-    path_facts,
     redact,
     timing_hook,
     user_safe_message,
@@ -252,28 +251,6 @@ def test_opaque_ids_survive() -> None:
     """Opaque ids survive, or nothing is traceable."""
     event = {"asset_id": "01J5X2T7", "job_id": "01J5X2T8", "user_id": "01J5X2T9"}
     assert redact(event) == event
-
-
-# --- the facts survive the redaction
-
-
-def test_path_facts_report_what_the_path_cannot(tmp_path: Path) -> None:
-    """Path facts report what the path cannot: whether the file is there and can be opened."""
-    real = tmp_path / "clip.mkv"
-    real.write_text("hello")
-
-    facts = path_facts(real)
-    assert facts["path_exists"] is True
-    assert facts["path_readable"] is True
-    assert facts["path_size"] == 5
-
-    missing = path_facts(tmp_path / "gone.mp4")
-    assert missing["path_exists"] is False
-    assert missing["path_size"] is None
-
-
-def test_path_facts_reveal_nothing_identifying() -> None:
-    assert "kate" not in str(path_facts("/home/kate/Videos/holiday.mp4"))
 
 
 def test_hide_identity_is_idempotent() -> None:
@@ -851,6 +828,8 @@ def test_a_machine_that_will_not_say_its_name_is_not_an_error(
         ("pi", None),
         ("localhost", None),
         ("raspberrypi", None),
+        # A word is still a machine's name: where it is hidden is the matcher's to say.
+        ("DESKTOP", "DESKTOP"),
         # A container id: unique per run.
         ("3f2a91b7c4de", None),
         # Not hexadecimal, so a real name.
@@ -872,6 +851,75 @@ def test_this_machines_name_is_taken_out_of_prose(monkeypatch: pytest.MonkeyPatc
     assert log_module.hide_identity("cannot reach WORKSHOP:5171") == f"cannot reach {REDACTED}:5171"
 
 
+@pytest.mark.parametrize(
+    "written",
+    [
+        "GET /api/desktop/session HTTP/1.1",
+        "desktop.started",
+        "sift.slices.desktop.router",
+        r"C:\Users\wren\Desktop\one.jpg",
+        r"C:\\Users\\wren\\Desktop\\one.jpg",
+        r"C:\\Desktop\\one.jpg",
+        r"%APPDATA%\sift-desktop\desktop.json",
+        "desktop_version=3",
+        "opened from the desktop app",
+        "Desktop shortcuts are kept",
+    ],
+)
+def test_a_machine_named_with_a_word_leaves_the_word_readable(
+    written: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A PC named DESKTOP: the word in a route, an event, a folder or a sentence is not its name."""
+    monkeypatch.setattr(redaction_module, "_HOSTNAME", "DESKTOP")
+    monkeypatch.setattr(redaction_module, "_OS_USERNAME", None)
+
+    assert redaction_module._hide_own_names(written) == written
+
+
+@pytest.mark.parametrize(
+    ("written", "hidden"),
+    [
+        (r"\\DESKTOP\films\one.mp4", rf"\\{REDACTED}\films\one.mp4"),
+        (r"\\\\desktop\\films", rf"\\\\{REDACTED}\\films"),
+        ("//Desktop/films/one.mp4", f"//{REDACTED}/films/one.mp4"),
+        ("http://desktop:5171/api/health", f"http://{REDACTED}:5171/api/health"),
+        ("smb://wren@desktop/films", f"smb://wren@{REDACTED}/films"),
+        ("ssh wren@desktop", f"ssh wren@{REDACTED}"),
+        ("desktop.local did not answer", f"{REDACTED}.local did not answer"),
+        ("cannot reach DESKTOP:5171", f"cannot reach {REDACTED}:5171"),
+        ("the share on DESKTOP is gone.", f"the share on {REDACTED} is gone."),
+    ],
+)
+def test_a_machine_named_with_a_word_is_hidden_where_a_machine_is_named(
+    written: str, hidden: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(redaction_module, "_HOSTNAME", "DESKTOP")
+    monkeypatch.setattr(redaction_module, "_OS_USERNAME", None)
+
+    assert redaction_module._hide_own_names(written) == hidden
+
+
+@pytest.mark.parametrize(
+    ("name", "written", "hidden"),
+    [
+        # All in small letters: a word by itself in any capitals, never a part of a path or a name.
+        ("workshop", "seen on Workshop today", f"seen on {REDACTED} today"),
+        ("workshop", "/srv/workshop/one.mp4", "/srv/workshop/one.mp4"),
+        ("workshop", "workshop.scan_started", "workshop.scan_started"),
+        # No word has a digit or a hyphen: wherever it is written.
+        ("north-room7", "/mnt/NORTH-ROOM7/one.mp4", f"/mnt/{REDACTED}/one.mp4"),
+        ("north-room7", "north-room7.scan", f"{REDACTED}.scan"),
+    ],
+)
+def test_a_machines_name_is_hidden_by_what_kind_of_name_it_is(
+    name: str, written: str, hidden: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(redaction_module, "_HOSTNAME", name)
+    monkeypatch.setattr(redaction_module, "_OS_USERNAME", None)
+
+    assert redaction_module._hide_own_names(written) == hidden
+
+
 def test_a_path_ending_in_this_machines_user_loses_the_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -885,23 +933,6 @@ def test_a_path_ending_in_this_machines_user_loses_the_name(
     )
     assert redaction_module._hide_own_names("/srv/wren/one.mp4") == f"/srv/{REDACTED}/one.mp4"
     assert log_module.hide_identity("/home/wren") == f"/home/{REDACTED}"
-
-
-def test_a_path_nothing_can_be_asked_about_reports_what_it_can(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A filesystem that refuses the question answers "not there"."""
-
-    def refuses(_self: Path) -> bool:
-        raise OSError("no")
-
-    monkeypatch.setattr(Path, "exists", refuses)
-
-    assert path_facts(Path("/wherever/one.mp4")) == {
-        "path_exists": False,
-        "path_readable": False,
-        "path_size": None,
-    }
 
 
 # --- setting the logging up
@@ -1931,6 +1962,6 @@ def test_a_job_says_the_most_memory_any_one_of_its_tools_used() -> None:
     cost = log_module.JobCost(began=0.0)
     cost.launched(0.0, 0.1, 0)
     assert cost.summary(ended=1.0)["tool_peak_memory_mb"] is None
-    cost.launched(0.1, 0.2, 0, 300 << 20)
-    cost.launched(0.2, 0.3, 0, 5 << 20)
+    cost.launched(0.1, 0.2, 0, 300_000_000)
+    cost.launched(0.2, 0.3, 0, 5_000_000)
     assert cost.summary(ended=1.0)["tool_peak_memory_mb"] == 300

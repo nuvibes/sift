@@ -19,6 +19,7 @@ from sift.kernel.access.history_presses import (
     press_lines,
     pressers_of,
 )
+from sift.kernel.access.merging import staying
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import SIFT, Piece
 from sift.kernel.access.viewer import Viewer
@@ -91,13 +92,16 @@ SELECT id, kind, root_id, COALESCE(from_root_id, root_id) AS from_root_id, from_
 
 _NAMED = point_read(
     "history.named",
-    """
+    splice(
+        """
 SELECT p.id AS person_id, p.name AS name, link.source AS source,
        link.decided_at AS decided_at, link.box_id AS box_id
   FROM asset_people link
   JOIN people p ON p.id = link.person_id
- WHERE link.asset_id = ?
+ WHERE link.asset_id = ? AND {{STAYS}}
 """,
+        STAYS=staying("'person'", "p.id"),
+    ),
 )
 
 _TAGGED = point_read(
@@ -113,15 +117,18 @@ SELECT t.id AS tag_id, t.name AS name, link.source AS source, link.decided_at AS
 
 _FILED = point_read(
     "history.filed",
-    """
+    splice(
+        """
 SELECT ac.name AS name, pl.id AS site_id, pl.name AS site, link.source AS source,
        link.decided_at AS decided_at, link.username_id AS username_id,
        ac.person_id AS person_id, link.box_id AS box_id
   FROM asset_usernames link
   JOIN usernames ac ON ac.id = link.username_id
   LEFT JOIN sites pl ON pl.id = ac.site_id
- WHERE link.asset_id = ?
+ WHERE link.asset_id = ? AND {{STAYS}}
 """,
+        STAYS=staying("'username'", "ac.id"),
+    ),
 )
 
 #: Applied matches only. The `+` on `m.state` keeps the planner on the primary key rather than every
@@ -164,36 +171,45 @@ _FACE_SCAN = point_read(
 #: most.
 _FACES_FOUND = point_read(
     "history.faces_found",
-    """
+    splice(
+        """
 SELECT t.person_id AS person_id, p.name AS name, t.pile_id AS pile_id,
        t.attribution AS attribution
   FROM face_tracks t
   LEFT JOIN people p ON p.id = t.person_id
-   AND t.attribution IN ('matched', 'confirmed', 'suggested')
+   AND t.attribution IN ('matched', 'confirmed', 'suggested') AND {{STAYS}}
  WHERE t.asset_id = ?
  ORDER BY t.started_ms ASC, t.id ASC
 """,
+        STAYS=staying("'person'", "p.id"),
+    ),
 )
 
 _CONFIRMED = point_read(
     "history.confirmed",
-    """
+    splice(
+        """
 SELECT p.id AS person_id, p.name AS name, c.created_at AS created_at
   FROM face_confirmations c
   JOIN people p ON p.id = c.person_id
- WHERE c.asset_id = ?
+ WHERE c.asset_id = ? AND {{STAYS}}
 """,
+        STAYS=staying("'person'", "p.id"),
+    ),
 )
 
 _REJECTED = point_read(
     "history.rejected",
-    """
+    splice(
+        """
 SELECT p.id AS person_id, p.name AS name, r.created_at AS created_at
   FROM face_rejections r
   JOIN face_tracks ft ON ft.id = r.track_id
   JOIN people p ON p.id = r.person_id
- WHERE ft.asset_id = ?
+ WHERE ft.asset_id = ? AND {{STAYS}}
 """,
+        STAYS=staying("'person'", "p.id"),
+    ),
 )
 
 _PRODUCED = point_read(

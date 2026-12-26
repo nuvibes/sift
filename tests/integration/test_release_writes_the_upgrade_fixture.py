@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import gzip
 import importlib.util
+import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import sys
 from pathlib import Path
@@ -98,6 +99,27 @@ def test_the_fixture_in_the_tree_is_the_one_the_release_writes() -> None:
     sql = gzip.decompress(fixture.read_bytes()).decode("utf-8")
     assert sql.startswith("BEGIN TRANSACTION;\n") and sql.rstrip().endswith("COMMIT;")
     assert release.without_sql_comments(sql) == sql
+
+
+def test_a_release_runs_a_program_whose_path_holds_a_space(tmp_path: Path) -> None:
+    script = tmp_path / "a folder" / "say.py"
+    script.parent.mkdir()
+    script.write_text("import sys; print(sys.argv[1])", encoding="utf-8")
+    said = release.run([sys.executable, str(script), "two words"], where=tmp_path, quiet=True)
+    assert said.strip() == "two words"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a .cmd is a Windows script")
+def test_a_release_runs_a_script_tool_found_by_name_with_its_words_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool = tmp_path / "some tools" / "say.cmd"
+    tool.parent.mkdir()
+    tool.write_text("@echo off\r\necho %~1\r\n", encoding="utf-8")
+    monkeypatch.setenv("PATH", f"{tool.parent}{os.pathsep}{os.environ['PATH']}")
+    for program in ("say", str(tool)):
+        said = release.run([program, "two words"], where=tmp_path, quiet=True)
+        assert said.strip() == "two words"
 
 
 def test_a_release_makes_the_library_its_own_code_creates(tmp_path: Path) -> None:

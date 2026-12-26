@@ -61,6 +61,10 @@ _UNLISTED: set[str] = set()
 #: The work that runs by itself as files arrive, left off Activity's list unless a run holds it.
 _BY_ITSELF: set[str] = set()
 
+#: The job types whose `asset_id` names the file the work came from, not what the work is on: they
+#: still wait once that file has left the library.
+_OUTLIVES_ITS_FILE: set[str] = set()
+
 
 def register_handler(
     job_type: str,
@@ -80,6 +84,7 @@ def register_handler(
     by_itself: bool = False,
     exclusive: bool = False,
     watched: bool = False,
+    outlives_its_file: bool = False,
 ) -> None:
     """Claim a job type and its on-screen name; each flag is the registry of the same name above."""
     _refuse_registration(
@@ -97,6 +102,7 @@ def register_handler(
         carries_products=carries_products,
         alone=alone,
         watched=watched,
+        outlives_its_file=outlives_its_file,
     )
     _declare_listing(
         job_type,
@@ -138,6 +144,7 @@ def _declare_claiming(
     carries_products: bool,
     alone: bool,
     watched: bool,
+    outlives_its_file: bool,
 ) -> None:
     if follows is not None:
         _FOLLOWS[job_type] = follows
@@ -167,6 +174,10 @@ def _declare_claiming(
         _WATCHED.add(job_type)
     else:
         _WATCHED.discard(job_type)
+    if outlives_its_file:
+        _OUTLIVES_ITS_FILE.add(job_type)
+    else:
+        _OUTLIVES_ITS_FILE.discard(job_type)
 
 
 def _declare_listing(
@@ -243,6 +254,11 @@ def exclusive_job_types() -> frozenset[str]:
 def watched_job_types() -> frozenset[str]:
     """The job types a pause of every task does not hold. See `_WATCHED`."""
     return frozenset(_WATCHED)
+
+
+def outliving_job_types() -> frozenset[str]:
+    """The job types that wait on after their file has gone. See `_OUTLIVES_ITS_FILE`."""
+    return frozenset(_OUTLIVES_ITS_FILE)
 
 
 def registered_product_carriers() -> frozenset[str]:

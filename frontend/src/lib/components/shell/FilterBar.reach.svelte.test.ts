@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import source from './FilterBar.svelte?raw';
+import { panelPlace } from './kept-clear.svelte';
 
 /* What stays in reach: a chip pressed from the keyboard keeps it (so the address here is a live
    one), and a screen's title row stays clear of the open panel. */
@@ -120,4 +121,55 @@ it("hangs the panel from the bar's row, and never the phone's sheet", () => {
 	const hanging = [...host.querySelectorAll(`.bar-row > ${hung}`)];
 	expect(hanging).toHaveLength(1);
 	expect(hanging[0]?.querySelector('.panel-slot')).not.toBeNull();
+});
+
+it('gives the panel the height from the bar to the foot of the screen, and scrolls the rest', () => {
+	const screen = document.createElement('div');
+	screen.className = 'screen-box';
+	screen.getBoundingClientRect = () => ({ bottom: 460 }) as DOMRect;
+	const bar = document.createElement('div');
+	bar.getBoundingClientRect = () => ({ bottom: 122 }) as DOMRect;
+	screen.append(bar);
+	const title = document.createElement('div');
+	title.getBoundingClientRect = () => ({ bottom: 162 }) as DOMRect;
+	expect(panelPlace(bar, null)).toEqual({ clear: 0, room: 338 });
+	expect(panelPlace(bar, title)).toEqual({ clear: 40, room: 298 });
+	expect(source).toMatch(/max-block-size: var\(--panel-room, none\);/);
+});
+
+it('keeps many chips to a third of the window, so the wall keeps its room', () => {
+	address().href = 'http://x/browse?tags=beach';
+	screenBar.publish(owner, { filterable: true });
+	const host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(FilterBar, { target: host }) as Record<string, unknown>;
+	flushSync();
+	expect(host.querySelector('.filters > .scroll-root .narrowed .chip')).not.toBeNull();
+	expect(source).toMatch(/\.filters > :global\(\.scroll-root\) \{\s*max-block-size: 33vh;/);
+});
+
+it('says in the panel what the wall behind it says when nothing matches', () => {
+	const says = (href: string, tools: Parameters<typeof screenBar.publish>[1]) => {
+		address().href = href;
+		screenBar.publish(owner, tools);
+		const host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(FilterBar, { target: host }) as Record<string, unknown>;
+		screenBar.show(FILTERS_PANEL);
+		flushSync();
+		const said = host.querySelector('.says [role="status"] .note')?.textContent ?? '';
+		unmount(drawn);
+		drawn = undefined;
+		host.remove();
+		return said.replace(/[^\x20-\x7E]/g, '').trim();
+	};
+	const none = 'match these filters.';
+	expect(says('http://x/browse?tags=beach', { filterable: true, count: 0 })).toContain(
+		`No files ${none}`
+	);
+	expect(
+		says('http://x/people?gender=female', { filterable: true, subject: 'person', count: 0 })
+	).toContain(`No people ${none}`);
+	expect(says('http://x/browse?tags=beach', { filterable: true, count: 2 })).toBe('');
+	expect(says('http://x/browse', { filterable: true, count: 0 })).toBe('');
 });

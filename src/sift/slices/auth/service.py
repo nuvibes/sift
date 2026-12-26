@@ -70,6 +70,7 @@ from sift.slices.auth.managed_users import (
     REHASH_LOGIN,
     USER_BY_USERNAME,
     ManagedUsers,
+    clean_username,
 )
 from sift.slices.auth.misses import FailedSignIns, StoppedAtTheCode, failed_lately, note_failed
 from sift.slices.auth.outside_sign_ins import record_outside_sign_in
@@ -340,6 +341,7 @@ class AuthService(ManagedUsers):
         """
         if await self._user_count() > 0:
             raise SetupAlreadyDone("a user already exists; setup cannot run again")
+        username = clean_username(username)
         validate_password(password)
         master_key = generate_master_key()
         wrapped = await self._hash(wrap_master_key, master_key, password)
@@ -463,7 +465,7 @@ class AuthService(ManagedUsers):
         # Awaited whether or not the name exists, so a sign-in that arrives while it is still being
         # made takes the same time either way.
         dummy_hash = await asyncio.wrap_future(self._dummy_hash)
-        row = await self._db.fetch_one(USER_BY_USERNAME, (username,))
+        row = await self._user_called(username)
         stored_hash = row["password_hash"] if row is not None else dummy_hash
         verified = await self._hash(self._hasher.verify, stored_hash, password)
 
@@ -475,6 +477,15 @@ class AuthService(ManagedUsers):
             )
             raise InvalidCredentials("Incorrect username or password.")
         return row
+
+    async def _user_called(self, username: str) -> Row | None:
+        """The user of this name as typed, or of it without its outer spaces, which a new name is
+        stored without. As typed first: a name kept with its spaces still signs in."""
+        as_typed = await self._db.fetch_one(USER_BY_USERNAME, (username,))
+        stripped = username.strip()
+        if as_typed is not None or stripped == username:
+            return as_typed
+        return await self._db.fetch_one(USER_BY_USERNAME, (stripped,))
 
     def _waits_over(self, key: str, client: str | None) -> None:
         """Clear the waits once the whole sign-in has passed, or the wait would say the password

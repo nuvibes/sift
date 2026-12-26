@@ -7,22 +7,27 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from sift.kernel.access.merging import staying
 from sift.kernel.db import Database, in_clause
+from sift.kernel.sql_splice import splice
 
 #: Filenames that might carry the number for a username that has none, driven from the usernames
 #: (a set that only shrinks) and returning the username's id: one name on two sites is two rows.
 #: A prefix range rather than `LIKE` makes it an index probe on `ix_loc_filename_folded`;
 #: `char(1114111)` is the highest character and `lower()` folds as `LIKE` does. Any character after
 #: the username matches, so every separator reaches the reader.
-_NAMELESS_USERNAME_FILENAMES = """
+_NAMELESS_USERNAME_FILENAMES = splice(
+    """
 SELECT a.id AS id, a.name AS name, l.filename AS filename
 FROM usernames a
 JOIN asset_locations l
   ON lower(l.filename) > lower(a.name)
  AND lower(l.filename) < lower(a.name) || char(1114111)
-WHERE a.number IS NULL AND a.name <> ''
+WHERE a.number IS NULL AND a.name <> '' AND {{STAYS}}
 LIMIT ?
-"""
+""",
+    STAYS=staying("'username'", "a.id"),
+)
 
 
 async def filenames_for_nameless_usernames(db: Database, limit: int) -> list[tuple[str, str, str]]:

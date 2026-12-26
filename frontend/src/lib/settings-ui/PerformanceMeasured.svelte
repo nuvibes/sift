@@ -42,10 +42,15 @@
 		return Math.max(model.megabytes ?? 0, alone?.megabytes ?? 0);
 	}
 
+	function rate(level: SelfTest['models'][number]['levels'][number]): string {
+		if (level.failed > 0) return M.levelFailed(level.failed, level.at_once, level.files_per_second);
+		return level.files_per_second > 0 ? M.files(level.files_per_second) : M.unmeasuredShort;
+	}
+
 	function files(model: SelfTest['models'][number]): Reading[] {
 		return model.levels.map((level) => ({
 			name: M.level(level.at_once),
-			value: M.files(level.files_per_second),
+			value: rate(level),
 			best: level.at_once === model.best_at_once
 		}));
 	}

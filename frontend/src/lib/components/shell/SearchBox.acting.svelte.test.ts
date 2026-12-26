@@ -4,11 +4,12 @@
  * off, Select all and the box's own clear.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { goto } from '$app/navigation';
 import { api } from '$lib/api/client';
 import { availability } from '$lib/jobs/semantic-runs.svelte';
+import { screenBar } from './screen-bar.svelte';
 import SearchBox from './SearchBox.svelte';
 import { searchBox } from '$lib/search/search.svelte';
 
@@ -390,6 +391,50 @@ describe('chips', () => {
 
 		expect(host.querySelector('.chip')).toBeNull();
 		expect(field().value).toBe('');
+	});
+});
+
+describe('the clear press on a wall already searched', () => {
+	const clear = () =>
+		host.querySelector<HTMLButtonElement>('[aria-label="Clear the search"]')?.click();
+
+	it('takes the query off the wall with the rest left on it, and keeps the caret', async () => {
+		at.url = new URL('http://localhost/collections/c1?q=tags%3Abeach%20pier&media=gif&offset=60');
+		await ready();
+		await settle();
+		expect(field().value).toBe('pier');
+
+		clear();
+		expect(searchBox.switching, 'the sheet the box may be in would shut').toBe(true);
+		await settle();
+
+		expect(lastGoto()).toBe('/collections/c1?media=gif');
+		expect(field().value).toBe('');
+		expect(document.activeElement).toBe(field());
+		expect(searchBox.switching).toBe(false);
+	});
+
+	it('only empties the box where the wall was not searched', async () => {
+		at.url = new URL('http://localhost/browse?media=gif');
+		await ready();
+		type('harbour');
+
+		clear();
+		await settle();
+
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it("leaves a wall's own words alone, which its own box keeps", async () => {
+		at.url = new URL('http://localhost/people?q=fenn');
+		onTestFinished(screenBar.claimOwnBox(Symbol('screen')));
+		await ready();
+		type('harbour');
+
+		clear();
+		await settle();
+
+		expect(goto).not.toHaveBeenCalled();
 	});
 });
 

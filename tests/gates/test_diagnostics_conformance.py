@@ -17,6 +17,7 @@ import io
 import json
 import logging
 import re
+import socket
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -27,6 +28,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import sift.slices
+from sift.kernel import redaction
 from sift.kernel.config import get_settings
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobQueue, WorkerPool, registered_handlers
@@ -345,6 +347,23 @@ def test_every_mounted_route_emits_a_request_timing_record(booted_app: FastAPI) 
         "timed by a middleware it inherits by being mounted, so one that is not was mounted outside "
         "it."
     )
+
+
+def test_no_route_is_changed_by_what_this_machine_is_called(
+    booted_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A machine named with a route's word, in any capitals, leaves every route as written."""
+    paths = sorted({path for _, path in mounted_routes(booted_app)})
+    words = {word for path in paths for word in re.findall(r"[^\W\d_]{4,}", path)}
+    assert "desktop" in words
+
+    changed = []
+    for word in sorted(words):
+        for name in (word, word.upper(), word.capitalize()):
+            monkeypatch.setattr(socket, "gethostname", lambda name=name: name)
+            monkeypatch.setattr(redaction, "_HOSTNAME", redaction._own_hostname())
+            changed += [(name, path) for path in paths if redaction.hide_identity(path) != path]
+    assert not changed, f"a machine's name struck a route's own word: {changed[:5]}"
 
 
 # --- 3. the named stages exist, by name, in the module that owns each

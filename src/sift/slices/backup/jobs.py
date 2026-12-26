@@ -9,7 +9,6 @@ from collections.abc import Callable
 
 from sift.kernel.access import Viewer
 from sift.kernel.jobs import (
-    WAITED_ON_PRIORITY,
     JobCanceled,
     JobContext,
     JobQueue,
@@ -58,9 +57,7 @@ async def ask_to_save(service: BackupService, queue: JobQueue, by: Viewer) -> st
         # A schedule's next run waits for its moment and is no press; a pressed one is.
         if running.total or any(job.timing is not None for job in waiting.jobs):
             raise Busy(BUSY[BACKING_UP])
-        return await queue.enqueue(
-            BACKUP_RUN, {}, priority=WAITED_ON_PRIORITY, requested_by=by.id, at=AT_NOW
-        )
+        return await queue.enqueue(BACKUP_RUN, {}, requested_by=by.id, at=AT_NOW)
 
 
 class Pace:
@@ -123,12 +120,13 @@ async def run_backup(
             stopped=context.called_off,
         )
     except Busy:
-        # Put back with the same timing, so a press stays a press and no second run is placed.
+        # Put back with the same timing and presser: a press stays one, and no second run is placed.
         log.info("backup.deferred_while_busy", seconds=BUSY_RETRY_SECONDS)
         await queue.enqueue(
             BACKUP_RUN,
             run_after=int(service.now()) + BUSY_RETRY_SECONDS,
             at=context.job.timing,
+            requested_by=context.job.requested_by,
         )
         return
     except PackingStopped as stopped:

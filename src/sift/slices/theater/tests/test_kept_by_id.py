@@ -88,3 +88,25 @@ def test_a_deleted_thing_stays_an_id_and_matches_nothing(client: TestClient) -> 
         connection.execute("DELETE FROM tags WHERE id = ?", (harbour,))
     read = client.get(ARRANGEMENTS).json()["items"][0]["cells"]
     assert read[0]["source"] == f"tags:{harbour}"
+
+
+def test_an_old_refusal_sent_by_a_page_opened_before_an_update_is_kept_on_the_token(
+    client: TestClient,
+) -> None:
+    sign_in(client)
+    harbour, dusk = _tag(client, "Harbour"), _tag(client, "Dusk")
+    dashed = _tag(client, "-Quay")
+    _tag(client, "Quay")
+    sent = [
+        'tags:"-Harbour" media:video',
+        'tags:"-Harbour|Dusk"',
+        'tags:"-Quay"',
+        'tags:"-nowhere"',
+    ]
+    layout = wall(layout="grid", cells=[cell(source) for source in sent])
+    assert client.post(ARRANGEMENTS, json=layout).status_code == 201
+    stored = _stored_sources(client)
+    assert stored[0] == f"-tags:{harbour} media:video"
+    assert sorted(stored[1].split()) == sorted([f"-tags:{harbour}", f"-tags:{dusk}"])
+    # A name that begins with a minus names its own thing, and one naming nothing is left.
+    assert stored[2:] == [f"tags:{dashed}", 'tags:"-nowhere"']

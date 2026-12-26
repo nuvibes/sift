@@ -1223,7 +1223,6 @@ def _working(queue: JobQueue, database: Database, values: Settings | None = None
             }
         ),
         carriers=_CARRIERS,
-        passes=("generate", "identify"),
         now=lambda: _clock_at(13),
     )
 

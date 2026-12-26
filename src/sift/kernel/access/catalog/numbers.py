@@ -205,7 +205,7 @@ _WRITE_TYPED_USERNAME_NUMBER = (
 
 #: What a line about a username's number names: the username, its Site and who it belongs to.
 _USERNAME_FOR_A_LINE = (
-    "SELECT u.name AS name, u.person_id AS person_id, s.name AS site"
+    "SELECT u.name AS name, u.person_id AS person_id, rtrim(s.name) AS site"
     " FROM usernames u LEFT JOIN sites s ON s.id = u.site_id WHERE u.id = ?"
 )
 

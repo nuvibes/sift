@@ -133,8 +133,10 @@ async def test_a_column_read_from_its_links_lists_their_files_first(
     actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
     """Under images, the few files in a collection are listed from it, not looked for in every
-    image, whatever the planner is told about the tables."""
+    image, whatever the planner is told about the tables: here while the counts kept per kind,
+    which read no file, are not yet whole."""
     ids = await _library(temp_db, plain=100)
+    await temp_db.execute("UPDATE visibility_by_link SET upto = '', done = 0")
     async with temp_db.write() as c:
         await c.execute("ANALYZE")
         await c.execute("DELETE FROM sqlite_stat1 WHERE tbl IN ('collection_items', 'collections')")

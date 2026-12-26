@@ -30,6 +30,8 @@
 		actions: string | undefined;
 		/** Whether any row can fold: the arrow's own track at the end, the one drawn at rest. */
 		folds?: boolean;
+		/** The actions keep their track with a pointer too, so they cover no cell. */
+		standing?: boolean;
 	}
 
 	/** The arrow's track: one small glyph button. */
@@ -60,6 +62,7 @@
 
 	/** The tracks with a pointer: the columns, then the arrow's. */
 	export function tracksOf(declared: Declared): string {
+		if (declared.standing) return touchTracksOf(declared);
 		const widths = declared.columns.map((column) => column.width);
 		if (declared.folds) widths.push(FOLD_TRACK);
 		return widths.join(' ');
@@ -95,16 +98,28 @@
 		actions?: string;
 		/** Some row folds: the arrow, seen at rest, keeps a small track of its own at the end. */
 		folds?: boolean;
+		/** Give the actions their track with a pointer too: for a last column that fills its cell. */
+		standing?: boolean;
 		/** Stand on the pane's edges, for a list on a settings pane. */
 		edges?: boolean;
 	}
 
-	let { items, key, row, label, columns, actions, folds = false, edges = false }: Props = $props();
+	let {
+		items,
+		key,
+		row,
+		label,
+		columns,
+		actions,
+		folds = false,
+		standing = false,
+		edges = false
+	}: Props = $props();
 
 	/* The declaration, own or inherited, read once. */
 	const inherited = getContext<Declared | undefined>(COLUMNS);
 	// svelte-ignore state_referenced_locally
-	const own: Declared | undefined = columns ? { columns, actions, folds } : undefined;
+	const own: Declared | undefined = columns ? { columns, actions, folds, standing } : undefined;
 	if (own) checkColumns(own.columns, own.actions);
 	const declared = own ?? inherited;
 	/* Nested: laid on the tracks of the row it sits in rather than on tracks of its own. */
@@ -163,7 +178,9 @@
 			{#each own.columns as column (column.id)}
 				<span class="head" class:end={column.align === 'end'}>{column.label ?? ''}</span>
 			{/each}
-			{#if own.actions !== undefined || own.folds}<span class="head tail" class:rest={own.folds}
+			{#if own.actions !== undefined || own.folds}<span
+					class="head tail"
+					class:rest={own.folds || own.standing}
 				></span>{/if}
 		</li>
 	{/if}

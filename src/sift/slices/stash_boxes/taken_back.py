@@ -159,8 +159,9 @@ class TakenBack:
 
 
 _USERNAME_OWNER = "SELECT name, person_id FROM usernames WHERE id = ?"
-_PERSON_NAME = "SELECT name FROM people WHERE id = ?"
-_SITE_NAME = "SELECT name, parent_id FROM sites WHERE id = ?"
+#: Without the space a name is given while its row is being deleted.
+_PERSON_NAME = "SELECT rtrim(name) AS name FROM people WHERE id = ?"
+_SITE_NAME = "SELECT rtrim(name) AS name, parent_id FROM sites WHERE id = ?"
 _TAG_NAME = "SELECT name FROM tags WHERE id = ?"
 
 

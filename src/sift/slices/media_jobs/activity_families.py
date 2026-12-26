@@ -5,16 +5,11 @@ from __future__ import annotations
 
 import math
 import time
-from collections import deque
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
-from pathlib import Path
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
-from sift.kernel import lanes
-from sift.kernel.content.identity_counts import UNREAD_KINDS
-from sift.kernel.content.library import LibraryStore
 from sift.kernel.jobs import (
     CANCELABLE_STATES,
     JobQueue,
@@ -27,6 +22,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 from sift.kernel.jobs.families import (
+    CHECKS,
     FAMILY_LABELS,
     LONG_PASSES,
     PRODUCT_FAMILIES,
@@ -46,7 +42,6 @@ from sift.slices.media_jobs.activity_wire import (
     NamedFolder,
     PartOfWork,
 )
-from sift.slices.media_jobs.jobs import PROBE
 from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, priced_together, say
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
 from sift.slices.media_jobs.presses import Presses
@@ -57,6 +52,8 @@ from sift.slices.media_jobs.router_controls import (
     runs,
     switched_off,
 )
+from sift.slices.media_jobs.share_pace import _joined
+from sift.slices.media_jobs.work_coming import less_standing, with_unread
 
 #: What a pass that is not running says, in one sentence each: only the server can tell them apart.
 NOTHING_WAITING = "Up to date"
@@ -66,6 +63,7 @@ WAITING_FOR_WINDOW_AT = "Waiting for quiet hours, which begin at {opens}."
 #: A family whose every unfinished job waits for quiet hours; their hour is drawn at the top of Tasks.
 WAITING_FOR_QUIET_HOURS = "Waiting for quiet hours."
 PAUSED_FOR_THE_BENCHMARK = "Paused while Sift runs the benchmark."
+PAUSED_FOR_THE_CHECK = "Paused while Sift checks the database."
 AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
 _HOLD: dict[str, object] = {"time_unknown": AFTER_THE_BENCHMARK, "for_task": None, "pace": None}
 #: What the Scan row and every pass after it say in place of a time before the first count of
@@ -76,15 +74,6 @@ _CALCULATING: dict[str, object] = {
     "slow_seconds": None,
     "time_unknown": CALCULATING_THE_COUNT,
 }
-#: What sets the pace of the passes reading now, by the library folders on the share.
-PACED_BY_SHARE = "Reading is limited by the network share that holds {folders}."
-#: Said instead while a storage holding library folders has stopped answering (`lanes.stuck`).
-NOT_ANSWERING = (
-    "The drive or network share that holds {folders} stopped answering. Work that reads files"
-    " there waits until the drive or share answers again."
-)
-#: How many of a share's folders its sentence names before the rest are counted.
-NAMED_FOLDERS = 2
 #: A pass with work waiting and none of it running while every worker is on the passes named.
 WAITING_FOR_PASSES = "Waiting for {tasks}."
 #: A pass whose every waiting task is put off until its library folder answers again.
@@ -153,6 +142,9 @@ def _counted(
         if kind is None or job_type in carriers:
             # A carrier's work went above, to the families of the products its tasks name.
             continue
+        if job_type in CHECKS:
+            outstanding += kind.outstanding
+            continue
         here = kind.waiting if kind.waiting is not None else kind.left_units
         left += here
         counted_left += here
@@ -217,19 +209,20 @@ async def _families(
     recount: float | None = None,
     pace: str | None = None,
     benchmark: bool = False,
+    checking: bool = False,
     pool_bound: bool = True,
     known: bool = True,
     put_off: Mapping[str, Sequence[Away]] | None = None,
 ) -> dict[str, FamilyOfWork]:
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
     describe a family whose live work is theirs; `unread` is what the walks have still to read;
-    `put_off` each type's rows put off to later. Until `known`, the first count of
-    what each has left is under way: no row is priced, each says it is calculating, and nothing
-    is scored."""
+    `put_off` each type's rows put off to later. Until `known`, the first count of what each has
+    left is under way: each row says it is calculating, and none is priced or scored."""
     grouped = _job_types_by_family()
+    lines = await _carrier_lines(queue, live)
     if unread is not None:
-        arriving = _with_unread(work, arriving or {}, unread)[1]
-        work, kinds = _with_unread(work, kinds or {}, unread)
+        arriving = with_unread(work, arriving or {}, unread)[1]
+        work, kinds = with_unread(work, kinds or {}, unread)
     reads = _Reads(
         work=work,
         ledger=ledger,
@@ -240,44 +233,61 @@ async def _families(
         presses=presses,
         switches=board.switches(),
         readiness=await board.readiness(),
-        carried=await _carried(work, queue, live),
+        carried=await _carried(work, queue, lines),
+        lines=lines,
         carriers=registered_product_carriers(),
         # What quiet hours are holding back, read once for every family: the pool's caps alone
         # would say "Running" over a family whose every job is held at the claim.
         held_rows=held if held is not None else await _held_for_quiet_hours(board, queue),
         benchmark=benchmark,
+        checking=checking,
         room=await board.room(),
         standing=standing or {},
         arriving=arriving or {},
     )
-    answer, alone, standing_of = await _rows(grouped, reads)
-    answer = pictured_in_the_read(answer, alone)
+    answer, alone, standing_by_type = await _rows(grouped, reads)
+    answer = ending(pictured_in_the_read(answer, alone), recount, ledger, alone)
     figures: dict[str, Priced] = {}
     if not known:
         answer = {key: one.model_copy(update=_CALCULATING) for key, one in answer.items()}
     answer = not_running(answer, pool, put_off or {}, ledger)
     if known and ledger is not None and pool is not None:
+        work, kinds = less_standing(work, kinds or {}, standing_by_type, reads.arriving)
         answer = await priced_together(
             answer,
             work,
-            kinds or {},
+            kinds,
             ledger,
             pool.concurrency,
             pool_bound,
             alone,
-            standing_of,
-            counting=bool(unread and unread.uncounted),
+            counting=_counting(unread),
             figures=figures,
             unread=unread,
             recount=recount,
         )
-    answer = not_before_the_read(answer, alone)
-    answer = not_known_yet(answer, uncounted=0 if unread is None else unread.uncounted, pace=pace)
+    answer = not_before_the_read(answer, alone, listing=_listing_again(unread))
+    answer = _no_time_while_paused(not_known_yet(answer, counting=_counting(unread), pace=pace))
     if ledger is not None:
         # What the screen says, after the read's floor: the time the watcher reads is the one scored.
         await say(answer, ledger, figures)
+    return _held_by_the_benchmark(answer)
+
+
+def _held_by_the_benchmark(answer: Mapping[str, FamilyOfWork]) -> dict[str, FamilyOfWork]:
     return {
         key: one.model_copy(update=_HOLD) if one.reason == PAUSED_FOR_THE_BENCHMARK else one
+        for key, one in answer.items()
+    }
+
+
+def _no_time_while_paused(answer: Mapping[str, FamilyOfWork]) -> dict[str, FamilyOfWork]:
+    """A paused pass says no time: nothing counts down to one until its Resume, nor while the
+    database is checked."""
+    return {
+        key: one.model_copy(update=_NOT_RUNNING)
+        if one.paused or one.reason == PAUSED_FOR_THE_CHECK
+        else one
         for key, one in answer.items()
     }
 
@@ -285,24 +295,26 @@ async def _families(
 async def _rows(
     grouped: Mapping[Family, list[str]], reads: _Reads
 ) -> tuple[dict[str, FamilyOfWork], set[str], dict[str, int]]:
-    """Each long pass's row unpriced, the passes the presses alone describe, and each pass's files
-    waiting for their task's own run."""
+    """Each long pass's row unpriced, the passes the presses alone describe, and by type the files
+    waiting for their task's own run in the passes only arriving files run."""
     answer: dict[str, FamilyOfWork] = {}
     alone: set[str] = set()
-    standing_of: dict[str, int] = {}
+    standing_by_type: dict[str, int] = {}
     for family, types in grouped.items():
-        answer[family.value], by_presses_alone, standing_of[family.value] = await _family(
-            family, types, reads
-        )
+        answer[family.value], by_presses_alone, standing = await _family(family, types, reads)
+        if standing > 0:
+            standing_by_type |= {one: reads.standing.get(one, 0) for one in types}
         if by_presses_alone:
             alone.add(family.value)
-    return answer, alone, standing_of
+    return answer, alone, standing_by_type
 
 
 def _job_types_by_family() -> dict[Family, list[str]]:
-    """Each long pass's registered job types, every long pass named even with none."""
+    """Each long pass's registered job types and its `CHECKS`, every long pass named even with
+    none."""
     grouped: dict[Family, list[str]] = {family: [] for family in LONG_PASSES}
-    for job_type, family in registered_families().items():
+    for job_type, registered in registered_families().items():
+        family = CHECKS.get(job_type, registered)
         if family in grouped:
             grouped[family].append(job_type)
     return grouped
@@ -324,7 +336,9 @@ class _Reads:
     carried: tuple[dict[Family, float], dict[Family, int], dict[str, Family]]
     carriers: frozenset[str]
     held_rows: Mapping[str, int]
+    lines: Sequence[LiveProducts | LiveWork] = ()
     benchmark: bool = False
+    checking: bool = False
     room: bool = True
     standing: Mapping[str, int] = field(default_factory=dict)
     arriving: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
@@ -336,7 +350,11 @@ async def _own_work(
     """The family's sub-tasks switched off, the kinds it is priced by, and its work counted
     without the ones off, whose lines are drawn and counted in nothing."""
     carried_left, carried_outstanding, carried_by = reads.carried
-    off = await switched_off(reads.board, types, reads.work)
+    # A press runs a sub-task that is off as a carrier's tasks: it is under way, not off.
+    pressed = {
+        PRODUCT_TYPES[key] for one in reads.lines for key in one.products if key in PRODUCT_TYPES
+    }
+    off = await switched_off(reads.board, [one for one in types if one not in pressed], reads.work)
     counted_types = [one for one in types if one not in off]
     counted = _counted(
         counted_types,
@@ -347,7 +365,7 @@ async def _own_work(
     )
     counted[4].extend(parts_off(off, reads.work))
     # Its own kinds' items, plus a carrier's whose every live task is this family's.
-    priced = [one for one in counted_types if one not in reads.carriers] + [
+    priced = [one for one in counted_types if one not in {*reads.carriers, *CHECKS}] + [
         one for one, whose in carried_by.items() if whose is family
     ]
     return off, priced, counted
@@ -378,7 +396,7 @@ async def _family(
     # A coordinator's cap is its press's, not the family's window: "held" asks of its own types.
     own = [one for one in types if one not in reads.carriers]
     held_now = _held(reads.pool, own)
-    running = sum((reads.states or {}).get(one, {}).get(JobState.RUNNING.value, 0) for one in types)
+    running = _running(reads, family, types)
     held_by = partial(
         _held_for_quiet,
         own,
@@ -386,7 +404,9 @@ async def _family(
         carried=carried_outstanding.get(family, 0),
         states=reads.states,
     )
-    paused, parts = _paused(reads, family, types, parts, outstanding)
+    pause = Pause() if reads.pool is None else reads.pool.holding.pause
+    paused = pause.covers(types, _live(reads, family, types))
+    parts = paused_parts(pause, parts)
     done, total, waiting, for_task = _in_files(family, parts, (done, total), left, priced, reads)
     row = FamilyOfWork(
         label=FAMILY_LABELS[family],
@@ -420,6 +440,7 @@ async def _family(
             # Asked only of a held family: the hour is the answer to "held until when".
             opens=await reads.board.window_opens(family) if held_now else None,
             quiet=held_by(held_rows=reads.held_rows),
+            by_check=reads.checking and outstanding > 0 and not running,
             by_benchmark=reads.benchmark and outstanding > 0 and not running,
             no_room=not reads.room and outstanding > 0 and not running,
         ),
@@ -511,39 +532,38 @@ def files_waiting(
     return files, min(files, max(standing.get(part.type, 0) for part in made))
 
 
-def _paused(
-    reads: _Reads, family: Family, types: Sequence[str], parts: list[PartOfWork], outstanding: int
-) -> tuple[bool, list[PartOfWork]]:
-    """Whether the pass is paused, and its parts marked: by its own Pause, or by its sub-tasks and
-    its carrier paused one by one, which hold it as surely."""
-    paused, parts = paused_parts(reads.pool, types, parts)
-    free, own_hold = _free_tasks(reads, family, types)
-    return paused or (outstanding > 0 and free == 0 and own_hold), parts
+def _running(reads: _Reads, family: Family, types: Sequence[str]) -> int:
+    """The pass's tasks running now, a carrier's task with each family its products are of, as its
+    waiting tasks are counted."""
+    brought = {line.type for line in reads.lines}
+    running = sum(
+        (reads.states or {}).get(one, {}).get(JobState.RUNNING.value, 0)
+        for one in types
+        if one not in brought
+    )
+    for line in reads.lines:
+        known = {PRODUCT_FAMILIES[key] for key in line.products if key in PRODUCT_FAMILIES}
+        if family in known or (not known and line.type in types):
+            running += line.running
+    return running
 
 
-def _free_tasks(reads: _Reads, family: Family, types: Sequence[str]) -> tuple[int, bool]:
-    """The pass's tasks queued or running that no pause holds, and whether what holds the rest is
-    its own: its types, or a carrier of its own family. A carrier's tasks count while any carrier
-    with tasks is free."""
-    pause = Pause() if reads.pool is None else reads.pool.holding.pause
-    free = sum(
-        kind.outstanding
+def _live(reads: _Reads, family: Family, types: Sequence[str]) -> list[tuple[str, tuple[str, ...]]]:
+    """The pass's tasks queued or running, by type and products: its own types' and, of the
+    carriers', those that make a product of it."""
+    own = [
+        (one, ())
         for one in types
         if one not in reads.carriers
         and (kind := reads.work.get(one)) is not None
-        and not pause.holds(one)
-    )
-    bringing = [
-        one
-        for one in sorted(reads.carriers)
-        if (kind := reads.work.get(one)) is not None and kind.outstanding > 0
+        and kind.outstanding > 0
     ]
-    carried = reads.carried[1].get(family, 0)
-    if carried and (not bringing or not all(pause.holds(one) for one in bringing)):
-        free += carried
-    families = registered_families()
-    own = not carried or all(families.get(one) is family for one in bringing)
-    return free, own
+    brought = [
+        (line.type, line.products)
+        for line in reads.lines
+        if any(PRODUCT_FAMILIES.get(key) is family for key in line.products)
+    ]
+    return [*own, *brought]
 
 
 def _for_task(files: int, *, more: bool) -> str | None:
@@ -644,6 +664,9 @@ def pictured_in_the_read(
     read = answer.get(Family.SCAN.value)
     if generate is None or read is None or read.outstanding <= 0 or generate.waiting <= 0:
         return answer
+    # A check of the folders has no file to hand on until it queues a scan of them.
+    if read.waiting <= 0:
+        return answer
     # A read somebody pressed for files already in the library hands Generate nothing, and a
     # Generate row that is a press over some files is not waiting for the library's read.
     if {Family.SCAN.value, Family.GENERATE.value} & set(alone):
@@ -651,6 +674,24 @@ def pictured_in_the_read(
     answer[Family.GENERATE.value] = generate.model_copy(
         update={"outstanding": generate.outstanding + read.outstanding}
     )
+    return answer
+
+
+def ending(
+    answer: dict[str, FamilyOfWork],
+    recount: float | None,
+    ledger: Ledger | None,
+    alone: Collection[str] = (),
+) -> dict[str, FamilyOfWork]:
+    """A pass whose last task has just ended, while the count of what waits is from before it:
+    still under way, so its time stays until the count lands and says whether any file is left."""
+    if recount is None or ledger is None:
+        return answer
+    for key, row in answer.items():
+        run = ledger.open_run(Family(key))
+        if run is None or run.stopped or row.outstanding > 0 or row.waiting <= 0 or key in alone:
+            continue
+        answer[key] = row.model_copy(update={"outstanding": 1})
     return answer
 
 
@@ -747,47 +788,35 @@ def _put_off_words(away: Sequence[Away]) -> tuple[str, list[NamedFolder]]:
 _AFTER_THE_READ = (Family.GENERATE, Family.FINGERPRINT, Family.IDENTIFY, Family.SEMANTIC)
 
 
-def _with_unread(
-    work: Mapping[str, KindOfWork],
-    kinds: Mapping[str, Mapping[str, float]],
-    unread: FilesToRead,
-) -> tuple[dict[str, KindOfWork], dict[str, dict[str, float]]]:
-    """The read (key "") and each product after it with the walks' files not yet taken in added to
-    what it has left, to its total and to its mix, by the library's rule for an unread file
-    (`UNREAD_KINDS`). A file taken in leaves the walk's count as the library's starts counting it."""
-    added = dict(work)
-    mixed = {job_type: dict(mix) for job_type, mix in kinds.items()}
-    for key, job_type in (("", PROBE), *PRODUCT_TYPES.items()):
-        kind = work.get(job_type)
-        # A product switched off wants nothing and has no total; a new library's read has 0.
-        if kind is None or kind.waiting is None or not (kind.total or job_type == PROBE):
-            continue
-        wanted = UNREAD_KINDS.get(key)
-        coming = {one: n for one, n in unread.by_kind.items() if wanted is None or one in wanted}
-        files = round(sum(coming.values()))
-        if files <= 0 or (key and PRODUCT_FAMILIES[key] not in _AFTER_THE_READ):
-            continue
-        added[job_type] = kind.model_copy(
-            update={"waiting": kind.waiting + files, "total": (kind.total or 0) + files}
-        )
-        mix = mixed.setdefault(job_type, {})
-        for one, n in coming.items():
-            mix[one] = mix.get(one, 0.0) + n
-    return added, mixed
+def _counting(unread: FilesToRead | None) -> tuple[Family, ...]:
+    """The rows a folder not listed yet leaves without a time: the read's alone where every such
+    folder was read before, since the library's own counts hold its files."""
+    if unread is None or unread.uncounted <= 0:
+        return ()
+    if unread.uncounted <= unread.read_before:
+        return (Family.SCAN,)
+    return (Family.SCAN, *_AFTER_THE_READ)
+
+
+def _listing_again(unread: FilesToRead | None) -> bool:
+    """Whether the read is only listing folders it read before, with no file listed and unread."""
+    return _counting(unread) == (Family.SCAN,) and not any(
+        unread.by_kind.values() if unread else ()
+    )
 
 
 def not_before_the_read(
-    answer: dict[str, FamilyOfWork], alone: Collection[str] = ()
+    answer: dict[str, FamilyOfWork], alone: Collection[str] = (), *, listing: bool = False
 ) -> dict[str, FamilyOfWork]:
     """A pass after the read is not done before the read is: at least the read's time. Where the
     read cannot say, neither can it, and it says why the read cannot. A read with files waiting
-    and no words of its own (none queued: they are away, so it is not reading them) is no floor:
-    the pass keeps its own range."""
+    and no words of its own (none queued: they are away, so it is not reading them) is no floor,
+    nor is one `listing` a folder it read before: the pass keeps its own range."""
     reading = answer.get(Family.SCAN.value)
     if reading is None or reading.waiting <= 0 or Family.SCAN.value in alone:
         return answer
     quick, slow = reading.quick_seconds, reading.slow_seconds
-    if (quick is None or slow is None) and not reading.time_unknown:
+    if (quick is None or slow is None) and (listing or not reading.time_unknown):
         return answer
     for family in _AFTER_THE_READ:
         after = answer.get(family.value)
@@ -811,18 +840,18 @@ def not_before_the_read(
 
 
 def not_known_yet(
-    answer: dict[str, FamilyOfWork], *, uncounted: int, pace: str | None = None
+    answer: dict[str, FamilyOfWork],
+    *,
+    counting: Collection[Family],
+    pace: str | None = None,
 ) -> dict[str, FamilyOfWork]:
-    """No time on the Scan row or any pass after it while a folder waits to be counted, and the
-    share that sets the pace on each of them with a task running now: the share's readers are
-    those tasks, and a pass with none running reads nothing from it."""
+    """No time on a row still `counting` (`_counting`), and the share that sets the pace on Scan
+    and each pass after it with a task running now: one with none running reads nothing from it."""
     for family in (Family.SCAN, *_AFTER_THE_READ) if pace is not None else ():
         row = answer.get(family.value)
         if row is not None and row.running > 0 and row.pace is None:
             answer[family.value] = row.model_copy(update={"pace": pace})
-    if uncounted <= 0:
-        return answer
-    for family in (Family.SCAN, *_AFTER_THE_READ):
+    for family in counting:
         row = answer.get(family.value)
         # A row with words of its own (waiting behind another pass, held) says them, no time.
         if row is not None and row.reason is None:
@@ -834,88 +863,6 @@ def not_known_yet(
                 }
             )
     return answer
-
-
-#: How long a share's readers are watched for, and the share of it they must have spent waiting,
-#: between them, for the share to be named as what sets the pace.
-PACE_WINDOW_SECONDS = 60.0
-PACE_WAITED_SHARE = 0.5
-
-
-class ShareWaits:
-    """Each network share's seconds waited, as the page has seen them over the last minute."""
-
-    def __init__(self, waits: tuple[str, ...] = ("urgent_wait_seconds", "ordinary_wait_seconds")):
-        self._waits = waits
-        self._seen: deque[tuple[float, dict[str, float]]] = deque()
-
-    def busiest(self, readings: Mapping[str, Mapping[str, object]], now: float) -> str | None:
-        """The share whose readers waited most of the last minute, by its key, or None."""
-        totals = {
-            key: sum(cast(float, one[wait]) for wait in self._waits)
-            for key, one in readings.items()
-            if one.get("remote")
-        }
-        seen = self._seen
-        seen.append((now, totals))
-        while len(seen) > 1 and now - seen[1][0] >= PACE_WINDOW_SECONDS:
-            seen.popleft()
-        then, before = seen[0]
-        span = now - then
-        # A page not read for a while has no last minute to speak of: watch again from here.
-        if span > 2 * PACE_WINDOW_SECONDS:
-            seen.clear()
-            seen.append((now, totals))
-        if not PACE_WINDOW_SECONDS <= span <= 2 * PACE_WINDOW_SECONDS:
-            return None
-        waited = {key: total - before.get(key, 0.0) for key, total in totals.items()}
-        key = max(waited, key=waited.__getitem__, default=None)
-        return key if key is not None and waited[key] >= PACE_WAITED_SHARE * span else None
-
-
-_SHARE_WAITS = ShareWaits()
-#: The files' reads alone: waiting on a share's places, the read is that share's, not the pool's.
-_READ_WAITS = ShareWaits(("urgent_wait_seconds",))
-
-
-def _pool_bound() -> bool:
-    installed = lanes.installed()
-    return installed is None or _READ_WAITS.busiest(installed.readings(), time.monotonic()) is None
-
-
-def _joined(names: Sequence[str]) -> str:
-    """Names said as "A", "A and B", "A, B and C", and past `NAMED_FOLDERS` + 1 the rest
-    counted: "A, B and 10 more"."""
-    if len(names) > NAMED_FOLDERS + 1:
-        return f"{', '.join(names[:NAMED_FOLDERS])} and {len(names) - NAMED_FOLDERS:,} more"
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-
-
-async def _paced_by(library: LibraryStore | None) -> str | None:
-    """The sentence naming the share that sets the read's pace, by its library folders, or None."""
-    installed = lanes.installed()
-    if installed is None:
-        return None
-    if library is not None and lanes.stuck():
-        quiet = sorted(
-            root.name
-            for root in await library.roots()
-            if lanes.stopped_answering(Path(root.abs_path))
-        )
-        if quiet:
-            return NOT_ANSWERING.format(folders=_joined(quiet))
-    readings = installed.readings()
-    busiest = _SHARE_WAITS.busiest(readings, time.monotonic())
-    if busiest is None or library is None:
-        return None
-    names = sorted(
-        root.name
-        for root in await library.roots()
-        if lanes.storage_for(Path(root.abs_path) / "walk").key == busiest
-    )
-    # No figure: the share's own count leaves out what the tools read through it, which is most
-    # of what a pass after the read takes from it.
-    return PACED_BY_SHARE.format(folders=_joined(names)) if names else None
 
 
 #: The states a job is still to be worked on in, as the queue's summary spells them.
@@ -931,10 +878,23 @@ FAMILY_TASKS: dict[Family, str] = {
 }
 
 
+async def _carrier_lines(
+    queue: JobQueue | None, live: Sequence[LiveWork | LiveProducts] | None
+) -> Sequence[LiveProducts | LiveWork]:
+    """The product-carrying types' live rows, from `live` where given. Grouped by the queue, so no
+    payload is parsed on the event loop for every read of this screen."""
+    if queue is None:
+        return []
+    carriers = registered_product_carriers()
+    if live is not None:
+        return [line for line in live if line.type in carriers]
+    return await queue.live_products(sorted(carriers))
+
+
 async def _carried(
     work: Mapping[str, KindOfWork],
     queue: JobQueue | None,
-    live: Sequence[LiveWork] | None = None,
+    live: Sequence[LiveWork | LiveProducts] | None = None,
 ) -> tuple[dict[Family, float], dict[Family, int], dict[str, Family]]:
     """What the product-carrying task types have in flight, laid at each product's family, from `live`
     where given."""
@@ -944,15 +904,8 @@ async def _carried(
     single: dict[str, Family] = {}
     if queue is None:
         return left, outstanding, single
-    # Grouped by the queue, so no payload is parsed on the event loop for every read of this screen.
-    carriers = registered_product_carriers()
     by_type: dict[str, list[LiveProducts | LiveWork]] = {}
-    lines: Sequence[LiveProducts | LiveWork] = (
-        [line for line in live if line.type in carriers]
-        if live is not None
-        else await queue.live_products(sorted(carriers))
-    )
-    for line in lines:
+    for line in await _carrier_lines(queue, live):
         by_type.setdefault(line.type, []).append(line)
     for job_type, lines in sorted(by_type.items()):
         kind = work.get(job_type)
@@ -979,6 +932,7 @@ def _reason(
     held: bool,
     opens: str | None = None,
     quiet: bool = False,
+    by_check: bool = False,
     by_benchmark: bool = False,
     no_room: bool = False,
 ) -> str | None:
@@ -986,6 +940,8 @@ def _reason(
     if not on or not ready:
         # Both already have their own words on the family; a third copy could only disagree.
         return None
+    if by_check:
+        return PAUSED_FOR_THE_CHECK
     if by_benchmark:
         return PAUSED_FOR_THE_BENCHMARK
     if no_room:

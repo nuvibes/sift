@@ -30,7 +30,7 @@ from sift.kernel.content import library as library_module
 from sift.kernel.content.library import NotWritable
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
-from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
+from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, PRESSED_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.kernel.paths import presence
 from sift.main import create_app
@@ -395,7 +395,7 @@ def test_a_press_of_rescan_is_waited_on(client: TestClient, library: Path) -> No
 
     priorities = _priorities(client)
     (whole_id,) = whole.json()["job_ids"]
-    assert priorities[whole_id] == WAITED_ON_PRIORITY
+    assert priorities[whole_id] == PRESSED_PRIORITY
     assert priorities[one.json()["job_id"]] == WAITED_ON_PRIORITY
     assert WAITED_ON_PRIORITY < DEFAULT_PRIORITY, "a press would run LAST"
 
@@ -892,8 +892,7 @@ def test_adding_a_root_reads_it_straight_away(client: TestClient, library: Path)
 
 
 def test_a_folder_can_be_added_without_reading_it_yet(client: TestClient, library: Path) -> None:
-    """`scan: false`, asked only by the first-run flow, adds the folder without reading it yet;
-    the row is still there."""
+    """`scan: false` adds the folder without reading it yet; the row is still there."""
     sign_in(client, "admin")
 
     response = client.post(ROOTS, json={"abs_path": str(library), "scan": False})

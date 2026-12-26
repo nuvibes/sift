@@ -34,6 +34,7 @@ from sift.slices.swap.handshake import (
     PAUSED,
     REJOIN_DIALS,
     SWAP_SESSION,
+    TUNNEL_DOWN,
 )
 from sift.slices.swap.lock import LockFailed
 from sift.slices.swap.session import SwapRefused
@@ -384,7 +385,7 @@ async def test_a_tunnel_that_fails_under_the_session_is_logged_in_its_own_words(
     with capture_logs() as written:
         async with _guest_rig(tmp_path, egress=_Off(None)) as rig:
             row = await rig.ended()
-    assert (row.state, row.end_reason) == ("failed", swap.LOST)
+    assert (row.state, row.end_reason) == ("failed", TUNNEL_DOWN)
     failed = [one for one in written if one["event"] == "swap.session_failed"]
     assert [(one["error"], one["detail"]) for one in failed] == [
         ("TunnelError", "The tunnel NY-711 is turned off.")

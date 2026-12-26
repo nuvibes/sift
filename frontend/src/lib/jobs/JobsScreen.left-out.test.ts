@@ -41,7 +41,8 @@ const SHEET = {
 	rows: [{ key: 'faces', label: 'Faces', cannot: 1 }],
 	files: 0,
 	unread: 0,
-	measure_first: false
+	measure_first: false,
+	measuring: false
 };
 
 let asked: string[] = [];

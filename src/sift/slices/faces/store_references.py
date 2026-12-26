@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from sift.kernel.access import Viewer
+from sift.kernel.access.merging import staying
 from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.db_writer import PagePacer
@@ -60,6 +61,14 @@ GAVE_A_REFERENCE = """
               JOIN face_detections d ON d.crop_digest = r.crop_digest
              WHERE d.track_id IN (?*)
             """
+
+
+_PEOPLE_WITH_CHOSEN_REFERENCES = splice(
+    "SELECT p.id FROM people p WHERE EXISTS (SELECT 1 FROM face_references r"
+    " WHERE r.person_id = p.id AND r.origin != 'seed' AND r.recognizer = ?) AND {{STAYS}}"
+    " ORDER BY p.name_sort, p.name, p.id",
+    STAYS=staying("'person'", "p.id"),
+)
 
 
 class ReferencesStore(StrengthStore):
@@ -272,9 +281,7 @@ class ReferencesStore(StrengthStore):
         count, since a pack names one model and its numbers mean nothing to another.
         """
         rows = await self._db.fetch_all(
-            "SELECT p.id FROM people p WHERE EXISTS (SELECT 1 FROM face_references r"
-            " WHERE r.person_id = p.id AND r.origin != 'seed' AND r.recognizer = ?)"
-            " ORDER BY p.name_sort, p.name, p.id",
+            _PEOPLE_WITH_CHOSEN_REFERENCES,
             (recognizer,),
         )
         return [str(row["id"]) for row in rows]

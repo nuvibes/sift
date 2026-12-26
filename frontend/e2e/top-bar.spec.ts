@@ -376,8 +376,7 @@ test('every wall offers the same four orders the file grid does', async ({ page 
 /** The three caption buttons, plus the bar's own end padding behind them. */
 const CAPTION_BUTTONS = 154;
 
-// FAULT: with the Messages button in the end group the field is 194px at 1024, under its 227 floor.
-test.fixme('the search field never hangs over the row below with nothing typed in it', async ({
+test('the search field never hangs over the row below with nothing typed in it', async ({
 	page
 }) => {
 	await page.goto('/browse');
@@ -413,12 +412,16 @@ test.fixme('the search field never hangs over the row below with nothing typed i
 			.toBeGreaterThanOrEqual(227);
 		await expect(size, `the tile size left the bar at ${width}px`).toBeVisible();
 	}
+
+	// The paste half goes only where the field would be short without its room.
+	const paste = page.getByRole('button', { name: 'Paste from clipboard' });
+	await page.setViewportSize({ width: 1024, height: 900 });
+	await expect(paste).toBeHidden();
+	await page.setViewportSize({ width: 1100, height: 900 });
+	await expect(paste, 'the paste half did not come back').toBeVisible();
 });
 
-// FAULT: the two mode icons and the input need 166px, so at 160 the field wraps to two rows.
-test.fixme('a field too narrow for the keyboard hint drops the hint, not the row', async ({
-	page
-}) => {
+test('a field too narrow for the keyboard hint drops the hint, not the row', async ({ page }) => {
 	// The second guard alone: a field squeezed by hand drops its hint rather than wrapping.
 	// Wide enough to start with that the bar itself leaves the hint its room.
 	await page.setViewportSize({ width: 1600, height: 900 });

@@ -10,7 +10,7 @@ import { FIRST_FEW } from './first-few';
 let showing: Record<string, unknown> | null = null;
 let host: HTMLElement;
 
-const GREYED = 12;
+const GREYED = 32;
 const OPTIONS = [
 	{ value: 'media', label: 'Media' },
 	...Array.from({ length: GREYED }, (_, at) => ({
@@ -84,7 +84,11 @@ describe('a long run of greyed rows', () => {
 		flushSync();
 		expect(isOpen()).toBe(true);
 		expect(greyedShown()).toBe(2 * FIRST_FEW);
-		expect(more()?.textContent).toContain(`Show ${GREYED - 2 * FIRST_FEW} more`);
+		expect(more()?.textContent).toContain(`Show ${2 * FIRST_FEW} more`);
+		pressWithMouse(more());
+		flushSync();
+		expect(greyedShown()).toBe(4 * FIRST_FEW);
+		expect(more()?.textContent).toContain(`Show ${GREYED - 4 * FIRST_FEW} more`);
 		pressWithMouse(more());
 		flushSync();
 		expect(greyedShown()).toBe(GREYED);
@@ -111,6 +115,8 @@ describe('a long run of greyed rows', () => {
 		expect(greyedShown()).toBe(2 * FIRST_FEW);
 		expect(more()?.hasAttribute('data-highlighted')).toBe(true);
 		key(' ');
+		expect(greyedShown()).toBe(4 * FIRST_FEW);
+		key('Enter');
 		expect(greyedShown()).toBe(GREYED);
 		expect(told).toEqual([]);
 	});

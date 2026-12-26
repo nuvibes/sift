@@ -347,9 +347,10 @@ _RESOLUTIONS = {
 }
 
 
-#: How much room something takes. Powers of 1024, because that is what a file manager shows and
-#: what somebody comparing two numbers on screen is reading.
-_SIZE_UNITS = {"b": 1, "kb": 1024, "mb": 1024**2, "gb": 1024**3, "tb": 1024**4}
+#: How much room something takes, in the thousands every size on screen is said in, so the files
+#: `size:5gb+` finds are the ones that read 5.0 GB or more. The panel's bands (the kernel's
+#: `size_band`) are cut at the same bytes.
+_SIZE_UNITS = {"b": 1, "kb": 1000, "mb": 1000**2, "gb": 1000**3, "tb": 1000**4}
 
 
 _SIZE = re.compile(r"^(\d+(?:\.\d+)?)\s*([kmgt]?b)$")

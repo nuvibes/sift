@@ -605,6 +605,35 @@ describe('the room on the top bar', () => {
 		expect(screenBar.compact, 'it stayed tight with room for the whole group').toBe(false);
 	});
 
+	it('drops the paste half where drawing the group tight is not enough, and brings it back', () => {
+		const { bar, parts } = barNeeding611();
+		const drawnAt = (width: number) =>
+			(parts[1].getBoundingClientRect = () => ({ width }) as DOMRect);
+		screenBar.watchRoom(bar);
+		barIs(bar, 700);
+		barIs(bar, 500);
+		expect(screenBar.compact).toBe(true);
+		expect(screenBar.tight, 'it went before the first saving was measured').toBe(false);
+
+		// Tight saves 100, so one row needs 511; without the paste half it is 36 less again.
+		drawnAt(168);
+		barIs(bar, 500);
+		expect(screenBar.tight, 'the field was left under its floor').toBe(true);
+		drawnAt(132);
+		barIs(bar, 500);
+		expect(screenBar.tight).toBe(true);
+		expect(screenBar.barEnd).toBe(212);
+		barIs(bar, 510);
+		expect(screenBar.tight, 'it came back before it fitted').toBe(true);
+
+		barIs(bar, 511);
+		expect(screenBar.tight, 'it stayed away with room for it').toBe(false);
+		expect(screenBar.compact).toBe(true);
+		drawnAt(168);
+		barIs(bar, 611);
+		expect(screenBar.compact).toBe(false);
+	});
+
 	it('gives back a teardown that stops watching', () => {
 		/* The bar is the only thing that observes, and it is drawn once, but an effect that reruns
 		   without this leaves an observer per run, all writing the same field from different

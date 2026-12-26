@@ -15,14 +15,15 @@ from sift.kernel.access.held_places import (
     ANY_HELD,
     PATH_QUEUES,
     UNPLACED_HELD,
+    gone_file_said,
 )
 from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.access.kept_counts import said_in_hidden
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
-# A file with no row of an admin's has no place, and those are kept; every file is walked for one
-# only while a filing of theirs has one still to reach (`history_feed.rows_unfiled`).
+# A file with no row of an admin's has no place, and those are kept; while a filing of theirs may
+# have one still to reach, Hidden is not walked at all (`files_to_walk`).
 _HIDDEN_ASSETS = """
 hidden_assets AS MATERIALIZED (
   SELECT v.asset_id AS id FROM viewer_assets v
@@ -32,26 +33,14 @@ hidden_assets AS MATERIALIZED (
    WHERE NOT EXISTS (SELECT 1 FROM viewer_assets r
                       WHERE r.user_id = :viewer AND r.asset_id = p.asset_id)
   UNION
-  SELECT a.id FROM assets a
-   WHERE :unfiled = 1
-     AND NOT EXISTS (SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)
-  UNION
   SELECT went.thing_id FROM gone_from_hidden went
    WHERE :reveal = 0 AND went.user_id = :viewer AND went.kind = 'asset' AND went.held = 1
      AND NOT EXISTS (SELECT 1 FROM assets there WHERE there.id = went.thing_id)
 )"""
 
-# What an admin's Hidden holds: files in it, with no row of theirs, or held by it as they went, and
-# people, tags, collections, Sites, Photo Sets, songs and folders in it, or held by it as they went
-# (`gone_from_hidden`). `held_back` is every act
-# that names one of these as a subject or as its object, or did before a merge (`merged_lines`), and, while a folder is in it, every act
-# that says one by its path alone (`held_places.UNPLACED_HELD`): a superset of the acts the vault
-# fails, so whoever reads it asks the vault again of what it holds and of nothing else. The objects
-# are sought by name: where most acts were done with nothing, the statistics say a scan is as good.
-# `actors` steps the index by its first column, so a queue's acts are sought and never scanned.
-HELD_BACK = splice(
+# The things but files an admin's Hidden holds, and whether a folder is in it.
+_HIDDEN_THINGS = splice(
     """
-{{HIDDEN_ASSETS}},
 hidden_named AS MATERIALIZED (
   SELECT 'person' AS kind, person_id AS id, 0 AS held FROM person_user_state
    WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
@@ -77,7 +66,23 @@ hidden_named AS MATERIALIZED (
   UNION SELECT went.kind, went.thing_id, 2 FROM gone_from_hidden went
    WHERE :reveal = 0 AND went.user_id = :viewer AND went.kind <> 'asset' AND went.held = 1
 ),
-folders_held AS MATERIALIZED (SELECT 1 AS held WHERE :reveal = 0 AND {{ANY_HELD}}),
+folders_held AS MATERIALIZED (SELECT 1 AS held WHERE :reveal = 0 AND {{ANY_HELD}})""",
+    ANY_HELD=ANY_HELD,
+    KEPT=said_in_hidden(),
+)
+
+# What an admin's Hidden holds: files in it, with no row of theirs, or held by it as they went, and
+# people, tags, collections, Sites, Photo Sets, songs and folders in it, or held by it as they went
+# (`gone_from_hidden`). `held_back` is every act
+# that names one of these as a subject or as its object, or did before a merge (`merged_lines`), and, while a folder is in it, every act
+# that says one by its path alone (`held_places.UNPLACED_HELD`): a superset of the acts the vault
+# fails, so whoever reads it asks the vault again of what it holds and of nothing else. The objects
+# are sought by name: where most acts were done with nothing, the statistics say a scan is as good.
+# `actors` steps the index by its first column, so a queue's acts are sought and never scanned.
+HELD_BACK = splice(
+    """
+{{HIDDEN_ASSETS}},
+{{HIDDEN_THINGS}},
 actors AS (
   SELECT (SELECT MIN(actor_id) FROM workbench_decisions) AS id FROM folders_held
   UNION ALL
@@ -122,10 +127,9 @@ held_back AS MATERIALIZED (
   ) GROUP BY id
 )""",
     HIDDEN_ASSETS=_HIDDEN_ASSETS,
-    ANY_HELD=ANY_HELD,
+    HIDDEN_THINGS=_HIDDEN_THINGS,
     PATH_QUEUES=PATH_QUEUES,
     UNPLACED_HELD=UNPLACED_HELD,
-    KEPT=said_in_hidden(),
 )
 
 # Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: it names a
@@ -133,14 +137,82 @@ held_back AS MATERIALIZED (
 # many files, which one file in sight is enough to show (`NOTHING_HIDDEN`). Any other is asked.
 HELD_SURELY = "(h.file = 2 OR (h.file = 1 AND d.touched IS NULL))"
 
+# Whether the file `{{FILE}}` is one `hidden_assets` holds, asked of that file alone.
+_FILE_HELD = """(NOT EXISTS (SELECT 1 FROM viewer_assets v
+                    WHERE v.user_id = :viewer AND v.asset_id = {{FILE}}
+                      AND (:reveal = 1 OR v.concealed = 0))
+     AND NOT {{GONE}})"""
+
+
+def _file_held(file: str) -> str:
+    return splice(_FILE_HELD, FILE=file, GONE=gone_file_said(file))
+
+
+def _held(kind: str, thing: str) -> str:
+    """Whether a named thing may be one the vault holds, a folder no longer there included."""
+    return splice(
+        """CASE {{KIND}} WHEN 'asset' THEN {{FILE_HELD}}
+       ELSE {{KIND}} || ':' || {{THING}} IN (SELECT kind || ':' || id FROM hidden_named)
+         OR ({{KIND}} = 'folder' AND EXISTS (SELECT 1 FROM folders_held)
+             AND NOT EXISTS (SELECT 1 FROM folders f WHERE f.id = {{THING}})) END""",
+        KIND=kind,
+        THING=thing,
+        FILE_HELD=_file_held(thing),
+    )
+
+
+# The presses whose closing `t` the vault may fail, asked of each closing: with more files in Hidden
+# than presses, a walk of the closings costs less than one of the acts `held_back` finds. A closing
+# not here passes: it names one file at most, nothing it names is held, and nothing its press was
+# done with is. Read from indexes alone, so no act's row is read for a press in sight.
+_MAYBE_HELD = """
+{{HIDDEN_THINGS}},
+maybe_held AS MATERIALIZED (
+  SELECT t.id AS id, t.press_id AS press_id
+    FROM workbench_decisions t INDEXED BY ix_workbench_closings
+   WHERE t.closes = 1 AND {{KEPT}}
+     AND ((t.queue IN {{PATH_QUEUES}} AND EXISTS (SELECT 1 FROM folders_held))
+       OR EXISTS (SELECT 1 FROM merged_lines was WHERE was.decision_id = t.id)
+       OR EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                   WHERE s.decision_id = t.id AND s.kind = 'asset' LIMIT 1 OFFSET 1)
+       OR EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                   WHERE s.decision_id = t.id AND s.kind = 'asset' AND {{FILE_HELD}})
+       OR EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                   WHERE s.decision_id = t.id AND s.kind <> 'asset' AND {{SUBJECT_HELD}})
+       OR EXISTS (SELECT 1 FROM workbench_press_objects o
+                   WHERE o.press_id = t.press_id AND o.object_kind IS NOT NULL
+                     AND {{OBJECT_HELD}}))
+)"""
+
+
+def maybe_held(kept: str) -> str:
+    """`maybe_held` and what it reads, of the closings `t` the narrowing `kept` keeps."""
+    return splice(
+        _MAYBE_HELD,
+        HIDDEN_THINGS=_HIDDEN_THINGS,
+        KEPT=kept,
+        PATH_QUEUES=PATH_QUEUES,
+        FILE_HELD=_file_held("s.subject_id"),
+        SUBJECT_HELD=_held("s.kind", "s.subject_id"),
+        OBJECT_HELD=_held("o.object_kind", "o.object_id"),
+    )
+
+
+# False only for an act the vault fails for certain, by a file in Hidden it is about: most of what a
+# large Hidden holds, told apart before the vault is asked.
+FILES_ALLOW = """(NOT EXISTS (SELECT 1 FROM workbench_decision_subjects f
+                    CROSS JOIN viewer_assets fv
+                       ON fv.user_id = :viewer AND fv.asset_id = f.subject_id AND fv.concealed = 1
+                    WHERE :reveal = 0 AND f.decision_id = d.id AND f.kind = 'asset')
+     OR d.touched IS NOT NULL)"""
+
 _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"
 
 
 # The acts of the presses `:presses` the vault holds back from this admin, summed per press (part 0),
 # per thing done with (1) and per thing about (2), each beside its stored row; then the files a press
 # names that are in this admin's Hidden, which no line lists even where an act naming them is shown
-# (3), found from the acts that name them, all of which are in `held_back`; the unary plus keeps an
-# act's files read once each, not sought once for every file in Hidden.
+# (3), found from the acts that name them, all of which are in `near`.
 def _withheld_by(near: str) -> str:
     return splice(
         """
@@ -179,11 +251,12 @@ UNION ALL
 SELECT DISTINCT 3, n.press_id, 'asset', s.subject_id, 0, 0, 0,
        NULL, NULL, NULL, NULL, NULL, NULL, NULL
   FROM near n CROSS JOIN workbench_decision_subjects s ON s.decision_id = n.id AND s.kind = 'asset'
- WHERE +s.subject_id IN (SELECT id FROM hidden_assets)
+ WHERE {{FILE_HELD}}
 """,
         NEAR=near,
         STANDS=_STANDS,
         NOTHING_HIDDEN=NOTHING_HIDDEN,
+        FILE_HELD=_file_held("s.subject_id"),
     )
 
 
@@ -201,15 +274,26 @@ near AS MATERIALIZED (
     )
 )
 # The same acts as the page's own read found them, so what is held back is sought once a page.
-_WITHHELD_NEAR = _withheld_by(
-    splice(
-        """{{HIDDEN_ASSETS}},
-near AS MATERIALIZED (
+_WITHHELD_NEAR = _withheld_by("""near AS MATERIALIZED (
   SELECT d.id AS id, d.press_id AS press_id, json_extract(e.value, '$[1]') AS surely
     FROM json_each(:near) e CROSS JOIN workbench_decisions d ON d.id = json_extract(e.value, '$[0]')
    WHERE d.press_id IN (SELECT press_id FROM lines)
+)""")
+# The same acts, each act of these presses asked: a press on many files with one of them held is
+# among them though the vault passes it, since no line lists that file.
+_WITHHELD_AMONG = _withheld_by(
+    splice(
+        """near AS MATERIALIZED (
+  SELECT d.id AS id, d.press_id AS press_id, d.touched IS NULL AS surely
+    FROM lines l CROSS JOIN workbench_decisions d ON d.press_id = l.press_id
+   WHERE NOT ({{FILES_ALLOW}} {{NOTHING_HIDDEN}})
+      OR (d.touched IS NOT NULL AND EXISTS (
+            SELECT 1 FROM workbench_decision_subjects s
+             WHERE s.decision_id = d.id AND s.kind = 'asset' AND {{FILE_HELD}}))
 )""",
-        HIDDEN_ASSETS=_HIDDEN_ASSETS,
+        FILES_ALLOW=FILES_ALLOW,
+        NOTHING_HIDDEN=NOTHING_HIDDEN,
+        FILE_HELD=_file_held("s.subject_id"),
     )
 )
 
@@ -317,18 +401,43 @@ class _Asks:
     again: list[list[object]] = field(default_factory=list)
 
 
+#: About how many acts asked of the vault cost what finding the acts of one file in Hidden does.
+ACTS_A_FILE = 4
+
+_FILES_IN_HIDDEN = """
+SELECT EXISTS (SELECT 1 FROM visibility_filing WHERE user_id = :viewer) AS filing,
+       (SELECT COUNT(*) FROM viewer_assets
+         WHERE :reveal = 0 AND user_id = :viewer AND concealed = 1) AS files
+"""
+
+
+async def files_to_walk(database: Database, values: Mapping[str, object]) -> int | None:
+    """How many files a walk of what this admin's Hidden holds starts from, or None where it would
+    miss some: a file a filing of theirs has yet to reach has no row, and is held."""
+    (found,) = await database.fetch_all(_FILES_IN_HIDDEN, values)
+    return None if found["filing"] else int(found["files"])
+
+
 async def withheld(
     database: Database,
     values: Mapping[str, object],
     presses: Sequence[str],
     near: str | None = None,
+    *,
+    acts: int = 0,
 ) -> dict[str, Withheld]:
     """What the vault holds back from each of `presses` for the admin `values` binds, by press.
+    `acts` is how many acts they hold: asked one by one where that costs less than a walk of Hidden.
     `near` is every act held back from them where a read has found those: a JSON list, each its id
     and whether that is certain (`HELD_SURELY`)."""
     if near == "[]":
         return {}
-    statement = _WITHHELD if near is None else _WITHHELD_NEAR
+    if near is not None:
+        statement = _WITHHELD_NEAR
+    else:
+        files = await files_to_walk(database, values)
+        each = files is None or acts <= ACTS_A_FILE * files
+        statement = _WITHHELD_AMONG if each else _WITHHELD
     bound = {**values, "presses": json.dumps(list(presses)), "near": near}
     found: dict[str, Withheld] = {}
     asks = _Asks()

@@ -56,6 +56,7 @@ from sift.kernel.ml.runtime import (
 )
 from sift.kernel.ml.shared import SharedArray, SharedBlock
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore
+from sift.kernel.sizes import megabytes
 from sift.kernel.subprocess import (
     Priority,
     PriorityHandle,
@@ -757,7 +758,7 @@ class ChildRunner:
             "ml.child.stopped",
             pid=child.pid,
             feature=self._feature,
-            peak_memory_mb=None if peak is None else peak >> 20,
+            peak_memory_mb=megabytes(peak),
         )
 
 

@@ -114,6 +114,7 @@ function screen(over: Partial<Screen> = {}): Screen {
 		shared_file: null,
 		unfiled_files: 0,
 		unfiled_bytes: 0,
+		uncompared: 0,
 		held: [],
 		...over
 	};
@@ -675,7 +676,7 @@ describe('the progress', () => {
 			onend: () => {}
 		});
 		expect(where.textContent).toContain(
-			'Adding the files you received. The swap ends when the files are in your library.'
+			'Adding the files you received to your library before the swap ends.'
 		);
 		expect(where.textContent).not.toContain('End the swap');
 	});

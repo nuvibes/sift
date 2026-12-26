@@ -207,7 +207,7 @@
 				</div>
 			{/each}
 			{#if declared.actions !== undefined || declared.folds}
-				<div class="cell do" class:folds={declared.folds}>
+				<div class="cell do" class:folds={declared.folds} class:standing={declared.standing}>
 					{#if actions || offered}
 						<div class="actions">
 							{@render actions?.()}
@@ -479,6 +479,24 @@
 	.row:hover .cell.do .actions,
 	.row:focus-within .cell.do .actions {
 		pointer-events: auto;
+	}
+
+	/* A track of their own: before the arrow, over nothing. */
+	.cell.do.standing {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-1);
+	}
+
+	.cell.do.standing .actions {
+		position: static;
+		padding-inline: 0;
+		background: none;
+	}
+
+	.cell.do.standing .actions::before {
+		display: none;
 	}
 
 	/* No hover: the list gives the actions a track, and they stand in it at rest before the arrow. */

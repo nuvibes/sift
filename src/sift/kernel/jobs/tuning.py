@@ -33,12 +33,19 @@ SETTLE_LONGEST_SECONDS = 15 * 60
 
 DEFAULT_PRIORITY = 100
 
-#: Ahead of whole-library passes, so a person waits for at most one job.
+#: The files a pressed pass hands out: ahead of the passes Sift starts, oldest first among them.
 WAITED_ON_PRIORITY = 50
+
+#: One file a person chose: ahead of the files any pass hands out, a pressed pass's included.
+PRESSED_FILE_PRIORITY = WAITED_ON_PRIORITY - 1
 
 #: The scan of what just changed on the disk: one row brings a whole folder in, so it never waits out
 #: the per-file work of a press. What it hands out waits as Sift's own (`JobContext.hands_out_at`).
 JUST_CHANGED_PRIORITY = WAITED_ON_PRIORITY - 2
+
+#: One task a person pressed: it takes the next free worker, ahead of everything Sift started. The
+#: files it hands out wait at `WAITED_ON_PRIORITY` (`JobContext.hands_out_at`).
+PRESSED_PRIORITY = JUST_CHANGED_PRIORITY - 1
 
 #: The check for what changed while Sift was off, and its scans: ahead of the passes' per-file
 #: work, behind a person's.

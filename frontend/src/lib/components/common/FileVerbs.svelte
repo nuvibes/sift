@@ -44,6 +44,7 @@
 	import { keptFromSwaps, setKeptFromSwaps } from '$lib/components/swap/swap';
 	import { FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { movable } from '$lib/library/movable.svelte';
+	import { askOrganize, type OrganizeAsk } from '$lib/organize/copies';
 	import { tags as tagStore } from '$lib/entity/tags.svelte';
 	import { collections as collectionStore } from '$lib/library/collections.svelte';
 	import { photoSets as photoSetStore } from '$lib/library/photo-sets.svelte';
@@ -75,7 +76,7 @@
 		type PickPage
 	} from '$lib/components/common/verbs';
 	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
-	import { libraryChanges } from '$lib/library/changes.svelte';
+	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { pickRow, type Drawable } from '$lib/entity/entity-picture';
 	import { personRow } from '$lib/people/person-row';
 	import { siteRow } from '$lib/entity/site-row';
@@ -107,6 +108,8 @@
 		/** The media type of a picked file this surface holds but does not draw (a whole-query
 		 * pick), so Play knows which ones run. */
 		mediaOf?: (id: string) => string | undefined;
+		/** Whether the one file can be renamed or moved, where this surface has asked already. */
+		organizing?: OrganizeAsk;
 		/** Drawn with the verbs: `bar` and `menu` (which words the heart for the file it was opened on),
 		 * and `named` for a surface drawing one verb as its own control. */
 		children: Snippet<
@@ -127,6 +130,7 @@
 		showingHidden = false,
 		pinnable = false,
 		mediaOf,
+		organizing,
 		children
 	}: Props<Actionable> = $props();
 
@@ -154,7 +158,9 @@
 
 	/* Across the Theater's cells in the order picked, carried in memory, never in the address. */
 	function openInTheater(ids: string[]): void {
-		const among = ids.filter((id) => !lookup(id)?.concealed && !isPicture(id));
+		const among = around.selection
+			.asPicked(ids)
+			.filter((id) => !lookup(id)?.concealed && !isPicture(id));
 		if (among.length === 0) return;
 		showing.hand(handedFiles(among));
 		around.selection.clear();
@@ -190,6 +196,21 @@
 	$effect(() => {
 		if (session.isAdmin) void movable.ensure();
 	});
+
+	/* Whether Sift may rename or move the menu's one file, asked per file as enrichment is and again
+	 * after the library changes. Offered until the answer says no. */
+	let unorganizable = $state<Record<string, boolean>>({});
+	const organizeAsked = new Set<string>();
+	whenChanged(libraryChanges, new WalkingPace(() => organizeAsked.clear()));
+
+	function askAboutOrganizing(id: string | undefined): void {
+		if (!session.isAdmin || id === undefined || organizeAsked.has(id)) return;
+		organizeAsked.add(id);
+		const asked = organizing?.id === id ? organizing : askOrganize(id);
+		void asked.read.then((answer) => {
+			unorganizable[id] = answer?.can_organize === false;
+		});
+	}
 
 	/* Move and Compress, each answered in a sheet first. */
 	let acting = $state<string[]>([]);
@@ -742,6 +763,7 @@
 	function built(ids: string[], subjectId?: string): Verb[] {
 		const subject = subjectId ? lookup(subjectId) : null;
 		askAboutEnrichment(ids.length === 1 ? ids[0] : undefined);
+		askAboutOrganizing(ids.length === 1 ? ids[0] : undefined);
 		const known = ids.length === 1 ? enrichment[ids[0]] : undefined;
 		// The boxes, once, for an admin only.
 		if (session.isAdmin) loadEnrichBoxes();
@@ -777,7 +799,7 @@
 				allLocked: allLocked(ids),
 				allFavorite: allFavorited(ids),
 				allPinned: allArePinned(ids),
-				canMove: movable.possible,
+				canMove: movable.possible && !(ids.length === 1 && unorganizable[ids[0]]),
 				// Compressing needs a folder Sift may write to, which Move proves too.
 				canCompress: movable.possible,
 				handlers: { ...handlers, ...pinHandler }

@@ -509,6 +509,7 @@ class Context:
     def __init__(self, queue: Queue, payload: dict[str, Any] | None = None) -> None:
         self.queue = queue
         self.job = Job()
+        self.hands_out_at = 0
         self.payload = payload or {}
         self.children: list[str] = []
         self.note: str | None = None

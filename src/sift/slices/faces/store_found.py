@@ -15,6 +15,7 @@ from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import LAST_RUN_FOR_PRODUCTS
+from sift.kernel.jobs.run_records import own_part, run_record
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sampling import FACE_SAMPLING_VERSION
@@ -558,4 +559,6 @@ class FoundStore(PicturesStore):
         )
         if row is None:
             return None
-        return int(row["finished_at"]), bool(row["stopped"])
+        run = run_record(row)
+        ended = own_part(run.spans, [PRODUCT])
+        return int(row["finished_at"]) if ended is None else ended[1], run.stopped

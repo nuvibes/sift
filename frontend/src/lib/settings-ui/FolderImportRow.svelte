@@ -1,14 +1,7 @@
 <script lang="ts">
 	/* The one row that imports a folder of people, from the press to the task's end. */
 	import { onMount } from 'svelte';
-	import {
-		ChooseFile,
-		FirstFewEach,
-		MoreAbout,
-		Problem,
-		ProgressBar,
-		ShowMore
-	} from '$lib/components/common';
+	import { ChooseFile, FirstFewEach, Problem, ProgressBar, ShowMore } from '$lib/components/common';
 	import FolderSheet, { type ChosenFolder } from '$lib/library/FolderSheet.svelte';
 	import { Grants } from '$lib/library/grants-state.svelte';
 	import { api } from '$lib/api/client';
@@ -155,9 +148,9 @@
 	action={pressSays}
 	icon={folderImport.running ? undefined : 'upload'}
 	busy={sending !== null || reading || stopping}
+	disclosure={more}
 	onclick={() => void press()}
 >
-	{#if more}<MoreAbout text={more} />{/if}
 	{#if reading}
 		<p class="status" role="status">{READING_THE_FOLDER}</p>
 	{:else if sending === 'upload'}

@@ -13,7 +13,7 @@ from sift.kernel.changes import About, announce_now
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
+from sift.kernel.jobs import PRESSED_FILE_PRIORITY, JobQueue
 from sift.kernel.seams import ReindexSeam
 from sift.slices.download import naming
 from sift.slices.download.secrets import SecretStore
@@ -188,7 +188,7 @@ class DownloadBase:
         await self._queue.enqueue(
             DOWNLOAD,
             {"download_id": download_id},
-            priority=WAITED_ON_PRIORITY,
+            priority=PRESSED_FILE_PRIORITY,
             with_row=(
                 _INSERT_DOWNLOAD,
                 (
@@ -214,7 +214,7 @@ class DownloadBase:
         Every job a row gets is queued through here, so the row always names its newest job,
         which is the one whose state the screen shows and the one a cancel has to reach.
         """
-        job_id = await self._queue.enqueue(DOWNLOAD, payload, priority=WAITED_ON_PRIORITY)
+        job_id = await self._queue.enqueue(DOWNLOAD, payload, priority=PRESSED_FILE_PRIORITY)
         await self._say(_SET_JOB, (job_id, download_id), About.DOWNLOADS)
 
     async def aim_of(self, download_id: str) -> tuple[str, str, str] | None:

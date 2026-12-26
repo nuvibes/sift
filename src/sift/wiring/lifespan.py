@@ -88,7 +88,7 @@ from sift.wiring.tasks import build_tasks
 from sift.wiring.understanding import build_understanding
 from sift.wiring.watching import start_watching
 from sift.wiring.work_ahead import build_work_ahead
-from sift.wiring.workers import build_workers
+from sift.wiring.workers import build_workers, close_the_last_runs, keep_the_open_runs
 
 log = get_logger(__name__)
 
@@ -339,6 +339,7 @@ async def _before_the_workers(
     await open_front_door(app, built.hub)
     task_service, task_clock = await build_tasks(app, store, built.queue, built.hub)
     teardown.callback(install_task_clock, None)
+    await close_the_last_runs(app, store, built.queue)
     await build_swap(
         app, settings, store, built.queue, built.hub, built.downloads, built.understanding
     )
@@ -475,6 +476,7 @@ async def start_up(app: FastAPI, teardown: AsyncExitStack) -> None:
         )
     # After the workers have stopped, the photo decoders they kept are ended.
     teardown.push_async_callback(media.end_kept_decoders)
+    teardown.push_async_callback(keep_the_open_runs, app, store, built.queue)
     # Handed over before the start, so a failed start still stops the workers it began.
     teardown.push_async_callback(pool.stop)
     teardown.push_async_callback(part_of_app(app, library_roots.SERVICE).stop_checks)

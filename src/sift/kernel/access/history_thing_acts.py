@@ -19,8 +19,9 @@ from sift.kernel.access.history_events import (
     verdict_of,
 )
 from sift.kernel.access.history_names import names_now, objects_named
+from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Database, Row, point_read
 from sift.kernel.ids import floor_at
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE, SubjectKind
@@ -89,6 +90,27 @@ async def acts_of_thing(
         },
     )
     return await objects_named(database, [_event(row) for row in rows])
+
+
+#: Which of a file's links are still there; a site is two hops, through the username.
+STILL_LINKED = point_read(
+    "history.still_linked",
+    splice(
+        """
+SELECT 'person' AS kind, ap.person_id AS id FROM asset_people ap
+ WHERE ap.asset_id = :subject AND {{PERSON_STAYS}}
+ UNION ALL
+SELECT 'tag' AS kind, tag_id AS id FROM asset_tags WHERE asset_id = :subject
+ UNION ALL
+SELECT 'site' AS kind, ac.site_id AS id
+  FROM asset_usernames link
+  JOIN usernames ac ON ac.id = link.username_id
+ WHERE link.asset_id = :subject AND ac.site_id IS NOT NULL AND {{SITE_STAYS}}
+""",
+        PERSON_STAYS=staying("'person'", "ap.person_id"),
+        SITE_STAYS=staying("'site'", "ac.site_id"),
+    ),
+)
 
 
 @dataclass(frozen=True, slots=True)

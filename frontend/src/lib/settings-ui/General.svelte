@@ -2,7 +2,7 @@
 	/* General: what the application does on THIS device, and the choices about the whole app
 	 * that belong to no one feature. */
 	import { onMount } from 'svelte';
-	import { MoreAbout, Note, Problem, Switch } from '$lib/components/common';
+	import { Note, Problem, Switch } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge } from '$lib/bridge';
 	import {
@@ -293,10 +293,9 @@
 			action={COPY.again.action}
 			busy={forgetting}
 			disabled={forgetting}
+			disclosure={COPY.again.more}
 			onclick={() => void forget()}
-		>
-			<MoreAbout text={COPY.again.more} />
-		</ActionRow>
+		/>
 		{#if offersRestart}
 			<ActionRow
 				id="general.restart"

@@ -178,6 +178,11 @@ function faultsOnTheBoard(): { faults: Fault[]; board: number } {
 				fault('its only sentence cut with room under it');
 			}
 		}
+		const label = tile.querySelector<HTMLElement>('.number .label');
+		if ((tile as HTMLElement).dataset.shape === '1x1' && label && !unseen(label, tile)) {
+			if (label.scrollWidth > label.clientWidth + 1 || label.scrollHeight > label.clientHeight + 1)
+				fault(`its label cut "${(label.textContent ?? '').trim()}"`);
+		}
 		for (const part of ['.headline', '.number .count']) {
 			const element = tile.querySelector(part);
 			if (element && !lines.some((one) => element.contains(one.owner))) fault(`no ${part}`);

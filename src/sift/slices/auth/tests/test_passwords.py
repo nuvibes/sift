@@ -27,6 +27,19 @@ def test_a_short_password_is_rejected() -> None:
         validate_password("Ab1!xyz")  # 7 characters, every class present
 
 
+@pytest.mark.parametrize("line_break", ["\n", "\r", "\r\n"])
+def test_a_password_no_form_can_type_is_rejected(line_break: str) -> None:
+    for password in (GOOD + line_break, line_break + GOOD, GOOD[:5] + line_break + GOOD[5:]):
+        with pytest.raises(PasswordPolicyError, match=r"^Remove the line break\.$"):
+            validate_password(password)
+
+
+@pytest.mark.parametrize("character", ["\t", "\x01", "\x7f", "\x85", "\u2028"])
+def test_a_password_a_form_keeps_whole_is_accepted(character: str) -> None:
+    """A browser drops only CR and LF from a single-line field, so nothing else is refused."""
+    validate_password(GOOD + character)
+
+
 @pytest.mark.parametrize(
     ("password", "missing"),
     [

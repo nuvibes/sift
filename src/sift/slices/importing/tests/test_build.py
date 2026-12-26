@@ -25,6 +25,7 @@ from sift.kernel.jobs import (
     DEFAULT_PRIORITY,
     JobBlocked,
     JobContext,
+    JobFailedPermanently,
     JobHeld,
     JobQueue,
     JobState,
@@ -32,6 +33,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import set_stage_sink
+from sift.kernel.media import MissingAsset
 from sift.slices.importing import jobs as jobs_module
 from sift.slices.importing import products as products_module
 from sift.slices.importing.jobs import (
@@ -1216,6 +1218,54 @@ async def test_a_product_that_fails_outright_fails_the_task_and_nothing_after_it
     context = await context_for(IDENTIFY_FILE, {"asset_id": a, "products": ["faces", "meaning"]})
 
     with pytest.raises(RuntimeError, match="damaged"):
+        await build_file(context, products=registry)
+
+    assert meaning.built == []
+
+
+async def test_a_product_the_file_is_refused_for_good_fails_the_task_once_the_others_are_made(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    context_for: Any,
+) -> None:
+    a = await a_probed_file(library_root, content_store, settings, "a.mp4")
+    faces = Made("faces", {a})
+    meaning = Made("meaning", {a})
+
+    async def undecodable(_context: JobContext) -> None:
+        raise JobFailedPermanently("No decoder reads this file.")
+
+    registry = ProductRegistry(night_start=_eleven)
+    registry.register(replace(faces.product(), build=undecodable))
+    registry.register(meaning.product())
+    context = await context_for(IDENTIFY_FILE, {"asset_id": a, "products": ["faces", "meaning"]})
+
+    with pytest.raises(JobFailedPermanently, match="No decoder"):
+        await build_file(context, products=registry)
+
+    assert meaning.built == [a]
+
+
+async def test_a_file_gone_from_the_library_ends_its_task_there(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    context_for: Any,
+) -> None:
+    a = await a_probed_file(library_root, content_store, settings, "a.mp4")
+    faces = Made("faces", {a})
+    meaning = Made("meaning", {a})
+
+    async def gone(_context: JobContext) -> None:
+        raise MissingAsset
+
+    registry = ProductRegistry(night_start=_eleven)
+    registry.register(replace(faces.product(), build=gone))
+    registry.register(meaning.product())
+    context = await context_for(IDENTIFY_FILE, {"asset_id": a, "products": ["faces", "meaning"]})
+
+    with pytest.raises(MissingAsset):
         await build_file(context, products=registry)
 
     assert meaning.built == []

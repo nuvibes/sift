@@ -69,7 +69,6 @@ class Jobs(Protocol):
         job_type: str,
         payload: Mapping[str, Any] | None = None,
         *,
-        priority: int = ...,
         max_attempts: int = ...,
         requested_by: str | None = ...,
     ) -> str: ...

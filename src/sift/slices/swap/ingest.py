@@ -564,8 +564,8 @@ async def _file_people(database: Database, arriving: Sequence[ArrivingPerson]) -
     while done < len(arriving):
         page = arriving[done : done + pacer.size]
         done += len(page)
-        began = time.monotonic()
         async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
+            began = time.monotonic()
             for person in page:
                 person_id, is_new = await _person_for(connection, person)
                 if person_id is None or person_id in taken:

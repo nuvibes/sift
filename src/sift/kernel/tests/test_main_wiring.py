@@ -200,8 +200,13 @@ class _Watcher:
     def __init__(self) -> None:
         self.refreshed = 0
 
-    async def refresh(self) -> None:
+        self.follows: list[bool] = []
+
+    async def refresh_if_watching(self) -> None:
         self.refreshed += 1
+
+    async def follow(self, *, wanted: bool) -> None:
+        self.follows.append(wanted)
 
 
 def _capture_import_handlers(
@@ -487,6 +492,17 @@ async def test_each_switch_governs_the_stage_it_names(
 # --- what happens the moment a setting is saved
 
 
+@pytest.mark.parametrize(("when", "watches"), [("work", True), ("quiet", True), ("press", False)])
+async def test_the_when_of_scan_starts_and_stops_the_watch_when_it_is_saved(
+    when: str, watches: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    react, parts = _capture_settings_reaction(monkeypatch, _Hub(**{"tasks.scan.when": when}))
+
+    await react({"tasks.scan.when"})
+
+    assert parts["watcher"].follows == [watches]
+
+
 async def test_a_setting_nothing_reacts_to_moves_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -494,7 +510,7 @@ async def test_a_setting_nothing_reacts_to_moves_nothing(
 
     await react({"appearance.theme"})
 
-    assert parts["watcher"].refreshed == 0
+    assert parts["watcher"].follows == []
     assert parts["understanding"].faces.released == 0
     assert parts["understanding"].semantic.released == 0
     assert parts["queue"].enqueued == []
@@ -930,10 +946,10 @@ async def test_files_a_scan_left_unread_wait_for_a_press_of_scan(tmp_path: Path)
 
 class _StartedWatcher:
     def __init__(self, *_: object) -> None:
-        self.started = 0
+        self.follows: list[bool] = []
 
-    async def start(self) -> None:
-        self.started += 1
+    async def follow(self, *, wanted: bool) -> None:
+        self.follows.append(wanted)
 
 
 @pytest.mark.parametrize(("hub", "watches"), [(_ChosenShape(), True), (_ScanOnPress(), False)])
@@ -951,8 +967,8 @@ async def test_folders_are_watched_only_while_scan_starts_on_its_own(
 
     watcher = await watching.start_watching(app, store, None, hub)  # type: ignore[arg-type]
 
-    assert isinstance(watcher, _StartedWatcher) and watcher.started == int(watches)
-    assert (wiring.part_of_app_or_none(app, library_roots.WATCHER) is not None) is watches
+    assert isinstance(watcher, _StartedWatcher) and watcher.follows == [watches]
+    assert wiring.part_of_app(app, library_roots.WATCHER) is watcher
 
 
 # --- one feature's refusals, said in the words of the feature that asked

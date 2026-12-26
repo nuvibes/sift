@@ -8,7 +8,6 @@ import atexit
 import functools
 import hashlib
 import logging
-import os
 import queue
 import sys
 import threading
@@ -26,6 +25,7 @@ from sift.kernel import redaction
 from sift.kernel.redaction import REDACTED as REDACTED
 from sift.kernel.redaction import hide_identity as hide_identity
 from sift.kernel.redaction import hide_identity_in_path as hide_identity_in_path
+from sift.kernel.sizes import megabytes
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -45,24 +45,6 @@ def redacts_personal() -> bool:
 def level_name() -> str:
     """The level the pipeline is at, by name, for the same reason."""
     return logging.getLevelName(logging.getLogger().level)
-
-
-def path_facts(path: str | Path) -> dict[str, object]:
-    """What a path cannot say: whether the file is there, readable, and how big."""
-    p = Path(path)
-    try:
-        exists = p.exists()
-        readable = os.access(p, os.R_OK) if exists else False
-        size = p.stat().st_size if exists and p.is_file() else None
-    except OSError:
-        exists = readable = False
-        size = None
-
-    return {
-        "path_exists": exists,
-        "path_readable": readable,
-        "path_size": size,
-    }
 
 
 def hashed(value: object) -> str:
@@ -862,9 +844,7 @@ class JobCost:
             "launches": self.launches,
             "tool_ms": timed[_TOOL],
             "tool_read_bytes": self.tool_read_bytes,
-            "tool_peak_memory_mb": None
-            if self.tool_peak_bytes is None
-            else self.tool_peak_bytes >> 20,
+            "tool_peak_memory_mb": megabytes(self.tool_peak_bytes),
             "stages": stages,
             "parts_ms": dict(sorted(parts.items())),
             "folded": folded,

@@ -400,7 +400,7 @@ it('lists what waits for its file: by name, by Stash path, with what waits on it
 	expect(fold.textContent).not.toContain('of 2 waiting');
 });
 
-it('draws a first five of what waits, and five more a press, reading the next page when needed', async () => {
+it('draws a first five of what waits, and more by a press, reading the next page when needed', async () => {
 	const row = (n: number) => ({
 		id: `w${n}`,
 		kind: 'scene',
@@ -438,7 +438,7 @@ it('draws a first five of what waits, and five more a press, reading the next pa
 		) as HTMLButtonElement | undefined;
 	expect(list()).toHaveLength(5);
 	expect(more()?.textContent?.trim()).toBe('Show 5 more');
-	for (let step = 0; step < 10; step++) {
+	for (let step = 0; step < 4; step++) {
 		more()!.click();
 		for (let turn = 0; turn < 4; turn++) await tick();
 		flushSync();

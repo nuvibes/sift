@@ -222,6 +222,69 @@ def test_renaming_to_nothing_but_spaces_is_refused(client: TestClient) -> None:
     assert rename(client, user_id, "   ").status_code == 409
 
 
+@pytest.mark.parametrize("name", ["ka\nte", "ka\rte"])
+def test_a_username_with_a_line_break_in_it_is_refused(client: TestClient, name: str) -> None:
+    user_id = sign_in(client, "admin")
+
+    made = client.post("/api/auth/users", json={"username": name, "password": PASSWORD})
+    renamed = rename(client, user_id, name)
+    for refused in (made, renamed):
+        # 409, which both forms show beside the username.
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == "A username can't contain a line break."
+    assert client.get("/api/auth/me").json()["username"] == "names-admin-one"
+
+
+def test_a_username_a_form_can_hold_is_kept_as_typed(client: TestClient) -> None:
+    sign_in(client, "admin")
+    made = client.post("/api/auth/users", json={"username": "ka\tte", "password": PASSWORD})
+    assert made.status_code == 201
+    assert made.json()["username"] == "ka\tte"
+
+
+@pytest.mark.parametrize("route", ["reset", "change", "invite"])
+def test_no_way_of_setting_a_password_takes_a_line_break(client: TestClient, route: str) -> None:
+    guest_id = sign_in(client, "guest", who="visitor")
+    own = "/api/auth/password"
+    if route == "change":
+        refused = client.post(own, json={"old_password": PASSWORD, "new_password": PASSWORD + "\n"})
+    else:
+        sign_in(client, "admin")
+        if route == "reset":
+            refused = client.post(
+                f"/api/auth/users/{guest_id}/password", json={"new_password": PASSWORD + "\n"}
+            )
+        else:
+            link = client.post(f"/api/auth/users/{guest_id}/invite").json()["token"]
+            refused = client.post(
+                "/api/auth/invite", json={"token": link, "password": PASSWORD + "\n"}
+            )
+    assert (refused.status_code, refused.json()["detail"]) == (422, "Remove the line break.")
+
+
+@pytest.mark.parametrize("role", ["admin", "guest"])
+@pytest.mark.parametrize("name", ["ka\nte", "kate\n", "kate "])
+def test_a_name_and_password_from_before_the_rule_go_on_working(
+    client: TestClient, role: str, name: str
+) -> None:
+    """Both are judged only where one is set: signing in, changing and renaming still work."""
+    old, new = PASSWORD + "\n", "An0ther-Secur3!keyword"
+    user_id, _, _ = establish_session(db_path(client), role=role, username=name, password=old)
+
+    def signs_in(username: str, password: str) -> None:
+        begun = client.post("/api/auth/login", json={"username": username, "password": password})
+        assert begun.status_code == 200
+        assert begun.json()["id"] == user_id
+        client.headers[CSRF_HEADER_NAME] = begun.json()["csrf_token"]
+
+    signs_in(name, old)
+    changed = client.post("/api/auth/password", json={"old_password": old, "new_password": new})
+    assert changed.status_code == 204
+    signs_in(name, new)
+    assert rename(client, user_id, "kate").json()["username"] == "kate"
+    signs_in("kate", new)
+
+
 def test_renaming_an_account_that_is_not_there_is_a_404(client: TestClient) -> None:
     """The id names nothing. Different from a name being taken, and a different answer."""
     sign_in(client, "admin")

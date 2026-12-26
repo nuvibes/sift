@@ -678,13 +678,15 @@ async def assess(
     held: Iterable[Held],
     rule: NearRule,
     device: str | None = None,
+    awaiting: int = 0,
 ) -> tuple[OfferScreen, Reply]:
     """The guest's reading of an offer the moment it arrives: what the offer screen draws, and the
     function that makes the diff frame from the answer. Nothing leaves this device until that
     function is called, and then only the wanted keys (see the module docstring). `device` is the
     offering device: only its own swaps' landings stand for an identity it offers, and the files
     received whole from it before and still staged here are wanted whatever they look like (see
-    "A copy that only looks like one here")."""
+    "A copy that only looks like one here"). `awaiting` is how many videos here have no fingerprint
+    yet."""
     kept = await files_kept_from_swaps(database)
     exact = {
         identity: asset_id
@@ -717,4 +719,22 @@ async def assess(
             ticked=choices.ticked,
         )
 
-    return screen(offer, judged, matches), Reply(reply, let_go)
+    drawn = screen(offer, judged, matches)
+    drawn.uncompared = _uncompared(offer, judged, awaiting)
+    return drawn, Reply(reply, let_go)
+
+
+def _uncompared(offer: Offer, judged: Assessment, awaiting: int) -> int:
+    """The files whose likeness could not be read, among those asked for and the videos here."""
+    asked = set(judged.wanted)
+    methods = [
+        (one, method)
+        for one in offer.files
+        if one.key in asked and (method := _METHOD.get(one.kind)) is not None
+    ]
+    unread = sum(
+        1
+        for one, method in methods
+        if (one.video_phash if method == "video_phash" else one.phash) is None
+    )
+    return unread + (awaiting if any(one.kind == "video" for one, _method in methods) else 0)

@@ -275,7 +275,10 @@
 					</SettingLink>.
 				</span>
 			{/if}
-			{#if row.running}
+			{#if row.paused}
+				<!-- Whether or not a run is open, as Activity's row reads. -->
+				<span data-fact="paused"><Badge state="paused" /></span>
+			{:else if row.running}
 				<!-- The In progress chip, the one every screen draws for work under way, while a run is
 				     open, until a little after its last task. The run before it is not the news. -->
 				<span data-fact="running"><Badge state="running" /></span>

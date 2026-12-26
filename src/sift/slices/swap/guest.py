@@ -29,6 +29,7 @@ from sift.slices.swap.handshake import (
     CUT_STREAMS_LOST,
     DISK_FULL,
     LOST,
+    NOT_REACHED,
     NOT_TAKEN,
     REASON_DONE,
     REDIAL_LIMIT,
@@ -36,6 +37,7 @@ from sift.slices.swap.handshake import (
     REDIAL_PAUSE_MOST,
     REJOIN_DIALS,
     TRIED,
+    TUNNEL_DOWN,
     USED,
     WRONG_DEVICE,
     GuestJoining,
@@ -156,7 +158,7 @@ class GuestSession(_Receiving, _Live):
         """Dial the host again every `RETRY_SECONDS`, or immediately on a Join, while cut off.
 
         After `REJOIN_DIALS` failures in a row it stops: the port in the token reaches nothing,
-        and the host, cut off as long, has made a new one. `retry_at` goes to None, which the
+        and the host, waiting less (`REHOST_DIALS`), has made a new one. `retry_at` goes to None, which the
         screen reads as asking for the new token; a Join with it, or Try now, dials again. The
         pace runs from each dial's start, so a dial that waits out its limit costs no extra."""
         loop = asyncio.get_running_loop()
@@ -187,6 +189,9 @@ class GuestSession(_Receiving, _Live):
             if failed >= REJOIN_DIALS:
                 self.retry_at = None
                 log.info("swap.rejoin_given_up", swap=self.short_id, dials=failed)
+                if self.words.finishing:
+                    await self.end(REASON_DONE, tell=False)
+                    return
                 await self.nudged.wait()
                 failed = 0
                 continue
@@ -247,11 +252,11 @@ class GuestSession(_Receiving, _Live):
                     # Direct is refused for a swap: the guest's own address would be the one
                     # dialling.
                     log.info("swap.no_tunnel", swap=self.short_id)
-                    await self.end(LOST, tell=False)
+                    await self.end(TUNNEL_DOWN, tell=False)
                     return
                 self.proxy = proxy
                 await self._drive()
-                await self.ended.wait()
+                await self.words.over.wait()
         finally:
             # Only once the tunnel is let go: turning it off waits for whatever holds it.
             await asyncio.shield(self._switch_off())
@@ -299,7 +304,8 @@ class GuestSession(_Receiving, _Live):
             # The reason is the whole of what a person can act on: a port nobody could reach, a
             # tunnel that would not carry the connection, or a lock that failed on the way in.
             log.info("swap.could_not_reach", swap=self.short_id, why=str(error))
-            await self.end(LOST, tell=False)
+            mine = isinstance(error, lock.ProxyFailed)
+            await self.end(TUNNEL_DOWN if mine else NOT_REACHED, tell=False)
             return None
         try:
             joining = GuestJoining(device, self.secret, await self._says())
@@ -389,15 +395,15 @@ class GuestSession(_Receiving, _Live):
         sending = self.sending_half()
         if sending is None:
             if await self.take_and_receive():
-                await self.end(REASON_DONE)
+                await self.words.finish()
             return
         if self.sends_only:
             # The host only receives: it offers nothing, so nothing is waited for from it.
             if await sending.match_then_send():
-                await self.end(REASON_DONE)
+                await self.words.finish()
             return
         if await self.both_ways(sending.match_then_send(), self.take_and_receive()):
-            await self.end(REASON_DONE)
+            await self.words.finish()
 
     def _receiving_started(self) -> None:
         for number in range(self.ladder.streams):

@@ -43,6 +43,7 @@ function task(id: string, over: Partial<TaskView> = {}): TaskView {
 		locations: false,
 		dry: false,
 		dry_run: null,
+		paused: false,
 		dry_running: false,
 		explain: `What ${id} does.`,
 		when_help: '',

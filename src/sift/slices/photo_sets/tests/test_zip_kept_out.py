@@ -126,6 +126,35 @@ def test_a_zip_kept_out_stays_out_when_its_folder_moves(client: TestClient, shoo
     assert _scan(client, shoot, pictures, "summer/beach.zip") is None
 
 
+def test_a_scan_that_meets_a_zip_kept_out_writes_nothing(client: TestClient, shoot: Shoot) -> None:
+    """Every scan offers it again, so each scan would hold the one writer for every such ZIP file."""
+    sign_in(client, "admin")
+    pictures = _zip(client, shoot, "beach.zip", MIN_PICTURES)
+    pressed = _by_hand(client, shoot)
+    client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo")
+    writes: list[str] = []
+
+    async def scan(content: ContentStore, service: PhotoSetService) -> str | None:
+        write = service.database.write
+
+        def counted() -> Any:
+            writes.append("write")
+            return write()
+
+        service.database.write = counted  # type: ignore[method-assign]
+        return await set_from_archive(
+            pictures,
+            root_id=shoot.root,
+            rel_path=BEACH,
+            name="beach",
+            content=content,
+            service=service,
+        )
+
+    assert _with_a_database(client, scan) is None
+    assert writes == []
+
+
 def test_a_set_sift_dissolves_keeps_no_zip_out(client: TestClient, shoot: Shoot) -> None:
     sign_in(client, "admin")
     pictures = _zip(client, shoot, "beach.zip", MIN_PICTURES)

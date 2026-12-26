@@ -86,20 +86,19 @@ export class Library {
 	}
 
 	/** Point Sift at a folder. `scan` false adds the folder without reading it yet. */
-	async addRoot(absPath: string, scan = true): Promise<string | null> {
+	async addRoot(absPath: string): Promise<string | null> {
 		this.busy = true;
 		try {
-			const made = await api.post<Root>('/library/roots', { body: { abs_path: absPath, scan } });
+			const made = await api.post<Root>('/library/roots', { body: { abs_path: absPath } });
 			await this.load();
 			/* What the folder is called on disk, which is the only name it has. */
 			const called = absPath.split(/[\\/]/).filter(Boolean).pop() ?? absPath;
-			/* WHAT ACTUALLY HAPPENED, which is not the same on both paths. */
-			/* AND WHAT IS TRUE OF THE FIRST FOLDER ON A DEVICE NEVER MEASURED: nothing of it is
+			/* WHAT IS TRUE OF THE FIRST FOLDER ON A DEVICE NEVER MEASURED: nothing of it is
 			   read until the benchmark it queued has settled, so "Sift is reading" would promise
 			   work that is minutes away. */
 			const held = await heldFolder();
 			const named = this.named(made.id, called);
-			toasts.show(held ?? [scan ? 'Sift is reading ' : 'Sift has added ', named], {
+			toasts.show(held ?? ['Sift is reading ', named], {
 				tone: 'success'
 			});
 			return null;

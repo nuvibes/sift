@@ -5,7 +5,7 @@ import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { Playable, SavedCell } from './cell.svelte';
 import type { StoredShape } from './layouts';
-import type { Plays } from './plays';
+import type { Handed, Plays } from './plays';
 
 /** What one cell played: its file by id, and the Loop of it the cell carried, if one. */
 interface KeptFile {
@@ -18,10 +18,20 @@ interface KeptFile {
 	plays?: Plays;
 }
 
+/** How one cell was filled: left empty for a person, from a handed list, or from its filter. */
+interface KeptRun {
+	empty: boolean;
+	/** From the one after what it played, so the way back goes on. */
+	list: Handed[] | null;
+}
+
 /** A wall put away: the saved-wall shape, plus each cell's file, place and shuffle. */
 export interface KeptWall {
 	preset: { layout: string; shape: StoredShape; cells: SavedCell[] };
 	playing: (KeptFile | null)[];
+	runs: KeptRun[];
+	/** Whether the wall filled its empty cells itself. */
+	draws: boolean;
 	focused: number;
 	/* Whether the vault was open. A wall kept over an open vault is not taken up once it has shut. */
 	vaultOpen: boolean;
@@ -41,7 +51,13 @@ export function storeWall(account: string, kept: KeptWall | null): void {
 		);
 		sessionStorage.setItem(
 			PREFIX + account,
-			JSON.stringify({ preset: kept.preset, playing, focused: kept.focused })
+			JSON.stringify({
+				preset: kept.preset,
+				playing,
+				runs: kept.runs,
+				draws: kept.draws,
+				focused: kept.focused
+			})
 		);
 	} catch {
 		// A browser that keeps nothing for the page starts Theater afresh after a reload.
@@ -71,13 +87,15 @@ export function takeStoredWall(account: string): KeptWall | null {
 /* Another version may have written it, so every field is checked before it is trusted. */
 function readWall(value: unknown): KeptWall | null {
 	if (typeof value !== 'object' || value === null) return null;
-	const { preset, playing, focused } = value as Record<string, unknown>;
+	const { preset, playing, runs, draws, focused } = value as Record<string, unknown>;
 	if (typeof preset !== 'object' || preset === null || !Array.isArray(playing)) return null;
 	const { layout, shape, cells } = preset as Record<string, unknown>;
 	if (typeof layout !== 'string' || !Array.isArray(cells) || !cells.every(isCell)) return null;
 	return {
 		preset: { layout, shape: shape as StoredShape, cells },
 		playing: playing.map(readFile),
+		runs: Array.isArray(runs) ? runs.map(readRun) : [],
+		draws: draws !== false,
 		focused: typeof focused === 'number' ? focused : 0,
 		vaultOpen: false
 	};
@@ -88,6 +106,16 @@ function isCell(value: unknown): value is SavedCell {
 	return (
 		typeof value === 'object' && value !== null && typeof (value as SavedCell).source === 'string'
 	);
+}
+
+function readRun(value: unknown): KeptRun {
+	const { empty, list } = (value ?? {}) as Record<string, unknown>;
+	return { empty: empty === true, list: Array.isArray(list) ? list.filter(isHandedId) : null };
+}
+
+function isHandedId(value: unknown): value is Handed {
+	const { kind, id } = (value ?? {}) as Record<string, unknown>;
+	return (kind === 'file' || kind === 'loop') && typeof id === 'string' && id !== '';
 }
 
 function readFile(value: unknown): KeptFile | null {

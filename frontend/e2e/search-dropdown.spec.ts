@@ -1,6 +1,23 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
+test('Clear the search takes the words off the wall too, and keeps the caret', async ({ page }) => {
+	await signInAsAdmin(page);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.goto('/browse?q=zzq&media=gif');
+	const box = page.locator('input[type="search"]').first();
+	await expect(box).toHaveValue('zzq');
+
+	await page.getByRole('search').getByRole('button', { name: 'Clear the search' }).click();
+
+	await expect(page).toHaveURL(/\/browse\?media=gif$/);
+	await expect(box).toHaveValue('');
+	await expect(box).toBeFocused();
+	await page.goBack();
+	await expect(page).toHaveURL(/q=zzq/);
+	await expect(box).toHaveValue('zzq');
+});
+
 /* The RECENT group's Clear control sits in the heading and must not take the result rows' hover
  * slab, which a row-hover rule would draw on any `<button>` in a list item. */
 

@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -15,6 +17,7 @@ from sift.kernel.ledger import Actor
 from sift.slices.library_roots import jobs
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.watcher import LibraryWatcher
+from sift.testing.eventually import until
 
 Context = Callable[..., Awaitable[JobContext]]
 
@@ -161,6 +164,66 @@ async def test_a_folder_that_could_not_be_watched_is_tried_again_and_caught_up(
     finally:
         await watcher.stop()
     assert caught_up == [root.id, root.id]
+
+
+async def test_watching_switched_on_and_off_while_sift_runs(
+    watcher: LibraryWatcher,
+    root: Root,
+    caught_up: list[str],
+    service: LibraryService,
+    tmp_path: Path,
+) -> None:
+    await watcher.refresh_if_watching()
+    assert watcher._watches == {}, "a watcher nobody switched on follows no folder"
+    try:
+        await watcher.follow(wanted=True)
+        await watcher.watching()
+        assert set(watcher._watches) == {root.id}
+        attached = watcher._watches[root.id]
+        await watcher.follow(wanted=True)
+        assert watcher._watches[root.id] is attached, "already watching: the same watch"
+
+        watcher._notice(root.id, Path(root.abs_path) / "half.jpg")
+        await watcher.follow(wanted=False)
+        assert (watcher._watches, watcher._pending, watcher._task) == ({}, {}, None)
+        second = tmp_path / "second"
+        second.mkdir()
+        added = await service.add_root(abs_path=second)
+        await watcher.refresh_if_watching()
+        assert watcher._watches == {}
+
+        await watcher.follow(wanted=True)
+        await watcher.watching()
+        assert set(watcher._watches) == {root.id, added.id}
+    finally:
+        await watcher.stop()
+    assert sorted(caught_up) == sorted([root.id, root.id, added.id]), (
+        "each start catches up on what changed while nothing watched"
+    )
+
+
+async def test_switching_off_while_a_folder_is_attaching_leaves_no_watch_behind(
+    watcher: LibraryWatcher, root: Root, caught_up: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = watcher._observe
+    begun, answered = threading.Event(), threading.Event()
+    late: list[Any] = []
+
+    def slow(*args: Any) -> Any:
+        begun.set()
+        assert answered.wait(10)
+        late.append(real(*args))
+        return late[0]
+
+    monkeypatch.setattr(watcher, "_observe", slow)
+    await watcher.follow(wanted=True)
+    assert await asyncio.to_thread(begun.wait, 10)
+    await asyncio.wait_for(watcher.follow(wanted=False), 5)
+    answered.set()
+    await until(
+        lambda: late and not late[0][1].live and not late[0][0].is_alive(), "the late watch let go"
+    )
+    assert watcher._watches == {} and caught_up == []
 
 
 async def test_two_refreshes_at_the_same_time_give_each_folder_one_watch(

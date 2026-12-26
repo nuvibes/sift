@@ -19,7 +19,7 @@ import pytest
 from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.suggestions import naming, service_pass
+from sift.slices.suggestions import naming, naming_words, service_pass
 from sift.slices.suggestions.service import SuggestionService
 from sift.slices.suggestions.tests.conftest import FakeFaces, Library
 
@@ -177,3 +177,68 @@ async def test_a_person_named_in_the_files_asked_again_is_the_one_already_standi
     await service.rebuild()
 
     assert await _claims(temp_db) == before
+
+
+@pytest.mark.parametrize(
+    ("path", "then"),
+    [
+        ("Holiday/clip.mp4", []),
+        ("Holiday/2023/clip.mp4", []),
+        ("Nadia Vance/Holiday/clip.mp4", ["Nadia Vance"]),
+    ],
+)
+async def test_a_question_by_a_name_that_is_never_one_goes_without_a_new_reader(
+    service: SuggestionService,
+    library: Library,
+    add_file: Callable[..., Any],
+    faces: FakeFaces,
+    name_folders: Callable[[], Any],
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    then: list[str],
+) -> None:
+    """Only the folders under the question are read again, once; every other one stays read."""
+    await add_file(library, path)
+    await add_file(library, "Esme Wrenfield/clip.mp4")
+    await name_folders()
+    faces.on = False
+    with monkeypatch.context() as older:
+        older.setattr(naming_words, "STOP_PHRASES", frozenset())
+        await service.rebuild()
+    assert ("Holiday", "pending") in await _claims(temp_db)
+
+    planned = await service.plan()
+    assert [folder.chain[1] for folder in planned.moved] == [path.split("/")[0]]
+    await service.rebuild()
+
+    left = sorted([*then, "Esme Wrenfield"])
+    assert await _claims(temp_db) == [(name, "pending") for name in left]
+    assert (await service.plan()).moved == ()
+
+
+async def test_a_question_a_pass_may_not_take_back_has_no_folder_read_for_it(
+    service: SuggestionService,
+    library: Library,
+    add_file: Callable[..., Any],
+    faces: FakeFaces,
+    name_folders: Callable[[], Any],
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With recognition off, a question a face group asked stays: read again, it would be at every
+    pass."""
+    for index in range(5):
+        await add_file(library, f"Holiday/clip{index}.mp4")
+    await name_folders()
+    faces.looked = {"Holiday": (5, 5)}
+    faces.piles_here = {"Holiday": {"pile-1": 5}}
+    with monkeypatch.context() as older:
+        older.setattr(naming_words, "STOP_PHRASES", frozenset())
+        await service.rebuild()
+    assert await _claims(temp_db) == [("Holiday", "pending")]
+
+    faces.on = False
+    assert (await service.plan()).moved == ()
+    faces.on = True
+    assert len((await service.plan()).moved) == 1

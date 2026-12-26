@@ -8,12 +8,15 @@ import os
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+import sift.main  # noqa: F401 (so every table with ids is registered)
 from sift.kernel import ids as ids_module
+from sift.kernel.db import Database
 from sift.kernel.ids import floor_at, is_id, new_id, timestamp_ms
 
 pytestmark = pytest.mark.unit
@@ -210,3 +213,56 @@ def test_the_floor_of_a_moment_sorts_below_every_id_minted_from_it_and_above_tho
     assert floor_at(at - 1) < floor_at(at)
     assert is_id(floor_at(at)) and timestamp_ms(floor_at(at)) == at
     assert floor_at(-5) == floor_at(0) == "0" * 26
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "INSERT INTO jobs (id, type, payload, created_at, updated_at) VALUES (?, 'kept', '{}', 1, 1)",
+        "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at)"
+        " VALUES (?, 'kept', '', '', '{}', 1)",
+    ],
+    ids=["jobs", "History"],
+)
+async def test_ids_go_on_after_the_last_kept_when_the_clock_went_back_while_sift_was_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fresh_clock: None, written: str
+) -> None:
+    """History and the tasks are listed newest first by id, so what is written after a start on an
+    earlier clock still comes after what is there."""
+    database = Database(tmp_path / "library.sqlite3")
+    await database.connect()
+    await database.initialize_schema()
+    try:
+        noon = time.time()
+        monkeypatch.setattr(time, "time", lambda: noon + 86400)
+        kept = new_id()
+        await database.execute(written, (kept,))
+
+        # A start an hour before it: a new process has minted nothing yet.
+        monkeypatch.setattr(ids_module, "_last_ms", -1)
+        monkeypatch.setattr(time, "time", lambda: noon + 86400 - 3600)
+        await database.initialize_schema()
+
+        assert new_id() > kept
+    finally:
+        await database.close()
+
+
+def test_the_next_id_after_the_last_kept_is_not_worked_out_from_it(fresh_clock: None) -> None:
+    last = ids_module._encode(2**47, 10) + ids_module._encode(5, 16)
+    ids_module.go_on_after(last)
+    after = new_id()
+    assert after > last
+    assert (
+        int.from_bytes(after[10:].encode(), "big") - int.from_bytes(last[10:].encode(), "big")
+        > 1000
+    )
+
+
+def test_a_value_that_is_no_id_and_an_older_one_move_nothing(fresh_clock: None) -> None:
+    ids_module.go_on_after("job-1")
+    ids_module.go_on_after(None)
+    assert ids_module._last_ms == -1
+    newest = new_id()
+    ids_module.go_on_after(floor_at(5))
+    assert timestamp_ms(new_id()) >= timestamp_ms(newest)

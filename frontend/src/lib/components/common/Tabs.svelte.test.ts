@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { goto } from '$app/navigation';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import Tabs, { type TabChoice } from './Tabs.svelte';
 import source from './Tabs.svelte?raw';
@@ -512,7 +513,21 @@ describe('the travelling rule on a row of addresses', () => {
 		row('files');
 		const links = [...host.querySelectorAll<HTMLAnchorElement>('a.tab')];
 		expect(links).toHaveLength(PAGES.length);
-		for (const link of links) expect(link.hasAttribute('data-sveltekit-replacestate')).toBe(true);
+		vi.mocked(goto).mockClear();
+		const press = (init: MouseEventInit = {}) => {
+			const click = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+			links[3].dispatchEvent(click);
+			return click;
+		};
+
+		// In the press itself: left to the router it goes a repaint later, over where Back landed.
+		expect(press().defaultPrevented).toBe(true);
+		expect(goto).toHaveBeenCalledExactlyOnceWith('/x?show=tags', { replace: true });
+
+		// jsdom follows no link; a tab of its own is the browser's to open.
+		window.addEventListener('click', (event) => event.preventDefault(), { once: true });
+		press({ ctrlKey: true });
+		expect(goto).toHaveBeenCalledOnce();
 	});
 
 	it('crosses the tabs between, at one pace per tab', () => {

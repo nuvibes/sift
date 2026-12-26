@@ -47,8 +47,9 @@ vi.mock('$lib/library/watermarks.svelte', () => ({
 }));
 
 import RecognitionSection from './RecognitionSection.svelte';
+import { runsOn } from './runs-on.svelte';
 
-const DEVICE = { choices: ['cpu', 'nvidia'], choice_labels: ['CPU', 'GPU'] };
+const DEVICE = { choices: ['auto', 'cpu', 'nvidia'], choice_labels: ['Automatic', 'CPU', 'GPU'] };
 
 function entry(key: string, over: Partial<SettingEntry> = {}): SettingEntry {
 	return { key, value: false, default: false, label: key, ...over };
@@ -129,6 +130,7 @@ let drawn: Record<string, unknown> | null = null;
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.saveSettings.mockResolvedValue(undefined);
+	vi.spyOn(runsOn, 'read').mockResolvedValue(undefined);
 	host = document.createElement('div');
 	document.body.append(host);
 });
@@ -136,6 +138,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = null;
+	runsOn.byFeature = {};
 	host.remove();
 });
 
@@ -181,6 +184,25 @@ it('says whether each feature is on, links to its own pane, and says where it st
 		'note:Ready. Running on the CPU. 4 files scanned, 1 with a watermark. Every file is scanned.'
 	]);
 	expect(host.textContent).toContain('Recognition');
+});
+
+it('says what Automatic settled on, as each pane does', async () => {
+	vi.spyOn(runsOn, 'read').mockImplementation(async () => {
+		runsOn.byFeature = { faces: 'GPU: harbor card', semantic: 'CPU' };
+	});
+	await draw(
+		{ faces: true, semantic: true, watermarks: true },
+		{
+			faces: { device: 'auto' },
+			semantic: { device: 'auto' },
+			watermarks: { device: 'auto' }
+		}
+	);
+
+	const notes = order().filter((one) => one.startsWith('note:'));
+	expect(notes[0]).toBe('note:Ready. Running on Automatic (GPU: harbor card).');
+	expect(notes[1]).toContain('Ready. Running on Automatic (CPU). ');
+	expect(notes[2]).toContain('Ready. Running on Automatic. ');
 });
 
 it("draws no switch: each is turned on or off on its feature's own pane", async () => {

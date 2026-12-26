@@ -182,7 +182,8 @@ async def test_the_walks_asked_what_they_have_left_are_the_scans_never_its_probe
     register_handler("walking", nothing, name="Walking", family=Family.SCAN)
     register_handler("each_file", nothing, name="Each file", family=Family.SCAN, by_itself=True)
 
-    assert (await work_ahead._walks_to_read(cast(Any, Queue()))).by_kind == {"video": 3.0}
+    unread = await work_ahead._walks_to_read(cast(Any, Queue()), cast(Any, None))
+    assert unread.by_kind == {"video": 3.0}
     assert "walking" in asked and "each_file" not in asked
 
 

@@ -257,5 +257,6 @@ async def enrich_entities(
             "subjects": wanted,
             "box": chosen,
         },
+        requested_by=viewer.id,
     )
     return EnrichStarted(job_id=job_id, asked=len(wanted))

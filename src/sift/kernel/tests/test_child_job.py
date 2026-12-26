@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 from structlog.testing import capture_logs
 
-from sift.kernel import device_load
+from sift.kernel import device_load, long_lived
 from sift.kernel import subprocess as sp
 from sift.kernel.config import Settings
 from sift.kernel.ml import child as ml_child
@@ -30,6 +32,13 @@ async def test_the_model_process_and_the_interpreter_doing_its_work_are_in_one_j
     weight = await _example_model(store)
     runner = ChildRunner(store, machine(), device="cpu", feature="Probe")
     uncached_log(monkeypatch, ml_child)
+    peaks: list[int | None] = []
+
+    def let_go(ended: subprocess.Popen[bytes]) -> int | None:
+        peaks.append(long_lived.let_go(ended))
+        return peaks[-1]
+
+    monkeypatch.setattr(ml_child, "let_go", let_go)
     try:
         runner.load(weight)
         child = runner._child
@@ -44,7 +53,9 @@ async def test_the_model_process_and_the_interpreter_doing_its_work_are_in_one_j
         with capture_logs() as logs:
             runner.unload()
     (stopped,) = [line for line in logs if line["event"] == "ml.child.stopped"]
-    assert isinstance(stopped["peak_memory_mb"], int) and stopped["peak_memory_mb"] > 0
+    (peak,) = peaks
+    assert peak is not None and peak > 10_000_000
+    assert abs(stopped["peak_memory_mb"] - peak / 1_000_000) <= 0.5
     assert sp._job_of(child) is None, "its job was left open"
 
 

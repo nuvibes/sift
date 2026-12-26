@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable
 
 from sift.kernel.db import (
     Connection,
+    register_last_id,
     register_schema_initializer,
     register_schema_invariant,
 )
@@ -414,6 +415,7 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 register_schema_initializer(COMPONENT, VERSION, initialize, baseline=12)
+register_last_id(COMPONENT, "SELECT MAX(id) AS last FROM jobs")
 
 
 # Where the tallies by type and state are not the rows' own count. From the index, never the rows.

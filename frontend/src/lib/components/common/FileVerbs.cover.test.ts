@@ -23,11 +23,12 @@ import { FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 import { movable } from '$lib/library/movable.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
+import type { OrganizeAsk } from '$lib/organize/copies';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
 import { swapAsk } from '$lib/swap/ask.svelte';
 import FileVerbs from './FileVerbs.svelte';
 import { Selection } from './selection.svelte';
-import type { Verb } from './verbs';
+import { flatVerbs, type Verb } from './verbs';
 
 /* jsdom has no pointer capture, and the primitives release it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
@@ -76,7 +77,7 @@ function answering(from: () => Record<string, unknown>) {
 function draw(
 	items: Actionable[] = TWO.map((id) => file(id)),
 	around: Around = {},
-	more: { showingHidden?: boolean; pinnable?: boolean } = {}
+	more: { showingHidden?: boolean; pinnable?: boolean; organizing?: OrganizeAsk } = {}
 ): void {
 	selection = new Selection();
 	instance = mount(FileVerbs, {
@@ -196,6 +197,39 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 	vi.mocked(api.post).mockReset();
 	vi.mocked(api.get).mockReset();
+});
+
+describe('a file in a folder Sift may not write in', () => {
+	const offered = (ids: string[]) =>
+		flatVerbs(doors.menu(ids, ids.length === 1 ? ids[0] : undefined)).map((verb) => verb.id);
+
+	it('is offered neither Move nor Rename, as on its own page, while others are', async () => {
+		reads['/assets/f-otter/organize'] = { can_organize: false, reason: 'No.', copies: [] };
+		await movable.ensure();
+		draw();
+		expect(offered(['f-otter'])).toContain('move');
+		await settle();
+		expect(offered(['f-otter'])).not.toContain('move');
+		expect(offered(['f-otter'])).not.toContain('rename');
+		expect(offered(TWO)).toContain('move');
+		expect(offered(TWO)).toContain('rename');
+	});
+
+	it('takes the answer the screen already asked for, and asks nothing itself', async () => {
+		await movable.ensure();
+		draw(undefined, undefined, {
+			organizing: {
+				id: 'f-otter',
+				read: Promise.resolve({ can_organize: false } as Awaited<OrganizeAsk['read']>)
+			}
+		});
+		offered(['f-otter']);
+		await settle();
+		expect(offered(['f-otter'])).not.toContain('move');
+		expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).not.toContain(
+			'/assets/f-otter/organize'
+		);
+	});
 });
 
 describe('what the surface is asked to do', () => {

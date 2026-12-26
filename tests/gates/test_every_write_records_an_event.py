@@ -101,6 +101,7 @@ NOT_AN_ACT: dict[str, str] = {
     "kernel.access.lineage.inherit": "a derivative takes its source's concealment and rating; nobody decided it, the decision it copies is already on the record",
     "kernel.access.lineage._match_concealment": "the same inheritance, for the concealment half; it carries a decision forward rather than making one",
     "kernel.content.identity_store._upsert_asset": "a file as Sift read it off the disk, which is the family every other identity writer here is excused as",
+    "kernel.content.identity_verdicts.clear_verdicts": "Try again on a row of failed files: a fingerprint no read gave is blanked so the next pass reads the file again; nobody decided anything about the file",
     "kernel.content.identity_probes.keep_probe": "what ffprobe said about a file, kept; Sift read it rather than deciding it",
     # `_on` helpers: the caller opened the transaction and knows who acted, so the event is theirs.
     "kernel.access.default_covers.faces_back_to_the_rule": "a one-time step of catalog 79 run by the schema: it restates the cover rule over covers the faces store had taken, and the ledger keeps the covers' own acts",
@@ -120,6 +121,8 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.suggestions.store.unfile_on": "a helper on the caller's connection; the undo that calls it writes the receipt",
     "slices.suggestions.store.unfile_from_a_name_on": "a helper on the caller's connection; the undo that calls it writes the receipt",
     "slices.watermarks.store.unfile_on": "a helper on the caller's connection; the undo that calls it writes the receipt",
+    "slices.people.deleting._part_from_its_children": "a Site under the one being deleted is part of nothing, as the delete leaves it; the press recorded the delete",
+    "slices.people.deleting._remove": "the last write of a delete, whose event its press recorded",
     "slices.photo_sets.service_deleting.begin_delete_on": "a delete's first write, which takes the set off the walls; the delete it begins records the event, or the Undo's receipt is the line",
     "slices.photo_sets.service_deleting._empty": "a page of a set's files taken out ahead of its delete, so no write holds the whole set; the delete records the event",
     "slices.photo_sets.service._edit_back": "the Undo of one event from History, on its connection; `taken_back` marks that event, which is the record of the act",

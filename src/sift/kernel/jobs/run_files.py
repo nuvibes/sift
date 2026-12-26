@@ -2,7 +2,8 @@
 """The files a page's runs name, and a run's report counts, read for one viewer: a file hidden from them is left out of the
 list of failures and of the count, and one deleted since is named with nowhere to go unless it was
 in their Hidden and Hidden is locked. The one file a run was about is named by the same rule. The
-files a run finished are kept by id alone, so one hidden or deleted is not listed. While Hidden is
+files a run finished are kept by id alone, so one hidden is not listed and those deleted since are
+said by how many they are. While Hidden is
 locked the line's counts leave out the files in it, and a count that cannot is not said."""
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ async def files_among(
     ids += [one.id for one in only.values()]
     done = {key: _done(payload) for key, payload in ran.items()}
     finished = {one for each in done.values() for one in (*each.new, *each.files)}
-    ids += finished if shut else ()
+    ids += finished
     there = {key for _kind, key in await subjects_present(database, {"asset": ids})}
     asked = sorted(there | finished)
     seen = await access.visible_of(viewer, asked) if access is not None and asked else set()
@@ -72,6 +73,7 @@ async def files_among(
             files=_listed(done[key].files, seen, called),
             more_new=done[key].more_new,
             more_files=done[key].more_files,
+            gone=0 if key in only else _gone(done[key], reader),
             counted=(
                 None
                 if key in about or not shut
@@ -207,6 +209,22 @@ def _counted(
             files, new = files + n, new + times_new
     less = {"files": files, "new": new}
     return {key: max(0, _whole(payload[key]) - less[key]) for key in said}
+
+
+def _gone(done: _Done, reader: _Reader) -> int:
+    """How many of the files listed were deleted since. While Hidden is locked, those the line's
+    count leaves out (`_counted`) are left out here."""
+    places: frozenset[int] = frozenset()
+    if reader.shut:
+        if done.hidden is None or _whole(done.hidden.get("unnamed")):
+            return 0
+        users = done.hidden.get("users")
+        mine = users.get(reader.viewer.id) if isinstance(users, Mapping) else None
+        places = frozenset(mine[2]) if isinstance(mine, list) else places
+    return sum(
+        one not in reader.there and at not in places
+        for at, one in enumerate((*done.new, *done.files))
+    )
 
 
 def _whole(value: object) -> int:

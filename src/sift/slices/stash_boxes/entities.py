@@ -323,25 +323,24 @@ class StarterPictures:
     ) -> list[tuple[str, bytes]] | None:
         """Up to `most` of her pictures, largest first, box by box, from the records each link kept.
 
-        None where she could not be asked and nothing came; an empty list only where every box
-        answered.
+        A box that is switched off is not asked. None where she could not be asked and nothing
+        came; an empty list only where every box answered.
         """
         if most <= 0 or await self._service.kept_local(Subject.PERSON, person_id):
             return None
         answered = True
         wanted: list[tuple[str, str, str]] = []
+        switched_on = {box.id for box in await self._service.boxes() if box.enabled}
         for linked in await self._service.links_of(Subject.PERSON, person_id):
+            if linked.source_id not in switched_on:
+                answered = False
+                continue
             record = linked.record
             if not record.pictures:
                 try:
-                    fresh = await self._service.refresh(
-                        Subject.PERSON, person_id, linked.source_id, master_key
-                    )
+                    record = await self._asked_again(person_id, linked, master_key)
                 except (StashBoxUnreachable, KeptLocal):
-                    fresh = None
                     answered = False
-                if fresh is not None:
-                    record = fresh.record
             urls = record.pictures or ((record.image_url,) if record.image_url else ())
             wanted.extend((linked.source_id, linked.source_name, url) for url in urls)
         got: list[tuple[str, bytes]] = []
@@ -358,6 +357,13 @@ class StarterPictures:
                 continue
             got.append((box_name, picture[0]))
         return got if got or answered else None
+
+    async def _asked_again(
+        self, person_id: str, linked: Linked, master_key: bytes | None
+    ) -> FoundRecord:
+        """What the box says of her now, or the record the link kept where it no longer knows her."""
+        fresh = await self._service.refresh(Subject.PERSON, person_id, linked.source_id, master_key)
+        return linked.record if fresh is None else fresh.record
 
 
 #: The enricher, for the router and the job to reach.

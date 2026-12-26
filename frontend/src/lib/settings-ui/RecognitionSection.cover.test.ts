@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import RecognitionSection, { COPY } from './RecognitionSection.svelte';
+import { runsOn } from './runs-on.svelte';
 
 const mocks = vi.hoisted(() => ({
 	settings: vi.fn(),
@@ -54,6 +55,7 @@ function wayOut() {
 }
 
 beforeEach(() => {
+	vi.spyOn(runsOn, 'read').mockResolvedValue(undefined);
 	mocks.settings.mockResolvedValue([
 		{
 			name: 'Identify',

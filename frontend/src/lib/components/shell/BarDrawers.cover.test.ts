@@ -245,7 +245,7 @@ describe("the phone's sheet", () => {
 	it('asks the bar to shut it when Escape is pressed', () => {
 		screenBar.show('filter-and-sort');
 		draw({ sheetOpen: true });
-		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+		document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		expect(screenBar.open).toBeNull();
 	});
 });

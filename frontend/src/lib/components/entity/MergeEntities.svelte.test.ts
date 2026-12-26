@@ -171,9 +171,13 @@ function act(): HTMLButtonElement {
 	return found as HTMLButtonElement;
 }
 
-/** Every line of the summary, in the order they are drawn. */
+/** Every line of the summary, in the order they are drawn, without the press that lists files. */
 function lines(): string[] {
-	return [...document.querySelectorAll('li')].map((one) => (one.textContent ?? '').trim());
+	return [...document.querySelectorAll('li')].map((one) => {
+		const line = one.cloneNode(true) as HTMLElement;
+		line.querySelector('.moving')?.remove();
+		return (line.textContent ?? '').trim();
+	});
 }
 
 it('offers the whole library and counts as soon as one is pressed, with no second press', async () => {

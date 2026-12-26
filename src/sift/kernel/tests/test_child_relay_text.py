@@ -64,6 +64,17 @@ def test_a_line_with_a_byte_order_mark_is_read_as_wide(heard: _Heard) -> None:
     ]
 
 
+def test_a_marked_line_with_no_latin_letter_is_read_as_its_words(heard: _Heard) -> None:
+    """Only its mark says it is wide: no letter of it holds the NUL a Latin one does."""
+    words = "\u30e1\u30e2\u30ea\u4e0d\u8db3"
+    ml_child.relay(io.BytesIO(b"\xff\xfe" + _wide(words + "\n") + _RECORD), 3)
+
+    assert heard.lines == [
+        ("warning", "ml.child.said", {"child_pid": 3, "line": words}),
+        ("error", "ml.device.lost", {"child_pid": 3, "detail": "CUDA failure 999"}),
+    ]
+
+
 def test_bytes_that_are_neither_are_passed_on_escaped_never_dropped(heard: _Heard) -> None:
     ml_child.relay(io.BytesIO(b"half a \xe9 letter\n"), 3)
 

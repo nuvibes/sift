@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.merging import staying
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.access.visibility_verdict import (
     ITEM_BITS,
@@ -45,6 +46,15 @@ _DELETE_OBJECT_GRANTS = (
 )
 
 _DELETE_ITEM_GRANTS = "DELETE FROM acl_grants WHERE object_type = 'item' AND object_id IN (?*)"
+
+#: Which of some files a grant names, a User's or a group's.
+_ITEMS_GRANTED = """
+SELECT object_id FROM acl_grants
+ WHERE object_type = 'item' AND object_id IN (SELECT value FROM json_each(:files))
+UNION
+SELECT object_id FROM acl_group_grants
+ WHERE object_type = 'item' AND object_id IN (SELECT value FROM json_each(:files))
+"""
 
 _GRANTS_OF_USER = "SELECT * FROM acl_grants WHERE subject_user_id = ? ORDER BY id"
 
@@ -219,8 +229,10 @@ SELECT g.subject_user_id, u.username, g.effect,
   FROM acl_grants g
   JOIN touching t ON t.object_type = g.object_type AND t.object_id IS g.object_id
   JOIN users u ON u.id = g.subject_user_id
+ WHERE {{STAYS}}
  ORDER BY u.username, g.effect, t.object_type, t.name
 """,
+    STAYS=staying("t.object_type", "t.object_id"),
     TOUCHING=TOUCHING_ASSETS,
 )
 
@@ -311,7 +323,7 @@ SELECT 'person', p.id, p.name, 0
   FROM people p
   JOIN asset_people ap ON ap.person_id = p.id AND ap.asset_id = :asset_id
   JOIN person_user_state h ON h.person_id = p.id
- WHERE h.user_id = :viewer AND h.hidden = 1
+ WHERE h.user_id = :viewer AND h.hidden = 1 AND {{PERSON_STAYS}}
 UNION ALL
 SELECT 'collection', c.id, c.name, 0
   FROM collections c
@@ -340,7 +352,7 @@ SELECT DISTINCT 'site', pl.id, pl.name, 0
   JOIN ({{SITE_REACH}}) reach ON reach.site_id = ac.site_id
   JOIN sites pl ON pl.id = reach.ancestor_id
   JOIN site_user_state h ON h.site_id = pl.id
- WHERE aa.asset_id = :asset_id AND h.user_id = :viewer AND h.hidden = 1
+ WHERE aa.asset_id = :asset_id AND h.user_id = :viewer AND h.hidden = 1 AND {{SITE_STAYS}}
 UNION ALL
 SELECT 'photo_set', ps.id, ps.name, 0
   FROM photo_sets ps
@@ -356,6 +368,8 @@ SELECT 'song', sg.id, sg.name, 0
  ORDER BY here DESC, source_type, source_name
 """,
     SITE_REACH=SITE_REACH,
+    PERSON_STAYS=staying("'person'", "p.id"),
+    SITE_STAYS=staying("'site'", "pl.id"),
 )
 
 _VAULT_SOURCES_FOR_FOLDER = """

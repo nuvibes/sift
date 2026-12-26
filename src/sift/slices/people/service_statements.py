@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from sift.kernel.access.alias_sources import alias_held
 from sift.kernel.access.entity_facets import tag_seen
+from sift.kernel.access.merging import staying
 from sift.kernel.access.sites import site_address
 from sift.kernel.sql_splice import splice
 
@@ -42,19 +43,17 @@ RETURNING *
 """
 
 
-_DELETE_PERSON = "DELETE FROM people WHERE id = ? RETURNING id"
-#: How many files a person is on, said on the line that records their deletion.
-_FILES_OF_PERSON = "SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?"
-
-
 # `vault` rides along on every read of a person because it is what a screen draws the mark from, and
-# it is THIS user's, joined on the viewer.
-_PERSON_BY_ID = """
+# it is THIS user's, joined on the viewer. Somebody being deleted is not there.
+_PERSON_BY_ID = splice(
+    """
 SELECT p.*, COALESCE(h.hidden, 0) AS vault
   FROM people p
   LEFT JOIN person_user_state h ON h.person_id = p.id AND h.user_id = ?
- WHERE p.id = ?
-"""
+ WHERE p.id = ? AND {{STAYS}}
+""",
+    STAYS=staying("'person'", "p.id"),
+)
 
 
 #: Of the people on one file, the ones a pass put there rather than a person, and WHICH pass.
@@ -72,7 +71,7 @@ SELECT COALESCE(mg.keeping_id, ap.person_id) AS person_id,
          LIMIT 1) AS username
   FROM asset_people ap
   LEFT JOIN merging mg ON mg.kind = 'person' AND mg.losing_id = ap.person_id
- WHERE ap.asset_id = ? AND ap.source IS NOT NULL
+ WHERE ap.asset_id = ? AND ap.source IS NOT NULL AND COALESCE(mg.keeping_id, 'kept') <> ''
    AND (mg.keeping_id IS NULL
         OR NOT EXISTS (SELECT 1 FROM asset_people own
                         WHERE own.asset_id = ap.asset_id AND own.person_id = mg.keeping_id))
@@ -182,14 +181,15 @@ SELECT * FROM site_links WHERE site_id = ? ORDER BY id ASC
 _CLEAR_SITE_LINKS = "DELETE FROM site_links WHERE site_id = ?"
 
 
-# The row and this user's vault mark, and nothing counted.
+# The row and this user's vault mark, and nothing counted. One being deleted is not there.
 _SITE_BY_ID = splice(
     """
 SELECT p.*, COALESCE(h.hidden, 0) AS vault, {{SITE_ADDRESS}} AS site_url
   FROM sites p
   LEFT JOIN site_user_state h ON h.site_id = p.id AND h.user_id = :viewer
- WHERE p.id = :site_id
+ WHERE p.id = :site_id AND {{STAYS}}
 """,
+    STAYS=staying("'site'", "p.id"),
     SITE_ADDRESS=site_address("p"),
 )
 
@@ -211,17 +211,6 @@ ON CONFLICT(site_id, user_id) DO UPDATE SET
     hidden_at  = excluded.hidden_at,
     updated_at = excluded.updated_at
 """
-
-
-_DELETE_SITE = "DELETE FROM sites WHERE id = ? RETURNING id"
-
-
-_DELETE_SITE_USERNAMES = "DELETE FROM usernames WHERE site_id = ?"
-
-
-# Every username, including one belonging to somebody in the vault, unlike the two counts above,
-# which leave those out.
-_COUNT_SITE_USERNAMES = "SELECT COUNT(*) AS n FROM usernames WHERE site_id = ?"
 
 
 # --- the heart, the stars and the tags a person or a site carries -----------------------
@@ -355,11 +344,14 @@ _SET_SITE_PARENT = "UPDATE sites SET parent_id = ? WHERE id = ?"
 
 #: Whether the first Site is part of the second, at any depth, or is it. The one walk up a Site's
 #: parents, so this answers the question every reader of the tree asks, the same way.
-_SITE_PARENT = """
+_SITE_PARENT = splice(
+    """
 SELECT parent.id AS id, parent.name AS name
   FROM sites child JOIN sites parent ON parent.id = child.parent_id
- WHERE child.id = ?
-"""
+ WHERE child.id = ? AND {{STAYS}}
+""",
+    STAYS=staying("'site'", "parent.id"),
+)
 
 
 # --- usernames --------------------------------------------------------------------------------
@@ -425,13 +417,16 @@ SELECT pt.person_id, t.name FROM tags t
 """
 
 
-_USERNAMES_OF_PEOPLE = """
+_USERNAMES_OF_PEOPLE = splice(
+    """
 SELECT u.person_id, u.name, u.url, p.name AS site_name
   FROM usernames u
   LEFT JOIN sites p ON p.id = u.site_id
- WHERE u.person_id IN (SELECT value FROM json_each(?))
+ WHERE u.person_id IN (SELECT value FROM json_each(?)) AND {{STAYS}}
  ORDER BY u.person_id, COALESCE(p.name_sort, p.name), COALESCE(u.name_sort, u.name), u.id
-"""
+""",
+    STAYS=staying("'username'", "u.id"),
+)
 
 
 #: File everything posted under a username under the person it turned out to be.
@@ -456,7 +451,8 @@ DELETE FROM asset_people
 
 #: Every filing one file holds: which username it is under, and on which site. A Site being
 #: merged away is read as the one kept.
-_FILINGS_OF_ASSET = """
+_FILINGS_OF_ASSET = splice(
+    """
 SELECT au.username_id AS username_id,
        au.source      AS source,
        u.name         AS username,
@@ -467,9 +463,11 @@ SELECT au.username_id AS username_id,
   JOIN usernames u ON u.id = au.username_id
   LEFT JOIN merging mg ON mg.kind = 'site' AND mg.losing_id = u.site_id
   LEFT JOIN sites p ON p.id = COALESCE(mg.keeping_id, u.site_id)
- WHERE au.asset_id = ?
+ WHERE au.asset_id = ? AND {{STAYS}}
  ORDER BY COALESCE(p.name_sort, p.name), COALESCE(u.name_sort, u.name), u.id
-"""
+""",
+    STAYS=staying("'username'", "u.id"),
+)
 
 
 #: Take one file off one username.

@@ -89,7 +89,7 @@ describe('where you are signed in', () => {
 });
 
 describe('a long list', () => {
-	it('shows this device and the ones used last, five at first and five more a press', async () => {
+	it('shows this device and the ones used last, five at first and more by a press', async () => {
 		const many = Array.from({ length: 8 }, (_, n) => ({
 			id: `m${n}`,
 			kind: 'phone',

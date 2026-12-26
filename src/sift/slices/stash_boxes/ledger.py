@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from sift.kernel.access import Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_boxes import agreeing_with_box, filled_named
+from sift.kernel.access.merging import staying
 from sift.kernel.access.sentences import Line
 from sift.kernel.changes import About
 from sift.kernel.db import Connection, point_read
 from sift.kernel.records import FoundRecord, Subject
+from sift.kernel.sql_splice import splice
 from sift.slices.stash_boxes.adapter import (
     EXACT as EXACT,
 )
@@ -36,26 +38,32 @@ _APPLIED_FILE_IDS = "SELECT DISTINCT asset_id FROM asset_stash_box_matches WHERE
 #: older version are not, and have a monogram where a linked person has the box's picture. A box
 #: that has since been removed has cleared its column (`clear_created_by_box`), so the join finds
 #: only boxes that exist.
-_INVENTED_UNLINKED = """
+_INVENTED_UNLINKED = splice(
+    """
 SELECT p.id AS id, p.name AS name, b.id AS box_id, b.slug AS box
   FROM people p
   JOIN stash_boxes b ON b.id = p.created_by_box_id
  WHERE NOT EXISTS (SELECT 1 FROM person_stash_box_links l
                     WHERE l.person_id = p.id AND l.box_id = p.created_by_box_id)
+   AND {{STAYS}}
  ORDER BY p.id
-"""
+""",
+    STAYS=staying("'person'", "p.id"),
+)
 
-_ANY_INVENTED_UNLINKED = (
+_ANY_INVENTED_UNLINKED = splice(
     "SELECT 1 FROM people p JOIN stash_boxes b ON b.id = p.created_by_box_id"
     " WHERE NOT EXISTS (SELECT 1 FROM person_stash_box_links l"
-    " WHERE l.person_id = p.id AND l.box_id = p.created_by_box_id) LIMIT 1"
+    " WHERE l.person_id = p.id AND l.box_id = p.created_by_box_id) AND {{STAYS}} LIMIT 1",
+    STAYS=staying("'person'", "p.id"),
 )
 
 #: The same question about SITES: every Site a box made that is not linked to that box. A studio
 #: or a network a box named before its id was kept wears a letter where a linked Site wears the
 #: box's picture, and the linking pass asks that box about it by name: the box's own spelling of
 #: a network where one is kept as an alias, since that is the name the box files it under.
-_INVENTED_SITES_UNLINKED = """
+_INVENTED_SITES_UNLINKED = splice(
+    """
 SELECT s.id AS id,
        COALESCE((SELECT a.alias FROM site_aliases a
                   WHERE a.site_id = s.id AND a.alias LIKE '%(network)%'
@@ -65,13 +73,17 @@ SELECT s.id AS id,
   JOIN stash_boxes b ON b.id = s.created_by_box_id
  WHERE NOT EXISTS (SELECT 1 FROM site_stash_box_links l
                     WHERE l.site_id = s.id AND l.box_id = s.created_by_box_id)
+   AND {{STAYS}}
  ORDER BY s.id
-"""
+""",
+    STAYS=staying("'site'", "s.id"),
+)
 
-_ANY_INVENTED_SITES_UNLINKED = (
+_ANY_INVENTED_SITES_UNLINKED = splice(
     "SELECT 1 FROM sites s JOIN stash_boxes b ON b.id = s.created_by_box_id"
     " WHERE NOT EXISTS (SELECT 1 FROM site_stash_box_links l"
-    " WHERE l.site_id = s.id AND l.box_id = s.created_by_box_id) LIMIT 1"
+    " WHERE l.site_id = s.id AND l.box_id = s.created_by_box_id) AND {{STAYS}} LIMIT 1",
+    STAYS=staying("'site'", "s.id"),
 )
 
 #: Every field somebody has kept their own answer to, with the pair of values they answered about.
@@ -103,14 +115,15 @@ _FORGET_KEPT = (
 # about. The subjects' own tables are joined, so a link whose subject is gone is on no page. A page
 # is a slice of this list after the viewer's own scoping, which is what keeps a page full and its
 # positions true for somebody who may not see every row.
-_LEDGER_KEYS = """
+_LEDGER_KEYS = splice(
+    """
 SELECT subject, local_id, box_id FROM (
   SELECT 'person' AS subject, l.person_id AS local_id, l.box_id AS box_id, l.fetched_at AS fetched_at
-    FROM person_stash_box_links l JOIN people p ON p.id = l.person_id
+    FROM person_stash_box_links l JOIN people p ON p.id = l.person_id AND {{PERSON_STAYS}}
    WHERE :kind IN ('', 'person')
   UNION ALL
   SELECT 'site', l.site_id, l.box_id, l.fetched_at
-    FROM site_stash_box_links l JOIN sites s ON s.id = l.site_id
+    FROM site_stash_box_links l JOIN sites s ON s.id = l.site_id AND {{SITE_STAYS}}
    WHERE :kind IN ('', 'site')
   UNION ALL
   SELECT 'tag', l.tag_id, l.box_id, l.fetched_at
@@ -118,7 +131,10 @@ SELECT subject, local_id, box_id FROM (
    WHERE :kind IN ('', 'tag')
 )
  ORDER BY fetched_at DESC, local_id, box_id
-"""
+""",
+    PERSON_STAYS=staying("'person'", "p.id"),
+    SITE_STAYS=staying("'site'", "s.id"),
+)
 
 # The rows of one page of the ledger, in the order the keys were handed in (a JSON list of
 # `[subject, local_id, box_id]`), with each subject's own name and what the last enrichment run
@@ -159,28 +175,36 @@ _NOTE_UNDECIDED = (
 
 #: Every undecided name in the order the list is paged (newest first, the id last) over the
 #: rows whose subject still has a name. A page is a slice of it after the viewer's own scoping.
-_UNDECIDED_KEYS = """
+_UNDECIDED_KEYS = splice(
+    """
 SELECT u.subject, u.local_id FROM stash_box_undecided u
-  LEFT JOIN people p ON u.subject = 'person' AND p.id = u.local_id
-  LEFT JOIN sites s ON u.subject = 'site' AND s.id = u.local_id
+  LEFT JOIN people p ON u.subject = 'person' AND p.id = u.local_id AND {{PERSON_STAYS}}
+  LEFT JOIN sites s ON u.subject = 'site' AND s.id = u.local_id AND {{SITE_STAYS}}
   LEFT JOIN tags t ON u.subject = 'tag' AND t.id = u.local_id
  WHERE COALESCE(p.name, s.name, t.name) IS NOT NULL
  ORDER BY u.seen_at DESC, u.local_id
-"""
+""",
+    PERSON_STAYS=staying("'person'", "p.id"),
+    SITE_STAYS=staying("'site'", "s.id"),
+)
 
 #: The rows of one page of that list, in the order the keys were handed in (`[subject, local_id]`).
-_UNDECIDED_ROWS = """
+_UNDECIDED_ROWS = splice(
+    """
 SELECT u.subject, u.local_id, u.candidates, u.seen_at,
        COALESCE(p.name, s.name, t.name) AS name
   FROM json_each(:keys) k
   JOIN stash_box_undecided u
     ON u.subject = json_extract(k.value, '$[0]') AND u.local_id = json_extract(k.value, '$[1]')
-  LEFT JOIN people p ON u.subject = 'person' AND p.id = u.local_id
-  LEFT JOIN sites s ON u.subject = 'site' AND s.id = u.local_id
+  LEFT JOIN people p ON u.subject = 'person' AND p.id = u.local_id AND {{PERSON_STAYS}}
+  LEFT JOIN sites s ON u.subject = 'site' AND s.id = u.local_id AND {{SITE_STAYS}}
   LEFT JOIN tags t ON u.subject = 'tag' AND t.id = u.local_id
  WHERE COALESCE(p.name, s.name, t.name) IS NOT NULL
  ORDER BY k.key
-"""
+""",
+    PERSON_STAYS=staying("'person'", "p.id"),
+    SITE_STAYS=staying("'site'", "s.id"),
+)
 
 
 @dataclass(frozen=True, slots=True)

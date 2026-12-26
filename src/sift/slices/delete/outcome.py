@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What a delete came to: the count kept while a selection is worked through, and its answer."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Literal
+
+from sift.kernel.access.job_lines import MOST_KEPT
+from sift.kernel.content import Location
+
+
+@dataclass(frozen=True, slots=True)
+class FolderCleared:
+    """What a folder delete did; `left_behind` when files Sift does not index keep it standing."""
+
+    #: Copies whose bytes were removed; a file with a copy elsewhere stays a file Sift knows about.
+    files: int
+    #: Directories removed from the disk, the folder itself included.
+    directories: int
+    left_behind: bool
+
+
+#: Why a file stayed, as a screen groups them.
+WhyKept = Literal["moved", "in_use", "other"]
+
+
+@dataclass(frozen=True, slots=True)
+class Removal:
+    """What a delete over a selection came to."""
+
+    removed: int
+    skipped: int
+    #: Why the first skip happened, worded for ONE file. See `kernel.reach.BulkWriteDone.reason`.
+    reason: str | None
+    #: The same reason worded for more than one; a per-file refusal names no count, so it is reused.
+    reason_many: str | None
+    vault_locked: bool
+    #: Files left because another process had one open (by id in `held`); counted in `skipped` too.
+    in_use: int = 0
+    #: Files left because they were not where Sift last saw them; counted in `skipped` too.
+    moved: int = 0
+    held: tuple[str, ...] = ()
+    #: The files that went and those that stayed, by id, as far as a row may name them.
+    went: tuple[str, ...] = ()
+    stayed: tuple[str, ...] = ()
+    #: Each file reached and kept, by id, with why: for the answer to whoever pressed, no row.
+    why: Mapping[str, WhyKept] = field(default_factory=dict)
+    #: The first reason that is neither moved nor in use, for one file and for more than one.
+    other: tuple[str, str] | None = None
+    #: Every file that went, by id, and every one that stayed with why: what a row's counts are
+    #: told apart by, as `held_of` reads them.
+    ended: tuple[str, ...] = ()
+    kept: dict[str, WhyKept] = field(default_factory=dict)
+
+
+@dataclass
+class _Tally:
+    """What a delete over a selection has come to so far."""
+
+    removed: int
+    skipped: int
+    reason: str | None
+    many: str | None
+    locked: bool
+    in_use: int = 0
+    moved: int = 0
+    to_forget: list[Location] = field(default_factory=list)
+    #: The files `in_use` counts in this stretch, by id, for a caller that tries them again.
+    held: list[str] = field(default_factory=list)
+    went: list[str] = field(default_factory=list)
+    stayed: list[str] = field(default_factory=list)
+    why: dict[str, WhyKept] = field(default_factory=dict)
+    other: tuple[str, str] | None = None
+    #: The files in this admin's Hidden, which no row names.
+    hidden: frozenset[str] = frozenset()
+    ended: list[str] = field(default_factory=list)
+    kept: dict[str, WhyKept] = field(default_factory=dict)
+
+    def took(self, asset_id: str) -> None:
+        """One more file gone."""
+        self.removed += 1
+        self.ended.append(asset_id)
+        if len(self.went) < MOST_KEPT and asset_id not in self.hidden:
+            self.went.append(asset_id)
+
+    def refused(self, reason: str, many: str, asset_id: str, why: WhyKept = "other") -> None:
+        """One more file kept, the first reason kept unless the vault's is said."""
+        self.skipped += 1
+        self.kept[asset_id] = why
+        if len(self.why) < MOST_KEPT:
+            self.why[asset_id] = why
+        if why == "other" and self.other is None:
+            self.other = reason, many
+        if len(self.stayed) < MOST_KEPT and asset_id not in self.hidden:
+            self.stayed.append(asset_id)
+        if not self.locked and self.reason is None:
+            self.reason, self.many = reason, many
+
+    def removal(self) -> Removal:
+        return Removal(
+            self.removed,
+            self.skipped,
+            self.reason,
+            self.many,
+            self.locked,
+            self.in_use,
+            self.moved,
+            held=tuple(self.held),
+            went=tuple(self.went),
+            stayed=tuple(self.stayed),
+            why=dict(self.why),
+            other=self.other,
+            ended=tuple(self.ended),
+            kept=dict(self.kept),
+        )

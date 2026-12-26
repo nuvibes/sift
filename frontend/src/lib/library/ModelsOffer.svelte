@@ -17,25 +17,34 @@
 
 	let {
 		placed,
-		fresh = true
+		fresh = true,
+		settled = $bindable(false)
 	}: {
 		/** Browse draws the suggestion; Settings draws the same press as a part of its pane. */
 		placed: 'browse' | 'settings';
 		/** On Browse, whether this is a new library (no folders yet): only there is it suggested. */
 		fresh?: boolean;
+		/** Written here: the offer has been read, and nothing of it is on the screen. */
+		settled?: boolean;
 	} = $props();
 
 	let offer = $state<Offer | null>(null);
+	let asked = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
 
 	async function read(): Promise<void> {
-		if (!session.isAdmin) return;
+		if (!session.isAdmin) {
+			asked = true;
+			return;
+		}
 		try {
 			offer = await api.get<Offer>('/performance/models');
 		} catch {
 			// Not known, so not suggested: a press over an unknown state is a guess.
 			offer = null;
+		} finally {
+			asked = true;
 		}
 	}
 
@@ -68,6 +77,10 @@
 				? missing.length > 0 || gpu !== null || running
 				: offer.suggested && (fresh || running))
 	);
+
+	$effect(() => {
+		settled = asked && !shown;
+	});
 
 	/** The bytes a line's size stands for once it is rounded as `size` rounds it. */
 	function asSaid(bytes: number): number {

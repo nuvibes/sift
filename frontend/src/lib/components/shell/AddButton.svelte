@@ -121,6 +121,7 @@
 <div
 	class="add"
 	class:compact={screenBar.compact}
+	class:tight={screenBar.tight}
 	class:taking={takingALink}
 	role="group"
 	data-drop-zone="link"
@@ -248,7 +249,6 @@
 		min-inline-size: 0;
 	}
 
-	/* On a phone Add is a square, its word kept for screen readers; the paste half goes. */
 	/* Short of room on the bar: the worded half is its glyph; its name is its `aria-label`. */
 	.add.compact :global(button.btn:has(> .label)) {
 		inline-size: var(--control-height);
@@ -260,6 +260,16 @@
 		display: none;
 	}
 
+	/* Shorter still: the paste half goes; the link box in the panel takes the same link. */
+	.add.tight :global(.half.trail) {
+		display: none;
+	}
+
+	.add.tight :global(button.btn) {
+		border-radius: var(--radius-md);
+	}
+
+	/* On a phone Add is a square, its word kept for screen readers; the paste half goes. */
 	@media (max-width: 767px) {
 		.add :global(button.btn) {
 			inline-size: var(--control-height);

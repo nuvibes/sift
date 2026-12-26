@@ -21,6 +21,8 @@ from sift.kernel.jobs.queue_rows import (
     LiveWork,
     PressedWork,
     PutOff,
+    WaitingFiles,
+    WaitingWork,
     WorkKind,
     WorkSummary,
     _check_payload,
@@ -96,11 +98,12 @@ SELECT type, COUNT(*) AS lately FROM jobs INDEXED BY ix_jobs_done_by_updated
  WHERE state = 'done' AND updated_at >= ? GROUP BY +type
 """
 
-# Is this work happening AT ALL (waiting, under way, held or paused), in any of the payloads given?
+# Is this work happening AT ALL (waiting, under way, held or paused), in any of the payloads given,
+# leaving out one job by its id (NULL leaves out none)?
 # One seek of the live rows' index (`ix_jobs_live_payload`) per payload, whose WHERE this repeats.
 _LIVE_LIKE = (
     "SELECT id FROM jobs WHERE type = ? AND payload IN (SELECT value FROM json_each(?))"
-    " AND state IN ('queued', 'running', 'blocked', 'paused') LIMIT 1"
+    " AND state IN ('queued', 'running', 'blocked', 'paused') AND id IS NOT ? LIMIT 1"
 )
 
 #: Does any job of these kinds wait to be taken?
@@ -134,6 +137,27 @@ SELECT type, state, COALESCE(timing, '') = 'quiet' AS quiet,
  GROUP BY 1, 2, 3, 4
 """
 
+# The files the waiting rows of some types are about, each once, counted by the work waiting for
+# them: per row its type, whether it is held to quiet hours (as `_HELD_BY_TYPE` reads it) and the
+# products it names. A row about no file is no file.
+_WAITING_FILES = """
+SELECT works, COUNT(*) AS files
+  FROM (SELECT asset_id, json_group_array(DISTINCT work) AS works
+          FROM (SELECT json_extract(payload, '$.asset_id') AS asset_id,
+                       json_array(type,
+                                  state = 'queued'
+                                  AND (COALESCE(timing, '') = 'quiet'
+                                       OR (timing IS NULL
+                                           AND type IN (SELECT value FROM json_each(?)))),
+                                  json_extract(payload, '$.products')) || '' AS work
+                  FROM jobs
+                 WHERE type IN (SELECT value FROM json_each(?))
+                   AND unlikely(state IN ('queued', 'blocked'))
+                   AND json_type(payload, '$.asset_id') = 'text')
+         GROUP BY asset_id)
+ GROUP BY works
+"""
+
 # The file each live row of one type is about, without parsing a payload apiece.
 _LIVE_ASSET_IDS = """
 SELECT json_extract(payload, '$.asset_id') AS asset_id FROM jobs
@@ -159,6 +183,7 @@ SELECT j.type AS type,
        COALESCE(json_extract(j.payload, ?), 0) AS again,
        COALESCE(json_type(top.payload, '$.roots') = 'array', 0) AS folders,
        COUNT(*) AS n,
+       COUNT(*) FILTER (WHERE j.state = 'running') AS running,
        MIN(COALESCE(top.created_at, j.created_at)) AS since
   FROM jobs AS j
   LEFT JOIN jobs AS top ON top.id = j.root_id
@@ -265,7 +290,8 @@ _TO_READ = """
 SELECT CASE WHEN state = 'running' THEN units * (1 - progress) END AS left, to_read,
        to_read IS NULL AND json_type(payload, '$.paths') IS NULL AND error IS NULL
        AND NOT (state = 'queued' AND NOT ? AND (timing IS 'quiet'
-                OR (timing IS NULL AND type IN (SELECT value FROM json_each(?))))) AS uncounted
+                OR (timing IS NULL AND type IN (SELECT value FROM json_each(?))))) AS uncounted,
+       json_extract(payload, '$.root_id') AS root
   FROM jobs
  WHERE type IN (SELECT value FROM json_each(?))
    AND unlikely(state IN ('queued', 'running'))
@@ -323,19 +349,31 @@ class Reads(SwitchboardReads):
             return False
         return await self._db.fetch_one(_WAITING_AMONG, (json.dumps(wanted),)) is not None
 
-    async def is_live(self, job_type: str, payload: Mapping[str, Any] | None = None) -> bool:
+    async def is_live(
+        self,
+        job_type: str,
+        payload: Mapping[str, Any] | None = None,
+        *,
+        besides: str | None = None,
+    ) -> bool:
         """Whether this exact job is waiting or under way, its payload serialised as `enqueue` writes
-        it so the two agree on "identical"."""
-        return await self.any_live(job_type, [payload])
+        it so the two agree on "identical". The job `besides` is not counted."""
+        return await self.any_live(job_type, [payload], besides=besides)
 
-    async def any_live(self, job_type: str, payloads: Sequence[Mapping[str, Any] | None]) -> bool:
+    async def any_live(
+        self,
+        job_type: str,
+        payloads: Sequence[Mapping[str, Any] | None],
+        *,
+        besides: str | None = None,
+    ) -> bool:
         """Whether a job of this type with any of these payloads is waiting or under way: one read
         for a job asked for in more than one shape."""
         bodies = [dict(payload or {}) for payload in payloads]
         for body in bodies:
             _check_payload(body)
         texts = json.dumps([json.dumps(body) for body in bodies])
-        return await self._db.fetch_one(_LIVE_LIKE, (job_type, texts)) is not None
+        return await self._db.fetch_one(_LIVE_LIKE, (job_type, texts, besides)) is not None
 
     async def live_payloads(self, job_type: str) -> list[dict[str, Any]]:
         """The payload of every job of this kind that is waiting or under way: for a counter that
@@ -376,6 +414,28 @@ class Reads(SwitchboardReads):
             for row in rows
         ]
 
+    async def waiting_files(
+        self, job_types: Sequence[str], quiet_types: frozenset[str]
+    ) -> list[WaitingFiles]:
+        """The files the waiting rows of these types are about, each file once, counted by the work
+        that waits for them; `quiet_types` are the types quiet hours hold (`QuietHold.types`)."""
+        if not job_types:
+            return []
+        asked = (json.dumps(sorted(quiet_types)), json.dumps(sorted(set(job_types))))
+        rows = await self._kept_read(
+            ("waiting_files", *asked), lambda: self._db.fetch_all(_WAITING_FILES, asked)
+        )
+        return [
+            WaitingFiles(
+                count=int(row["files"]),
+                work=tuple(
+                    WaitingWork(str(job_type), bool(held), _products_named(json.dumps(products)))
+                    for job_type, held, products in map(json.loads, json.loads(row["works"]))
+                ),
+            )
+            for row in rows
+        ]
+
     async def live_by_press(self, job_types: Sequence[str]) -> list[LiveWork]:
         """The live rows of these types, counted by type, products and "again", split by whether a
         person pressed them for some files (`_LIVE_BY_PRESS`): both halves read at one moment."""
@@ -394,6 +454,7 @@ class Reads(SwitchboardReads):
                 count=int(row["n"]),
                 since=int(row["since"]),
                 folders=bool(row["folders"]),
+                running=int(row["running"]),
             )
             for row in rows
         ]
@@ -549,6 +610,11 @@ class Reads(SwitchboardReads):
         )
         return {row["type"]: row["pending"] for row in rows}
 
+    @property
+    def database_being_checked(self) -> bool:
+        """Whether no work starts yet: the check of the file at a start is still reading it."""
+        return self._db.being_checked
+
     async def held_by_exclusive(self) -> bool:
         """Whether a job that has the queue to itself runs or waits to (`_EXCLUSIVE_HELD`)."""
         from sift.kernel.jobs.worker_pool import exclusive_job_types
@@ -595,6 +661,8 @@ class Reads(SwitchboardReads):
         answer = FilesToRead()
         for row in rows:
             answer.uncounted += int(row["uncounted"])
+            if row["uncounted"]:
+                answer.uncounted_in.append(str(row["root"]))
             kinds = json.loads(row["to_read"]) if row["to_read"] else {}
             nbytes = kinds.pop(TO_READ_BYTES, None)
             whole = sum(kinds.values())

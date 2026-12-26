@@ -27,6 +27,7 @@ import numpy.typing as npt
 from sift.kernel.db import Database
 from sift.kernel.db import Row as Read
 from sift.kernel.log import JobCost, costing, get_logger
+from sift.kernel.sizes import megabytes
 
 log = get_logger(__name__)
 
@@ -557,11 +558,10 @@ class Kept:
             self._apply(held, list(self._pending))
             self._pending.clear()
             self._held = held
-        megabytes = (held.vectors.nbytes + held.size * ROW_EXTRA) >> 20
         log.info(
             "semantic.kept.ready",
             kind=self.kind,
             rows=held.size,
-            megabytes=megabytes,
+            megabytes=megabytes(held.vectors.nbytes + held.size * ROW_EXTRA),
             small=held.number is not np.float32,
         )

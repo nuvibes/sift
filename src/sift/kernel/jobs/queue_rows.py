@@ -8,12 +8,15 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from sift.kernel.db import Connection, Row
 from sift.kernel.jobs.tuning import MAX_ERROR_CHARACTERS
 from sift.kernel.log import redact
 from sift.kernel.paging import MAX_PAGE_SIZE as _MAX_PAGE_SIZE
+
+if TYPE_CHECKING:
+    from sift.kernel.content import Location
 
 
 class JobState(StrEnum):
@@ -86,6 +89,9 @@ class JobFailedPermanently(Exception):
 
     #: An outcome the library already explains (its file is gone), not a fault: said at debug.
     expected = False
+
+    #: The copies of a file this failure found gone from the disk, for the pool to mark missing.
+    gone: Sequence[Location] = ()
 
     for_a_person = True
 
@@ -175,6 +181,28 @@ class LiveProducts:
     products: tuple[str, ...]
     count: int
 
+    @property
+    def running(self) -> int:
+        return self.count if self.state is JobState.RUNNING else 0
+
+
+@dataclass(frozen=True, slots=True)
+class WaitingWork:
+    """What one or more waiting rows would do to a file."""
+
+    type: str
+    held: bool
+    """Whether it waits for quiet hours."""
+    products: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class WaitingFiles:
+    """Files that the same work waits for, counted. See `_WAITING_FILES`."""
+
+    count: int
+    work: tuple[WaitingWork, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class LiveWork:
@@ -192,6 +220,8 @@ class LiveWork:
     since: int
     #: Work of a run over some library folders (its top names `roots`); never also `pressed`.
     folders: bool = False
+    #: How many of them run now.
+    running: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,6 +354,10 @@ class FilesToRead:
 
     by_kind: dict[str, float] = field(default_factory=dict)
     uncounted: int = 0
+    #: The library folder each uncounted walk is over ...
+    uncounted_in: list[str] = field(default_factory=list)
+    #: ... and how many of those walks are over one already read through, whose files Sift has.
+    read_before: int = 0
     #: The bytes of the files the walks still have to read, as their listings gave them ...
     bytes: float = 0.0
     #: ... and how many files those bytes are of: walks written before bytes were kept have none.

@@ -9,8 +9,8 @@ one, and for the time left to start from this machine's own history.
 
 The pool says how a job ended, the handler what file it was about, and the timing hook how long
 each stage took, filed under the family of the job running it. The counts are written through
-every minute and at the end, so a crash costs at most a minute; a run still open at the next start
-was interrupted, and says so.
+every minute, when the work runs out and at the end, so a crash costs at most a minute; a run
+still open at the next start ended if its work had, and was interrupted if not.
 """
 
 from __future__ import annotations
@@ -21,10 +21,11 @@ import time
 from collections import Counter, deque
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
+from dataclasses import replace
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
@@ -35,14 +36,17 @@ from sift.kernel.jobs.ledger_report import report_text as report_text
 from sift.kernel.jobs.ledger_run import BESIDE, DUE, STEPPED, Minute
 from sift.kernel.jobs.ledger_run import Run as Run
 from sift.kernel.jobs.ledger_store import (
-    _CLOSE_INTERRUPTED,
+    _CLOSE_LEFT_OPEN,
     _FORGET_PRICES,
     _KEEP_PRICE,
+    _LEFT_OPEN,
     _SAID,
     _SCORED,
     _UPSERT,
     _USER_STILL_THERE,
+    BY_HAND,
     FLUSH_EVERY_SECONDS,
+    INTERRUPTED,
     STEPPED_SPANS_KEPT,
     _prices_from_runs,
 )
@@ -63,7 +67,7 @@ from sift.kernel.jobs.pacing import priced as priced
 from sift.kernel.jobs.rollup import RunOpens
 from sift.kernel.jobs.rows_said import RowsSaid
 from sift.kernel.jobs.run_records import LAST_RUN_FOR_PRODUCTS as LAST_RUN_FOR_PRODUCTS
-from sift.kernel.jobs.run_records import RunReads
+from sift.kernel.jobs.run_records import RunReads, run_record
 from sift.kernel.jobs.run_records import RunRecord as RunRecord
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.time_left import (
@@ -187,11 +191,14 @@ class Ledger(RunReads, RowsSaid, Estimates):
     def run_name(self, run: Run) -> str:
         """What a run is called in its History line: the task whose products it was made for (a
         press's, where it served several), else its family, so Music's run is not "Generate"."""
-        tasks = {self._task_of[one] for one in run.made_for if one in self._task_of}
+        return self._name(run.family, run.made_for, run.pressed_for)
+
+    def _name(self, family: Family, made_for: Iterable[str], pressed_for: Iterable[str]) -> str:
+        tasks = {self._task_of[one] for one in made_for if one in self._task_of}
         if len(tasks) > 1:
-            tasks = {self._task_of[one] for one in run.pressed_for if one in self._task_of}
+            tasks = {self._task_of[one] for one in pressed_for if one in self._task_of}
         declared = get_schedule(next(iter(tasks))) if len(tasks) == 1 else None
-        return declared.title if declared is not None else FAMILY_LABELS[run.family]
+        return declared.title if declared is not None else FAMILY_LABELS[family]
 
     def started(
         self,
@@ -227,6 +234,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         # product is Music's run; an Identify run of faces alone is not Watermarks'.
         made = tuple(products) if products is not None else self._products_of.get(job_type, ())
         run.made_for.update(made)
+        run.spanned(made)
         if requested_by is not None:
             run.pressed_for.update(made)
         return run
@@ -263,7 +271,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         job FINISHED (`JobContext.units_done`), as a walk's files each get a probe of their own.
         `products`: what its payload names, as `started` takes them.
         """
-        run = self.started(job_type)
+        run = self.started(job_type, products=products)
         if ok:
             run.jobs_done += 1
         else:
@@ -439,9 +447,13 @@ class Ledger(RunReads, RowsSaid, Estimates):
         for family, run in going:
             run.settings = dict(settings)
             await run.done.ask(self._db.fetch_all)
+            was_idle = family in self._idle_since
             if family in busy or (not run.stopped and self._batch_goes_on(family, busy, mono, now)):
-                if time.monotonic() - run.last_flushed >= FLUSH_EVERY_SECONDS:
-                    await self._write(run, now)
+                # Idle, it is written as of its last work, when a stop would have to end it.
+                idle = self._idle_since.get(family)
+                ran_out = idle is not None and not was_idle
+                if ran_out or time.monotonic() - run.last_flushed >= FLUSH_EVERY_SECONDS:
+                    await self._write(run, now if idle is None else idle[1])
                 continue
             run.finished_at = self._idle_since.pop(family, (mono, now))[1]
             await self._finish(run, now)
@@ -526,36 +538,45 @@ class Ledger(RunReads, RowsSaid, Estimates):
                     await connection.execute(_SCORED, (json.dumps(run.scored), run.id))
                 await connection.execute("DELETE FROM said_times WHERE run_id = ?", (run.id,))
             if run.family in LONG_PASSES:
-                actor = Actor.sift()
-                if run.requested_by is not None:
-                    if await connection.execute_fetchall(_USER_STILL_THERE, (run.requested_by,)):
-                        actor = Actor.user(run.requested_by)
-                    else:
-                        log.info("ledger.requester_gone", run_id=run.id, family=run.family.value)
-                await record_event(
-                    connection,
-                    actor=actor,
-                    verb="ran",
-                    subject=Subject("run", run.id, self.run_name(run)),
-                    payload=json.dumps(
-                        {
-                            "family": run.family.value,
-                            "seconds": run.seconds,
-                            "stopped": run.stopped,
-                            "jobs_done": run.jobs_done,
-                            "jobs_failed": run.jobs_failed,
-                            "failed": await run.failures.kept(connection),
-                            **(await run.only.kept(connection) or run.done.kept()),
-                            "files": run.files_total,
-                            "bytes": run.bytes_total,
-                            # How many of them were new to the library: a scan's, the one pass
-                            # that brings files in. Left off the others, whose line would say
-                            # "none new" of work that never brings anything in.
-                            **({"new": run.arrived} if run.family is Family.SCAN else {}),
-                        }
-                    ),
-                )
+                kept = {
+                    "failed": await run.failures.kept(connection),
+                    **(await run.only.kept(connection) or run.done.kept()),
+                    # How many of them were new to the library: a scan's, the one pass
+                    # that brings files in. Left off the others, whose line would say
+                    # "none new" of work that never brings anything in.
+                    **({"new": run.arrived} if run.family is Family.SCAN else {}),
+                }
+                await self._say_it_ran(connection, run, self.run_name(run), kept)
         run.last_flushed = time.monotonic()
+
+    @staticmethod
+    async def _say_it_ran(
+        connection: Connection, run: Run | RunRecord, name: str, kept: Mapping[str, object]
+    ) -> None:
+        """The `ran` event of a long pass that ended, with what only the process that ran it `kept`."""
+        actor = Actor.sift()
+        if run.requested_by is not None:
+            if await connection.execute_fetchall(_USER_STILL_THERE, (run.requested_by,)):
+                actor = Actor.user(run.requested_by)
+            else:
+                log.info("ledger.requester_gone", run_id=run.id, family=str(run.family))
+        payload = {
+            "family": str(run.family),
+            "seconds": run.seconds,
+            "stopped": run.stopped,
+            "jobs_done": run.jobs_done,
+            "jobs_failed": run.jobs_failed,
+            "files": run.files_total,
+            "bytes": run.bytes_total,
+            **kept,
+        }
+        await record_event(
+            connection,
+            actor=actor,
+            verb="ran",
+            subject=Subject("run", run.id, name),
+            payload=json.dumps(payload),
+        )
 
     async def _write(self, run: Run, now: int) -> None:
         await self._db.execute(_UPSERT, self._row(run, now))
@@ -587,10 +608,40 @@ class Ledger(RunReads, RowsSaid, Estimates):
             await connection.execute(_FORGET_PRICES, (family.value, self._profile))
             await connection.executemany(_KEEP_PRICE, rows)
 
-    async def start(self) -> None:
-        """Close whatever the last process left open.
+    def _over(self, family: Family, stopped: bool, unfinished: Mapping[str, int]) -> bool:
+        """Whether a run has no work left to come: its family's, or a read's that would feed it."""
+        busy = {self.family_of(job_type) for job_type, count in unfinished.items() if count > 0}
+        fed = family in LONG_PASSES and Family.SCAN in busy
+        return stopped or not (family in busy or fed)
 
-        It forgets nothing: runs are kept for ever (see the note on keeping runs).
-        """
-        await self._db.execute(_CLOSE_INTERRUPTED)
+    async def start(self, unfinished: Mapping[str, int] | None = None) -> None:
+        """Close whatever the last process left open, given the queue's work still due: a run with
+        none of it left had ended, and the others were interrupted."""
+        for run in [run_record(row) for row in await self._db.fetch_all(_LEFT_OPEN)]:
+            await self._close_left_open(run, unfinished or {})
         await self._db.execute("DELETE FROM said_times")
+
+    async def _close_left_open(self, run: RunRecord, unfinished: Mapping[str, int]) -> None:
+        family = Family(run.family)
+        over = self._over(family, run.stopped, unfinished)
+        how = BY_HAND if run.stopped else 0 if over else INTERRUPTED
+        async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
+            await connection.execute(_CLOSE_LEFT_OPEN, (how, run.id))
+            if over and family in LONG_PASSES:
+                ended = replace(run, finished_at=run.updated_at)
+                name = self._name(family, run.made_for or (), ())
+                await self._say_it_ran(connection, ended, name, {})
+        log.info("ledger.run_left_open", family=run.family, run_id=run.id, over=over)
+
+    async def close(self, unfinished: Mapping[str, int]) -> None:
+        """Sift is stopping: end the runs whose work is done and write the rest through, for the
+        next start to close."""
+        now = int(time.time())
+        for family, run in list(self._open.items()):
+            ended = self._idle_since.get(family, (0.0, now))[1]
+            if self._over(family, run.stopped, unfinished):
+                run.finished_at = ended
+                await self._finish(run, now)
+                del self._open[family]
+            else:
+                await self._write(run, ended)

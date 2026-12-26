@@ -64,7 +64,6 @@ from sift.kernel.access import Viewer
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobFailedPermanently, register_handler
 from sift.kernel.jobs.families import OwnEstimate, estimate_itself
-from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.secret_store import SecretStore
 from sift.kernel.tunnels import TunnelError
@@ -73,7 +72,6 @@ from sift.slices.swap import leftovers, lock, session_view, staging
 from sift.slices.swap.device import (
     DeviceLocked,
     device_of,
-    ensure_device,
 )
 from sift.slices.swap.frames import Chunk as Chunk
 from sift.slices.swap.frames import Conn as Conn
@@ -87,6 +85,8 @@ from sift.slices.swap.handshake import (
 )
 from sift.slices.swap.handshake import (
     CHOOSE_FIRST,
+    DEVICE_KEY,
+    DEVICE_KEY_GONE,
     ENDED_BY_YOU,
     FAILED_WORDS,
     FOLDER_FIELD,
@@ -105,6 +105,7 @@ from sift.slices.swap.handshake import (
     RETRY_SECONDS,
     SAME_SERVER,
     SWAP_SESSION,
+    TUNNEL_DOWN,
     TUNNEL_FIELD,
     WAITING_NOTE,
     WATCHDOG_SECONDS,
@@ -443,8 +444,7 @@ class SwapSessions(GuestTunnelMixin):
         if two_way and not dest_folder_id:
             raise SwapRefused(NO_FOLDER, field=FOLDER_FIELD)
         await self._refuse_while_paused()
-        # With the key in hand the id is there or is made: only a missing key refuses, above.
-        device = await ensure_device(self.store, self.secrets, master_key)
+        device = await self._own_device(master_key)
         session_id = new_id()
         live = HostSession(
             self,
@@ -549,7 +549,6 @@ class SwapSessions(GuestTunnelMixin):
         job_id = await self.jobs.enqueue(
             SWAP_SESSION,
             {"session_id": session_id},
-            priority=WAITED_ON_PRIORITY,
             max_attempts=1,
             requested_by=viewer.id,
         )
@@ -589,8 +588,7 @@ class SwapSessions(GuestTunnelMixin):
         if route is None or route == "direct":
             raise SwapRefused(NO_TUNNEL, field=TUNNEL_FIELD)
         await self._refuse_while_paused()
-        # With the key in hand the id is there or is made: only a missing key refuses, above.
-        device = await ensure_device(self.store, self.secrets, master_key)
+        device = await self._own_device(master_key)
         if token.host_device == device:
             raise SwapRefused(
                 "You created this token yourself. Send the token to the person you're swapping "
@@ -620,7 +618,6 @@ class SwapSessions(GuestTunnelMixin):
             job_id = await self.jobs.enqueue(
                 SWAP_SESSION,
                 {"session_id": session_id},
-                priority=WAITED_ON_PRIORITY,
                 max_attempts=1,
                 requested_by=viewer_id,
             )
@@ -631,6 +628,15 @@ class SwapSessions(GuestTunnelMixin):
         self._by_job[job_id] = session_id
         log.info("swap.joined", swap=live.short_id, swap_row=live.id)
         return session_id
+
+    async def _own_device(self, master_key: bytes) -> str:
+        """This device's id, made the first time, once its key has opened: one that will not is
+        refused at the press, before a listener, a token or a row."""
+        try:
+            return (await device_of(self.store, self.secrets, master_key)).id
+        except DeviceLocked:
+            log.info("swap.refused_device_locked")
+            raise SwapRefused(DEVICE_KEY_GONE) from None
 
     async def _refuse_while_paused(self) -> None:
         """A paused queue never runs the session's task, so a token would reach nobody: refused
@@ -735,9 +741,9 @@ class SwapSessions(GuestTunnelMixin):
             back_finished=back_finished,
             ending=live.ending,
             code=live.code,
-            # Before anybody joins, and again while cut off: the token is how they join again, and
-            # it may have been remade for a port the provider moved.
-            token=token if live.code is None or live.cut_at is not None else None,
+            # Before anybody joins, and again while cut off once this side has hosted anew: a
+            # token copied before that is for a port nobody reaches.
+            token=token if live.code is None or _hosted_anew(live) else None,
             wanted_bytes=live.wanted_bytes,
             moved_bytes=live.moved_bytes,
             rate_bps=live.pace_bps,
@@ -849,7 +855,7 @@ class SwapSessions(GuestTunnelMixin):
             device = await device_of(self.store, self.secrets, await context.master_key())
         except DeviceLocked:
             log.info("swap.device_locked", swap=live.short_id)
-            await live.end(LOST, tell=False)
+            await live.end(DEVICE_KEY, tell=False)
             return live.reason
         live.attach(device, context)
         await live.say(WAITING_NOTE)
@@ -868,7 +874,9 @@ class SwapSessions(GuestTunnelMixin):
             log.warning(
                 "swap.session_failed", swap=live.short_id, error=type(error).__name__, detail=said
             )
-            await live.end(LOST, tell=False)
+            # A guest whose tunnel was gone before it joined never had a connection to lose.
+            unjoined = said is not None and live.role == "guest" and live.peer is None
+            await live.end(TUNNEL_DOWN if unjoined else LOST, tell=False)
         finally:
             live.device = None
         if live.reason is None:
@@ -935,6 +943,10 @@ class SwapSessions(GuestTunnelMixin):
         if session_id in self._live:
             return 0
         return await leftovers.clear_staged(self.store, session_id, self.staged_is_ours, _remove)
+
+
+def _hosted_anew(live: _Live) -> bool:
+    return isinstance(live, HostSession) and live.cut_at is not None and live.hosted_anew
 
 
 def _streams_of(live: _Live, *, back: bool) -> Iterable[asyncio.Task[Any]]:

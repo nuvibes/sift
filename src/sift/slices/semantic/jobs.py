@@ -97,7 +97,7 @@ async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
             await context.enqueue_children(
                 SEMANTIC_DESCRIBE_BESIDE,
                 [{"asset_id": asset_id} for asset_id in page],
-                priority=context.job.priority,
+                priority=context.hands_out_at,
             )
             handed += len(page)
         if done:

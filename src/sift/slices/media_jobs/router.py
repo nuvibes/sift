@@ -59,20 +59,15 @@ from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_chores import _housekeeping as _housekeeping
 from sift.slices.media_jobs.activity_families import (
-    _AFTER_THE_READ,
     _UNFINISHED_STATES,
     FAMILY_TASKS,
     _families,
     _held_for_quiet_hours,
-    _joined,
-    _paced_by,
-    _pool_bound,
     over_folders,
 )
 from sift.slices.media_jobs.activity_families import (
     PAUSED_FOR_THE_BENCHMARK as PAUSED_FOR_THE_BENCHMARK,
 )
-from sift.slices.media_jobs.activity_families import _with_unread as _with_unread
 from sift.slices.media_jobs.activity_wire import Chore as Chore
 from sift.slices.media_jobs.activity_wire import FailureLine as FailureLine
 from sift.slices.media_jobs.activity_wire import FamilyOfWork as FamilyOfWork
@@ -89,8 +84,8 @@ from sift.slices.media_jobs.activity_wire import Stopped as Stopped
 from sift.slices.media_jobs.folds import fold_tops
 from sift.slices.media_jobs.jobs import REBUILD_PREVIEWS, REBUILD_THUMBNAILS, preview_recipe
 from sift.slices.media_jobs.presses import read_presses
-from sift.slices.media_jobs.read_first import after_the_read_first
 from sift.slices.media_jobs.router_controls import controls, held_views
+from sift.slices.media_jobs.share_pace import _paced_by, _pool_bound
 
 log = get_logger(__name__)
 
@@ -323,9 +318,9 @@ async def _families_and_holds(
         pace=await _paced_by(library),
         pool_bound=_pool_bound(),
         benchmark=await queue.held_by_exclusive(),
+        checking=queue.database_being_checked,
         put_off=over_folders(away, await _folders_of(library, away, names)),
     )
-    families = await after_the_read_first(families, library, _AFTER_THE_READ, _joined)
     roots = None if library is None else names.keys()
     for key, (failed, why) in (await _failed_runs(queue, roots)).items():
         families[key] = families[key].model_copy(update={"failed": failed, "last_error": why})

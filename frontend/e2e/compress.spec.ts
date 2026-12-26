@@ -339,3 +339,16 @@ test('a button that cannot be pressed is drawn as one', async ({ page }) => {
 
 	expect(deadLook, 'a dead button looks exactly like a live one').not.toBe(liveLook);
 });
+
+test('a tick and its words stand clear of the ring round their row', async ({ page }) => {
+	await serve(page, () => aPreflight([aFile()]));
+	await openThePanel(page);
+	const row = page.getByRole('button', { name: 'Play on any device' });
+	const room = await row.evaluate((one) => {
+		const outer = one.getBoundingClientRect();
+		const box = one.firstElementChild!.getBoundingClientRect();
+		return { left: box.left - outer.left, top: box.top - outer.top };
+	});
+	expect(room.left).toBeGreaterThanOrEqual(8);
+	expect(room.top).toBeGreaterThanOrEqual(4);
+});

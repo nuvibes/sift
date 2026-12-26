@@ -13,8 +13,15 @@ from sift.kernel.db import Database
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.seams import SavedFilterSeam
 from sift.slices.swap import offer, refusal
-from sift.slices.swap.manifest import Progress, grouping, manifest_of
+from sift.slices.swap.manifest import (
+    LOOSE,
+    Progress,
+    file_of,
+    grouping,
+    manifest_of,
+)
 from sift.slices.swap.models import (
+    GROUP_SAMPLE,
     Chosen,
     GroupKind,
     KeptOutFile,
@@ -22,6 +29,7 @@ from sift.slices.swap.models import (
     Learns,
     ManifestGroup,
     Offer,
+    TooLongFilter,
 )
 
 Mark = Literal["local", "swap"]
@@ -56,6 +64,8 @@ class Weight:
     #: The manifest of what Start would offer, and what the other side would learn from it.
     groups: tuple[ManifestGroup, ...] = ()
     learns: Learns | None = None
+    #: The saved filters picked that hold too many filters to find a file.
+    too_long: tuple[TooLongFilter, ...] = ()
 
 
 async def _own_mark(database: Database, kind: str, local_id: str) -> Mark | None:
@@ -225,11 +235,12 @@ def learns_of(offered: Offer) -> Learns:
 
 async def _picked(
     access: Repository, viewer: Viewer, chosen: Sequence[Chosen], offered: Offer
-) -> list[ManifestGroup]:
-    """A group per Collection and Photo Set picked: the offered files each one reaches."""
+) -> tuple[list[ManifestGroup], set[str]]:
+    """A group per Collection and Photo Set picked, and the offered files they hold."""
     reader = await offer.swap_reader(access, viewer)
     if reader is None:
-        return []
+        return [], set()
+    held: set[str] = set()
     sizes = {one.key: one.size for one in offered.files}
     out: list[ManifestGroup] = []
     for one in dict.fromkeys(chosen):
@@ -238,6 +249,7 @@ async def _picked(
             continue
         reached = _reach_of_one(one.kind, one.id)
         keys = [key for key in await _ids(access, reader, reached) if key in sizes]
+        held.update(keys)
         out.append(
             ManifestGroup(
                 key=f"{one.kind}:{one.id}",
@@ -247,6 +259,29 @@ async def _picked(
                 bytes=sum(sizes[key] for key in keys),
             )
         )
+    return out, held
+
+
+def _under_nothing(
+    groups: Sequence[ManifestGroup], offered: Offer, held: set[str]
+) -> list[ManifestGroup]:
+    """The groups with the loose files less those a picked Collection or Photo Set lists."""
+    out: list[ManifestGroup] = []
+    for one in groups:
+        if one.key == LOOSE and held:
+            spread = grouping(offered).members[LOOSE]
+            files = [offered.files[n] for n in spread if offered.files[n].key not in held]
+            if not files:
+                continue
+            one = one.model_copy(
+                update={
+                    "files": len(files),
+                    "bytes": sum(file.size for file in files),
+                    "sample": [file_of(file, None) for file in files[:GROUP_SAMPLE]],
+                    "more": max(0, len(files) - GROUP_SAMPLE),
+                }
+            )
+        out.append(one)
     return out
 
 
@@ -294,11 +329,18 @@ async def weigh(
     selection = await offer.files_of(access, database, search, viewer, chosen)
     people = await offer.people_of(database, selection, viewer=viewer, faces=faces)
     offered = offer.build(selection, people)
+    too_long = [
+        TooLongFilter(id=saved_id, name=past[0], most=past[1])
+        for saved_id in dict.fromkeys(one.id for one in chosen if one.kind == "filter")
+        if (past := await search.past_the_most(viewer, saved_id)) is not None
+    ]
     named, others = await _left_out(access, database, search, viewer, chosen)
     one = await _told(access, database, viewer, list(others)) if len(others) == 1 else []
+    picked, held = await _picked(access, viewer, chosen, offered)
+    filed = manifest_of(offered, grouping(offered), Progress(), held=None)
     groups = [
-        *manifest_of(offered, grouping(offered), Progress(), held=None),
-        *await _picked(access, viewer, chosen, offered),
+        *_under_nothing(filed, offered, held),
+        *picked,
         *_left_out_rows(named),
     ]
     return Weight(
@@ -309,4 +351,5 @@ async def weigh(
         left_out_file=one[0] if one else None,
         groups=tuple(groups),
         learns=learns_of(offered),
+        too_long=tuple(too_long),
     )

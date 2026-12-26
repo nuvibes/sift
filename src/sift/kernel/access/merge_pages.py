@@ -8,14 +8,13 @@ only rows still there, so a stop between two pages loses nothing and a later run
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_taken, telling
 from sift.kernel.db import Database, in_clause
-from sift.kernel.db_writer import PagePacer
+from sift.kernel.db_writer import PagePacer, timed_writes
 
 #: Told how many rows a page moved; raises to stop between two pages.
 Moved = Callable[[int], Awaitable[None]]
@@ -60,11 +59,11 @@ async def paced(pacer: PagePacer, page: Callable[[int], Awaitable[int]], moved: 
     """Run `page` until it moves nothing, each call one write sized by what the last one held the
     writer for, with the writer free between them."""
     while True:
-        began = time.monotonic()
-        took = await page(pacer.size)
+        with timed_writes() as held:
+            took = await page(pacer.size)
         if not took:
             return
-        pacer.held((time.monotonic() - began) * 1000)
+        pacer.held(held.ms)
         await moved(took)
         if pacer.pause > 0:
             await asyncio.sleep(pacer.pause)

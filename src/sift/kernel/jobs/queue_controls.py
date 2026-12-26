@@ -181,6 +181,17 @@ SELECT id, state, priority FROM jobs
    AND unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
 """
 
+# The same of a pass whose products are known: a step of its types naming products and none of
+# these is the work of the pass that makes them.
+_CANCEL_FAMILY = """
+SELECT id, state, priority FROM jobs
+ WHERE type IN (SELECT value FROM json_each(?))
+   AND unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
+   AND (NOT EXISTS (SELECT 1 FROM json_each(jobs.payload, '$.products'))
+        OR EXISTS (SELECT 1 FROM json_each(jobs.payload, '$.products') AS made
+                    WHERE made.value IN (SELECT value FROM json_each(?))))
+"""
+
 _CANCEL_PRODUCTS = """
 SELECT id, state, priority FROM jobs
  WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
@@ -378,13 +389,17 @@ class Controls(HandOffs):
         return (await self.stop_types(job_types, products)).rows
 
     async def stop_types(self, job_types: Collection[str], products: Collection[str] = ()) -> Acted:
-        """Stop every unfinished job of these types, and every step making only these products:
-        a family's or a sub-task's Cancel. What was stopped, and the task where it was one."""
+        """Stop every unfinished job of these types, less the steps making only other `products`,
+        and every step making only these: a family's or a sub-task's Cancel. What was stopped, and
+        the task where it was one."""
         reads: list[tuple[str, tuple[object, ...]]] = []
+        types, making = json.dumps(sorted(job_types)), json.dumps(sorted(products))
         if job_types:
-            reads.append((_CANCEL_TYPES, (json.dumps(sorted(job_types)),)))
+            reads.append(
+                (_CANCEL_FAMILY, (types, making)) if products else (_CANCEL_TYPES, (types,))
+            )
         if products:
-            reads.append((_CANCEL_PRODUCTS, (json.dumps(sorted(products)),)))
+            reads.append((_CANCEL_PRODUCTS, (making,)))
         if not reads:
             return Acted(0)
         rows = await self._stop(reads)

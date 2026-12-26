@@ -82,7 +82,8 @@
 <div
 	{id}
 	class="row ruled-row"
-	class:name-alone={isNamed && !help && !(foot && !wide)}
+	class:name-alone={isNamed && !help && !disclosure && !(foot && !wide)}
+	class:folded={Boolean(disclosure)}
 	class:inert
 	class:loose={looseColumn}
 	class:wide
@@ -97,8 +98,6 @@
 		{#if help}<p class="help" id={helpId}>{help}</p>{/if}
 
 		{#if foot && !wide}<div class="foot">{@render foot()}</div>{/if}
-
-		{#if disclosure}<MoreAbout text={disclosure} />{/if}
 	</div>
 
 	<div class="control">
@@ -108,6 +107,9 @@
 			{@render children()}
 		{/if}
 	</div>
+
+	<!-- After the control, which stands higher: Tab reaches the row's own control first. -->
+	{#if disclosure}<div class="fold"><MoreAbout text={disclosure} /></div>{/if}
 
 	<!-- A wide row's foot takes a line of its own under both columns. -->
 	{#if foot && wide}<div class="foot spans">{@render foot()}</div>{/if}
@@ -153,12 +155,27 @@
 		align-items: baseline;
 	}
 
+	/* The fold under the name, with the control beside them both. */
+	.row.folded:not(.stacked) {
+		grid-template-rows: auto 1fr;
+	}
+
+	.row.folded:not(.stacked) > .control {
+		grid-area: 1 / 2 / span 2;
+	}
+
+	.fold {
+		grid-column: 1;
+		min-inline-size: 0;
+	}
+
 	/* A name alone stands level with its control. */
 	.row.name-alone:not(.stacked) {
 		align-items: center;
 	}
 
 	.row.inert .named,
+	.row.inert .fold,
 	.row.inert .foot.spans {
 		opacity: 0.5;
 	}
@@ -217,6 +234,11 @@
 		min-inline-size: 0;
 	}
 
+	/* Short numbers one under another are one width, whatever their digits or their word for zero. */
+	.control :global(.number) {
+		min-inline-size: var(--settings-number-min);
+	}
+
 	/* A field takes what its press leaves, so the press stays on the line. */
 	.row.beside-field .control > :global(.text-input) {
 		flex: 1 1 0;
@@ -247,6 +269,14 @@
 		.row.loose {
 			grid-template-columns: minmax(0, 1fr);
 			row-gap: var(--space-3);
+		}
+
+		.row.folded:not(.stacked) {
+			grid-template-rows: none;
+		}
+
+		.row.folded:not(.stacked) > .control {
+			grid-area: auto;
 		}
 
 		.control,

@@ -170,6 +170,8 @@ NOT_COPY_CONSTANTS = frozenset(
         "src/sift/slices/importing/router.py:JOBS_AT_ONCE",
         # SQLite's own error text, matched against what the driver raised, never said.
         "src/sift/kernel/db_damage.py:_DAMAGE_WORDS",
+        # A tool's own words for a read that failed, matched against what it said, never said.
+        "src/sift/kernel/media_refusals.py:READ_FAILED_PHRASES",
         # Why a merge leaves each store alone, read by its test.
         "src/sift/kernel/access/merged.py:NOT_FOLLOWED",
         # Why the fetch skips each policy value, read by its test.

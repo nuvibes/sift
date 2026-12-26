@@ -22,7 +22,8 @@ from sift.kernel.jobs import (
     counted_as,
     registered_families,
 )
-from sift.kernel.jobs.families import Family, products_of
+from sift.kernel.jobs.families import CHECKS, Family, products_of
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_or_none
@@ -85,14 +86,10 @@ def parts_off(off: Sequence[str], work: Mapping[str, KindOfWork]) -> list[PartOf
     return lines
 
 
-def paused_parts(
-    pool: WorkerPool | None, types: Collection[str], parts: list[PartOfWork]
-) -> tuple[bool, list[PartOfWork]]:
-    """Whether the pass is paused, and its lines with each paused sub-task said so."""
-    held = frozenset() if pool is None else pool.holding.held
-    paused = pool is not None and (pool.holding.held_all or set(types) <= held)
-    return paused, [
-        one.model_copy(update={"paused": True}) if one.type in held else one for one in parts
+def paused_parts(pause: Pause, parts: list[PartOfWork]) -> list[PartOfWork]:
+    """The pass's lines with each paused sub-task said so."""
+    return [
+        one.model_copy(update={"paused": True}) if one.type in pause.types else one for one in parts
     ]
 
 
@@ -156,7 +153,9 @@ def types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no task by that name.")
         return [which.type], products_of(job_type=which.type)
     if which.family is not None:
-        types = sorted(t for t, f in registered_families().items() if f is which.family)
+        types = sorted(
+            t for t, f in registered_families().items() if CHECKS.get(t, f) is which.family
+        )
         return types, products_of(which.family)
     return None
 

@@ -639,8 +639,7 @@ class _Receiving(_Figures):
 
     def _stopping(self) -> bool:
         """Sift stopping, or the session's task called off: what cuts the adding short."""
-        called_off = getattr(self.live.context, "called_off", None)
-        return bool(called_off()) if callable(called_off) else False
+        return self.live.words.called_off()
 
     async def room_for(self, sizes: Sequence[int]) -> SwapRoom | None:
         """The free space these files would need where they are staged and where they land, or
@@ -666,6 +665,7 @@ class _Receiving(_Figures):
         return SwapRoom(
             fits=room.fits,
             needed=room.needed,
+            spare=transfer.ROOM_TO_SPARE,
             free=room.free,
             folder=destination.root.name if room.landed else None,
         )

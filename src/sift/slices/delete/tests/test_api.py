@@ -585,7 +585,27 @@ def test_the_sheet_is_told_nothing_is_refused_for_an_ordinary_file(client: TestC
 
     asked = client.post("/api/assets/delete/check", json={"asset_ids": [AN_ASSET]})
 
-    assert asked.json() == {"inside_archives": 0, "why": None}
+    assert asked.json() == {
+        "inside_archives": 0,
+        "why": None,
+        "unwritable": 0,
+        "unwritable_why": None,
+    }
+
+
+def test_the_sheet_is_told_of_a_folder_sift_may_not_write_in_in_the_deletes_words(
+    client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked before anything is pressed, and answered as the delete itself would be."""
+    monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
+    sign_in(client, "admin")
+
+    asked = client.post("/api/assets/delete/check", json={"asset_ids": [AN_ASSET]})
+    refused = client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
+
+    assert asked.json()["unwritable"] == 1
+    assert asked.json()["unwritable_why"] == refused.json()["detail"]
+    assert (library / "clip.mp4").exists()
 
 
 # --- a large selection, handed to a task ----------------------------------------------------------

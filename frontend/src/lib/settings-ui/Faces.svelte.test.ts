@@ -1184,7 +1184,7 @@ describe('the people Sift can recognize, when there are many', () => {
 	const names = () =>
 		[...host.querySelectorAll(`${KNOWN} .row.columned a.who`)].map((one) => one.textContent);
 
-	it('draws a first five, five more a press, reading the next page when a step needs it', async () => {
+	it('draws a first five, more by a press, reading the next page when a step needs it', async () => {
 		// The mock answers the page asked for out of everyone named here.
 		mocks.knownPeople.mockResolvedValue({ items: many(120), total: 120 });
 		await draw(true, {});
@@ -1192,14 +1192,14 @@ describe('the people Sift can recognize, when there are many', () => {
 		await vi.waitFor(() => expect(names()).toHaveLength(5));
 		expect(names()[0]).toBe('Person 0000');
 		const more = () =>
-			[...host.querySelectorAll<HTMLButtonElement>('button')].find(
-				(one) => one.textContent?.trim() === 'Show 5 more'
+			[...host.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
+				/^Show \d+ more$/.test(one.textContent?.trim() ?? '')
 			);
-		for (let step = 1; step <= 10; step += 1) {
+		for (const drawn of [10, 20, 40, 80]) {
 			more()!.click();
-			await vi.waitFor(() => expect(names()).toHaveLength(5 + step * 5));
+			await vi.waitFor(() => expect(names()).toHaveLength(drawn));
 		}
-		expect(names()[54]).toBe('Person 0054');
+		expect(names()[79]).toBe('Person 0079');
 		// Each page is asked of the server; the whole list is never.
 		const pages = mocks.knownPeople.mock.calls.map((call) => call[2]);
 		expect(pages).toContainEqual({ limit: 50, offset: 50 });

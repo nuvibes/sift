@@ -21,6 +21,7 @@ import numpy.typing as npt
 from sift.kernel.content import perceptual
 from sift.kernel.db import Database, Row
 from sift.kernel.log import JobCost, costing, get_logger
+from sift.kernel.sizes import megabytes
 from sift.slices.semantic import prints
 from sift.slices.semantic.kept import LOAD_BATCH, Allowance
 
@@ -317,7 +318,9 @@ class KeptPrints:
                 with self._lock:
                     self._held = held
                     self.allowance.aside = held.nbytes
-                log.info("similar.kept.ready", files=len(held.ids), megabytes=held.nbytes >> 20)
+                log.info(
+                    "similar.kept.ready", files=len(held.ids), megabytes=megabytes(held.nbytes)
+                )
                 await database.execute(prints.FORGET_SEEN, (held.mark,))
             await table.fill()
         except Exception as failure:

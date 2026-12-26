@@ -51,6 +51,7 @@ from sift.slices.swap.handshake import (
     ENDED_BY_THEM,
     LOST,
     PACE_WINDOWS,
+    REASON_DONE,
     STREAMS_CAP,
     STREAMS_START,
     STREAMS_WITHOUT_A_RISE,
@@ -60,6 +61,7 @@ from sift.slices.swap.handshake import (
     TREND_WINDOWS,
     WATCHDOG_SECONDS,
 )
+from sift.slices.swap.last_words import PARTING_REASONS, LastWords
 from sift.slices.swap.models import Diff, Offer
 from sift.slices.swap.transfer import Prepared
 
@@ -364,6 +366,7 @@ class _Live(AddedFacts, _Figures):
         self.tasks: set[asyncio.Task[Any]] = set()
         self.conns: set[Conn] = set()
         self._ending = asyncio.Lock()
+        self.words = LastWords(self)
         self.connected: asyncio.Future[None] = loop.create_future()
         #: This side's They match, and the other side's, said on the control (`{"matched": 1}`).
         #: They don't match ends the session there and then.
@@ -571,6 +574,8 @@ class _Live(AddedFacts, _Figures):
             await conn.send({"diff": receiving.diff.for_the_other_side().model_dump(mode="json")})
         if receiving is not None and receiving.said_done:
             await conn.send({"done": receiving.done_words()})
+        if self.words.finishing:
+            await conn.send({"bye": 1})
 
     async def send_control(self, message: Mapping[str, Any]) -> bool:
         """Send on the control connection, waiting out a cut. False once the session has ended."""
@@ -602,13 +607,32 @@ class _Live(AddedFacts, _Figures):
         async with self._ending:
             if self.reason is not None:
                 return
+            if self.words.finishing:
+                # Everything landed on both sides: nothing left can be ended or lost.
+                reason = REASON_DONE
             self.reason = reason
         control = self.control
         if tell and control is not None and reason in _TELL:
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(control.send({"end": _TELL[reason]}), 2.0)
+        parting = reason in PARTING_REASONS and self.words.can_part()
         self.ended.set()
-        await self.teardown()
+        try:
+            if parting:
+                await self.stop_carrying()
+            else:
+                await self.teardown()
+                self.words.over.set()
+            await self.add_the_rest()
+            if parting:
+                await self.words.part()
+                await self.teardown()
+        finally:
+            self.words.over.set()
+        await self.write_the_end(reason)
+
+    async def add_the_rest(self) -> None:
+        """What this side holds of the files it was receiving, kept or added, after the end."""
         receiving = self.receiving_half()
         if receiving is not None:
             # What arrived of a file part-way through, for a later swap with the same device.
@@ -621,11 +645,20 @@ class _Live(AddedFacts, _Figures):
                 log.warning(
                     "swap.land_after_end_failed", swap=self.short_id, error=type(error).__name__
                 )
+
+    async def write_the_end(self, reason: str) -> None:
+        """The figures, the receipt and the row, and the session gone from memory."""
         for flow in self.flows():
             if flow._writing is not None:
                 with contextlib.suppress(Exception):
                     await flow._writing
             await flow.flush()
+        sending = self.sending_half()
+        if sending is not None and sending.answered:
+            # A count the end stopped on its way to the row, and files the last word named.
+            await self.owner.store.set_sent_files(
+                self.id, len(sending.done_files), back=sending.back
+            )
         # The receipt before the row: a row read as ended always has its receipt beside it, so a
         # screen that shows it once never has to look again.
         await self.keep_receipt()
@@ -679,12 +712,19 @@ class _Live(AddedFacts, _Figures):
             log.warning("swap.sent_not_kept", swap=self.short_id, error=type(error).__name__)
 
     async def teardown(self) -> None:
-        for conn in list(self.conns):
-            conn.close()
         if self.control is not None:
             self.control.close()
-        mine = asyncio.current_task()
-        others = [task for task in list(self.tasks) if task is not mine and not task.done()]
+        await self._stop()
+
+    async def stop_carrying(self) -> None:
+        """Every stream and loop stopped, the control connection still read and pinged on."""
+        await self._stop(self.words.listener, self._ping)
+
+    async def _stop(self, *kept: asyncio.Task[Any] | None) -> None:
+        for conn in list(self.conns):
+            conn.close()
+        spared = (asyncio.current_task(), *kept)
+        others = [task for task in list(self.tasks) if task not in spared and not task.done()]
         for task in others:
             task.cancel()
         if others:
@@ -755,23 +795,25 @@ class _Live(AddedFacts, _Figures):
 
     async def listen(self, conn: Conn) -> None:
         """The control connection's reader: every frame is heard; an end, a lie or a drop ends."""
+        self.words.listener = asyncio.current_task()
         try:
             while True:
                 frame = await conn.read()
                 if isinstance(frame, Chunk):
                     raise ProtocolError("a chunk on the control connection")
                 if "ping" in frame or "busy" in frame:
-                    self.watchdog.pinged()
-                    if "busy" in frame:
-                        self.watchdog.busy()
-                    self.heard_added(frame.get("added"))
+                    self._heard_ping(frame)
                     continue
                 self.watchdog.heard()
                 if "end" in frame:
                     heard = _HEARD.get(str(frame.get("end")), ENDED_BY_THEM)
+                    if self.words.can_part():
+                        self.words.ended_by_them(heard)
+                        continue
                     await self.end(heard, tell=False)
                     return
-                await self.on_message(frame)
+                if not self.words.hear(frame):
+                    await self.on_message(frame)
         except ProtocolError:
             # A lie is not a tunnel dropping: the peer said what a Sift does not, and is not waited
             # for. An end already under way keeps its own reason (`end` takes the first).
@@ -781,6 +823,13 @@ class _Live(AddedFacts, _Figures):
             # aside says nothing about the session when it closes.
             if not self.ended.is_set() and not self.closing_is_expected() and conn is self.control:
                 await self.cut(CUT_CONTROL_CLOSED, error)
+
+    def _heard_ping(self, frame: Mapping[str, Any]) -> None:
+        self.watchdog.pinged()
+        if "busy" in frame:
+            self.watchdog.busy()
+        self.words.known = self.words.known or frame.get("last") == 1
+        self.heard_added(frame.get("added"))
 
     async def on_message(self, frame: Mapping[str, Any]) -> None:
         """A control message. The words mean the same whichever side sends them: `offer` is what
@@ -815,10 +864,14 @@ class _Live(AddedFacts, _Figures):
     def closing_is_expected(self) -> bool:
         """Whether the other side closing the control connection now is the end it said it was:
         it said done, and this side has nothing left it waits for."""
+        if self.words.bye_in.is_set():
+            return True
         sending, receiving = self.sending_half(), self.receiving_half()
         if sending is None:
             return False
-        return sending.done_in.done() and (receiving is None or receiving.said_done)
+        if not sending.done_in.done():
+            return False
+        return receiving is None or (receiving.said_done and not self.words.known)
 
     async def became_connected(self, peer: str, control: Conn) -> None:
         self.peer = peer

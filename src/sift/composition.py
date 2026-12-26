@@ -20,6 +20,7 @@ from sift.kernel.access.catalog import (
     mark_pmv_creator,
     people_named,
 )
+from sift.kernel.access.merging import staying
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.content import UserStateStore
@@ -27,6 +28,7 @@ from sift.kernel.db import Database
 from sift.kernel.jobs.queue import JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import VIA_STASH
 from sift.slices.collections.service import CollectionService
 from sift.slices.faces import packs, weights
@@ -42,6 +44,29 @@ from sift.slices.swap.offer import faces_of
 from sift.slices.tags_ratings.service import DuplicateTag, TagService
 
 log = get_logger(__name__)
+
+
+#: Who and what a file is filed under, less anything being deleted.
+_PEOPLE_ON = splice(
+    "SELECT p.name AS name FROM asset_people ap JOIN people p ON p.id = ap.person_id"
+    " WHERE ap.asset_id = ? AND {{STAYS}} ORDER BY COALESCE(p.name_sort, p.name), p.id",
+    STAYS=staying("'person'", "p.id"),
+)
+_SITE_OF = splice(
+    "SELECT p.name AS name FROM asset_usernames aa"
+    " JOIN usernames a ON a.id = aa.username_id"
+    " JOIN sites p ON p.id = a.site_id"
+    " WHERE aa.asset_id = ? AND {{STAYS}} ORDER BY p.name COLLATE NOCASE LIMIT 1",
+    STAYS=staying("'username'", "a.id"),
+)
+_USERNAMES_ON = splice(
+    "SELECT p.name AS site, a.name AS handle, a.url AS url FROM asset_usernames aa"
+    " JOIN usernames a ON a.id = aa.username_id"
+    " JOIN sites p ON p.id = a.site_id"
+    " WHERE aa.asset_id = ? AND a.name <> '' AND {{STAYS}}"
+    " ORDER BY COALESCE(p.name_sort, p.name), COALESCE(a.name_sort, a.name)",
+    STAYS=staying("'username'", "a.id"),
+)
 
 
 class LibraryNaming:
@@ -122,11 +147,7 @@ class LibraryFiling:
         self._tags = tags
 
     async def people_on(self, asset_id: str) -> tuple[str, ...]:
-        rows = await self._db.fetch_all(
-            "SELECT p.name AS name FROM asset_people ap JOIN people p ON p.id = ap.person_id"
-            " WHERE ap.asset_id = ? ORDER BY COALESCE(p.name_sort, p.name), p.id",
-            (asset_id,),
-        )
+        rows = await self._db.fetch_all(_PEOPLE_ON, (asset_id,))
         return tuple(str(row["name"]) for row in rows)
 
     async def tags_on(self, asset_id: str) -> tuple[str, ...]:
@@ -139,13 +160,7 @@ class LibraryFiling:
 
     async def site_of(self, asset_id: str) -> str | None:
         """The site a file came from, through the username that posted it."""
-        row = await self._db.fetch_one(
-            "SELECT p.name AS name FROM asset_usernames aa"
-            " JOIN usernames a ON a.id = aa.username_id"
-            " JOIN sites p ON p.id = a.site_id"
-            " WHERE aa.asset_id = ? ORDER BY p.name COLLATE NOCASE LIMIT 1",
-            (asset_id,),
-        )
+        row = await self._db.fetch_one(_SITE_OF, (asset_id,))
         return None if row is None else str(row["name"])
 
     async def attribute(
@@ -193,14 +208,7 @@ class LibraryFiling:
 
     async def accounts_on(self, asset_id: str) -> tuple[Mapping[str, str], ...]:
         """The named usernames a file is filed under, each with its Site and its page."""
-        rows = await self._db.fetch_all(
-            "SELECT p.name AS site, a.name AS handle, a.url AS url FROM asset_usernames aa"
-            " JOIN usernames a ON a.id = aa.username_id"
-            " JOIN sites p ON p.id = a.site_id"
-            " WHERE aa.asset_id = ? AND a.name <> ''"
-            " ORDER BY COALESCE(p.name_sort, p.name), COALESCE(a.name_sort, a.name)",
-            (asset_id,),
-        )
+        rows = await self._db.fetch_all(_USERNAMES_ON, (asset_id,))
         return tuple(
             {"site": str(row["site"]), "handle": str(row["handle"]), "url": str(row["url"] or "")}
             for row in rows

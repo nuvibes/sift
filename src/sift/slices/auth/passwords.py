@@ -83,8 +83,15 @@ def _character_classes(password: str) -> tuple[bool, bool, bool, bool]:
     return has_upper, has_lower, has_digit, has_symbol
 
 
+def holds_line_break(text: str) -> bool:
+    """Whether it holds a CR or LF: all that a browser drops from a single-line field."""
+    return "\n" in text or "\r" in text
+
+
 def validate_password(password: str) -> None:
     """Accept a password that meets the policy; raise PasswordPolicyError with a specific reason."""
+    if holds_line_break(password):
+        raise PasswordPolicyError("Remove the line break.")
     if len(password) < PASSWORD_MIN_LENGTH:
         raise PasswordPolicyError(f"Use at least {PASSWORD_MIN_LENGTH} characters.")
     if len(password) > PASSWORD_MAX_LENGTH:

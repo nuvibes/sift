@@ -562,3 +562,9 @@ describe('a file stored in more than one place', () => {
 		expect(document.querySelector('[role="radio"]')).toBeNull();
 	});
 });
+
+it('keeps each tick clear of the ring its whole row wears', () => {
+	expect(source).toMatch(
+		/\.panel :global\(\.tick\) \{[^}]*inline-size: 100%;[^}]*padding: var\(--space-2\) var\(--space-3\);/
+	);
+});

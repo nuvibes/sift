@@ -135,7 +135,7 @@ describe('past swaps', () => {
 			/^Show \d+ more$/.test(one.textContent?.trim() ?? '')
 		);
 
-	it('shows the five newest, then five more a press, saying how many the press adds', async () => {
+	it('shows the five newest, then more by a press, saying how many the press adds', async () => {
 		read.mockResolvedValue({ swaps: Array.from({ length: 7 }, (_, n) => swap(n)), total: 7 });
 		await draw();
 		expect(receipts()).toHaveLength(5);
@@ -159,12 +159,34 @@ describe('past swaps', () => {
 			total: 30
 		});
 		await draw();
-		for (let step = 0; step < 5; step += 1) {
+		for (let step = 0; step < 3; step += 1) {
 			showMore()!.click();
 			await settle();
 		}
 		expect(read).toHaveBeenLastCalledWith(25, 25);
 		expect(receipts()).toHaveLength(30);
+	});
+
+	it('keeps every swap shown when a job bell reads the list again', async () => {
+		read.mockImplementation(async (from: number, count: number) => {
+			const length = Math.min(count, 200, 300 - from);
+			return { swaps: Array.from({ length }, (_, n) => swap(from + n)), total: 300 };
+		});
+		await draw();
+		while (showMore()) {
+			showMore()!.click();
+			await settle();
+			await settle();
+		}
+		expect(receipts()).toHaveLength(300);
+		read.mockClear();
+		jobChanges.changed();
+		await settle();
+		expect(read.mock.calls).toEqual([
+			[0, 200],
+			[200, 100]
+		]);
+		expect(receipts()).toHaveLength(300);
 	});
 
 	it('reads the list once for a run of job bells, and once more when the run is over', async () => {

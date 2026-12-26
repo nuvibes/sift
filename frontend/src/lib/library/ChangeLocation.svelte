@@ -185,91 +185,95 @@
 			{#if moving.planned.length === 0}
 				<p class="quiet">{COPY.none}</p>
 			{:else}
-				<ul class="relocate-folders" aria-label="Library folders">
-					{#each moving.planned as folder (folder.root_id)}
-						{@const result = resultOf(folder.root_id)}
-						<li class="relocate-folder">
+				<div class="planned">
+					<ul class="relocate-folders" aria-label="Library folders">
+						{#each moving.planned as folder (folder.root_id)}
+							{@const result = resultOf(folder.root_id)}
+							<li class="relocate-folder">
+								<Hint
+									onlyWhy
+									heading={folder.name}
+									sentence={running
+										? GREYED.checkRunning
+										: result?.verdict === 'refused'
+											? GREYED.folderRefused
+											: ''}
+								>
+									<Checkbox
+										label={folder.name}
+										state={moving.chosen.includes(folder.root_id) ? 'on' : 'off'}
+										disabled={running || result?.verdict === 'refused'}
+										onchange={(next) => moving.toggle(folder.root_id, next === 'on')}
+									/>
+								</Hint>
+								<div class="words">
+									<span class="name">{folder.name}</span>
+									<span class="path">{folder.path}</span>
+									<span class="path">{folder.new_path}</span>
+									{#if result && (result.state === 'listing' || result.state === 'opening')}
+										<ProgressBar value={null} label={`${COPY.checking}: ${folder.name}`} />
+										<span class="said">
+											{result.state === 'opening'
+												? COPY.opening
+												: COPY.listed(result.folders_listed, result.files_found)}
+										</span>
+									{:else if result && result.state !== 'waiting'}
+										<span
+											class="said"
+											class:bad={result.verdict === 'refused'}
+											class:caution={result.verdict === 'some_missing'}
+										>
+											<HistorySentence
+												pieces={result.said_pieces ?? []}
+												what={result.said}
+												detail={result.which ?? []}
+											/>
+										</span>
+									{/if}
+								</div>
+							</li>
+						{/each}
+					</ul>
+
+					{#if moving.someMissing}
+						<label class="go-on">
+							<Checkbox
+								label={COPY.goOn}
+								state={moving.goOn ? 'on' : 'off'}
+								onchange={(next) => (moving.goOn = next === 'on')}
+							/>
+							<span class="quiet">{COPY.goOn}</span>
+						</label>
+					{/if}
+
+					<div class="buttons">
+						{#if running}
+							<Button onclick={() => void moving.cancelCheck()}>{COPY.cancel}</Button>
+						{:else}
 							<Hint
 								onlyWhy
-								heading={folder.name}
-								sentence={running
-									? GREYED.checkRunning
-									: result?.verdict === 'refused'
-										? GREYED.folderRefused
-										: ''}
+								heading={COPY.check}
+								sentence={moving.chosen.length > 0 ? '' : GREYED.nothingTicked}
 							>
-								<Checkbox
-									label={folder.name}
-									state={moving.chosen.includes(folder.root_id) ? 'on' : 'off'}
-									disabled={running || result?.verdict === 'refused'}
-									onchange={(next) => moving.toggle(folder.root_id, next === 'on')}
-								/>
+								<Button
+									disabled={moving.busy || moving.chosen.length === 0}
+									onclick={() => void moving.startCheck()}
+								>
+									{COPY.check}
+								</Button>
 							</Hint>
-							<div class="words">
-								<span class="name">{folder.name}</span>
-								<span class="path">{folder.path}</span>
-								<span class="path">{folder.new_path}</span>
-								{#if result && (result.state === 'listing' || result.state === 'opening')}
-									<ProgressBar value={null} label={`${COPY.checking}: ${folder.name}`} />
-									<span class="said">
-										{result.state === 'opening'
-											? COPY.opening
-											: COPY.listed(result.folders_listed, result.files_found)}
-									</span>
-								{:else if result && result.state !== 'waiting'}
-									<span
-										class="said"
-										class:bad={result.verdict === 'refused'}
-										class:caution={result.verdict === 'some_missing'}
-									>
-										<HistorySentence
-											pieces={result.said_pieces ?? []}
-											what={result.said}
-											detail={result.which ?? []}
-										/>
-									</span>
-								{/if}
-							</div>
-						</li>
-					{/each}
-				</ul>
-
-				{#if moving.someMissing}
-					<Checkbox
-						label={COPY.goOn}
-						state={moving.goOn ? 'on' : 'off'}
-						onchange={(next) => (moving.goOn = next === 'on')}
-					/>
-					<span class="quiet">{COPY.goOn}</span>
-				{/if}
-
-				<div class="buttons">
-					{#if running}
-						<Button onclick={() => void moving.cancelCheck()}>{COPY.cancel}</Button>
-					{:else}
-						<Hint
-							onlyWhy
-							heading={COPY.check}
-							sentence={moving.chosen.length > 0 ? '' : GREYED.nothingTicked}
-						>
+						{/if}
+						<Hint onlyWhy heading={COPY.change} sentence={whyNotYet}>
 							<Button
-								disabled={moving.busy || moving.chosen.length === 0}
-								onclick={() => void moving.startCheck()}
+								tone="primary"
+								icon="drive_file_move"
+								disabled={moving.busy || !moving.ready}
+								onclick={() => void change()}
 							>
-								{COPY.check}
+								{COPY.change}
 							</Button>
 						</Hint>
-					{/if}
-					<Hint onlyWhy heading={COPY.change} sentence={whyNotYet}>
-						<Button
-							tone="primary"
-							icon="drive_file_move"
-							disabled={moving.busy || !moving.ready}
-							onclick={() => void change()}
-						>
-							{COPY.change}
-						</Button>
-					</Hint>
+					</div>
 				</div>
 			{/if}
 		{/if}
@@ -321,11 +325,26 @@
 		margin-block-end: var(--space-3);
 	}
 
+	/* The folders, the tick and the presses, each clear of the next. */
+	.planned {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		margin-block-start: var(--space-4);
+	}
+
+	.go-on {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		cursor: pointer;
+	}
+
 	.relocate-folders {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
-		margin-block-start: var(--space-4);
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}

@@ -17,7 +17,7 @@ from sift.kernel.access.visibility_settled import OWED_FROM
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.slices.collections.service import CollectionService
-from sift.slices.people import merge_paged, site_merge
+from sift.slices.people import deleting, merge_paged, site_merge
 from sift.slices.people.service import PeopleService
 from sift.slices.sharing import SharingService
 from sift.slices.tags_ratings.service import TagService
@@ -64,12 +64,9 @@ async def _press(db: Database, access: Repository, actors: Actors) -> None:
 
 
 async def _merge_in_pages(db: Database, access: Repository, actors: Actors) -> None:
-    async def moved(_rows: int) -> None:
-        return None
-
     actor = Actor.user(actors.admin.id)
     await merge_paged.begin_sites(db, losing=[_GOING], keeping=_KEPT, actor=actor)
-    await merge_paged.carry_out(db, access, merge_paged.SITE, _KEPT, moved=moved)
+    await merge_paged.carry_out(db, access, merge_paged.SITE, _KEPT, moved=_moved)
 
 
 async def _merge_in_one_write(db: Database, access: Repository, actors: Actors) -> None:
@@ -77,12 +74,19 @@ async def _merge_in_one_write(db: Database, access: Repository, actors: Actors) 
     await site_merge.merge_many(db, access, losing=[_GOING], keeping=_KEPT, actor=actor)
 
 
+async def _moved(_rows: int) -> None:
+    return None
+
+
 async def _delete_a_person(db: Database, access: Repository, actors: Actors) -> None:
     assert await PeopleService(db, access).delete_person(actors.admin, _GOING)
+    # More files than the press waits for: the rest goes as the task takes it.
+    await deleting.carry_out(db, access, merge_paged.PERSON, _GOING, moved=_moved)
 
 
 async def _delete_a_site(db: Database, access: Repository, actors: Actors) -> None:
     assert await PeopleService(db, access).delete_site(actors.admin, _GOING)
+    await deleting.carry_out(db, access, merge_paged.SITE, _GOING, moved=_moved)
 
 
 async def _delete_a_tag(db: Database, access: Repository, actors: Actors) -> None:

@@ -35,8 +35,8 @@ class AddedFacts:
     def ping_frame(self: _Side) -> dict[str, int]:
         """A ping, `busy` while this side lands what it received, with how many of the files it
         took are added so far. A file let go because Hidden holds it counts as added: the other
-        side is told nothing about Hidden."""
-        frame = {"busy": 1} if self.landing_now() else {"ping": 1}
+        side is told nothing about Hidden. `last`: this Sift says a last word (`last_words`)."""
+        frame = {"busy" if self.landing_now() else "ping": 1, "last": 1}
         receiving = self.receiving_half()
         if receiving is not None and receiving.diff is not None:
             frame["added"] = len(receiving.done_files)

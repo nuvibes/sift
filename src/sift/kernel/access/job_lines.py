@@ -45,7 +45,11 @@ _NAMED_WHEN_DELETED = (
     " JOIN workbench_decisions d ON d.id = s.decision_id AND d.verb = 'deleted'"
     " WHERE s.kind = 'asset' AND s.name IS NOT NULL AND s.subject_id IN (?*)"
 )
-_SET_NAMED_WHEN_DELETED = _NAMED_WHEN_DELETED.replace("'asset'", "'photo_set'")
+#: The same for each kind a task deletes, whose row there is no more.
+_THING_NAMED_WHEN_DELETED = {
+    kind: _NAMED_WHEN_DELETED.replace("'asset'", f"'{kind}'")
+    for kind in ("photo_set", "person", "site")
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,7 +256,8 @@ async def _named(
             if not one.concealed or viewer.show_hidden:
                 named["folder", key] = thing("folder", key, one.name)
     named |= await _catalog_named(access, viewer, things)
-    return named | await _sets_named(database, access, viewer, things), held
+    named |= await _sets_named(access, viewer, things)
+    return named | await _things_when_deleted(database, viewer, things), held
 
 
 async def _catalog_named(
@@ -276,19 +281,29 @@ async def _catalog_named(
 
 
 async def _sets_named(
-    database: Database, access: Repository, viewer: Viewer, things: Sequence[tuple[str, str]]
+    access: Repository, viewer: Viewer, things: Sequence[tuple[str, str]]
 ) -> dict[tuple[str, str], Piece]:
-    """The Photo Sets among these, as `_named` names the rest."""
+    """The Photo Sets among these that this reader may be shown."""
     sets = sorted({key for kind, key in things if kind == "photo_set"})
     if not sets:
         return {}
     shown = await access.photo_set_names(viewer, sets)
-    named = {("photo_set", key): thing("photo_set", key, name) for key, name in shown.items()}
-    if viewer.is_admin:
-        there = await subjects_present(database, {"photo_set": sets})
-        gone = [one for one in sets if ("photo_set", one) not in there]
-        told = await gone_things_told(database, viewer, "photo_set", gone)
-        named |= await _when_deleted(database, "photo_set", _SET_NAMED_WHEN_DELETED, told)
+    return {("photo_set", key): thing("photo_set", key, name) for key, name in shown.items()}
+
+
+async def _things_when_deleted(
+    database: Database, viewer: Viewer, things: Sequence[tuple[str, str]]
+) -> dict[tuple[str, str], Piece]:
+    """The Photo Sets, people and Sites among these that are deleted, for an admin."""
+    if not viewer.is_admin:
+        return {}
+    named: dict[tuple[str, str], Piece] = {}
+    for kind, statement in _THING_NAMED_WHEN_DELETED.items():
+        if wanted := sorted({key for one, key in things if one == kind}):
+            there = await subjects_present(database, {kind: wanted})
+            gone = [one for one in wanted if (kind, one) not in there]
+            told = await gone_things_told(database, viewer, kind, gone)
+            named |= await _when_deleted(database, kind, statement, told)
     return named
 
 

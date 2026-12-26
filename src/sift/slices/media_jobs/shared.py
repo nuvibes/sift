@@ -98,6 +98,11 @@ def broken_bytes(error: FFmpegError) -> Unusable | None:
     """The same refusal as an `Unusable`, or None where what the tool said is not about the bytes."""
     if not media.is_broken_data(str(error)):
         return None
+    return undecodable(error)
+
+
+def undecodable(error: FFmpegError) -> Unusable:
+    """The refusal of a file whose bytes the decoder refused, in the decoder's own words."""
     return Unusable(f"this file couldn't be decoded ({error})", reason=Reason.NOT_DECODABLE)
 
 

@@ -201,7 +201,9 @@ def more_from_json(text: str) -> tuple[CardCurve | None, tuple[ModelCurve, ...]]
             if card is None
             else CardCurve(**{**card, "levels": tuple(CardLevel(**one) for one in card["levels"])}),
             tuple(
-                ModelCurve(**{**one, "levels": tuple(ModelLevel(**at) for at in one["levels"])})
+                ModelCurve(
+                    **{**one, "levels": tuple(ModelLevel(**at).as_kept() for at in one["levels"])}
+                )
                 for one in raw.get("models", ())
             ),
         )

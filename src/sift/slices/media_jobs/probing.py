@@ -86,28 +86,6 @@ async def probe(
     The only stage that decides whether a file is real: a truncated download has a perfect header
     and is caught here, by the ffprobe that reads it, before a thumbnail and a preview meet it.
     """
-    async with lanes.the_read():
-        await _probe(
-            context,
-            settings=settings,
-            hardware=hardware,
-            should_generate=should_generate,
-            follow_on=follow_on,
-            follow_on_payloads=follow_on_payloads,
-            settles_into=settles_into,
-        )
-
-
-async def _probe(
-    context: JobContext,
-    *,
-    settings: Settings,
-    hardware: HardwareReport,
-    should_generate: ShouldGenerate | None,
-    follow_on: FollowOnJobs,
-    follow_on_payloads: FollowOnPayloads | None,
-    settles_into: SettlingJobs,
-) -> None:
     asset_id = _asset_id(context)
     # Counted new where it is counted as a file, so a run's new files are a part of its files.
     if context.payload.get(NEW_FILE):
@@ -171,7 +149,7 @@ async def _enqueue_children(
     """The file's work in one write, at this read's own urgency: work a person started hands its
     children the person's urgency, and work the machine started the machine's. None of it is the
     read's own family, so none is work handed on."""
-    await context.queue.enqueue_children(context.job.id, children, priority=context.job.priority)
+    await context.queue.enqueue_children(context.job.id, children, priority=context.hands_out_at)
 
 
 async def _sent_back_to_the_classifier(

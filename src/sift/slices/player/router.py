@@ -35,7 +35,7 @@ from sift.kernel.content import (
 from sift.kernel.content.opened import OpenedFile, open_path, open_to_watch
 from sift.kernel.front_door import on_sifts_own_device
 from sift.kernel.ingress import media_name
-from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, registered_families
+from sift.kernel.jobs import PRESSED_PRIORITY, JobQueue, registered_families
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.jobs.families import Family
 from sift.kernel.media_sources import CopiesAway, MissingAsset, NoReadableCopy, resolve
@@ -356,7 +356,7 @@ async def _read(request: Request, asset_id: str) -> None:
     queue = part_of(request, QUEUE)
     try:
         await queue.enqueue(
-            media_jobs.PROBE, {"asset_id": asset_id}, priority=WAITED_ON_PRIORITY, dedupe=True
+            media_jobs.PROBE, {"asset_id": asset_id}, priority=PRESSED_PRIORITY, dedupe=True
         )
     except Exception as error:
         log.info("player.read_not_queued", asset_id=asset_id, detail=str(error))
@@ -388,7 +388,7 @@ async def _repackage(request: Request, asset_id: str, because: str) -> None:
         # `is_live` covers a copy already running, which `dedupe` does not.
         if await queue.is_live(media_jobs.REMUX, payload):
             return
-        await queue.enqueue(media_jobs.REMUX, payload, dedupe=True)
+        await queue.enqueue(media_jobs.REMUX, payload, dedupe=True, requested_by=None)
     except Exception as error:
         log.info("player.repackage_not_queued", asset_id=asset_id, detail=str(error))
 

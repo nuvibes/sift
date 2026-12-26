@@ -257,6 +257,9 @@ class ScreenBar {
 	/** Short of the room for the end group beside that floor: the end group draws tighter. */
 	compact = $state(false);
 
+	/** Still short once `compact`: Add gives up its paste half too, as it does on a phone. */
+	tight = $state(false);
+
 	/** Watch the bar, its end group and its field: one row at every width. Hands back the teardown. */
 	watchRoom(bar: HTMLElement): () => void {
 		// jsdom has no `ResizeObserver`.
@@ -278,12 +281,15 @@ class ScreenBar {
 		};
 		let width = Number.POSITIVE_INFINITY;
 		let drawn = 0;
-		/* The end group drawn whole, and what drawing it tight saved, so the threshold holds still. */
+		/* The end group drawn whole, and what each tighter drawing saved, so the thresholds hold. */
 		let full = 0;
 		let saved = 0;
+		let savedMore = 0;
 		const decide = () => {
 			const need = startWidth() + 2 * gapOf(bar) + this.centreFloor + full;
 			this.compact = !(phone?.matches ?? false) && width < need;
+			// Only once the first saving is measured, so the paste half never goes without need.
+			this.tight = this.compact && saved > 0 && width < need - saved;
 			this.barEnd = Math.max(drawn, this.compact ? 0 : widestEnd());
 		};
 		const observer = new ResizeObserver((entries) => {
@@ -291,8 +297,9 @@ class ScreenBar {
 				if (entry.target === bar)
 					width = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
 			drawn = endWidth();
-			if (this.compact && saved === 0 && full > drawn) saved = full - drawn;
-			full = this.compact ? drawn + saved : drawn;
+			if (this.tight) savedMore ||= Math.max(0, full - saved - drawn);
+			else if (this.compact) saved ||= Math.max(0, full - drawn);
+			full = drawn + (this.compact ? saved : 0) + (this.tight ? savedMore : 0);
 			const menus = bar.querySelector(MENUS);
 			const beside = menus ? menus.getBoundingClientRect().width + gapOf(menus.parentElement) : 0;
 			this.centreFloor = Math.ceil(FIELD_FLOOR + beside);

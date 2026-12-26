@@ -36,6 +36,7 @@ from sift.slices.suggestions.naming_words import (
     fold,
     is_date_like,
     is_stop_folder,
+    never_a_person,
     reads_like_a_name,
     strip_noise,
 )
@@ -66,7 +67,7 @@ def people_in(name: str, *, known: Sequence[KnownName] = ()) -> list[str]:
     ]
     halves = [part for part in parts if part and reads_like_a_name(part)]
     if len(halves) > 1 and any(known_people_in(half, known) for half in halves):
-        return halves
+        return [half for half in halves if not never_a_person(half)]
     return [stripped] if stripped and reads_like_a_name(stripped) else []
 
 
@@ -171,6 +172,7 @@ __all__ = [
     "known_people_in",
     "mirror_in_folder",
     "near_misses",
+    "never_a_person",
     "one_post",
     "person_in_filename",
     "posted_in_filename",
