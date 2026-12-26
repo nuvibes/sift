@@ -5,6 +5,153 @@ release page and the Updates screen show it whole, or its first notes and a link
 it's long. Changes land under Unreleased and move into a version's section, dated, when that version
 is published.
 
+## Unreleased
+
+### ✨ Changes & Performance Improvements
+
+**Large changes**
+
+- `1667cfad6` **Deleting a person or a Site no longer holds up other saves.** For a Site on 38,968
+  files, the delete answers in 0.3 seconds and the Site is gone immediately, while its files come
+  off it in the background. The slowest other save beside it took 0.8 seconds, where one waited 94.
+- `1667cfad6` **Deleting 300 files went from 62.6 seconds to 7.5 (88% less).** Deleting 20 files
+  went from 6.0 seconds to 0.8 (86% less).
+- `1667cfad6` **A deleted file's waiting tasks are removed with the file.** They used to fail one by
+  one after it.
+
+**Speed**
+
+- `1667cfad6` **History opens sooner while Hidden is locked and holds many files.** Its first page
+  went from 1,979 ms to 764 ms (61% less), and a page of people alone from 1,051 ms to 231 ms (78%
+  less).
+- `1667cfad6` **The filter panel under Image loads in 57% less time for an admin.** On 312,000
+  files, its 8 pages went from 1.7 seconds to 0.7.
+
+**Tasks**
+
+- `1667cfad6` **A task you start yourself goes ahead of background work.** It takes the next free
+  worker, and its own files don't hold up the next task you start.
+- `1667cfad6` **Time left says "Under a minute" for every task.** Generate used to show nothing in
+  its last minute.
+- `1667cfad6` **Tasks says when a benchmark is running.**
+
+**Lists**
+
+- `1667cfad6` **"Show more" adds more rows with each press.** It adds 5, then 10, 20 and 40, so 382
+  rows open in 7 presses where they took 76.
+
+**Logs**
+
+- `1667cfad6` **A megabyte in a log is 1,000,000 bytes, as on every screen.** Maximum log size
+  counts the same way, so a log at its limit is 4.6% smaller.
+
+### 🆕 Additions and New Features
+
+**Merging and deleting**
+
+- `1667cfad6` **A merge can show each file it moves.** Press Show each beside the count to read
+  the names a few at a time.
+- `1667cfad6` **The delete sheet shows how many files are in a folder Sift can't change.** Move and
+  Rename are no longer offered for a file in such a folder.
+- `1667cfad6` **Deleting an empty folder is written in History.**
+
+**Swaps**
+
+- `1667cfad6` **A swap that ends with nothing sent says why.** It names the other person's Sift
+  that couldn't be reached, or your tunnel that couldn't carry the swap, in the task, in History
+  and on the receipt.
+- `1667cfad6` **After you end a swap, each side says what it's still adding.**
+- `1667cfad6` **A swap's room line gives three figures.** It shows what the files need, what Sift
+  always leaves free and what the disk has free.
+
+### 🪲 Fixes
+
+**Security**
+
+- `1667cfad6` **A username or a password with a line break is refused.** That holds wherever one
+  is set, and accounts created before the rule still sign in.
+- `1667cfad6` **Sign-in finds a username typed with a space before or after it.**
+
+**Privacy**
+
+- `1667cfad6` **A computer named with an ordinary word is hidden in logs where a computer's name
+  stands.** A name with a digit or a hyphen is hidden everywhere, as before.
+
+**Swaps**
+
+- `1667cfad6` **Start and Join refuse when this device's key won't open.** Sift says to reset the
+  device id, and no longer ends the swap as a lost connection.
+- `1667cfad6` **A saved filter with more than 32 filters says why it offers no files.**
+- `1667cfad6` **A swap says how many files it couldn't compare for want of a fingerprint.**
+
+**Tasks and Activity**
+
+- `1667cfad6` **Paused reads the same on every task row.** `Settings > Tasks and Activity`, Activity
+  and the rows on other screens take it from one answer, and a paused row shows no time.
+- `1667cfad6` **Task rows agree with the queue after a stop and a start.** Scan and Generate no
+  longer say "Last run canceled" when nobody canceled, and Scan isn't "Up to date" while its check
+  for changes still waits.
+- `1667cfad6` **Generate shows a time from about two and a half minutes into an import.** It said
+  "Measuring." until the last few files.
+- `1667cfad6` **A scan of a folder Sift has read before leaves the other rows' times alone.**
+- `1667cfad6` **Run now on Scan covers a library folder that's being scanned.** One more scan of
+  that folder follows the running one.
+- `1667cfad6` **Files queued counts each file once.** It counted a file again for every task
+  waiting on it.
+- `1667cfad6` **A benchmark level whose files failed says "Not measured".** It showed 0.00 files a
+  second.
+
+**Library and scanning**
+
+- `1667cfad6` **The first folder you add from Browse is scanned by itself.** Sift said its files
+  would appear after the benchmark, then waited for you to press Scan now.
+- `1667cfad6` **A folder Windows won't let Sift read is refused when you choose it.** A folder
+  that's gone says so, with the system's reason.
+- `1667cfad6` **A linked or mapped folder shows under the path you followed.**
+- `1667cfad6` **Files gone from the disk are marked missing once.** Their tasks used to fail again
+  at every run.
+- `1667cfad6` **Files whose fingerprint couldn't be read are offered again.** Only a file the
+  decoder refuses twice is written off, and Try again covers them.
+- `1667cfad6` **Deleting a folder goes on past a file the disk keeps.** Sift then says how many
+  files stayed, where the whole delete used to fail.
+- `1667cfad6` **Moving a folder waits up to 5 seconds for a file that's briefly held open.**
+- `1667cfad6` **A list no longer stops at 200 rows.** That was five lists, among them past swaps
+  and the known people in `Settings > Faces`.
+
+**Search**
+
+- `1667cfad6` **A size typed in the search box counts in thousands, as every screen does.** So 5gb
+  means 5 GB as Sift shows it, and the size counts in the filter panel refill after the first
+  start.
+
+**Faces**
+
+- `1667cfad6` **A stash-box that's turned off isn't asked for starter pictures.** People linked
+  only to it leave the count in `Settings > Faces`.
+- `1667cfad6` **Folders named Holiday, Vacation, Family, Friends or Work are never suggested as a
+  person.**
+- `1667cfad6` **Settings no longer says "Running on the Automatic".** It says the CPU, or Automatic
+  with the device it settled on.
+
+**Theater**
+
+- `1667cfad6` **Theater keeps its cells after a reload.** A cell you left empty stays empty, and a
+  second reload keeps the place each video had reached.
+- `1667cfad6` **"Open in Theater" deals the videos in the order you picked.**
+
+**Other**
+
+- `1667cfad6` **The first tour waits until you've answered the models' offer.**
+- `1667cfad6` **Other minor UI improvements.**
+
+### Known limits
+
+- Deleting many files still has a few slow saves: 10 of 1,545 took over 100 ms, the longest 380 ms.
+- While Hidden is locked and holds many files, the last pages of History take about 1.5 s.
+- Generate says "Measuring." for about the first two and a half minutes of an import, and for the
+  whole of a shorter one. Sift holds the time back for 120 seconds after its first figure.
+- Pause on Generate also holds the steps that create only fingerprints.
+
 ## 0.2.6 - 2026-12-27
 
 ### ✨ Changes & Performance Improvements
