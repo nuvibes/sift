@@ -4936,11 +4936,11 @@
   "with:jobs#899056bd": {
    "stage": "db.write",
    "steps": {
-    "20000": 3152,
-    "80000": 3152
+    "20000": 4576,
+    "80000": 4576
    },
    "count": 1,
-   "why": "the claim itself, which now lets one pressed scan go ahead of older pressed work; 1,155 to 1,402 steps, the same at 6,000 and 120,000 waiting rows",
+   "why": "the claim itself, over the queue the walk makes for it: 12 waiting types, one row fallen due, one on a storage that gave way. It costs about 160 steps for each type with a row waiting and none for more rows of a type",
    "per": "page"
   },
   "with:jobs#8b4e6367": {

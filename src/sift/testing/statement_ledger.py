@@ -4,7 +4,8 @@
 The synthetic library is built at two sizes and the real application is booted over each. Every
 screen's reads on open and every press on a handful of files are asked as the admin and as a
 guest, with the budget hearing every statement (`StatementBudget.heard`), so each one comes back
-with SQLite's own count of its work: the same on any machine and under any load. The record
+with SQLite's own count of its work: the same on any machine and under any load, the queue's
+claim included once it reads over a made queue (`_a_made_queue`). The record
 (`tests/gates/data/statement_ledger.json`) keeps, per SQLite version, each statement's steps at
 both sizes, how many times one request runs it, and, where it may grow, what it is priced by.
 """
@@ -569,10 +570,33 @@ STEP = "job a weighed run's step"
 _WORKER = "statement-ledger"
 
 
+#: The waiting work the step's claim reads over, made here. The claim seeks once per waiting type,
+#: per storage that gave way and per row fallen due; what the walk left waiting differs by machine.
+WAITING_TYPES = 12
+_LEFT_WAITING = "DELETE FROM jobs WHERE state = 'queued'"
+# The claim reads every count, a type's at none too; the triggers write a row again when owed.
+_COUNTS_AT_NONE = "DELETE FROM job_tallies WHERE n = 0"
+_GAVE_WAY = "UPDATE jobs SET storage = 'statement-ledger' WHERE id = ?"
+
+
+async def _a_made_queue(queue: Any) -> None:
+    """Drop what the walk left waiting and queue the same few rows on every machine."""
+    async with queue._writing() as connection:
+        await connection.execute(_LEFT_WAITING)
+        await connection.execute(_COUNTS_AT_NONE)
+    for at in range(WAITING_TYPES):
+        await queue.enqueue(f"ledger_waiting_{at:02}", {}, require_handler=False)
+    await queue.enqueue("ledger_due", {}, require_handler=False, run_after=1)
+    gave = await queue.enqueue("ledger_gave_way", {}, require_handler=False)
+    async with queue._writing() as connection:
+        await connection.execute(_GAVE_WAY, (gave,))
+
+
 async def _a_job_step(app: Any) -> None:
     """A Build run claimed as a worker claims it, its weight raised by work handed out beyond it
     (`JobContext.add_to_weight`), then finished: the queue's writes no request makes."""
     queue = part_of_app(app, QUEUE)
+    await _a_made_queue(queue)
     token = _DURING.set(STEP)
     try:
         run_type = RUNS[Family.GENERATE][0]
