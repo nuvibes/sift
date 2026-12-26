@@ -395,6 +395,9 @@ access_part() {  # access_part <k>
     src/sift/slices/player/tests/test_stream.py \
     src/sift/slices/workbench/tests/test_run_counts.py \
     tests/integration/test_every_way_a_file_is_enriched_is_counted.py \
+    src/sift/slices/organize/tests/test_batch.py \
+    src/sift/slices/faces/tests/test_service_matching.py \
+    src/sift/slices/workbench/tests/test_ledger_route.py \
     --cov=sift.kernel.access
 }
 _cov_access_1() { access_part 1; }

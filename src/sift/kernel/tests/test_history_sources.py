@@ -641,6 +641,24 @@ async def test_the_sources_that_were_never_read_each_say_what_happened(
     )
 
 
+async def test_faces_discarded_from_one_file_are_counted_on_one_line(
+    temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    await make_file(temp_db)
+    for at in (40, 60):
+        await temp_db.execute(
+            "INSERT INTO face_ignored (id, asset_id, pile_id, embedding, centroid, created_at)"
+            " VALUES (?, ?, 'pile', X'00', X'00', ?)",
+            (new_id(), ASSET, (ADDED_AT + at) * 1000),
+        )
+
+    events = await history_of_asset(temp_db, access, actors.admin, ASSET)
+
+    assert [(one.what, one.at) for one in events if one.kind == "face_off"] == [
+        (f"2 faces in {ASSET}.mp4 were discarded", ADDED_AT + 60)
+    ]
+
+
 async def test_a_site_a_download_or_a_watermark_names_is_the_way_to_that_site(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:

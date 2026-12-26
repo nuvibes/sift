@@ -231,6 +231,28 @@ def test_an_event_carries_the_verb_the_names_and_the_way_to_them(client: TestCli
     assert one["subjects"][0]["name"] == "beach-day.mp4"
 
 
+def test_a_guest_added_is_a_guest_and_nothing_added_to_the_library(client: TestClient) -> None:
+    guest = sign_in(client, "guest")
+    seed_event(client, subjects=(("login", guest, "ledger-guest"),))
+    sign_in(client, "admin")
+
+    (line,) = ledger(client)["items"]
+
+    assert "".join(one["text"] for one in line["pieces"]) == "Sift added guest ledger-guest"
+
+
+def test_several_things_of_a_kind_each_say_it_where_one_kept_no_name(client: TestClient) -> None:
+    """ "the tags a tag that was deleted and dunes" would say the kind twice."""
+    dunes = ("tag", "01HX00000000000000000TAG01", "dunes")
+    seed_event(client, verb="hidden", subjects=(dunes, ("tag", NEVER_THERE, None)))
+    sign_in(client, "admin")
+
+    (line,) = ledger(client)["items"]
+
+    words = "".join(one["text"] for one in line["pieces"])
+    assert words == "Sift hid a tag that was deleted and the tag dunes (since deleted)"
+
+
 def test_a_subject_that_is_gone_has_a_name_and_no_address(client: TestClient) -> None:
     """The line still says who it was. It does not offer a link that lands on "no such person",
     which reads as a broken screen rather than as a library that has moved on."""
@@ -1200,6 +1222,29 @@ def test_a_run_from_before_failures_were_kept_opens_to_the_reasons_it_has(
 
     assert what.endswith("8 files, 6 failed")
     assert [group["words"] for group in line["detail"]] == ["6 times: It couldn't be read."]
+
+
+def test_a_run_that_failed_for_more_reasons_than_are_kept_says_others_did(
+    client: TestClient,
+) -> None:
+    sign_in(client, "admin")
+    beach, dune = (seed_named_file(client, one) for one in ("beach.mp4", "dune.mp4"))
+    files = [[beach, "beach.mp4"], [dune, "dune.mp4"]]
+    kept = {
+        "total": 7,
+        "files": [{"why": "It couldn't be read.", "n": 2, "files": files}],
+        "others": [{"why": "The disk ran out of room.", "n": 3}],
+    }
+    seed_run(client, {"jobs_failed": 7, "failed": kept})
+
+    line, what = ran_line(client)
+
+    assert what.endswith("8 files, 7 failed")
+    assert [(group["words"], len(group["entries"])) for group in line["detail"]] == [
+        ("2 files: It couldn't be read.", 2),
+        ("3 times: The disk ran out of room.", 0),
+        ("Others failed too, too many to list.", 0),
+    ]
 
 
 def test_a_run_with_no_reason_on_record_says_so(client: TestClient) -> None:
