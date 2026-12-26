@@ -34,9 +34,9 @@ defaults:
     shell: bash
 
 # `github.workflow` is the caller's name in a called run, so the suite's own quick checks and a
-# run started by hand are in different groups and neither cancels the other.
+# run started by hand are in different groups and neither cancels the other. So is the suite's night.
 concurrency:
-  group: quick-${{ github.workflow }}-${{ github.ref }}
+  group: quick-${{ github.workflow }}-${{ github.event_name == 'schedule' && 'night-' || '' }}${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -3,7 +3,8 @@
 
     python scripts/ci_seconds.py <run>...
 
-Each <run> is a folder holding one suite run's `outcomes-*` artifacts, as
+Each <run> is a folder holding one whole suite run's `outcomes-*` artifacts (a push may have run a
+part, and what no run here timed loses its line), as
 `gh run download <id> --pattern 'outcomes-*' --dir <run>` leaves them: a `*.file-seconds` for each
 test session (written by `pytest --outcomes`) and the coverage shards' `*.gate-seconds` (written by
 scripts/coverage_gates.sh). A folder holding `*.file-seconds` itself is read as one run of the

@@ -542,25 +542,17 @@ def nightly(cron: str) -> bool:
     return re.fullmatch(r"\d+ \d+ \* \* \*", cron) is not None
 
 
-def weekly(cron: str) -> bool:
-    """One named day of the week and one time of it."""
-    return re.fullmatch(r"\d+ \d+ \* \* \d", cron) is not None
-
-
 @pytest.mark.parametrize(
-    "cron", ["17 3 * * *", "17 3 * * 1-5", "17 3 * * 1,4", "17 3 */2 * *", "17 */6 * * 1"]
+    "cron", ["17 3 * * 1", "17 3 * * 1-5", "17 3 * * 1,4", "17 3 */2 * *", "17 */6 * * *"]
 )
-def test_a_schedule_of_more_than_one_day_a_week_is_not_weekly(cron: str) -> None:
-    assert not weekly(cron)
-    assert weekly("17 3 * * 1") and not nightly("17 3 * * 1") and nightly("17 3 * * *")
+def test_a_schedule_that_misses_a_day_or_repeats_in_one_is_not_nightly(cron: str) -> None:
+    assert not nightly(cron) and nightly("17 3 * * *")
 
 
-def test_the_suite_is_scheduled_weekly_and_never_nightly() -> None:
-    """Its concurrency group cancels the run before, so a night of it could stop a push's run, and
-    it is twenty jobs."""
+def test_the_whole_suite_is_owed_every_night() -> None:
+    """A push runs only what its change can reach, so the rest is run by the next morning."""
     found = crons(workflow(WORKFLOWS / "suite.yml"))
-    oftener = [cron for cron in found if not weekly(cron)]
-    assert found and not oftener, f"suite.yml is scheduled {oftener or 'never'}, not weekly"
+    assert len(found) == 1 and nightly(found[0]), f"suite.yml is scheduled {found or 'never'}"
 
 
 def test_the_browser_run_starts_every_night_and_by_hand() -> None:
@@ -588,24 +580,34 @@ def run_scripts() -> list[tuple[str, str]]:
     ]
 
 
-def test_a_night_and_a_suite_run_never_cancel_each_other() -> None:
-    """A called workflow reads the caller's `github.workflow` and `github.ref`, and its own group."""
+#: What sets a night's group apart, in the one form this reads.
+NIGHT = "${{ github.event_name == 'schedule' && 'night-' || '' }}"
 
-    def group(file: str, started: str) -> str:
+
+def test_a_night_and_a_suite_run_never_cancel_each_other() -> None:
+    """A called workflow reads the caller's `github` context, and its own group."""
+
+    def group(file: str, started: str, event: str) -> str:
         found = str(workflow(WORKFLOWS / file)["concurrency"]["group"])
+        found = found.replace(NIGHT, "night-" if event == "schedule" else "")
         for context, value in (("workflow", started), ("ref", "refs/heads/main")):
             found = found.replace(f"${{{{ github.{context} }}}}", value)
         assert "${{" not in found, f"{file}: cannot read the group {found!r}. Teach this the form"
         return found
 
     groups = [
-        group("suite.yml", "suite"),
-        group("browser.yml", "suite"),
-        group("browser.yml", "browser"),
+        group(file, started, event)
+        for file, started, event in (
+            ("suite.yml", "suite", "push"),
+            ("suite.yml", "suite", "schedule"),
+            ("quick.yml", "suite", "push"),
+            ("quick.yml", "suite", "schedule"),
+            ("browser.yml", "suite", "push"),
+            ("browser.yml", "suite", "schedule"),
+            ("browser.yml", "browser", "schedule"),
+        )
     ]
-    assert len(set(groups)) == 3, (
-        f"the suite, the run it calls and the night share a group: {groups}"
-    )
+    assert len(set(groups)) == len(groups), f"runs that would cancel each other: {groups}"
 
 
 def test_a_list_of_test_files_that_fails_to_be_read_stops_its_step() -> None:
@@ -641,7 +643,8 @@ def test_a_push_runs_quick_inside_the_suite_and_nothing_heavy_before_it() -> Non
     # Skipped only as every job of the suite is, never by a condition of its own.
     assert jobs["quick"]["if"] == jobs["ungated"]["if"]
     for name in ("ungated", "authz", "coverage", "e2e", "shipped"):
-        assert jobs[name]["needs"] == ["quick"], f"suite.yml:{name} starts before quick has passed"
+        needs = jobs[name]["needs"]
+        assert needs == ["quick", "chosen"], f"suite.yml:{name} starts before quick has passed"
 
 
 def test_the_client_tests_are_sharded_and_their_reach_is_read_once_over_all_of_them() -> None:

@@ -1,7 +1,15 @@
 name: suite
 
 # The whole Python suite, the browser run (browser.yml), and the tools the installer ships, run for
-# real. On every push to main, weekly, and whenever it is dispatched by hand.
+# real. Everything whenever it is dispatched by hand, and every night unless a whole run already
+# passed on the same tree; on a push to main, what the change since the last whole run can reach.
+#
+# The job `chosen` decides that (scripts/chosen.py) and prints it. Every job starts on every run:
+# one with nothing to run says so in its first step and skips the rest, because a job that is not
+# there reads like one that passed. So no `paths:` filter, and no `if:` of a job reads the choice.
+# A whole run leaves the artifact `whole-run-<tree>` when it ends, red or green: the newest green
+# one on main is what the next push is compared with, and the newest of a tree is what a release
+# asks for (scripts/whole_runs.py).
 #
 # A gate's run is its tests' run: the per-module coverage gates run almost every test file, so the
 # suite is those gates in shards, the files no gate names in one job (`ungated`), and the
@@ -9,7 +17,9 @@ name: suite
 # in none of the three.
 #
 # A push's own run is the run for that commit. One group holds every run of a branch and a new
-# run cancels the one before, so a second start by hand after a push throws the first away.
+# run cancels the one before, so a second start by hand after a push throws the first away. The
+# night has a group of its own here and in the workflows this calls: a push that runs a part would
+# otherwise cancel the one run that owes the rest.
 #
 # A private copy of this repository has a monthly allowance of Actions minutes that one run takes
 # a large share of, so there every job waits to be dispatched; a public one runs on the schedule.
@@ -30,7 +40,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 # Each job states the permissions it needs, and the workflow grants none by default.
@@ -42,7 +52,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: suite-${{ github.ref }}
+  group: suite-${{ github.event_name == 'schedule' && 'night-' || '' }}${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,28 +65,68 @@ jobs:
       contents: read
       actions: read
 
+  # What this run runs, in its summary and for the jobs below: `not_run` holds each job with why it
+  # does not run, and nothing for one that does. Every commit is fetched, for the comparison.
+  chosen:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      not_run: ${{ steps.choice.outputs.not_run }}
+      everything: ${{ steps.choice.outputs.everything }}
+      base: ${{ steps.choice.outputs.base }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: What this run runs
+        id: choice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/coverage_gates.sh --gates 16 > "$RUNNER_TEMP/gates.txt"
+          base="$(python3 scripts/whole_runs.py last "$GITHUB_REPOSITORY")"
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          passed="$(python3 scripts/whole_runs.py passed "$GITHUB_REPOSITORY" "$tree")"
+          python3 scripts/chosen.py decide "$RUNNER_TEMP/gates.txt" --event "$GITHUB_EVENT_NAME" \
+            --base "$base" --passed "$passed" --output "$GITHUB_OUTPUT" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The test files no coverage gate names, most of them the repository's own rules. Read off the
   # gates themselves (scripts/coverage_gates.sh --paths), so a new file is run here until a gate
   # names it. The only tests here that run with no coverage measured beside them.
   ungated:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick]
+    needs: [quick, chosen]
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
       contents: read
     env:
+      NOT_RUN: ${{ fromJSON(needs.chosen.outputs.not_run).ungated }}
       CI: "true"
       # The slowest tests of the job, in its log.
       PYTEST_ADDOPTS: "--durations=25"
     steps:
+      - name: Not run
+        if: env.NOT_RUN != ''
+        run: |
+          echo "not run: $NOT_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.NOT_RUN == ''
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare-suite
+        if: env.NOT_RUN == ''
       # Through a file, so a list that could not be read stops the step: pytest given no name runs
       # every test there is.
       - name: The files no gate names
+        if: env.NOT_RUN == ''
         run: |
           set -euo pipefail
           bash scripts/coverage_gates.sh --paths \
@@ -85,30 +135,38 @@ jobs:
           [ "${#files[@]}" -gt 0 ]
           uv run pytest -n auto --reruns 2 -rR --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
       - uses: ./.github/actions/outcomes
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         with:
           name: ungated
 
   # The one test file kept out of both: every route put to every role.
   authz:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick]
+    needs: [quick, chosen]
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
       contents: read
     env:
+      NOT_RUN: ${{ fromJSON(needs.chosen.outputs.not_run).authz }}
       CI: "true"
       # The slowest tests of the job, in its log.
       PYTEST_ADDOPTS: "--durations=25"
     steps:
+      - name: Not run
+        if: env.NOT_RUN != ''
+        run: |
+          echo "not run: $NOT_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.NOT_RUN == ''
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare-suite
+        if: env.NOT_RUN == ''
       # Through a file, so a list that could not be read stops the step: pytest given no name runs
       # every test there is.
       - name: Every route, every role
+        if: env.NOT_RUN == ''
         run: |
           set -euo pipefail
           uv run python .github/scripts/shard_tests.py --alone > "$RUNNER_TEMP/alone.txt"
@@ -116,7 +174,7 @@ jobs:
           [ "${#files[@]}" -gt 0 ]
           uv run pytest -n auto --reruns 2 -rR --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
       - uses: ./.github/actions/outcomes
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         with:
           name: authz
 
@@ -136,7 +194,7 @@ jobs:
   # work on a shared machine, and a runner has none.
   coverage:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick]
+    needs: [quick, chosen]
     strategy:
       fail-fast: false
       matrix:
@@ -146,20 +204,27 @@ jobs:
     permissions:
       contents: read
     env:
+      NOT_RUN: ${{ fromJSON(needs.chosen.outputs.not_run)[format('coverage-{0}', matrix.shard)] }}
       CI: "true"
       # The slowest tests of each gate, in the job's log.
       PYTEST_ADDOPTS: "--durations=25"
     steps:
+      - name: Not run
+        if: env.NOT_RUN != ''
+        run: |
+          echo "not run: $NOT_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.NOT_RUN == ''
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare-suite
+        if: env.NOT_RUN == ''
 
       # The query parser against arbitrary input, with a fixed seed so a failure reproduces. It is
       # hand-written and fed whatever is typed into a search box, and it decides what reaches an
       # FTS5 match expression. Once, in the first shard.
       - name: The query parser holds against arbitrary input
-        if: matrix.shard == 1
+        if: ${{ matrix.shard == 1 && env.NOT_RUN == '' }}
         run: |
           uv run pytest src/sift/slices/search/tests/test_properties.py \
             -p no:randomly --hypothesis-seed=0
@@ -167,20 +232,21 @@ jobs:
       # Stopped before the job's own limit: a step that runs out fails, and the steps after it
       # still keep what the finished gates left; a job that runs out is cancelled and keeps nothing.
       - name: The coverage gates hold at 100 percent
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         timeout-minutes: 88
         run: |
           COV_PYTEST_ARGS="--reruns 2 -rR --outcomes $RUNNER_TEMP/outcomes" SIFT_CI_JOBS="$(nproc)" \
             COV_TIMES_FILE="$RUNNER_TEMP/outcomes/shard.gate-seconds" \
+            COV_FAILED_FILE="$RUNNER_TEMP/outcomes/shard.gate-failed" \
             COV_PARTS="$RUNNER_TEMP/coverage-parts" \
             bash scripts/coverage_gates.sh --shard "${{ matrix.shard }}/16"
       - uses: ./.github/actions/outcomes
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         with:
           name: coverage-${{ matrix.shard }}
       # What this shard's parts of a gate in parts measured, for the job that takes the whole.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         with:
           name: coverage-parts-${{ matrix.shard }}
           path: ${{ runner.temp }}/coverage-parts/
@@ -191,34 +257,45 @@ jobs:
   # (scripts/coverage_gates.sh, cov_part). Its 100% is taken here, from the parts together.
   coverage-whole:
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [coverage]
+    needs: [chosen, coverage]
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
       contents: read
       actions: read
     env:
+      NOT_RUN: ${{ fromJSON(needs.chosen.outputs.not_run)['coverage-whole'] }}
       CI: "true"
     steps:
+      - name: Not run
+        if: env.NOT_RUN != ''
+        run: |
+          echo "not run: $NOT_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.NOT_RUN == ''
         with:
           persist-credentials: false
       - uses: ./.github/actions/python
+        if: env.NOT_RUN == ''
       - name: Every shard's parts
+        if: env.NOT_RUN == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
             --pattern 'coverage-parts-*' --dir "$RUNNER_TEMP/coverage-parts"
       - name: The gates in parts hold at 100 percent
+        if: env.NOT_RUN == ''
         run: bash scripts/coverage_gates.sh --whole "$RUNNER_TEMP/coverage-parts"
 
   # The app in a real browser, in a workflow of its own (browser.yml), which every night starts too.
   # Its lists and its artifacts are this run's, so the last job reads them with the others.
   e2e:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick]
+    needs: [quick, chosen]
     uses: ./.github/workflows/browser.yml
+    with:
+      not_run: ${{ fromJSON(needs.chosen.outputs.not_run).e2e }}
     permissions:
       contents: read
 
@@ -227,60 +304,76 @@ jobs:
   # look at what came out: an ffmpeg can accept an argument, write nothing and exit 0.
   shipped:
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
-    needs: [quick]
+    needs: [quick, chosen]
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
       contents: read
     env:
+      NOT_RUN: ${{ fromJSON(needs.chosen.outputs.not_run).shipped }}
       CI: "true"
     steps:
+      - name: Not run
+        if: env.NOT_RUN != ''
+        run: |
+          echo "not run: $NOT_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.NOT_RUN == ''
         with:
           persist-credentials: false
       - uses: ./.github/actions/prepare-suite
+        if: env.NOT_RUN == ''
 
       - name: The ingress gate holds against the ffmpeg that ships
+        if: env.NOT_RUN == ''
         run: uv run python scripts/check_ingress_corpus.py src/sift/kernel/tests/fixtures/ingress
 
       - name: The face runtime works, and no model ships
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         run: uv run python scripts/check_face_runtime.py
 
       - name: A still comes out of the ffmpeg that ships
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         run: uv run python scripts/check_derivatives.py src/sift/kernel/tests/fixtures/ingress
 
       - name: An animated WebP is readable with the tools that ship
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         run: uv run python scripts/check_animated_webp.py src/sift/kernel/tests/fixtures/ingress
 
       - name: The repair runs on the ffmpeg that ships
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         run: uv run python scripts/check_remux.py
 
       - name: Compressing runs on the ffmpeg that ships
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         run: uv run python scripts/check_compress.py
 
       - name: Measuring the machine runs on the ffmpeg that ships
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOT_RUN == '' }}
         run: uv run python scripts/check_selftest.py
 
   # Every job's flaky tests in one list: in this job's summary, and as the artifact `flaky-tests`.
   flaky:
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [ungated, authz, coverage, e2e]
+    needs: [chosen, ungated, authz, coverage, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
+    env:
+      NOT_RUN: ${{ fromJSON(needs.chosen.outputs.not_run).flaky }}
     steps:
+      - name: Not run
+        if: env.NOT_RUN != ''
+        run: |
+          echo "not run: $NOT_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.NOT_RUN == ''
         with:
           persist-credentials: false
       - name: Every job's lists
+        if: env.NOT_RUN == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -289,7 +382,71 @@ jobs:
             --dir "$RUNNER_TEMP/outcomes" || echo "::warning::No job uploaded its lists."
           python3 .github/scripts/outcomes.py run "$RUNNER_TEMP/outcomes" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: env.NOT_RUN == ''
         with:
           name: flaky-tests
           path: ${{ runner.temp }}/outcomes/flaky-tests.txt
           retention-days: 30
+
+  # After every job: a run that ran everything leaves its record, by the tree it ran on.
+  # And which of a whole run's reds rule d would have skipped, on each push since the base.
+  whole:
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    needs: [quick, chosen, ungated, authz, coverage, coverage-whole, e2e, shipped, flaky]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      EVERYTHING: ${{ needs.chosen.outputs.everything }}
+      BASE: ${{ needs.chosen.outputs.base }}
+      RESULTS: ${{ join(needs.*.result, ' ') }}
+      SHIPPED: ${{ needs.shipped.result }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Whether this was a whole run, and how it ended
+        id: record
+        run: |
+          set -euo pipefail
+          if [ "$EVERYTHING" != true ]; then
+            echo "Not a whole run: it leaves no record." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "$GITHUB_SHA" > "$RUNNER_TEMP/whole-run.txt"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          if tr ' ' '\n' <<< "$RESULTS" | grep -qvx success; then
+            echo "A whole run that did not pass, on the tree $tree: $RESULTS" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "A whole run that passed, on the tree $tree." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.record.outputs.tree != ''
+        with:
+          name: whole-run-${{ steps.record.outputs.tree }}
+          path: ${{ runner.temp }}/whole-run.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+      # A count for people to read: failing to take it is no fault of the commit.
+      - name: The reds rule d would have skipped
+        if: ${{ !cancelled() && env.EVERYTHING == 'true' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/failed"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'outcomes-coverage-*' \
+            --dir "$RUNNER_TEMP/failed" || echo "::warning::No shard uploaded its lists."
+          if [ "$SHIPPED" = failure ]; then
+            echo "the job shipped" > "$RUNNER_TEMP/failed/shipped.gate-failed"
+          fi
+          bash scripts/coverage_gates.sh --gates 16 > "$RUNNER_TEMP/gates.txt"
+          python3 scripts/whole_runs.py pushes "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/pushes.txt"
+          python3 scripts/chosen.py reds "$RUNNER_TEMP/gates.txt" --base "$BASE" \
+            --failed "$RUNNER_TEMP/failed" < "$RUNNER_TEMP/pushes.txt" | tee -a "$GITHUB_STEP_SUMMARY"

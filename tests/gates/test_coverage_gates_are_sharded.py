@@ -310,7 +310,8 @@ def test_the_suite_keeps_each_shards_parts_and_one_job_takes_the_whole() -> None
     ]
     assert [one["name"] for one in kept] == ["coverage-parts-${{ matrix.shard }}"]
     whole = jobs["coverage-whole"]
-    assert whole["needs"] == ["coverage"] and whole["runs-on"] == jobs["coverage"]["runs-on"]
+    assert whole["needs"] == ["chosen", "coverage"]
+    assert whole["runs-on"] == jobs["coverage"]["runs-on"]
     steps = "\n".join(str(step.get("run", "")) for step in whole["steps"])
     assert "--pattern 'coverage-parts-*'" in steps
     assert 'coverage_gates.sh --whole "$RUNNER_TEMP/coverage-parts"' in steps

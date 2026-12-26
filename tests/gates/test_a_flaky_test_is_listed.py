@@ -185,7 +185,7 @@ def test_every_suite_job_that_runs_tests_retries_and_lists(path: Path, name: str
 
 def test_the_suite_combines_every_jobs_lists() -> None:
     job = jobs(SUITE)["flaky"]
-    assert set(job["needs"]) == {"ungated", "authz", "coverage", "e2e"}
+    assert set(job["needs"]) == {"chosen", "ungated", "authz", "coverage", "e2e"}
     assert "outcomes.py run" in scripts(job)
     assert "!cancelled()" in job["if"], "a failed job would skip the list of what was flaky"
 

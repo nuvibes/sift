@@ -28,6 +28,8 @@
 #   scripts/coverage_gates.sh            run every coverage gate, report, exit with the failure count
 #   scripts/coverage_gates.sh --jobs     print the concurrency budget and exit
 #   scripts/coverage_gates.sh --paths    print every test path a gate names, one a line, and exit
+#   scripts/coverage_gates.sh --gates N  print what every gate hands pytest, dealt into N shards: a
+#                                        shard, a gate and one path or option a line, tabs between
 #   scripts/coverage_gates.sh --shard K/N [--list]
 #                                        run (or list) only shard K of N, dealt by how long each
 #                                        gate takes (cov_take_shard below)
@@ -39,7 +41,8 @@
 # and the results the caller formats: COV_RCS, COV_SECS and the captured output under COV_DIR.
 #
 # COV_TIMES_FILE names a file to write each gate's seconds and label into, a gate a line, in the
-# shape of coverage_gate_seconds.tsv: the hosted suite keeps it with the run.
+# shape of coverage_gate_seconds.tsv: the hosted suite keeps it with the run. COV_FAILED_FILE names
+# one for the labels of the gates that failed, empty when none did.
 
 # ---------------------------------------------------------------------------------------------
 # The concurrency budget. One number, honoured by the fan-out below AND by the full suite, because
@@ -229,10 +232,10 @@ _find_uv() {
   export UV
 }
 
-# Every test path the gates name, one a line, sorted: each gate is called with the run itself
-# replaced by a line for each path, so there is no second reading of the list to drift. The suite
-# runs what is left (.github/scripts/shard_tests.py --ungated).
-cov_test_paths() {
+# What each gate in the lists hands pytest, a line each: the gate's label, a tab, one path or
+# option. Each gate is called with the run itself replaced by those lines, so there is no second
+# reading of the list to drift.
+cov_handed() {
   (
     # shellcheck disable=SC2329  # called by the gate functions run below
     cov_part() { shift 3; cov_measured 0 "$@"; }
@@ -240,14 +243,34 @@ cov_test_paths() {
     cov_measured() {
       local one
       shift
-      for one in "$@"; do
-        case "$one" in --*) ;; *) printf '%s\n' "$one" ;; esac
-      done
+      for one in "$@"; do printf '%s\t%s\n' "${COV_LABELS[$at]}" "$one"; done
     }
-    local gate
-    for gate in "${COV_FNS[@]}"; do "$gate" || exit; done
-  ) | sort -u
+    local at
+    for (( at = 0; at < ${#COV_FNS[@]}; at++ )); do "${COV_FNS[$at]}" || exit; done
+  )
+}
+
+# Every test path the gates name, one a line, sorted. The suite runs what is left
+# (.github/scripts/shard_tests.py --ungated).
+cov_test_paths() {
+  cov_handed | cut -f2 | sed '/^--/d' | sort -u
   return "${PIPESTATUS[0]}"
+}
+
+# The same over every shard of N, each line led by its shard: what scripts/chosen.py reads.
+cov_dealt() {  # cov_dealt N
+  local k
+  if ! [[ "${1:-}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "coverage_gates.sh: --gates wants how many shards there are, not '${1:-}'" >&2
+    return 2
+  fi
+  for (( k = 1; k <= $1; k++ )); do
+    (
+      cov_take_shard "$k" "$1" || exit
+      cov_handed | sed "s/^/$k\t/"
+      exit "${PIPESTATUS[0]}"
+    ) || return
+  done
 }
 
 _cov() { cov_measured 100 "$@"; }  # _cov <test-path>... <--cov=...>...
@@ -1543,6 +1566,11 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     exit
   fi
 
+  if [ "${1:-}" = "--gates" ]; then
+    cov_dealt "${2:-}"
+    exit
+  fi
+
   if [ "${1:-}" = "--whole" ]; then
     [ -d "${2:-}" ] || { echo "coverage_gates.sh: --whole wants the folder the parts were kept in" >&2; exit 2; }
     failed=0
@@ -1591,6 +1619,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     fi
   done
   [ -n "${COV_TIMES_FILE:-}" ] && cov_write_times "$COV_TIMES_FILE"
+  [ -n "${COV_FAILED_FILE:-}" ] && printf '%s\n' "${failed[@]}" | sed '/^$/d' > "$COV_FAILED_FILE"
   cov_gates_cleanup
 
   if [ "${#failed[@]}" -gt 0 ]; then
