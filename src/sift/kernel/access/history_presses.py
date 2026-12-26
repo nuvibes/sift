@@ -325,24 +325,23 @@ _FOLD_GAP = (
     f" WHEN {_SETTING_KEY} IS NOT NULL THEN {FEED_SITTING_GAP} ELSE {FEED_FOLD_GAP} END"
 )
 
-#: The press marks, as columns added to the record: the key and the gap generated from the act's own
+#: The press marks, as columns of the record: the key and the gap generated from the act's own
 #: row, and whether a press opens or closes on it, kept by `PRESS_TRIGGERS`.
-PRESS_COLUMNS: Final = (
-    (
-        "fold_key",
-        "ALTER TABLE workbench_decisions ADD COLUMN fold_key TEXT"
-        f" GENERATED ALWAYS AS ({_FOLD_KEY}) VIRTUAL",
-    ),
-    (
-        "fold_gap",
-        f"ALTER TABLE workbench_decisions ADD COLUMN fold_gap INTEGER"
-        f" GENERATED ALWAYS AS ({_FOLD_GAP}) VIRTUAL",
-    ),
-    ("opens", "ALTER TABLE workbench_decisions ADD COLUMN opens INTEGER NOT NULL DEFAULT 1"),
-    ("closes", "ALTER TABLE workbench_decisions ADD COLUMN closes INTEGER NOT NULL DEFAULT 1"),
+_PRESS_SPELLED: Final = (
+    ("fold_key", f"fold_key TEXT GENERATED ALWAYS AS ({_FOLD_KEY}) VIRTUAL"),
+    ("fold_gap", f"fold_gap INTEGER GENERATED ALWAYS AS ({_FOLD_GAP}) VIRTUAL"),
+    ("opens", "opens INTEGER NOT NULL DEFAULT 1"),
+    ("closes", "closes INTEGER NOT NULL DEFAULT 1"),
     # Which press the act is in: one label for every act of a press and no other, kept when the
     # press's opening goes, so what is stored per press can be grouped by it.
-    ("press_id", "ALTER TABLE workbench_decisions ADD COLUMN press_id TEXT"),
+    ("press_id", "press_id TEXT"),
+)
+
+#: The same columns twice over: inside a new library's CREATE, and added to an older record.
+PRESS_COLUMNS_MADE: Final = ",\n  ".join(spelled for _column, spelled in _PRESS_SPELLED)
+PRESS_COLUMNS: Final = tuple(
+    (column, f"ALTER TABLE workbench_decisions ADD COLUMN {spelled}")
+    for column, spelled in _PRESS_SPELLED
 )
 
 #: The seeks the marks and the feed make: an act's neighbours of its key, a press's opening, the
