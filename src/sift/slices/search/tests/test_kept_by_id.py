@@ -660,3 +660,17 @@ async def test_a_database_with_no_theater_walls_has_no_cells_to_bring_forward(
             assert await schema._cells_by_id(connection) == (0, 0)
     finally:
         await database.close()
+
+
+def test_an_old_refusal_sent_to_be_kept_is_respelled_and_a_filter_with_none_is_untouched(
+    client: TestClient, world: World
+) -> None:
+    """A page opened before an update still sends the refusal inside the quotes."""
+    sign_in(client, "admin")
+    old = {"name": "Old", "kind": "asset", "query": "q=tags%3A%22-beach%22&media=video"}
+    assert client.post("/api/search/saved", json=old).status_code == 204
+    assert _stored(client) == f"q=-tags%3A{world.tag_beach}&media=video"
+
+    nothing = {"name": "Old", "kind": "asset", "query": "q=tags%3A%22-nowhere%22&media=video"}
+    assert client.post("/api/search/saved", json=nothing).status_code == 204
+    assert _stored(client) == nothing["query"]

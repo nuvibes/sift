@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.datastructures import QueryParams
 
+from sift.kernel import wiring
 from sift.kernel.access import Role, Viewer
+from sift.slices import search
 from sift.slices.search.filter_fields import Problem
 from sift.slices.search.filters import (
     MAX_TERMS,
@@ -182,3 +186,25 @@ def test_no_model_ranks_a_search_that_is_refused() -> None:
         compiler.narrow(Viewer(id="viewer", role=Role.GUEST), params, by_meaning=True, need=10)
     )
     assert [tuple(one) for one in narrowed.problems] == [("", "", REASON, "too_many")]
+
+
+def test_a_saved_search_past_the_most_is_named_to_its_user_alone(
+    client: TestClient, world: World
+) -> None:
+    admin = Viewer(id=sign_in(client, "admin"), role=Role.ADMIN)
+    for name, count in (("Many", MAX_TERMS + 1), ("Few", MAX_TERMS)):
+        kept = {"name": name, "kind": "asset", "query": "tags=" + "|".join(_some(count))}
+        assert client.post("/api/search/saved", json=kept).status_code == 204
+    ids = {one["name"]: one["id"] for one in client.get("/api/search/saved").json()["items"]}
+    service = wiring.part_of_app(cast(FastAPI, client.app), search.SERVICE)
+
+    def asked(viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
+        return client.portal.call(service.past_the_most, viewer, saved_id)  # type: ignore[union-attr]
+
+    assert asked(admin, ids["Many"]) == ("Many", MAX_TERMS)
+    assert asked(admin, ids["Few"]) is None
+    # Another user with one past the most of their own is not answered for this one.
+    guest = Viewer(id=sign_in(client, "guest"), role=Role.GUEST)
+    theirs = {"name": "Theirs", "kind": "asset", "query": "tags=" + "|".join(_some(MAX_TERMS + 1))}
+    assert client.post("/api/search/saved", json=theirs).status_code == 204
+    assert asked(guest, ids["Many"]) is None
