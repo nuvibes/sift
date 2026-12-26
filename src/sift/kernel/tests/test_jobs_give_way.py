@@ -26,7 +26,7 @@ from sift.kernel.jobs import (
     schema,
 )
 from sift.kernel.jobs.queue_claim import _CLAIM, claim_parameters
-from sift.kernel.lanes import GaveWay, StorageLanes
+from sift.kernel.lanes import GaveWay, StoppedAnswering, StorageLanes
 from sift.kernel.tests.jobs_helpers import WORKER, noop_handler, wait_for_state
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
@@ -480,8 +480,13 @@ async def test_a_lookup_that_fails_leaves_the_siblings_unmarked_and_the_settle_w
     assert len(await job_queue.waiting_siblings(top, "probe")) == 2, "none marked"
 
 
+@pytest.mark.parametrize(
+    "error",
+    [GaveWay(NAS.key), StoppedAnswering(Path("/nas/slow/1"), NAS.key)],
+    ids=["a full lane", "a storage that stopped answering"],
+)
 async def test_a_give_way_the_fence_refuses_is_lost_and_marks_no_sibling(
-    job_queue: JobQueue,
+    job_queue: JobQueue, error: Exception
 ) -> None:
     """The job stopped being this worker's while it gave way: the row stays as its holder left
     it and no sibling is marked for a storage this worker never settled."""
@@ -494,11 +499,15 @@ async def test_a_give_way_the_fence_refuses_is_lost_and_marks_no_sibling(
         claimed = await job_queue.claim(WORKER)
     assert claimed is not None
 
-    async def never(assets: Sequence[str]) -> dict[str, str]:
-        raise AssertionError(f"looked up {assets}")
+    looked_up: list[str] = []
 
-    pool = WorkerPool(job_queue, concurrency=1, storages_of=never)
-    assert await pool._record(claimed, "someone-else", GaveWay(NAS.key)) == "lost"
+    async def noted(assets: Sequence[str]) -> dict[str, str]:
+        looked_up.extend(assets)
+        return await by_name(assets)
+
+    pool = WorkerPool(job_queue, concurrency=1, storages_of=noted)
+    assert await pool._record(claimed, "someone-else", error) == "lost"
+    assert looked_up == []
     row = await job_queue.get(first)
     assert row is not None and row.state is JobState.RUNNING, "still the holder's"
     assert len(await job_queue.waiting_siblings(top, "probe")) == 1, "the sibling unmarked"

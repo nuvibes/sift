@@ -31,6 +31,7 @@ from sift.kernel.access import (
     viewer_orders,
     viewer_words,
     visibility,
+    visibility_by_media,
     visibility_deferred,
     visibility_refill,
     visibility_withdrawing,
@@ -638,6 +639,35 @@ async def test_a_library_from_before_takes_the_new_triggers_without_writing_a_ro
                 await kept.keep_true(connection)
     assert "visibility.taken_files_left" in {line["event"] for line in said}
     assert not [line for line in said if "rebuil" in line["event"] or "repair" in line["event"]]
+    await _press(moving, None)
+    await _whole(moving)
+
+
+@pytest.mark.parametrize(
+    ("version", "step", "said"),
+    [
+        (35, visibility.fold_on_the_key, "visibility.fold_on_the_key"),
+        (38, visibility.refill_who_lost_many, "visibility.lost_files_refilled"),
+    ],
+)
+async def test_a_library_from_a_version_that_kept_other_triggers_counts_as_before(
+    moving: Moving, version: int, step: Callable[[Connection], Awaitable[None]], said: str
+) -> None:
+    """The step alone leaves this build's triggers, a start from its version runs it, and nothing
+    stored is rebuilt."""
+    async with moving.database.write() as connection:
+        with structlog.testing.capture_logs() as logged:
+            await visibility._drop_triggers(connection)
+            await step(connection)
+            await visibility.keep_true(connection)
+            alone = len(logged)
+            await visibility._drop_triggers(connection)
+            await visibility.initialize(connection, version)
+            await visibility.keep_true(connection)
+    events = [str(line["event"]) for line in logged]
+    assert said in events[:alone] and said in events[alone:]
+    assert not [one for one in events if "rebuil" in one or "repair" in one]
+    await visibility_by_media.fill_in_background(moving.database)
     await _press(moving, None)
     await _whole(moving)
 

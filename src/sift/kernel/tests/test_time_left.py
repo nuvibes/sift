@@ -533,3 +533,57 @@ def test_a_press_first_read_late_counts_the_tasks_still_timed_before_it() -> Non
     assert pace._ended_since(["generate_file"], press, 120.0) == 30
     pace.done(FILE, 151.0, 4.0)
     assert pace._ended_since(["generate_file"], press, 120.0) == 31
+
+
+def test_past_the_presses_kept_the_one_read_first_is_counted_afresh() -> None:
+    pace, of = time_left.TaskPace(), ["generate_file"]
+    for at in range(20):
+        pace.done(FILE, 100.0 + at, 4.0)
+    presses = [float(at) for at in range(time_left.PRESSES_COUNTED + 1)]
+    assert [pace._ended_since(of, press, 0.0) for press in presses] == [20] * len(presses)
+    for at in range(5):
+        pace.done(FILE, 200.0 + at, 4.0)
+    # What was counted when a kept press was first read still counts, however late it is asked.
+    assert [pace._ended_since(of, press, 1000.0) for press in presses[1:]] == [25] * (
+        len(presses) - 1
+    )
+    assert pace._ended_since(of, presses[0], 1000.0) == 0
+
+
+VIDEO, PICTURE, PREVIEW = ("thumbnail", "video"), ("thumbnail", "image"), ("preview", "image")
+
+
+def test_a_kind_the_minutes_would_price_below_nothing_keeps_its_live_price() -> None:
+    """Minutes with more of both kinds that took half as long: fitted alone, a video would give
+    time back."""
+    prices = {VIDEO: 1.0, PICTURE: 0.05}
+    minutes = [({VIDEO: 2, PICTURE: 600}, 60.0), ({VIDEO: 40, PICTURE: 1200}, 30.0)] * 90
+    found = time_left.fitted_elapsed(minutes, prices)
+    assert found is not None
+    assert found.prices == pytest.approx(prices)
+    # The newest ten minutes: 660 worker seconds at the live prices, in 450 seconds.
+    assert found.elapsed == pytest.approx({VIDEO: 450 / 660, PICTURE: 0.05 * 450 / 660})
+
+
+def test_a_type_the_newest_minutes_had_none_of_is_priced_by_the_ones_that_did() -> None:
+    prices = {PICTURE: 0.05, PREVIEW: 0.5}
+    mix = ((600, 300), (900, 150), (300, 450))
+    early = [({PICTURE: p, PREVIEW: v}, p * 0.05 + v * 0.1) for p, v in mix * 50]
+    late = [({PICTURE: 1200}, 60.0)] * time_left.FIT_HELD
+    found = time_left.fitted_elapsed([*early, *late], prices)
+    assert found is not None
+    assert found.elapsed[PICTURE] == pytest.approx(0.05)
+    assert found.elapsed[PREVIEW] == pytest.approx(0.1, rel=0.05), "a fifth of its live price"
+
+
+def test_minutes_that_cannot_be_solved_keep_the_live_prices() -> None:
+    """One item of a type that took next to nothing leaves the fit nothing to divide by."""
+    prices = {VIDEO: 14.0, PICTURE: 0.9, PREVIEW: 0.001}
+    mix = ((30, 80), (25, 180), (10, 400), (2, 600), (20, 300))
+    minutes = [({VIDEO: v, PICTURE: p, PREVIEW: 0}, v * 1.75 + p * 0.09) for v, p in mix * 36]
+    fitted = time_left.fitted_elapsed(minutes, prices)
+    assert fitted is not None and fitted.prices[VIDEO] > 15.0
+    minutes[-2][0][PREVIEW] = 1
+    found = time_left.fitted_elapsed(minutes, prices)
+    assert found is not None
+    assert found.prices == pytest.approx(prices)

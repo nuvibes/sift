@@ -51,8 +51,11 @@ class DeviceLocked(SwapRefused):
     A screen says the keys are locked; `why` says which of these it was."""
 
     def __init__(self, why: str) -> None:
-        super().__init__(LOCKED)
+        super().__init__(why)
         self.why = why
+
+    def __str__(self) -> str:
+        return LOCKED
 
 
 @dataclass(frozen=True, slots=True)

@@ -5,9 +5,11 @@ never follows the files they are not shown."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
+import structlog
 
 from sift.kernel.access import (
     AllOf,
@@ -311,3 +313,33 @@ async def test_a_guest_reads_the_librarys_own_order_of_their_files(
             actors.guest, library["kept"][0], asset_filter=_FILTERS[asked], sort=sort
         )
         assert kept is None
+
+
+async def test_an_index_that_went_is_made_again_at_the_next_start(
+    actors: Actors, library: dict[str, list[str]], temp_db: Database
+) -> None:
+    """Every sorted wall walks one of them, so a start without one writes the keys again."""
+    count = "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'viewer_order_keys'"
+    before = sorted(str(row["name"]) for row in await temp_db.fetch_all(count))
+    # nosemgrep: sift-no-string-built-sql (a name out of this module's own table)
+    await temp_db.execute("DROP INDEX " + viewer_orders.INDEXES["added_at"])
+    with structlog.testing.capture_logs() as logged:
+        async with temp_db.write() as connection:
+            await viewer_orders.keep_true(connection)
+            await viewer_orders.keep_true(connection)
+    said = [line for line in logged if line["event"] == "viewer_orders.rebuilt"]
+    assert [line["why"] for line in said] == ["indexes"]
+    assert sorted(str(row["name"]) for row in await temp_db.fetch_all(count)) == before
+    assert await _differences(temp_db) == []
+
+
+async def test_the_start_waits_for_the_tables_the_keys_are_kept_over(tmp_path: Path) -> None:
+    bare = Database(tmp_path / "bare.sqlite3")
+    await bare.connect()
+    try:
+        async with bare.write() as connection:
+            await viewer_orders.keep_true(connection)
+        made = await bare.fetch_all("SELECT name FROM sqlite_master WHERE name LIKE 'viewer_%'")
+        assert made == []
+    finally:
+        await bare.close()

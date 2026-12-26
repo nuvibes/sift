@@ -9,17 +9,19 @@ is kept as it is re-pointed, and read once off History for the merges done befor
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 # Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Role, Viewer
+from sift.kernel.access import Role, Viewer, merge_pages
 from sift.kernel.access.history_events import events_of_entity, events_recent
 from sift.kernel.access.history_feed import presses_recent
-from sift.kernel.access.merged import FOLLOWS, follow, follow_page
+from sift.kernel.access.merged import FOLLOWS, acts_of, follow, follow_page, initialize
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.sorting import sort_key
@@ -294,3 +296,51 @@ async def test_a_page_of_a_merge_costs_the_same_however_many_acts_are_left(recor
     few, many = await cost(going[200]), await cost(going[2000])
 
     assert many < few * 1.02, f"{few} steps with 200 acts left, {many} with 2,000"
+
+
+async def test_a_library_that_keeps_no_record_has_no_act_to_move(
+    temp_db: Database, access: object
+) -> None:
+    """The record is a feature's own table: without it a merge has nothing to page through, and
+    the lines kept of merges start empty."""
+    for table in ("workbench_decision_subjects", "workbench_decisions", "merged_lines"):
+        # nosemgrep: sift-no-string-built-sql (one of the three names above)
+        await temp_db.execute("DROP TABLE " + table)
+
+    assert await acts_of(temp_db, "person", GONE) == 0
+    async with temp_db.write() as connection:
+        moved = await follow_page(
+            connection, kind="person", losing=GONE, keeping=KEPT, name="Neve Alder", most=5
+        )
+        await initialize(connection, 0)
+    assert moved == 0
+    assert await temp_db.fetch_all("SELECT * FROM merged_lines") == []
+
+
+@pytest.mark.parametrize(("held", "pauses"), [(0.0, 0), (0.04, 1)])
+async def test_the_writer_is_left_free_after_a_page_only_where_the_page_held_it(
+    monkeypatch: pytest.MonkeyPatch, held: float, pauses: int
+) -> None:
+    """A page shorter than the clock's tick is timed at nothing, and the next follows at once."""
+    clock = [0.0]
+    slept: list[float] = []
+    moved: list[int] = []
+
+    async def sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    async def page(_size: int) -> int:
+        clock[0] += held
+        return 0 if moved else 3
+
+    async def told(rows: int) -> None:
+        moved.append(rows)
+
+    monkeypatch.setattr(merge_pages, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(merge_pages, "asyncio", SimpleNamespace(sleep=sleep))
+    pacer = PagePacer(5, most=10)
+    await merge_pages.paced(pacer, page, told)
+
+    assert moved == [3]
+    assert slept == [pacer.pause] * pauses
+    assert (pacer.pause > 0) == bool(pauses)

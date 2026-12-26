@@ -424,11 +424,13 @@ async def test_one_viewers_list_is_never_read_for_another_shown_the_same_files(
     assert any(_WALKS in sql for sql, _ in texts.ran)
 
 
-async def _page_steps(db: Database, viewer: Viewer, asked: AssetFilter) -> tuple[int, int]:
+async def _page_steps(
+    db: Database, viewer: Viewer, asked: AssetFilter, sort: str = "newest"
+) -> tuple[int, int]:
     counted = Counted(db.path)
     try:
         reads = FileReads(cast(Any, counted), cast(Any, None))
-        page = await reads.visible_assets(viewer, limit=200, asset_filter=asked)
+        page = await reads.visible_assets(viewer, limit=200, asset_filter=asked, sort=sort)
         return counted.steps, page.total
     finally:
         counted.connection.close()
@@ -469,16 +471,22 @@ async def test_a_value_only_files_they_are_not_shown_carry_costs_a_page_what_no_
     assert carried == nowhere == (nowhere[0], 0)
 
 
+@pytest.mark.parametrize("sort", ["newest", "relevance"])
 async def test_a_kind_the_files_they_are_not_shown_are_of_costs_a_walked_page_no_more(
-    actors: Actors, library: dict[str, list[str]], mostly_shown: list[str], temp_db: Database
+    actors: Actors,
+    library: dict[str, list[str]],
+    mostly_shown: list[str],
+    temp_db: Database,
+    sort: str,
 ) -> None:
     """A page of one kind, walked in the library's order past sixty files the guest is not
-    shown: the same steps whether those files are of that kind or of another."""
+    shown: the same steps whether those files are of that kind or of another, in an order their
+    own keys hold and in one they don't."""
     asked = AssetFilter(where=AllOf((Where("media_type", ("video",)),)))
     await _set(temp_db, "media_type", "image", library["kept"])
-    another = await _page_steps(temp_db, actors.guest, asked)
+    another = await _page_steps(temp_db, actors.guest, asked, sort)
     await _set(temp_db, "media_type", "video", library["kept"])
-    same = await _page_steps(temp_db, actors.guest, asked)
+    same = await _page_steps(temp_db, actors.guest, asked, sort)
     assert another == same == (same[0], 72)
 
 
@@ -525,3 +533,10 @@ async def test_a_filter_one_stored_count_answers_with_many_files_reads_no_list(
     assert held is not None and held.count == 2
     monkeypatch.setattr(read_files, "STORED_LISTED", 1)
     assert await access.word_matches(actors.guest, theirs) is None
+
+
+def test_a_number_that_names_no_index_is_refused() -> None:
+    assert viewer_words.table(viewer_words.SLOTS) == "viewer_words_16"
+    for slot in (0, viewer_words.SLOTS + 1):
+        with pytest.raises(ValueError, match="is not a slot"):
+            viewer_words.table(slot)

@@ -5,6 +5,8 @@ attempt given back, its next run starting where the last one stopped."""
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 
@@ -49,6 +51,34 @@ async def test_a_job_handed_back_carries_its_work_left_and_its_attempt_back(
     assert job.payload == {"left": ["b", "c"], "first": 2}
     rows = await job_queue._db.fetch_all("SELECT id FROM jobs")
     assert [row["id"] for row in rows] == [job_id], "still the one row"
+
+
+async def test_what_a_job_keeps_as_it_ends_joins_what_it_was_asked(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written: list[object] = []
+    carry_forward = job_queue.carry_forward
+
+    async def counted(job_id: str, worker_id: str, payload: Mapping[str, Any]) -> bool:
+        written.append(payload)
+        return await carry_forward(job_id, worker_id, payload)
+
+    async def handler(context: JobContext) -> None:
+        await context.keep({})
+        assert written == [], "nothing to keep is no write"
+        await context.keep({"title": "Deleted 2 files", "which": ["a", "b"]})
+
+    monkeypatch.setattr(job_queue, "carry_forward", counted)
+    register_handler("probe", handler, name="Test job")
+    job_id = await job_queue.enqueue("probe", {"mode": "disk", "title": "Delete 2 files"})
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    await pool.start()
+    try:
+        job = await wait_for_state(job_queue, job_id, JobState.DONE)
+    finally:
+        await pool.stop()
+    assert job.payload == {"mode": "disk", "title": "Deleted 2 files", "which": ["a", "b"]}
+    assert len(written) == 1
 
 
 async def test_a_payload_carried_forward_is_checked_as_a_new_one_is(job_queue: JobQueue) -> None:

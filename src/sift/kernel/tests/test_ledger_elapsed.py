@@ -214,3 +214,16 @@ def test_a_pass_beside_another_says_how_much_faster_it_goes_by_itself(ledger: Le
     del ledger._open[Family.GENERATE]
     _opened(ledger, 40, slowed=range(40))
     assert ledger.quicker_alone(Family.GENERATE, PRICES) is None
+
+
+def test_only_a_type_with_every_kind_priced_and_minutes_enough_is_timed(ledger: Ledger) -> None:
+    def seconds(left: dict[tuple[str, str], float]) -> dict[str, float]:
+        return ledger.type_seconds(Family.GENERATE, left, PRICES, 600.0)
+
+    left = {VIDEO: 10.0, IMAGE: 100.0, ("preview", "video"): 5.0}
+    run = _opened(ledger, 9)
+    assert seconds(left) == {}, "nine minutes say too little"
+    del ledger._open[run.family]
+    _opened(ledger, 180)
+    assert seconds(left) == {"thumbnail": pytest.approx(20.0, rel=0.1)}, "no preview was made"
+    assert seconds({**left, ("thumbnail", "gif"): 1.0}) == {}, "nothing priced a gif"

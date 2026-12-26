@@ -273,7 +273,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_job_plans.py src/sift/kernel/tests/test_foreground.py \
     src/sift/kernel/tests/test_jobs_workers.py src/sift/kernel/tests/test_jobs_reads.py \
     src/sift/kernel/tests/test_jobs_controls.py src/sift/kernel/tests/test_jobs_pool.py \
-    src/sift/kernel/tests/test_jobs_pool_ledger.py src/sift/kernel/tests/test_ledger.py \
+    src/sift/kernel/tests/test_jobs_pool_ledger.py src/sift/kernel/tests/test_jobs_pool_waits.py src/sift/kernel/tests/test_ledger.py \
     src/sift/kernel/tests/test_ledger_elapsed.py \
     src/sift/kernel/tests/test_time_left.py \
     src/sift/kernel/tests/test_job_schedules.py src/sift/kernel/tests/test_switchboard.py \
@@ -286,6 +286,13 @@ _cov_jobs() {
     src/sift/kernel/tests/test_room_on_disk.py \
     src/sift/slices/workbench/tests/test_run_counts.py src/sift/slices/workbench/tests/test_ledger_route.py \
     src/sift/slices/performance/tests/test_run_report.py \
+    src/sift/kernel/tests/test_a_healthy_job_is_never_taken.py \
+    src/sift/kernel/tests/test_a_pressed_walk_is_served_first.py \
+    src/sift/kernel/tests/test_jobs_a_pause_spares_watched_work.py \
+    src/sift/kernel/tests/test_jobs_a_storage_that_stopped_answering.py \
+    src/sift/kernel/tests/test_jobs_recorded.py \
+    src/sift/kernel/tests/test_run_failures.py \
+    src/sift/slices/media_jobs/tests/test_working_figure.py \
     --cov=sift.kernel.jobs --cov=sift.kernel.paging --cov=sift.kernel.foreground
 }
 # What Sift is running on. Its own gate, because measured as part of the queue's it would be

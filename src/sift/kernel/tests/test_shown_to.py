@@ -161,3 +161,15 @@ async def test_a_long_list_of_files_is_resolved_a_page_at_a_time(
     assert unseen.users == frozenset() and unseen.every_admin
     monkeypatch.setattr(changes, "_OF_FILES", None)
     assert await changes.who_may_see_many_files(temp_db, kept) == EVERY_VIEW
+
+
+async def test_a_write_that_touched_no_file_and_no_thing_is_told_to_admins_alone(
+    temp_db: Database, stranger: str
+) -> None:
+    async with temp_db.write() as connection:
+        files = await changes.who_may_see_these_files(connection, [])
+        things = await changes.who_may_see_this_thing(connection, "person")
+
+    for told in (files, things):
+        assert told.users == frozenset()
+        assert told.every_admin and not told.every_view

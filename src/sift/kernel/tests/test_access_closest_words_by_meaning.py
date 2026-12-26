@@ -17,6 +17,7 @@ from sift.kernel.access import (
     AnyOf,
     AssetFilter,
     Effect,
+    Not,
     ObjectType,
     Repository,
     Viewer,
@@ -151,11 +152,12 @@ async def test_a_guest_is_shown_the_same_page_from_their_list(
     assert any(_WALKED_WORDS in text for text in walked)
 
 
+@pytest.mark.parametrize("left_out", [False, True])
 async def test_a_condition_beside_the_words_still_holds_for_the_models_files(
-    actors: Actors, library: Library, temp_db: Database
+    actors: Actors, library: Library, temp_db: Database, left_out: bool
 ) -> None:
-    """The list holds the words' files that pass a tag beside them; the tag stays where it is
-    asked, so the model's files are held to it too."""
+    """The list holds the words' files that pass a tag beside them; the tag, asked for or left
+    out, stays where it is asked, so the model's files are held to it too."""
     tag_id = new_id()
     await temp_db.execute(
         "INSERT INTO tags (id, name, created_at) VALUES (?, 'harbour', ?)", (tag_id, _EPOCH)
@@ -167,11 +169,13 @@ async def test_a_condition_beside_the_words_still_holds_for_the_models_files(
             (asset_id, tag_id),
         )
     meant = _by_meaning("zqxv", library.near)
-    asked = replace(meant, where=AllOf((meant.where, Where("tags", (tag_id,)))))
+    tagged = Where("tags", (tag_id,))
+    asked = replace(meant, where=AllOf((meant.where, Not(tagged) if left_out else tagged)))
     listed = await _page(temp_db, actors.guest, asked, SIMILARITY, listed=True)
     in_place = await _page(temp_db, actors.guest, asked, SIMILARITY, listed=False)
     assert listed[1:4] == in_place[1:4]
-    assert sorted(listed[1]) == sorted([library.worded[0], library.near[0]]) and listed[2] == 2
+    passing = library.near[1:3] if left_out else [library.worded[0], library.near[0]]
+    assert sorted(listed[1]) == sorted(passing) and listed[2] == 2
 
 
 async def test_a_guests_search_by_meaning_costs_no_walk_of_every_file_per_search(
@@ -230,3 +234,22 @@ async def test_the_reach_of_a_search_by_meaning_reads_the_guests_list_once(
     assert len([text for text in texts if "viewer_words_" in text]) == 1
     assert not narrowed.complete
     assert reached == in_place == 4
+
+
+async def test_a_search_under_a_person_a_guest_is_shown_nothing_of_reaches_no_file(
+    actors: Actors, library: Library, temp_db: Database
+) -> None:
+    """She is on a kept file alone: the guest's reach is none, and the admin's is that file."""
+    person = new_id()
+    await temp_db.execute(
+        "INSERT INTO people (id, name, name_sort, created_at)"
+        " VALUES (?, 'Neve Arbor', 'neve arbor', ?)",
+        (person, _EPOCH),
+    )
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (library.near[-1], person)
+    )
+    meant = _by_meaning("zqxv", library.near)
+    asked = replace(meant, where=AllOf((meant.where, Where("people", (person,)))))
+    assert await library.access.reaches(actors.guest, asked, at_most=50) == 0
+    assert await library.access.reaches(actors.admin, asked, at_most=50) == 1

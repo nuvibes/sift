@@ -1523,6 +1523,23 @@ async def test_a_run_is_scored_against_when_its_work_ended_not_when_its_batch_cl
     assert record.time_left is not None and record.time_left["right"] == 100
 
 
+async def test_a_pass_out_of_work_is_not_ended_while_the_read_may_hand_it_more(
+    ledger: Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 120.0)
+    assert ledger.nothing_left_since(Family.GENERATE) is None, "no run"
+    ledger.started("thumbnail")
+    ledger.started("probe")
+    await ledger.settle({"thumbnail": 1, "probe": 5}, settings={})
+    assert ledger.nothing_left_since(Family.GENERATE) is None, "work left"
+    before = int(time.time())
+    await ledger.settle({"probe": 5}, settings={})
+    assert ledger.nothing_left_since(Family.GENERATE) is None, "the read goes on"
+    await ledger.settle({}, settings={})
+    ended = ledger.nothing_left_since(Family.GENERATE)
+    assert ended is not None and before <= ended <= int(time.time())
+
+
 async def test_the_next_start_forgets_what_interrupted_runs_said(temp_db: Database) -> None:
     await temp_db.initialize_schema()
     await temp_db.execute("INSERT INTO said_times VALUES ('R1', 1, 1, 2, 0, 60, 1, 0)")

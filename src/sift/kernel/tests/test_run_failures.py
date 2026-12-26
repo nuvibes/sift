@@ -117,6 +117,25 @@ async def test_a_kept_file_says_whose_hidden_it_is_in(
     assert kept["only"] == [beach, "beach.mp4", ["u1"]]
 
 
+async def test_files_named_in_a_receipt_each_say_whose_hidden_they_are_in(
+    temp_db: Database, content_store: ContentStore
+) -> None:
+    """A receipt is shown by these: a hidden file named without its user would be named to others."""
+    await temp_db.initialize_schema()
+    beach, dune = await _file(temp_db, "beach.mp4"), await _file(temp_db, "dune.mp4")
+    await temp_db.execute(
+        "INSERT INTO users (id, username, password_hash, role, created_at)"
+        " VALUES ('u1', 'u1', 'x', 'admin', 0)"
+    )
+    await temp_db.execute(
+        "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES ('u1', ?, 1)", (dune,)
+    )
+    async with temp_db.write() as connection:
+        kept = await run_failures.files_as_kept(connection, [dune, "gone", beach])
+        assert await run_failures.files_as_kept(connection, []) == []
+    assert kept == [[dune, "dune.mp4", ["u1"]], ["gone", None, []], [beach, "beach.mp4", []]]
+
+
 async def test_a_run_over_several_files_keeps_none(
     temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:

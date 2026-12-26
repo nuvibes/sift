@@ -300,3 +300,28 @@ async def test_a_rename_starts_the_fill_behind_its_own_write(
     assert int(held["done"]) == 1
     async with temp_db.write() as connection:
         assert await visibility.differences(connection) == []
+
+
+async def test_each_folder_counts_its_own_files_where_only_its_own_are_asked_for(
+    temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    """Folders' own files alone, under no other filter: the stored column, never the subtree's."""
+    await _library(temp_db, access, actors)
+    own = AssetFilter(folder_depth=FolderDepth.DIRECT)
+    for viewer in (actors.admin, actors.guest):
+        column = await access.facet_counts(viewer, "in", asset_filter=own, limit=200)
+        named = folders_named(await access.visible_folders(viewer), "", viewer)
+        walls = {
+            name: (
+                await access.visible_assets(
+                    viewer,
+                    limit=1,
+                    asset_filter=replace(
+                        own, where=Where("folder", (0,)), folder_scope=(tuple(folders),)
+                    ),
+                )
+            ).total
+            for name, folders in named.items()
+        }
+        assert {one.value: one.count for one in column} == walls
+        assert walls["top"] == 6 < (await _column(access, viewer, ()))["top"]

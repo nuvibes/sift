@@ -91,6 +91,22 @@ async def test_a_page_can_be_filtered(job_queue: JobQueue) -> None:
     assert (await job_queue.list(state=JobState.DONE)).total == 0
 
 
+async def test_a_page_nobody_wants_counted_says_only_the_rows_on_it(job_queue: JobQueue) -> None:
+    """How the one failed row is found when the page drawn lacks it: the rows, and no count."""
+    first, second = [
+        await job_queue.enqueue("probe", {"n": n}, require_handler=False) for n in range(2)
+    ]
+    await job_queue.enqueue("thumbnail", {}, require_handler=False)
+
+    page = await job_queue.list(job_type="probe", limit=1, counted=False)
+    assert ([job.id for job in page.jobs], page.total) == ([second], 1)
+    assert (await job_queue.list(job_type="probe", limit=1)).total == 2
+    page = await job_queue.list(job_type="probe", limit=1, offset=1, counted=False)
+    assert ([job.id for job in page.jobs], page.total) == ([first], 1)
+    none = await job_queue.list(state=JobState.FAILED, limit=1, counted=False)
+    assert (none.jobs, none.total) == ([], 0)
+
+
 async def test_an_omitted_filter_matches_everything(job_queue: JobQueue) -> None:
     """No filter is the ordinary request here, so a missing one is a wildcard on purpose.
 

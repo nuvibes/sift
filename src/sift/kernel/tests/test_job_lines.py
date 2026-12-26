@@ -12,7 +12,7 @@ from sift.kernel.access.job_lines import MOST_KEPT, Kept, RowLines, Run, kept, l
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
-from sift.testing.fixtures import Actors, World
+from sift.testing.fixtures import Actors, World, hide
 
 GONE = "01HX0000000000000000000999"
 WENT = "INSERT INTO gone_from_hidden (user_id, kind, thing_id) VALUES (?, ?, ?)"
@@ -176,3 +176,35 @@ async def test_people_sites_and_tags_are_named_to_who_may_see_them_and_counted_t
     guest = await _read(temp_db, access, actors.guest, payload)
     assert text_of(guest.note) == "Sift couldn't look up 1 Site."
     assert guest.which == ()
+
+
+async def test_a_tag_is_named_to_who_may_see_it_and_counted_to_the_rest(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    tag = "01HX0000000000000000000921"
+    await temp_db.execute(
+        "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, 'harbor', 'harbor', 0)",
+        (tag,),
+    )
+    payload = kept(note=["Sift couldn't look up ", Kept("tag", tag, "1 tag"), "."])
+    admin = await _read(temp_db, access, actors.admin, payload)
+    assert text_of(admin.note) == "Sift couldn't look up the tag harbor."
+    assert [(one.kind, one.id) for one in admin.note if one.id] == [("tag", tag)]
+    guest = await _read(temp_db, access, actors.guest, payload)
+    assert text_of(guest.note) == "Sift couldn't look up 1 tag."
+
+
+async def test_a_folder_in_a_shut_hidden_is_not_named(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    payload = kept(title=["Scan ", Kept("folder", world.top, "1 folder")])
+    named = await _read(temp_db, access, actors.admin, payload)
+    assert [one.id for one in named.title if one.id] == [world.top]
+
+    await hide(temp_db, "folder", world.top, actors.admin.id)
+    # Drawn as a locked tile or not at all, it keeps its name to itself.
+    for reader in (actors.admin, replace(actors.admin, concealment=Concealment.PLACEHOLDER)):
+        shut = await _read(temp_db, access, reader, payload)
+        assert text_of(shut.title) == "Scan 1 folder"
+    opened = await _read(temp_db, access, replace(actors.admin, show_hidden=True), payload)
+    assert opened == named

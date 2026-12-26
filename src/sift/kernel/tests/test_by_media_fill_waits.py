@@ -6,11 +6,12 @@ it, and a stop of the server is not swallowed."""
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 import pytest
 from structlog.testing import capture_logs
 
-from sift.kernel.access import Repository
+from sift.kernel.access import Repository, visibility
 from sift.kernel.access import visibility_by_media as bm
 from sift.kernel.db import Connection, Database
 from sift.testing.fixtures import Actors, World
@@ -112,3 +113,50 @@ async def test_a_stop_of_the_server_is_not_swallowed(
     monkeypatch.setattr(bm, "fill_page", stopped)
     with pytest.raises(asyncio.CancelledError):
         await bm.fill_in_background(temp_db)
+
+
+async def test_a_page_counts_nothing_on_top_of_a_stale_sets_rows(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(bm, "RUN_FILLS", False)
+    await temp_db.execute(bm.COLUMN_STALED)
+    rows = "SELECT * FROM viewer_entity_counts ORDER BY user_id, kind, object_id"
+    before = [tuple(row) for row in await temp_db.fetch_all(rows)]
+    assert before
+    async with temp_db.write() as connection:
+        assert await bm.fill_page(connection, fill=bm.BY_COLUMN) is True
+    held = await temp_db.fetch_one(bm.BY_COLUMN.sql(bm._HELD))
+    assert held is not None and (held["upto"], held["done"]) == (bm.STALE, 0)
+    assert [tuple(row) for row in await temp_db.fetch_all(rows)] == before
+
+
+async def test_a_drop_another_run_finished_first_takes_nothing_it_has_counted_since(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(bm, "RUN_FILLS", False)
+    await temp_db.execute(bm.COLUMN_STALED)
+    fetch_all = temp_db.fetch_all
+    others: list[str] = []
+
+    async def after_the_other_run(sql: str, *values: Any, **named: Any) -> Any:
+        if sql == bm._EVERY_USER and not others:
+            others.append(sql)
+            await bm.fill_in_background(temp_db)
+        return await fetch_all(sql, *values, **named)
+
+    monkeypatch.setattr(temp_db, "fetch_all", after_the_other_run)
+    await bm._drop_stale(temp_db, bm.BY_COLUMN)
+
+    assert others
+    held = await temp_db.fetch_one(bm.BY_COLUMN.sql(bm._HELD))
+    assert held is not None and held["done"] == 1
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []

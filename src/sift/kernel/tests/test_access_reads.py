@@ -1559,3 +1559,22 @@ async def test_a_valid_id_is_not_a_key(access: Repository, actors: Actors, world
     for folder_id in (world.top, world.mid, world.leaf, world.other):
         assert await access.can_view_folder(actors.guest, folder_id) is False
         assert await access.get_folder(actors.guest, folder_id) is None
+
+
+async def test_a_file_is_opened_to_watch_only_for_someone_allowed_to_have_it(
+    access: Repository, actors: Actors, world: World, temp_db: Database, tmp_path: Path
+) -> None:
+    await temp_db.execute(
+        "UPDATE library_roots SET abs_path = ? WHERE id = ?", (str(tmp_path), world.root)
+    )
+    leaf = tmp_path / "top" / "mid" / "leaf"
+    leaf.mkdir(parents=True)
+    (leaf / "solo.mp4").write_bytes(b"solo")
+    assert await access.open_to_watch(actors.guest, world.solo) is None
+
+    opened = await access.open_to_watch(actors.admin, world.solo)
+    assert opened is not None
+    try:
+        assert opened.read(0, 10) == b"solo"
+    finally:
+        opened.close()

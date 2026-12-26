@@ -8,8 +8,9 @@ may be told it, and a thing that is still there, renamed, merged away, deleted, 
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -398,3 +399,56 @@ async def test_a_page_that_cannot_be_worded_draws_its_stored_titles(
     never_opened = Database(tmp_path / "never-opened.sqlite3")
 
     assert await worded_or_stored(never_opened, Workbench(), actors.admin, [(receipt, 1)]) == {}
+
+
+async def test_a_folders_recorded_path_is_said_to_an_admin_alone(
+    library: Database, actors: Actors
+) -> None:
+    """A recorded path names the folders above, which a guest was never shown: one still there goes
+    by its own name, and one that went by none."""
+    root, there, gone = (f"01HX000000000000000000049{n}" for n in range(3))
+    await library.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'r', '/r', 0)",
+        (root,),
+    )
+    await library.execute(
+        "INSERT INTO folders (id, root_id, rel_path, name) VALUES (?, ?, 'harbor/pier', 'pier')",
+        (there, root),
+    )
+    receipt = await decide(library, "01HX0000000000000000000494", actor_kind="sift")
+    said = says(
+        "Moved a file from ",
+        Named("folder", gone, recorded="harbor/attic", name_then=True),
+        " to ",
+        Named("folder", there, recorded="harbor/pier", name_then=True),
+    )
+    bench = Workbench()
+    bench.register_reverser(Area("words", {receipt.id: said}))
+
+    told = {
+        viewer.id: (await lines_of(library, bench, viewer, [(receipt, 1)]))[receipt.id].said
+        for viewer in (actors.admin, actors.guest)
+    }
+
+    assert told[actors.admin.id] == (
+        "Moved a file from harbor/attic (since deleted) to harbor/pier"
+    )
+    assert told[actors.guest.id] == "Moved a file from a folder that was deleted to pier"
+
+
+async def test_a_line_takes_the_way_its_receipt_wrote_on_the_words_it_says_it_in(
+    library: Database, actors: Actors
+) -> None:
+    stored = await decide(library, "01HX0000000000000000000495", actor_kind="sift")
+    link = {"kind": "asset", "id": FILE, "words": "pier.mp4", "href": f"/browse/{FILE}"}
+    receipt = replace(stored, payload=json.dumps({"link": link}))
+    bench = Workbench()
+    said = "Sift named the song on dusk.mp4, from the same music as pier.mp4"
+    bench.register_reverser(Area("words", {receipt.id: says(said)}))
+
+    line = (await lines_of(library, bench, actors.admin, [(receipt, 1)]))[receipt.id]
+
+    assert line.said == said
+    assert [(one.kind, one.id, one.text) for one in line.pieces if one.kind] == [
+        ("asset", FILE, "pier.mp4")
+    ]

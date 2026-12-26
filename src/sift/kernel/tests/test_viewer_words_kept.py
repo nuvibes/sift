@@ -4,6 +4,8 @@ is lent a freed index never follows the clock."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -312,3 +314,31 @@ async def test_a_row_taken_from_a_viewer_with_no_index_costs_the_guard_alone(
         away = await _steps_a_row_taken(connection, guest, len(files))
         await viewer_words.rebuild(connection)
     assert 0 < guarded - away < 20
+
+
+async def test_a_viewer_waiting_for_an_index_finds_their_own_files_by_the_words(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    """More viewers than indexes: one with none is answered from their own rows, unranked."""
+    waiting = Viewer(id=(await _two_waiting(temp_db))[-1], role=Role.GUEST)
+    files = await _shared(access, temp_db, waiting.id, 2)
+    (root,) = await temp_db.fetch_all("SELECT id FROM library_roots")
+    await _file(temp_db, str(root["id"]), "zqxw kept.mp4")
+    await index_assets(temp_db, rebuild=True)
+    for words, key in (("zqxw", "text_match"), ("zq", "text_contains")):
+        asked = AssetFilter(where=AllOf((Where(key),)), text=words)
+        held = await access.word_matches(waiting, asked)
+        assert held is not None and not held.ranked, words
+        assert sorted(json.loads(held.ids)) == sorted(files), words
+
+
+async def test_the_start_waits_for_the_tables_the_indexes_are_kept_over(tmp_path: Path) -> None:
+    bare = Database(tmp_path / "bare.sqlite3")
+    await bare.connect()
+    try:
+        async with bare.write() as connection:
+            await viewer_words.keep_true(connection)
+        made = await bare.fetch_all("SELECT name FROM sqlite_master WHERE name LIKE 'viewer_%'")
+        assert made == []
+    finally:
+        await bare.close()
