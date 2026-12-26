@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS photo_set_filling (
   done         INTEGER NOT NULL DEFAULT 0,
   act_id       TEXT,
   user_id      TEXT NOT NULL,
-  created_at   INTEGER NOT NULL
+  created_at   INTEGER NOT NULL,
+  receipt_id   TEXT
 )
 """
 
@@ -108,8 +109,10 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
         await connection.execute(_FILLING_INDEX)
     if on_disk < 3:
         await connection.execute(CREATE_DELETING)
-    if on_disk < 4 and not await column_exists(connection, "photo_set_filling", "receipt_id"):
-        await connection.execute(_ADD_RECEIPT)
+    if 0 < on_disk < 4:
+        if not await column_exists(connection, "photo_set_filling", "receipt_id"):
+            await connection.execute(_ADD_RECEIPT)
+        # Outside the guard: a version 1 library has just been given the table whole.
         await _presses_before_on(connection)
     await connection.execute(_CREATE_KEPT_OUT)
     await connection.execute(_KEPT_OUT_INDEX)
