@@ -85,6 +85,7 @@ def test_a_plain_message_passes(repo: Path) -> None:
     ("message", "complaint"),
     [
         ("fix(browse): " + "x" * 60 + "\n", "72 is the most"),
+        ("fix(browse): the change\n- a line straight under it\n", "under the subject is not blank"),
         ("fix(browse): tidy, found on 20" + "26-01-02\n", "narrates"),
         ("fix(browse): tidy, measured " + "on a slow disk\n", "narrates"),
         ("fix(browse): tidy \u2192 faster\n", "outside ASCII"),

@@ -4,6 +4,7 @@
 # history can be read by. Refuses:
 #
 #   - a subject line longer than 72 characters;
+#   - a body that starts on the line under the subject (git reads both as one subject);
 #   - a subject that is not `type(area): the change`, with the type from TYPES below and the
 #     area in lower case and optional (the Conventional Commits header, so a history reads by type);
 #   - a character outside ASCII (the source is ASCII; so is its history);
@@ -41,6 +42,12 @@ fi
 
 if [ "${#subject}" -gt 72 ]; then
   note "the subject is ${#subject} characters; 72 is the most"
+fi
+
+# git takes everything up to the first blank line as the subject, joined into one line.
+under=$(printf '%s\n' "$body" | sed '/./,$!d' | sed -n 2p)
+if [ -n "${under//[[:space:]]/}" ]; then
+  note "the line under the subject is not blank, so git reads it as part of the subject"
 fi
 
 TYPES='feat fix chore docs test refactor perf build ci'
