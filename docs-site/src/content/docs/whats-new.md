@@ -27,6 +27,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
   less).
 - `1667cfad6` **The filter panel under Image loads in 57% less time for an admin.** On 312,000
   files, its 8 pages went from 1.7 seconds to 0.7.
+- `7052bb71f` **Folders to review sends 98% less for a page.** On a library with 305 folders to
+  review, a page went from 4.6 MB to 88 KB, and a folder's files that don't match open 5, then 10,
+  20 and 40 at a time.
 
 **Tasks**
 
@@ -156,6 +159,17 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `1667cfad6` **Theater keeps its cells after a reload.** A cell you left empty stays empty, and a
   second reload keeps the place each video had reached.
 - `1667cfad6` **"Open in Theater" deals the videos in the order you picked.**
+
+**Organize**
+
+- `dddb4be40` **Folders to review loads on a library with very large folders.** It failed whenever
+  one page held more than 32,766 files that don't match their folder, and one folder alone had 60,289.
+
+**Logs**
+
+- `8f7b30d2a` **Logs shows errors that carry a long traceback at Error level.** A line over 4,000
+  characters was dropped by every level and search filter, so the failures with the most detail
+  were the ones missing.
 
 **Other**
 
