@@ -3762,6 +3762,9 @@ export interface paths {
          *     **Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read
          *     by the server; `page` and `picked` are narrowed against that set.
          *
+         *     A run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and
+         *     `running`, and goes on as a task (`jobs_refuse.FACE_REFUSE`) that writes the receipt.
+         *
          *     No re-match afterwards: a refusal makes the gallery smaller, not different.
          *     A person this user may not be told about answers "nothing changed", never 404.
          */
@@ -4019,6 +4022,9 @@ export interface paths {
          *
          *     **Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read
          *     by the server; `page` and `picked` are narrowed against that set.
+         *
+         *     A run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and
+         *     `running`, and goes on as a task (`jobs_refuse.FACE_REFUSE`) that writes the receipt.
          *
          *     No re-match afterwards: a refusal teaches Sift nothing new to match against.
          *     A person this user may not be told about answers "nothing changed", never 404.
@@ -15546,6 +15552,11 @@ export interface components {
             reason: string | null;
             /** Reason Many */
             reason_many: string | null;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
             /**
              * Skipped
              * @default 0

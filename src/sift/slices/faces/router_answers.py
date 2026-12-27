@@ -21,10 +21,12 @@ from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.reach import BulkWriteDone
 from sift.kernel.serving import face_version
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.faces import jobs_refuse
 from sift.slices.faces.jobs import (
     ask_for_rematching,
 )
 from sift.slices.faces.jobs_agree import FACE_AGREE
+from sift.slices.faces.jobs_refuse import FACE_REFUSE
 from sift.slices.faces.models_http import (
     FACES_PER_PAGE,
     DifferentPeopleWrite,
@@ -223,10 +225,38 @@ async def confirm_look_alikes(
     return FacesDecided(changed=len(named), person_id=person_id)
 
 
+async def _refuse(
+    service: FaceService,
+    queue: JobQueue,
+    viewer: Viewer,
+    person_id: str,
+    body: RunWrite | None,
+    *,
+    named: bool,
+) -> FacesRefused:
+    """A No over one person's named faces or proposals: here when the run is short, as a task
+    when it is long. The task is handed the faces this press reached."""
+    refusing = await service.standing_to_refuse(viewer, person_id, named=named, only=_only(body))
+    if len(refusing) > jobs_refuse.IN_REQUEST_AT_MOST:
+        await queue.enqueue(
+            FACE_REFUSE,
+            {
+                "person_id": person_id,
+                "named": named,
+                "track_ids": [face.track_id for face in refusing],
+            },
+            requested_by=viewer.id,
+        )
+        return FacesRefused(changed=len(refusing), running=True)
+    done = await service.refuse_standing(viewer, person_id, refusing)
+    return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
+
+
 @router.post("/faces/look-alikes/{person_id}/reject", dependencies=[Depends(csrf_protect)])
 async def reject_look_alikes(
     person_id: str,
     service: Annotated[FaceService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     body: RunWrite | None = None,
 ) -> FacesRefused:
@@ -235,20 +265,23 @@ async def reject_look_alikes(
     **Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read
     by the server; `page` and `picked` are narrowed against that set.
 
+    A run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and
+    `running`, and goes on as a task (`jobs_refuse.FACE_REFUSE`) that writes the receipt.
+
     No re-match afterwards: a refusal makes the gallery smaller, not different.
     A person this user may not be told about answers "nothing changed", never 404.
     """
     if not await service.enabled():
         raise _off()
-    done = await service.reject_look_alikes(viewer, person_id, only=_only(body))
+    done = await _refuse(service, queue, viewer, person_id, body, named=False)
     log.info(
         "faces.look_alikes_rejected",
         person_id=person_id,
         refused=done.changed,
+        running=done.running,
         scope=_scope(body),
     )
-    # `changed` alone: nothing was SELECTED, so there is nothing for a skip to be counted against.
-    return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
+    return done
 
 
 @router.post("/faces/may-be/{person_id}/confirm", dependencies=[Depends(csrf_protect)])
@@ -367,6 +400,7 @@ async def confirm_matches(
 async def reject_named(
     person_id: str,
     service: Annotated[FaceService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     body: RunWrite | None = None,
 ) -> FacesRefused:
@@ -375,20 +409,23 @@ async def reject_named(
     **Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read
     by the server; `page` and `picked` are narrowed against that set.
 
+    A run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and
+    `running`, and goes on as a task (`jobs_refuse.FACE_REFUSE`) that writes the receipt.
+
     No re-match afterwards: a refusal teaches Sift nothing new to match against.
     A person this user may not be told about answers "nothing changed", never 404.
     """
     if not await service.enabled():
         raise _off()
-    done = await service.reject_named(viewer, person_id, only=_only(body))
+    done = await _refuse(service, queue, viewer, person_id, body, named=True)
     log.info(
         "faces.named_rejected",
         person_id=person_id,
         refused=done.changed,
+        running=done.running,
         scope=_scope(body),
     )
-    # `changed` alone, as the two bulk doors above answer.
-    return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
+    return done
 
 
 @router.post("/faces/set-aside", dependencies=[Depends(csrf_protect)])

@@ -154,6 +154,7 @@ def _build_faces(
         left_out=LeftOutStore(store.database),
     )
     faces.register_agreeing(face_service)
+    faces.register_refusing(face_service)
     # A person created under a name a pack knew gets its faces; "nobody waiting" while off.
     provide(app, wiring.RECOGNITION, faces.Recognition(face_service, queue=queue))
     # Recognition as the folder reader's seam: counts per folder, and the one write naming a group.

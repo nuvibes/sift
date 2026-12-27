@@ -539,7 +539,7 @@ describe('the tab line', () => {
 			(one) => one.getAttribute('aria-label') === 'More choices for these faces'
 		)!;
 		door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
-		await vi.waitFor(() => expect(menuRows()).toHaveLength(2), { timeout: 5000 });
+		await vi.waitFor(() => expect(menuRows()).toHaveLength(3), { timeout: 5000 });
 		menuRows()[0].click();
 		await settle();
 		expect(dialogTitle()).toBe('Clear the name from 2 faces?');
@@ -556,15 +556,45 @@ describe('the tab line', () => {
 		expect(offered).toBeDefined();
 	});
 
-	it('offers no No over every named face of the tab, which can be thousands', async () => {
+	it('refuses every named face without naming one, behind the arrow', async () => {
 		await open('named');
 
 		const door = buttons().find(
 			(one) => one.getAttribute('aria-label') === 'More choices for these faces'
 		)!;
 		door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
-		await vi.waitFor(() => expect(menuRows()).toHaveLength(2), { timeout: 5000 });
-		expect(menuRows().map(words)).toEqual(['All 2 on this page', 'Nothing is selected']);
+		await vi.waitFor(() => expect(menuRows()).toHaveLength(3), { timeout: 5000 });
+		expect(menuRows().map(words)).toEqual([
+			'All 2 on this page',
+			'Nothing is selected',
+			'All 2 in this tab'
+		]);
+		menuRows()[2].click();
+		await settle();
+		dialogButton('Clear the name Wren Halloway').click();
+		await settle();
+
+		expect(server.posted).toEqual([
+			{ path: '/faces/people/person-1/reject-named', body: { scope: 'all' } }
+		]);
+	});
+
+	it('says a long No has started, with no Undo yet, and keeps the buttons busy', async () => {
+		server.post = () => ({ changed: 6104, skipped: 0, decision_id: null, running: true });
+		await open('named');
+		await pick('f2');
+
+		button('Not Wren (1)').click();
+		await settle();
+		dialogButton('Clear the name Wren Halloway').click();
+		await settle();
+
+		expect(said.at(-1)).toEqual([
+			'Marking 6,104 faces as not ',
+			{ text: 'Wren Halloway', kind: 'person', id: 'person-1' }
+		]);
+		expect(offered).toBeUndefined();
+		expect(buttons().map(words)).toContain('Answering\u2026');
 	});
 
 	it('asks nobody to confirm a named face, in the bar or in the menu', async () => {

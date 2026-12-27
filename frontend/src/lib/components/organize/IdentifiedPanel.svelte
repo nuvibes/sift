@@ -13,7 +13,8 @@
 		facesSaid,
 		markedAsNot,
 		matchingSaid,
-		rematching
+		rematching,
+		markingAsNot
 	} from '$lib/components/faces/WaitingForYou.svelte';
 	import {
 		ActionBar,
@@ -196,7 +197,8 @@
 		busy = person.person_id;
 		try {
 			const answer = await rejectLookAlikes(person.person_id);
-			toasts.show(markedAsNot(answer.changed, person.person_id, person.person_name), {
+			const said = answer.running ? markingAsNot : markedAsNot;
+			toasts.show(said(answer.changed, person.person_id, person.person_name), {
 				tone: 'success'
 			});
 			answered.changed();

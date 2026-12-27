@@ -36,8 +36,12 @@
 	/* A queue that cannot be read is not matching: a mark that never goes is worse than none. Nor
 	 * is a task somebody paused, which waits until Resume however long that is. */
 	async function stillMatching(): Promise<boolean> {
+		return stillRunning(['face_agree', 'face_rematch']);
+	}
+
+	async function stillRunning(types: readonly string[]): Promise<boolean> {
 		try {
-			for (const type of ['face_agree', 'face_rematch']) {
+			for (const type of types) {
 				const page = await api.get<JobsPage>('/jobs', { query: { type, limit: 5 } });
 				if (page.jobs.some((one) => !isFinished(one.state) && one.state !== 'paused')) return true;
 			}
@@ -48,6 +52,22 @@
 	}
 
 	export const rematching = new Rematching();
+
+	/** The task a long No over one person's faces runs as. */
+	export const FACE_REFUSE = 'face_refuse';
+
+	/* Follow a task to its end: `tick` every two seconds while one of these types runs and once
+	 * after. A `tick` answering false stops the watch, for a screen that has gone. */
+	export async function untilTasksEnd(
+		types: readonly string[],
+		tick: () => boolean | Promise<boolean>
+	): Promise<void> {
+		for (;;) {
+			await new Promise((done) => setTimeout(done, WATCH_EVERY));
+			const running = await stillRunning(types);
+			if (!(await tick()) || !running) return;
+		}
+	}
 
 	export function facesSaid(count: number): string {
 		return count === 1 ? '1 face' : `${count.toLocaleString()} faces`;
@@ -65,6 +85,18 @@
 	): ToastWords {
 		return [
 			`${facesSaid(count)} marked as not `,
+			name ? thing('person', personId, name) : 'this person'
+		];
+	}
+
+	/** What a long No has started on, which the Task Queue shows until it ends. */
+	export function markingAsNot(
+		count: number,
+		personId: string,
+		name: string | null | undefined
+	): ToastWords {
+		return [
+			`Marking ${facesSaid(count)} as not `,
 			name ? thing('person', personId, name) : 'this person'
 		];
 	}

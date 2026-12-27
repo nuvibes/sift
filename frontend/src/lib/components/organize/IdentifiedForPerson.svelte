@@ -13,7 +13,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import NearCrop from '$lib/components/faces/NearCrop.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 
 	import { page as address } from '$app/state';
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
@@ -51,7 +51,10 @@
 	import {
 		agreeingWith,
 		markedAsNot,
-		rematching
+		rematching,
+		FACE_REFUSE,
+		markingAsNot,
+		untilTasksEnd
 	} from '$lib/components/faces/WaitingForYou.svelte';
 	import {
 		IDENTIFIED_PER_PAGE,
@@ -440,14 +443,28 @@
 	async function run(
 		yes: boolean,
 		body: RunWrite
-	): Promise<{ changed: number; decisionId: string | null }> {
-		const answer =
-			show === 'named'
-				? await rejectNamed(personId, body)
-				: yes
-					? await confirmLookAlikes(personId, body)
-					: await rejectLookAlikes(personId, body);
-		return { changed: answer.changed, decisionId: answer.decision_id ?? null };
+	): Promise<{ changed: number; decisionId: string | null; running: boolean }> {
+		if (yes) {
+			const agreed = await confirmLookAlikes(personId, body);
+			return { changed: agreed.changed, decisionId: agreed.decision_id ?? null, running: false };
+		}
+		const refused =
+			show === 'named' ? await rejectNamed(personId, body) : await rejectLookAlikes(personId, body);
+		return {
+			changed: refused.changed,
+			decisionId: refused.decision_id ?? null,
+			running: refused.running ?? false
+		};
+	}
+
+	/* A long No goes on as a task: the buttons stay busy and the faces leave as it reaches them. */
+	let live = true;
+	onDestroy(() => (live = false));
+	async function follow(): Promise<void> {
+		await untilTasksEnd([FACE_REFUSE], async () => {
+			if (live) await load();
+			return live;
+		});
 	}
 
 	async function answer(yes: boolean, scope: RunScope, ids: readonly string[]) {
@@ -455,14 +472,18 @@
 		if (scope !== 'all' && ids.length === 0) return;
 		bulking = true;
 		try {
-			const { changed, decisionId } = await run(
+			const { changed, decisionId, running } = await run(
 				yes,
 				scope === 'all' ? { scope } : { scope, track_ids: [...ids] }
 			);
 			selection.clear();
 			if (yes && changed > 0) rematching.after(personId);
 			if (yes) toasts.show(agreeingWith(changed), { tone: 'success' });
-			else decided(markedAsNot(changed, personId, personName), decisionId, { after: load });
+			else if (running) {
+				toasts.show(markingAsNot(changed, personId, personName), { tone: 'success' });
+				await follow();
+				return;
+			} else decided(markedAsNot(changed, personId, personName), decisionId, { after: load });
 			await load();
 		} catch {
 			toasts.show(yes ? "Those faces couldn't be confirmed" : "Those names couldn't be cleared", {
@@ -535,11 +556,8 @@
 		}))
 	);
 
-	/** The No's rows for the named tab: the page or the selection. A No over every named face is
-	 * one request a face at a time, so that tab does not offer it. */
-	const noRows = $derived(
-		(tabRows.find((row) => row.id === 'no')?.children ?? []).filter((row) => row.id !== 'no-all')
-	);
+	/** The No's rows for the named tab: the page, the selection, or every face of the tab. */
+	const noRows = $derived(tabRows.find((row) => row.id === 'no')?.children ?? []);
 
 	function pressed(face: Sighting, event: MouseEvent) {
 		/*

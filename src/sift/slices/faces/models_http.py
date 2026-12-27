@@ -369,6 +369,7 @@ class FacesRefused(BulkWriteDone):
     """What one No over a person's faces refused, and the receipt that takes it back."""
 
     decision_id: str | None = None
+    running: bool = False
 
 
 class MatchesAgreed(Wire):

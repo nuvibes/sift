@@ -7564,6 +7564,11 @@
             ],
             "title": "Reason Many"
           },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          },
           "skipped": {
             "default": 0,
             "title": "Skipped",
@@ -7581,7 +7586,8 @@
           "reason",
           "reason_many",
           "vault_locked",
-          "decision_id"
+          "decision_id",
+          "running"
         ],
         "title": "FacesRefused",
         "type": "object"
@@ -46821,7 +46827,7 @@
     },
     "/api/faces/look-alikes/{person_id}/reject": {
       "post": {
-        "description": "Refuse the proposals standing for one person, in one press.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nNo re-match afterwards: a refusal makes the gallery smaller, not different.\nA person this user may not be told about answers \"nothing changed\", never 404.",
+        "description": "Refuse the proposals standing for one person, in one press.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nA run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and\n`running`, and goes on as a task (`jobs_refuse.FACE_REFUSE`) that writes the receipt.\n\nNo re-match afterwards: a refusal makes the gallery smaller, not different.\nA person this user may not be told about answers \"nothing changed\", never 404.",
         "operationId": "reject_look_alikes_api_faces_look_alikes__person_id__reject_post",
         "parameters": [
           {
@@ -47320,7 +47326,7 @@
     },
     "/api/faces/people/{person_id}/reject-named": {
       "post": {
-        "description": "Say that the faces named as one person are not them, in one press, whoever gave the name.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nNo re-match afterwards: a refusal teaches Sift nothing new to match against.\nA person this user may not be told about answers \"nothing changed\", never 404.",
+        "description": "Say that the faces named as one person are not them, in one press, whoever gave the name.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nA run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and\n`running`, and goes on as a task (`jobs_refuse.FACE_REFUSE`) that writes the receipt.\n\nNo re-match afterwards: a refusal teaches Sift nothing new to match against.\nA person this user may not be told about answers \"nothing changed\", never 404.",
         "operationId": "reject_named_api_faces_people__person_id__reject_named_post",
         "parameters": [
           {

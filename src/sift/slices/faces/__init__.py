@@ -50,6 +50,7 @@ from sift.slices.faces.jobs import (
     scan as scan_file,
 )
 from sift.slices.faces.jobs_agree import register_agreeing
+from sift.slices.faces.jobs_refuse import register_refusing
 from sift.slices.faces.jobs_subscriptions import (
     CHECK_EVERY_SECONDS,
     FACE_SUBSCRIPTIONS,
@@ -233,6 +234,7 @@ __all__ = [
     "forgetting",
     "register_agreeing",
     "register_handlers",
+    "register_refusing",
     "register_subscription_handlers",
     "router",
     "scan_file",

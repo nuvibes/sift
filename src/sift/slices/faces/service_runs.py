@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.sentences import counted_faces, the_faces
@@ -49,6 +49,9 @@ from sift.slices.faces.store import NAMES_THE_FILE, PersonFace, Stamp
 log = get_logger(__name__)
 
 _WORDS = {one.value: one for one in Attribution}
+
+#: How a run that is a task says how far it is, from 0 to 1.
+Progress = Callable[[float], Awaitable[None]]
 
 #: The most faces one page of a No refuses in a write; the pacer starts lower.
 _REFUSED_PER_WRITE = 500
@@ -213,17 +216,35 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         attributions: Collection[Attribution],
         only: Collection[str] | None = None,
     ) -> RunAnswered:
-        """Refuse every face standing for one person in these states, through `reject`."""
+        """Refuse every face standing for one person in these states, a paced page a write."""
+        refusing = await self._standing(viewer, person_id, attributions, only)
+        return await self.refuse_standing(viewer, person_id, refusing)
+
+    async def standing_to_refuse(
+        self, viewer: Viewer, person_id: str, *, named: bool, only: Collection[str] | None = None
+    ) -> list[_Refused]:
+        """The faces a No would refuse for this viewer now: the named ones or the proposals,
+        narrowed to `only`. Read by the press, for its count, and again by the task it starts."""
+        states = NAMES_THE_FILE if named else (Attribution.SUGGESTED,)
+        return await self._standing(viewer, person_id, states, only)
+
+    async def _standing(
+        self,
+        viewer: Viewer,
+        person_id: str,
+        attributions: Collection[Attribution],
+        only: Collection[str] | None,
+    ) -> list[_Refused]:
         await self._require_enabled()
         if not await self.may_see_person(viewer, person_id):
-            return RunAnswered(changed=0)
+            return []
         theirs = _narrowed(
             await self._faces_for(viewer, person_id, attributions=attributions), only
         )
         # Asked again: a file that moved into the vault since is skipped.
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
         standing = await self._store.tracks(list(actionable.allowed))
-        refusing = [
+        return [
             _Refused(
                 face.track_id,
                 face.asset_id,
@@ -235,6 +256,16 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             for face in theirs
             if face.track_id in standing
         ]
+
+    async def refuse_standing(
+        self,
+        viewer: Viewer,
+        person_id: str,
+        refusing: Sequence[_Refused],
+        *,
+        progress: Progress | None = None,
+    ) -> RunAnswered:
+        """Refuse the faces `standing_to_refuse` read: how many were written, and the receipt."""
         if not refusing:
             return RunAnswered(changed=0)
         name = await self.name_of(viewer, person_id) or ""
@@ -246,25 +277,24 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             asked=len(refusing),
             starters=await self._store.starters_in_use(person_id),
         )
-        refused = await self._refuse_pages(person_id, refusing, receipt)
+        refused = await self._refuse_pages(person_id, refusing, receipt, progress)
         if refused:
-            log.info(
-                "faces.run_refused",
-                person_id=person_id,
-                refused=refused,
-                attributions=[one.value for one in attributions],
-            )
+            log.info("faces.run_refused", person_id=person_id, refused=refused)
         return RunAnswered(changed=refused, decision_id=receipt.id)
 
     async def _refuse_pages(
-        self, person_id: str, refusing: Sequence[_Refused], receipt: RefusalReceipt
+        self,
+        person_id: str,
+        refusing: Sequence[_Refused],
+        receipt: RefusalReceipt,
+        progress: Progress | None = None,
     ) -> int:
         """Refuse a run a paced page at a time: one write a page with the receipt in it, then the
         page's files settled once. How many faces were refused."""
         refused = 0
         moved: list[str] = []
         try:
-            refused = await self._refuse_each_page(person_id, refusing, receipt, moved)
+            refused = await self._refuse_each_page(person_id, refusing, receipt, moved, progress)
         finally:
             # Once for the run, a cut one included: a large set is refreshed by a task.
             if moved:
@@ -277,6 +307,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         refusing: Sequence[_Refused],
         receipt: RefusalReceipt,
         moved: list[str],
+        progress: Progress | None,
     ) -> int:
         by_id = {face.track_id: face for face in refusing}
         pacer = PagePacer(PRESS_FIRST_PAGE, most=_REFUSED_PER_WRITE, target_ms=PRESS_HOLD_TARGET_MS)
@@ -300,6 +331,8 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             pacer.held(held.ms)
             refused += len(gone)
             await self._settle_all([by_id[one].asset_id for one in gone], moved_into=moved)
+            if progress is not None:
+                await progress(done / len(refusing))
         return refused
 
     async def _record_refusal(

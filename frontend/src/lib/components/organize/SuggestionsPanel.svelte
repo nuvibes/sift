@@ -25,6 +25,7 @@
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
+	import { markingAsNot } from '$lib/components/faces/WaitingForYou.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
 	import {
@@ -159,6 +160,12 @@
 		busy = key(person);
 		try {
 			const answer = await rejectLookAlikes(person.id);
+			if (answer.running) {
+				toasts.show(markingAsNot(answer.changed, person.id, person.person_name), {
+					tone: 'success'
+				});
+				return;
+			}
 			/* Through `decided`, so the toast offers Undo on the receipt. */
 			decided(
 				answer.changed === 1
