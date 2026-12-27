@@ -923,7 +923,7 @@ def test_agreeing_with_every_match_is_refused_while_recognition_is_off(
 
 _BULK_DOORS = (
     "/api/faces/people/{person}/confirm-matches",
-    "/api/faces/people/{person}/reject-matches",
+    "/api/faces/people/{person}/reject-named",
     "/api/faces/look-alikes/{person}/confirm",
     "/api/faces/look-alikes/{person}/reject",
 )
@@ -1452,7 +1452,7 @@ def test_the_answer_doors_are_shut_while_faces_is_off_and_each_does_its_one_job_
         ("POST", f"/api/faces/look-alikes/{person}/reject", None),
         ("POST", f"/api/faces/may-be/{person}/confirm", nothing),
         ("POST", f"/api/faces/may-be/{person}/reject", {"pile_ids": [NEVER_EXISTED]}),
-        ("POST", f"/api/faces/people/{person}/reject-matches", None),
+        ("POST", f"/api/faces/people/{person}/reject-named", None),
     ]
     for method, path, body in doors:
         assert client.request(method, path, json=body).status_code == 409, path
@@ -1490,7 +1490,7 @@ def test_the_answer_doors_are_shut_while_faces_is_off_and_each_does_its_one_job_
     assert faces_jobs.FACE_REMATCH not in queued_types(client)
 
     scene.attribute(client, how="matched")
-    refused = client.post(f"/api/faces/people/{person}/reject-matches")
+    refused = client.post(f"/api/faces/people/{person}/reject-named")
     assert refused.status_code == 200 and refused.json()["changed"] == 1
     assert client.get(f"/api/faces/identified/people/{person}").json()["items"] == []
     idle = client.post(f"/api/faces/look-alikes/{person}/confirm")

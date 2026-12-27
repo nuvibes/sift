@@ -10,7 +10,7 @@ from pydantic import Field, model_validator
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.reach import BulkWriteDone
 from sift.kernel.wire import HistoryLink, HistoryPiece, Wire
-from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind
+from sift.slices.faces.models import Attribution, NamedBy, PileStatus, ToCheckKind
 
 MAX_PILE_FACES = 12
 
@@ -41,6 +41,8 @@ class SightingView(Wire):
     person_name: str | None = None
     confidence: float | None = None
     attribution: Attribution | None = None
+    #: Who gave the name; none for a question or an unnamed face.
+    named_by: NamedBy | None = None
     #: Whether agreeing would also teach Sift; False for a crop too poor to learn from.
     teachable: bool = True
     is_reference: bool = False

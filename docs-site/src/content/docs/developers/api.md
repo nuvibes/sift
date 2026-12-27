@@ -237,7 +237,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/faces/packs/import`: Import Pack
 - `DELETE /api/faces/packs/{pack_id}`: Remove Pack
 - `POST /api/faces/people/{person_id}/confirm-matches`: Confirm Matches
-- `POST /api/faces/people/{person_id}/reject-matches`: Reject Matches
+- `POST /api/faces/people/{person_id}/reject-named`: Reject Named
 - `POST /api/faces/references/folder`: Import Reference Folder
 - `POST /api/faces/references/folder/path`: Import Reference Folder By Path
 - `GET /api/faces/references/folder/{job_id}/left-out`: Folder Left Out

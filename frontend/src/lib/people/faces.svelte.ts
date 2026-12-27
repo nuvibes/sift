@@ -239,11 +239,14 @@ export async function rejectGroups(
 	});
 }
 
-/* One person's decided faces: the card from the wall, opened up. */
+/** The states that are a name on a face, whoever gave it: one wall on a person's screen. */
+export const NAMED: readonly Attribution[] = ['matched', 'confirmed'];
+
+/* One person's decided faces: the card from the wall, opened up, all of them or some states. */
 export async function identifiedForPerson(
 	personId: string,
 	page: PageAsk = { limit: IDENTIFIED_PER_PAGE, offset: 0 },
-	attribution?: Attribution
+	attribution?: readonly Attribution[]
 ): Promise<AppearancePage> {
 	return api.get<AppearancePage>(`/faces/identified/people/${encodeURIComponent(personId)}`, {
 		query: { ...asked(page), attribution }
@@ -280,24 +283,12 @@ export type FacesDecided = components['schemas']['FacesDecided'];
 /** A No over a person's run of faces: the count, and the receipt an Undo takes back. */
 export type FacesRefused = components['schemas']['FacesRefused'];
 
-export type MatchesAgreed = components['schemas']['MatchesAgreed'];
-
-/* Agree with every match Sift made for one person, in one press. */
-export async function confirmMatches(
-	personId: string,
-	scope: RunWrite = { scope: 'all' }
-): Promise<MatchesAgreed> {
-	return api.post<MatchesAgreed>(`/faces/people/${encodeURIComponent(personId)}/confirm-matches`, {
-		body: scope
-	});
-}
-
-/* And say every one of those matches is not them, in one press. */
-export async function rejectMatches(
+/* Say the faces named as one person are not them, in one press, whoever gave the name. */
+export async function rejectNamed(
 	personId: string,
 	scope: RunWrite = { scope: 'all' }
 ): Promise<FacesRefused> {
-	return api.post<FacesRefused>(`/faces/people/${encodeURIComponent(personId)}/reject-matches`, {
+	return api.post<FacesRefused>(`/faces/people/${encodeURIComponent(personId)}/reject-named`, {
 		body: scope
 	});
 }

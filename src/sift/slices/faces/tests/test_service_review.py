@@ -1212,7 +1212,7 @@ async def test_where_an_appearance_sits_follows_the_narrowing_the_screen_is_usin
 
     assert await service.position_of_appearance(admin, person_id, proposal) == 1
     narrowed = await service.position_of_appearance(
-        admin, person_id, proposal, attribution=Attribution.SUGGESTED
+        admin, person_id, proposal, attributions=(Attribution.SUGGESTED,)
     )
     assert narrowed == 0
     assert await service.position_of_appearance(admin, person_id, "no-such-face") is None

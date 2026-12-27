@@ -30,7 +30,7 @@ const PEOPLE_KNOWN = {
 /* What the table's Confirmed faces column counts, folded under the table: the three facts that
    change what anybody does, said once where the numbers are rather than as a group of its own. */
 const CONFIRMED_FACES =
-	"A confirmed face is a face you confirmed as a person's. Sift compares every new face with the confirmed faces, and bases the colored bar on the person's page on them too. Faces Recognized by Sift aren't counted here. Once someone has 20 confirmed faces, Sift also learns from the faces it recognizes most surely. Those faces are marked on the person's Recognized by Sift tab. A face too small or blurred to learn from still gets the name, but Sift doesn't learn from it.";
+	"A confirmed face is a face you confirmed as a person's. Sift compares every new face with the confirmed faces, and bases the colored bar on the person's page on them too. Faces Recognized by Sift aren't counted here. Once someone has 20 confirmed faces, Sift also learns from the faces it recognizes most surely. Point at a face on the person's Recognized tab in Organize to see whether Sift uses it. A face too small or blurred to learn from still gets the name, but Sift doesn't learn from it.";
 
 /* The official word for what Sift learns from a face. */
 const FACIAL_FINGERPRINTS = {

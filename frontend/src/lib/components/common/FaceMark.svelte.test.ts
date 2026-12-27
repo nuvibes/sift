@@ -1,6 +1,6 @@
 /*
- * The mark on a face Sift named on its own, a reference or not: one glyph, the one History gives
- * what Sift took from a face, read from the one table. A reference is said in its words only.
+ * The mark on a face Sift is asking about: one glyph, in the accent. A face with a name wears none,
+ * whoever gave the name, so the question is the only mark there is.
  */
 import { readFileSync } from 'node:fs';
 
@@ -8,7 +8,6 @@ import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import FaceMark from './FaceMark.svelte';
-import { facetValueIcon } from '$lib/components/shell/facet-labels';
 import codepoints from '$lib/generated/icon-codepoints.json';
 
 const source = readFileSync('src/lib/components/common/FaceMark.svelte', 'utf8');
@@ -22,7 +21,7 @@ afterEach(() => {
 	host?.remove();
 });
 
-function draw(props: { kind: 'asking' | 'recognized'; label?: string }): HTMLElement {
+function draw(props: { decorative?: boolean } = {}): HTMLElement {
 	host = document.createElement('div');
 	document.body.append(host);
 	drawn = mount(FaceMark, { target: host, props }) as Record<string, unknown>;
@@ -30,22 +29,16 @@ function draw(props: { kind: 'asking' | 'recognized'; label?: string }): HTMLEle
 	return host;
 }
 
-it("wears History's mark for a face Sift named, read from the one table", () => {
-	const icon = draw({ kind: 'recognized' }).querySelector('.icon');
-	expect(icon?.getAttribute('aria-label')).toBe('Recognized by Sift');
-	// The glyph is read from the table History's rows read, never a second copy of its name.
-	expect(facetValueIcon('enriched', 'faces')).toBe('familiar_face_and_zone');
-	expect(source).toContain("recognized: facetValueIcon('enriched', 'faces')");
-	expect(source, 'the wand is back on a face').not.toContain('auto_fix_high');
-});
+it('says the question in the words every faces screen uses, or nothing where its card says it', () => {
+	const icon = draw().querySelector('.icon');
+	expect(icon?.getAttribute('aria-label')).toBe('Needs your input');
+	expect(icon?.textContent).toBe(String.fromCodePoint(parseInt(codepoints.help, 16)));
+	if (drawn) unmount(drawn);
+	host?.remove();
 
-it("says the caller's sentence on the same glyph for a face Sift also identifies others by", () => {
-	const said = 'Sift recognized Wren here and learns from this face';
-	const icon = draw({ kind: 'recognized', label: said }).querySelector('.icon');
-	expect(icon?.getAttribute('aria-label')).toBe(said);
-	expect(icon?.textContent).toBe(
-		String.fromCodePoint(parseInt(codepoints.familiar_face_and_zone, 16))
-	);
+	const quiet = draw({ decorative: true });
+	expect(quiet.querySelector('.face-mark')?.getAttribute('aria-hidden')).toBe('true');
+	expect(quiet.querySelector('.icon')?.getAttribute('aria-label')).toBeNull();
 });
 
 it('draws the glyph in the accent with nothing filled behind it', () => {

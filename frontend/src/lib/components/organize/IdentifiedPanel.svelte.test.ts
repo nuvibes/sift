@@ -9,20 +9,16 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { words as readable } from '$lib/design/testing.svelte';
 
 const identifiedPeople = vi.fn();
-const confirmMatches = vi.fn();
 const confirmLookAlikes = vi.fn();
 const rejectLookAlikes = vi.fn();
-const rejectMatches = vi.fn();
 const referenceStrengths = vi.fn();
 
 vi.mock('$lib/people/faces.svelte', () => ({
 	CROPS_ON_A_CARD: 12,
 	IDENTIFIED_PEOPLE_PER_PAGE: 24,
 	identifiedPeople: (...a: unknown[]) => identifiedPeople(...a),
-	confirmMatches: (...a: unknown[]) => confirmMatches(...a),
 	confirmLookAlikes: (...a: unknown[]) => confirmLookAlikes(...a),
 	rejectLookAlikes: (...a: unknown[]) => rejectLookAlikes(...a),
-	rejectMatches: (...a: unknown[]) => rejectMatches(...a),
 	referenceStrengths: (...a: unknown[]) => referenceStrengths(...a),
 	recognitionOf: vi.fn(),
 	referenceVerdict: () => 'good',
@@ -78,7 +74,6 @@ beforeEach(() => {
 		floor: 5,
 		strong: 10
 	});
-	confirmMatches.mockResolvedValue({ confirmed: 344, references: 344 });
 	confirmLookAlikes.mockResolvedValue({ changed: 13, offered: 0, person_id: 'person-1' });
 });
 
@@ -138,15 +133,11 @@ function menuRow(label: string): HTMLElement {
 	return found as HTMLElement;
 }
 
-it('says the three numbers in the words every faces screen says them in', async () => {
+it('says the two numbers in the words every faces screen says them in', async () => {
 	const root = await render(card());
 
 	const said = [...root.querySelectorAll('.one')].map((one) => one.textContent?.trim());
-	expect(said).toEqual([
-		'You confirmed 13 faces as Wren',
-		'Sift recognized 344 faces as Wren',
-		'13 faces awaiting your input'
-	]);
+	expect(said).toEqual(['357 faces recognized as Wren', '13 faces awaiting your input']);
 });
 
 it('says the one that is waiting in the singular when there is one of it', async () => {
@@ -187,19 +178,19 @@ it('answers a question with a yes rather than with a count and a neutral verb', 
 	expect(root.textContent).not.toContain('Answer 13');
 });
 
-it('wears ONE shape on the lead whichever of the two acts it is about', async () => {
-	/* One label shape, Yes (N), whichever act leads. */
-	const asking = await render(card({ matched: 344, waiting: 13 }));
-	expect(lead(asking)).toBe('Yes (13)');
+it.each([
+	['recognized', { matched: 19, confirmed: 0 }],
+	['confirmed', { matched: 0, confirmed: 19 }]
+])('asks nothing over %s faces, and its foot opens them', async (_how, named) => {
+	const root = await render(card({ ...named, waiting: 0 }));
 
-	unmount(mounted as Record<string, unknown>);
-	mounted = null;
-	host.remove();
-	document.body.innerHTML = '';
+	expect(root.textContent).toContain('19 faces recognized as Wren');
+	const pressable = [...root.querySelectorAll<HTMLElement>('.row button')].map(readable);
+	expect(pressable).toEqual(['Show these faces']);
 
-	const settled = await render(card({ matched: 19, waiting: 0 }));
-	expect(lead(settled)).toBe('Yes (19)');
-	expect(settled.textContent).not.toContain('Sift is right');
+	press(root, 'Show these faces')?.click();
+	await tick();
+	expect(goto).toHaveBeenCalledWith('/organize/known-people/person-1?show=named');
 });
 
 it('puts a no that WRITES in the menu, over exactly what the yes confirms', async () => {
@@ -214,18 +205,6 @@ it('puts a no that WRITES in the menu, over exactly what the yes confirms', asyn
 	expect(rejectLookAlikes).toHaveBeenCalledWith('person-1');
 });
 
-it('refuses the matches where the matches are what the yes confirms', async () => {
-	/* The menu row follows the lead. */
-	const root = await render(card({ matched: 19, waiting: 0 }));
-
-	openMenu(root);
-	menuRow('No (19)').click();
-	flushSync();
-	for (let turn = 0; turn < 4; turn += 1) await tick();
-
-	expect(rejectMatches).toHaveBeenCalledWith('person-1');
-});
-
 it('keeps the row that opens them one at a time, for somebody who wants to look', async () => {
 	const root = await render(card({ matched: 344, waiting: 13 }));
 
@@ -237,48 +216,12 @@ it('keeps the row that opens them one at a time, for somebody who wants to look'
 	expect(goto).toHaveBeenCalledWith('/organize/known-people/person-1?show=suggested');
 });
 
-it('draws the same three rows behind the chevron whatever the card is about', async () => {
+it('draws three rows behind the chevron', async () => {
 	/* The act that did not lead lives on the person's own screen. */
 	const asking = await render(card({ matched: 344, waiting: 2444 }));
 
 	openMenu(asking);
 	expect(menuRows()).toEqual(['No (2,444)', 'No, one at a time', 'Show these faces']);
-
-	unmount(mounted as Record<string, unknown>);
-	mounted = null;
-	host.remove();
-	document.body.innerHTML = '';
-
-	const settled = await render(card({ matched: 344, waiting: 0 }));
-	openMenu(settled);
-	expect(menuRows()).toEqual(['No (344)', 'No, one at a time', 'Show these faces']);
-});
-
-it('leads with the nod where nothing is being asked at all', async () => {
-	const without = await render(card({ matched: 344, waiting: 0 }));
-
-	expect(lead(without)).toBe('Yes (344)');
-});
-
-it('draws no control at all on a card with nothing to do', async () => {
-	/* Nothing to do: the card is the numbers and the name. */
-	const root = await render(card({ matched: 0, waiting: 0 }));
-
-	expect(root.querySelector('.row')).toBeNull();
-	expect(root.textContent).toContain('Nothing needs your input');
-});
-
-it('agrees with every match for the person rather than with the faces on the card', async () => {
-	/* Asked of the person, not the card's crops; nothing waiting, so the nod leads. */
-
-	const root = await render(card({ matched: 344, waiting: 0 }));
-
-	press(root, 'Yes (344)')?.click();
-	flushSync();
-	for (let turn = 0; turn < 4; turn += 1) await tick();
-
-	expect(confirmMatches).toHaveBeenCalledWith('person-1');
-	expect(rematching.people.has('person-1')).toBe(true);
 });
 
 it('agrees with every proposal for the person from the answer', async () => {
@@ -378,12 +321,11 @@ it('sends Show me to the faces the thumbnails open, on the tab the card is about
 	expect(goto).toHaveBeenCalledWith('/organize/known-people/person-1?show=suggested');
 });
 
-it('opens the attributed faces from a card whose act is about them', async () => {
-	/* Nothing waiting, six attributed: the attributed tab. */
+it('opens the named faces from a card with nothing waiting', async () => {
 	const root = await render(card({ matched: 6, waiting: 0 }));
 
 	const crops = root.querySelector('a[href^="/organize/known-people/"]');
-	expect(crops?.getAttribute('href')).toBe('/organize/known-people/person-1?show=matched');
+	expect(crops?.getAttribute('href')).toBe('/organize/known-people/person-1?show=named');
 });
 
 it('narrows itself not at all by how a face was named', async () => {

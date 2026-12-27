@@ -89,6 +89,7 @@ def _card(sighting: Sighting, art: str | None) -> SightingView:
         person_name=sighting.person_name,
         confidence=sighting.confidence,
         attribution=sighting.attribution,
+        named_by=sighting.named_by,
         teachable=sighting.teachable,
         is_reference=sighting.is_reference,
         locked=sighting.locked,

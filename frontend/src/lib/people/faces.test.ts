@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import {
-	confirmMatches,
 	identifiedForPerson,
 	faceGroups,
 	facesOf,
@@ -11,7 +10,8 @@ import {
 	faceCoverUrl,
 	BLANK_PICTURE,
 	blankOnRefusal,
-	knownPeople
+	knownPeople,
+	rejectNamed
 } from '$lib/people/faces.svelte';
 
 /* The client side of recognizing faces. Two things are worth testing here and neither is about
@@ -176,22 +176,22 @@ describe('fetching the models', () => {
 	});
 });
 
-describe('agreeing with every match Sift made for one person', () => {
+describe('saying the faces named as one person are not them', () => {
 	it('sends no list of faces, because the server already holds one', async () => {
-		post.mockResolvedValue({ confirmed: 344, references: 331 });
+		post.mockResolvedValue({ changed: 344, decision_id: 'd1' });
 
-		await expect(confirmMatches('p 1')).resolves.toEqual({ confirmed: 344, references: 331 });
+		await expect(rejectNamed('p 1')).resolves.toEqual({ changed: 344, decision_id: 'd1' });
 		// The whole tab is named as a scope, not spelt out as faces: the server holds the list.
-		expect(post).toHaveBeenCalledWith('/faces/people/p%201/confirm-matches', {
+		expect(post).toHaveBeenCalledWith('/faces/people/p%201/reject-named', {
 			body: { scope: 'all' }
 		});
 	});
 
 	it('sends the faces of a page or a pick, because those are what somebody saw', async () => {
-		post.mockResolvedValue({ confirmed: 2, references: 2 });
+		post.mockResolvedValue({ changed: 2 });
 
-		await confirmMatches('p1', { scope: 'picked', track_ids: ['t1', 't2'] });
-		expect(post).toHaveBeenCalledWith('/faces/people/p1/confirm-matches', {
+		await rejectNamed('p1', { scope: 'picked', track_ids: ['t1', 't2'] });
+		expect(post).toHaveBeenCalledWith('/faces/people/p1/reject-named', {
 			body: { scope: 'picked', track_ids: ['t1', 't2'] }
 		});
 	});
@@ -200,7 +200,7 @@ describe('agreeing with every match Sift made for one person', () => {
 		// The reads above answer "nothing to show" on a refusal.
 		post.mockRejectedValue(new ApiError(409, 'That is already done.'));
 
-		await expect(confirmMatches('p1')).rejects.toBeInstanceOf(ApiError);
+		await expect(rejectNamed('p1')).rejects.toBeInstanceOf(ApiError);
 	});
 });
 

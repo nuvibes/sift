@@ -305,9 +305,9 @@ test('a tab pressed on a person does not lose the wall the trail comes back to',
 	/* A tab: this same page with a different question. */
 	await page
 		.getByRole('navigation', { name: 'What to show' })
-		.getByRole('link', { name: 'Confirmed' })
+		.getByRole('link', { name: 'Recognized' })
 		.click();
-	await expect(page).toHaveURL(new RegExp(`/organize/known-people/${id}\\?show=confirmed`));
+	await expect(page).toHaveURL(new RegExp(`/organize/known-people/${id}\\?show=named`));
 
 	/* The queue's crumb, by name. */
 	await pressCrumb(page, 'People Sift can recognize');
@@ -320,7 +320,7 @@ test('a tab pressed on a person does not lose the wall the trail comes back to',
 	).toBe(address);
 });
 
-test('three tabs pressed on a person are one history entry: Back leaves the page', async ({
+test('the tabs pressed on a person are one history entry: Back leaves the page', async ({
 	page
 }) => {
 	await setFaces(page, true);
@@ -333,8 +333,7 @@ test('three tabs pressed on a person are one history entry: Back leaves the page
 	const tabs = page.getByRole('navigation', { name: 'What to show' });
 	// Each tab is waited for by its own address: a press still navigating writes over a Back.
 	const shown = {
-		Confirmed: 'confirmed',
-		'Recognized by Sift': 'matched',
+		Recognized: 'named',
 		'Needs your input': 'suggested'
 	};
 	for (const [name, show] of Object.entries(shown)) {
@@ -345,7 +344,7 @@ test('three tabs pressed on a person are one history entry: Back leaves the page
 	}
 
 	await page.goBack();
-	// One Back for three tab presses; a loaded runner is given its time to leave.
+	// One Back for every tab press; a loaded runner is given its time to leave.
 	await expect(page).toHaveURL(/\/organize\/known-people(\?|$)/, { timeout: 20000 });
 });
 

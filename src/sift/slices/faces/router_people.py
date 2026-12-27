@@ -185,24 +185,27 @@ async def identified_for_person(
     viewer: Annotated[Viewer, Depends(require_admin)],
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 60,
     offset: Annotated[int, Query(ge=0)] = 0,
-    attribution: Annotated[Attribution | None, Query()] = None,
+    attribution: Annotated[list[Attribution] | None, Query()] = None,
     start: Annotated[str | None, Query(alias="from")] = None,
     near: Annotated[int | None, Query(ge=0)] = None,
 ) -> AppearancePage:
     """One person's decided faces: the card from the wall above, opened up, scoped afresh.
 
-    `attribution` narrows to one way a face came to carry the name (proposed, agreed, matched),
-    before the page is taken, each its own paged wall. `from` anchors the page as
+    `attribution` narrows to some of the ways a face came to carry the name (proposed, agreed,
+    matched) before the page is taken, repeatable so the named faces, agreed and matched alike,
+    are one paged wall with one total. `from` anchors the page as
     `face_groups` explains. The three counts come back whatever was narrowed to, so the tab row
     arrives whole (`identified_for`).
     """
     if not await service.enabled():
         return AppearancePage()
     if start is not None:
-        at = await service.position_of_appearance(viewer, person_id, start, attribution=attribution)
+        at = await service.position_of_appearance(
+            viewer, person_id, start, attributions=attribution
+        )
         offset = resume_at(at, near)
     found = await service.identified_for(
-        viewer, person_id, limit=limit, offset=offset, attribution=attribution
+        viewer, person_id, limit=limit, offset=offset, attributions=attribution
     )
     art = face_version(viewer.cache_stamp)
     return AppearancePage(

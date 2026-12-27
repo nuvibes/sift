@@ -18513,6 +18513,15 @@
         "title": "Named",
         "type": "object"
       },
+      "NamedBy": {
+        "description": "Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a\nperson, whose word covers the rest of a group they named.",
+        "enum": [
+          "sift",
+          "person"
+        ],
+        "title": "NamedBy",
+        "type": "string"
+      },
       "NamedFolder": {
         "description": "A library folder a row names.",
         "properties": {
@@ -29001,6 +29010,16 @@
             "title": "Locked",
             "type": "boolean"
           },
+          "named_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "person_id": {
             "anyOf": [
               {
@@ -29078,6 +29097,7 @@
           "person_name",
           "confidence",
           "attribution",
+          "named_by",
           "teachable",
           "is_reference",
           "locked",
@@ -46388,7 +46408,7 @@
     },
     "/api/faces/identified/people/{person_id}": {
       "get": {
-        "description": "One person's decided faces: the card from the wall above, opened up, scoped afresh.\n\n`attribution` narrows to one way a face came to carry the name (proposed, agreed, matched),\nbefore the page is taken, each its own paged wall. `from` anchors the page as\n`face_groups` explains. The three counts come back whatever was narrowed to, so the tab row\narrives whole (`identified_for`).",
+        "description": "One person's decided faces: the card from the wall above, opened up, scoped afresh.\n\n`attribution` narrows to some of the ways a face came to carry the name (proposed, agreed,\nmatched) before the page is taken, repeatable so the named faces, agreed and matched alike,\nare one paged wall with one total. `from` anchors the page as\n`face_groups` explains. The three counts come back whatever was narrowed to, so the tab row\narrives whole (`identified_for`).",
         "operationId": "identified_for_person_api_faces_identified_people__person_id__get",
         "parameters": [
           {
@@ -46430,7 +46450,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/Attribution"
+                  "items": {
+                    "$ref": "#/components/schemas/Attribution"
+                  },
+                  "type": "array"
                 },
                 {
                   "type": "null"
@@ -47134,10 +47157,10 @@
         ]
       }
     },
-    "/api/faces/people/{person_id}/reject-matches": {
+    "/api/faces/people/{person_id}/reject-named": {
       "post": {
-        "description": "Say that the matches Sift made for one person are not them, in one press: the other half\nof `confirm-matches`, at the same address.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nNo re-match afterwards: a refusal teaches Sift nothing new to match against.\nA person this user may not be told about answers \"nothing changed\", never 404.",
-        "operationId": "reject_matches_api_faces_people__person_id__reject_matches_post",
+        "description": "Say that the faces named as one person are not them, in one press, whoever gave the name.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nNo re-match afterwards: a refusal teaches Sift nothing new to match against.\nA person this user may not be told about answers \"nothing changed\", never 404.",
+        "operationId": "reject_named_api_faces_people__person_id__reject_named_post",
         "parameters": [
           {
             "in": "path",
@@ -47188,7 +47211,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Reject Matches",
+        "summary": "Reject Named",
         "tags": [
           "faces"
         ]

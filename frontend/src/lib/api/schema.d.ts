@@ -3716,8 +3716,9 @@ export interface paths {
          * Identified For Person
          * @description One person's decided faces: the card from the wall above, opened up, scoped afresh.
          *
-         *     `attribution` narrows to one way a face came to carry the name (proposed, agreed, matched),
-         *     before the page is taken, each its own paged wall. `from` anchors the page as
+         *     `attribution` narrows to some of the ways a face came to carry the name (proposed, agreed,
+         *     matched) before the page is taken, repeatable so the named faces, agreed and matched alike,
+         *     are one paged wall with one total. `from` anchors the page as
          *     `face_groups` explains. The three counts come back whatever was narrowed to, so the tab row
          *     arrives whole (`identified_for`).
          */
@@ -4040,7 +4041,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/faces/people/{person_id}/reject-matches": {
+    "/api/faces/people/{person_id}/reject-named": {
         parameters: {
             query?: never;
             header?: never;
@@ -4050,9 +4051,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reject Matches
-         * @description Say that the matches Sift made for one person are not them, in one press: the other half
-         *     of `confirm-matches`, at the same address.
+         * Reject Named
+         * @description Say that the faces named as one person are not them, in one press, whoever gave the name.
          *
          *     **Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read
          *     by the server; `page` and `picked` are narrowed against that set.
@@ -4060,7 +4060,7 @@ export interface paths {
          *     No re-match afterwards: a refusal teaches Sift nothing new to match against.
          *     A person this user may not be told about answers "nothing changed", never 404.
          */
-        post: operations["reject_matches_api_faces_people__person_id__reject_matches_post"];
+        post: operations["reject_named_api_faces_people__person_id__reject_named_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20391,6 +20391,13 @@ export interface components {
             items: components["schemas"]["SuggestionOut"][];
         };
         /**
+         * NamedBy
+         * @description Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a
+         *     person, whose word covers the rest of a group they named.
+         * @enum {string}
+         */
+        NamedBy: "sift" | "person";
+        /**
          * NamedFolder
          * @description A library folder a row names.
          */
@@ -24890,6 +24897,7 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            named_by: components["schemas"]["NamedBy"] | null;
             /** Person Id */
             person_id: string | null;
             /** Person Name */
@@ -34038,7 +34046,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                attribution?: components["schemas"]["Attribution"] | null;
+                attribution?: components["schemas"]["Attribution"][] | null;
                 from?: string | null;
                 near?: number | null;
             };
@@ -34494,7 +34502,7 @@ export interface operations {
             };
         };
     };
-    reject_matches_api_faces_people__person_id__reject_matches_post: {
+    reject_named_api_faces_people__person_id__reject_named_post: {
         parameters: {
             query?: never;
             header?: never;

@@ -92,7 +92,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/faces/people/{person_id}/confirm-matches"): Case(
         Policy.ADMIN, params={"person_id": A_PERSON}
     ),
-    ("POST", "/api/faces/people/{person_id}/reject-matches"): Case(
+    ("POST", "/api/faces/people/{person_id}/reject-named"): Case(
         Policy.ADMIN, params={"person_id": A_PERSON}
     ),
     # Overrides the grouping everybody reviews.

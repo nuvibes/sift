@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * A Yes on a person's own page. Agreeing with her proposals is a task: the press says what it
- * handed over ("Confirming N faces") and marks her while it and the re-match after it run.
- * Agreeing with her matches marks her the same way. The server's answers are faked.
+ * A Yes on a person's own page is a task: the press says what it handed over ("Confirming N
+ * faces") and marks her while it and the re-match after it run. The server's answers are faked.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -50,11 +49,10 @@ function face(id: string, attribution: string) {
 vi.mock('$lib/api/client', async (importActual) => ({
 	...(await importActual<typeof import('$lib/api/client')>()),
 	api: {
-		get: vi.fn(async (path: string, options?: { query?: { attribution?: string } }) => {
+		get: vi.fn(async (path: string) => {
 			if (!path.startsWith('/faces/identified/people/')) return { jobs: [] };
-			const kind = options?.query?.attribution ?? 'suggested';
 			return {
-				items: ['f1', 'f2', 'f3'].map((id) => face(id, kind)),
+				items: ['f1', 'f2', 'f3'].map((id) => face(id, 'suggested')),
 				total: 3,
 				offset: 0,
 				person_name: 'Wren Halloway',
@@ -65,9 +63,7 @@ vi.mock('$lib/api/client', async (importActual) => ({
 		}),
 		post: vi.fn(async (path: string) => {
 			posted.push(path);
-			return path.endsWith('/confirm-matches')
-				? { confirmed: 3, references: 3 }
-				: { changed: 3, person_id: 'person-1', offered: 0, skipped: 0 };
+			return { changed: 3, person_id: 'person-1', offered: 0, skipped: 0 };
 		}),
 		put: vi.fn(async () => ({})),
 		del: vi.fn(async () => ({}))
@@ -88,8 +84,8 @@ async function settle() {
 	flushSync();
 }
 
-async function pressYes(show: string) {
-	at.url = new URL(`http://localhost/organize/known-people/person-1?show=${show}`);
+async function pressYes() {
+	at.url = new URL('http://localhost/organize/known-people/person-1?show=suggested');
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(IdentifiedForPerson, { target: host }) as Record<string, unknown>;
@@ -117,16 +113,9 @@ afterEach(() => {
 });
 
 it('says what a Yes to her proposals handed over, and marks her', async () => {
-	await pressYes('suggested');
+	await pressYes();
 
 	expect(posted).toEqual(['/faces/look-alikes/person-1/confirm']);
 	expect(said).toContain('Confirming 3 faces');
-	expect(rematching.people.has('person-1')).toBe(true);
-});
-
-it('marks her after a Yes to her matches', async () => {
-	await pressYes('matched');
-
-	expect(posted).toEqual(['/faces/people/person-1/confirm-matches']);
 	expect(rematching.people.has('person-1')).toBe(true);
 });

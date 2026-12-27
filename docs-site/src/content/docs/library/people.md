@@ -49,8 +49,7 @@ Point at the cover for **Change the picture**, **Reframe the cover** and **Remov
 
 When Sift recognizes faces, the lines under the cover show what Sift has learned of this person's face. A line with nothing to count isn't shown.
 
-- **You confirmed** a number of faces as this person. Only a face you confirm teaches Sift what they look like.
-- **Sift recognized** a number as this person by itself. Click the line to review them in Organize.
+- **Faces recognized as** this person counts every face with their name, whether you or Sift named it. Click the line to see them in Organize, where pointing at a face says who named it and how sure Sift was.
 - **Faces awaiting your input** counts the faces Sift thinks may be this person. Click the line to answer yes or no to each one.
 - **Files from a folder have a face with no name yet** counts the files filed under them from a folder whose face nobody has named. Click the line to see those files in Browse.
 

@@ -1168,7 +1168,7 @@ async def test_the_proposals_for_somebody_are_narrowed_before_the_page_is_taken(
     )
 
     waiting = await service.identified_for(
-        admin, person_id, limit=1, attribution=Attribution.SUGGESTED
+        admin, person_id, limit=1, attributions=(Attribution.SUGGESTED,)
     )
 
     assert waiting.total == 1, (
@@ -1187,7 +1187,7 @@ async def test_the_proposals_for_somebody_are_narrowed_before_the_page_is_taken(
     # Counted over everything, whatever the page narrows to: a page of none still says one waits.
     assert (everything.waiting, everything.confirmed, everything.matched) == (1, 1, 0)
     matched = await service.identified_for(
-        admin, person_id, limit=1, attribution=Attribution.MATCHED
+        admin, person_id, limit=1, attributions=(Attribution.MATCHED,)
     )
     assert (matched.total, matched.waiting, matched.confirmed) == (0, 1, 1)
 

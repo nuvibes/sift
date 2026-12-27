@@ -11,7 +11,6 @@ import StartersProbe from './StartersProbe.test.svelte';
 const mocks = vi.hoisted(() => ({
 	at: { url: new URL('http://sift.test/organize/known-people') },
 	identifiedPeople: vi.fn(),
-	confirmMatches: vi.fn(),
 	confirmLookAlikes: vi.fn(),
 	referenceStrengths: vi.fn(),
 	recognitionOf: vi.fn(),
@@ -31,7 +30,6 @@ vi.mock('$app/state', () => ({
 vi.mock('$lib/people/faces.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/people/faces.svelte')>()),
 	identifiedPeople: mocks.identifiedPeople,
-	confirmMatches: mocks.confirmMatches,
 	confirmLookAlikes: mocks.confirmLookAlikes,
 	referenceStrengths: mocks.referenceStrengths,
 	recognitionOf: mocks.recognitionOf
@@ -125,17 +123,6 @@ describe('a Yes the server refuses', () => {
 
 		await press(cards()[0], 'Yes (3)');
 		expect(mocks.show).toHaveBeenLastCalledWith('Confirming 3 faces', { tone: 'success' });
-	});
-
-	it('says the same of the faces Sift recognized', async () => {
-		mocks.confirmMatches.mockRejectedValue(new Error('refused'));
-		await shown(person('p1', 'Bryn Calloway', { waiting: 0, matched: 8 }));
-
-		await press(cards()[0], 'Yes (8)');
-
-		expect(mocks.confirmMatches).toHaveBeenCalledWith('p1');
-		expect(mocks.show.mock.calls).toEqual([[REFUSED, { tone: 'error' }]]);
-		expect(words(cards()[0])).toContain('Yes (8)');
 	});
 
 	it('keeps everybody picked when it was over a selection', async () => {

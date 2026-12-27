@@ -8,7 +8,6 @@ import {
 	confirmFace,
 	confirmGroups,
 	confirmLookAlikes,
-	confirmMatches,
 	faceGroup,
 	faceSettings,
 	forgetFaces,
@@ -26,7 +25,7 @@ import {
 	rejectFace,
 	rejectGroups,
 	rejectLookAlikes,
-	rejectMatches,
+	rejectNamed,
 	removeFaces,
 	restoreGroup,
 	scanLibrary,
@@ -76,13 +75,7 @@ const ANSWERS: [string, () => Promise<unknown>, string, unknown][] = [
 		'/faces/may-be/p1/reject',
 		{ pile_ids: ['g1'] }
 	],
-	[
-		'Yes to matches',
-		() => confirmMatches('p1'),
-		'/faces/people/p1/confirm-matches',
-		{ scope: 'all' }
-	],
-	['No to matches', () => rejectMatches('p1', RUN), '/faces/people/p1/reject-matches', RUN],
+	['No to named faces', () => rejectNamed('p1', RUN), '/faces/people/p1/reject-named', RUN],
 	[
 		'a name for a group',
 		() => nameFaces(['t1'], { name: 'Ada Byron' }, true),

@@ -121,7 +121,6 @@ export { default as VerbMenuItems } from './VerbMenuItems.svelte';
 export { default as VerbMore } from './VerbMore.svelte';
 
 export type { BadgeState } from './Badge.svelte';
-export type { FaceMarkKind } from './FaceMark.svelte';
 export type { FlatNode, TreeNode } from './tree';
 export { flattenTree } from './tree';
 export { applyFrozenOrder } from './frozen-order';

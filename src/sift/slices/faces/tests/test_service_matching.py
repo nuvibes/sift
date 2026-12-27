@@ -519,10 +519,9 @@ def _card(name: str | None, *kinds: Attribution | None) -> tuple[str | None, lis
 def test_the_people_who_need_an_answer_come_first_and_then_the_alphabet() -> None:
     """The order of the People Sift can recognize wall.
 
-    A card needs an answer when anything on it is outstanding (a face Sift is proposing, or one
-    it attributed on its own that nobody has agreed with yet), and both are questions still to be
-    answered, so they are one bucket. Everything settled goes behind, and each half is alphabetical
-    so a name can be found twice running.
+    A card needs an answer while Sift asks about a face on it. A face Sift named asks nothing, so
+    it is settled as a confirmed one is, and each half is alphabetical so a name can be found twice
+    running.
 
     Not by the most recent decision, which is a fact about the PASS: a run of matches would reorder
     the whole wall overnight and a person with faces standing would sink under people with nothing
@@ -536,9 +535,9 @@ def test_the_people_who_need_an_answer_come_first_and_then_the_alphabet() -> Non
     ordered = sorted([esme_settled, fenn_waiting, ada_settled, bryn_matched], key=_attention_first)
 
     assert [one[0] for one in ordered] == [
-        "bryn calloway",
         "fenn marchetti",
         "ada lovelace",
+        "bryn calloway",
         "esme wrenfield",
     ]
 
@@ -732,7 +731,7 @@ async def test_refusing_every_match_is_one_press_and_remembers_it(
     admin = await create_user(temp_db, Role.ADMIN)
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
 
-    assert (await service.reject_matches(admin, person)).changed == 2
+    assert (await service.reject_named(admin, person)).changed == 2
 
     for one in (clip, other_clip):
         track = (await store.tracks_of(one.asset.id))[0]
@@ -789,7 +788,7 @@ async def test_a_scoped_no_refuses_only_the_named_faces_and_writes_one_receipt_f
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
     picked = (await store.tracks_of(clip.asset.id))[0].id
 
-    assert (await service.reject_matches(admin, person, only=[picked])).changed == 1
+    assert (await service.reject_named(admin, person, only=[picked])).changed == 1
 
     assert (await store.tracks_of(clip.asset.id))[0].person_id is None
     assert (await store.tracks_of(other_clip.asset.id))[0].person_id == person
@@ -817,7 +816,7 @@ async def test_a_scope_naming_nothing_standing_writes_nothing(
 
     assert await service.confirm_matches(admin, person, only=[]) == (0, 0, "")
     assert (
-        await service.reject_matches(admin, person, only=["01M0NOSUCHFACE00000000000"])
+        await service.reject_named(admin, person, only=["01M0NOSUCHFACE00000000000"])
     ).changed == 0
 
     for one in (clip, other_clip):

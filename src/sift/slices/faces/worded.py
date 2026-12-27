@@ -168,9 +168,9 @@ def identified_said(recorded: Recorded) -> Worded | None:
         if _REFUSED_ONE.fullmatch(title) is not None and len(tracks) == 1:
             states = held.get("attribution")
             asked = isinstance(states, dict) and states.get(tracks[0]) == "suggested"
-            was = "waiting under Needs your input" if asked else "Recognized by Sift"
+            was = "was waiting under Needs your input" if asked else "had this name"
             under = (
-                f"The face was {was}. Undo puts the name back and lets Sift suggest the name"
+                f"The face {was}. Undo puts the name back and lets Sift suggest the name"
                 " again. No file is touched and nothing is deleted."
             )
         return Worded(said=(DOER, *said), more=(under,) if under else ())

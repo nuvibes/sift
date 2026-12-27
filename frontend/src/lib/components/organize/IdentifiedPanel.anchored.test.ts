@@ -43,10 +43,8 @@ vi.mock('$lib/people/faces.svelte', () => ({
 			offset
 		};
 	}),
-	confirmMatches: vi.fn(),
 	confirmLookAlikes: vi.fn(),
 	rejectLookAlikes: vi.fn(),
-	rejectMatches: vi.fn(),
 	referenceStrengths: vi.fn(async () => ({
 		people: {},
 		verdicts: {},

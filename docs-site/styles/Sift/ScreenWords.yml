@@ -34,7 +34,7 @@ swap:
   '\b(?:un|re|dis)?organis(?:e|es|ed|ing|ation|ations|er|ers)\b': 'organize'
   '\bAgreeing\ with\ faces\b': 'Confirming faces'
   '\bCompression\ samples\ nothing\ can\ show\ you\b': 'Leftover compression samples'
-  '\bConfirmed\ by\ you\b': 'Confirmed'
+  '\bConfirmed\ by\ you\b': 'Named by hand'
   '\bFollow\ Windows\b': 'Same as this device'
   '\bFollow\ the\ default\b': 'Default'
   '\bGPU\ runtime\b': 'GPU support'

@@ -33,6 +33,10 @@ NOT_CALLED_FROM_THE_CLIENT: dict[tuple[str, str], str] = {
     ("GET", "/api/assets/{asset_id}/where"): (
         "the desktop window asks it for Open in Explorer: the page names a file, never a path"
     ),
+    ("POST", "/api/faces/people/{person_id}/confirm-matches"): (
+        "no screen asks for a second yes over a name Sift gave; the route stays while a face's "
+        "stored state still tells a confirmed name from a recognized one"
+    ),
     # --- The tunnel speed probe: an admin's measuring tool driven from a script until a screen
     # carries it; the other device's answer is pasted between the two routes by hand.
     ("POST", "/api/swap/tunnels/{tunnel_id}/probe"): "the tunnel speed probe, hosted by a script",

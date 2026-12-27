@@ -345,15 +345,14 @@ async def confirm_matches(
     return MatchesAgreed(confirmed=confirmed, references=references, decision_id=receipt or None)
 
 
-@router.post("/faces/people/{person_id}/reject-matches", dependencies=[Depends(csrf_protect)])
-async def reject_matches(
+@router.post("/faces/people/{person_id}/reject-named", dependencies=[Depends(csrf_protect)])
+async def reject_named(
     person_id: str,
     service: Annotated[FaceService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     body: RunWrite | None = None,
 ) -> FacesRefused:
-    """Say that the matches Sift made for one person are not them, in one press: the other half
-    of `confirm-matches`, at the same address.
+    """Say that the faces named as one person are not them, in one press, whoever gave the name.
 
     **Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read
     by the server; `page` and `picked` are narrowed against that set.
@@ -363,9 +362,9 @@ async def reject_matches(
     """
     if not await service.enabled():
         raise _off()
-    done = await service.reject_matches(viewer, person_id, only=_only(body))
+    done = await service.reject_named(viewer, person_id, only=_only(body))
     log.info(
-        "faces.matches_rejected",
+        "faces.named_rejected",
         person_id=person_id,
         refused=done.changed,
         scope=_scope(body),

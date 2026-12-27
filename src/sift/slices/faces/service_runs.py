@@ -32,16 +32,9 @@ from sift.slices.faces.service_decisions import (
 )
 from sift.slices.faces.service_identified import IdentifiedMixin
 from sift.slices.faces.service_visibility import Sighting
-from sift.slices.faces.store import Stamp
+from sift.slices.faces.store import NAMES_THE_FILE, Stamp
 
 log = get_logger(__name__)
-
-#: Where a refused face stood, as its line in History says it.
-_STOOD = {
-    Attribution.CONFIRMED: "Confirmed",
-    Attribution.MATCHED: "Recognized by Sift",
-    Attribution.SUGGESTED: "waiting under Needs your input",
-}
 
 _WORDS = {one.value: one for one in Attribution}
 
@@ -140,7 +133,8 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if not await self.may_see_person(viewer, person_id):
             return []
         return _narrowed(
-            await self._sightings_for(viewer, person_id, attribution=Attribution.SUGGESTED), only
+            await self._sightings_for(viewer, person_id, attributions=(Attribution.SUGGESTED,)),
+            only,
         )
 
     async def reject_look_alikes(
@@ -150,13 +144,14 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
 
         Asked of the person, through `reject`; a withheld person answers "nothing changed".
         """
-        return await self._refuse_run(viewer, person_id, Attribution.SUGGESTED, only)
+        return await self._refuse_run(viewer, person_id, (Attribution.SUGGESTED,), only)
 
-    async def reject_matches(
+    async def reject_named(
         self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
     ) -> RunAnswered:
-        """Refuse every match Sift made for one person: how many were written, and the receipt."""
-        return await self._refuse_run(viewer, person_id, Attribution.MATCHED, only)
+        """Refuse every face named as one person, whoever gave the name: how many were written, and
+        the receipt. The picture a face gave her goes with its name (`reject`)."""
+        return await self._refuse_run(viewer, person_id, NAMES_THE_FILE, only)
 
     async def refuse_face(self, viewer: Viewer, track_id: str, person_id: str) -> RunAnswered:
         """No, this one face is not her, whoever it carried: refused through `reject`, and the
@@ -180,8 +175,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             track.named_by,
         )
         if hers:
-            stood = track.attribution or Attribution.SUGGESTED
-            receipt = await self._record_refusal(viewer, person_id, [face], stood, taken)
+            receipt = await self._record_refusal(viewer, person_id, [face], taken)
         else:
             receipt = await self._record_unnamed_refusal(viewer, person_id, face, taken)
         log.info("faces.face_refused", person_id=person_id, named=hers)
@@ -217,15 +211,15 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         self,
         viewer: Viewer,
         person_id: str,
-        attribution: Attribution,
+        attributions: Collection[Attribution],
         only: Collection[str] | None = None,
     ) -> RunAnswered:
-        """Refuse every face of one kind standing for one person, through `reject`."""
+        """Refuse every face standing for one person in these states, through `reject`."""
         await self._require_enabled()
         if not await self.may_see_person(viewer, person_id):
             return RunAnswered(changed=0)
         theirs = _narrowed(
-            await self._sightings_for(viewer, person_id, attribution=attribution), only
+            await self._sightings_for(viewer, person_id, attributions=attributions), only
         )
         # Asked again: a file that moved into the vault since is skipped.
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
@@ -248,12 +242,12 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             await self.reject(face.track_id, person_id, taken=taken)
         receipt = ""
         if refused:
-            receipt = await self._record_refusal(viewer, person_id, refusing, attribution, taken)
+            receipt = await self._record_refusal(viewer, person_id, refusing, taken)
             log.info(
                 "faces.run_refused",
                 person_id=person_id,
                 refused=refused,
-                attribution=attribution.value,
+                attributions=[one.value for one in attributions],
             )
         return RunAnswered(changed=refused, decision_id=receipt)
 
@@ -262,7 +256,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         viewer: Viewer,
         person_id: str,
         refusing: Sequence[_Refused],
-        attribution: Attribution,
         taken: Taken,
     ) -> str:
         """Write down that somebody refused a run of faces, each face's state per face."""
@@ -272,13 +265,15 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if name is None:  # pragma: no cover (the person was resolved a moment ago)
             return ""
         one = len(refusing) == 1
+        named = refusing[0].attribution in NAMES_THE_FILE
+        stood = f"named {name}" if named else "waiting under Needs your input"
         # The verb and pronouns agree with the count (`worded.identified_said` words older ones).
         return await self._record_no(
             viewer,
             person_id,
             title=_said_no(len(refusing), name),
             detail=(
-                f"The {'face was' if one else 'faces were'} {_STOOD[attribution]}. Undo puts "
+                f"The {'face was' if one else 'faces were'} {stood}. Undo puts "
                 f"{name} back on {the_faces(len(refusing))} and lets Sift suggest {name} again. "
                 "No file is touched and nothing is deleted."
             ),
@@ -317,7 +312,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if not await self.may_see_person(viewer, person_id):
             return 0, 0, ""
         theirs = _narrowed(
-            await self._sightings_for(viewer, person_id, attribution=Attribution.MATCHED), only
+            await self._sightings_for(viewer, person_id, attributions=(Attribution.MATCHED,)), only
         )
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
         # How sure Sift was of each, kept because confirming overwrites it.

@@ -1,5 +1,5 @@
 /*
- * One person's three tabs, every count from the one answer the page comes in. Read from the
+ * One person's two tabs, every count from the one answer the page comes in. Read from the
  * source: a rendering test would pass with lazy counts restored. The counts are pinned on the server.
  */
 import { readFileSync } from 'node:fs';
@@ -9,10 +9,9 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync('src/lib/components/organize/IdentifiedForPerson.svelte', 'utf8');
 
 describe('the tab counts arrive with the page', () => {
-	it('takes all three off the one answer', () => {
+	it('takes both off the one answer', () => {
 		expect(source).toContain('suggested: answer.waiting');
-		expect(source).toContain('confirmed: answer.confirmed');
-		expect(source).toContain('matched: answer.matched');
+		expect(source).toContain('named: answer.confirmed + answer.matched');
 	});
 
 	it('never writes only the tab being shown', () => {
@@ -20,7 +19,7 @@ describe('the tab counts arrive with the page', () => {
 	});
 
 	it('asks the server once for a page, not once per tab', () => {
-		// One call site: a count per tab would be three requests for one screen.
+		// One call site: a count per tab would be two requests for one screen.
 		const asks = source.split('identifiedForPerson(').length - 1;
 		expect(asks, 'more than one read of this person').toBe(1);
 	});
@@ -39,22 +38,9 @@ describe('an address that names no tab lands on one with something on it', () =>
 	});
 });
 
-describe('the marks on a face card', () => {
-	/* The glyphs themselves are drawn in `IdentifiedForPerson.marks.test.ts`. */
-	it('says whose face a reference helps Sift find, in words only', () => {
-		expect(source).toContain("Sift uses this face to recognize ${first || 'them'}");
-		expect(source).toContain('Sift recognized ${whom} and learns from this face');
-		expect(source).toContain('`${first} here`');
-		expect(source).toContain('label={face.is_reference ? learnsFrom(face) : undefined}');
-	});
-
-	it('names the settled state Confirmed, with who in the words under the tab', () => {
-		expect(source).not.toContain('Confirmed by you');
-		expect(source).toContain("blurb: 'Faces you confirm for this person appear here.'");
-		expect(source).toContain("if (face.attribution === 'confirmed') return 'Confirmed';");
-	});
-
-	it('puts them in the card, to the left of the timestamp', () => {
+describe('the mark on a face card', () => {
+	/* The glyph itself is drawn in `IdentifiedForPerson.marks.test.ts`. */
+	it('puts it in the card, to the left of the timestamp', () => {
 		const foot = source.slice(source.indexOf('<span class="foot">'));
 		expect(foot.indexOf('class="marks"')).toBeLessThan(foot.indexOf('class="when"'));
 		expect(source).not.toContain('.learned {\n\t\tposition: absolute');
@@ -69,12 +55,10 @@ describe('the way back is the tab it was opened from', () => {
 });
 
 describe('the tab carries its own two answers', () => {
-	/* Confirming what Sift named, per face and for the tab, through the person's doors. */
-	it('offers both acts on the tab, through the doors that ask the PERSON', () => {
+	it('offers its acts on the tab, through the doors that ask the PERSON', () => {
 		// The functions in `$lib/people/faces.svelte` carry the addresses.
 		for (const door of [
-			'confirmMatches(personId, body)',
-			'rejectMatches(personId, body)',
+			'rejectNamed(personId, body)',
 			'confirmLookAlikes(personId, body)',
 			'rejectLookAlikes(personId, body)'
 		]) {
@@ -95,21 +79,7 @@ describe('the tab carries its own two answers', () => {
 		expect(source).toContain('on this page`');
 		expect(source).toContain("'Nothing is selected'");
 		expect(source).toContain('in this tab`');
-		expect(source).toContain('? tabAnswers');
 		expect(source).not.toContain('<div class="bar">');
-	});
-
-	it('draws nothing on the tab where everything is settled', () => {
-		// A row that can do nothing is worse than none.
-		expect(source).toContain(
-			"controls={show !== 'confirmed' && !missing && !failed && onThisTab > 0"
-		);
-	});
-
-	it('lets a single face be confirmed whatever put the name on it', () => {
-		/* Any named face can be confirmed, matched as well as suggested. */
-		expect(source).toContain("face.attribution !== 'confirmed'");
-		expect(source).not.toContain("&& face.attribution === 'suggested');");
 	});
 });
 

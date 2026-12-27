@@ -354,7 +354,7 @@ One face across: crop left, name top, verbs bottom right. No context menu: every
 			{#if face.person_id && face.person_name}
 				<a class="who goes" href={pageOf('person', face.person_id)}>{face.person_name}</a>
 				{#if face.attribution === 'suggested'}
-					<FaceMark kind="asking" size="small" />
+					<FaceMark size="small" />
 				{/if}
 				{@render turnedMark(face)}
 			{:else if grouped}

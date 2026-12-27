@@ -6,18 +6,11 @@ import WaitingForYou from './WaitingForYou.svelte';
 import source from './WaitingForYou.svelte?raw';
 
 /*
- * The three numbers a person's page opens with: what you confirmed, what Sift recognized on its
- * own, and what is still waiting for an answer.
+ * The two numbers a person's page opens with: the faces named as them, whoever gave the name, and
+ * the ones still waiting for an answer. What a beginner needs is whether Sift is asking anything.
  *
- * The phrases are the same three on every faces screen: confirmed, recognized by Sift, needs
- * your input. What a beginner needs is whether Sift is asking them anything.
- *
- * Asserted together because they are one reading: "2,400 faces waiting" alone reads as a backlog,
- * and "12 confirmed" beside it shows a library Sift has been taught twelve things about.
- *
- * Three short lines, with the sentences in tooltips. What is pinned is that nothing was dropped
- * (each number still says what kind of face it counts, on hover and on focus) and that the two that
- * lead somewhere are links.
+ * Short lines, with the sentences in tooltips. What is pinned is that nothing was dropped (each
+ * number still says what kind of face it counts, on hover and on focus) and that both are links.
  */
 
 vi.mock('$lib/people/faces.svelte', async (importOriginal) => ({
@@ -56,7 +49,7 @@ function counts(found: {
 		waiting: found.suggested,
 		unnamed_from_folder: found.unnamed ?? 0,
 		// The filtering's own number, which this strip must NOT read. See the ask below.
-		total: attribution === undefined ? 0 : (found[attribution as keyof typeof found] ?? 0)
+		total: attribution === undefined ? 0 : 7
 	}));
 }
 
@@ -75,22 +68,31 @@ async function draw(): Promise<HTMLElement> {
 }
 
 describe('what Sift knows of one person', () => {
-	it('says the three numbers in the order somebody reads them', async () => {
+	it('says the two numbers in the order somebody reads them', async () => {
 		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 
 		await draw();
 
 		const said = [...host.querySelectorAll('.number')].map((one) => one.textContent?.trim());
-		expect(said).toEqual([
-			'You confirmed 12 faces as them',
-			'Sift recognized 300 faces as them',
-			'2,400 faces awaiting your input'
-		]);
+		expect(said).toEqual(['312 faces recognized as them', '2,400 faces awaiting your input']);
+	});
+
+	it.each([
+		[{ confirmed: 1, matched: 0, suggested: 0 }, '1 face recognized as them'],
+		[{ confirmed: 0, matched: 1, suggested: 0 }, '1 face recognized as them'],
+		[{ confirmed: 2400, matched: 0, suggested: 0 }, '2,400 faces recognized as them']
+	])('says one line for named faces whoever gave the name: %o', async (found, line) => {
+		counts(found);
+
+		await draw();
+
+		const said = [...host.querySelectorAll('a.number')].map((one) => one.textContent?.trim());
+		expect(said).toEqual([line]);
 	});
 
 	it('counts the folder files whose face is still unnamed, and opens exactly those in Browse', async () => {
 		/* A folder's name filed them under this person and the face waits in an unnamed group, so
-		   none of the three reaches it. The line is the way to them, on its own as well. */
+		   neither number reaches it. The line is the way to them, on its own as well. */
 		counts({ confirmed: 0, matched: 0, suggested: 0, unnamed: 800 });
 
 		await draw();
@@ -115,7 +117,7 @@ describe('what Sift knows of one person', () => {
 
 	it('keeps the sentence that says what each number is, one hover away', async () => {
 		/* In a tooltip rather than dropped. The block is 200 pixels wide under the cover, so nine
-		   lines of text is not a shape it can take, but "300 matched" on its own does not say what
+		   lines of text is not a shape it can take, but "312 recognized" on its own does not say what
 		   kind of face that is, and that is the sentence's job. */
 		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 
@@ -136,17 +138,14 @@ describe('what Sift knows of one person', () => {
 		}
 
 		expect(said).toEqual([
-			'Faces you confirmed. They teach Sift what this person looks like.',
-			'Faces Sift named without asking you. Open them to confirm the right ones.',
+			'Open the faces named as them, and clear the name from any that are wrong.',
 			'Faces Sift thinks may be them, awaiting your input.'
 		]);
 	});
 
 	it('names the person in the sentences when it is told who they are', async () => {
-		/*
-		 * The whole name where the sentence is about them, the first name where it is about what
-		 * Sift learns: "Faces you confirmed to be Ada Byron. These teach Sift what Ada looks like."
-		 */
+		/* The first name on the line, the whole name in the sentence. */
+		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 		document.body.innerHTML = '';
 		host = document.createElement('div');
 		document.body.append(host);
@@ -168,10 +167,11 @@ describe('what Sift knows of one person', () => {
 			line.closest('.wrap')?.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
 			flushSync();
 		}
+		expect(host.querySelector('.number')?.textContent?.trim()).toBe('312 faces recognized as Ada');
 		expect(said[0]).toBe(
-			'Faces you confirmed to be Ada Byron. These teach Sift what Ada looks like.'
+			'Open the faces named as Ada Byron, and clear the name from any that are wrong.'
 		);
-		expect(said[2]).toBe('Faces Sift thinks may be Ada Byron, awaiting your input.');
+		expect(said[1]).toBe('Faces Sift thinks may be Ada Byron, awaiting your input.');
 	});
 
 	it('does not tell anybody to press words that may be inside a menu', async () => {
@@ -202,17 +202,14 @@ describe('what Sift knows of one person', () => {
 		expect(host.textContent).not.toMatch(/\b(her|his|him|she|he)\b/i);
 	});
 
-	it('sends the two presses somewhere, and leaves the first number as plain words', async () => {
-		/* Confirming is done on the review screens, not from this strip: the number that teaches
-		   Sift is a statement, and the two that ask for work are the ways in. The waiting one is a
-		   row with its own Open on the right. */
+	it('makes both numbers the way in to the faces they count', async () => {
 		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 
 		await draw();
 
 		const links = [...host.querySelectorAll('a')].map((one) => one.getAttribute('href'));
 		expect(links).toEqual([
-			'/organize/known-people/p1?show=matched',
+			'/organize/known-people/p1?show=named',
 			'/organize/known-people/p1?show=suggested'
 		]);
 
@@ -261,7 +258,7 @@ describe('what Sift knows of one person', () => {
 
 	it('asks once, for one row, and narrows to nothing', async () => {
 		/*
-		 * One ask for all three counts: the page carries all three (`AppearancePage`), counted on
+		 * One ask for every count: the page carries them all (`AppearancePage`), counted on
 		 * the server, so there is no request per kind. One row, because the counts come with any
 		 * page and none of the rows is drawn.
 		 */
@@ -271,7 +268,10 @@ describe('what Sift knows of one person', () => {
 
 		expect(asked).toHaveBeenCalledTimes(1);
 		expect(asked.mock.calls[0][1]).toEqual({ limit: 1, offset: 0 });
-		expect(asked.mock.calls[0][2], 'a narrowing would make total one of the three').toBeUndefined();
+		expect(
+			asked.mock.calls[0][2],
+			'a narrowing would make total one of the counts'
+		).toBeUndefined();
 	});
 
 	it('leaves out a number that is nought rather than offering a press with nothing behind it', async () => {
@@ -279,10 +279,9 @@ describe('what Sift knows of one person', () => {
 
 		await draw();
 
-		expect(host.textContent).toContain('You confirmed 12 faces as them');
-		expect(host.textContent).not.toContain('Sift recognized');
+		expect(host.textContent).toContain('12 faces recognized as them');
 		expect(host.textContent).not.toContain('your input');
-		expect(host.querySelectorAll('a').length).toBe(0);
+		expect(host.querySelectorAll('a').length).toBe(1);
 	});
 
 	it('says nothing at all where recognition was never switched on', async () => {

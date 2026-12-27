@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
 	/* What Sift has decided lately, gathered by person, newest decision first: one card per person
-	 * with what was confirmed, named by Sift and still waiting. The one narrowing is by starter
+	 * with how many faces are named as them and how many still wait. The one narrowing is by starter
 	 * pictures (`?starters=`), set at the tab line's end beside the search box, whose words go to
 	 * the server as `who` so every count describes what was found. */
 	import Icon from '$lib/components/Icon.svelte';
@@ -38,7 +38,7 @@
 	import { page as address } from '$app/state';
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
-	import { answered, decided } from '$lib/organize/organize.svelte';
+	import { answered } from '$lib/organize/organize.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
@@ -48,11 +48,9 @@
 		CROPS_ON_A_CARD,
 		IDENTIFIED_PEOPLE_PER_PAGE,
 		confirmLookAlikes,
-		confirmMatches,
 		identifiedPeople,
 		referenceStrengths,
 		rejectLookAlikes,
-		rejectMatches,
 		type IdentifiedPerson,
 		type ReferenceStrengths,
 		type StartersShow
@@ -162,14 +160,14 @@
 		untrack(() => void load());
 	});
 
-	/* Their first name for the three lines, "them" without one. */
+	/* Their first name for the count line, "them" without one. */
 	function firstOf(person: IdentifiedPerson): string {
 		return person.person_name?.trim().split(/\s+/)[0] || 'them';
 	}
 
 	function facesHref(person: IdentifiedPerson): string {
 		const id = encodeURIComponent(person.person_id as string);
-		return `/organize/known-people/${id}?show=${person.waiting > 0 ? 'suggested' : 'matched'}`;
+		return `/organize/known-people/${id}?show=${person.waiting > 0 ? 'suggested' : 'named'}`;
 	}
 
 	/* And when a share or restrict moves what this scoped wall may show. */
@@ -192,40 +190,12 @@
 		}
 	}
 
-	/* And agree with everything Sift matched on its own, the card's other half. */
-	async function agreeToMatches(person: IdentifiedPerson) {
-		if (!person.person_id || person.matched === 0 || busy) return;
-		// The card's own id, as the presses beside it use.
-		busy = person.person_id;
-		try {
-			const answer = await confirmMatches(person.person_id);
-			if (answer.confirmed > 0) rematching.after(person.person_id);
-			decided(
-				answer.confirmed === 1
-					? 'One face is confirmed'
-					: `${answer.confirmed.toLocaleString()} faces are confirmed`,
-				answer.decision_id ?? null,
-				{ after: load }
-			);
-			answered.changed();
-			await load();
-		} catch {
-			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
-		} finally {
-			busy = null;
-		}
-	}
-
-	/* And say the same set is not them, refused where proposed or matched; both write a receipt. */
+	/* And say the same set is not them, which writes a receipt. */
 	async function refuse(person: IdentifiedPerson) {
-		if (!person.person_id || busy) return;
-		const matches = person.waiting === 0;
-		if (matches ? person.matched === 0 : person.waiting === 0) return;
+		if (!person.person_id || person.waiting === 0 || busy) return;
 		busy = person.person_id;
 		try {
-			const answer = matches
-				? await rejectMatches(person.person_id)
-				: await rejectLookAlikes(person.person_id);
+			const answer = await rejectLookAlikes(person.person_id);
 			toasts.show(markedAsNot(answer.changed, person.person_id, person.person_name), {
 				tone: 'success'
 			});
@@ -400,18 +370,12 @@
 							<p class="who">Hidden</p>
 						{/if}
 						<!--
-						Confirmed, named by Sift, and waiting, in this order; a nought is left out
-						but the last.
+						Named, whoever gave the name, then waiting; a nought is left out but the last.
 						-->
 						<p class="counts">
-							{#if person.confirmed > 0}
+							{#if person.confirmed + person.matched > 0}
 								<span class="one">
-									You confirmed {facesSaid(person.confirmed)} as {firstOf(person)}
-								</span>
-							{/if}
-							{#if person.matched > 0}
-								<span class="one">
-									Sift recognized {facesSaid(person.matched)} as {firstOf(person)}
+									{facesSaid(person.confirmed + person.matched)} recognized as {firstOf(person)}
 								</span>
 							{/if}
 							{#if person.waiting > 0}
@@ -435,32 +399,27 @@
 							/>
 						{/if}
 
-						{#if person.person_id && (person.matched > 0 || person.waiting > 0)}
-							<!-- One control at the card's foot: the answer leads when anything is asked, else the nod;
-							the label is Yes (N), N exactly what it confirms. The menu holds the bulk No and a row to look
-							first. SplitButton wraps rather than spilling. -->
-
-							{@const leadsWithWaiting = person.waiting > 0}
-							{@const answering = leadsWithWaiting ? person.waiting : person.matched}
+						{#if person.person_id && person.waiting > 0}
+							<!-- One control at the card's foot: Yes (N), N exactly what it confirms. The menu holds
+							the bulk No and a row to look first. SplitButton wraps rather than spilling. -->
 							<div class="row">
 								<SplitButton
 									tone="primary"
 									icon="check"
 									disabled={momentary(busy !== null)}
 									trailingLabel={`More for ${person.person_name ?? 'them'}`}
-									onclick={() =>
-										leadsWithWaiting ? void agree(person) : void agreeToMatches(person)}
+									onclick={() => void agree(person)}
 								>
 									{busy === person.person_id
 										? 'Answering\u2026'
-										: `Yes (${answering.toLocaleString()})`}
+										: `Yes (${person.waiting.toLocaleString()})`}
 									{#snippet menu()}
 										<!--
 										The refusal of exactly what the lead confirms; it writes.
 										-->
 										<ContextMenuGroup>
 											<ContextMenuItem
-												label={`No (${answering.toLocaleString()})`}
+												label={`No (${person.waiting.toLocaleString()})`}
 												icon="close"
 												onselect={() => void refuse(person)}
 											/>
@@ -484,6 +443,13 @@
 										</ContextMenuGroup>
 									{/snippet}
 								</SplitButton>
+							</div>
+						{:else if person.person_id}
+							<!-- Nothing is asked, so the foot is the way in. -->
+							<div class="row">
+								<Button trailing="arrow_forward" onclick={() => void goto(facesHref(person))}>
+									Show these faces
+								</Button>
 							</div>
 						{/if}
 					</DecisionCard>
@@ -563,8 +529,8 @@ no one screen to open. -->
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
-		/* Three lines held, however many it says, so every card on the wall is one height. */
-		min-block-size: calc(3lh + 2 * var(--space-1));
+		/* Two lines held, however many it says, so every card on the wall is one height. */
+		min-block-size: calc(2lh + var(--space-1));
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);

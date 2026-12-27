@@ -77,9 +77,9 @@
 
 <script lang="ts">
 	/*
-	 * What Sift knows of one face, as three counts: confirmed, recognized by Sift, needs your
-	 * input, in those words, then the files a folder filed whose face waits unnamed. Counts and
-	 * ways in, one smallest page asked once; a zero is absent.
+	 * What Sift knows of one face, as two counts: recognized as them, whoever gave the name, and
+	 * awaiting your input; then the files a folder filed whose face waits unnamed. Counts and ways
+	 * in, one smallest page asked once; a zero is absent.
 	 */
 	import type { components } from '$lib/api/schema';
 	import { identifiedForPerson } from '$lib/people/faces.svelte';
@@ -97,32 +97,28 @@
 	let { personId, name, refresh = 0, help }: Props = $props();
 
 	const whom = $derived(name?.trim() || 'them');
-	const first = $derived(name?.trim().split(/\s+/)[0] || 'they');
-	const asWhom = $derived(name?.trim() ? first : 'them');
-	const learnsTip = $derived(
-		name?.trim()
-			? `Faces you confirmed to be ${whom}. These teach Sift what ${first} looks like.`
-			: 'Faces you confirmed. They teach Sift what this person looks like.'
+	const asWhom = $derived(name?.trim().split(/\s+/)[0] || 'them');
+	const namedTip = $derived(
+		`Open the faces named as ${whom}, and clear the name from any that are wrong.`
 	);
 	const waitingTip = $derived(`Faces Sift thinks may be ${whom}, awaiting your input.`);
 
 	const ONE = { limit: 1, offset: 0 };
 
-	/* The three an identified card carries, off the server's own shape. */
-	type Counts = Pick<components['schemas']['IdentifiedCard'], 'confirmed' | 'matched' | 'waiting'> &
-		Pick<components['schemas']['AppearancePage'], 'unnamed_from_folder'>;
+	type Counts = Pick<components['schemas']['AppearancePage'], 'waiting' | 'unnamed_from_folder'> & {
+		named: number;
+	};
 
-	const NOTHING: Counts = { confirmed: 0, matched: 0, waiting: 0, unnamed_from_folder: 0 };
+	const NOTHING: Counts = { named: 0, waiting: 0, unnamed_from_folder: 0 };
 
 	/* Kept on screen while re-read (`readingAbout`). */
 	const counts = readingAbout<Counts>(
 		() => personId,
 		async (id) => {
-			// The three are over everything this viewer may see; `total` is not one of them.
+			// Over everything this viewer may see; `total` is not one of them.
 			const answer = await primedOr('identified', id, () => identifiedForPerson(id, ONE));
 			return {
-				confirmed: answer.confirmed,
-				matched: answer.matched,
+				named: answer.confirmed + answer.matched,
 				waiting: answer.waiting,
 				unnamed_from_folder: answer.unnamed_from_folder ?? 0
 			};
@@ -134,17 +130,15 @@
 	const found = $derived(counts.value);
 
 	/* Both go to THIS person's review screen, never the wall of everybody. */
-	const matches = $derived(`/organize/known-people/${encodeURIComponent(personId)}?show=matched`);
+	const named = $derived(`/organize/known-people/${encodeURIComponent(personId)}?show=named`);
 	const toCheck = $derived(`/organize/known-people/${encodeURIComponent(personId)}?show=suggested`);
-	/* None of the three reaches these faces, so the Files wall filtered to them. */
+	/* Neither reaches these faces, so the Files wall filtered to them. */
 	const unnamed = $derived(`/browse?${new URLSearchParams({ unnamed_face: personId })}`);
 	const unnamedTip = $derived(
 		`Files Sift added to ${whom} because of their folder, with a face nobody has named yet.`
 	);
 
-	const anything = $derived(
-		found.confirmed > 0 || found.matched > 0 || found.waiting > 0 || found.unnamed_from_folder > 0
-	);
+	const anything = $derived(found.named > 0 || found.waiting > 0 || found.unnamed_from_folder > 0);
 </script>
 
 {#if anything}
@@ -156,24 +150,10 @@
 				</Tooltip>
 			</p>
 		{/if}
-		{#if found.confirmed > 0}
-			<!-- Confirmed has nowhere to go, so it is words with a tooltip, not a control. -->
+		{#if found.named > 0}
 			<p class="one">
-				<Tooltip label={learnsTip} placement="bottom">
-					<span class="number">You confirmed {facesSaid(found.confirmed)} as {asWhom}</span>
-				</Tooltip>
-			</p>
-		{/if}
-		{#if found.matched > 0}
-			<p class="one">
-				<!-- A link: it goes somewhere. The sentence names where, not a control's words. -->
-				<Tooltip
-					label="Faces Sift named without asking you. Open them to confirm the right ones."
-					placement="bottom"
-				>
-					<a class="number" href={matches}>
-						Sift recognized {facesSaid(found.matched)} as {asWhom}
-					</a>
+				<Tooltip label={namedTip} placement="bottom">
+					<a class="number" href={named}>{facesSaid(found.named)} recognized as {asWhom}</a>
 				</Tooltip>
 			</p>
 		{/if}
@@ -212,7 +192,7 @@
 {/if}
 
 <style>
-	/* Three readings in the cover's column. */
+	/* The readings in the cover's column. */
 	.counts {
 		display: flex;
 		flex-direction: column;
@@ -229,15 +209,10 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Tabular, so three stacked numbers line up. */
+	/* Tabular, so stacked numbers line up. */
 	.number {
 		font: var(--text-body);
 		font-variant-numeric: tabular-nums;
-	}
-
-	/* On the SPAN only: a class here outranks `app.css`'s link colour. */
-	span.number {
-		color: var(--sift-ink);
 	}
 
 	.asks {

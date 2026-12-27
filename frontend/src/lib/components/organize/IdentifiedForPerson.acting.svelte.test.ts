@@ -49,7 +49,7 @@ vi.mock('$lib/player/asset-view', () => ({
 	openAsset: (...args: unknown[]) => opened.push(args)
 }));
 
-function face(id: string, attribution: string) {
+function face(id: string, kind: string) {
 	return {
 		track_id: id,
 		asset_id: `asset-${id}`,
@@ -60,7 +60,7 @@ function face(id: string, attribution: string) {
 		person_id: 'person-1',
 		person_name: 'Wren Halloway',
 		confidence: null,
-		attribution,
+		attribution: kind === 'named' ? 'matched' : kind,
 		is_reference: false
 	};
 }
@@ -72,19 +72,19 @@ function tab(kind: string, ids: string[]) {
 		offset: 0,
 		person_name: 'Wren Halloway',
 		waiting: kind === 'suggested' ? ids.length : 0,
-		confirmed: kind === 'confirmed' ? ids.length : 0,
-		matched: kind === 'matched' ? ids.length : 0
+		confirmed: 0,
+		matched: kind === 'named' ? ids.length : 0
 	};
 }
 
 vi.mock('$lib/api/client', async (importActual) => ({
 	...(await importActual<typeof import('$lib/api/client')>()),
 	api: {
-		get: vi.fn(async (path: string, options?: { query?: { attribution?: string } }) => {
+		get: vi.fn(async (path: string, options?: { query?: { attribution?: string[] } }) => {
 			if (path === '/faces/groups') return { groups: [], total: 0 };
 			if (!path.startsWith('/faces/identified/people/')) return { jobs: [] };
 			server.reads += 1;
-			const kind = options?.query?.attribution ?? 'suggested';
+			const kind = options?.query?.attribution?.includes('matched') ? 'named' : 'suggested';
 			return server.read ? server.read(kind) : tab(kind, ['f1', 'f2']);
 		}),
 		post: vi.fn(async (path: string, options?: { body?: unknown }) => {
@@ -489,10 +489,60 @@ describe('the tab line', () => {
 		]);
 	});
 
-	it('offers no answers on the tab of faces already confirmed', async () => {
-		await open('confirmed');
-
+	it('offers a No alone over the named faces, which asks first and has a way back', async () => {
+		server.post = () => ({ changed: 2, skipped: 0, decision_id: 'd1' });
+		await open('named');
 		expect(buttons().some((one) => words(one).startsWith('Yes ('))).toBe(false);
+
+		button('Not Wren (2)').click();
+		await settle();
+		expect(dialogTitle()).toBe('Clear the name from 2 faces?');
+		expect(server.posted).toEqual([]);
+		dialogButton('Clear the name Wren Halloway').click();
+		await settle();
+
+		expect(server.posted).toEqual([
+			{
+				path: '/faces/people/person-1/reject-named',
+				body: { scope: 'page', track_ids: ['f1', 'f2'] }
+			}
+		]);
+		expect(offered).toBeDefined();
+	});
+
+	it('refuses every named face without naming one, behind the arrow', async () => {
+		await open('named');
+
+		const door = buttons().find(
+			(one) => one.getAttribute('aria-label') === 'More choices for these faces'
+		)!;
+		door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+		await vi.waitFor(() => expect(menuRows()).toHaveLength(3), { timeout: 5000 });
+		expect(menuRows().map(words)).toEqual([
+			'All 2 on this page',
+			'Nothing is selected',
+			'All 2 in this tab'
+		]);
+		menuRows()[2].click();
+		await settle();
+		dialogButton('Clear the name Wren Halloway').click();
+		await settle();
+
+		expect(server.posted).toEqual([
+			{ path: '/faces/people/person-1/reject-named', body: { scope: 'all' } }
+		]);
+	});
+
+	it('asks nobody to confirm a named face, in the bar or in the menu', async () => {
+		await open('named');
+		await pick('f1');
+
+		const bar = document.querySelector('[role="region"][aria-label="Selection"]')!;
+		const named = [...bar.querySelectorAll('button')].map(words);
+		expect(named).not.toContain('Confirm name');
+		expect(named).toContain('Clear the name');
+		await inMenuOf('f1', 'Clear the name');
+		expect(menuRows().map(words)).not.toContain('Confirm name');
 	});
 });
 
@@ -522,11 +572,10 @@ describe('when the faces cannot be shown', () => {
 		expect(document.body.textContent).toContain('Up to date');
 	});
 
-	it('says none yet on an empty tab of matches, with its sentence', async () => {
+	it('says none yet on an empty wall of named faces, with its sentence', async () => {
 		server.read = (kind) => tab(kind, []);
-		await open('matched');
+		await open('named');
 
-		expect(document.body.textContent).toContain('Faces Sift names without asking you appear here.');
-		expect(document.body.textContent).toContain('Correct any that are wrong.');
+		expect(document.body.textContent).toContain('Faces recognized as this person appear here.');
 	});
 });

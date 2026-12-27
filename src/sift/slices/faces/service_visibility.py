@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from sift.kernel.access import Actionable, Viewer
 from sift.kernel.access.viewer import reveals_existence
 from sift.slices.faces import tuning
-from sift.slices.faces.models import Attribution, PileStatus
+from sift.slices.faces.models import Attribution, NamedBy, PileStatus
 from sift.slices.faces.service_base import FaceServiceBase
 from sift.slices.faces.store import StoredTrack
 
@@ -40,6 +40,9 @@ class Sighting:
     person_name: str | None
     confidence: float | None
     attribution: Attribution | None
+    named_by: NamedBy | None = None
+    """Who gave the name, a pass or a person; none for a question, and withheld with the name."""
+
     teachable: bool = True
     """Whether agreeing to this face would also teach Sift what the person looks like.
 
@@ -225,6 +228,7 @@ class VisibilityMixin(FaceServiceBase):
             person_name=named,
             confidence=track.confidence if named is not None else None,
             attribution=track.attribution if named is not None else None,
+            named_by=track.named_by if named is not None else None,
             teachable=track.quality >= tuning.REFERENCE_QUALITY,
             is_reference=references is not None and track.id in references,
             locked=locked,

@@ -72,6 +72,11 @@ _PEOPLE_WITH_CHOSEN_REFERENCES = splice(
 )
 
 
+#: A person's references one face gave: by the face's claim, and by one of its pictures.
+_DROP_CLAIMED = "DELETE FROM face_references WHERE person_id = ? AND track_id = ? RETURNING *"
+_DROP_PICTURED = "DELETE FROM face_references WHERE person_id = ? AND crop_digest = ? RETURNING *"
+
+
 class ReferencesStore(StrengthStore):
     """The pictures a person is recognised by: her own and the starters."""
 
@@ -714,11 +719,10 @@ class ReferencesStore(StrengthStore):
     ) -> int:
         """Take back the reference photos one appearance gave a person, as taking a name off must.
 
-        Matched on the picture, recomputing the identity from this track's crops, since a
-        reference is keyed by its picture: a row filed by hand from the same picture is the same
-        row and goes too. An Undo whose receipt names the rows its press created uses
-        `remove_references_by_id` instead. Each row removed is added to `kept` with the face it
-        went with, for `put_references_back_on`.
+        Matched on the face's claim and on its picture. A rescan cuts new crops, so only the claim
+        survives it; a row filed by hand from the same picture is the same row and goes too. An Undo
+        whose receipt names the rows its press created uses `remove_references_by_id` instead. Each
+        row removed is added to `kept` with the face it went with, for `put_references_back_on`.
         """
         rows = await self._db.fetch_all(
             "SELECT crop_path FROM face_detections WHERE track_id = ?", (track_id,)
@@ -732,18 +736,13 @@ class ReferencesStore(StrengthStore):
             return [_digest(picture) for picture in _read_pictures(paths)]
 
         digests = await asyncio.to_thread(read)
-        if not digests:
-            return 0
         gone = 0
         async with self._db.write() as connection:
-            for digest in digests:
-                removed = list(
-                    await connection.execute_fetchall(
-                        "DELETE FROM face_references WHERE person_id = ? AND crop_digest = ? "
-                        "RETURNING *",
-                        (person_id, digest),
-                    )
-                )
+            for sql, key in (
+                (_DROP_CLAIMED, track_id),
+                *((_DROP_PICTURED, digest) for digest in digests),
+            ):
+                removed = list(await connection.execute_fetchall(sql, (person_id, key)))
                 gone += len(removed)
                 if kept is not None:
                     kept += [{**kept_reference(row), "face": track_id} for row in removed]

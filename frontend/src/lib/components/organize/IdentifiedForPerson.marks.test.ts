@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * The marks on a person's faces: one family, one glyph at most on a crop. None on a face somebody
- * confirmed, the question on one waiting for an answer, and Sift's own on one Sift named, whose
- * tooltip says when Sift also identifies others by it. The server's answers are faked.
+ * What a face on a person's screen says of itself. A question wears the one mark. A named face
+ * wears none, whoever gave the name, and says how the name came in when it is pointed at or read
+ * out. Both old addresses open the one wall. The server's answers are faked.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -26,8 +26,10 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	)),
 	reloadOnLibraryChange: () => {}
 }));
-/* Each tab holds one plain face and one Sift identifies others by. */
-function face(id: string, attribution: string, reference: boolean) {
+const asked = vi.hoisted(() => [] as unknown[]);
+
+/* A face Sift named, one a person confirmed that Sift learns from, and one named with its group. */
+function face(id: string, over: Record<string, unknown>) {
 	return {
 		track_id: id,
 		asset_id: `asset-${id}`,
@@ -37,24 +39,37 @@ function face(id: string, attribution: string, reference: boolean) {
 		person_id: 'person-1',
 		person_name: 'Wren Halloway',
 		confidence: null,
-		attribution,
-		is_reference: reference
+		named_by: null,
+		is_reference: false,
+		...over
 	};
 }
+const NAMED = [
+	face('sift', { attribution: 'matched', named_by: 'sift', confidence: 0.617 }),
+	face('person', {
+		attribution: 'confirmed',
+		named_by: 'person',
+		confidence: 1,
+		is_reference: true
+	}),
+	face('group', { attribution: 'matched', named_by: 'person', confidence: 0.4 })
+];
+const ASKED = [face('asked', { attribution: 'suggested', confidence: 0.5 })];
 
 vi.mock('$lib/api/client', async (importActual) => ({
 	...(await importActual<typeof import('$lib/api/client')>()),
 	api: {
-		get: vi.fn(async (path: string, options?: { query?: { attribution?: string } }) => {
+		get: vi.fn(async (path: string, options?: { query?: { attribution?: string[] } }) => {
 			if (!path.startsWith('/faces/identified/people/')) return { jobs: [] };
-			const kind = options?.query?.attribution ?? 'suggested';
+			asked.push(options?.query?.attribution);
+			const items = options?.query?.attribution?.includes('matched') ? NAMED : ASKED;
 			return {
-				items: [face(`${kind}-plain`, kind, false), face(`${kind}-reference`, kind, true)],
-				total: 2,
+				items,
+				total: items.length,
 				offset: 0,
 				person_name: 'Wren Halloway',
-				waiting: 2,
-				confirmed: 2,
+				waiting: 1,
+				confirmed: 1,
 				matched: 2
 			};
 		}),
@@ -75,6 +90,7 @@ afterEach(() => {
 	mounted = null;
 	host?.remove();
 	document.body.innerHTML = '';
+	asked.length = 0;
 });
 
 const glyph = (name: keyof typeof codepoints) =>
@@ -88,7 +104,7 @@ async function marksOn(show: string): Promise<string[][]> {
 	mounted = mount(IdentifiedForPerson, { target: host }) as Record<string, unknown>;
 	await vi.waitFor(() => {
 		flushSync();
-		expect(host.querySelectorAll('ul.faces > li')).toHaveLength(2);
+		expect(host.querySelectorAll('ul.faces > li').length).toBeGreaterThan(0);
 	});
 	return [...host.querySelectorAll('ul.faces > li')].map((crop) =>
 		[...crop.querySelectorAll('.face-mark')].map(
@@ -97,50 +113,56 @@ async function marksOn(show: string): Promise<string[][]> {
 	);
 }
 
-/** What a crop's mark says when pointed at: decorative, so it is read off its tooltip. */
+/** What a named crop says when its foot is pointed at. */
 async function saysOn(crop: number): Promise<string> {
 	document.querySelectorAll('[role="tooltip"]').forEach((bubble) => bubble.remove());
-	const mark = host.querySelectorAll('ul.faces > li')[crop].querySelector('.face-mark');
-	mark?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+	const foot = host.querySelectorAll('ul.faces > li')[crop].querySelector('.when');
+	foot?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 	let words = '';
 	await vi.waitFor(() => {
 		flushSync();
-		const bubble = document.querySelector('[role="tooltip"]');
-		const heading = bubble?.querySelector('.heading')?.textContent?.trim() ?? '';
-		const all = bubble?.textContent?.trim() ?? '';
-		expect(all).not.toBe('');
-		// A Hint: its heading, then its one sentence.
-		words = `${heading} | ${all.slice(all.indexOf(heading) + heading.length).trim()}`;
+		words = document.querySelector('[role="tooltip"]')?.textContent?.trim() ?? '';
+		expect(words).not.toBe('');
 	});
-	mark?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointerleave'));
-	return words;
+	foot?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointerleave'));
+	return words.replace(/\s+/g, ' ');
 }
 
-it('draws nothing on a face somebody confirmed, reference or not', async () => {
-	expect(await marksOn('confirmed')).toEqual([[], []]);
-});
-
-it('draws the question alone on a face waiting for an answer', async () => {
-	const marks = await marksOn('suggested');
-	expect(marks).toEqual([[glyph('help')], [glyph('help')]]);
-});
-
-it("draws Sift's one glyph on a face Sift named, a reference or not, and never the wand", async () => {
-	const marks = await marksOn('matched');
-	expect(
-		marks.map((crop) => crop.length),
-		'two glyphs on one crop'
-	).toEqual([1, 1]);
-	expect(marks.flat()).toEqual([glyph('familiar_face_and_zone'), glyph('familiar_face_and_zone')]);
-	expect(host.innerHTML).not.toContain(glyph('auto_fix_high'));
-});
-
-it('says a reference only in the words of its one glyph', async () => {
-	await marksOn('matched');
-	expect(await saysOn(0)).toBe(
-		'Recognized by Sift | Sift named this face from the faces you have already named.'
+const readOut = () =>
+	[...host.querySelectorAll('ul.faces > li [aria-label*="found at"]')].map((one) =>
+		one.getAttribute('aria-label')
 	);
-	expect(await saysOn(1)).toBe(
-		'Recognized by Sift | Sift recognized Wren here and learns from this face'
-	);
+
+it('draws the question on a face waiting for an answer', async () => {
+	expect(await marksOn('suggested')).toEqual([[glyph('help')]]);
+	expect(readOut()).toEqual(['Needs your input, found at 0:00']);
+});
+
+it.each(['named', 'matched', 'confirmed'])(
+	'opens one wall of every named face, with no mark on any, from ?show=%s',
+	async (show) => {
+		expect(await marksOn(show)).toEqual([[], [], []]);
+		expect(asked).toEqual([['matched', 'confirmed']]);
+
+		const tabs = [...host.querySelectorAll('nav a[href*="?show="]')];
+		expect(tabs.map((one) => one.getAttribute('href')?.split('?')[1])).toEqual([
+			'show=suggested',
+			'show=named'
+		]);
+		expect(tabs.map((one) => one.getAttribute('aria-current'))).toEqual([null, 'page']);
+		expect(tabs[1].textContent).toMatch(/Recognized\s*3/);
+	}
+);
+
+it('says who gave each name, how sure Sift was of its own, and which faces Sift learns from', async () => {
+	await marksOn('named');
+
+	expect(readOut()).toEqual([
+		'Recognized by Sift, 62% sure, found at 0:00',
+		'Named by hand, found at 0:00, Sift uses this face to recognize Wren',
+		'Named by hand, found at 0:00'
+	]);
+	expect(await saysOn(0)).toBe('Recognized by Sift, 62% sure');
+	expect(await saysOn(1)).toBe('Named by handSift uses this face to recognize Wren.');
+	expect(await saysOn(2)).toBe('Named by hand');
 });

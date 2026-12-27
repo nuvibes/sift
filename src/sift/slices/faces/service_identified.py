@@ -5,7 +5,7 @@ figures, and each person's decided faces in the screen's order."""
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
 from sift.kernel.access import Viewer
@@ -23,18 +23,13 @@ def _attention_first(entry: tuple[str | None, list[Sighting]]) -> tuple[int, int
     """How the people Sift knows are ordered: those with anything outstanding first, then by
     name, case-folded, the nameless card last in its half."""
     _person_id, faces = entry
-    outstanding = any(
-        face.attribution in (Attribution.SUGGESTED, Attribution.MATCHED) for face in faces
-    )
+    outstanding = any(face.attribution is Attribution.SUGGESTED for face in faces)
     return _attention_key(outstanding=outstanding, name=faces[0].person_name if faces else None)
 
 
 def _attention_key(*, outstanding: bool, name: str | None) -> tuple[int, int, str]:
     """`_attention_first` as the two facts it reads, so stored counts sort by the same rule."""
     return (0 if outstanding else 1, 0 if name else 1, (name or "").casefold())
-
-
-_OUTSTANDING = (Attribution.SUGGESTED, Attribution.MATCHED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +46,7 @@ class _KnownCard:
         return sum(self.counts.values())
 
     def key(self) -> tuple[int, int, str]:
-        outstanding = any(self.counts.get(kind, 0) > 0 for kind in _OUTSTANDING)
+        outstanding = self.counts.get(Attribution.SUGGESTED, 0) > 0
         return _attention_key(outstanding=outstanding, name=self.name)
 
 
@@ -183,16 +178,16 @@ class IdentifiedMixin(VisibilityMixin):
         *,
         limit: int = 60,
         offset: int = 0,
-        attribution: Attribution | None = None,
+        attributions: Collection[Attribution] | None = None,
     ) -> AppearancesView:
-        """One person's decided faces for the opened card, scoped again, narrowed by `attribution`
+        """One person's decided faces for the opened card, scoped again, narrowed to `attributions`
         before paging, with all three counts."""
-        everything = await self._sightings_for(viewer, person_id, attribution=None)
+        everything = await self._sightings_for(viewer, person_id, attributions=None)
         counted = Counter(sighting.attribution for sighting in everything)
         theirs = [
             sighting
             for sighting in everything
-            if attribution is None or sighting.attribution is attribution
+            if attributions is None or sighting.attribution in attributions
         ]
         begin = max(0, offset)
         return AppearancesView(
@@ -204,7 +199,7 @@ class IdentifiedMixin(VisibilityMixin):
         )
 
     async def _sightings_for(
-        self, viewer: Viewer, person_id: str, *, attribution: Attribution | None
+        self, viewer: Viewer, person_id: str, *, attributions: Collection[Attribution] | None
     ) -> list[Sighting]:
         """One person's decided faces, scoped and narrowed, in the screen's order: the one list the
         page and its lookups read. A withheld person comes back with no id and is dropped."""
@@ -231,7 +226,7 @@ class IdentifiedMixin(VisibilityMixin):
             )
             if sighting.person_id != person_id:
                 continue
-            if attribution is not None and sighting.attribution is not attribution:
+            if attributions is not None and sighting.attribution not in attributions:
                 continue
             theirs.append(sighting)
         return theirs
@@ -242,10 +237,10 @@ class IdentifiedMixin(VisibilityMixin):
         person_id: str,
         track_id: str,
         *,
-        attribution: Attribution | None = None,
+        attributions: Collection[Attribution] | None = None,
     ) -> int | None:
         """Where one appearance sits on this person's screen, narrowed as the page is, or None."""
-        theirs = await self._sightings_for(viewer, person_id, attribution=attribution)
+        theirs = await self._sightings_for(viewer, person_id, attributions=attributions)
         for index, sighting in enumerate(theirs):
             if sighting.track_id == track_id:
                 return index

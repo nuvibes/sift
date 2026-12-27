@@ -28,6 +28,7 @@
 		ContextMenu,
 		Empty,
 		FaceMark,
+		Hint,
 		Pressable,
 		Problem,
 		Selection,
@@ -54,15 +55,15 @@
 	} from '$lib/components/faces/WaitingForYou.svelte';
 	import {
 		IDENTIFIED_PER_PAGE,
+		NAMED,
 		acceptFaces,
 		confirmLookAlikes,
-		confirmMatches,
 		formatRange,
 		identifiedForPerson,
 		moveFaces,
 		rejectFace,
 		rejectLookAlikes,
-		rejectMatches,
+		rejectNamed,
 		removeFaces,
 		setAsideFaces,
 		type RunWrite,
@@ -76,8 +77,8 @@
 	let faces = $state<Sighting[]>([]);
 
 	/*
-	 * The three states a named face can be in, as three tabs, the work first: "you said so" and
-	 * "Sift worked it out" are different kinds of certainty. The same words on every faces screen.
+	 * Two tabs, the work first: a face Sift asks about, and a face with the name on it. Who gave
+	 * the name is the face's own detail (`namedHow`), never a tab.
 	 */
 	const SHOWN = [
 		{
@@ -86,14 +87,9 @@
 			blurb: "Sift isn't sure about these faces. Confirm the ones that are right."
 		},
 		{
-			key: 'confirmed',
-			title: 'Confirmed',
-			blurb: 'Faces you confirm for this person appear here.'
-		},
-		{
-			key: 'matched',
-			title: 'Recognized by Sift',
-			blurb: 'Faces Sift names without asking you appear here. Correct any that are wrong.'
+			key: 'named',
+			title: 'Recognized',
+			blurb: 'Faces recognized as this person appear here.'
 		}
 	] as const;
 
@@ -103,8 +99,13 @@
 	let counts = $state<Record<Shown, number> | null>(null);
 	let total = $state(0);
 
-	/* From the address, so it survives a refresh and a shared link. */
-	const asked = $derived(SHOWN.find((one) => one.key === page.url.searchParams.get('show'))?.key);
+	/* From the address, so it survives a refresh and a shared link. The two words a named face had
+	   a tab under still open the one wall. */
+	const asked = $derived.by(() => {
+		const word = page.url.searchParams.get('show');
+		if (word === 'matched' || word === 'confirmed') return 'named';
+		return SHOWN.find((one) => one.key === word)?.key;
+	});
 	/*
 	 * With no tab in the address, the first with something on it, the guesses winning whenever
 	 * there are any. `counts` arrives with the first answer, so this settles by the second pass.
@@ -158,12 +159,12 @@
 	let personName = $state<string | null>(null);
 
 	/*
-	 * Which of some faces carry a name nobody confirmed, matched as well as suggested. A function
-	 * of the ids: by the time the action runs the menu has closed and the aim is gone.
+	 * Which of some faces Sift is asking about. A function of the ids: by the time the action runs
+	 * the menu has closed and the aim is gone.
 	 */
 	const proposalsIn = (ids: readonly string[]) =>
 		faces.filter(
-			(face) => ids.includes(face.track_id) && face.person_id && face.attribution !== 'confirmed'
+			(face) => ids.includes(face.track_id) && face.person_id && face.attribution === 'suggested'
 		);
 
 	/* A face whose person this account may not be told about is left out. */
@@ -176,25 +177,27 @@
 	const clearing = $derived(namedIn(acting));
 
 	/*
-	 * No naming here: everything already has a name. The two rows that can apply to nothing are dim
-	 * rather than dropped, so the rows do not move under the pointer.
+	 * No naming here: everything already has a name, and a named face is not asked about, so its
+	 * bar leads with clearing the name. The two rows that can apply to nothing are dim rather than
+	 * dropped, so the rows do not move under the pointer.
 	 */
 	const verbs = $derived(
 		faceVerbs({
-			agree: (ids) => ((acting = ids), void agree()),
+			agree: show === 'suggested' ? (ids) => ((acting = ids), void agree()) : undefined,
 			undo: (ids) => ((acting = ids), (confirmUndo = true)),
 			move: (ids) => ((acting = ids), (moving = true)),
 			setAside: (ids) => ((acting = ids), (confirmAside = true)),
 			remove: (ids) => ((acting = ids), (confirmRemove = true))
 		}).map((verb) => ({
 			...verb,
+			primary: verb.primary || (show === 'named' && verb.id === 'undo'),
 			disabled:
 				busy ||
 				(verb.id === 'agree' && agreeable.length === 0) ||
 				(verb.id === 'undo' && undoable.length === 0)
 		}))
 	);
-	/* Agree and Remove keep their words; the rest go behind the door. See `barShape`. */
+	/* The tab's own answer and Delete keep their words; the rest go behind the door. */
 	const shape = $derived(barShape(verbs));
 
 	/* Right-clicking AIMS at a face without picking it, so the bar does not rise over the menu. */
@@ -229,7 +232,7 @@
 				(query) => {
 					// "Looking..." only when a request goes out: a landing or a trim asks nothing.
 					loading = true;
-					return identifiedForPerson(id, query, tab);
+					return identifiedForPerson(id, query, tab === 'named' ? NAMED : [tab]);
 				},
 				(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset })
 			);
@@ -245,11 +248,10 @@
 				personName = answer.person_name ?? null;
 				counts = {
 					suggested: answer.waiting,
-					confirmed: answer.confirmed,
-					matched: answer.matched
+					named: answer.confirmed + answer.matched
 				};
 			}
-			/* Only a 404 says the person has gone: two of the three tabs are routinely empty. */
+			/* Only a 404 says the person has gone: either tab is routinely empty. */
 			missing = false;
 			settle(page.offset, faces[0]?.track_id);
 		} catch (error) {
@@ -410,9 +412,9 @@
 	}
 
 	/*
-	 * Yes and no for the tab, on the tab line, shaped like the group screen's "Add as person": what
-	 * is picked, this page, or the whole tab, which the server filters (`RunWrite`). One receipt a
-	 * press.
+	 * The tab's own answers, on the tab line, shaped like the group screen's "Add as person": what
+	 * is picked, this page, or the whole tab, which the server filters (`RunWrite`). A named face
+	 * is not asked about, so its tab has the No alone. One receipt a press.
 	 */
 	let bulking = $state(false);
 
@@ -434,18 +436,14 @@
 		return { ids: [...ids], count: ids.length };
 	}
 
-	/* The two doors per tab, the scope in the body. A No answers with its receipt, for Undo. */
+	/* The doors, the scope in the body. A No answers with its receipt, for Undo. */
 	async function run(
 		yes: boolean,
 		body: RunWrite
 	): Promise<{ changed: number; decisionId: string | null }> {
-		if (show === 'matched' && yes) {
-			const agreed = await confirmMatches(personId, body);
-			return { changed: agreed.confirmed, decisionId: agreed.decision_id ?? null };
-		}
 		const answer =
-			show === 'matched'
-				? await rejectMatches(personId, body)
+			show === 'named'
+				? await rejectNamed(personId, body)
 				: yes
 					? await confirmLookAlikes(personId, body)
 					: await rejectLookAlikes(personId, body);
@@ -453,7 +451,7 @@
 	}
 
 	async function answer(yes: boolean, scope: RunScope, ids: readonly string[]) {
-		if (bulking || show === 'confirmed') return;
+		if (bulking) return;
 		if (scope !== 'all' && ids.length === 0) return;
 		bulking = true;
 		try {
@@ -463,18 +461,8 @@
 			);
 			selection.clear();
 			if (yes && changed > 0) rematching.after(personId);
-			if (yes && show !== 'matched') toasts.show(agreeingWith(changed), { tone: 'success' });
-			else if (yes) {
-				decided(
-					changed === 1
-						? 'One face is confirmed'
-						: `${changed.toLocaleString()} faces are confirmed`,
-					decisionId,
-					{ after: load }
-				);
-			} else {
-				decided(markedAsNot(changed, personId, personName), decisionId, { after: load });
-			}
+			if (yes) toasts.show(agreeingWith(changed), { tone: 'success' });
+			else decided(markedAsNot(changed, personId, personName), decisionId, { after: load });
 			await load();
 		} catch {
 			toasts.show(yes ? "Those faces couldn't be confirmed" : "Those names couldn't be cleared", {
@@ -547,6 +535,9 @@
 		}))
 	);
 
+	/** The No's rows alone, for the tab with no Yes to stand beside them. */
+	const noRows = $derived(tabRows.find((row) => row.id === 'no')?.children ?? []);
+
 	function pressed(face: Sighting, event: MouseEvent) {
 		/*
 		 * Read BEFORE the click is applied, or letting go of the last selected face opens the file.
@@ -556,20 +547,21 @@
 		openAsset(face.asset_id, [], face.picture_ms);
 	}
 
-	/* Whether anything is asked of somebody, in the words the rest of Organize uses. */
+	const first = $derived((personName ?? '').trim().split(/\s+/)[0] || 'them');
+
+	/* What a face is: a question, or how its name came in. */
 	function describe(face: Sighting): string {
-		if (face.attribution === 'confirmed') return 'Confirmed';
-		if (face.attribution === 'suggested') return 'Needs your input';
-		return 'Recognized by Sift';
+		return face.attribution === 'suggested' ? 'Needs your input' : namedHow(face);
 	}
 
-	function learnsFrom(face: Sighting): string {
-		const first = (personName ?? '').trim().split(' ')[0];
-		if (face.attribution !== 'matched')
-			return `Sift uses this face to recognize ${first || 'them'}`;
-		const whom = first ? `${first} here` : 'this person';
-		return `Sift recognized ${whom} and learns from this face`;
+	/* Who gave the name, and how sure Sift was where Sift gave it. */
+	function namedHow(face: Sighting): string {
+		if (face.named_by === 'person') return 'Named by hand';
+		if (face.confidence == null) return 'Recognized by Sift';
+		return `Recognized by Sift, ${Math.round(face.confidence * 100)}% sure`;
 	}
+
+	const learnsFrom = $derived(`Sift uses this face to recognize ${first}`);
 
 	/* The sweep reads the id off whatever is under the pointer, so it has to be in the DOM. */
 	const sweepable = (trackId: string) => ({ [TILE_ID]: trackId });
@@ -599,7 +591,7 @@
 >
 	{#snippet header()}
 		<!--
-		Titled with the person's name. The tabs are this person's three states, as one page with one
+		Titled with the person's name. The tabs are this person's faces in two walls, as one page with one
 		scrolling region, which is what the page size is measured against.
 		-->
 		<OrganizeHeader
@@ -610,8 +602,10 @@
 			showTitle
 			{tabs}
 			current={show}
-			controls={show !== 'confirmed' && !missing && !failed && onThisTab > 0
-				? tabAnswers
+			controls={!missing && !failed && onThisTab > 0
+				? show === 'named'
+					? tabNo
+					: tabAnswers
 				: undefined}
 		></OrganizeHeader>
 	{/snippet}
@@ -663,34 +657,32 @@
 							aria-label={`${describe(face)}, found at ${formatRange(
 								face.started_ms,
 								face.ended_ms
-							)}${face.is_reference ? `, ${learnsFrom(face)}` : ''}`}
+							)}${face.is_reference ? `, ${learnsFrom}` : ''}`}
 							{...sweepable(face.track_id)}
 						>
 							<NearCrop {face} />
 							<!--
-							The marks sit beside the timestamp rather than over the crop, which is
-							what is being judged.
-							The status is the tab, so it is not repeated under every tile.
+							Under the crop rather than over it, since the crop is what is being judged.
+							Only a question wears a mark; a named face says how its name came in when its
+							foot is pointed at.
 							-->
-							<span class="foot">
-								<span class="marks">
-									<!--
-									One glyph at most: none on a face you confirmed, the question on one
-									waiting for you, and Sift's own on one Sift named, whose tooltip says
-									when Sift also identifies others by it.
-									-->
-									{#if face.attribution === 'matched'}
-										<FaceMark
-											kind="recognized"
-											label={face.is_reference ? learnsFrom(face) : undefined}
-											decorative
-										/>
-									{:else if face.attribution === 'suggested'}
-										<FaceMark kind="asking" decorative />
-									{/if}
+							{#if face.attribution === 'suggested'}
+								<span class="foot">
+									<span class="marks"><FaceMark decorative /></span>
+									<span class="when">{formatRange(face.started_ms, face.ended_ms)}</span>
 								</span>
-								<span class="when">{formatRange(face.started_ms, face.ended_ms)}</span>
-							</span>
+							{:else}
+								<span class="told">
+									<Hint
+										heading={namedHow(face)}
+										sentence={face.is_reference ? `${learnsFrom}.` : ''}
+										placement="bottom"
+										stretch
+									>
+										<span class="when">{formatRange(face.started_ms, face.ended_ms)}</span>
+									</Hint>
+								</span>
+							{/if}
 							{#if selection.has(face.track_id)}
 								<span class="selected-check" aria-hidden="true">
 									<Icon name="check" size={16} />
@@ -748,7 +740,7 @@
 	onconfirm={() => void remove()}
 />
 
-<!-- The tab's own answers, at the far end of the tab line; none on the settled tab. -->
+<!-- The tab's own answers, at the far end of the tab line. -->
 {#snippet tabAnswers()}
 	<SplitButton
 		tone="primary"
@@ -761,6 +753,21 @@
 		{bulking ? 'Answering\u2026' : `Yes (${leadCount.toLocaleString()})`}
 		{#snippet menu()}
 			<VerbMenuItems verbs={tabRows} ids={picked} />
+		{/snippet}
+	</SplitButton>
+{/snippet}
+
+{#snippet tabNo()}
+	<SplitButton
+		icon="close"
+		disabled={bulking || leadCount === 0}
+		why={{ heading: `Not ${first}`, sentence: onThisTab === 0 ? GREYED.noFaces : '' }}
+		trailingLabel="More choices for these faces"
+		onclick={() => press(false, leadScope)}
+	>
+		{bulking ? 'Answering\u2026' : `Not ${first} (${leadCount.toLocaleString()})`}
+		{#snippet menu()}
+			<VerbMenuItems verbs={noRows} ids={picked} />
 		{/snippet}
 	</SplitButton>
 {/snippet}
@@ -849,8 +856,14 @@
 		gap: var(--space-1);
 	}
 
+	/* The whole foot answers the pointer, not its few digits. */
+	.told {
+		pointer-events: auto;
+	}
+
 	/* Its own rule, or it would draw as the tick's blue circle over the picture. */
 	.when {
+		inline-size: 100%;
 		text-align: center;
 		font: var(--text-micro);
 	}

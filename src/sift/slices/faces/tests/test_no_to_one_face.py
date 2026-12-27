@@ -201,7 +201,7 @@ async def test_undo_makes_a_confirmed_face_confirmed_again(
 
     assert await _rows(temp_db, person) == []
     [shown], _total = await ledger.recent(limit=1, offset=0)
-    assert shown.detail.startswith("The face was Confirmed. ")
+    assert shown.detail.startswith("The face was named Ada Lovelace. ")
 
     assert await _undo(service, ledger, admin, done.decision_id) is True
 
@@ -251,7 +251,7 @@ async def test_undo_of_a_run_or_an_agreement_puts_back_when_each_face_was_named(
         await store.attribute(face, person, confidence=0.7, attribution=Attribution.MATCHED)
     await _named_long_ago(temp_db, *faces)
 
-    refused = await service.reject_matches(admin, person)
+    refused = await service.reject_named(admin, person)
     assert await _undo(service, ledger, admin, refused.decision_id) is True
     assert await _named_when(store, *faces) == [1_000, 1_000]
 
@@ -390,7 +390,7 @@ async def test_undo_of_a_run_puts_its_pictures_back(
     await _filed_by_hand(store, service, person, faces[0], settings)
     before = await _rows(temp_db, person)
 
-    run = await service.reject_matches(admin, person)
+    run = await service.reject_named(admin, person)
     assert (run.changed, len(await _rows(temp_db, person))) == (1, 1)
 
     assert await _undo(service, ledger, admin, run.decision_id) is True
