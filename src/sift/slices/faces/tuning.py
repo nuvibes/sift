@@ -127,6 +127,9 @@ GROUP_ASK = 0.45
 
 GROUP_TICK = 0.45
 
+#: A group at least this like somebody well known is named without a question.
+GROUP_NAME = 0.50
+
 GROUP_AT_LEAST = 3
 
 GROUP_REFUSED_SHARE = 0.5

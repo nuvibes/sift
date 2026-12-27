@@ -13,7 +13,8 @@ from sift.kernel.log import get_logger
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind, ToCheckShow
 from sift.slices.faces.search import kept, searched_page
-from sift.slices.faces.service_may_be import MayBeMixin, ToCheckView
+from sift.slices.faces.service_clear_groups import ClearGroupsMixin
+from sift.slices.faces.service_may_be import ToCheckView
 from sift.slices.faces.service_visibility import Sighting
 from sift.slices.faces.store import FiledFace, StoredTrack
 from sift.slices.faces.store_kept import Disagreeing, proposed_order
@@ -86,7 +87,7 @@ def _as_group(group: GroupView) -> ToCheckView:
     )
 
 
-class ReviewMixin(MayBeMixin):
+class ReviewMixin(ClearGroupsMixin):
     """Reading the review list, and the groups waiting for a name."""
 
     async def piles(

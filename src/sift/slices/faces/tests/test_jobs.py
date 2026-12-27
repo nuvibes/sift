@@ -140,6 +140,9 @@ class Recording:
         self.asked.append(("rematch", None))
         return self.attributed
 
+    async def name_clear_groups(self) -> int:
+        return 0
+
     async def regroup(self, *, full: bool = False) -> int:
         self.asked.append(("regroup", full))
         return 2

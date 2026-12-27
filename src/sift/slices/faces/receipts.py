@@ -32,6 +32,9 @@ STOPPED_ASKING = "stopped-asking"
 #: and grouping them again (`FaceService.unname_groups`).
 NAMED_GROUPS = "named-groups"
 
+#: Sift naming the groups clearly somebody's: undone back to nobody, never to a question.
+NAMED_FROM_GROUPS = "named-from-groups"
+
 #: No on that card. Not `REFUSED_FACES`, whose undo puts a name back: these faces carried nobody, so
 #: undo only forgets the refusals (`FaceService.unrefuse_groups`).
 REFUSED_GROUPS = "refused-groups"
@@ -47,9 +50,6 @@ ASKED_ONLY_QUEUE = "asked-only"
 #: What a run of the starters work (`FACE_STARTERS`) is recorded under in History;
 #: `jobs.StarterRecords` takes one back.
 STARTERS_QUEUE = "starters"
-
-#: A name a pass filed that somebody took off because the face is not hers: the Disagreements tab's
-#: queue, which takes it back (`DisagreementsQueue.reverse`).
 
 #: A stash-box asking whether a file's one face is somebody. Final: a question is taken back by
 #: answering it; `service_box.BoxQuestionRecords` answers for it.

@@ -17,10 +17,19 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.content import TreeReads
 from sift.kernel.log import get_logger
-from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES, RECEIPT_FACES, Subject
+from sift.kernel.vocabulary import (
+    FACE_SAID_NO,
+    FACE_SAID_YES,
+    RECEIPT_FACES,
+    Subject,
+)
 from sift.slices.faces import matching, tuning
 from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind, Vector
-from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_GROUPS, REFUSED_GROUPS
+from sift.slices.faces.receipts import (
+    IDENTIFIED_QUEUE,
+    NAMED_GROUPS,
+    REFUSED_GROUPS,
+)
 from sift.slices.faces.search import searched_page
 from sift.slices.faces.service_base import _face_answered
 from sift.slices.faces.service_decisions import DecisionsMixin, RunAnswered, Taken, Taught

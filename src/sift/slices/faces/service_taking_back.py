@@ -14,7 +14,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACES, Subject
 from sift.kernel.workbench import payload_held
 from sift.slices.faces.models import AskedBy, Attribution
-from sift.slices.faces.receipts import IDENTIFIED_QUEUE, STOPPED_ASKING
+from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_FROM_GROUPS, STOPPED_ASKING
 from sift.slices.faces.service_learning import LearningMixin
 from sift.slices.faces.store import Ruling
 
@@ -107,7 +107,9 @@ class TakingBackMixin(LearningMixin):
         faces = 0
         for receipt_id, payload in await self._store.standing_recognitions(person_id, since):
             recorded = payload_held(payload)
-            if recorded.get("act") is not None or not isinstance(recorded.get("track_ids"), list):
+            if recorded.get("act") not in (None, NAMED_FROM_GROUPS) or not isinstance(
+                recorded.get("track_ids"), list
+            ):
                 continue
             rested = recorded.get("rested_on")
             if isinstance(rested, list):

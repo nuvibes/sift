@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.db import Row
+from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_FROM_GROUPS, NAMED_GROUPS
 from sift.slices.faces.store_records import StoredTrack, _track
 from sift.slices.faces.store_tracks import TracksStore
 
@@ -177,6 +178,18 @@ def _by_pair(rows: Sequence[Row]) -> list[tuple[int, StoredTrack]]:
     return sorted(tracks, key=lambda one: (-one[1].quality, one[1].id))
 
 
+#: Every face an Undo took one person's name off, where the name came with its group.
+_TAKEN_BACK = """
+SELECT DISTINCT f.value AS track_id
+  FROM workbench_decision_subjects AS s
+  CROSS JOIN workbench_decisions AS d ON d.id = s.decision_id
+  JOIN json_each(d.payload) AS kept ON kept.key IN ('track_ids', 'matched', 'offered')
+  JOIN json_each(kept.value) AS f
+ WHERE s.kind = 'person' AND s.subject_id = ? AND d.queue = ? AND d.reversed_at IS NOT NULL
+   AND json_extract(d.payload, '$.act') IN (?, ?)
+"""
+
+
 class KeptStore(TracksStore):
     """The kept disagreements and likenesses, and a few faces of each group."""
 
@@ -287,6 +300,21 @@ class KeptStore(TracksStore):
         for row in rows:
             found.setdefault(str(row["pile_id"]), []).append(str(row["asset_id"]))
         return found
+
+    async def group_names_taken_back(self, person_id: str) -> set[str]:
+        """The faces an Undo took this person's name off, where the name came with its group."""
+        present = await self._db.fetch_all(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN "
+            "('workbench_decisions', 'workbench_decision_subjects')",
+            (),
+        )
+        if len(present) < 2:
+            return set()
+        rows = await self._db.fetch_all(
+            _TAKEN_BACK, (person_id, IDENTIFIED_QUEUE, NAMED_GROUPS, NAMED_FROM_GROUPS)
+        )
+        faces = [str(row["track_id"]) for row in rows]
+        return set((await self.live_ids(faces)).values())
 
     async def near_state(self) -> NearState:
         """Where the kept likenesses stand against their writers."""

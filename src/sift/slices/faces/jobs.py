@@ -288,11 +288,12 @@ async def tile_pass(context: JobContext, *, service: FaceService) -> None:
 
 
 async def rematch(context: JobContext, *, service: FaceService) -> None:
-    """Compare every unattributed face against everybody, then group what is left."""
+    """Compare every unattributed face against everybody, then every group, then group what is
+    left."""
     if not await service.enabled():
         log.info("faces.job.skipped", job=FACE_REMATCH, reason="switched off")
         return
-    attributed = await service.rematch()
+    attributed = await service.rematch() + await service.name_clear_groups()
     full = context.payload.get("regroup") == "full"
     if attributed or full:
         await ask_for_grouping(context.queue, delay=0, full=full)

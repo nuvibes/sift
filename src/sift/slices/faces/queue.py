@@ -35,6 +35,7 @@ from sift.slices.faces.service import (
     AGREED_WITH_PROPOSALS,
     FACE_QUEUE,
     IDENTIFIED_QUEUE,
+    NAMED_FROM_GROUPS,
     NAMED_GROUPS,
     ONE_FACE,
     REFUSED_FACES,
@@ -535,6 +536,8 @@ class IdentifiedRecords(_FaceQueue):
             return await self._service.unreject(person_id, held, was, when) > 0
         if act in (AGREED_WITH_MATCHES, AGREED_WITH_PROPOSALS):
             return await self._reverse_agreement(recorded, act, person_id, track_ids, made)
+        if act == NAMED_FROM_GROUPS:
+            return await self._service.unname_groups(person_id, [], matched=track_ids) > 0
         if act == NAMED_GROUPS:
             # A may-be Yes: back to nobody, and any name a disagreement's Yes took off goes back on.
             # An older one asked about the rest of the group (`offered`) instead of naming it.

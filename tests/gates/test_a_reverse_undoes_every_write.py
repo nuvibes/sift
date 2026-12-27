@@ -110,6 +110,7 @@ _FACES = tuple(
         "store",
         "evidence",
         "service_base",
+        "service_clear_groups",
         "service_decisions",
         "service_grouping",
         "service_identified",
@@ -201,6 +202,7 @@ DECISIONS: dict[str, Decision] = {
         accept=(
             "slices.faces.service_decisions:DecisionsMixin.confirm_many",
             "slices.faces.service_may_be:MayBeMixin.confirm_groups",
+            "slices.faces.service_clear_groups:ClearGroupsMixin.name_clear_groups",
             "slices.faces.service_may_be:MayBeMixin.name_groups",
             "slices.faces.service_may_be:MayBeMixin.refuse_groups",
             "slices.faces.service_runs:RunsMixin.confirm_look_alikes",
