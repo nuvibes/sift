@@ -693,7 +693,9 @@
 		/* Below the window's title bar. PADDING, NOT A MARGIN: a top margin on a child of `body`
 		   collapses through it and grows the document a scrollbar, cutting `WindowBar` short. */
 		padding-block-start: var(--window-chrome);
-		height: 100dvh;
+		/* The page's own height, down from `html` and `body`, never a viewport unit: a phone's browser
+		   can keep an old answer to one, and the tab bar was then drawn below the screen. */
+		height: 100%;
 		/* Named, so a modal that stops being `position: fixed` is never handed a grid row. */
 		grid-template-areas: 'rail content';
 		grid-template-columns: auto minmax(0, 1fr);

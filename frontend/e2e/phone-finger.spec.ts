@@ -18,6 +18,8 @@ const PHONES = [
 ] as const;
 
 const FINGER = 44;
+/** How tall a phone's browser toolbar is. */
+const TOOLBAR = 56;
 
 const REAL_MP4 = readFileSync(
 	fileURLToPath(
@@ -220,6 +222,34 @@ test('a pull past the top of a list stays in the app', async ({ page }) => {
 for (const phone of PHONES) {
 	test.describe(`at ${phone.width} wide`, () => {
 		test.use({ viewport: phone });
+
+		test('the frame is the window, as the browser toolbar comes and goes', async ({ page }) => {
+			await serve(page, PHOTO);
+			await page.goto('/browse');
+			const tabs = page.getByRole('navigation', { name: 'Main' });
+			await expect(tabs).toBeVisible();
+			const past = () =>
+				page.evaluate(() => {
+					const shell = document.querySelector('.shell')!.getBoundingClientRect();
+					const bar = document.querySelector('nav.tabs')!.getBoundingClientRect();
+					return [shell.top, shell.bottom - innerHeight, bar.bottom - innerHeight];
+				});
+			for (const height of [phone.height, phone.height - TOOLBAR, phone.height]) {
+				await page.setViewportSize({ width: phone.width, height });
+				await expect.poll(past, `the frame at ${height} high`).toEqual([0, 0, 0]);
+			}
+			/* A phone's browser can keep an old answer to a viewport unit, which this one never does:
+			   the frame is held to the page's own height instead. */
+			const asked = await page.evaluate(() =>
+				[...document.styleSheets]
+					.flatMap((sheet) => [...sheet.cssRules])
+					.filter((rule) => rule instanceof CSSStyleRule)
+					.filter((rule) => document.querySelector('.shell')!.matches(rule.selectorText))
+					.map((rule) => rule.style.height)
+					.filter((height) => height !== '')
+			);
+			expect(asked).toEqual(['100%']);
+		});
 
 		test('the docked mini player leaves the whole pager to press', async ({ page }) => {
 			const picture = await openTheFile(page, CLIP);
