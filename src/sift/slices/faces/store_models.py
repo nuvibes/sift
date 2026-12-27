@@ -13,6 +13,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.slices.faces.models import (
     Attribution,
+    NamedBy,
 )
 from sift.slices.faces.receipts import FINGERPRINTS_QUEUE
 from sift.slices.faces.store_pictures import (
@@ -106,8 +107,9 @@ class ModelsStore(PicturesStore):
         a decision by a description's copy are given the new one: after this the old numbers are
         gone. The scan row is restamped, taking the file out of `measured_by_others`.
 
-        A `matched` or `suggested` attribution compared old numbers and is undone (the re-match
-        after the pass only reads faces nobody is attached to); `confirmed` stays. A face whose
+        A question, or a name Sift gave, compared old numbers and is undone (the re-match after
+        the pass only reads faces nobody is attached to). A name somebody gave stays: it is on
+        the same face, and only how sure the old model was of it goes. A face whose
         picture is gone (`gone`) is deleted, with its appearance if it was the last face of it;
         returns how many appearances went that way.
         """
@@ -137,8 +139,18 @@ class ModelsStore(PicturesStore):
             await connection.execute(
                 "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL, "
                 "attributed_at = NULL, named_by = NULL "
-                "WHERE asset_id = ? AND attribution IN (?, ?)",
-                (asset_id, Attribution.MATCHED.value, Attribution.SUGGESTED.value),
+                "WHERE asset_id = ? AND attribution IN (?, ?) AND named_by IS NOT ?",
+                (
+                    asset_id,
+                    Attribution.MATCHED.value,
+                    Attribution.SUGGESTED.value,
+                    NamedBy.PERSON.value,
+                ),
+            )
+            # Read against the new model's lines, an old score would let Sift learn from the face.
+            await connection.execute(
+                "UPDATE face_tracks SET confidence = NULL WHERE asset_id = ? AND attribution = ?",
+                (asset_id, Attribution.MATCHED.value),
             )
             await connection.execute(
                 "UPDATE face_scans SET recognizer = ? WHERE asset_id = ?", (recognizer, asset_id)

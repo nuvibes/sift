@@ -476,7 +476,8 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         how sure Sift was. A name kept over the one just given leaves `matched`, so nothing is
         recorded for a naming that did not stand.
 
-        Another recognizer model is not covered: `_remeasure_file` has cleared these names by then.
+        After a switch to another model only somebody's names are here: `_remeasure_file` has
+        cleared Sift's.
         """
         named = {
             new: old
