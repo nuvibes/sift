@@ -35,6 +35,7 @@ OTHERS = {
     "slices/stash_migration/reader.py": (3, "another application's library"),
     "testing/sqlite_counter.py": (1, "the memory counter, asked in memory"),
     "testing/statement_ledger.py": (2, "a statement explained as it ran"),
+    "testing/writes.py": (1, "how many values a statement binds, asked in memory"),
 }
 
 

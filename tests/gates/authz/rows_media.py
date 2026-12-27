@@ -330,6 +330,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/suggestions/{claim_id}/confirm"): Case(
         Policy.ADMIN, params={"claim_id": A_SUGGESTION}
     ),
+    ("GET", "/api/suggestions/{claim_id}/odd"): Case(
+        Policy.ADMIN, params={"claim_id": A_SUGGESTION}
+    ),
     ("POST", "/api/suggestions/{claim_id}/reject"): Case(
         Policy.ADMIN, params={"claim_id": ANOTHER_SUGGESTION}
     ),
