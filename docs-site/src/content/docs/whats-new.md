@@ -64,7 +64,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `1667cfad6` **After you end a swap, each side says what it's still adding.**
 - `1667cfad6` **A swap's room line gives three figures.** It shows what the files need, what Sift
   always leaves free and what the disk has free.
-- `000000000` **History and a message say when a swap is waiting for a new token.** Each names
+- `ed56cef12` **History and a message say when a swap is waiting for a new token.** Each names
   the other device and opens the swap. History also says whether the swap kept its port.
 
 ### 🪲 Fixes
@@ -89,18 +89,18 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `e3bdc41eb` **A swap that loses its connection gives one new token to send.** A second
   token could replace the one you had just sent. If a token you paste can't reach the other
   person's Sift, you see that in about 10 seconds, where it took 80.
-- `000000000` **A swap that loses its connection can be rejoined for a day, where it ended after
+- `88b87fa5b` **A swap that loses its connection can be rejoined for a day, where it ended after
   an hour.** The Swaps page said a day, and the swap ended as lost one hour after its last file.
-- `000000000` **The day to rejoin a swap counts from the moment it was cut off.** It counted
+- `6797c7227` **The day to rejoin a swap counts from the moment it was cut off.** It counted
   from the swap's start, so a long swap cut late had almost no time left. No swap waits past 7
   days.
-- `000000000` **One failed renewal of the tunnel's port no longer ends a swap's hosting.** Sift
+- `1c51b29dd` **One failed renewal of the tunnel's port no longer ends a swap's hosting.** Sift
   asks again 9 times, 5 seconds apart, before it gives the port up. When it hosts again it asks
   for the same port, so the token you sent keeps working if the provider gives it back.
-- `000000000` **A cut-off swap shows a new token after 5 minutes, where it took 1.** The other
+- `2a19935ac` **A cut-off swap shows a new token after 5 minutes, where it took 1.** The other
   person's Sift asks for it 30 seconds later and keeps trying the old address for as long as
   the swap can be rejoined, where it stopped after 8 tries.
-- `000000000` **A cut-off swap says that Sift is still trying.** It said Sift tries a few times.
+- `25665e841` **A cut-off swap says that Sift is still trying.** It said Sift tries a few times.
 
 **Tasks and Activity**
 
