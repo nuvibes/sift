@@ -434,9 +434,10 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         matched: dict[str, list[tuple[str, float]]],
     ) -> dict[str, list[tuple[str, str, float | None]]]:
         """Keep the names of recognized faces found again. Where the arithmetic is no longer sure
-        of one, a name somebody gave stays and one Sift gave becomes a question. Answers those
-        questions per person: face, file and how sure Sift was. A name kept over the one just
-        given leaves `matched`, so nothing is recorded for a naming that did not stand.
+        of one, a name somebody gave stays and one Sift gave becomes a question, about whoever
+        the face is most like now. Answers the names lost to a question per person: face, file and
+        how sure Sift was. A name kept over the one just given leaves `matched`, so nothing is
+        recorded for a naming that did not stand.
 
         Another recognizer model is not covered: `_remeasure_file` has cleared these names by then.
         """
@@ -447,24 +448,35 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         }
         if not named:
             return {}
-        now = await self._store.tracks(list(named))
         refused = await self._store.rejections_of(list(named))
-        rulings = [
-            ruling
-            for track in now.values()
+        now = [
+            track
+            for track in (await self._store.tracks(list(named))).values()
             if named[track.id].person_id not in refused.get(track.id, ())
-            and (ruling := _kept_name(track, named[track.id])) is not None
+        ]
+        rulings = [
+            ruling for track in now if (ruling := _kept_name(track, named[track.id])) is not None
         ]
         landed = await self._store.restate(rulings)
         for person_id, pairs in matched.items():
             matched[person_id] = [pair for pair in pairs if pair[0] not in landed]
+        asked = [
+            one.track_id
+            for one in rulings
+            if one.track_id in landed and one.attribution is Attribution.SUGGESTED
+        ]
+        # A question about somebody else is written already, and says nothing about the old name.
+        asked += [
+            track.id
+            for track in now
+            if track.id not in landed
+            and track.attribution is Attribution.SUGGESTED
+            and track.person_id != named[track.id].person_id
+        ]
         unsure: dict[str, list[tuple[str, str, float | None]]] = {}
-        for ruling in rulings:
-            if ruling.track_id in landed and ruling.attribution is Attribution.SUGGESTED:
-                old = named[ruling.track_id]
-                unsure.setdefault(str(old.person_id), []).append(
-                    (ruling.track_id, asset_id, old.confidence)
-                )
+        for track_id in asked:
+            old = named[track_id]
+            unsure.setdefault(str(old.person_id), []).append((track_id, asset_id, old.confidence))
         return unsure
 
     async def _still_asked(

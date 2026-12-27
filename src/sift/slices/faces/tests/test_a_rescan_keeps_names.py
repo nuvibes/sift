@@ -253,6 +253,15 @@ async def test_a_no_wins_over_the_name_that_was_there(
     assert (await rescan()).person_id is None
     assert await _no_longer_sure(written) == []
 
+    other = await make_person(temp_db, "Orla Tennant")
+    await _only_picture(store, temp_db, other, WONDERS)
+    await temp_db.execute(
+        "UPDATE face_tracks SET person_id = ?, attribution = 'matched', named_by = ?",
+        (person, giver.value),
+    )
+    assert (await rescan()).person_id == other
+    assert await _no_longer_sure(written) == []
+
 
 async def _recognized(written: WorkbenchStore) -> list[str]:
     receipts, _total = await written.recent(limit=20, offset=0)
@@ -298,6 +307,31 @@ async def test_a_name_somebody_gave_outranks_a_rescan_that_names_or_asks_about_s
     assert await _recognized(written) == lines
     on_file = await temp_db.fetch_all("SELECT person_id FROM asset_people")
     assert [str(row["person_id"]) for row in on_file] == [person]
+
+
+async def test_a_name_sift_gave_leaves_a_line_when_a_rescan_asks_about_somebody_else(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    person: str,
+    rescan: Rescan,
+    written: WorkbenchStore,
+    admin: Viewer,
+) -> None:
+    """The person is off the file and no naming says so, so the name has a line of its own."""
+    await _only_picture(store, temp_db, person, NOTHING)
+    other = await make_person(temp_db, "Orla Tennant")
+    await _only_picture(store, temp_db, other, WONDERS)
+    now = await rescan()
+    assert (now.person_id, now.attribution) == (other, Attribution.SUGGESTED)
+    (receipt,) = await _no_longer_sure(written)
+    assert json.loads(receipt.payload)["person_id"] == person
+
+    assert await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload)
+    back = await store.track(now.id)
+    assert back is not None
+    assert (back.person_id, back.attribution) == (person, Attribution.MATCHED)
+    assert back.named_by is NamedBy.PERSON
 
 
 async def test_who_asked_long_ago_does_not_turn_a_recognized_face_into_a_question(

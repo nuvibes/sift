@@ -332,7 +332,7 @@ class TakingBackMixin(LearningMixin):
         """The Undo of `_record_no_longer_sure`: the name back on each face, as somebody's own
         word, so that no later rescan asks again. How many went back.
 
-        Only a face still asked about as her, or nobody's since: any other answer is newer.
+        Only a face still a question, whoever it is about, or nobody's since: an answer is newer.
         """
         await self._require_enabled()
         found = await self._store.tracks(list(confidence))
@@ -349,8 +349,7 @@ class TakingBackMixin(LearningMixin):
                     named_by=NamedBy.PERSON,
                 )
                 for track in found.values()
-                if track.person_id in (None, person_id)
-                and track.attribution in (None, Attribution.SUGGESTED)
+                if track.attribution in (None, Attribution.SUGGESTED)
                 and person_id not in refused.get(track.id, ())
             ]
         )
