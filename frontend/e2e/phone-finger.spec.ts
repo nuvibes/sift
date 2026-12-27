@@ -4,12 +4,12 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { removePeople, seedPeople } from './seed';
-import { settled } from './settled';
+import { agreed, settled } from './settled';
 
 /*
  * What a finger meets on a phone: a hold on a picture never raises the browser's own menu, a pull
- * at the top of a list stays in the list, and every press on the pager and the file's bar can
- * be reached. The library is intercepted, so the files are the same each run.
+ * at the top of a list stays in the list, and every press on the pager, the file's bar and the
+ * sharing panel can be reached. The library is intercepted, so the files are the same each run.
  */
 
 const PHONES = [
@@ -265,6 +265,75 @@ for (const width of [412, 360, 320]) {
 			}
 		}
 		expect(await unreachable(bar)).toEqual([]);
+	});
+}
+
+for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
+	test(`the way from sharing to User Management takes the panel away, ${size.width} wide`, async ({
+		page
+	}) => {
+		await page.setViewportSize(size);
+		const phone = size.width < 768;
+		const [id] = await seedPeople(page, `e2e-shared-${Date.now()}`, 1);
+		// One guest, whose sign-in is off: the row that names User Management.
+		await page.route('**/api/sharing/users', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([{ id: 'g1', username: 'quillmoss', role: 'guest', disabled: true }])
+			})
+		);
+		try {
+			await page.goto(`/people/${id}`);
+			await page.getByRole('button', { name: 'Options', exact: true }).click();
+			await page.getByRole('menuitem', { name: 'Edit sharing' }).click();
+			const panel = page.locator('.share-sheet');
+			const link = panel.getByRole('link', { name: 'User Management' }).first();
+			await link.scrollIntoViewIfNeeded();
+			await settled(panel);
+			if (phone)
+				expect(await reach(link), 'the link is a press too small').toBeGreaterThanOrEqual(FINGER);
+			await shot(page, `sharing-link-${size.width}`);
+
+			// A choice not applied is asked about, and kept by staying.
+			await panel.getByRole('button', { name: 'Share', exact: true }).click();
+			await link.click();
+			const question = page.getByRole('alertdialog');
+			await expect(question).toContainText('1 change');
+			await settled(question);
+			await shot(page, `sharing-question-${size.width}`);
+			await question.getByRole('button', { name: 'Cancel' }).click();
+			await expect(question).toBeHidden();
+			await expect(panel.getByRole('button', { name: 'Apply (1)' })).toBeVisible();
+
+			await link.click();
+			await question.getByRole('button', { name: 'Leave' }).click();
+			await expect(page).toHaveURL(/\/settings\/users/);
+			await expect(panel, 'the sharing panel stayed over Settings').toHaveCount(0);
+			const heading = page.getByRole('heading', { name: 'User Management', level: 1 });
+			await expect(heading).toBeVisible();
+			await agreed(page, () => heading.boundingBox());
+			await shot(page, `sharing-followed-${size.width}`);
+			// Settings answers a press: nothing of the panel is left over it.
+			await page.getByLabel('Username').first().click({ timeout: 5000 });
+		} finally {
+			await page.unrouteAll({ behavior: 'ignoreErrors' });
+			await removePeople(page, [id]);
+		}
+	});
+}
+
+/** How tall the box around a link is that a finger can press, ring included. */
+async function reach(link: Locator): Promise<number> {
+	return link.evaluate((element) => {
+		const box = element.getClientRects()[0];
+		const x = box.left + box.width / 2;
+		const middle = box.top + box.height / 2;
+		let tall = 0;
+		for (let y = middle - 40; y <= middle + 40; y += 0.5) {
+			if (document.elementFromPoint(x, y) === element) tall += 0.5;
+		}
+		return tall;
 	});
 }
 

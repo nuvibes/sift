@@ -69,6 +69,12 @@ export function enterSettings(section: string, key?: string, show?: string): voi
 	if (to.key) void revealSetting(to.key, to.section);
 }
 
+/** Whether a click on a link is this page's to answer: a plain one, which nothing has answered. */
+export function opensHere(event: MouseEvent): boolean {
+	if (event.defaultPrevented || event.button !== 0) return false;
+	return !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+}
+
 /** Turn a click on a settings link into the panel, and leave every other kind of click alone. */
 export function openSettingsInstead(
 	event: MouseEvent,
@@ -77,9 +83,7 @@ export function openSettingsInstead(
 	show?: string,
 	find?: string
 ): void {
-	if (event.defaultPrevented) return;
-	if (event.button !== 0) return;
-	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+	if (!opensHere(event)) return;
 	event.preventDefault();
 	openSettings(section, key, show, find);
 }

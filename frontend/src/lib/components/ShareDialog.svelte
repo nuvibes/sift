@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Button, Problem, SectionHeading, SettingLink } from '$lib/components/common';
+	import { Button, Problem, SectionHeading } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/*
 	 * Who can see this, and the two ways of changing it, for any kind of thing or selection. Not
@@ -8,6 +8,7 @@
 	 * Apply, and the server decides everything.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
+	import UserManagementLink from '$lib/components/UserManagementLink.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -433,6 +434,10 @@
 	{/if}
 {/snippet}
 
+{#snippet management()}
+	<UserManagementLink {changes} onleave={cancel} />
+{/snippet}
+
 <Modal
 	bind:open
 	onOpenChange={(next) => {
@@ -498,7 +503,7 @@
 		<!-- No guests is the ordinary state: said as a fact. -->
 		<p class="note">
 			You have no guests to share with yet. Add a guest in
-			<SettingLink section="users">User Management</SettingLink>, and the guest appears here.
+			{@render management()}, and the guest appears here.
 		</p>
 	{:else}
 		<div class="rows-box">
@@ -633,7 +638,7 @@
 								{#if user.disabled}
 									<p class="signin-off">
 										This guest's sign-in is turned off, so they see nothing until you turn on
-										sign-in in <SettingLink section="users">User Management</SettingLink>.
+										sign-in in {@render management()}.
 									</p>
 								{/if}
 								<!-- Taking off their own share while a group still gives it changes nothing
@@ -646,8 +651,7 @@
 												: `${user.username} still sees this`} through the group {one.name}. To stop
 											that, remove
 											{user.username} from the group in
-											<SettingLink section="users">User Management</SettingLink>, or stop sharing
-											with the whole group.
+											{@render management()}, or stop sharing with the whole group.
 										</span>
 										<Button onclick={() => stopSharingWith(one.group_id)}>
 											Stop sharing with {one.name}
@@ -779,6 +783,13 @@
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-2);
+	}
+
+	/* The link's reach on a phone, which the end of the list would cut. */
+	@media (max-width: 767px) {
+		.signin-off {
+			padding-block-end: var(--space-1);
+		}
 	}
 
 	.reason.beaten,

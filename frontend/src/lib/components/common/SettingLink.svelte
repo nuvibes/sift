@@ -18,7 +18,7 @@
 	 * A link to one setting, kept a real anchor so a middle-click, a copied address and a tab work.
 	 */
 	import type { Snippet } from 'svelte';
-	import { openSettingsInstead } from '$lib/settings-ui/settings-view';
+	import { openSettings, opensHere } from '$lib/settings-ui/settings-view';
 	import { resolveAddress, settingsPath } from '$lib/settings-ui/sections';
 
 	interface Props {
@@ -28,22 +28,26 @@
 		setting?: string;
 		/** What the Logs tab is filtered to on arrival. */
 		find?: string;
+		/** Asked before Settings opens in this page, for a dialog that has to go first: call `go`. */
+		before?: (go: () => void) => void;
 		/** The words. Say what is there, not "click here". */
 		children: Snippet;
 	}
 
-	let { section, setting, find, children }: Props = $props();
+	let { section, setting, find, before = (go) => go(), children }: Props = $props();
 
 	/* The current address, so a link to a moved section still works. */
 	const to = $derived({ ...resolveAddress(section, setting), find });
 	const href = $derived(settingsPath(to));
+
+	function follow(event: MouseEvent) {
+		if (!opensHere(event)) return;
+		event.preventDefault();
+		before(() => openSettings(section, setting, undefined, find));
+	}
 </script>
 
-<a
-	class="setting-link"
-	{href}
-	onclick={(event) => openSettingsInstead(event, section, setting, undefined, find)}
->
+<a class="setting-link" {href} onclick={follow}>
 	{@render children()}
 </a>
 

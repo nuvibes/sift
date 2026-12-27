@@ -47,6 +47,12 @@ vi.mock('$lib/library/guest-groups', async () => {
 	return { ...actual, fetchGroups: async () => [], fetchGroupGrants: async () => [] };
 });
 
+const settings = vi.hoisted(() => ({ openSettings: vi.fn() }));
+vi.mock('$lib/settings-ui/settings-view', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/settings-ui/settings-view')>()),
+	openSettings: settings.openSettings
+}));
+
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
 /* The tab strip's own counts route, which is where the panel reads how many labels a site carries.
@@ -511,6 +517,51 @@ describe('who it offers', () => {
 
 		expect(text()).toContain('no guests to share with yet');
 		expect(text()).toContain('User Management');
+	});
+});
+
+describe('the way to User Management', () => {
+	const link = () => panel()?.querySelector<HTMLAnchorElement>('a.setting-link');
+	const question = () => document.querySelector('[role="alertdialog"]');
+	const answer = async (word: string) => {
+		const pressed = [...(question()?.querySelectorAll('button') ?? [])].find((one) =>
+			one.textContent?.includes(word)
+		);
+		pressed?.click();
+		await tick();
+		flushSync();
+	};
+	const follow = async () => {
+		link()?.click();
+		await tick();
+		flushSync();
+	};
+
+	beforeEach(() => settings.openSettings.mockClear());
+
+	it('takes the panel away, since Settings opens under it', async () => {
+		await open([ADMIN], [[]]);
+		await follow();
+		expect(settings.openSettings).toHaveBeenCalledWith('users', undefined, undefined, undefined);
+		await vi.waitFor(() => expect(panel()).toBeNull());
+	});
+
+	it('asks before choices not applied are lost, and stays on Cancel', async () => {
+		await open([ADMIN, { ...GUEST, disabled: true }], [[]]);
+		await choose('Shared');
+		await follow();
+		expect(question()?.textContent).toContain("You chose 1 change and haven't applied it.");
+		expect(settings.openSettings).not.toHaveBeenCalled();
+
+		await answer('Cancel');
+		expect(settings.openSettings).not.toHaveBeenCalled();
+		expect(standingShown()).toEqual(['Shared']);
+
+		await follow();
+		await answer('Leave');
+		expect(settings.openSettings).toHaveBeenCalledOnce();
+		expect(mocks.put).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(panel()).toBeNull());
 	});
 });
 
