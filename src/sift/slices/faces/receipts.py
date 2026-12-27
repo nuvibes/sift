@@ -43,21 +43,20 @@ REFUSED_GROUPS = "refused-groups"
 #: The record of who Sift decided somebody is.
 IDENTIFIED_QUEUE = "identified"
 
-#: The one-time reconcile of names a question put on a file: its own name because this record is
-#: final, unlike `IDENTIFIED_QUEUE`'s. `jobs.AskedOnlyRecords` answers for it.
+#: The one-time reconcile of names a question put on a file; final, unlike `IDENTIFIED_QUEUE`.
 ASKED_ONLY_QUEUE = "asked-only"
 
-#: What a run of the starters work (`FACE_STARTERS`) is recorded under in History;
-#: `jobs.StarterRecords` takes one back.
+#: A run of the starters work (`FACE_STARTERS`); `jobs.StarterRecords` takes one back.
 STARTERS_QUEUE = "starters"
 
-#: A stash-box asking whether a file's one face is somebody. Final: a question is taken back by
-#: answering it; `service_box.BoxQuestionRecords` answers for it.
+#: A stash-box asking whether a file's one face is somebody; final, since answering takes it back.
 BOX_QUESTIONS_QUEUE = "box-questions"
 
-#: A held entry of facial fingerprints given to a person or made into one
-#: (`FingerprintsMixin.recognize_from_fingerprints`); `service_fingerprints.FingerprintRecords` takes one back.
+#: A held entry of facial fingerprints given to a person or made into one (`service_fingerprints`).
 FINGERPRINTS_QUEUE = "fingerprints"
+
+#: Two people said to be different people (`service_pairs`).
+DIFFERENT_PEOPLE_QUEUE = "different-people"
 
 #: A waiting entry of facial fingerprints somebody removed (`WaitingMixin.remove_waiting`); final.
 FINGERPRINTS_REMOVED_QUEUE = "fingerprints-removed"

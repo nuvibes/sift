@@ -44,6 +44,8 @@ function card() {
 		person_id: null,
 		source: null,
 		status: null,
+		also_like: null,
+		pair: [],
 		groups: [
 			{
 				pile_id: 'close',

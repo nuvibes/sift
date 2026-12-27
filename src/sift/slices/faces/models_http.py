@@ -134,6 +134,35 @@ class AskedCount(Wire):
     faces: int
 
 
+class PersonAlike(Wire):
+    """Whom else the person on a card looks like."""
+
+    id: str
+    name: str
+
+
+class PairPerson(Wire):
+    """One of the two people a `pair` card asks about: their picture as the People wall carries it,
+    and faces already named as them."""
+
+    id: str
+    name: str
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+    cover_track_id: str | None = None
+    art: str | None = None
+    faces: list[SightingView] = Field(default=[])
+
+
+class DifferentPeopleWrite(Wire):
+    """Two people somebody says are different people."""
+
+    person_id: str
+    other_person_id: str
+
+
 class ToCheckCard(Wire):
     """One item of the review list, its `kind` saying which of the questions it asks."""
 
@@ -149,6 +178,10 @@ class ToCheckCard(Wire):
     faces: list[SightingView] = Field(default=[])
     #: The groups a `may_be` card asks about, closest first; its `id` is the person.
     groups: list[MayBeGroup] = Field(default=[])
+    #: Whom else a `person` card's person looks like, the most alike this User may be shown.
+    also_like: PersonAlike | None = None
+    #: The two people a `pair` card asks about; `best` is how alike they are.
+    pair: list[PairPerson] = Field(default=[])
 
 
 class ToCheckPage(Wire):

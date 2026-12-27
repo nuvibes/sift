@@ -99,6 +99,7 @@ from sift.slices.faces.service_fingerprints import FingerprintRecords
 from sift.slices.faces.service_learning import RetiredPickRecords
 from sift.slices.faces.service_pack_removal import RemovedPackRecords
 from sift.slices.faces.service_pack_update import UpdatedPackRecords
+from sift.slices.faces.service_pairs import DifferentPeopleRecords
 from sift.slices.faces.service_subscriptions import (
     FACE_SUBSCRIPTION_CHECK,
     SUBSCRIPTIONS,
@@ -195,6 +196,7 @@ __all__ = [
     "BoxQuestionRecords",
     "Depth",
     "DeviceUnavailable",
+    "DifferentPeopleRecords",
     "DisagreementsRecords",
     "FaceEvidence",
     "FaceService",

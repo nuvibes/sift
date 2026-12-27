@@ -5404,6 +5404,25 @@
         "title": "DeviceSaid",
         "type": "object"
       },
+      "DifferentPeopleWrite": {
+        "description": "Two people somebody says are different people.",
+        "properties": {
+          "other_person_id": {
+            "title": "Other Person Id",
+            "type": "string"
+          },
+          "person_id": {
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "other_person_id"
+        ],
+        "title": "DifferentPeopleWrite",
+        "type": "object"
+      },
       "DisagreementList": {
         "properties": {
           "disagreements": {
@@ -19650,6 +19669,105 @@
         "title": "PackRemovedView",
         "type": "object"
       },
+      "PairPerson": {
+        "description": "One of the two people a `pair` card asks about: their picture as the People wall carries it,\nand faces already named as them.",
+        "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "cover_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover At Ms"
+          },
+          "cover_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover_track_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Track Id"
+          },
+          "cover_upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Upload Id"
+          },
+          "faces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SightingView"
+            },
+            "title": "Faces",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cover_asset_id",
+          "cover_upload_id",
+          "cover_at_ms",
+          "cover_frame",
+          "cover_track_id",
+          "art",
+          "faces"
+        ],
+        "title": "PairPerson",
+        "type": "object"
+      },
       "ParsedClause": {
         "description": "One clause of a query, its exact text spelled by the server so no client composes it.",
         "properties": {
@@ -20338,6 +20456,25 @@
           "offset"
         ],
         "title": "PeopleList",
+        "type": "object"
+      },
+      "PersonAlike": {
+        "description": "Whom else the person on a card looks like.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PersonAlike",
         "type": "object"
       },
       "PersonNotes": {
@@ -34189,6 +34326,16 @@
       "ToCheckCard": {
         "description": "One item of the review list, its `kind` saying which of the questions it asks.",
         "properties": {
+          "also_like": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonAlike"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "asked": {
             "default": [],
             "items": {
@@ -34231,6 +34378,14 @@
           },
           "kind": {
             "$ref": "#/components/schemas/ToCheckKind"
+          },
+          "pair": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PairPerson"
+            },
+            "title": "Pair",
+            "type": "array"
           },
           "person_id": {
             "anyOf": [
@@ -34280,7 +34435,9 @@
           "person_id",
           "asked",
           "faces",
-          "groups"
+          "groups",
+          "also_like",
+          "pair"
         ],
         "title": "ToCheckCard",
         "type": "object"
@@ -34290,6 +34447,7 @@
         "enum": [
           "person",
           "may_be",
+          "pair",
           "group"
         ],
         "title": "ToCheckKind",
@@ -45721,6 +45879,48 @@
         ]
       }
     },
+    "/api/faces/different-people": {
+      "post": {
+        "description": "Say two people who look alike are different people, so the pair is not asked about again.\n\nNo line and no name changes with it. The other answer is a merge (`/people/merge`). A person\nthis user may not be told about answers \"nothing changed\", never 404.",
+        "operationId": "say_different_api_faces_different_people_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DifferentPeopleWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacesRefused"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Different",
+        "tags": [
+          "faces"
+        ]
+      }
+    },
     "/api/faces/fingerprints/offers": {
       "get": {
         "description": "The groups that look like somebody a facial fingerprints file holds, while making people\nfrom fingerprints is off: one group per person, closest first. Keyed by the group, so a screen\nputs the question only on a group it already draws for this viewer; nothing here counts or\nnames a file.",
@@ -47752,7 +47952,7 @@
     },
     "/api/faces/to-check": {
       "get": {
-        "description": "What is left to check: one list, the proposals first and the groups by size after them.\n\nThe read behind the review screen and its card (`FaceService.to_check`). `show` is the list,\nthe groups the floor holds back, or what was set aside. `kind` is which questions, repeatable\nso one tab can draw two tiers (Needs your input asks `person` and `may_be`); none is the whole\nlist. Admin-only.\n\n`from` names a ROW (a group, a person), resolved in this same list by\n`FaceService.position_in_to_check`; one that resolves to nothing serves its page (`near`, see\n`resume_at`) or the top, so a link cannot ask whether something is there. `q` is the tab's\nsearch box: only the rows naming a person whose name or an alias holds the words.",
+        "description": "What is left to check: one list, the proposals first, then the groups that may be somebody,\nthe pairs who may be one person, and the groups by size.\n\nThe read behind the review screen and its card (`FaceService.to_check`). `show` is the list,\nthe groups the floor holds back, or what was set aside. `kind` is which questions, repeatable\nso one tab can draw several (Needs your input asks `person`, `may_be` and `pair`); none is the whole\nlist. Admin-only.\n\n`from` names a ROW (a group, a person), resolved in this same list by\n`FaceService.position_in_to_check`; one that resolves to nothing serves its page (`near`, see\n`resume_at`) or the top, so a link cannot ask whether something is there. `q` is the tab's\nsearch box: only the rows naming a person whose name or an alias holds the words.",
         "operationId": "to_check_api_faces_to_check_get",
         "parameters": [
           {

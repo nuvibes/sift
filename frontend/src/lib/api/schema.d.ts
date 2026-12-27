@@ -3384,6 +3384,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/faces/different-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Different
+         * @description Say two people who look alike are different people, so the pair is not asked about again.
+         *
+         *     No line and no name changes with it. The other answer is a merge (`/people/merge`). A person
+         *     this user may not be told about answers "nothing changed", never 404.
+         */
+        post: operations["say_different_api_faces_different_people_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/faces/fingerprints/offers": {
         parameters: {
             query?: never;
@@ -4340,11 +4363,12 @@ export interface paths {
         };
         /**
          * To Check
-         * @description What is left to check: one list, the proposals first and the groups by size after them.
+         * @description What is left to check: one list, the proposals first, then the groups that may be somebody,
+         *     the pairs who may be one person, and the groups by size.
          *
          *     The read behind the review screen and its card (`FaceService.to_check`). `show` is the list,
          *     the groups the floor holds back, or what was set aside. `kind` is which questions, repeatable
-         *     so one tab can draw two tiers (Needs your input asks `person` and `may_be`); none is the whole
+         *     so one tab can draw several (Needs your input asks `person`, `may_be` and `pair`); none is the whole
          *     list. Admin-only.
          *
          *     `from` names a ROW (a group, a person), resolved in this same list by
@@ -14740,6 +14764,16 @@ export interface components {
             /** Memory Gb */
             memory_gb?: number | null;
         };
+        /**
+         * DifferentPeopleWrite
+         * @description Two people somebody says are different people.
+         */
+        DifferentPeopleWrite: {
+            /** Other Person Id */
+            other_person_id: string;
+            /** Person Id */
+            person_id: string;
+        };
         /** DisagreementList */
         DisagreementList: {
             /**
@@ -20910,6 +20944,33 @@ export interface components {
             waiting: number;
         };
         /**
+         * PairPerson
+         * @description One of the two people a `pair` card asks about: their picture as the People wall carries it,
+         *     and faces already named as them.
+         */
+        PairPerson: {
+            /** Art */
+            art: string | null;
+            /** Cover Asset Id */
+            cover_asset_id: string | null;
+            /** Cover At Ms */
+            cover_at_ms: number | null;
+            cover_frame: components["schemas"]["CoverFrame"] | null;
+            /** Cover Track Id */
+            cover_track_id: string | null;
+            /** Cover Upload Id */
+            cover_upload_id: string | null;
+            /**
+             * Faces
+             * @default []
+             */
+            faces: components["schemas"]["SightingView"][];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * ParsedClause
          * @description One clause of a query, its exact text spelled by the server so no client composes it.
          */
@@ -21247,6 +21308,16 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /**
+         * PersonAlike
+         * @description Whom else the person on a card looks like.
+         */
+        PersonAlike: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * PersonNotes
@@ -27077,6 +27148,7 @@ export interface components {
          * @description One item of the review list, its `kind` saying which of the questions it asks.
          */
         ToCheckCard: {
+            also_like: components["schemas"]["PersonAlike"] | null;
             /**
              * Asked
              * @default []
@@ -27100,6 +27172,11 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["ToCheckKind"];
+            /**
+             * Pair
+             * @default []
+             */
+            pair: components["schemas"]["PairPerson"][];
             /** Person Id */
             person_id: string | null;
             /** Person Name */
@@ -27116,7 +27193,7 @@ export interface components {
          * @description What one item of the review list is a question about; named, never inferred from fields.
          * @enum {string}
          */
-        ToCheckKind: "person" | "may_be" | "group";
+        ToCheckKind: "person" | "may_be" | "pair" | "group";
         /**
          * ToCheckPage
          * @description One page of the review list, its total, and on a list of groups the two it holds back: the
@@ -33644,6 +33721,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacesDecided"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_different_api_faces_different_people_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DifferentPeopleWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacesRefused"];
                 };
             };
             /** @description Validation Error */

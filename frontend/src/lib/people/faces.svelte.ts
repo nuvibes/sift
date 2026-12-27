@@ -165,7 +165,7 @@ export type ToCheckItem = components['schemas']['ToCheckCard'];
 export type ToCheckShow = 'waiting' | 'small' | 'ignored';
 
 /** Which of the questions the list holds. See the server's own `ToCheckKind`. */
-export type ToCheckKind = 'person' | 'may_be' | 'group';
+export type ToCheckKind = components['schemas']['ToCheckKind'];
 
 /** One group on a `may_be` card: its faces, whether it starts ticked, and why it may be her. */
 export type MayBeGroup = ToCheckItem['groups'][number];
@@ -237,6 +237,13 @@ export async function rejectGroups(
 ): Promise<FacesRefused> {
 	return api.post<FacesRefused>(`/faces/may-be/${encodeURIComponent(personId)}/reject`, {
 		body: { pile_ids: pileIds }
+	});
+}
+
+/* Two people who look alike are different people: kept, so the two are not asked about again. */
+export async function sayDifferent(personId: string, otherId: string): Promise<FacesRefused> {
+	return api.post<FacesRefused>('/faces/different-people', {
+		body: { person_id: personId, other_person_id: otherId }
 	});
 }
 

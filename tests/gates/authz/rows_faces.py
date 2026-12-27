@@ -59,6 +59,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/faces/name"): Case(Policy.ADMIN),
     ("POST", "/api/faces/accept"): Case(Policy.ADMIN),
     ("POST", "/api/faces/set-aside"): Case(Policy.ADMIN),
+    ("POST", "/api/faces/different-people"): Case(
+        Policy.ADMIN, body={"person_id": A_PERSON, "other_person_id": "no-such-person"}
+    ),
     # The faces bulk acts below put names on files everybody sees or teach Sift for ever. A person
     # this user may not be told about answers "nothing changed", never 404. A `{person_id}` without
     # params makes `fill` raise and fails every whole-matrix test, so params are required.

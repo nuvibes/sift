@@ -23,7 +23,7 @@ from sift.kernel.access import (
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
-from sift.kernel.seams import ReindexSeam
+from sift.kernel.seams import RecognitionSeam, ReindexSeam
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.people import merge_paged, merge_task
 from sift.slices.people.merge import merge_many, weigh_many
@@ -34,7 +34,13 @@ from sift.slices.people.models import (
     MergeSeveralSites,
     MergeWeighed,
 )
-from sift.slices.people.router_base import _missing, _require_person, _service, _visible_site_or_404
+from sift.slices.people.router_base import (
+    _missing,
+    _recognition,
+    _require_person,
+    _service,
+    _visible_site_or_404,
+)
 from sift.slices.people.service import (
     PeopleService,
 )
@@ -68,6 +74,7 @@ async def merge_several(
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
+    recognition: Annotated[RecognitionSeam, Depends(_recognition)],
 ) -> MergeWeighed:
     """Fold several people into one: a small merge in a single transaction, a large one begun
     here and carried out by a task, whose id comes back.
@@ -104,6 +111,7 @@ async def merge_several(
     # the people going onto the survivor or drops it where the survivor is already on that file, so
     # afterwards the survivor's files are exactly the files whose names changed.
     await reindexer.queue_many(await service.assets_of_person(body.into))
+    await recognition.merged(body.into)
     return MergeWeighed(**asdict(weighed))
 
 

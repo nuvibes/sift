@@ -257,6 +257,7 @@ def _register_face_piles(
     board.register_reverser(faces.DisagreementsRecords(face_service))
     board.register_reverser(faces.IgnoredRecords(face_service))
     board.register_reverser(faces.IdentifiedRecords(face_service, queue=queue))
+    board.register_reverser(faces.DifferentPeopleRecords(face_service))
     board.register_reverser(faces.AskedOnlyRecords())
     board.register_reverser(faces.RetiredPickRecords())
     board.register_reverser(faces.BoxQuestionRecords())

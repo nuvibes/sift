@@ -47,9 +47,13 @@ _ALIAS = "SELECT COUNT(*) AS n FROM people_aliases WHERE person_id = ? AND alias
 class _Reindexed:
     def __init__(self) -> None:
         self.queued: list[str] = []
+        self.into: list[str] = []
 
     async def queue_many(self, asset_ids: Any) -> None:
         self.queued.extend(asset_ids)
+
+    async def recognized(self, person_id: str) -> None:
+        self.into.append(person_id)
 
 
 @pytest.fixture
@@ -164,6 +168,7 @@ async def test_the_task_reads_the_mark_says_how_far_it_is_and_is_found_again_aft
         access=access,
         service=service,
         reindexer=reindexed,  # type: ignore[arg-type]
+        recognized=reindexed.recognized,
     )
     await merge_paged.begin_people(
         temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
@@ -181,6 +186,8 @@ async def test_the_task_reads_the_mark_says_how_far_it_is_and_is_found_again_aft
     assert await count_of(temp_db, _PEOPLE, (going,)) == 0
     assert await count_of(temp_db, _ON, (kept,)) == FILES
     assert context.noted == "Merged 1 person into Bryn Calloway."
+    # Told once, when the last page has moved: what faces are asked about is worked out again.
+    assert reindexed.into == [kept]
     assert len(reindexed.queued) == FILES
     running = await job_queue.get(job.id)
     assert running is not None and 0 < running.progress <= 0.99
@@ -201,6 +208,7 @@ async def test_sift_stopping_hands_the_merge_back_between_two_pages(
         access=access,
         service=service,
         reindexer=reindexed,  # type: ignore[arg-type]
+        recognized=reindexed.recognized,
     )
     await merge_paged.begin_people(
         temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
@@ -219,6 +227,7 @@ async def test_sift_stopping_hands_the_merge_back_between_two_pages(
             access=access,
             service=service,
             reindexer=reindexed,  # type: ignore[arg-type]
+            recognized=reindexed.recognized,
         )
 
     # One page moved, the mark stands, and the task is back in the line to finish it.
@@ -337,6 +346,7 @@ async def test_the_sites_task_merges_and_names_the_files_whose_text_changed(
         access=access,
         service=service,
         reindexer=reindexed,  # type: ignore[arg-type]
+        recognized=reindexed.recognized,
     )
     going, kept, username = new_id(), new_id(), new_id()
     files = await some_files(temp_db, 3)
@@ -355,6 +365,7 @@ async def test_the_sites_task_merges_and_names_the_files_whose_text_changed(
 
     assert await count_of(temp_db, _SITES, (going,)) == 0
     assert context.noted == "Merged 1 Site into betasite."
+    assert reindexed.into == []
     assert sorted(reindexed.queued) == sorted(files)
 
 
@@ -391,6 +402,7 @@ async def test_a_task_with_nothing_left_to_merge_says_so_and_reads_no_file_again
         access=access,
         service=service,
         reindexer=reindexed,  # type: ignore[arg-type]
+        recognized=reindexed.recognized,
     )
     await merge_paged.begin_people(
         temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
@@ -412,7 +424,7 @@ async def test_a_task_with_nothing_left_to_merge_says_so_and_reads_no_file_again
     await registered_handlers()[merge_task.MERGE_PEOPLE](context)
 
     assert context.noted == "Nothing to merge."
-    assert reindexed.queued == []
+    assert (reindexed.queued, reindexed.into) == ([], [])
     # The files are on whoever is left, all of them.
     assert await count_of(temp_db, _ON, (going if removed else kept,)) == FILES
 

@@ -470,7 +470,7 @@ def test_a_pair_is_given_once_by_its_closest_rows_and_the_most_alike_first() -> 
     ada, cy = person_vector(0), person_vector(4)
     near, nearer = blend(0.5, 0.75**0.5), blend(0.8, 0.6)
     also_cy = [0.0] * DIMENSION
-    also_cy[4], also_cy[5] = 0.6, 0.8
+    also_cy[4], also_cy[5] = 0.96, 0.28
     rows = [("bea", near), ("ada", ada), ("bea", nearer), ("cy", cy), ("dot", tuple(also_cy))]
 
     pairs = matching.alike_pairs(
@@ -478,10 +478,10 @@ def test_a_pair_is_given_once_by_its_closest_rows_and_the_most_alike_first() -> 
     )
 
     assert [(one.person_id, one.other_person_id) for one in pairs] == [
-        ("ada", "bea"),
         ("cy", "dot"),
+        ("ada", "bea"),
     ]
-    assert [one.likeness for one in pairs] == pytest.approx([0.8, 0.6])
+    assert [one.likeness for one in pairs] == pytest.approx([0.96, 0.8])
     assert matching.look_alikes(pairs) == {"ada", "bea", "cy", "dot"}
 
 

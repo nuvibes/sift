@@ -183,6 +183,8 @@
 			{ "verb": "Change location\u2026", "why": "Sift's own act on a library folder: tells Sift where a folder's files already are, while Move folder moves them, as its dialog and the docs say" },
 			{ "verb": "Yes", "why": "an answer to the question a card asks; the result is the question's" },
 			{ "verb": "No", "why": "an answer to the question a card asks; the result is the question's" },
+			{ "verb": "Same", "why": "an answer, not an act: Same person, to whether two people who look alike are one" },
+			{ "verb": "Different", "why": "the other answer to that question: Different people" },
 			{ "verb": "Expand", "why": "opening a folded part in place: a tree row, the sidebar, a file's panel" },
 			{ "verb": "Collapse", "why": "the same press, folding it again" },
 			{ "verb": "Compress", "why": "Sift's own act on a file: Compress 3 files saves smaller copies" },

@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest';
 const read = (name: string) => readFileSync(`src/lib/components/organize/${name}.svelte`, 'utf8');
 
 describe('each tab asks the one door for its own tier', () => {
-	it('asks for the people Sift is proposing, and the cards of groups beside them', () => {
-		// Two tiers asked together, so the server orders them.
+	it('asks for the people Sift is proposing, the cards of groups and the pairs beside them', () => {
+		// Asked together, so the server orders them.
 		const source = read('SuggestionsPanel');
-		expect(source).toContain("const TIERS: readonly ToCheckKind[] = ['person', 'may_be'];");
+		expect(source).toContain("const TIERS: readonly ToCheckKind[] = ['person', 'may_be', 'pair'];");
 		expect(source).toContain("toCheck(query, 'waiting', TIERS, asked)");
 	});
 
@@ -44,10 +44,10 @@ describe('a suggestion is answered yes or no', () => {
 		expect(source).toContain('confirmLookAlikes(person.id)');
 	});
 
-	it('offers Undo on the receipt any of the four presses wrote', () => {
-		// Each bulk yes or no turns its receipt into the toast's Undo: four presses.
-		expect(source.match(/decided\(/g)?.length).toBe(4);
-		expect(source.match(/answer\.decision_id \?\? null/g)?.length).toBe(4);
+	it('offers Undo on the receipt any of the five presses wrote', () => {
+		// Each bulk yes or no, and the No over a pair, turns its receipt into the toast's Undo.
+		expect(source.match(/decided\(/g)?.length).toBe(5);
+		expect(source.match(/answer\.decision_id \?\? null/g)?.length).toBe(5);
 	});
 });
 

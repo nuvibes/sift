@@ -27,6 +27,7 @@ from sift.slices.faces.jobs import (
 from sift.slices.faces.jobs_agree import FACE_AGREE
 from sift.slices.faces.models_http import (
     FACES_PER_PAGE,
+    DifferentPeopleWrite,
     FacesDecided,
     FacesRefused,
     FacesWrite,
@@ -307,6 +308,23 @@ async def refuse_groups(
         groups=len(body.pile_ids),
         refused=done.changed,
     )
+    return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
+
+
+@router.post("/faces/different-people", dependencies=[Depends(csrf_protect)])
+async def say_different(
+    body: DifferentPeopleWrite,
+    service: Annotated[FaceService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> FacesRefused:
+    """Say two people who look alike are different people, so the pair is not asked about again.
+
+    No line and no name changes with it. The other answer is a merge (`/people/merge`). A person
+    this user may not be told about answers "nothing changed", never 404.
+    """
+    if not await service.enabled():
+        raise _off()
+    done = await service.say_different(viewer, body.person_id, body.other_person_id)
     return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
 
 

@@ -16,6 +16,7 @@ from sift.slices.faces.store_grouping import ByHandStore
 from sift.slices.faces.store_kept import KeptStore
 from sift.slices.faces.store_models import ModelsStore
 from sift.slices.faces.store_pack_entries import PackEntriesStore
+from sift.slices.faces.store_pairs import PairsStore
 from sift.slices.faces.store_people import PeopleStore
 from sift.slices.faces.store_piles import PilesStore
 from sift.slices.faces.store_records import (
@@ -65,6 +66,7 @@ class Store(
     ByHandStore,
     ReferencesStore,
     PackEntriesStore,
+    PairsStore,
     PeopleStore,
     ModelsStore,
 ):

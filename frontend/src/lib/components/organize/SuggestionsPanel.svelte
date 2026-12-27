@@ -2,8 +2,8 @@
 	import { counted } from '$lib/entity/entity-counts';
 	/* The people Sift is proposing, the Faces page's first tab: Yes settles every face standing for
 	 * somebody, and the No behind the chevron refuses them all, asked of the person. Then the
-	 * groups that may be somebody (`MayBeCard`), one list paged by the server, the page kept in the
-	 * address. */
+	 * groups that may be somebody (`MayBeCard`) and the pairs who may be one person
+	 * (`SamePersonCard`), one list paged by the server, the page kept in the address. */
 	import { page as address } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onDestroy, untrack } from 'svelte';
@@ -13,6 +13,8 @@
 	import CardWall from '$lib/components/organize/CardWall.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
 	import MayBeCard from '$lib/components/organize/MayBeCard.svelte';
+	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';
+	import SamePersonCard from '$lib/components/organize/SamePersonCard.svelte';
 	import { Empty, Skeleton } from '$lib/components/common';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import type { OnTools } from '$lib/components/organize/OrganizeHeader.svelte';
@@ -32,6 +34,7 @@
 		confirmLookAlikes,
 		rejectGroups,
 		rejectLookAlikes,
+		sayDifferent,
 		toCheck,
 		type ToCheckItem,
 		type ToCheckKind
@@ -39,7 +42,7 @@
 	import { momentary } from '$lib/tips/greyed';
 
 	/** The tiers this tab draws, in the server's order. */
-	const TIERS: readonly ToCheckKind[] = ['person', 'may_be'];
+	const TIERS: readonly ToCheckKind[] = ['person', 'may_be', 'pair'];
 
 	/** Where the pager and the search box go, both drawn by the route. */
 	let { onpaging, ontools }: { onpaging?: OnPaging; ontools?: OnTools } = $props();
@@ -64,6 +67,9 @@
 	const paging = new CardPaging(PAGE, 'faces.to-confirm');
 	/* The address's anchor, honoured once at mount: this panel writes it. */
 	paging.arrive(anchorIn(address.url));
+	/** The two people the merge sheet is open over; it says itself that a merge can't be undone. */
+	let merging = $state<string[]>([]);
+	let mergeOpen = $state(false);
 	/** The card whose answer is in flight, so only it spins. */
 	let busy = $state<string | null>(null);
 
@@ -209,6 +215,35 @@
 		}
 	}
 
+	/* Yes on a pair stores nothing: the sheet asks, and a sheet closed leaves the pair asked. */
+	function mergeThese(card: ToCheckItem) {
+		merging = card.pair.map((one) => one.id);
+		mergeOpen = true;
+	}
+
+	async function keepApart(card: ToCheckItem) {
+		if (busy) return;
+		busy = key(card);
+		const [one, other] = card.pair;
+		try {
+			const answer = await sayDifferent(one.id, other.id);
+			decided(
+				[
+					'You said ',
+					thing('person', one.id, one.name),
+					' and ',
+					thing('person', other.id, other.name),
+					' are different people'
+				],
+				answer.decision_id ?? null
+			);
+		} catch {
+			toasts.show("That answer couldn't be saved", { tone: 'error' });
+		} finally {
+			busy = null;
+		}
+	}
+
 	async function agree(person: ToCheckItem) {
 		if (busy) return;
 		busy = key(person);
@@ -254,6 +289,14 @@
 							answering={busy === key(person)}
 							onyes={(pileIds, trackIds) => void agreeGroups(person, pileIds, trackIds)}
 							onno={(pileIds) => void refuseGroups(person, pileIds)}
+						/>
+					{:else if person.kind === 'pair'}
+						<SamePersonCard
+							card={person}
+							busy={busy !== null}
+							answering={busy === key(person)}
+							onsame={() => mergeThese(person)}
+							ondifferent={() => void keepApart(person)}
 						/>
 					{:else}
 						<!-- The Organize card: crops, question, the line under it, the answers. -->
@@ -305,6 +348,16 @@
 		</CardWall>
 	{/if}
 </section>
+
+<MergeEntities
+	ids={merging}
+	withButton={false}
+	bind:open={mergeOpen}
+	onmerged={() => {
+		mergeOpen = false;
+		answered.changed();
+	}}
+/>
 
 <style>
 	.panel {

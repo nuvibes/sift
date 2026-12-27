@@ -128,8 +128,12 @@ it('comes back to the page it was left on, asking once, with the pager saying wh
 	await render('?from=p24');
 
 	expect(mocks.toCheck.mock.calls.map((call) => call[0])).toEqual([{ limit: 24, from: 'p24' }]);
-	// Both tiers this tab draws: her questions, then the groups that may be her.
-	expect(mocks.toCheck.mock.calls[0].slice(1)).toEqual(['waiting', ['person', 'may_be'], '']);
+	// The tiers this tab draws: questions about faces, groups that may be somebody, and pairs.
+	expect(mocks.toCheck.mock.calls[0].slice(1)).toEqual([
+		'waiting',
+		['person', 'may_be', 'pair'],
+		''
+	]);
 	// The pager's own figure: "25-48 of 60", not "1-24".
 	expect(pagers.at(-1)).toMatchObject({
 		offset: 24,

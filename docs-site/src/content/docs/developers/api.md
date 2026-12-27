@@ -209,6 +209,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 - `GET /api/assets/{asset_id}/faces`: Faces Of Asset
 - `POST /api/faces/accept`: Accept Faces
+- `POST /api/faces/different-people`: Say Different
 - `GET /api/faces/fingerprints/offers`: Fingerprint Offers
 - `GET /api/faces/fingerprints/waiting`: Waiting Fingerprints
 - `DELETE /api/faces/fingerprints/waiting/{entry_id}`: Remove Waiting Fingerprints

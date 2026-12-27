@@ -34,6 +34,8 @@ from sift.slices.faces.models_http import (
     IdentifiedCard,
     IdentifiedPage,
     MayBeGroup,
+    PairPerson,
+    PersonAlike,
     ToCheckCard,
     ToCheckPage,
 )
@@ -208,6 +210,25 @@ def _to_check_card(item: ToCheckView, art: str) -> ToCheckCard:
             )
             for group in item.groups
         ],
+        also_like=(
+            None
+            if item.also_like is None
+            else PersonAlike(id=item.also_like.id, name=item.also_like.name)
+        ),
+        pair=[
+            PairPerson(
+                id=one.person.id,
+                name=one.person.name,
+                cover_asset_id=one.person.cover_asset_id,
+                cover_upload_id=one.person.cover_upload_id,
+                cover_at_ms=one.person.cover_at_ms,
+                cover_frame=one.person.cover_frame,
+                cover_track_id=one.person.cover_track_id,
+                art=art,
+                faces=[_card(sighting, art) for sighting in one.faces],
+            )
+            for one in item.alike
+        ],
     )
 
 
@@ -223,11 +244,12 @@ async def to_check(
     start: Annotated[str | None, Query(alias="from")] = None,
     near: Annotated[int | None, Query(ge=0)] = None,
 ) -> ToCheckPage:
-    """What is left to check: one list, the proposals first and the groups by size after them.
+    """What is left to check: one list, the proposals first, then the groups that may be somebody,
+    the pairs who may be one person, and the groups by size.
 
     The read behind the review screen and its card (`FaceService.to_check`). `show` is the list,
     the groups the floor holds back, or what was set aside. `kind` is which questions, repeatable
-    so one tab can draw two tiers (Needs your input asks `person` and `may_be`); none is the whole
+    so one tab can draw several (Needs your input asks `person`, `may_be` and `pair`); none is the whole
     list. Admin-only.
 
     `from` names a ROW (a group, a person), resolved in this same list by

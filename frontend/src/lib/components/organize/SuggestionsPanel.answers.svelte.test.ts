@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { words } from '$lib/design/testing.svelte';
+import { noServerAt } from '../../../test-setup';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 
 const mocks = vi.hoisted(() => ({
@@ -13,6 +14,8 @@ const mocks = vi.hoisted(() => ({
 	rejectLookAlikes: vi.fn(),
 	confirmGroups: vi.fn(),
 	rejectGroups: vi.fn(),
+	sayDifferent: vi.fn(),
+	several: vi.fn(),
 	decided: vi.fn(),
 	show: vi.fn(),
 	goto: vi.fn()
@@ -29,8 +32,13 @@ vi.mock('$lib/people/faces.svelte', async (original) => ({
 	confirmLookAlikes: mocks.confirmLookAlikes,
 	rejectLookAlikes: mocks.rejectLookAlikes,
 	confirmGroups: mocks.confirmGroups,
-	rejectGroups: mocks.rejectGroups
+	rejectGroups: mocks.rejectGroups,
+	sayDifferent: mocks.sayDifferent
 }));
+vi.mock('$lib/people/people.svelte', async (original) => {
+	const real = await original<{ people: object }>();
+	return { ...real, people: Object.assign(real.people, { several: mocks.several }) };
+});
 vi.mock('$lib/organize/organize.svelte', async (original) => ({
 	...(await original<Record<string, unknown>>()),
 	decided: mocks.decided
@@ -38,6 +46,9 @@ vi.mock('$lib/organize/organize.svelte', async (original) => ({
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 
 import Panel from './SuggestionsPanel.svelte';
+
+/* The merge sheet and an uploaded cover ask for creator pictures; no test here is about them. */
+noServerAt('/api/creator-art');
 
 const face = (id: string) => ({ track_id: id, asset_id: `a-${id}`, started_ms: 0, ended_ms: 0 });
 const PERSON = {
@@ -58,6 +69,19 @@ const GROUPS = {
 	faces: [],
 	groups: [
 		{ pile_id: 'g1', size: 12, likeness: 0.58, ticked: true, faces: [face('c1')], reasons: [] }
+	]
+};
+
+const PAIR = {
+	kind: 'pair',
+	id: 'p1:p2',
+	size: 1,
+	best: 0.624,
+	faces: [face('f1')],
+	groups: [],
+	pair: [
+		{ id: 'p1', name: 'Wren Halloway', faces: [face('f1'), face('f2')] },
+		{ id: 'p2', name: 'Bryn Calloway', cover_upload_id: 'u1', art: '7', faces: [] }
 	]
 };
 
@@ -189,5 +213,46 @@ describe('an answer that did not land', () => {
 		expect(words(yes(0))).toBe('Answering\u2026');
 		yes(1).click();
 		expect(mocks.confirmLookAlikes).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('two people who look alike', () => {
+	it('are asked about by name, with how alike they are and a way to each', async () => {
+		await render(PAIR);
+		const said = words(host);
+		expect(said).toContain(`Are ${PAIR.pair[0].name} and ${PAIR.pair[1].name} the same person?`);
+		expect(said).toContain('Their pictures are 62% alike.');
+		const links = [...host.querySelectorAll('li a')].map((one) => one.getAttribute('href'));
+		// Somebody with no face named as them stands as their own picture, with no faces to open.
+		expect(links).toEqual(['/organize/known-people/p1?via=faces', '/people/p1', '/people/p2']);
+	});
+
+	it('are kept apart by the No, with the way to undo it', async () => {
+		mocks.sayDifferent.mockResolvedValue({ changed: 1, decision_id: 'r9' });
+		await render(PAIR);
+		await pick('Different people');
+		expect(mocks.sayDifferent).toHaveBeenCalledWith('p1', 'p2');
+		expect(told()).toEqual([
+			['You said Wren Halloway and Bryn Calloway are different people', 'r9']
+		]);
+	});
+
+	it('say so when the answer does not land', async () => {
+		mocks.sayDifferent.mockRejectedValue(new Error('down'));
+		await render(PAIR);
+		await pick('Different people');
+		expect(mocks.show).toHaveBeenCalledWith("That answer couldn't be saved", { tone: 'error' });
+		expect(mocks.decided).not.toHaveBeenCalled();
+	});
+
+	it('open the merge sheet over the two for a Yes, and nothing is stored', async () => {
+		mocks.several.mockResolvedValue([]);
+		await render(PAIR);
+		yes().click();
+		await settle();
+		expect(mocks.several).toHaveBeenCalledWith(['p1', 'p2']);
+		expect(document.querySelector('.merge-sheet')).not.toBeNull();
+		expect(mocks.sayDifferent).not.toHaveBeenCalled();
+		expect(mocks.decided).not.toHaveBeenCalled();
 	});
 });

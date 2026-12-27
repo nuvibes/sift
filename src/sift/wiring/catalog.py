@@ -74,11 +74,17 @@ async def build_merges(app: FastAPI, store: Storage, queue: JobQueue) -> None:
     people or Sites, claimed once the search index can be told; one a stop cut short is handed back
     to its task, and nothing is written where none is under way."""
     reindexer = wiring.part_of_app(app, wiring.REINDEXER)
+
+    async def recognized(person_id: str) -> None:
+        # Asked for as a merge ends: the face feature is built after this.
+        await wiring.part_of_app(app, wiring.RECOGNITION).merged(person_id)
+
     people.register_handlers(
         database=store.database,
         access=store.access,
         service=wiring.part_of_app(app, people.SERVICE),
         reindexer=reindexer,
+        recognized=recognized,
     )
 
     async def released() -> None:

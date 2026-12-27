@@ -14,6 +14,7 @@ from sift.slices.faces.models import AskedBy, Attribution, PileStatus, ToCheckKi
 from sift.slices.faces.search import kept
 from sift.slices.faces.service_clear_groups import ClearGroupsMixin
 from sift.slices.faces.service_may_be import ToCheckView
+from sift.slices.faces.service_pairs import PairsMixin
 from sift.slices.faces.service_visibility import Sighting
 from sift.slices.faces.store import StoredTrack
 from sift.slices.faces.store_kept import proposed_order
@@ -75,7 +76,7 @@ def _as_group(group: GroupView) -> ToCheckView:
     )
 
 
-class ReviewMixin(ClearGroupsMixin):
+class ReviewMixin(ClearGroupsMixin, PairsMixin):
     """Reading the review list, and the groups waiting for a name."""
 
     async def piles(
@@ -384,29 +385,19 @@ class ReviewMixin(ClearGroupsMixin):
         page: list[ToCheckView] = []
         people_total = 0
         may_be_total = 0
+        pair_total = 0
         group_total = 0
         small_groups = 0
         if wanted is None or ToCheckKind.PERSON in wanted:
-            rows, people_total = await self.look_alikes(
+            people, people_total = await self._person_tier(
                 viewer,
                 limit=limit,
                 offset=begin,
                 faces_per_card=faces_per_card,
                 who=who,
+                reasons=reasons,
             )
-            asked = await self._askers(viewer, rows) if reasons else {}
-            page.extend(
-                ToCheckView(
-                    kind=ToCheckKind.PERSON,
-                    id=person_id,
-                    size=size,
-                    faces=faces,
-                    person_name=name,
-                    best=best,
-                    asked=asked.get(person_id, {}),
-                )
-                for person_id, name, size, best, faces in rows
-            )
+            page.extend(people)
         # A page filled by the tier above still reads the next one: the total adds every tier.
         room = max(0, limit - len(page))
         if wanted is None or ToCheckKind.MAY_BE in wanted:
@@ -419,16 +410,56 @@ class ReviewMixin(ClearGroupsMixin):
             )
             if room > 0:
                 page.extend(cards[:room])
+        if wanted is None or ToCheckKind.PAIR in wanted:
+            pairs, pair_total = await self.pairs_to_check(
+                viewer,
+                limit=max(0, limit - len(page)),
+                offset=max(0, begin - people_total - may_be_total),
+                faces_per_card=faces_per_card,
+                who=who,
+            )
+            page.extend(pairs)
         room = max(0, limit - len(page))
         if wanted is None or ToCheckKind.GROUP in wanted:
             groups, group_total, small_groups = await self._group_tier(
                 viewer,
                 room=room,
-                offset=max(0, begin - people_total - may_be_total),
+                offset=max(0, begin - people_total - may_be_total - pair_total),
                 faces_per_card=faces_per_card,
             )
             page.extend(groups)
-        return page, people_total + may_be_total + group_total, small_groups
+        total = people_total + may_be_total + pair_total + group_total
+        return page, total, small_groups
+
+    async def _person_tier(
+        self,
+        viewer: Viewer,
+        *,
+        limit: int,
+        offset: int,
+        faces_per_card: int,
+        who: frozenset[str] | None,
+        reasons: bool,
+    ) -> tuple[list[ToCheckView], int]:
+        """`to_check`'s first tier: a card per person asked about, and how many there are."""
+        rows, total = await self.look_alikes(
+            viewer, limit=limit, offset=offset, faces_per_card=faces_per_card, who=who
+        )
+        asked = await self._askers(viewer, rows) if reasons else {}
+        also = await self.also_alike(viewer, {row[0] for row in rows}) if reasons else {}
+        return [
+            ToCheckView(
+                kind=ToCheckKind.PERSON,
+                id=person_id,
+                size=size,
+                faces=faces,
+                person_name=name,
+                best=best,
+                asked=asked.get(person_id, {}),
+                also_like=also.get(person_id),
+            )
+            for person_id, name, size, best, faces in rows
+        ], total
 
     async def _askers(
         self, viewer: Viewer, rows: Sequence[tuple[str, str, int, float | None, list[Sighting]]]
@@ -569,4 +600,12 @@ class ReviewMixin(ClearGroupsMixin):
                 if card.id == item_id:
                     return above + index, above
             above += may_be_total
+        if wanted is None or ToCheckKind.PAIR in wanted:
+            pairs, pair_total = await self.pairs_to_check(
+                viewer, limit=tuning.SUGGESTIONS_AT_MOST, offset=0, faces_per_card=0, who=who
+            )
+            for index, pair in enumerate(pairs):
+                if pair.id == item_id:
+                    return above + index, above
+            above += pair_total
         return None, above

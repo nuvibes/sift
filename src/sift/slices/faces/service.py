@@ -214,6 +214,22 @@ class Recognition:
                 FACE_STARTERS, LINKED_SINCE_STARTERS, priority=BACKGROUND_PRIORITY
             )
 
+    async def merged(self, person_id: str) -> None:
+        """Somebody was merged into this person: ask for the library's faces to be matched again.
+
+        What was asked about either of them was asked against half of the pictures the survivor
+        now has. Nothing to ask with no picture of them at all.
+        """
+        try:
+            known = await self._service.has_pictures_of(person_id)
+        except FacesDisabled:
+            return
+        if known and self._queue is not None:
+            # Imported here rather than at the top: the jobs module imports this one.
+            from sift.slices.faces.jobs import ask_for_rematching
+
+            await ask_for_rematching(self._queue)
+
     async def claim_for(self, person_id: str, name: str) -> int:
         """Give them what was held, then ask for the library's faces to be matched again.
 

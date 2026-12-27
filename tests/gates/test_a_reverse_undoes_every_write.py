@@ -206,6 +206,11 @@ DECISIONS: dict[str, Decision] = {
             "slices.faces.store_showing_others",
         ),
     ),
+    "slices.faces.service_pairs:DifferentPeopleRecords": Decision(
+        accept=("slices.faces.service_pairs:PairsMixin.say_different",),
+        reverse=("slices.faces.service_pairs:DifferentPeopleRecords.reverse",),
+        within=(*_FACES, "slices.faces.service_pairs", "slices.faces.store_pairs"),
+    ),
     "slices.faces.queue:IgnoredRecords": Decision(
         accept=("slices.faces.service_decisions:DecisionsMixin.ignore",),
         reverse=("slices.faces.queue:IgnoredRecords.reverse",),

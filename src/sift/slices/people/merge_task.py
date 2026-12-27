@@ -9,6 +9,7 @@ cannot be taken back, so it is not stopped part way by a pause; Sift stopping ha
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Final
 
 from sift.kernel.access import Repository, merging
@@ -74,6 +75,7 @@ async def carry_out(
     access: Repository,
     service: PeopleService,
     reindexer: ReindexSeam,
+    recognized: Callable[[str], Awaitable[None]],
 ) -> None:
     """Carry out every merge into the task's survivor that is under way."""
     keeping = context.require_str("keeping", "This task needs the person or Site that's kept.")
@@ -100,17 +102,31 @@ async def carry_out(
             else await service.assets_of_site(keeping)
         )
         await reindexer.queue_many(files)
+        if kind == PERSON:
+            await recognized(keeping)
     await context.set_note(note_of(kind, merged, None if row is None else str(row["name"])))
 
 
 def register(
-    *, database: Database, access: Repository, service: PeopleService, reindexer: ReindexSeam
+    *,
+    database: Database,
+    access: Repository,
+    service: PeopleService,
+    reindexer: ReindexSeam,
+    recognized: Callable[[str], Awaitable[None]],
 ) -> None:
-    """Claim the two merge tasks. Called once, at boot."""
+    """Claim the two merge tasks. Called once, at boot. `recognized` is told who people were merged
+    into, once they have been."""
 
     async def carry(context: JobContext, kind: str) -> None:
         await carry_out(
-            context, kind, database=database, access=access, service=service, reindexer=reindexer
+            context,
+            kind,
+            database=database,
+            access=access,
+            service=service,
+            reindexer=reindexer,
+            recognized=recognized,
         )
 
     async def people(context: JobContext) -> None:

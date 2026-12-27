@@ -1058,7 +1058,7 @@ async def test_a_new_mark_asks_for_the_picture_that_stands_for_it(
     assert queue.enqueued == [(media_jobs.LOOP_THUMBNAIL, {"asset_id": "a1", "at_ms": 1_900})]
 
 
-async def test_a_delete_of_people_that_ends_asks_recognition_for_the_faces_back(
+async def test_a_delete_and_a_merge_of_people_that_end_are_told_to_recognition(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     caught: dict[str, Any] = {}
@@ -1068,6 +1068,9 @@ async def test_a_delete_of_people_that_ends_asks_recognition_for_the_faces_back(
         async def released(self) -> None:
             asked.append("released")
 
+        async def merged(self, person_id: str) -> None:
+            asked.append(person_id)
+
     store = type(
         "Storage",
         (),
@@ -1076,14 +1079,15 @@ async def test_a_delete_of_people_that_ends_asks_recognition_for_the_faces_back(
     app = SimpleNamespace(state=SimpleNamespace(reindexer=None, recognition=_Recognition()))
     setattr(app.state, people.SERVICE.name, None)
     setattr(app.state, songs.SERVICE.name, None)
-    monkeypatch.setattr(people, "register_handlers", lambda **_kw: None)
+    monkeypatch.setattr(people, "register_handlers", lambda **given: caught.update(given))
     monkeypatch.setattr(songs, "register_handlers", lambda **_kw: None)
     monkeypatch.setattr(people, "register_deletes", lambda **given: caught.update(given))
 
     await catalog.build_merges(app, store, None)  # type: ignore[arg-type]
     assert asked == []
     await caught["released"]()
-    assert asked == ["released"]
+    await caught["recognized"]("somebody")
+    assert asked == ["released", "somebody"]
 
 
 # --- starting the process

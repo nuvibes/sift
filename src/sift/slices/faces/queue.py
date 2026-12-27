@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import quote
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.sentences import (
@@ -136,9 +137,9 @@ class SuggestionsQueue(_FaceQueue):
 
     async def survey(self, viewer: Viewer) -> Summary:
         items, total, _small = await self._service.to_check(
-            # Her standing questions and the groups that may be her, counted as one.
+            # The standing questions, the groups that may be somebody and the pairs who look alike.
             viewer,
-            kind=(ToCheckKind.PERSON, ToCheckKind.MAY_BE),
+            kind=(ToCheckKind.PERSON, ToCheckKind.MAY_BE, ToCheckKind.PAIR),
             limit=PREVIEW,
             # A card draws one face of each row: a person's first, a may-be group's first.
             faces_per_card=1,
@@ -185,6 +186,8 @@ def _suggestion_href(item: ToCheckView) -> str:
     """Where a crop on the Needs your input strip leads: her screen, or a may-be card's group."""
     if item.kind is ToCheckKind.MAY_BE and item.groups:
         return _pile_href(item.groups[0].pile_id)
+    if item.kind is ToCheckKind.PAIR:
+        return f"/organize/{SUGGESTIONS}?from={quote(item.id)}"
     return _person_href(item.id)
 
 

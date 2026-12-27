@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sift.kernel.access import Viewer
+from sift.kernel.access import PersonSuggestion, Viewer
 from sift.kernel.access.sentences import counted_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
@@ -46,6 +46,14 @@ log = get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
+class AlikePerson:
+    """One of the two people a PAIR card asks about, and faces already named as them."""
+
+    person: PersonSuggestion
+    faces: Sequence[Sighting] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class ToCheckView:
     """One press's worth of work on the review list; `kind` says which card to draw.
 
@@ -65,6 +73,10 @@ class ToCheckView:
     kind, whose question is about faces or a file rather than about several groups together."""
     asked: Mapping[AskedBy, int] = field(default_factory=dict)
     """Why a PERSON card's faces are asked about, counted by who asked; the counts are `size`."""
+    also_like: PersonSuggestion | None = None
+    """Whom else a PERSON card's person looks like, the most alike this viewer may be shown."""
+    alike: tuple[AlikePerson, ...] = ()
+    """The two people a PAIR card asks about; `best` is how alike they are."""
 
 
 #: Why a group may be somebody: the group as a whole comes close to their pictures.

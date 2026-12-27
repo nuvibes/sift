@@ -102,6 +102,8 @@ class ToCheckKind(StrEnum):
     PERSON = "person"
     #: "These groups may be her": one card per person; its `id` is the person, as PERSON's.
     MAY_BE = "may_be"
+    #: "Are these two the same person?"; its `id` is the pair's (`service_pairs.pair_key`).
+    PAIR = "pair"
     GROUP = "group"
 
 
