@@ -273,10 +273,14 @@ describe('the one way back for an automatic exit', () => {
 		expect(gone).toHaveBeenCalledExactlyOnceWith('/people');
 	});
 
-	it('returns a group of faces to the tab it was opened from, not to Unnamed faces', async () => {
-		tabWas(['/organize/ignored?from=g2&near=24', '/organize/faces-to-name/g7?via=ignored']);
+	it('returns a discarded group of faces to the discarded groups', async () => {
+		tabWas([
+			'/organize/faces-to-name',
+			'/organize/faces-to-name?show=discarded&from=g2&near=24',
+			'/organize/faces-to-name/g7'
+		]);
 
-		await leaveFor('/organize/ignored');
+		await leaveFor('/organize/faces-to-name');
 
 		expect(go).toHaveBeenCalledExactlyOnceWith(-1);
 	});
@@ -316,10 +320,10 @@ describe('the screens that leave on their own', () => {
 		expect(through).toEqual(screens);
 	});
 
-	it('the group of faces leaves for the tab it was opened from', () => {
+	it('the group of faces leaves for the list it was opened from', () => {
 		const source = readFileSync('src/lib/components/faces/PileDetail.svelte', 'utf8');
 
-		expect(source).toContain('const home = $derived(`/organize/${opened}`);');
+		expect(source).toContain("const home = '/organize/faces-to-name';");
 		expect(source.match(/await leaveFor\(home\)/g)).toHaveLength(2);
 	});
 
