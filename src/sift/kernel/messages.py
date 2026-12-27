@@ -45,6 +45,8 @@ class Kind(StrEnum):
     #: To the guest who asked: their request was approved, or declined.
     SWAP_APPROVED = "swap_approved"
     SWAP_DECLINED = "swap_declined"
+    #: To every admin: a swap lost the connection and needs a new token. Shown while it does.
+    SWAP_WAITING = "swap_waiting"
 
 
 #: A sign-in's own line in History, by its id: what still says its device once the session ends.
@@ -64,6 +66,7 @@ ABOUT_KINDS: Final = frozenset(
         "login",
         "library",
         "swap_request",
+        "swap",
         SIGN_IN,
     }
 )
@@ -127,6 +130,7 @@ _OVER_THE_CAP = (
 )
 _ADMINS = "SELECT id FROM users WHERE role = 'admin' AND disabled = 0 ORDER BY id"
 _TAKE_BACK = "DELETE FROM messages WHERE user_id = ? AND about_kind = ? AND about_id = ?"
+_TAKE_BACK_ALL = "DELETE FROM messages WHERE about_kind = ? AND about_id = ? RETURNING user_id"
 
 
 def _refused(kind: Kind, about: Thing | None) -> None:
@@ -181,6 +185,14 @@ async def take_back_on(connection: Connection, user_id: str, about: Thing) -> bo
     return (cursor.rowcount or 0) > 0
 
 
+async def take_back_from_all_on(connection: Connection, about: Thing) -> None:
+    """Remove every User's messages about this thing on the caller's connection, and tell
+    each of them."""
+    rows = list(await connection.execute_fetchall(_TAKE_BACK_ALL, (about.kind, about.id)))
+    for user_id in sorted({str(row[0]) for row in rows}):
+        announce(Audience.of_user(user_id), About.MESSAGES)
+
+
 # --- the one read --------------------------------------------------------------------------------
 
 #: A User's own messages whose thing they may be shown now, newest first, with the total and the
@@ -204,6 +216,7 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
        JOIN users g ON g.id = r.user_id AND g.disabled = 0
        WHERE r.id = m.about_id AND (r.user_id = :viewer OR (:is_admin = 1
          AND r.state = 'waiting' AND r.expires_at > CAST(strftime('%s', 'now') AS INTEGER))))
+     WHEN 'swap' THEN :is_admin = 1
      ELSE EXISTS (SELECT 1 FROM {{KEPT}} ve
        WHERE ve.user_id = :viewer AND ve.kind = m.about_kind AND ve.object_id = m.about_id
          AND ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0)

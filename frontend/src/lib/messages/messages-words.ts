@@ -29,7 +29,8 @@ const ICONS: Record<string, IconName> = {
 	outside_sign_in: 'language',
 	swap_asked: 'swap_horiz',
 	swap_approved: 'swap_horiz',
-	swap_declined: 'swap_horiz'
+	swap_declined: 'swap_horiz',
+	swap_waiting: 'swap_horiz'
 };
 
 export function iconOfKind(kind: string): IconName {

@@ -34,6 +34,8 @@ PROFILE = "/settings/profile"
 SIGN_IN_ROW = "/settings/profile#profile.password"
 #: A guest's requests for a swap and the Swaps page's list of them: one page, by who reads it.
 REQUESTS = "/swap/requests"
+#: The Swaps page; `?session=` opens one swap.
+SWAPS = "/swap"
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +52,11 @@ Builder = Callable[[Stored, str | None, Line], Line]
 #: What things of one kind hold, in words for one reader, by id: bound where it is wired.
 Holds = Callable[[Viewer, Sequence[str]], Awaitable[Mapping[str, Line]]]
 HOLDS: dict[str, Holds] = {}
+
+#: What things of one kind are called where no table of names has them, by id: bound where it
+#: is wired.
+Names = Callable[[Sequence[str]], Awaitable[Mapping[str, str]]]
+NAMES: dict[str, Names] = {}
 
 
 def _thing(message: Stored, name: str | None) -> Piece:
@@ -102,6 +109,19 @@ def _swap_declined(message: Stored, name: str | None, _held: Line) -> Line:
     return said(_request(message, "Your request for a swap"), " was declined")
 
 
+def _swap_waiting(message: Stored, name: str | None, _held: Line) -> Line:
+    """The swap, by the other device as History says it, as a way to its page; a kind keeps the
+    link."""
+    about = message.about
+    words = f"The swap with device {name}" if name else "A swap"
+    swap = (
+        Piece(words, kind="swap", href=SWAPS)
+        if about is None
+        else Piece(words, kind="swap", id=about.id, href=f"{SWAPS}?session={about.id}")
+    )
+    return said(swap, " lost the connection and is waiting for a new token")
+
+
 #: Every kind's sentence; a kind without one is refused by the feature's own test.
 SENTENCES: dict[str, Builder] = {
     Kind.SHARED: _shared,
@@ -110,6 +130,7 @@ SENTENCES: dict[str, Builder] = {
     Kind.SWAP_ASKED: _swap_asked,
     Kind.SWAP_APPROVED: _swap_approved,
     Kind.SWAP_DECLINED: _swap_declined,
+    Kind.SWAP_WAITING: _swap_waiting,
 }
 
 #: The presses a kind offers on its row: a request's Approve and Decline.
@@ -139,8 +160,14 @@ async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[
         if one.about is not None and one.about.kind != "library":
             wanted.setdefault(one.about.kind, []).append(one.about.id)
     devices = await devices_of(database, wanted.pop(SIGN_IN, []))
+    bound = {
+        (kind, one): name
+        for kind in [kind for kind in wanted if kind in NAMES]
+        for one, name in (await NAMES[kind](wanted.pop(kind))).items()
+    }
     now = dict(await names_now(database, wanted)) if wanted else {}
     now.update({(SIGN_IN, one): device for one, device in devices.items()})
+    now.update(bound)
     return {
         one.id: now[(one.about.kind, one.about.id)]
         for one in messages

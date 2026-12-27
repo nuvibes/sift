@@ -2677,14 +2677,14 @@
    "count": 1,
    "why": "whether either side of a merge is already in one under way: one read by its key; flat with the library"
   },
-  "select:messages#1ba3479f": {
+  "select:messages#c94cfc83": {
    "stage": "db.read",
    "steps": {
     "20000": 80,
     "80000": 80
    },
    "count": 1,
-   "why": "A User's messages now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
+   "why": "A User's messages now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way. A message about a swap is shown to an admin: one more arm of the rule, which reads no table"
   },
   "select:ml_automatic#cb12a11c": {
    "stage": "db.read",

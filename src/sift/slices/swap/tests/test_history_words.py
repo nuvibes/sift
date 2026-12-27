@@ -27,7 +27,7 @@ from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import VIA_SWAP, Subject
 from sift.kernel.workbench import Workbench
 from sift.slices.swap.session import REASONS
-from sift.slices.swap.store import SessionStore
+from sift.slices.swap.store import SessionStore, peer_devices
 from sift.slices.workbench.router import ledger
 from sift.testing.fixtures import Actors, World
 
@@ -385,3 +385,24 @@ async def test_an_exchange_started_says_so_in_history_and_a_swap_one_way_does_no
     )
     said = ["".join(piece.lead + piece.text for piece in one.pieces) for one in page.items]
     assert sorted(said) == ["You started a swap", "You started an exchange"]
+
+
+@pytest.mark.anyio
+@pytest.mark.integration
+async def test_a_swap_is_named_by_its_other_device_and_nothing_is_said_of_no_swap(
+    temp_db: Database, actors: Actors
+) -> None:
+    store = SessionStore(temp_db)
+    joined, alone = new_id(), new_id()
+    await store.create(
+        joined, role="guest", started_at=5, started_by=actors.admin.id, peer_device="ABCD-EFGH"
+    )
+    await store.create(alone, role="host", started_at=5, started_by=actors.admin.id)
+
+    assert await peer_devices(temp_db, []) == {}
+    assert await peer_devices(temp_db, [joined, alone, new_id(), joined]) == {joined: "ABCD-EFGH"}
+
+    before = await temp_db.fetch_all("SELECT id FROM workbench_decisions", ())
+    await store.said(new_id(), "swap_waiting")
+    assert len(await temp_db.fetch_all("SELECT id FROM workbench_decisions", ())) == len(before)
+    assert not await store.rejoined(new_id()), "no swap, so nothing joined again"

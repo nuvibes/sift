@@ -16,7 +16,7 @@ from sift.slices.swap.session import (
     Taken,
     register_handlers,
 )
-from sift.slices.swap.store import SessionStore
+from sift.slices.swap.store import SessionStore, peer_devices
 
 #: The tunnel this side joins a swap through, chosen on the swap screens, never the downloads'.
 GUEST_TUNNEL_KEY = "swap.guest_tunnel"
@@ -50,6 +50,7 @@ __all__ = [
     "SwapRefused",
     "SwapSessions",
     "Taken",
+    "peer_devices",
     "register_handlers",
     "router",
 ]

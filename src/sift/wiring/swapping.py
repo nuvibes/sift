@@ -15,6 +15,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import DuplicateReads
+from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.messages import Kind, Stored
 from sift.kernel.tunnels import TUNNELS
@@ -187,6 +188,7 @@ async def build_swap(
     sessions.still_asked = requests.still_asked
     sessions.sent_whole = requests.sent_whole
     _answer_requests(app, requests)
+    _name_swaps(store.database)
 
 
 def _answer_requests(app: FastAPI, requests: swap_requests.SwapRequests) -> None:
@@ -201,6 +203,11 @@ def _answer_requests(app: FastAPI, requests: swap_requests.SwapRequests) -> None
         messages_feature.ANSWERS[(Kind.SWAP_ASKED, action)] = partial(_about_request, act)
     # The message names what was asked for, as the admin reading it may see it.
     messages_sentences.HOLDS[swap_requests.ABOUT] = requests.asked_said
+
+
+def _name_swaps(database: Database) -> None:
+    """A message about a swap names the other device, as History does."""
+    messages_sentences.NAMES["swap"] = partial(swap.peer_devices, database)
 
 
 async def _about_request(

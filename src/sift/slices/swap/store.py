@@ -9,10 +9,11 @@ the readers the offer and the landing add under theirs. A section never writes a
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sift.kernel import messages
 from sift.kernel.access.alias_sources import alias_held, reader
 from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
@@ -83,6 +84,10 @@ _SET_TWO_WAY = "UPDATE swap_sessions SET two_way = 1, only = ? WHERE id = ? AND 
 _SET_RATE = "UPDATE swap_sessions SET rate_bps = ? WHERE id = ?"
 # A live session a tunnel cut off, and the same session joined again. Only a live row: a session
 # that has ended is never cut off after the fact, and never taken back up.
+_DEVICES = (
+    "SELECT id, peer_device FROM swap_sessions"
+    " WHERE id IN (SELECT value FROM json_each(?)) AND peer_device IS NOT NULL"
+)
 _CUT_OFF = (
     "UPDATE swap_sessions SET cut_off_at = ? WHERE id = ? AND cut_off_at IS NULL"
     " AND state IN ('waiting', 'connected', 'offered', 'transferring')"
@@ -336,6 +341,15 @@ def _manifest(row: Row) -> ManifestRow:
     )
 
 
+async def peer_devices(database: Database, session_ids: Sequence[str]) -> dict[str, str]:
+    """The other device of each of these swaps, by the swap's id; none before one joined."""
+    wanted = sorted(set(session_ids))
+    if not wanted:
+        return {}
+    rows = await database.fetch_all(_DEVICES, (json.dumps(wanted),))
+    return {str(row["id"]): str(row["peer_device"]) for row in rows}
+
+
 class SessionStore:
     """The device row, the session rows and the manifests. Every write is one statement.
 
@@ -489,7 +503,11 @@ class SessionStore:
         """The same token joined the session again: it carries on from its step."""
         async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
             cursor = await connection.execute(_REJOINED, (session_id,))
-            return (cursor.rowcount or 0) > 0
+            if not (cursor.rowcount or 0):
+                return False
+            # Nothing is waiting for a token any more.
+            await messages.take_back_from_all_on(connection, messages.Thing("swap", session_id))
+            return True
 
     async def end(self, session_id: str, *, state: str, reason: str, now: int) -> bool:
         """End a live session. False when it had already ended: the first end is the one kept."""
@@ -523,6 +541,7 @@ class SessionStore:
                 subject=Subject(kind="swap", id=session_id),
                 payload=json.dumps(ended),
             )
+            await messages.take_back_from_all_on(connection, messages.Thing("swap", session_id))
             asked = list(await connection.execute_fetchall(ASKED_BY, (session_id,)))
             if asked:
                 # One request opens one swap.
@@ -544,6 +563,11 @@ class SessionStore:
                 subject=Subject(kind="swap", id=session_id),
                 payload=json.dumps(payload),
             )
+            if verb == "swap_waiting":
+                # Taken back when the swap is joined again or ends.
+                await messages.post_to_admins(
+                    connection, messages.Kind.SWAP_WAITING, messages.Thing("swap", session_id)
+                )
 
     async def tell_asker(self, session_id: str) -> None:
         """The token or the code changed, which no row holds: the guest whose request opened this
