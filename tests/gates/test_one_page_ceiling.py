@@ -23,41 +23,6 @@ pytestmark = [pytest.mark.gate]
 
 #: Routes whose `limit` means something other than rows on a page, each with why.
 NOT_A_PAGE: dict[tuple[str, str], str] = {
-    ("GET", "/api/assets/{asset_id}/history"): (
-        "not a page at all: there is no offset and no pager, so `limit` bounds ONE read of a whole "
-        "thread rather than opening a window into it. The panel draws the thread from the top and "
-        "a screen measures nothing against it, so there is no client page size for this ceiling to "
-        "agree with, and borrowing the page ceiling would say this is a page and invite an offset "
-        "that does not exist. When a file's history outgrows one read it gets a cursor over the "
-        "moment each event happened, and becomes an ordinary page"
-    ),
-    ("GET", "/api/people/{person_id}/history"): (
-        "not a page at all, for the same reason a file's history is not: there is no offset and no "
-        "pager, so `limit` bounds ONE read of a whole thread rather than opening a window into it. "
-        "The tab draws the thread from the top and no screen measures anything against it, so "
-        "there is no client page size for this ceiling to agree with"
-    ),
-    # The four entity histories beside a person's: one read, no offset, no pager.
-    ("GET", "/api/sites/{site_id}/history"): (
-        "not a page at all, for the reason a person's history is not: there is no offset and no "
-        "pager, so `limit` bounds ONE read of a whole thread rather than opening a window into it"
-    ),
-    ("GET", "/api/tags/{tag_id}/history"): (
-        "not a page at all, for the reason a person's history is not: there is no offset and no "
-        "pager, so `limit` bounds ONE read of a whole thread rather than opening a window into it"
-    ),
-    ("GET", "/api/collections/{collection_id}/history"): (
-        "not a page at all, for the reason a person's history is not: there is no offset and no "
-        "pager, so `limit` bounds ONE read of a whole thread rather than opening a window into it"
-    ),
-    ("GET", "/api/photo-sets/{photo_set_id}/history"): (
-        "not a page at all, for the reason a person's history is not: there is no offset and no "
-        "pager, so `limit` bounds ONE read of a whole thread rather than opening a window into it"
-    ),
-    ("GET", "/api/songs/{song_id}/history"): (
-        "not a page at all, for the reason a person's history is not: there is no offset and no "
-        "pager, so `limit` bounds ONE read of a whole thread rather than opening a window into it"
-    ),
     ("GET", "/api/ledger/{event_id}/files"): (
         "the screen does not size this page: a line's 'Show each' sends only an offset, and the "
         "page is the server's fixed `PRESS_FILES_PAGE`, the same one the three page histories' "

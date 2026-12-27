@@ -132,6 +132,11 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ),
     ("file: faces too small", "Sift", say.looked_for_faces(FILE, 0, (), small=3, closer=1)),
     ("file: Sift recognized a face", "Sift", say.recognized_face(PERSON, FILE, [0.75])),
+    (
+        "person: one run recognized them in many files",
+        "Sift",
+        say.recognized_in_files(PERSON, say.Piece(say.files(40)), [0.6, 0.8]),
+    ),
     ("file: a face confirmed", None, say.agreed_to_be(PERSON, FILE)),
     ("file: a face marked not this person", None, say.refused_as(PERSON, FILE)),
     ("file: copied from", "You", say.copied_from("You", "trim", FILE, OTHER_FILE)),

@@ -366,3 +366,24 @@ def test_a_line_naming_a_site_or_folder_a_guest_may_not_be_shown_leaves_it_namel
     said = client.get(f"/api/assets/{library.shared}/history").json()["items"][-1]
     assert said["what"] == "Sift filed this under Pier Nine Media from the folder clips"
     assert [one["id"] for one in said["pieces"] if one["id"]] == [site, library.folder]
+
+
+def test_a_files_history_is_read_a_page_at_a_time_and_searched_whole(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client, "admin")
+    at = f"/api/assets/{library.shared}/history"
+
+    whole = client.get(at).json()
+    newest = client.get(at, params={"limit": 1}).json()
+    before = client.get(at, params={"limit": 1, "offset": 1}).json()
+    nothing = client.get(at, params={"q": "nothing says this"}).json()
+    first_word = whole["items"][0]["what"].split()[0]
+
+    assert whole["total"] == len(whole["items"]) >= 1
+    assert newest["items"] == whole["items"][-1:]
+    assert (newest["total"], before["offset"]) == (whole["total"], 1)
+    assert before["items"] == whole["items"][-2:-1]
+    assert (nothing["total"], nothing["items"]) == (0, [])
+    assert client.get(at, params={"q": first_word}).json()["total"] >= 1
+    assert client.get(at, params={"limit": 201}).status_code == 422

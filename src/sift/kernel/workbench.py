@@ -21,6 +21,7 @@ from sift.kernel.vocabulary import LEDGER_QUEUE, Subject
 
 if TYPE_CHECKING:  # pragma: no cover (a name for the annotation, never imported at run time)
     # The ledger imports this module, so importing it back at run time would be a cycle.
+    from sift.kernel.access.history_runs import PersonRuns
     from sift.kernel.access.sentences_pieces import Piece as LinePiece
     from sift.kernel.ledger import Object as LedgerObject
 
@@ -363,6 +364,9 @@ class Workbench:
 
     #: Kept apart from `queues`: a receipt outlives the card that wrote it.
     reversers: list[Reverser] = field(default_factory=list)
+
+    #: The record's reader of one run's matches of a person, set by the slice that keeps the record.
+    person_runs: PersonRuns | None = None
 
     #: Each queue's last summary per viewer, with the mark it was surveyed at. See `board`.
     _kept: OrderedDict[tuple[str, Viewer], tuple[str, Summary]] = field(

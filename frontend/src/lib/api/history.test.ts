@@ -64,7 +64,7 @@ describe('the address', () => {
 
 	it('asks for a number of events only when the caller said one', () => {
 		// Left out, the server answers with its own default.
-		void historyOfAsset('a1', 10);
+		void historyOfAsset('a1', { limit: 10 });
 
 		expect(mocked.get).toHaveBeenCalledWith('/assets/a1/history', { query: { limit: 10 } });
 	});
@@ -94,7 +94,7 @@ describe('the answer', () => {
 
 describe('the other subjects', () => {
 	it("ask at a person's own address", () => {
-		void historyOfPerson('01HX/0', 3);
+		void historyOfPerson('01HX/0', { limit: 3 });
 
 		expect(mocked.get).toHaveBeenCalledWith('/people/01HX%2F0/history', { query: { limit: 3 } });
 	});
@@ -122,6 +122,14 @@ describe('taking an event back', () => {
 
 		expect(mocked.post).toHaveBeenCalledWith('/tags/renames/r1/undo', {});
 		expect(mocked.post).toHaveBeenCalledWith('/photo-sets/changes/r2/undo', {});
+	});
+
+	it("and one run's matches of a person through the run's own door", async () => {
+		expect(
+			await undoHistoryEvent(event({ undo: { kind: 'recognized_run', id: 'r3' } }))
+		).toBeNull();
+
+		expect(mocked.post).toHaveBeenCalledWith('/ledger/r3/undo-run', {});
 	});
 
 	it("hands on a Photo Set's words for what it could not put back", async () => {
@@ -164,13 +172,13 @@ describe('the four addresses beside a person', () => {
 		]);
 	});
 
-	it('ask for a number of events only when the caller said one', () => {
-		void historyOfTag('t1', 10);
+	it('ask for a page only where the caller said which', () => {
+		void historyOfTag('t1', { offset: 50, limit: 10 });
 		void historyOfCollection('c1');
 
 		expect(mocked.get.mock.calls.map((call) => call[1])).toEqual([
-			{ query: { limit: 10 } },
-			{ query: { limit: undefined } }
+			{ query: { offset: 50, limit: 10 } },
+			{ query: {} }
 		]);
 	});
 });

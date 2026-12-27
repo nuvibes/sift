@@ -34,7 +34,7 @@ def test_a_tag_says_it_was_made_and_names_itself(client: TestClient) -> None:
     answer = client.get(f"/api/tags/{tag}/history")
 
     assert answer.status_code == 200
-    events = answer.json()
+    events = answer.json()["items"]
     assert [event["kind"] for event in events] == ["added"]
     assert events[0]["what"] == "You added the tag poolside to the library"
     assert [
@@ -49,7 +49,7 @@ def test_files_it_was_put_on_arrive_counted(client: TestClient, library: Library
     tag = make_tag(client, "poolside")
     assign(client, [library.shared], [tag])
 
-    kinds = [event["kind"] for event in client.get(f"/api/tags/{tag}/history").json()]
+    kinds = [event["kind"] for event in client.get(f"/api/tags/{tag}/history").json()["items"]]
 
     assert sorted(kinds) == ["added", "tagged"]
 
@@ -75,7 +75,7 @@ def test_a_limit_outside_the_bound_is_refused_rather_than_clamped(
 
 
 def _renames(client: TestClient, tag: str) -> list[dict[str, Any]]:
-    events = client.get(f"/api/tags/{tag}/history").json()
+    events = client.get(f"/api/tags/{tag}/history").json()["items"]
     return [one for one in events if one["kind"] == "renamed"]
 
 

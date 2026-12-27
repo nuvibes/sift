@@ -98,7 +98,7 @@ def test_an_old_shoot_receipt_still_reads(client: TestClient, shoot: Shoot) -> N
     assert "".join(piece["text"] for piece in line["pieces"]) == (
         "You created the Photo Set shoot from 2 photos"
     )
-    history = client.get(f"/api/photo-sets/{set_id}/history").json()
+    history = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
     assert history[0]["what"] == "Sift created the Photo Set shoot from a shoot"
     assert read(db_path(client), "SELECT id FROM photo_sets") == [{"id": set_id}]
 

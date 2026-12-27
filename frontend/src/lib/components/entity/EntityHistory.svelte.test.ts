@@ -26,18 +26,35 @@ const asked = vi.hoisted(() => ({
 	collection: vi.fn(),
 	photoSet: vi.fn(),
 	song: vi.fn(),
-	undo: vi.fn()
+	undo: vi.fn(),
+	/** The words each read carried, where it carried any. */
+	words: vi.fn()
 }));
 
-vi.mock('$lib/api/history', () => ({
-	historyOfPerson: asked.history,
-	historyOfSite: asked.site,
-	historyOfTag: asked.tag,
-	historyOfCollection: asked.collection,
-	historyOfPhotoSet: asked.photoSet,
-	historyOfSong: asked.song,
-	undoHistoryEvent: asked.undo
-}));
+/* Each stand-in answers its whole thread; this cuts the page asked for, as the server does. */
+vi.mock('$lib/api/history', () => {
+	const paged =
+		(whole: (id: string) => Promise<unknown[]>) =>
+		async (id: string, ask: { offset?: number; limit?: number; q?: string } = {}) => {
+			if (ask.q) asked.words(ask.q);
+			const lines = await whole(id);
+			const end = Math.max(0, lines.length - (ask.offset ?? 0));
+			return {
+				items: lines.slice(Math.max(0, end - (ask.limit ?? 50)), end),
+				total: lines.length,
+				offset: ask.offset ?? 0
+			};
+		};
+	return {
+		historyOfPerson: paged(asked.history),
+		historyOfSite: paged(asked.site),
+		historyOfTag: paged(asked.tag),
+		historyOfCollection: paged(asked.collection),
+		historyOfPhotoSet: paged(asked.photoSet),
+		historyOfSong: paged(asked.song),
+		undoHistoryEvent: asked.undo
+	};
+});
 
 import { answered } from '$lib/organize/organize.svelte';
 import { libraryChanges, recorded } from '$lib/library/changes.svelte';
@@ -116,6 +133,74 @@ function rows(): HTMLElement[] {
 	return [...host.querySelectorAll('.history-row')] as HTMLElement[];
 }
 
+describe('a thread longer than a page', () => {
+	/** Oldest first, as the server keeps them: line 1 is the oldest. */
+	const thread = (lines: number) =>
+		Array.from({ length: lines }, (_, at) => event({ at: at + 1, what: `line ${at + 1}` }));
+	const press = (label: string) =>
+		[...host.querySelectorAll('button')].find(
+			(one) => one.getAttribute('aria-label') === label || words(one) === label
+		);
+
+	it('opens on its newest page, newest first, and says how many lines there are in all', async () => {
+		asked.history.mockResolvedValue(thread(120));
+
+		draw({ subject: 'person', id: 'p1' });
+		await settle();
+
+		expect(rows()).toHaveLength(50);
+		expect(words(rows()[0])).toContain('line 120');
+		expect(words(rows()[49])).toContain('line 71');
+		expect(words(host)).toContain('of 120 lines');
+	});
+
+	it('turns to the older lines with the pager', async () => {
+		asked.history.mockResolvedValue(thread(120));
+		draw({ subject: 'person', id: 'p1' });
+		await settle();
+
+		press('Next page')!.click();
+		await settle();
+
+		expect(words(rows()[0])).toContain('line 70');
+		expect(words(rows()[49])).toContain('line 21');
+
+		press('Go to the last page')!.click();
+		await settle();
+
+		expect(rows()).toHaveLength(20);
+		expect(words(rows()[19])).toContain('line 1');
+	});
+
+	it('has no pager where the whole thread is on its first page', async () => {
+		asked.history.mockResolvedValue(thread(30));
+
+		draw({ subject: 'person', id: 'p1' });
+		await settle();
+
+		expect(rows()).toHaveLength(30);
+		expect(press('Next page')).toBeUndefined();
+	});
+});
+
+describe('a search', () => {
+	it('is asked of the server, from the first page, and an empty answer says the words', async () => {
+		asked.history.mockResolvedValue([event({ what: 'Added to the library.' })]);
+		draw({ subject: 'person', id: 'p1', name: 'Wren Halloway' });
+		await settle();
+		const box = host.querySelector('input')!;
+
+		asked.history.mockResolvedValue([]);
+		box.value = 'reed 6';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await vi.waitFor(() => expect(asked.words).toHaveBeenLastCalledWith('reed 6'));
+		await settle();
+
+		expect(words(host.querySelector('.empty'))).toBe('Nothing in this history says "reed 6".');
+	});
+});
+
 describe('asking', () => {
 	it('asks the person address once, when it is first shown', async () => {
 		draw({ subject: 'person', id: 'p1' });
@@ -190,7 +275,7 @@ describe('what is waiting on the record', () => {
 });
 
 describe('what it draws', () => {
-	it('hands the events to the shared list, in the order the server sent them', async () => {
+	it('hands the events to the shared list newest first, as a paged list reads', async () => {
 		asked.history.mockResolvedValue([
 			event({ what: 'Added to the library.' }),
 			event({ what: 'Agreed that is them.', kind: 'confirmed', at: 1757000100 })
@@ -200,8 +285,8 @@ describe('what it draws', () => {
 		await settle();
 
 		expect(rows().map((row) => words(row.querySelector('.what')))).toEqual([
-			'Added to the library.',
-			'Agreed that is them.'
+			'Agreed that is them.',
+			'Added to the library.'
 		]);
 	});
 
@@ -440,7 +525,9 @@ describe('the subject', () => {
 		const where = draw({ subject: 'site', id: 'pf1', name: 'Studio' });
 		await settle();
 
-		expect(words(where)).toBe('Nothing has been recorded about Studio yet.');
+		expect(words(where.querySelector('.empty'))).toBe(
+			'Nothing has been recorded about Studio yet.'
+		);
 	});
 });
 
@@ -468,7 +555,7 @@ describe('a decision made beside it', () => {
 		await settle();
 
 		expect(rows()).toHaveLength(2);
-		expect(words(rows()[0])).toContain('Kept your answer for Jane');
+		expect(words(rows()[1])).toContain('Kept your answer for Jane');
 	});
 
 	/*

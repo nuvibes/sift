@@ -209,7 +209,7 @@ def test_the_sets_history_says_who_created_it_and_from_which_folder(
     sign_in(client, "admin")
     made = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()["created"][0]["id"]
 
-    events = client.get(f"/api/photo-sets/{made}/history").json()
+    events = client.get(f"/api/photo-sets/{made}/history").json()["items"]
 
     assert events[0]["what"] == "You created the Photo Set shoot from the folder shoot"
     assert events[0]["actor"] == "you"

@@ -377,6 +377,12 @@ def recognized_face(
     return said("Sift recognized ", person, " in ", file, how_sure(sures))
 
 
+def recognized_in_files(person: Part, files: Part, sures: Sequence[float | None] = ()) -> Line:
+    """One run's matches of one person: "Sift recognized Ada Lumen in 37 files, between 58% and
+    78% sure"."""
+    return said("Sift recognized ", person, " in ", files, how_sure(sures))
+
+
 def matched_sentence(name: str, file: str, sures: Sequence[float | None]) -> str:
     """The face-match line as words, for the receipt a scan titles with it."""
     return text_of(recognized_face(name, file, sures))

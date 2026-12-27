@@ -140,7 +140,7 @@ def test_a_file_and_its_set_still_say_the_file_was_added(client: TestClient, sho
     set_id = made.json()["created"][0]["id"]
 
     file_lines = client.get(f"/api/assets/{pictures[0]}/history").json()["items"]
-    set_lines = client.get(f"/api/photo-sets/{set_id}/history").json()
+    set_lines = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
 
     assert "You added 02.jpg to kept" in [one["what"] for one in file_lines]
     assert "You added 2 files to kept" in [one["what"] for one in set_lines]

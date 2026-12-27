@@ -107,7 +107,7 @@ def test_a_guest_is_told_of_a_merge_without_its_count(client: TestClient, librar
     assert merged.status_code == 200
 
     sign_in(client, "guest")
-    said = [one["what"] for one in client.get(f"/api/people/{wren}/history").json()]
+    said = [one["what"] for one in client.get(f"/api/people/{wren}/history").json()["items"]]
 
     assert "Another user merged a person into Wren Halloway" in said
     assert not [line for line in said if "bringing" in line or "Ada" in line]
@@ -163,7 +163,7 @@ def test_files_named_before_a_merge_keep_their_moment_on_the_page_of_the_one_kep
     merged = client.post("/api/people/merge", json={"people": [ada], "into": wren})
     assert merged.status_code == 200
 
-    lines = client.get(f"/api/people/{wren}/history").json()
+    lines = client.get(f"/api/people/{wren}/history").json()["items"]
     named = [one for one in lines if "2 files" in one["what"]]
     assert named
     assert all(one["at"] is not None for one in named)

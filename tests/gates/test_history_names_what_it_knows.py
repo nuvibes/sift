@@ -677,6 +677,9 @@ NO_LINK_BECAUSE: Mapping[str, str] = {
     ),
     "file: a box recognized it": "what the box wrote opens under the line, grouped (its detail)",
     "entity: a day of downloads": "the day's files open under the line (`downloads_folded`)",
+    "person: one run recognized them in many files": (
+        "the run's files open under the line, a page at a time (`history_runs`)"
+    ),
     "ledger: downloaded, on the Site": "the record named no file, so there is none to open",
     "entity: files a task put in it": "the day's files open under the line (`_addition_events`)",
     "ledger: an unknown field edited": "a newer Sift's field, which this one has no name for",

@@ -73,7 +73,24 @@ A_THING_WITH_A_PRESS: dict[SubjectKind, str] = {
     "site": A_SITE,
     "song": A_SONG,
 }
-PRESSED_AT = {"photo_set": "/api/photo-sets/", "site": "/api/sites/", "song": "/api/songs/"}
+PRESSED_AT = {
+    "person": "/api/people/",
+    "photo_set": "/api/photo-sets/",
+    "site": "/api/sites/",
+    "song": "/api/songs/",
+}
+
+#: One scan's run on a person: a receipt a file, which the person's page folds into one line.
+A_RUN = ("01HX00000000000000000000R1", "01HX00000000000000000000R2")
+_MATCHED = (
+    "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload, decided_at,"
+    " verb, actor_kind, actor_id, object_kind, object_id, object_name)"
+    " VALUES (?, 'identified', NULL, 'Sift recognized a face', '', ?, 1700000000, 'linked',"
+    " 'sift', 'faces', 'person', ?, 'Sunday')"
+)
+_MATCHED_ON = (
+    "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id) VALUES (?, ?, ?)"
+)
 
 #: What the route gate leaves out of an address, where the route needs it to answer.
 QUERIES: dict[str, dict[str, str]] = {
@@ -212,6 +229,12 @@ def _acted(db_path: Path, user_id: str) -> dict[str, str]:
                         files=[AN_ASSET],
                         object=Object(kind=kind, id=one, name="Sunday"),
                     )
+                matched = json.dumps({"person_id": A_PERSON, "track_ids": []})
+                for receipt, file in zip(A_RUN, (AN_ASSET, DELETABLE_ASSET), strict=True):
+                    await connection.execute(_MATCHED, (receipt, matched, A_PERSON))
+                    await connection.execute(_MATCHED_ON, (receipt, "person", A_PERSON))
+                    await connection.execute(_MATCHED_ON, (receipt, "asset", file))
+                presses["person"] = A_RUN[1]
         finally:
             await database.close()
 

@@ -67,7 +67,7 @@ def test_somebody_says_they_were_added_even_when_nothing_else_has_happened(
     answer = client.get(f"/api/people/{person}/history")
 
     assert answer.status_code == 200
-    events = answer.json()
+    events = answer.json()["items"]
     assert [event["kind"] for event in events] == ["added"]
     assert events[0]["what"] == "You added Neve Alder to the library"
     assert events[0]["actor"] == "you"
@@ -92,7 +92,7 @@ def test_files_named_under_them_arrive_counted_and_dated(
         ],
     )
 
-    events = client.get(f"/api/people/{person}/history").json()
+    events = client.get(f"/api/people/{person}/history").json()["items"]
 
     assert [event["kind"] for event in events] == ["added", "named"]
     # No folder has been answered as them, so the line says only what it can support
@@ -146,7 +146,7 @@ def test_a_guest_may_read_a_history_of_somebody_they_can_see(
     # Sorted rather than compared in order: both rows take the real clock a moment apart, and a
     # machine's clock can step backwards, so which of the two is first is not a property of the
     # read. The ORDER is asserted in the kernel tests, where the times are fixed.
-    assert sorted(event["kind"] for event in answer.json()) == ["added", "named"]
+    assert sorted(event["kind"] for event in answer.json()["items"]) == ["added", "named"]
 
 
 def test_signing_out_is_refused_rather_than_answered(client: TestClient) -> None:
@@ -183,9 +183,10 @@ def test_the_limit_keeps_the_newest(client: TestClient, library: Library) -> Non
         ],
     )
 
-    events = client.get(f"/api/people/{person}/history?limit=1").json()
+    page = client.get(f"/api/people/{person}/history?limit=1").json()
 
-    assert [event["kind"] for event in events] == ["named"]
+    assert [event["kind"] for event in page["items"]] == ["named"]
+    assert page["total"] == 2
 
 
 def test_a_decision_of_a_kind_that_can_never_be_undone_offers_no_button(
@@ -222,7 +223,7 @@ def test_a_decision_of_a_kind_that_can_never_be_undone_offers_no_button(
 
     offered = {
         one["undo"]["id"] if one["undo"] else None
-        for one in client.get(f"/api/people/{person}/history").json()
+        for one in client.get(f"/api/people/{person}/history").json()["items"]
         if one["kind"] == "decided"
     }
 
@@ -266,7 +267,7 @@ def test_show_each_says_which_people_have_a_picture_in_one_read(
 
                 monkeypatch.setattr(router_person_page, "history_of_person", told)
                 before = len(heard)
-                answer = client.get(f"/api/people/{person}/history").json()
+                answer = client.get(f"/api/people/{person}/history").json()["items"]
                 return len(heard) - before, answer
 
             # The fewest of three: a task running beside the request only ever adds reads.

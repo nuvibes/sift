@@ -17,7 +17,7 @@ def test_a_guest_is_told_a_username_and_a_tag_and_nothing_about_either(
 ) -> None:
     one, _admin = _as_guest(client, library)
 
-    lines = client.get(f"/api/people/{one.person}/history").json()
+    lines = client.get(f"/api/people/{one.person}/history").json()["items"]
 
     assert [line["what"] for line in lines if line["kind"] == "enriched"] == [
         # Nobody is named: no record says who pressed, and it was not this guest.

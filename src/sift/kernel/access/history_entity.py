@@ -9,8 +9,7 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import (
-    DEFAULT_LIMIT,
-    MAX_LIMIT,
+    EVERY_LINE,
     Actor,
     Event,
     _decision_events,
@@ -446,7 +445,7 @@ async def _ordered(
 
 
 def _bounded(limit: int) -> int:
-    return max(1, min(limit, MAX_LIMIT))
+    return max(1, limit)
 
 
 async def _here(database: Database) -> set[str]:
@@ -459,7 +458,7 @@ async def history_of_tag(
     viewer: Viewer,
     tag_id: str,
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
 ) -> list[Event]:
@@ -550,7 +549,7 @@ async def history_of_site(
     viewer: Viewer,
     site_id: str,
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
 ) -> list[Event]:

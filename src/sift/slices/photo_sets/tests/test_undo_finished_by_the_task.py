@@ -289,7 +289,7 @@ def test_a_set_being_deleted_takes_nothing_new(client: TestClient, shoot: Shoot)
     me = sign_in(client, "admin")
     set_id = make_set(client, "pier")
     assert edit_items(client, set_id, shoot.pictures).status_code < 300
-    events = client.get(f"/api/photo-sets/{set_id}/history").json()
+    events = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
     change = next(one["undo"]["id"] for one in events if one["undo"])
     _begun(client, me, set_id)
 

@@ -407,7 +407,7 @@ describe('the strip after the library moves', () => {
 	it('asks again for the page it follows, and the later answer wins', async () => {
 		let lines = 3;
 		mocked.get.mockImplementation(async (path: string) =>
-			path === '/songs/s1/history' ? Array(lines).fill({}) : { files: 1 }
+			path === '/songs/s1/history' ? { items: [{}], total: lines, offset: 0 } : { files: 1 }
 		);
 		const counts = new TabCounts();
 		counts.follow('song', 's1');

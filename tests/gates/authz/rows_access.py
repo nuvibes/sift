@@ -133,6 +133,10 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/ledger/{event_id}/undo-all"): Case(
         Policy.ADMIN, params={"event_id": A_DECISION}
     ),
+    # The seeded decision is no run's match, so an admin's answer is the 404 of nothing to undo.
+    ("POST", "/api/ledger/{event_id}/undo-run"): Case(
+        Policy.ADMIN, params={"event_id": A_DECISION}, answers_anyway=404
+    ),
     ("GET", "/api/ledger"): Case(Policy.ADMIN),
     # A press's files are the feed's, read under the same vault, so the same admin-only door. The
     # seeded decision names no file, so an admin's answer is the 404 of a line with none to list.

@@ -778,30 +778,29 @@
 		<!-- History draws the identity and the tab strip in the shape every other tab does
 		     (`PageAbove`, then the strip as the heading row), so the strip stands at one height
 		     on every tab. -->
-		<PageFrame {crumbs}>
-			{#snippet header()}
-				<PageAbove>{@render identity()}</PageAbove>
-				<PageHeader title="History" icon="history" level={2} titleHidden beside={tabStrip} />
-			{/snippet}
-			{#snippet children()}
-				<EntityHistory subject="person" id={personId} name={person.name}>
-					{#snippet waiting()}
-						<!--
+		<EntityHistory
+			{crumbs}
+			{identity}
+			tabs={tabStrip}
+			subject="person"
+			id={personId}
+			name={person.name}
+		>
+			{#snippet waiting()}
+				<!--
 							Where a stash-box disagrees with THIS record, at the top of the thread
 							rather than in the header.
 						-->
-						{#if session.isAdmin}
-							<Disagreements
-								subject="person"
-								localId={person.id}
-								onchange={(found, named) => counts.sawDisagreements(found, named)}
-								onwritten={() => void afterLinked()}
-							/>
-						{/if}
-					{/snippet}
-				</EntityHistory>
+				{#if session.isAdmin}
+					<Disagreements
+						subject="person"
+						localId={person.id}
+						onchange={(found, named) => counts.sawDisagreements(found, named)}
+						onwritten={() => void afterLinked()}
+					/>
+				{/if}
 			{/snippet}
-		</PageFrame>
+		</EntityHistory>
 	{:else}
 		<TabHold tab={shown} wallOf={wallOfTab}>
 			{#snippet surface(tab, arrived)}

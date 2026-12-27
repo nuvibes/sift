@@ -31,7 +31,7 @@ def test_a_shelf_says_it_was_made_and_by_the_account_that_made_it(client: TestCl
     answer = client.get(f"/api/collections/{shelf}/history")
 
     assert answer.status_code == 200
-    events = answer.json()
+    events = answer.json()["items"]
     assert [event["kind"] for event in events] == ["added"]
     assert events[0]["what"] == "You created the Collection Best of"
     assert events[0]["actor"] == "you"

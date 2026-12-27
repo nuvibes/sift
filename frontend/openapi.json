@@ -8451,7 +8451,7 @@
         "type": "object"
       },
       "FileHistoryPage": {
-        "description": "The newest lines of a file's History, oldest first, and how many lines it has in all.",
+        "description": "A page of a file's History, oldest first, and how many lines it has in all. `offset` is\nhow many of the newest lines come after this page.",
         "properties": {
           "items": {
             "default": [],
@@ -8461,6 +8461,11 @@
             "title": "Items",
             "type": "array"
           },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
           "total": {
             "default": 0,
             "title": "Total",
@@ -8469,7 +8474,8 @@
         },
         "required": [
           "items",
-          "total"
+          "total",
+          "offset"
         ],
         "title": "FileHistoryPage",
         "type": "object"
@@ -12389,6 +12395,36 @@
           "gone"
         ],
         "title": "HistoryLink",
+        "type": "object"
+      },
+      "HistoryPage": {
+        "description": "A page of a thing's History, oldest first, and how many lines it has in all. `offset` is\nhow many of the newest lines come after this page.",
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoveredEvent"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset"
+        ],
+        "title": "HistoryPage",
         "type": "object"
       },
       "HistoryPiece": {
@@ -38620,7 +38656,7 @@
     },
     "/api/assets/{asset_id}/history": {
       "get": {
-        "description": "What happened to this file, oldest first: the newest `limit` lines and the total. The same\n404 as the file itself where it is not told of, and nothing of one that is a placeholder.",
+        "description": "What happened to this file, oldest first: the page that ends `offset` lines before the\nnewest, and the total; with `q`, of the lines those words are in. The same 404 as the file\nitself where it is not told of, and nothing of one that is a placeholder.",
         "operationId": "get_history_api_assets__asset_id__history_get",
         "parameters": [
           {
@@ -38634,14 +38670,36 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           }
         ],
@@ -42626,14 +42684,36 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           }
         ],
@@ -42642,11 +42722,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CoveredEvent"
-                  },
-                  "title": "Response History Of A Collection Api Collections  Collection Id  History Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -49691,6 +49767,49 @@
         ]
       }
     },
+    "/api/ledger/{event_id}/undo-run": {
+      "post": {
+        "description": "Put back every match of one person that one run made, each through its own undo: the\nline a person's History folds them into (`history_runs`).",
+        "operationId": "undo_run_api_ledger__event_id__undo_run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoneFoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Run",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
     "/api/libraries": {
       "get": {
         "description": "Every library the server knows of: the running one, the ones in its libraries folder, and\nthe ones kept elsewhere that it has switched away from.",
@@ -54539,14 +54658,36 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           }
         ],
@@ -54555,11 +54696,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CoveredEvent"
-                  },
-                  "title": "Response History Of A Person Api People  Person Id  History Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -54577,6 +54714,69 @@
           }
         },
         "summary": "History Of A Person",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/{person_id}/history/{event_id}/files": {
+      "get": {
+        "description": "A page of the files one run's line on this person's History counts, those this viewer\nmay see.",
+        "operationId": "files_of_a_line_on_a_person_api_people__person_id__history__event_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "title": "Person Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryFilesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Files Of A Line On A Person",
         "tags": [
           "people"
         ]
@@ -56506,14 +56706,36 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           }
         ],
@@ -56522,11 +56744,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CoveredEvent"
-                  },
-                  "title": "Response History Of A Photo Set Api Photo Sets  Photo Set Id  History Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -61566,14 +61784,36 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           }
         ],
@@ -61582,11 +61822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CoveredEvent"
-                  },
-                  "title": "Response History Of A Site Api Sites  Site Id  History Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -63163,14 +63399,36 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           }
         ],
@@ -63179,11 +63437,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CoveredEvent"
-                  },
-                  "title": "Response History Of A Song Api Songs  Song Id  History Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -69509,14 +69763,36 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
             }
           }
         ],
@@ -69525,11 +69801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CoveredEvent"
-                  },
-                  "title": "Response History Of A Tag Api Tags  Tag Id  History Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/HistoryPage"
                 }
               }
             },

@@ -50,7 +50,7 @@ def _files_of(client: TestClient, song_id: str) -> list[str]:
 def _history(client: TestClient, song_id: str) -> list[str]:
     answer = client.get(f"/api/songs/{song_id}/history")
     assert answer.status_code == 200, answer.text
-    return [line["what"] for line in answer.json()]
+    return [line["what"] for line in answer.json()["items"]]
 
 
 # --- the wall and the page ------------------------------------------------------------------

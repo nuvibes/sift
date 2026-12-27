@@ -7,58 +7,76 @@ import type { components } from './schema';
 export type FileHistoryPage = components['schemas']['FileHistoryPage'];
 
 /** What happened to a file, oldest first, with the total the tab wears. */
-export async function historyOfAsset(assetId: string, limit?: number): Promise<FileHistoryPage> {
+export async function historyOfAsset(
+	assetId: string,
+	ask: HistoryAsk = {}
+): Promise<FileHistoryPage> {
 	return api.get<FileHistoryPage>(`/assets/${encodeURIComponent(assetId)}/history`, {
-		query: { limit }
+		query: { ...ask }
 	});
 }
 
-/** What happened to a person, oldest first. The same shape and the same bounds as a file's. */
-export async function historyOfPerson(personId: string, limit?: number): Promise<HistoryEvent[]> {
-	return api.get<HistoryEvent[]>(`/people/${encodeURIComponent(personId)}/history`, {
-		query: { limit }
+/** A page of one thing's History, oldest first, and how many lines it has in all: the server's
+ * `HistoryPage`. */
+export type HistoryPage = components['schemas']['HistoryPage'];
+
+/** Which page: how many of the newest lines come after it, and how many lines it holds. */
+export interface HistoryAsk {
+	offset?: number;
+	limit?: number;
+	/** Words to find, in the whole of it. */
+	q?: string;
+}
+
+/** What happened to a person: a page of it, oldest first, and how many lines there are in all. */
+export async function historyOfPerson(
+	personId: string,
+	ask: HistoryAsk = {}
+): Promise<HistoryPage> {
+	return api.get<HistoryPage>(`/people/${encodeURIComponent(personId)}/history`, {
+		query: { ...ask }
 	});
 }
 
 /** What happened to one site, oldest first. */
-export async function historyOfSite(siteId: string, limit?: number): Promise<HistoryEvent[]> {
-	return api.get<HistoryEvent[]>(`/sites/${encodeURIComponent(siteId)}/history`, {
-		query: { limit }
+export async function historyOfSite(siteId: string, ask: HistoryAsk = {}): Promise<HistoryPage> {
+	return api.get<HistoryPage>(`/sites/${encodeURIComponent(siteId)}/history`, {
+		query: { ...ask }
 	});
 }
 
 /** What happened to one tag, oldest first. Its arrival, the files it has been put on (counted per
  * day and per whatever decided it) and a stash-box link. */
-export async function historyOfTag(tagId: string, limit?: number): Promise<HistoryEvent[]> {
-	return api.get<HistoryEvent[]>(`/tags/${encodeURIComponent(tagId)}/history`, {
-		query: { limit }
+export async function historyOfTag(tagId: string, ask: HistoryAsk = {}): Promise<HistoryPage> {
+	return api.get<HistoryPage>(`/tags/${encodeURIComponent(tagId)}/history`, {
+		query: { ...ask }
 	});
 }
 
 /** What happened to one collection, oldest first. */
 export async function historyOfCollection(
 	collectionId: string,
-	limit?: number
-): Promise<HistoryEvent[]> {
-	return api.get<HistoryEvent[]>(`/collections/${encodeURIComponent(collectionId)}/history`, {
-		query: { limit }
+	ask: HistoryAsk = {}
+): Promise<HistoryPage> {
+	return api.get<HistoryPage>(`/collections/${encodeURIComponent(collectionId)}/history`, {
+		query: { ...ask }
 	});
 }
 
 /** What happened to one Photo Set, oldest first. */
 export async function historyOfPhotoSet(
 	photoSetId: string,
-	limit?: number
-): Promise<HistoryEvent[]> {
-	return api.get<HistoryEvent[]>(`/photo-sets/${encodeURIComponent(photoSetId)}/history`, {
-		query: { limit }
+	ask: HistoryAsk = {}
+): Promise<HistoryPage> {
+	return api.get<HistoryPage>(`/photo-sets/${encodeURIComponent(photoSetId)}/history`, {
+		query: { ...ask }
 	});
 }
 
 /** What happened to one song, oldest first. */
-export async function historyOfSong(songId: string, limit?: number): Promise<HistoryEvent[]> {
-	return api.get<HistoryEvent[]>(`/songs/${encodeURIComponent(songId)}/history`, {
-		query: { limit }
+export async function historyOfSong(songId: string, ask: HistoryAsk = {}): Promise<HistoryPage> {
+	return api.get<HistoryPage>(`/songs/${encodeURIComponent(songId)}/history`, {
+		query: { ...ask }
 	});
 }
 
@@ -80,6 +98,7 @@ export type HistoryFilesPage = components['schemas']['HistoryFilesPage'];
 /** Where each page that pages its own lines' files lives. */
 const PRESSED_ON = {
 	collection: 'collections',
+	person: 'people',
 	photo_set: 'photo-sets',
 	site: 'sites',
 	song: 'songs'
@@ -114,6 +133,12 @@ export async function undoHistoryEvent(event: HistoryEvent): Promise<string | nu
 	return event.undo ? await undoAt(event.undo) : null;
 }
 
+/** What a run's Undo answers: how many matches went back, and how many could not. */
+export function undoneOfRun(undone: number, of: number): string {
+	const back = `${undone.toLocaleString()} of ${of.toLocaleString()} undone`;
+	return undone === of ? back : `${back}. ${(of - undone).toLocaleString()} couldn't be undone`;
+}
+
 /** Take one act back through its door. Answers the server's words for any part it could not put
  *  back; null where the act went back whole. */
 export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<string | null> {
@@ -134,6 +159,14 @@ export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<s
 			{}
 		);
 		return done?.said ?? null;
+	}
+	/* One run's matches of a person, each put back through its own undo. */
+	if (door.kind === 'recognized_run') {
+		const done = await api.post<components['schemas']['UndoneFoldView']>(
+			`/ledger/${id}/undo-run`,
+			{}
+		);
+		return done ? undoneOfRun(done.undone, done.of) : null;
 	}
 	return (await undoDecision(door.id))?.said ?? null;
 }

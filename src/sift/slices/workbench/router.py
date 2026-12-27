@@ -77,6 +77,7 @@ from sift.slices.workbench.models import (
     UndoneFoldView,
     UndoneView,
 )
+from sift.slices.workbench.person_runs import ScanRuns
 from sift.slices.workbench.service import SERVICE, Board, NotFound, WorkbenchService
 
 router = APIRouter(prefix="/workbench", tags=["workbench"])
@@ -893,6 +894,22 @@ async def undo_all(
         )
         if queue != LEDGER_QUEUE
     ]
+    if not receipts:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing on that line can be undone.")
+    undone = await service.undo_each(viewer, receipts)
+    return UndoneFoldView(undone=undone, of=len(receipts))
+
+
+@ledger_router.post("/{event_id}/undo-run", dependencies=[Depends(csrf_protect)])
+async def undo_run(
+    event_id: str,
+    database: Annotated[Database, Depends(wiring.database)],
+    service: Annotated[WorkbenchService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> UndoneFoldView:
+    """Put back every match of one person that one run made, each through its own undo: the
+    line a person's History folds them into (`history_runs`)."""
+    receipts = await ScanRuns().of_event(database, viewer, event_id)
     if not receipts:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing on that line can be undone.")
     undone = await service.undo_each(viewer, receipts)

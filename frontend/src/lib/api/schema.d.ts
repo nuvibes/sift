@@ -616,8 +616,9 @@ export interface paths {
         };
         /**
          * Get History
-         * @description What happened to this file, oldest first: the newest `limit` lines and the total. The same
-         *     404 as the file itself where it is not told of, and nothing of one that is a placeholder.
+         * @description What happened to this file, oldest first: the page that ends `offset` lines before the
+         *     newest, and the total; with `q`, of the lines those words are in. The same 404 as the file
+         *     itself where it is not told of, and nothing of one that is a placeholder.
          */
         get: operations["get_history_api_assets__asset_id__history_get"];
         put?: never;
@@ -5401,6 +5402,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ledger/{event_id}/undo-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Run
+         * @description Put back every match of one person that one run made, each through its own undo: the
+         *     line a person's History folds them into (`history_runs`).
+         */
+        post: operations["undo_run_api_ledger__event_id__undo_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries": {
         parameters: {
             query?: never;
@@ -6836,6 +6858,27 @@ export interface paths {
          * @description What happened to this person, oldest first.
          */
         get: operations["history_of_a_person_api_people__person_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/history/{event_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Files Of A Line On A Person
+         * @description A page of the files one run's line on this person's History counts, those this viewer
+         *     may see.
+         */
+        get: operations["files_of_a_line_on_a_person_api_people__person_id__history__event_id__files_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15939,7 +15982,8 @@ export interface components {
         };
         /**
          * FileHistoryPage
-         * @description The newest lines of a file's History, oldest first, and how many lines it has in all.
+         * @description A page of a file's History, oldest first, and how many lines it has in all. `offset` is
+         *     how many of the newest lines come after this page.
          */
         FileHistoryPage: {
             /**
@@ -15947,6 +15991,11 @@ export interface components {
              * @default []
              */
             items: components["schemas"]["CoveredEvent"][];
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
             /**
              * Total
              * @default 0
@@ -17634,6 +17683,28 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+        };
+        /**
+         * HistoryPage
+         * @description A page of a thing's History, oldest first, and how many lines it has in all. `offset` is
+         *     how many of the newest lines come after this page.
+         */
+        HistoryPage: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["CoveredEvent"][];
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /**
          * HistoryPiece
@@ -29120,7 +29191,9 @@ export interface operations {
     get_history_api_assets__asset_id__history_get: {
         parameters: {
             query?: {
+                offset?: number;
                 limit?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -31675,7 +31748,9 @@ export interface operations {
     history_of_a_collection_api_collections__collection_id__history_get: {
         parameters: {
             query?: {
+                offset?: number;
                 limit?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -31691,7 +31766,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoveredEvent"][];
+                    "application/json": components["schemas"]["HistoryPage"];
                 };
             };
             /** @description Validation Error */
@@ -36218,6 +36293,37 @@ export interface operations {
             };
         };
     };
+    undo_run_api_ledger__event_id__undo_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoneFoldView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_libraries_api_libraries_get: {
         parameters: {
             query?: never;
@@ -38811,7 +38917,9 @@ export interface operations {
     history_of_a_person_api_people__person_id__history_get: {
         parameters: {
             query?: {
+                offset?: number;
                 limit?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -38827,7 +38935,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoveredEvent"][];
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_of_a_line_on_a_person_api_people__person_id__history__event_id__files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                person_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryFilesPage"];
                 };
             };
             /** @description Validation Error */
@@ -39889,7 +40031,9 @@ export interface operations {
     history_of_a_photo_set_api_photo_sets__photo_set_id__history_get: {
         parameters: {
             query?: {
+                offset?: number;
                 limit?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -39905,7 +40049,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoveredEvent"][];
+                    "application/json": components["schemas"]["HistoryPage"];
                 };
             };
             /** @description Validation Error */
@@ -42883,7 +43027,9 @@ export interface operations {
     history_of_a_site_api_sites__site_id__history_get: {
         parameters: {
             query?: {
+                offset?: number;
                 limit?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -42899,7 +43045,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoveredEvent"][];
+                    "application/json": components["schemas"]["HistoryPage"];
                 };
             };
             /** @description Validation Error */
@@ -43620,7 +43766,9 @@ export interface operations {
     history_of_a_song_api_songs__song_id__history_get: {
         parameters: {
             query?: {
+                offset?: number;
                 limit?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -43636,7 +43784,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoveredEvent"][];
+                    "application/json": components["schemas"]["HistoryPage"];
                 };
             };
             /** @description Validation Error */
@@ -47191,7 +47339,9 @@ export interface operations {
     history_of_a_tag_api_tags__tag_id__history_get: {
         parameters: {
             query?: {
+                offset?: number;
                 limit?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -47207,7 +47357,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoveredEvent"][];
+                    "application/json": components["schemas"]["HistoryPage"];
                 };
             };
             /** @description Validation Error */

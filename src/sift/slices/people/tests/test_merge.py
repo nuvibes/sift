@@ -1042,7 +1042,7 @@ def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
     client.put(f"/api/people/{jane}", json={"name": "Jane", "record": {"birth_date": "1990-01-01"}})
 
     assert _merge(client, jane, doe).status_code == 200
-    events = client.get(f"/api/people/{doe}/history").json()
+    events = client.get(f"/api/people/{doe}/history").json()["items"]
 
     (merged,) = [one for one in events if one["what"] == "You merged Jane into Jane Doe"]
     (fold,) = merged["detail"]
@@ -1095,7 +1095,7 @@ def test_what_came_over_is_named_five_and_then_counted(
         client.post(f"/api/people/{jane}/aliases", json={"alias": alias})
 
     assert _merge(client, jane, doe).status_code == 200
-    events = client.get(f"/api/people/{doe}/history").json()
+    events = client.get(f"/api/people/{doe}/history").json()["items"]
 
     (merged,) = [one for one in events if one["what"] == "You merged Jane into Jane Doe"]
     (fold,) = merged["detail"]

@@ -49,7 +49,7 @@ def _seeded(client: TestClient, library: Library) -> tuple[str, str, str]:
 def _decided(client: TestClient, url: str) -> int:
     answer = client.get(url)
     assert answer.status_code == 200, answer.text
-    return len([one for one in answer.json() if one["kind"] == "decided"])
+    return len([one for one in answer.json()["items"] if one["kind"] == "decided"])
 
 
 def _threads(tag: str, site: str) -> list[str]:

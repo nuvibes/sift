@@ -219,10 +219,12 @@ class SaveRecord(Wire):
 
 
 class FileHistoryPage(Wire):
-    """The newest lines of a file's History, oldest first, and how many lines it has in all."""
+    """A page of a file's History, oldest first, and how many lines it has in all. `offset` is
+    how many of the newest lines come after this page."""
 
     items: list[CoveredEvent] = Field(default=[])
     total: int = 0
+    offset: int = 0
 
 
 class SaveLogResponse(Wire):

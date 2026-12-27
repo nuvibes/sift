@@ -1,12 +1,19 @@
 <script lang="ts">
 	/*
-	 * One thing's history, as a panel inside a tab: the asking, the two empty states and the Undo,
-	 * around `HistoryList`. Read once per showing; an answer for a subject left behind is dropped.
+	 * One thing's History tab, in the frame every screen uses: the identity and the tab strip in
+	 * the header, a search of the whole thread on the tab line, the thread newest first a page at
+	 * a time, and the app's pager in the foot, as App History has. A search and a turn of the page
+	 * are asked of the server; an answer for a subject left behind is dropped.
 	 * NOT ON THE GALLERY: it fetches on mount, so an entry would draw whatever the running library
 	 * held; HistoryList, HistoryRow, Empty and Problem are there.
 	 */
-	import type { Snippet } from 'svelte';
-	import { Empty, HistoryList, Problem } from '$lib/components/common';
+	import { untrack, type Snippet } from 'svelte';
+	import { Empty, HistoryList, Problem, type Crumb } from '$lib/components/common';
+	import Pager from '$lib/components/common/Pager.svelte';
+	import PageAbove from '$lib/components/shell/PageAbove.svelte';
+	import PageFrame from '$lib/components/shell/PageFrame.svelte';
+	import PageHeader from '$lib/components/shell/PageHeader.svelte';
+	import WallControls from './WallControls.svelte';
 	import {
 		historyOfCollection,
 		historyOfPerson,
@@ -15,7 +22,9 @@
 		historyOfSong,
 		historyOfTag,
 		pressFilesOn,
-		undoHistoryEvent
+		undoHistoryEvent,
+		type HistoryAsk,
+		type HistoryPage
 	} from '$lib/api/history';
 	import { ApiError } from '$lib/api/client';
 	import type { HistoryEvent } from '$lib/components/common/history';
@@ -30,12 +39,18 @@
 		name?: string;
 		/** What is waiting on this thing, in a column beside the thread (under it when narrow). */
 		waiting?: Snippet;
+		/** The way here, for the frame. */
+		crumbs?: Crumb[];
+		/** Who or what this is, above the tab row, as every other tab of the page draws it. */
+		identity?: Snippet;
+		/** The page's tab strip, which is this tab's heading row. */
+		tabs?: Snippet;
 	}
 
-	let { subject, id, name, waiting }: Props = $props();
+	let { subject, id, name, waiting, crumbs, identity, tabs }: Props = $props();
 
 	/** How each kind's thread is read. */
-	const READS: Record<Props['subject'], (id: string) => Promise<HistoryEvent[]>> = {
+	const READS: Record<Props['subject'], (id: string, ask: HistoryAsk) => Promise<HistoryPage>> = {
 		person: historyOfPerson,
 		site: historyOfSite,
 		tag: historyOfTag,
@@ -47,13 +62,22 @@
 	/* The pages whose lines page their files: what was added, taken off or downloaded from them. */
 	const pressFiles = $derived.by(() => {
 		const on = subject;
-		if (on === 'person' || on === 'tag') return undefined;
+		if (on === 'tag') return undefined;
 		return async (eventId: string, offset: number) =>
 			(await pressFilesOn(on, id, eventId, offset)).items;
 	});
 
-	/* null is not asked yet; an empty list is asked with nothing recorded. */
+	/** A page of lines, the same as App History's. */
+	const PAGE = 50;
+
+	/* null is not asked yet; an empty list is asked with nothing recorded. One page, newest first,
+	   of `total` lines in all, or of those the search found. */
 	let events = $state<HistoryEvent[] | null>(null);
+	let total = $state(0);
+	let offset = $state(0);
+	/** What is typed in the box, and what was last asked of the server. */
+	let term = $state('');
+	let words = $state('');
 	let failed = $state(false);
 	let failure: unknown = $state(null);
 	/** The event whose undo is in flight, so only its row spins. */
@@ -73,10 +97,14 @@
 			failed = false;
 		}
 		try {
-			const what = await READS[subject](id);
+			const what = await READS[subject](id, { offset, limit: PAGE, q: words || undefined });
 			if (whose(subject, id) === wanted) {
-				events = what;
+				// The server keeps a thread oldest first; a paged list reads from its newest.
+				events = what.items.toReversed();
+				total = what.total;
 				failed = false;
+				// The page asked for has emptied (an undo, a narrower search): the last one that holds any.
+				if (events.length === 0 && total > 0) void turnTo(Math.floor((total - 1) / PAGE) * PAGE);
 			}
 		} catch (error) {
 			// Only a failure for the subject on screen is shown.
@@ -84,9 +112,28 @@
 		}
 	}
 
-	// Once per subject.
+	/** Another page of the same thread, the one on screen staying up until it lands. */
+	async function turnTo(to: number) {
+		offset = Math.max(0, to);
+		await read(true);
+	}
+
+	/** A search of the whole thread, from its first page. */
+	function search(typed: string) {
+		if (typed === words) return;
+		words = typed;
+		offset = 0;
+		void read(true);
+	}
+
+	// Once per subject: what the read itself looks at (the lines held) must not ask again.
 	$effect(() => {
-		if (id) void read();
+		if (id && subject)
+			untrack(() => {
+				offset = 0;
+				term = words = '';
+				void read();
+			});
 	});
 
 	/* Read again quietly whenever a write may have moved what it records, here or elsewhere. */
@@ -105,7 +152,7 @@
 			// Part of it could not come back (a file deleted since): said, not left to be noticed.
 			const short = await undoHistoryEvent(event);
 			if (short) toasts.show(short);
-			await read();
+			await read(true);
 		} catch (error) {
 			// The server's own sentence where it wrote one, as for a name another thing holds now.
 			const said = error instanceof ApiError && error.said ? error.message : null;
@@ -116,31 +163,63 @@
 	}
 </script>
 
-<div class="entity-history">
-	<div class="thread">
-		{#if failed}
-			<Problem {failure} message="That history couldn't be read." />
-		{:else if events === null}
-			<Empty scope="block" busy>Reading what happened{name ? ` to ${name}` : ''}</Empty>
-		{:else}
-			<HistoryList
-				{events}
-				{undoing}
-				onundo={(event) => void undoEvent(event)}
-				own={{ kind: subject, id }}
-				emptyText={name ? `Nothing has been recorded about ${name} yet.` : undefined}
-				{pressFiles}
+<PageFrame {crumbs}>
+	{#snippet header()}
+		{#if identity}<PageAbove>{@render identity()}</PageAbove>{/if}
+		<PageHeader title="History" icon="history" level={2} titleHidden beside={tabs}>
+			{#snippet controls()}
+				<WallControls noun="line" plural="history" bind:term onsettled={search} />
+			{/snippet}
+		</PageHeader>
+	{/snippet}
+	{#snippet children()}
+		<div class="entity-history">
+			<div class="thread">
+				{#if failed}
+					<Problem {failure} message="That history couldn't be read." />
+				{:else if events === null}
+					<Empty scope="block" busy>Reading what happened{name ? ` to ${name}` : ''}</Empty>
+				{:else}
+					<HistoryList
+						{events}
+						{undoing}
+						onundo={(event) => void undoEvent(event)}
+						own={{ kind: subject, id }}
+						emptyText={words
+							? `Nothing in this history says "${words}".`
+							: name
+								? `Nothing has been recorded about ${name} yet.`
+								: undefined}
+						{pressFiles}
+					/>
+				{/if}
+			</div>
+			<!--
+			What is waiting, in its own column outside the three states: a failed read hides nothing.
+			-->
+
+			{#if waiting}
+				<div class="beside">{@render waiting()}</div>
+			{/if}
+		</div>
+	{/snippet}
+	{#snippet footer()}
+		{#if events !== null && total > PAGE}
+			<Pager
+				{offset}
+				shown={events.length}
+				{total}
+				noun="lines"
+				perPage={PAGE}
+				onfirst={() => void turnTo(0)}
+				onprevious={() => void turnTo(offset - PAGE)}
+				onnext={() => void turnTo(offset + PAGE)}
+				onlast={() => void turnTo(Math.floor((total - 1) / PAGE) * PAGE)}
+				onjump={(position) => void turnTo(Math.floor((position - 1) / PAGE) * PAGE)}
 			/>
 		{/if}
-	</div>
-	<!--
-	What is waiting, in its own column outside the three states: a failed read hides nothing.
-	-->
-
-	{#if waiting}
-		<div class="beside">{@render waiting()}</div>
-	{/if}
-</div>
+	{/snippet}
+</PageFrame>
 
 <style>
 	/* Two columns folding to one below about 1,000px: auto-fit with half the measure as the

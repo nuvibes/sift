@@ -107,7 +107,7 @@ def _counted_lines(client: TestClient, site_id: str) -> list[dict[str, Any]]:
     # The things a line names are its PIECES, each where it sits.
     return [
         {**piece, "name": piece["text"]}
-        for event in answer.json()
+        for event in answer.json()["items"]
         for piece in event["pieces"]
         if piece["kind"] == "files" and piece.get("href")
     ]

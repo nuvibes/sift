@@ -4,15 +4,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import (
-    DEFAULT_LIMIT,
-    MAX_LIMIT,
+    EVERY_LINE,
     Actor,
     Event,
     FaceAnswer,
@@ -53,6 +52,7 @@ from sift.kernel.access.history_folds import (
 )
 from sift.kernel.access.history_hands import linked_by_hand
 from sift.kernel.access.history_receipts import files_counted, the_one_files
+from sift.kernel.access.history_runs import run_lines
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.repository import Repository
@@ -283,13 +283,13 @@ async def history_of_person(
     viewer: Viewer,
     person_id: str,
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
     access: Repository | None = None,
 ) -> list[Event]:
     """Everything that happened to one person, oldest first, the newest `limit` kept."""
-    kept = max(1, min(limit, MAX_LIMIT))
+    kept = max(1, limit)
     present = {str(row["name"]) for row in await database.fetch_all(_TABLES)}
     here = {name for name in _FEATURE_TABLES if name in present}
 
@@ -297,9 +297,14 @@ async def history_of_person(
     if person is None:
         return []
 
+    recorded = {"workbench_decisions", "workbench_decision_subjects"} <= here
+    # One run's matches on many files are one line (`history_runs`), never a line a file.
+    reader = None if bench is None else bench.person_runs
+    runs = await reader.of_person(database, viewer, person_id) if recorded and reader else []
+    folded = {one for run in runs for one in run.ids}
     decided = (
-        await _newest_decided(database, viewer, person_id, kept=kept)
-        if {"workbench_decisions", "workbench_decision_subjects"} <= here
+        await _newest_decided(database, viewer, person_id, kept=kept, apart=folded)
+        if recorded
         else []
     )
     who = _Who(
@@ -314,15 +319,19 @@ async def history_of_person(
         database, viewer, own, decided, who, final_queues=final_queues, bench=bench
     )
     events.extend(cards)
+    events.extend(
+        await run_lines(database, viewer, runs, own, final=frozenset(final_queues), bench=bench)
+    )
+    drawn = drawn_receipts(cards) | folded
     seen = {**seen_by(viewer), "person": person_id}
-    events.extend(await _person_named_events(database, viewer, access, own, present, seen, cards))
+    events.extend(await _person_named_events(database, viewer, access, own, present, seen, drawn))
     events.extend(await _person_face_answers(database, own, here, seen))
     # Held until the ledger is read: a box it draws press by press loses its latest-run line.
     linked: list[Event] = []
     if {"person_stash_box_links", "stash_boxes"} <= here:
         for row in await database.fetch_all(_LINKED, (person_id,)):
             linked.append(await linked_line(database, own, row, viewer))
-    events.extend(await _person_runs(database, own, here, seen, cards))
+    events.extend(await _person_runs(database, own, here, seen, drawn))
     ledger = await _person_ledger(database, viewer, own, kept=kept, box_said=bool(linked))
     events.extend(runs_not_drawn(linked, ledger))
     events.extend(ledger)
@@ -333,14 +342,14 @@ async def history_of_person(
 
 
 async def _newest_decided(
-    database: Database, viewer: Viewer, person_id: str, *, kept: int
+    database: Database, viewer: Viewer, person_id: str, *, kept: int, apart: Collection[str] = ()
 ) -> list[Row]:
     """The newest `kept` judgements of the person this viewer may be told, oldest first. An older
     one could not be drawn, so no line is folded into it, and none is asked who may see it."""
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
     named = await database.fetch_all(_JUDGED, {"subject": person_id, "ledger": LEDGER_QUEUE})
-    ids = [str(row["id"]) for row in named]
+    ids = [one for one in (str(row["id"]) for row in named) if one not in apart]
     found: list[Row] = []
     start, stretch = 0, kept
     while start < len(ids) and len(found) < kept:
@@ -400,7 +409,7 @@ async def _person_named_events(
     own: Piece,
     present: set[str],
     seen: dict[str, object],
-    cards: list[Event],
+    drawn: Collection[str | None],
 ) -> list[Event]:
     """A line per source that named the person on files, each count a link to those files."""
     from sift.kernel.vocabulary import LEDGER_QUEUE
@@ -420,9 +429,9 @@ async def _person_named_events(
         naming = _NAMED_NO_BOX if receipts_here else _NAMED_NO_BOX_NO_LEDGER
     groups = counted_apart_from_receipts(
         await database.fetch_all(
-            naming, {**seen, "ledger": LEDGER_QUEUE, "drawn": drawn_bound(drawn_receipts(cards))}
+            naming, {**seen, "ledger": LEDGER_QUEUE, "drawn": drawn_bound(drawn)}
         ),
-        drawn_receipts(cards),
+        drawn,
     )
     called = await the_one_files(database, groups)
     by_hand = await linked_by_hand(database, viewer, own, groups, recorded=receipts_here)
@@ -497,7 +506,7 @@ async def _person_runs(
     own: Piece,
     here: set[str],
     seen: dict[str, object],
-    cards: Sequence[Event],
+    drawn: Collection[str | None],
 ) -> list[Event]:
     """What a stash-box kept, the faces Sift was taught from, and the files ruled out that no
     card on the page tells."""
@@ -517,7 +526,6 @@ async def _person_runs(
                 )
             )
     receipts_here = {"workbench_decisions", "workbench_decision_subjects"} <= here
-    drawn = drawn_receipts(cards)
     ruled_out = counted_apart_from_receipts(
         await database.fetch_all(
             _RULED_OUT if receipts_here else _RULED_OUT_NO_LEDGER,

@@ -36,10 +36,9 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.catalog import refused_for_swaps_among
 from sift.kernel.access.history import (
-    DEFAULT_LIMIT,
-    MAX_LIMIT,
     history_of_asset,
 )
+from sift.kernel.access.history_line import found_in
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.access.search_index import INDEXED_RECORD_FIELDS
@@ -56,12 +55,12 @@ from sift.kernel.content import (
 )
 from sift.kernel.content.identity import MUSIC_SHARED, music_provenance
 from sift.kernel.content.user_state import resume_minimum_ms, resume_point
-from sift.kernel.covers import history_covered
+from sift.kernel.covers import HISTORY_PAGE, HISTORY_WORDS_MOST, history_covered
 from sift.kernel.db import Database
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.log import get_logger
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
-from sift.kernel.paging import resume_at
+from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.partial_write import UNCHANGED
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
@@ -775,10 +774,13 @@ async def get_history(
     database: Annotated[Database, Depends(wiring.database)],
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = HISTORY_PAGE,
+    q: Annotated[str, Query(max_length=HISTORY_WORDS_MOST)] = "",
 ) -> FileHistoryPage:
-    """What happened to this file, oldest first: the newest `limit` lines and the total. The same
-    404 as the file itself where it is not told of, and nothing of one that is a placeholder."""
+    """What happened to this file, oldest first: the page that ends `offset` lines before the
+    newest, and the total; with `q`, of the lines those words are in. The same 404 as the file
+    itself where it is not told of, and nothing of one that is a placeholder."""
     view = await access.get_asset(viewer, asset_id)
     if view is None:
         raise _missing()
@@ -786,14 +788,21 @@ async def get_history(
         return FileHistoryPage(items=[], total=0)
     resolved = view.asset.id
     final = [one.name for one in workbench.reversers if not one.reversible]
-    # Assembled once and the newest `limit` kept, so the total and the lines cannot disagree.
+    # Assembled once and one page kept, so the total and the lines cannot disagree.
+    own = Piece("", kind="asset", id=resolved)
     every = await history_of_asset(
-        database, access, viewer, resolved, limit=MAX_LIMIT, final_queues=final, bench=workbench
+        database, access, viewer, resolved, final_queues=final, bench=workbench
     )
-    page = await unshown_said(
-        database, access, viewer, every[-limit:], own=Piece("", kind="asset", id=resolved)
+    if q.strip():
+        # Searched as this viewer is told it, so a name they are not shown is never found.
+        every = found_in(await unshown_said(database, access, viewer, every, own=own), q)
+    end = max(0, len(every) - offset)
+    page = every[max(0, end - limit) : end]
+    if not q.strip():
+        page = await unshown_said(database, access, viewer, page, own=own)
+    return FileHistoryPage(
+        items=await history_covered(access, viewer, page), total=len(every), offset=offset
     )
-    return FileHistoryPage(items=await history_covered(access, viewer, page), total=len(every))
 
 
 @router.get("/assets/{asset_id}/thumb")

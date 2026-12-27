@@ -46,7 +46,7 @@ def test_a_site_with_a_username_on_it_says_so(client: TestClient) -> None:
     answer = client.get(f"/api/sites/{site}/history")
 
     assert answer.status_code == 200
-    events = answer.json()
+    events = answer.json()["items"]
     assert [event["kind"] for event in events] == ["filed"]
     # Named, and the name is the way to it: "1 username added to this Site" would not say which one.
     assert events[0]["what"] == "The username harlowquin was added to Studio"
@@ -69,7 +69,7 @@ def test_a_site_nothing_has_happened_to_is_an_empty_thread_and_not_a_404(
     answer = client.get(f"/api/sites/{site}/history")
 
     assert answer.status_code == 200
-    assert answer.json() == []
+    assert answer.json() == {"items": [], "total": 0, "offset": 0}
 
 
 def test_a_day_of_downloads_pages_its_files_from_the_site(
@@ -95,7 +95,7 @@ def test_a_day_of_downloads_pages_its_files_from_the_site(
 
     (line,) = [
         one
-        for one in client.get(f"/api/sites/{site}/history").json()
+        for one in client.get(f"/api/sites/{site}/history").json()["items"]
         if one["kind"] == "downloaded"
     ]
 

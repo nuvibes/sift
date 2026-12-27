@@ -41,7 +41,6 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.catalog import made_by
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
-from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import press_files_page
 from sift.kernel.access.history_members import history_of_collection
 from sift.kernel.access.repository.asset_orders import ordering_for
@@ -54,10 +53,12 @@ from sift.kernel.content import (
     UserStateStore,
 )
 from sift.kernel.covers import (
-    CoveredEvent,
+    HISTORY_PAGE,
+    HISTORY_WORDS_MOST,
     CoverPictures,
+    HistoryPage,
     forget_displaced,
-    history_covered,
+    history_page,
     receive_cover,
     serve_cover,
     upload_kept_by_put,
@@ -65,7 +66,7 @@ from sift.kernel.covers import (
 from sift.kernel.db import Database, IntegrityError
 from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.ledger import Actor
-from sift.kernel.paging import resume_at
+from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
 from sift.kernel.seams import FilterEngine, ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.serving import face_version
@@ -391,16 +392,18 @@ async def history_of_a_collection(
     database: Annotated[Database, Depends(wiring.database)],
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[CoveredEvent]:
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = HISTORY_PAGE,
+    q: Annotated[str, Query(max_length=HISTORY_WORDS_MOST)] = "",
+) -> HistoryPage:
     """What happened to this collection, oldest first; one this viewer may not see is a 404."""
     await _require_collection(access, viewer, collection_id)
     # No Undo is offered on what the reversers say can never be taken back.
     final = [one.name for one in workbench.reversers if not one.reversible]
     events = await history_of_collection(
-        database, viewer, collection_id, limit=limit, final_queues=final, bench=workbench
+        database, viewer, collection_id, final_queues=final, bench=workbench
     )
-    return await history_covered(access, viewer, events)
+    return await history_page(access, viewer, events, offset=offset, limit=limit, words=q)
 
 
 @router.get("/collections/{collection_id}/history/{event_id}/files")

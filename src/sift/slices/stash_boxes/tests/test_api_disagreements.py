@@ -317,7 +317,7 @@ def test_keeping_your_own_answer_is_one_line_on_the_record_s_history(client: Tes
     )
 
     assert answer.status_code == 200, answer.text
-    thread = client.get(f"/api/people/{person}/history").json()
+    thread = client.get(f"/api/people/{person}/history").json()["items"]
     about = [one for one in thread if "kept" in one["what"].lower()]
     assert [(one["receipt"], one["undo"] is not None) for one in about] == [
         (answer.json()["decision_id"], True)
@@ -351,7 +351,7 @@ def test_taking_one_box_s_answer_is_one_line_though_it_set_another_aside(
     )
 
     assert answer.status_code == 200, answer.text
-    thread = client.get(f"/api/people/{person}/history").json()
+    thread = client.get(f"/api/people/{person}/history").json()["items"]
     assert not [one for one in thread if one["kind"] == "kept_mine"], [o["what"] for o in thread]
     assert [one for one in thread if one["receipt"] == answer.json()["decision_id"]]
 

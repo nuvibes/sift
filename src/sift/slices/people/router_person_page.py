@@ -20,19 +20,23 @@ from sift.kernel.access import (
     Repository,
     Viewer,
 )
-from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_person import history_of_person
+from sift.kernel.access.history_runs import Run, run_files, run_names
 from sift.kernel.covers import (
-    CoveredEvent,
+    HISTORY_PAGE,
+    HISTORY_WORDS_MOST,
     CoverPictures,
+    HistoryPage,
     chosen_of,
-    history_covered,
+    history_page,
     serve_cover,
 )
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
+from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.site_icons import icon_for as site_icon_for
+from sift.kernel.wire import HistoryFilesPage, HistoryLink
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.people.models import (
@@ -203,8 +207,10 @@ async def history_of_a_person(
     access: Annotated[Repository, Depends(wiring.access)],
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[CoveredEvent]:
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = HISTORY_PAGE,
+    q: Annotated[str, Query(max_length=HISTORY_WORDS_MOST)] = "",
+) -> HistoryPage:
     """What happened to this person, oldest first."""
     await _require_person(service, viewer, person_id)
     # The registry is asked which kinds of decision can never be taken back, and the answer is
@@ -217,12 +223,51 @@ async def history_of_a_person(
         database,
         viewer,
         person_id,
-        limit=limit,
         final_queues=final,
         bench=workbench,
         access=access,
     )
-    return await history_covered(access, viewer, events)
+    # A folded line stands for more files than it lists: a search reads all their names.
+    also = (
+        await run_names(database, await _runs(workbench, database, viewer, person_id))
+        if q.strip()
+        else None
+    )
+    return await history_page(
+        access, viewer, events, offset=offset, limit=limit, words=q, also=also
+    )
+
+
+async def _runs(
+    workbench: Workbench, database: Database, viewer: Viewer, person_id: str
+) -> list[Run]:
+    """The runs behind this person's folded lines, from the record's own reader."""
+    reader = workbench.person_runs
+    return [] if reader is None else await reader.of_person(database, viewer, person_id)
+
+
+@router.get("/people/{person_id}/history/{event_id}/files")
+async def files_of_a_line_on_a_person(
+    person_id: str,
+    event_id: str,
+    service: Annotated[PeopleService, Depends(_service)],
+    database: Annotated[Database, Depends(wiring.database)],
+    workbench: Annotated[Workbench, Depends(wiring.workbench)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> HistoryFilesPage:
+    """A page of the files one run's line on this person's History counts, those this viewer
+    may see."""
+    await _require_person(service, viewer, person_id)
+    runs = await _runs(workbench, database, viewer, person_id)
+    files, total = await run_files(database, runs, event_id, offset=offset)
+    if not total:
+        raise _missing()
+    return HistoryFilesPage(
+        items=[HistoryLink(kind="asset", id=one.id, name=one.name, gone=one.gone) for one in files],
+        total=total,
+        offset=offset,
+    )
 
 
 # --- aliases --------------------------------------------------------------------------------

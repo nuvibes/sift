@@ -243,7 +243,7 @@ _OPEN_WRITES = (
 #: The same, where the part that says so comes after an id.
 _ASKS_SHAPES = re.compile(
     r"/api/(assets/[^/]+ DELETE|assets/[^/]+/rename POST|folders/[^/]+ DELETE"
-    r"|ledger/[^/]+/undo-all POST)"
+    r"|ledger/[^/]+/undo-all POST|ledger/[^/]+/undo-run POST)"
 )
 
 #: Asked even though a wider line above opens them: who may come in, what they see, and removal.

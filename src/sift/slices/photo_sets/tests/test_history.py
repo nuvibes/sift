@@ -45,7 +45,7 @@ def test_a_set_made_by_hand_says_so_and_names_itself(client: TestClient) -> None
     answer = client.get(f"/api/photo-sets/{shoot}/history")
 
     assert answer.status_code == 200
-    events = answer.json()
+    events = answer.json()["items"]
     assert [event["kind"] for event in events] == ["added"]
     assert events[0]["what"] == "You created the Photo Set Pool shoot"
     assert events[0]["actor"] == "you"
@@ -168,7 +168,7 @@ def test_a_rename_is_undone_from_the_sets_history(client: TestClient) -> None:
     sign_in(client, "admin")
     shoot = make_set(client, "Pool shoot")
     assert client.put(f"/api/photo-sets/{shoot}", json={"name": "Dusk shoot"}).status_code == 200
-    events = client.get(f"/api/photo-sets/{shoot}/history").json()
+    events = client.get(f"/api/photo-sets/{shoot}/history").json()["items"]
     (renamed,) = [one for one in events if one["kind"] == "renamed"]
     assert renamed["undo"]["kind"] == "photo_set_change"
     # Only the rename: a set made by hand has nothing else to take back.
@@ -188,7 +188,7 @@ def test_a_rename_is_undone_from_the_sets_history(client: TestClient) -> None:
 
 def _undoable(client: TestClient, set_id: str) -> list[dict[str, Any]]:
     """The set's History lines that offer Undo, oldest first."""
-    events: list[dict[str, Any]] = client.get(f"/api/photo-sets/{set_id}/history").json()
+    events: list[dict[str, Any]] = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
     return [one for one in events if one["undo"] is not None]
 
 
@@ -225,7 +225,7 @@ def test_files_taken_out_go_back_to_their_places(client: TestClient, shoot: Shoo
     assert answer == {"put_back": 2, "of": 2, "said": None}
     assert _items(client, set_id) == placed
     assert client.post(f"/api/photo-sets/changes/{out['undo']['id']}/undo").status_code == 404
-    lines = client.get(f"/api/photo-sets/{set_id}/history").json()
+    lines = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
     assert [one["reversed"] for one in lines if one["kind"] == "removed"] == [True]
 
 
@@ -408,7 +408,7 @@ def test_a_cover_chosen_over_an_uploaded_picture_offers_no_undo(client: TestClie
 
     assert client.put(f"/api/photo-sets/{set_id}/cover", json={"asset_id": None}).is_success
 
-    events = client.get(f"/api/photo-sets/{set_id}/history").json()
+    events = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
     assert [one["undo"]["id"] for one in events if one["undo"] is not None] == offered
     assert len([one for one in events if one["kind"] == "edited"]) == len(offered) + 1
 

@@ -313,6 +313,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/ledger`: Ledger
 - `GET /api/ledger/{event_id}/files`: Press Files Page
 - `POST /api/ledger/{event_id}/undo-all`: Undo All
+- `POST /api/ledger/{event_id}/undo-run`: Undo Run
 
 ## Libraries
 
@@ -440,6 +441,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/people/{person_id}/cover-picture`: Upload Person Cover
 - `PUT /api/people/{person_id}/favorite`: Set Person Favorite
 - `GET /api/people/{person_id}/history`: History Of A Person
+- `GET /api/people/{person_id}/history/{event_id}/files`: Files Of A Line On A Person
 - `GET /api/people/{person_id}/links`: Links Of Person
 - `POST /api/people/{person_id}/links`: Add Link
 - `DELETE /api/people/{person_id}/links/{link_id}`: Remove Link

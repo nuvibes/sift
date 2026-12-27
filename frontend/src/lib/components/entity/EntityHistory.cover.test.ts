@@ -50,9 +50,11 @@ const PRESS = {
 	files: 7
 };
 
-async function draw(subject: 'collection' | 'photo_set' | 'site' | 'song' | 'person') {
+async function draw(subject: 'collection' | 'photo_set' | 'site' | 'song' | 'person' | 'tag') {
 	mocks.get.mockImplementation(async (path: string) =>
-		path.endsWith('/files') ? { items: [file(5), file(6)] } : [PRESS]
+		path.endsWith('/files')
+			? { items: [file(5), file(6)] }
+			: { items: [PRESS], total: 1, offset: 0 }
 	);
 	drawn = mount(EntityHistory, {
 		target: document.body,
@@ -70,6 +72,7 @@ const more = () =>
 
 it.each([
 	['collection', '/collections/c1/history/p1/files'],
+	['person', '/people/c1/history/p1/files'],
 	['photo_set', '/photo-sets/c1/history/p1/files'],
 	['site', '/sites/c1/history/p1/files'],
 	['song', '/songs/c1/history/p1/files']
@@ -85,8 +88,8 @@ it.each([
 	expect(mocks.get).toHaveBeenLastCalledWith(path, { query: { offset: 5 } });
 });
 
-it('of a person offers only the files it was sent', async () => {
-	await draw('person');
+it('of a tag offers only the files it was sent', async () => {
+	await draw('tag');
 
 	expect(more()).toBeUndefined();
 });

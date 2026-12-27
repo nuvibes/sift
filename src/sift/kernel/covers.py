@@ -25,6 +25,7 @@ from starlette.responses import Response
 from sift.kernel import media, svg_raster
 from sift.kernel.access import Repository, ShownCover, Viewer
 from sift.kernel.access.default_covers import standing
+from sift.kernel.access.history_line import found_in
 from sift.kernel.config import Settings
 from sift.kernel.content.identity import ContentStore, Derivative, DerivativeKind, params_key
 from sift.kernel.cover_frame import CoverFrame, frame_of, picture_named, stored_frame
@@ -37,7 +38,7 @@ from sift.kernel.records import Subject
 from sift.kernel.serving import ART_KEY, CAREFUL, face_version, keeps, serve_file
 from sift.kernel.site_icons import token_of
 from sift.kernel.sizes import size_said
-from sift.kernel.wire import HistoryDetail, HistoryEvent, HistoryLink, history_event
+from sift.kernel.wire import HistoryDetail, HistoryEvent, HistoryLink, Wire, history_event
 
 if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time)
     from sift.kernel.access.history_line import Event
@@ -774,6 +775,42 @@ async def history_covered(
         CoveredEvent.model_validate(history_event(one), from_attributes=True) for one in events
     ]
     return await covered_lines(access, viewer, lines)
+
+
+#: How many lines of a thing's History one page holds unless asked.
+HISTORY_PAGE = 50
+#: The longest search of a History a route takes.
+HISTORY_WORDS_MOST = 200
+
+
+class HistoryPage(Wire):
+    """A page of a thing's History, oldest first, and how many lines it has in all. `offset` is
+    how many of the newest lines come after this page."""
+
+    items: list[CoveredEvent] = Field(default=[])
+    total: int = 0
+    offset: int = 0
+
+
+async def history_page(
+    access: Repository,
+    viewer: Viewer,
+    events: Sequence[Event],
+    *,
+    offset: int,
+    limit: int,
+    words: str = "",
+    also: Mapping[str, Sequence[str]] | None = None,
+) -> HistoryPage:
+    """The page of a whole thread that ends `offset` lines before its newest; with `words`, of
+    the lines they are found in (`history_line.found_in`), counted the same way."""
+    events = found_in(events, words, also)
+    end = max(0, len(events) - offset)
+    return HistoryPage(
+        items=await history_covered(access, viewer, events[max(0, end - limit) : end]),
+        total=len(events),
+        offset=offset,
+    )
 
 
 async def covered_lines[Line: _Shown](

@@ -21,7 +21,7 @@
 	import type { HistoryEvent, HistoryLink, Own } from './history';
 
 	interface Props {
-		/** Oldest first. Drawn in the order given; see the header. */
+		/** In reading order: drawn as given, a thread oldest first or a paged list newest first. */
 		events: readonly HistoryEvent[];
 		/** Passed to each row. Absent, no row draws an Undo. */
 		onundo?: (event: HistoryEvent) => void;

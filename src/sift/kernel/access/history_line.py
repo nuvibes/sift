@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
@@ -315,6 +315,26 @@ def ordered(events: Iterable[Event]) -> list[Event]:
 #: The cap keeps the newest: recent events are what somebody is looking for.
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
+#: A thing's own History is read whole and counted, then shown a page at a time.
+EVERY_LINE = 1 << 31
+
+
+def found_in(
+    events: Sequence[Event], words: str, also: Mapping[str, Sequence[str]] | None = None
+) -> list[Event]:
+    """The lines every word of a search is in, case folded: the sentence, the things the line
+    lists, and `also`, the names a folded line stands for beyond those, by its receipt."""
+    wanted = words.casefold().split()
+    if not wanted:
+        return list(events)
+    kept: list[Event] = []
+    for one in events:
+        listed = (link.name for group in one.detail for link in group.links)
+        more = (also or {}).get(one.receipt or "", ())
+        text = " ".join((one.what, *listed, *more)).casefold()
+        if all(word in text for word in wanted):
+            kept.append(one)
+    return kept
 
 
 def _unplaced(line: Line) -> Line:

@@ -27,10 +27,14 @@ from sift.kernel.access import (
     related_filter,
 )
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
-from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_site, press_files_page
 from sift.kernel.changes import told_whole
-from sift.kernel.covers import CoveredEvent, history_covered
+from sift.kernel.covers import (
+    HISTORY_PAGE,
+    HISTORY_WORDS_MOST,
+    HistoryPage,
+    history_page,
+)
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
@@ -270,8 +274,10 @@ async def history_of_a_site(
     database: Annotated[Database, Depends(wiring.database)],
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[CoveredEvent]:
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = HISTORY_PAGE,
+    q: Annotated[str, Query(max_length=HISTORY_WORDS_MOST)] = "",
+) -> HistoryPage:
     """What happened to this site, oldest first."""
     if await access.visible_site(viewer, site_id) is None:
         raise _missing()
@@ -281,10 +287,8 @@ async def history_of_a_site(
     # than none. Asked of the REVERSERS rather than of the queues: a decision written by a queue
     # that has since been retired is still one somebody can take back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    events = await history_of_site(
-        database, viewer, site_id, limit=limit, final_queues=final, bench=workbench
-    )
-    return await history_covered(access, viewer, events)
+    events = await history_of_site(database, viewer, site_id, final_queues=final, bench=workbench)
+    return await history_page(access, viewer, events, offset=offset, limit=limit, words=q)
 
 
 @router.get("/sites/{site_id}/history/{event_id}/files")

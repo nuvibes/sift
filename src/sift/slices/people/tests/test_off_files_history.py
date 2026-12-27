@@ -80,7 +80,7 @@ def _on_file(client: TestClient, asset_id: str) -> list[str]:
 def _on_person(client: TestClient, person_id: str) -> list[str]:
     answer = client.get(f"/api/people/{person_id}/history")
     assert answer.status_code == 200, answer.text
-    return _said(answer.json())
+    return _said(answer.json()["items"])
 
 
 REMOVED = "You removed Ada Lovelace from shared.mp4"
@@ -156,7 +156,7 @@ def test_undo_leaves_the_receipt_s_line_and_no_other(
     [line] = [one for one in items if one["what"] == REMOVED]
     assert line["reversed"] is True
     assert [one["kind"] for one in items if one["kind"] in ("undone", "ruled_out")] == ["undone"]
-    items = client.get(f"/api/people/{ada}/history").json()
+    items = client.get(f"/api/people/{ada}/history").json()["items"]
     assert [one["kind"] for one in items if one["what"] == REMOVED] == ["decided"]
     assert [one["kind"] for one in items if one["kind"] in ("undone", "ruled_out")] == ["undone"]
 
@@ -230,7 +230,7 @@ def test_taken_off_named_again_and_taken_off_again_is_two_lines(
     # Named again: the removal's receipt takes in neither the naming nor its line.
     for page in (
         client.get(f"/api/assets/{library.shared}/history").json()["items"],
-        client.get(f"/api/people/{ada}/history").json(),
+        client.get(f"/api/people/{ada}/history").json()["items"],
     ):
         assert _said(page) == [REMOVED]
         assert [one["kind"] for one in page if one["kind"] == "named"] == ["named"]

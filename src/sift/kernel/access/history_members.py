@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
-from sift.kernel.access.history import DEFAULT_LIMIT, Actor, Detail, Event, Link, by_of
+from sift.kernel.access.history import EVERY_LINE, Actor, Detail, Event, Link, by_of
 from sift.kernel.access.history_actors import _names_of, _Who
 from sift.kernel.access.history_entity import (
     _bounded,
@@ -215,7 +215,7 @@ async def history_of_collection(
     viewer: Viewer,
     collection_id: str,
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
 ) -> list[Event]:
@@ -262,7 +262,7 @@ async def history_of_photo_set(
     viewer: Viewer,
     photo_set_id: str,
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
     access: Repository | None = None,
@@ -380,7 +380,7 @@ async def history_of_song(
     viewer: Viewer,
     song_id: str,
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
 ) -> list[Event]:

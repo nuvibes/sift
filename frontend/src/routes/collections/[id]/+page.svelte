@@ -679,15 +679,14 @@
 	<!-- History draws the identity and the tab strip in the shape every other tab does
 	     (`PageAbove`, then the strip as the heading row), so the strip stands at one height
 	     on every tab. -->
-	<PageFrame {crumbs}>
-		{#snippet header()}
-			<PageAbove>{@render identity()}</PageAbove>
-			<PageHeader title="History" icon="history" level={2} titleHidden beside={tabStrip} />
-		{/snippet}
-		{#snippet children()}
-			<EntityHistory subject="collection" {id} name={collection?.name} />
-		{/snippet}
-	</PageFrame>
+	<EntityHistory
+		{crumbs}
+		{identity}
+		tabs={tabStrip}
+		subject="collection"
+		{id}
+		name={collection?.name}
+	/>
 {:else}
 	<TabHold tab={shown} wallOf={wallOfTab}>
 		{#snippet surface(tab, arrived)}

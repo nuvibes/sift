@@ -130,6 +130,7 @@ from sift.kernel.access.history_line import (
     CAUSE_ORDER,
     CAUSE_RANK,
     DEFAULT_LIMIT,
+    EVERY_LINE,
     KINDS,
     LINK_KINDS,
     MAX_LIMIT,
@@ -207,6 +208,7 @@ __all__ = [
     "COUNTED_ON_ITS_PAGE",
     "DEFAULT_LIMIT",
     "EPISODE_GAP",
+    "EVERY_LINE",
     "KINDS",
     "LINK_KINDS",
     "LINK_VERBS",
@@ -337,7 +339,7 @@ async def history_of_asset(
     viewer: Viewer,
     asset_id: str,
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
 ) -> list[Event]:
@@ -353,7 +355,7 @@ async def history_of_asset(
     because the answer lives in the application's registry, which the kernel cannot reach; empty
     offers an Undo the workbench would refuse with an honest sentence, the safe direction.
     """
-    kept = max(1, min(limit, MAX_LIMIT))
+    kept = max(1, limit)
     present = {str(row["name"]) for row in await database.fetch_all(_TABLES)}
     here = {name for name in _FEATURE_TABLES if name in present}
 

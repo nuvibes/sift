@@ -38,6 +38,7 @@ from sift.slices import (
 )
 from sift.slices.faces.store_left_out import LeftOutStore
 from sift.slices.swap.landed_folders import folders_made
+from sift.slices.workbench.person_runs import ScanRuns
 from sift.wiring.built import Storage, Understanding
 from sift.wiring.face_subscriptions import build_face_subscriptions
 from sift.wiring.file_actions import Returning
@@ -482,7 +483,7 @@ def build_understanding(
     face_service, face_evidence = _build_faces(
         app, settings, hardware, store, hub, workbench_store, queue
     )
-    board = Workbench()
+    board = Workbench(person_runs=ScanRuns())
     provide(app, wiring.WORKBENCH, board)
     provide(
         app,

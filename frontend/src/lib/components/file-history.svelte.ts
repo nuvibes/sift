@@ -8,10 +8,10 @@ import { OneRead } from '$lib/jobs/one-read';
 import { HISTORY_SETTLE_MS } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
-/* The read keeps the NEWEST `limit` events and answers them oldest first with the total, so a long
-   history loses its top, and "Show earlier" asks again for more, up to what the route accepts. */
+/* The read answers the NEWEST lines oldest first with the total, and "Show earlier" reads the page
+   before the oldest one held, however long the history is. One read holds at most the route's page. */
 const HISTORY_PAGE = 50;
-const HISTORY_MOST = 500;
+const HISTORY_MOST = 200;
 
 /* The least time between two quiet re-reads: a busy library rings a bell every second or so, and
    a thread read on each of them is a read nobody sees the answer of before the next. */
@@ -39,8 +39,8 @@ export class FileHistory {
 		this.events !== null && this.total !== null ? Math.max(0, this.total - this.events.length) : 0
 	);
 
-	/* Offered while the server says there is more, up to what the route accepts. */
-	readonly mayGoFurther = $derived(this.earlier > 0 && this.limit < HISTORY_MOST);
+	/* Offered while the server says there is more. */
+	readonly mayGoFurther = $derived(this.earlier > 0);
 
 	/** How many lines the next Show earlier brings. */
 	readonly nextEarlier = $derived(Math.min(this.earlier, HISTORY_PAGE));
@@ -72,7 +72,7 @@ export class FileHistory {
 		this.asked = wanted;
 		this.failed = false;
 		try {
-			const what = await historyOfAsset(wanted, this.limit);
+			const what = await historyOfAsset(wanted, { limit: Math.min(this.limit, HISTORY_MOST) });
 			// A slower answer for a file already moved on from must not land on the new one.
 			if (wanted === current()) this.landed(what.items, what.total);
 		} catch (error) {
@@ -91,7 +91,7 @@ export class FileHistory {
 		const wanted = current();
 		if (this.events === null || this.asked !== wanted) return;
 		try {
-			const what = await historyOfAsset(wanted, this.limit);
+			const what = await historyOfAsset(wanted, { limit: Math.min(this.limit, HISTORY_MOST) });
 			if (wanted === current() && this.asked === wanted) this.landed(what.items, what.total);
 		} catch {
 			// The thread on screen stays.
@@ -131,10 +131,17 @@ export class FileHistory {
 	}
 
 	async showEarlier(current: () => string): Promise<void> {
-		this.limit = Math.min(this.limit + HISTORY_PAGE, HISTORY_MOST);
+		const wanted = current();
+		const held = this.events?.length ?? 0;
 		this.widening = true;
 		try {
-			await this.reread(current);
+			const what = await historyOfAsset(wanted, { offset: held, limit: HISTORY_PAGE });
+			if (wanted !== current() || this.events === null || this.events.length !== held) return;
+			this.landed([...what.items, ...this.events], what.total);
+			// A quiet re-read keeps as many as are open, as far as one read reaches.
+			this.limit = this.events.length;
+		} catch {
+			// The thread on screen stays.
 		} finally {
 			this.widening = false;
 		}

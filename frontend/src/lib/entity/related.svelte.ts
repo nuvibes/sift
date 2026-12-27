@@ -7,7 +7,9 @@ import {
 	historyOfPhotoSet,
 	historyOfSite,
 	historyOfSong,
-	historyOfTag
+	historyOfTag,
+	type HistoryAsk,
+	type HistoryPage
 } from '$lib/api/history';
 import { fieldOf } from '$lib/components/shell/facet-labels';
 import { LOOP_WORDS, WallWords, WORDS, wordsIn } from '$lib/components/shell/wall-words';
@@ -359,8 +361,8 @@ async function readCounts(
 	}
 }
 
-/** Each kind's thread, at the cap its History tab opens with. */
-const THREADS: Record<EntityKind, (id: string) => Promise<unknown[]>> = {
+/** Each kind's thread, as its History tab reads it. */
+const THREADS: Record<EntityKind, (id: string, ask: HistoryAsk) => Promise<HistoryPage>> = {
 	person: historyOfPerson,
 	tag: historyOfTag,
 	site: historyOfSite,
@@ -369,10 +371,10 @@ const THREADS: Record<EntityKind, (id: string) => Promise<unknown[]>> = {
 	song: historyOfSong
 };
 
-/** The History tab's number: the length of the very thread the tab draws. */
+/** The History tab's number: how many lines the thread has in all, read with one line of it. */
 async function readThread(on: EntityKind, id: string): Promise<number | undefined> {
 	try {
-		return (await THREADS[on](id)).length;
+		return (await THREADS[on](id, { limit: 1 })).total;
 	} catch {
 		return undefined;
 	}
