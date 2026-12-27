@@ -11,6 +11,19 @@ is published.
 
 **Large changes**
 
+- `71b387972` **Sift asks far fewer questions about faces.** A face at least 40% alike is named
+  without a question when its file is already filed for that person, and from 50% alike for
+  someone with ten or more pictures whom nobody else looks like. On a copy of a library of
+  236,000 files the questions from a match fell from 17,313 to 2,087 (88% fewer).
+- `e1ff4c47d` **A group of unnamed faces at least 50% alike to one of your people is named
+  without a question.** History says how many faces Sift named, with Undo.
+- `d64d16cf9` **Naming a group names every face in it.** The faces you pressed are confirmed and
+  the rest are recognized.
+- `fb98f246c` **The Disagreements tab is gone from Organize.** A folder no longer turns a face
+  Sift recognizes into a question.
+- `ea705fd8e` **A person's History is whole, a page at a time, with a search box.** It reads
+  newest first and stopped at 50 lines before. A run over many files is one line that opens to
+  its files, and a file's own History has no limit either.
 - `1667cfad6` **Deleting a person or a Site no longer holds up other saves.** For a Site on 38,968
   files, the delete answers in 0.3 seconds and the Site is gone immediately, while its files come
   off it in the background. The slowest other save beside it took 0.8 seconds, where one waited 94.
@@ -175,6 +188,12 @@ is published.
 
 **Faces**
 
+- `eb39b944b` **A folder Sift files by its faces no longer names a file that shows only other
+  people.**
+- `efb8e270c` **A group is offered to someone from 45% alike, up from 35%.** Under that line
+  about one offer in ten was right.
+- `cdbeb6a34` **A person's card under filed folders counts each file once.** A folder and its own
+  subfolder on one card counted the subfolder's files twice.
 - `1667cfad6` **A stash-box that's turned off isn't asked for starter pictures.** People linked
   only to it leave the count in `Settings > Faces`.
 - `1667cfad6` **Folders named Holiday, Vacation, Family, Friends or Work are never suggested as a
@@ -205,6 +224,8 @@ is published.
 - `a13a1e064` **If Sift stops answering while a page is opening, the page now tries again by
   itself and then says so, instead of staying blank.** Try again is under the message.
 - `97d75f690` **A late answer no longer sends a new sign-in back to the sign-in screen.**
+- `d99d8b942` **Signing in or giving your password again in one tab no longer sends another tab
+  to the sign-in screen or refuses what you were saving there.**
 
 **Other**
 
