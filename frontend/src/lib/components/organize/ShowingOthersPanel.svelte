@@ -284,10 +284,12 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* The row's subject is one cut line; a folder's path and its note are read whole, so they wrap. */
 	.where {
 		display: grid;
 		gap: var(--space-1);
 		min-inline-size: 0;
+		white-space: normal;
 	}
 
 	.path {
