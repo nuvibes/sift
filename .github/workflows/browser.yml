@@ -6,6 +6,9 @@ name: browser
 #
 # This night is apart from the suite's, which runs nothing on a tree that already passed whole.
 #
+# The spec files are dealt into shards (frontend/e2e/shards.json), and each shard runs on a machine
+# of its own, so each has its own server and its own library.
+#
 # A test that fails here is run again, twice at most, as in the suite: one that passes on another
 # try is named in the job's summary, and in the suite's combined list when the suite called.
 
@@ -44,8 +47,13 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       NOT_RUN: ${{ inputs.not_run }}
+      E2E_SHARD: ${{ matrix.shard }}
       # Two browsers at the same time: the runner's four cores are shared with the server under test, and
       # more than it can serve together ends in timeouts that read as failures.
       E2E_WORKERS: "2"
@@ -91,13 +99,13 @@ jobs:
       - uses: ./.github/actions/outcomes
         if: ${{ !cancelled() && env.NOT_RUN == '' }}
         with:
-          name: e2e
+          name: e2e-${{ matrix.shard }}
 
       # What each failed try left: the page as it stood when the assertion gave up, and for a test
       # run again, the recording of its second try.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && env.NOT_RUN == '' }}
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
           path: frontend/test-results/
           retention-days: 7

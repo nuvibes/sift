@@ -477,7 +477,12 @@ E2E_CAP=4
 _e2e() {
   local workers="$CI_JOBS"
   [ "$workers" -gt "$E2E_CAP" ] && workers="$E2E_CAP"
-  ( cd frontend && E2E_WORKERS="$workers" npm run test:e2e )
+  # One shard after another, as the hosted run deals them: each start is a new server and library.
+  local shard a_shard_failed=0
+  for shard in $(node -e "console.log(Object.keys(require('./frontend/e2e/shards.json')).join(' '))"); do
+    ( cd frontend && E2E_SHARD="$shard" E2E_WORKERS="$workers" npm run test:e2e ) || a_shard_failed=1
+  done
+  return "$a_shard_failed"
 }
 _playwright_browsers() { ( cd frontend && npx playwright install chromium ); }
 job_e2e() {

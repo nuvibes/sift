@@ -1,8 +1,20 @@
 import { defineConfig, devices } from '@playwright/test';
 import { PRESSED_VIEWPORTS } from './e2e/widths';
+import shards from './e2e/shards.json' with { type: 'json' };
 
 /* The server the visual comparison photographs, when one is named. See `e2e/visual.spec.ts`. */
 const VISUAL_URL = process.env.VISUAL_URL;
+
+/* One shard's spec files when the environment names a shard, every spec file when it names none.
+   A hosted run starts each shard on a machine of its own, so each has its own server and library. */
+const SHARD = process.env.E2E_SHARD;
+const dealt: Record<string, string[]> = shards;
+if (SHARD !== undefined && dealt[SHARD] === undefined) {
+	throw new Error(
+		`E2E_SHARD is ${SHARD}, and e2e/shards.json has ${Object.keys(dealt).join(', ')}`
+	);
+}
+const SPECS = SHARD === undefined ? undefined : dealt[SHARD];
 
 /* Against the real thing.
  *
@@ -82,7 +94,12 @@ export default defineConfig({
 	},
 
 	projects: [
-		{ name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: 'visual.spec.ts' },
+		{
+			name: 'chromium',
+			use: { ...devices['Desktop Chrome'] },
+			testIgnore: 'visual.spec.ts',
+			...(SPECS ? { testMatch: SPECS.map((file) => `**/${file}`) } : {})
+		},
 		/*
 		 * The visual comparison, run on its own (`npm run visual`) against a server somebody names.
 		 *
