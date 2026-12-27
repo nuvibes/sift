@@ -17,6 +17,7 @@ from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.serving import face_version
 from sift.slices.auth import current_viewer, require_admin
 from sift.slices.faces.models import (
+    AskedBy,
     Attribution,
     PileStatus,
     StartersShow,
@@ -26,6 +27,7 @@ from sift.slices.faces.models import (
 from sift.slices.faces.models_http import (
     MAX_PILE_FACES,
     PILES_PER_PAGE,
+    AskedCount,
     FacesInFile,
     GroupPage,
     GroupReasonView,
@@ -182,6 +184,7 @@ def _to_check_card(item: ToCheckView, art: str) -> ToCheckCard:
         status=item.status,
         person_id=item.person_id,
         source=item.source,
+        asked=[AskedCount(by=by, faces=item.asked[by]) for by in AskedBy if by in item.asked],
         faces=[_card(sighting, art) for sighting in item.faces],
         # The groups a may-be card asks about, closest first, with the faces a Yes
         # confirms and why each is offered. Empty on the other kinds.
@@ -246,6 +249,7 @@ async def to_check(
         offset=offset,
         faces_per_card=MAX_PILE_FACES,
         who=who,
+        reasons=True,
     )
     art = face_version(viewer.cache_stamp)
     of_groups = show is not ToCheckShow.WAITING or not kind or ToCheckKind.GROUP in kind

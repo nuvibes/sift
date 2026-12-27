@@ -8,7 +8,7 @@ import asyncio
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import Viewer
@@ -24,7 +24,7 @@ from sift.kernel.vocabulary import (
     Subject,
 )
 from sift.slices.faces import matching, tuning
-from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind, Vector
+from sift.slices.faces.models import AskedBy, Attribution, PileStatus, ToCheckKind, Vector
 from sift.slices.faces.receipts import (
     IDENTIFIED_QUEUE,
     MADE_FOR_THIS,
@@ -68,6 +68,8 @@ class ToCheckView:
     groups: tuple[GroupMayBe, ...] = ()
     """The groups a MAY_BE card asks about, closest first. See `GroupMayBe`. Empty on every other
     kind, whose question is about faces or a file rather than about several groups together."""
+    asked: Mapping[AskedBy, int] = field(default_factory=dict)
+    """Why a PERSON card's faces are asked about, counted by who asked; the counts are `size`."""
 
 
 #: Why a group may be somebody: the group as a whole comes close to their pictures.

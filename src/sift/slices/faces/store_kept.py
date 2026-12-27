@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.db import Row
+from sift.slices.faces.models import AskedBy
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_FROM_GROUPS, NAMED_GROUPS
 from sift.slices.faces.store_records import StoredTrack, _track
 from sift.slices.faces.store_tracks import TracksStore
@@ -90,6 +91,21 @@ SELECT d.track_id, d.person_id, d.asset_id, d.source, va.concealed
    AND +d.person_id IN (SELECT value FROM json_each(:people))
  ORDER BY d.track_id, d.person_id
  LIMIT :limit OFFSET :offset
+"""
+
+#: How many of each person's questions each asker put, on files this viewer may be shown
+#: (`:reveal` as above). The index is named, or every face of a person is read. A question from
+#: before the asker was written down is told by its number, as `Store.asked` tells it.
+_ASKED_BY = """
+SELECT t.person_id AS person_id,
+       COALESCE(t.asked_by, CASE WHEN t.confidence IS NULL THEN 'group' ELSE 'match' END) AS asker,
+       COUNT(*) AS faces
+  FROM json_each(:people) AS p
+  CROSS JOIN face_tracks AS t INDEXED BY ix_face_tracks_person_suggested
+         ON t.person_id = p.value AND t.attribution = 'suggested'
+  CROSS JOIN viewer_assets AS va ON va.user_id = :viewer AND va.asset_id = t.asset_id
+ WHERE :reveal = 1 OR va.concealed = 0
+ GROUP BY t.person_id, asker
 """
 
 #: The first `?` unnamed faces of each group, in the group's own order: one short range of
@@ -377,6 +393,22 @@ class KeptStore(TracksStore):
         found: dict[str, list[StoredTrack]] = {}
         for track in sorted((_track(row) for row in rows), key=proposed_order):
             found.setdefault(str(track.person_id), []).append(track)
+        return found
+
+    async def askers_of(
+        self, person_ids: Sequence[str], viewer_id: str, *, reveal: bool
+    ) -> dict[str, dict[AskedBy, int]]:
+        """Who put each of these people's questions, counted; a person with none is absent."""
+        wanted = list(dict.fromkeys(person_ids))
+        if not wanted:
+            return {}
+        rows = await self._db.fetch_all(
+            _ASKED_BY,
+            {"people": json.dumps(wanted), "viewer": viewer_id, "reveal": 1 if reveal else 0},
+        )
+        found: dict[str, dict[AskedBy, int]] = {}
+        for row in rows:
+            found.setdefault(str(row["person_id"]), {})[AskedBy(row["asker"])] = int(row["faces"])
         return found
 
     async def unnamed_of(self, pile_ids: Sequence[str]) -> dict[str, int]:

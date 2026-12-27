@@ -19,6 +19,7 @@
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { FACES_WORDS, WallWords, emptyWallSays, wordsIn } from '$lib/components/shell/wall-words';
 	import { answered, decided } from '$lib/organize/organize.svelte';
+	import { whyAsked } from '$lib/organize/why-asked';
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
@@ -271,7 +272,7 @@
 							<!-- How close the best came, on the line a group card ticks on. -->
 							<p class="facts">{surest(person) ?? ''}</p>
 							{#snippet question()}{asked(person)}{/snippet}
-							{#snippet detail()}Sift compared these faces with ones already named.{/snippet}
+							{#snippet detail()}{whyAsked(person.person_name ?? '', person.asked)}{/snippet}
 							<!--
 							Yes leads; the whole refusal and a door to look first sit behind the
 							chevron.

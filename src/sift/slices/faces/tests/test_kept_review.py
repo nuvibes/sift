@@ -281,6 +281,12 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
             "INSERT INTO face_rejections (track_id, person_id, created_at) VALUES ('f1', 'her', 0)"
         )
 
+        await connection.execute(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 40)"
+            " UPDATE face_tracks SET person_id = 'her', attribution = 'suggested'"
+            " WHERE id IN (SELECT 'f' || (i + 100) FROM n)"
+        )
+
         disagreeing = await _plan(
             connection,
             store_kept._DISAGREEING_COUNTS,
@@ -297,6 +303,9 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
         heads = await _plan(connection, store_kept._PILE_HEADS, ('["g1"]', 3))
         from sift.kernel.access.repository import read_waiting
 
+        asking = await _plan(
+            connection, store_kept._ASKED_BY, {"viewer": "u", "reveal": 0, "people": '["her"]'}
+        )
         sizes = await _plan(
             connection,
             read_waiting._SIZES,
@@ -309,6 +318,8 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
     assert not any("TEMP B-TREE" in step for step in heads), heads
     assert any("ix_face_tracks_pile_heads" in step for step in asked), asked
     assert not any("TEMP B-TREE" in step for step in asked), asked
+    assert any("ix_face_tracks_person_suggested" in step for step in asking), asking
+    assert not any(step.startswith("SCAN t") or step.startswith("SCAN va") for step in asking)
     # The kept sizes, sought by viewer, status and vault: one row a group size, never a group.
     assert sizes == [
         "SEARCH face_pile_sizes USING PRIMARY KEY (user_id=? AND status=? AND revealed=?)"

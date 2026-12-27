@@ -674,6 +674,35 @@
         "title": "AskForSwap",
         "type": "object"
       },
+      "AskedBy": {
+        "description": "Who put a question, read only beside `Attribution.SUGGESTED` (`schema._ADD_ASKED_BY`).\n\nMATCH is arithmetic; GROUP a named group's offer; UNDONE a name taken back, never named again on\na number; BOX a stash-box's filing, asked only.",
+        "enum": [
+          "match",
+          "group",
+          "undone",
+          "box"
+        ],
+        "title": "AskedBy",
+        "type": "string"
+      },
+      "AskedCount": {
+        "description": "How many of a `person` card's faces one asker put.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/AskedBy"
+          },
+          "faces": {
+            "title": "Faces",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by",
+          "faces"
+        ],
+        "title": "AskedCount",
+        "type": "object"
+      },
       "AskedThing": {
         "description": "One thing a guest asks for: every file of it they may see when an admin approves.",
         "properties": {
@@ -34091,6 +34120,14 @@
       "ToCheckCard": {
         "description": "One item of the review list, its `kind` saying which of the questions it asks.",
         "properties": {
+          "asked": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AskedCount"
+            },
+            "title": "Asked",
+            "type": "array"
+          },
           "best": {
             "anyOf": [
               {
@@ -34184,6 +34221,7 @@
           "status",
           "person_id",
           "source",
+          "asked",
           "faces",
           "groups"
         ],

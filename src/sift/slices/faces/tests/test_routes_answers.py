@@ -745,6 +745,17 @@ def test_what_was_set_aside_is_a_filter_on_the_review_list(
     assert counted == [1, 1, 1, 1, 0]
 
 
+def test_a_persons_card_says_why_each_face_is_asked(client: TestClient, scene: Scene) -> None:
+    turn_on(client)
+    sign_in(client, "admin")
+    scene.attribute(client, how="suggested")
+    write(db_path(client), [("UPDATE face_tracks SET asked_by = 'undone'", ())])
+
+    (card,) = client.get("/api/faces/to-check", params={"kind": "person"}).json()["items"]
+
+    assert card["asked"] == [{"by": "undone", "faces": card["size"]}]
+
+
 def test_the_review_list_is_empty_with_recognition_off(client: TestClient, scene: Scene) -> None:
     """An install that never turned this on has nothing to check because nothing has looked."""
     sign_in(client, "admin")

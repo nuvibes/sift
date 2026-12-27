@@ -12756,6 +12756,24 @@ export interface components {
             things: components["schemas"]["AskedThing"][];
         };
         /**
+         * AskedBy
+         * @description Who put a question, read only beside `Attribution.SUGGESTED` (`schema._ADD_ASKED_BY`).
+         *
+         *     MATCH is arithmetic; GROUP a named group's offer; UNDONE a name taken back, never named again on
+         *     a number; BOX a stash-box's filing, asked only.
+         * @enum {string}
+         */
+        AskedBy: "match" | "group" | "undone" | "box";
+        /**
+         * AskedCount
+         * @description How many of a `person` card's faces one asker put.
+         */
+        AskedCount: {
+            by: components["schemas"]["AskedBy"];
+            /** Faces */
+            faces: number;
+        };
+        /**
          * AskedThing
          * @description One thing a guest asks for: every file of it they may see when an admin approves.
          */
@@ -27046,6 +27064,11 @@ export interface components {
          * @description One item of the review list, its `kind` saying which of the questions it asks.
          */
         ToCheckCard: {
+            /**
+             * Asked
+             * @default []
+             */
+            asked: components["schemas"]["AskedCount"][];
             /** Best */
             best: number | null;
             /**

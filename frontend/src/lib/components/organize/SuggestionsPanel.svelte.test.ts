@@ -67,6 +67,7 @@ function listing(query: { limit: number; offset?: number; from?: string }) {
 			person_name: 'Ada Lovelace',
 			source: 'folder',
 			best: 0.7,
+			asked: [{ by: 'match', faces: 1 }],
 			faces: [
 				{ track_id: `face-${offset + i}`, asset_id: `a${offset + i}`, started_ms: 0, ended_ms: 0 }
 			]
@@ -108,18 +109,15 @@ afterEach(() => {
 });
 
 it('asks each question in the one card shape, naming the person once', async () => {
-	/* The question names her; the line under it says what she was compared with and how close the
-	   best came, without the name a second time. A card of one face holds the room of two rows of
-	   six, so every question card is one height. */
+	/* The question names her; the line under it says why each face is asked about. A card of one
+	   face holds the room of two rows of six, so every question card is one height. */
 	await render();
 
 	const card = host.querySelector('.wall > li');
 	expect(card?.querySelector('.section-heading')?.textContent?.trim()).toBe(
 		'Does this one face look like Ada Lovelace?'
 	);
-	expect(card?.querySelector('.detail')?.textContent).toBe(
-		'Sift compared these faces with ones already named.'
-	);
+	expect(card?.querySelector('.detail')?.textContent).toBe('1 looks like Ada Lovelace.');
 	expect(card?.querySelector('.facts')?.textContent).toBe('Up to 70% sure');
 	expect(card?.querySelectorAll('.faces > *')).toHaveLength(12);
 	expect(words(card?.querySelector('.foot .lead button'))).toBe('Yes');

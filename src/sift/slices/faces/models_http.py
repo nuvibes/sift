@@ -10,7 +10,7 @@ from pydantic import Field, model_validator
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.reach import BulkWriteDone
 from sift.kernel.wire import HistoryLink, HistoryPiece, Wire
-from sift.slices.faces.models import Attribution, NamedBy, PileStatus, ToCheckKind
+from sift.slices.faces.models import AskedBy, Attribution, NamedBy, PileStatus, ToCheckKind
 
 MAX_PILE_FACES = 12
 
@@ -127,6 +127,13 @@ class MayBeGroup(Wire):
     reasons: list[GroupReasonView] = Field(default=[])
 
 
+class AskedCount(Wire):
+    """How many of a `person` card's faces one asker put."""
+
+    by: AskedBy
+    faces: int
+
+
 class ToCheckCard(Wire):
     """One item of the review list, its `kind` saying which of the questions it asks."""
 
@@ -140,6 +147,8 @@ class ToCheckCard(Wire):
     person_id: str | None = None
     #: Which pass filed that name, for a `mismatch` alone.
     source: str | None = None
+    #: Why a `person` card asks, in `AskedBy`'s order; the counts add up to `size`.
+    asked: list[AskedCount] = Field(default=[])
     faces: list[SightingView] = Field(default=[])
     #: The groups a `may_be` card asks about, closest first; its `id` is the person.
     groups: list[MayBeGroup] = Field(default=[])

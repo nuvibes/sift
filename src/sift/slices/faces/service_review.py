@@ -11,7 +11,7 @@ from sift.kernel.access.repository import MAX_PAGE_SIZE
 from sift.kernel.covers import ChosenCover, chosen_of
 from sift.kernel.log import get_logger
 from sift.slices.faces import tuning
-from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind, ToCheckShow
+from sift.slices.faces.models import AskedBy, Attribution, PileStatus, ToCheckKind, ToCheckShow
 from sift.slices.faces.search import kept, searched_page
 from sift.slices.faces.service_clear_groups import ClearGroupsMixin
 from sift.slices.faces.service_may_be import ToCheckView
@@ -485,8 +485,9 @@ class ReviewMixin(ClearGroupsMixin):
         offset: int = 0,
         faces_per_card: int = 12,
         who: frozenset[str] | None = None,
+        reasons: bool = False,
     ) -> tuple[list[ToCheckView], int, int]:
-        """What is left to check, tiers paged as one list: `(page, total, small groups)`."""
+        """What is left, paged as one list: `(page, total, small groups)`. `reasons`: who asked."""
         if not await self.enabled():
             return [], 0, 0
         begin = max(0, offset)
@@ -520,6 +521,7 @@ class ReviewMixin(ClearGroupsMixin):
                 who=who,
             )
             if room > 0:
+                asked = await self._askers(viewer, rows[:room]) if reasons else {}
                 page.extend(
                     ToCheckView(
                         kind=ToCheckKind.PERSON,
@@ -528,6 +530,7 @@ class ReviewMixin(ClearGroupsMixin):
                         faces=faces,
                         person_name=name,
                         best=best,
+                        asked=asked.get(person_id, {}),
                     )
                     for person_id, name, size, best, faces in rows[:room]
                 )
@@ -552,6 +555,16 @@ class ReviewMixin(ClearGroupsMixin):
             )
             page.extend(groups)
         return page, mismatch_total + people_total + may_be_total + group_total, small_groups
+
+    async def _askers(
+        self, viewer: Viewer, rows: Sequence[tuple[str, str, int, float | None, list[Sighting]]]
+    ) -> dict[str, dict[AskedBy, int]]:
+        """Who asked about each person on a page, over the faces their number counts."""
+        return await self._store.askers_of(
+            [row[0] for row in rows],
+            viewer.id,
+            reveal=self._repository.reveals_named_rows(viewer),
+        )
 
     async def _group_tier(
         self, viewer: Viewer, *, room: int, offset: int, faces_per_card: int

@@ -35,6 +35,7 @@ function face(id: string): MayBeFace {
 function card() {
 	return {
 		kind: 'may_be' as const,
+		asked: [] as { by: 'match'; faces: number }[],
 		id: 'person-1',
 		size: 12,
 		person_name: 'Wren Halloway',
