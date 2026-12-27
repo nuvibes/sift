@@ -261,6 +261,23 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
     ) -> int:
         """Refuse a run a paced page at a time: one write a page with the receipt in it, then the
         page's files settled once. How many faces were refused."""
+        refused = 0
+        moved: list[str] = []
+        try:
+            refused = await self._refuse_each_page(person_id, refusing, receipt, moved)
+        finally:
+            # Once for the run, a cut one included: a large set is refreshed by a task.
+            if moved:
+                await self._reindexer.touched_many(moved)
+        return refused
+
+    async def _refuse_each_page(
+        self,
+        person_id: str,
+        refusing: Sequence[_Refused],
+        receipt: RefusalReceipt,
+        moved: list[str],
+    ) -> int:
         by_id = {face.track_id: face for face in refusing}
         pacer = PagePacer(PRESS_FIRST_PAGE, most=_REFUSED_PER_WRITE, target_ms=PRESS_HOLD_TARGET_MS)
         done = refused = 0
@@ -282,7 +299,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 gone = await self._store.refuse_page(person_id, ids, digests, receipt=written)
             pacer.held(held.ms)
             refused += len(gone)
-            await self._settle_all([by_id[one].asset_id for one in gone])
+            await self._settle_all([by_id[one].asset_id for one in gone], moved_into=moved)
         return refused
 
     async def _record_refusal(

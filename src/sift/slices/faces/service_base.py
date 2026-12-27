@@ -321,13 +321,17 @@ class FaceServiceBase:
         await self._store.set_status(asset_id, status, identified)
         return status
 
-    async def _settle_all(self, asset_ids: Sequence[str]) -> None:
-        """`_settle` for a batch of files, in two reads and two transactions a page."""
+    async def _settle_all(
+        self, asset_ids: Sequence[str], *, moved_into: list[str] | None = None
+    ) -> None:
+        """`_settle` for a batch of files, in two reads and two transactions a page. A run of many
+        pages hands `moved_into`: the files whose People moved are gathered there and the caller
+        refreshes the search index once for the run, not once a file."""
         wanted = list(dict.fromkeys(asset_ids))
         for start in range(0, len(wanted), _SETTLED_PER_WRITE):
-            await self._settle_page(wanted[start : start + _SETTLED_PER_WRITE])
+            await self._settle_page(wanted[start : start + _SETTLED_PER_WRITE], moved_into)
 
-    async def _settle_page(self, wanted: list[str]) -> None:
+    async def _settle_page(self, wanted: list[str], moved_into: list[str] | None = None) -> None:
         held = await self._store.tracks_in_files(wanted)
         await self._store.set_statuses(
             {asset_id: _standing(tracks) for asset_id, tracks in held.items()}
@@ -335,6 +339,9 @@ class FaceServiceBase:
         moved = await self._store.reconcile_people_of(wanted)
         for asset_id, (added, removed) in moved.items():
             if not added and not removed:
+                continue
+            if moved_into is not None:
+                moved_into.append(asset_id)
                 continue
             # After the write; a failing reindex is swallowed by the seam.
             await self._reindexer.touched(asset_id)
