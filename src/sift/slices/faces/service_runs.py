@@ -45,6 +45,7 @@ from sift.slices.faces.service_decisions import (
 )
 from sift.slices.faces.service_identified import IdentifiedMixin
 from sift.slices.faces.store import NAMES_THE_FILE, PersonFace, Stamp
+from sift.slices.faces.store_refusals import GoingBack
 
 log = get_logger(__name__)
 
@@ -516,26 +517,33 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         refusal is forgotten. The pictures it had filed are `put_back_what_a_no_took`'s.
         """
         await self._require_enabled()
-        taken: list[str] = []
-        found = await self._store.tracks(list(confidence))
-        for track_id in dict.fromkeys(confidence):
-            track = found.get(track_id)
-            if track is None or track.person_id is not None:
-                continue
-            word = attribution.get(track_id)
-            back = _WORDS.get(word or "", Attribution.SUGGESTED)
-            await self._store.forget_rejection(track_id, person_id)
-            if back is Attribution.CONFIRMED:
-                await self._store.remember_confirmation(track_id, person_id)
-            await self._store.attribute(
+        going = [
+            GoingBack(
                 track_id,
-                person_id,
-                confidence=confidence[track_id],
-                attribution=back,
-                named_at=(named_at or {}).get(track_id, Stamp.NOW),
-                named_by=(named_by or {}).get(track_id),
+                _WORDS.get(attribution.get(track_id) or "", Attribution.SUGGESTED),
+                confidence[track_id],
+                (named_by or {}).get(track_id),
+                (named_at or {}).get(track_id, Stamp.NOW),
             )
-            taken.append(track.asset_id)
-        await self._settle_all(taken)
-        log.info("faces.refusal_undone", person_id=person_id, faces=len(taken))
-        return len(taken)
+            for track_id in dict.fromkeys(confidence)
+        ]
+        pacer = PagePacer(PRESS_FIRST_PAGE, most=_REFUSED_PER_WRITE, target_ms=PRESS_HOLD_TARGET_MS)
+        done = back = 0
+        moved: list[str] = []
+        try:
+            while done < len(going):
+                if done:
+                    await asyncio.sleep(pacer.pause)
+                page = going[done : done + pacer.size]
+                done += len(page)
+                with timed_writes() as held:
+                    files = await self._store.unrefuse_page(person_id, page)
+                pacer.held(held.ms)
+                back += len(files)
+                await self._settle_all(files, moved_into=moved)
+        finally:
+            # Once for the run, a cut one included: a large set is refreshed by a task.
+            if moved:
+                await self._reindexer.touched_many(moved)
+        log.info("faces.refusal_undone", person_id=person_id, faces=back)
+        return back

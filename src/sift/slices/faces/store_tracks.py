@@ -228,6 +228,50 @@ _CROP_OF_TRACK = point_read(
 )
 
 
+_ATTRIBUTE = (
+    "UPDATE face_tracks SET person_id = ?, confidence = ?, attribution = ?, "
+    "asked_by = COALESCE(?, asked_by), named_by = ?, attributed_at = ? WHERE id = ?"
+)
+
+
+def _attributed(
+    track_id: str,
+    person_id: str | None,
+    confidence: float | None,
+    attribution: Attribution | None,
+    asked_by: AskedBy | None,
+    named_by: NamedBy | None,
+    when: int | Stamp | None,
+) -> tuple[object, ...]:
+    return (
+        person_id,
+        confidence if person_id else None,
+        attribution.value if attribution and person_id else None,
+        _asker(asked_by, person_id, attribution),
+        _giver(named_by, person_id, attribution),
+        # Cleared with the rest when the person comes off, so "recognized lately" cannot
+        # list an appearance nobody is attached to any more.
+        when if person_id else None,
+        track_id,
+    )
+
+
+async def put_name_back_on(
+    connection: Connection,
+    track_id: str,
+    person_id: str,
+    *,
+    confidence: float | None,
+    attribution: Attribution,
+    named_by: NamedBy | None,
+    when: int | Stamp | None,
+) -> None:
+    """`TracksStore.attribute` for an Undo putting a name back, inside the caller's write."""
+    await connection.execute(
+        _ATTRIBUTE, _attributed(track_id, person_id, confidence, attribution, None, named_by, when)
+    )
+
+
 class TracksStore(PicturesStore):
     """Reading the faces a pass kept, and writing who each one is."""
 
@@ -442,19 +486,8 @@ class TracksStore(PicturesStore):
         """
         when = now_ms() if named_at is Stamp.NOW else named_at
         await self._db.execute(
-            "UPDATE face_tracks SET person_id = ?, confidence = ?, attribution = ?, "
-            "asked_by = COALESCE(?, asked_by), named_by = ?, attributed_at = ? WHERE id = ?",
-            (
-                person_id,
-                confidence if person_id else None,
-                attribution.value if attribution and person_id else None,
-                _asker(asked_by, person_id, attribution),
-                _giver(named_by, person_id, attribution),
-                # Cleared with the rest when the person comes off, so "recognized lately" cannot
-                # list an appearance nobody is attached to any more.
-                when if person_id else None,
-                track_id,
-            ),
+            _ATTRIBUTE,
+            _attributed(track_id, person_id, confidence, attribution, asked_by, named_by, when),
         )
 
     async def forget_attribution_without_a_person(self) -> int:

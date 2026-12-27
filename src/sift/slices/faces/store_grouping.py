@@ -61,6 +61,32 @@ _CORRECT_SIZES = (
 )
 
 
+async def remember_confirmation_on(connection: Connection, track_id: str, person_id: str) -> None:
+    """`ByHandStore.remember_confirmation`, inside the caller's write."""
+    rows = list(
+        await connection.execute_fetchall(
+            "SELECT t.asset_id AS asset_id, d.embedding AS embedding FROM face_tracks AS t "
+            "JOIN face_detections AS d ON d.track_id = t.id "
+            "WHERE t.id = ? ORDER BY d.quality DESC, d.id LIMIT 1",
+            (track_id,),
+        )
+    )
+    if not rows:
+        return
+    asset_id = str(rows[0]["asset_id"])
+    await connection.execute(
+        "DELETE FROM face_confirmations WHERE asset_id = ? AND person_id = ? AND embedding = ?",
+        (asset_id, person_id, bytes(rows[0]["embedding"])),
+    )
+    await connection.execute(
+        "INSERT INTO face_confirmations "
+        "(id, asset_id, person_id, embedding, recognizer, created_at) "
+        "VALUES (?, ?, ?, ?, "
+        "(SELECT s.recognizer FROM face_scans AS s WHERE s.asset_id = ?), ?)",
+        (new_id(), asset_id, person_id, bytes(rows[0]["embedding"]), asset_id, now_ms()),
+    )
+
+
 async def forget_confirmation_on(connection: Connection, track_id: str, person_id: str) -> int:
     """`ByHandStore.forget_confirmation`, inside the caller's write."""
     rows = list(
@@ -407,36 +433,7 @@ class ByHandStore(PicturesStore):
         one row rather than three.
         """
         async with self._db.write() as connection:
-            rows = list(
-                await connection.execute_fetchall(
-                    "SELECT t.asset_id AS asset_id, d.embedding AS embedding FROM face_tracks AS t "
-                    "JOIN face_detections AS d ON d.track_id = t.id "
-                    "WHERE t.id = ? ORDER BY d.quality DESC, d.id LIMIT 1",
-                    (track_id,),
-                )
-            )
-            if not rows:
-                return
-            asset_id = str(rows[0]["asset_id"])
-            await connection.execute(
-                "DELETE FROM face_confirmations WHERE asset_id = ? AND person_id = ? "
-                "AND embedding = ?",
-                (asset_id, person_id, bytes(rows[0]["embedding"])),
-            )
-            await connection.execute(
-                "INSERT INTO face_confirmations "
-                "(id, asset_id, person_id, embedding, recognizer, created_at) "
-                "VALUES (?, ?, ?, ?, "
-                "(SELECT s.recognizer FROM face_scans AS s WHERE s.asset_id = ?), ?)",
-                (
-                    new_id(),
-                    asset_id,
-                    person_id,
-                    bytes(rows[0]["embedding"]),
-                    asset_id,
-                    now_ms(),
-                ),
-            )
+            await remember_confirmation_on(connection, track_id, person_id)
 
     async def forget_confirmation(self, track_id: str, person_id: str) -> int:
         """Stop re-applying a name. What taking one off has to do as well as clearing the row.

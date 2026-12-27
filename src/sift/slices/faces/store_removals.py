@@ -52,6 +52,20 @@ _REJECTIONS_OF = (
 )
 
 
+async def forget_rejection_on(connection: Connection, track_id: str, person_id: str) -> None:
+    """`RemovalsStore.forget_rejection`, inside the caller's write."""
+    await connection.execute(
+        "DELETE FROM face_rejected WHERE person_id = ? "
+        "AND asset_id = (SELECT asset_id FROM face_tracks WHERE id = ?) "
+        "AND embedding IN (SELECT embedding FROM face_detections WHERE track_id = ?)",
+        (person_id, track_id, track_id),
+    )
+    await connection.execute(
+        "DELETE FROM face_rejections WHERE track_id = ? AND person_id = ?",
+        (track_id, person_id),
+    )
+
+
 async def reject_on(connection: Connection, track_id: str, person_id: str, when: int) -> bool:
     """`RemovalsStore.reject`, inside the caller's write. True where the refusal is new."""
     written = list(
@@ -461,16 +475,7 @@ class RemovalsStore(TracksStore):
         # AND ITS MEMORY, or the refusal comes back at the next scan. Matched against every face of
         # the appearance: a pass since may have found a clearer one than the press remembered.
         async with self._db.write() as connection:
-            await connection.execute(
-                "DELETE FROM face_rejected WHERE person_id = ? "
-                "AND asset_id = (SELECT asset_id FROM face_tracks WHERE id = ?) "
-                "AND embedding IN (SELECT embedding FROM face_detections WHERE track_id = ?)",
-                (person_id, track_id, track_id),
-            )
-            await connection.execute(
-                "DELETE FROM face_rejections WHERE track_id = ? AND person_id = ?",
-                (track_id, person_id),
-            )
+            await forget_rejection_on(connection, track_id, person_id)
 
     async def rejections_of(self, track_ids: Sequence[str]) -> dict[str, set[str]]:
         """`rejections` for some faces only: what a pass over one file asks, one seek a face."""
