@@ -128,7 +128,6 @@ describe('telling files what their copies know', () => {
 
 		await view.loadCarry();
 		expect(view.carry).toEqual({ groups: 2, files: 3 });
-		expect(view.loaded).toBe(true);
 
 		expect(await view.carryEverywhere()).toEqual({ files: 3 });
 		expect(api.post).toHaveBeenCalledWith('/dedup/carry/all');

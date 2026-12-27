@@ -106,14 +106,20 @@
 </script>
 
 <section>
-	<Problem message={problem ?? refused.problem} />
+	<Problem
+		failure={problem === undefined ? refused.failure : null}
+		message={problem ?? refused.rereadProblem}
+	/>
 
 	<!-- No sentence here: the screen above draws the card's own, which says exactly this (see
 	     `SkippedQueue.survey`), and one fact gets one wording. -->
 	{#if refused.loading && !refused.loaded}
 		<Skeleton lines={3} />
 	{:else if !refused.loaded}
-		<Problem message="Skipped files couldn't be loaded. Reload the page to try again." />
+		<Problem
+			failure={refused.failure}
+			message="Skipped files couldn't be loaded. Reload the page to try again."
+		/>
 	{:else if refused.skippedCount === 0}
 		<Empty scope="page" icon="rule_folder" title="Nothing skipped">
 			Files Sift can't import, and files you removed from Sift, appear here.

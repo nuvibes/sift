@@ -57,6 +57,7 @@
 		"duplicates.spec.ts",
 		"faces.spec.ts",
 		"fault-reference.spec.ts",
+		"fault-screens.spec.ts",
 		"file-history.spec.ts",
 		"filter-panel-room.spec.ts",
 		"first-run.spec.ts",

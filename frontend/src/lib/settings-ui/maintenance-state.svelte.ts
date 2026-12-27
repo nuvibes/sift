@@ -154,7 +154,15 @@ export class Maintenance {
 	loaded = $state(false);
 	loading = $state(false);
 	problem = $state<string | null>(null);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	busy = $state(false);
+
+	/** The problem of a list already on screen. A first read that failed is said in the list's own
+	 * place, so one failure is one line. */
+	get rereadProblem(): string | null {
+		return this.loaded ? this.problem : null;
+	}
 
 	/* Each half on its own, because the two live on different cards. */
 
@@ -216,23 +224,9 @@ export class Maintenance {
 			this.loading = false;
 			return true;
 		} catch (error) {
-			this.problem = refusal(error);
+			[this.problem, this.failure] = [refusal(error), error];
 			this.loading = false;
 			return false;
-		}
-	}
-
-	async #reading(work: () => Promise<void>): Promise<void> {
-		this.loading = true;
-		this.problem = null;
-		try {
-			await work();
-			/* Only now. */
-			this.loaded = true;
-		} catch (error) {
-			this.problem = refusal(error);
-		} finally {
-			this.loading = false;
 		}
 	}
 
@@ -398,12 +392,15 @@ export class Maintenance {
 		}
 	}
 
-	/** How many files could be told what their twin already knows. */
+	/** How many files could be told what their twin already knows. Read beside the list, so it never
+	 * says whether the list has been read. */
 	async loadCarry(): Promise<void> {
-		await this.#reading(async () => {
+		try {
 			const totals = await api.get<components['schemas']['CarryTotals']>('/dedup/carry');
 			this.carry = { groups: totals.groups, files: totals.files };
-		});
+		} catch (error) {
+			[this.problem, this.failure] = [refusal(error), error];
+		}
 	}
 
 	/** Carry every one of them, once. How many files gained something, or why not. */

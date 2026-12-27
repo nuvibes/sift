@@ -106,7 +106,15 @@ export class Refused {
 	loaded = $state(false);
 	loading = $state(false);
 	problem = $state<string | null>(null);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	busy = $state(false);
+
+	/** The problem of a list already on screen. A first read that failed is said in the list's own
+	 * place, so one failure is one line. */
+	get rereadProblem(): string | null {
+		return this.loaded ? this.problem : null;
+	}
 
 	/** How many files are in the second pile, across every library folder. */
 	get skippedCount(): number {
@@ -139,7 +147,7 @@ export class Refused {
 			   "nothing has been quarantined" on the strength of a request that was refused. */
 			this.loaded = true;
 		} catch (error) {
-			this.problem = refusal(error);
+			[this.problem, this.failure] = [refusal(error), error];
 		} finally {
 			this.loading = false;
 		}

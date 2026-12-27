@@ -353,7 +353,10 @@
 </script>
 
 <section bind:this={panel}>
-	<Problem message={problem ?? view.problem} />
+	<Problem
+		failure={problem === undefined ? view.failure : null}
+		message={problem ?? view.rereadProblem}
+	/>
 	<NotDeletedList files={stayed.files} noun="files" why="The folder may be read-only." />
 
 	<!-- The bar over the list: the rule, the queue and the one press that settles this page. -->
@@ -500,7 +503,10 @@
 		<Skeleton lines={3} />
 	{:else if !view.loaded}
 		<!-- Not "nothing to review": a failed read says nothing about the library. -->
-		<Problem message="Duplicates couldn't be loaded. Reload the page to try again." />
+		<Problem
+			failure={view.failure}
+			message="Duplicates couldn't be loaded. Reload the page to try again."
+		/>
 	{:else if view.groups.length === 0}
 		<Empty scope="block">
 			{#if needsYou}
