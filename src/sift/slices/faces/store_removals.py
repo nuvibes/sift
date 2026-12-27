@@ -52,6 +52,47 @@ _REJECTIONS_OF = (
 )
 
 
+async def reject_on(connection: Connection, track_id: str, person_id: str, when: int) -> bool:
+    """`RemovalsStore.reject`, inside the caller's write. True where the refusal is new."""
+    written = list(
+        await connection.execute_fetchall(
+            "INSERT INTO face_rejections (track_id, person_id, created_at) "
+            "VALUES (?, ?, ?) ON CONFLICT(track_id, person_id) DO NOTHING RETURNING track_id",
+            (track_id, person_id, when),
+        )
+    )
+    # REMEMBERED BY DESCRIPTION, as a name is (`remember_confirmation`), so a rescan puts it
+    # back; only a refusal this press wrote, or one decision would hold two memories.
+    if written:
+        faces = list(
+            await connection.execute_fetchall(
+                "SELECT t.asset_id AS asset_id, d.embedding AS embedding "
+                "FROM face_tracks AS t JOIN face_detections AS d ON d.track_id = t.id "
+                "WHERE t.id = ? ORDER BY d.quality DESC, d.id LIMIT 1",
+                (track_id,),
+            )
+        )
+        if faces:
+            asset_id = str(faces[0]["asset_id"])
+            await connection.execute(
+                "INSERT INTO face_rejected "
+                "(id, asset_id, person_id, embedding, recognizer, created_at) "
+                "VALUES (?, ?, ?, ?, "
+                "(SELECT s.recognizer FROM face_scans AS s WHERE s.asset_id = ?), ?)",
+                (new_id(), asset_id, person_id, bytes(faces[0]["embedding"]), asset_id, when),
+            )
+    await connection.execute(
+        "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL, "
+        "named_by = NULL WHERE id = ? AND person_id = ?",
+        (track_id, person_id),
+    )
+    # A "no" about somebody Sift knew only by STARTERS retires them in this transaction: the
+    # question came from those pictures, linked on a name. Only a refusal written now.
+    if written:
+        await connection.execute(_RETIRE_STARTERS, (when, person_id))
+    return bool(written)
+
+
 class RemovalsStore(TracksStore):
     """Taking things back, and a file's People reconciled with its faces after."""
 
@@ -326,52 +367,8 @@ class RemovalsStore(TracksStore):
         """
         if await self.track(track_id) is None:
             return False
-        when = now_ms()
-        # One transaction for the refusal, its memory and the name coming off.
         async with self._db.write() as connection:
-            written = list(
-                await connection.execute_fetchall(
-                    "INSERT INTO face_rejections (track_id, person_id, created_at) "
-                    "VALUES (?, ?, ?) ON CONFLICT(track_id, person_id) DO NOTHING RETURNING track_id",
-                    (track_id, person_id, when),
-                )
-            )
-            # REMEMBERED BY DESCRIPTION, as a name is (`remember_confirmation`), so a rescan puts it
-            # back; only a refusal this press wrote, or one decision would hold two memories.
-            if written:
-                faces = list(
-                    await connection.execute_fetchall(
-                        "SELECT t.asset_id AS asset_id, d.embedding AS embedding "
-                        "FROM face_tracks AS t JOIN face_detections AS d ON d.track_id = t.id "
-                        "WHERE t.id = ? ORDER BY d.quality DESC, d.id LIMIT 1",
-                        (track_id,),
-                    )
-                )
-                if faces:
-                    asset_id = str(faces[0]["asset_id"])
-                    await connection.execute(
-                        "INSERT INTO face_rejected "
-                        "(id, asset_id, person_id, embedding, recognizer, created_at) "
-                        "VALUES (?, ?, ?, ?, "
-                        "(SELECT s.recognizer FROM face_scans AS s WHERE s.asset_id = ?), ?)",
-                        (
-                            new_id(),
-                            asset_id,
-                            person_id,
-                            bytes(faces[0]["embedding"]),
-                            asset_id,
-                            when,
-                        ),
-                    )
-            await connection.execute(
-                "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL, "
-                "named_by = NULL WHERE id = ? AND person_id = ?",
-                (track_id, person_id),
-            )
-            # A "no" about somebody Sift knew only by STARTERS retires them in this transaction: the
-            # question came from those pictures, linked on a name. Only a refusal written now.
-            if written:
-                await connection.execute(_RETIRE_STARTERS, (when, person_id))
+            await reject_on(connection, track_id, person_id, now_ms())
             # The question this answered leaves Faces on every admin's other tabs, named or not.
             announce(EVERY_ADMIN, About.LIBRARY)
         return True

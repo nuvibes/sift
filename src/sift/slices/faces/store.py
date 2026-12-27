@@ -35,6 +35,7 @@ from sift.slices.faces.store_records import (
     now_ms,
 )
 from sift.slices.faces.store_references import ReferencesStore
+from sift.slices.faces.store_refusals import RefusalsStore
 from sift.slices.faces.store_removals import RemovalsStore
 from sift.slices.faces.store_showing_others import ShowingOthersStore
 
@@ -60,6 +61,7 @@ __all__ = [
 class Store(
     FoundStore,
     RemovalsStore,
+    RefusalsStore,
     ShowingOthersStore,
     KeptStore,
     PilesStore,

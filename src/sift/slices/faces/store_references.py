@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -75,6 +76,25 @@ _PEOPLE_WITH_CHOSEN_REFERENCES = splice(
 #: A person's references one face gave: by the face's claim, and by one of its pictures.
 _DROP_CLAIMED = "DELETE FROM face_references WHERE person_id = ? AND track_id = ? RETURNING *"
 _DROP_PICTURED = "DELETE FROM face_references WHERE person_id = ? AND crop_digest = ? RETURNING *"
+
+
+async def drop_references_on(
+    connection: Connection,
+    person_id: str,
+    track_id: str,
+    digests: Sequence[str],
+    kept: list[dict[str, object]] | None,
+) -> int:
+    """`ReferencesStore.remove_references_from_track`, inside the caller's write, the face's
+    pictures already read (`picture_digests`). How many rows went."""
+    gone = 0
+    drops = [(_DROP_CLAIMED, track_id), *((_DROP_PICTURED, digest) for digest in digests)]
+    for sql, key in drops:
+        removed = list(await connection.execute_fetchall(sql, (person_id, key)))
+        gone += len(removed)
+        if kept is not None:
+            kept += [{**kept_reference(row), "face": track_id} for row in removed]
+    return gone
 
 
 class ReferencesStore(StrengthStore):
@@ -724,27 +744,29 @@ class ReferencesStore(StrengthStore):
         whose receipt names the rows its press created uses `remove_references_by_id` instead. Each
         row removed is added to `kept` with the face it went with, for `put_references_back_on`.
         """
-        rows = await self._db.fetch_all(
-            "SELECT crop_path FROM face_detections WHERE track_id = ?", (track_id,)
-        )
-
-        # The pictures are read first and the deletes run together on the WRITE connection: a
-        # statement that writes through a borrowed read connection collides with the writer and
-        # fails with "database is locked".
-        def read() -> list[str]:
-            paths = self._resolve_all(str(row["crop_path"] or "") for row in rows)
-            return [_digest(picture) for picture in _read_pictures(paths)]
-
-        digests = await asyncio.to_thread(read)
-        gone = 0
-        drops = [(_DROP_CLAIMED, track_id), *((_DROP_PICTURED, digest) for digest in digests)]
+        digests = (await self.picture_digests([track_id])).get(track_id, [])
         async with self._db.write() as connection:
-            for sql, key in drops:
-                removed = list(await connection.execute_fetchall(sql, (person_id, key)))
-                gone += len(removed)
-                if kept is not None:
-                    kept += [{**kept_reference(row), "face": track_id} for row in removed]
-        return gone
+            return await drop_references_on(connection, person_id, track_id, digests, kept)
+
+    async def picture_digests(self, track_ids: Sequence[str]) -> dict[str, list[str]]:
+        """What each face's pictures hash to, read off the disk before a write that takes its
+        references back: a write that reads files would hold the writer for the read."""
+        rows = await self._db.fetch_all(
+            "SELECT track_id, crop_path FROM face_detections"
+            " WHERE track_id IN (SELECT value FROM json_each(?))",
+            (json.dumps(list(dict.fromkeys(track_ids))),),
+        )
+        paths: dict[str, list[str]] = {}
+        for row in rows:
+            paths.setdefault(str(row["track_id"]), []).append(str(row["crop_path"] or ""))
+
+        def read() -> dict[str, list[str]]:
+            return {
+                track_id: [_digest(one) for one in _read_pictures(self._resolve_all(held))]
+                for track_id, held in paths.items()
+            }
+
+        return await asyncio.to_thread(read)
 
     async def put_references_back_on(
         self,

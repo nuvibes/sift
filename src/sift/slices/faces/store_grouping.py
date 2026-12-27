@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
-from sift.kernel.db import in_clause
+from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.slices.faces import recognize, tracking
 from sift.slices.faces.models import (
@@ -59,6 +59,28 @@ _CORRECT_SIZES = (
     "(SELECT COUNT(*) FROM face_tracks "
     "  WHERE pile_id = face_piles.id AND person_id IS NULL)"
 )
+
+
+async def forget_confirmation_on(connection: Connection, track_id: str, person_id: str) -> int:
+    """`ByHandStore.forget_confirmation`, inside the caller's write."""
+    rows = list(
+        await connection.execute_fetchall(
+            "SELECT t.asset_id AS asset_id, d.embedding AS embedding FROM face_tracks AS t "
+            "JOIN face_detections AS d ON d.track_id = t.id "
+            "WHERE t.id = ? ORDER BY d.quality DESC, d.id LIMIT 1",
+            (track_id,),
+        )
+    )
+    if not rows:
+        return 0
+    gone = list(
+        await connection.execute_fetchall(
+            "DELETE FROM face_confirmations WHERE asset_id = ? AND person_id = ? "
+            "AND embedding = ? RETURNING id",
+            (str(rows[0]["asset_id"]), person_id, bytes(rows[0]["embedding"])),
+        )
+    )
+    return len(gone)
 
 
 class ByHandStore(PicturesStore):
@@ -424,24 +446,7 @@ class ByHandStore(PicturesStore):
         it came undone later with nothing to say why. The same trap restoring an ignored pile has.
         """
         async with self._db.write() as connection:
-            rows = list(
-                await connection.execute_fetchall(
-                    "SELECT t.asset_id AS asset_id, d.embedding AS embedding FROM face_tracks AS t "
-                    "JOIN face_detections AS d ON d.track_id = t.id "
-                    "WHERE t.id = ? ORDER BY d.quality DESC, d.id LIMIT 1",
-                    (track_id,),
-                )
-            )
-            if not rows:
-                return 0
-            gone = list(
-                await connection.execute_fetchall(
-                    "DELETE FROM face_confirmations WHERE asset_id = ? AND person_id = ? "
-                    "AND embedding = ? RETURNING id",
-                    (str(rows[0]["asset_id"]), person_id, bytes(rows[0]["embedding"])),
-                )
-            )
-        return len(gone)
+            return await forget_confirmation_on(connection, track_id, person_id)
 
     async def confirmations_for(self, asset_id: str) -> list[tuple[str, Vector]]:
         """Who was named in this file, by description: the person, and the face they were named on.

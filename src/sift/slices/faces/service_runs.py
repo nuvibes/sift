@@ -4,14 +4,21 @@ match standing for her, and taking such an answer back, each with its receipt.""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Collection, Mapping, Sequence
-from typing import NamedTuple
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.sentences import counted_faces, the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
+from sift.kernel.db import Connection
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PagePacer,
+    timed_writes,
+)
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES, RECEIPT_FACES, Subject
 from sift.slices.faces.models import Attribution, NamedBy
@@ -19,9 +26,15 @@ from sift.slices.faces.receipts import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,
     IDENTIFIED_QUEUE,
-    REFUSED_FACES,
     REFUSED_GROUPS,
 )
+from sift.slices.faces.refusing import (
+    RefusalReceipt,
+    refusal_detail,
+    refusal_payload,
+)
+from sift.slices.faces.refusing import Refused as _Refused
+from sift.slices.faces.refusing import said_no as _said_no
 from sift.slices.faces.service_base import _face_answered
 from sift.slices.faces.service_decisions import (
     ONE_FACE,
@@ -37,21 +50,8 @@ log = get_logger(__name__)
 
 _WORDS = {one.value: one for one in Attribution}
 
-
-class _Refused(NamedTuple):
-    """One refused face as it stood before, which is what its receipt keeps."""
-
-    track_id: str
-    asset_id: str
-    confidence: float | None
-    attribution: Attribution | None
-    named_at: int | None
-    named_by: NamedBy | None
-
-
-def _said_no(faces: int, name: str) -> str:
-    """The title of a No about faces, which `worded.identified_said` reads back."""
-    return f"You said {counted_faces(faces)} {'is' if faces == 1 else 'are'} not {name}"
+#: The most faces one page of a No refuses in a write; the pacer starts lower.
+_REFUSED_PER_WRITE = 500
 
 
 def _narrowed(theirs: list[PersonFace], only: Collection[str] | None) -> list[PersonFace]:
@@ -235,20 +235,55 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             for face in theirs
             if face.track_id in standing
         ]
-        refused = len(refusing)
-        taken = Taken()
-        for face in refusing:
-            await self.reject(face.track_id, person_id, taken=taken)
-        receipt = ""
+        if not refusing:
+            return RunAnswered(changed=0)
+        name = await self.name_of(viewer, person_id) or ""
+        receipt = RefusalReceipt(
+            self._recorder,
+            viewer.id,
+            person_id,
+            name,
+            asked=len(refusing),
+            starters=await self._store.starters_in_use(person_id),
+        )
+        refused = await self._refuse_pages(person_id, refusing, receipt)
         if refused:
-            receipt = await self._record_refusal(viewer, person_id, refusing, taken)
             log.info(
                 "faces.run_refused",
                 person_id=person_id,
                 refused=refused,
                 attributions=[one.value for one in attributions],
             )
-        return RunAnswered(changed=refused, decision_id=receipt)
+        return RunAnswered(changed=refused, decision_id=receipt.id)
+
+    async def _refuse_pages(
+        self, person_id: str, refusing: Sequence[_Refused], receipt: RefusalReceipt
+    ) -> int:
+        """Refuse a run a paced page at a time: one write a page with the receipt in it, then the
+        page's files settled once. How many faces were refused."""
+        by_id = {face.track_id: face for face in refusing}
+        pacer = PagePacer(PRESS_FIRST_PAGE, most=_REFUSED_PER_WRITE, target_ms=PRESS_HOLD_TARGET_MS)
+        done = refused = 0
+        while done < len(refusing):
+            if done:
+                await asyncio.sleep(pacer.pause)
+            page = refusing[done : done + pacer.size]
+            done += len(page)
+            ids = [face.track_id for face in page]
+            # Read off the disk before the write, which would otherwise hold the writer for it.
+            digests = await self._store.picture_digests(ids)
+
+            async def written(
+                connection: Connection, gone: Sequence[str], went: Sequence[dict[str, object]]
+            ) -> None:
+                await receipt.on_page(connection, [by_id[one] for one in gone], went)
+
+            with timed_writes() as held:
+                gone = await self._store.refuse_page(person_id, ids, digests, receipt=written)
+            pacer.held(held.ms)
+            refused += len(gone)
+            await self._settle_all([by_id[one].asset_id for one in gone])
+        return refused
 
     async def _record_refusal(
         self,
@@ -263,38 +298,15 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         name = await self.name_of(viewer, person_id)
         if name is None:  # pragma: no cover (the person was resolved a moment ago)
             return ""
-        one = len(refusing) == 1
-        named = refusing[0].attribution in NAMES_THE_FILE
-        stood = f"named {name}" if named else "waiting under Needs your input"
-        # The verb and pronouns agree with the count (`worded.identified_said` words older ones).
         return await self._record_no(
             viewer,
             person_id,
             title=_said_no(len(refusing), name),
-            detail=(
-                f"The {'face was' if one else 'faces were'} {stood}. Undo puts "
-                f"{name} back on {the_faces(len(refusing))} and lets Sift suggest {name} again. "
-                "No file is touched and nothing is deleted."
+            detail=refusal_detail(
+                name, len(refusing), named=refusing[0].attribution in NAMES_THE_FILE
             ),
             assets=[face.asset_id for face in refusing],
-            payload={
-                "act": REFUSED_FACES,
-                RECEIPT_FACES: [
-                    _face_answered(person_id, face.asset_id, FACE_SAID_NO) for face in refusing
-                ],
-                "track_ids": [face.track_id for face in refusing],
-                "confidence": {face.track_id: face.confidence for face in refusing},
-                "attribution": {
-                    face.track_id: None if face.attribution is None else face.attribution.value
-                    for face in refusing
-                },
-                "named_at": {face.track_id: face.named_at for face in refusing},
-                "named_by": {
-                    face.track_id: face.named_by.value
-                    for face in refusing
-                    if face.named_by is not None
-                },
-            },
+            payload=refusal_payload(person_id, refusing),
             taken=taken,
         )
 
