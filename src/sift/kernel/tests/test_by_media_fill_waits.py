@@ -32,6 +32,18 @@ async def test_a_library_with_no_marker_owes_no_fill(temp_db: Database) -> None:
     assert await bm.fill_owed(temp_db) is False
 
 
+async def test_a_write_to_a_library_with_no_such_set_lands_and_asks_no_fill(
+    temp_db: Database, access: Repository
+) -> None:
+    """A library from before a set was kept: the question a write asks of it has no table to ask."""
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TABLE visibility_by_column")
+        await connection.execute("CREATE TABLE landed (one INTEGER)")
+
+    assert await temp_db.fetch_all("SELECT 1 FROM sqlite_master WHERE name = 'landed'")
+    assert temp_db not in bm._ASKED
+
+
 async def test_counts_already_whole_fill_nothing(
     access: Repository, world: World, temp_db: Database
 ) -> None:

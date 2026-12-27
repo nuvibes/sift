@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import gc
+import sys
 import weakref
 from pathlib import Path
 
@@ -17,6 +19,28 @@ from sift.slices.semantic.store import DIMENSION, VectorStore
 pytestmark = pytest.mark.integration
 
 REVISION = "siglip2-test"
+
+
+def _holders(thing: object, deep: int = 3, seen: set[int] | None = None) -> list[str]:
+    """What still refers to `thing`, and what refers to that, for a failure to name."""
+    seen = set() if seen is None else seen
+    referrers = gc.get_referrers(thing)
+    seen |= {id(referrers), id(sys._getframe())}
+    found = []
+    for holder in referrers:
+        # This search's own lists and frames, and the test that is asking, hold it too.
+        if id(holder) in seen or type(holder).__name__ in ("frame", "list_iterator"):
+            continue
+        seen.add(id(holder))
+        found.append(f"{'  ' * (3 - deep)}{type(holder).__name__}: {repr(holder)[:160]}")
+        if deep > 1:
+            found += _holders(holder, deep - 1, seen)
+    return found
+
+
+def _still_held(database: Database) -> str:
+    tasks = [repr(one)[:200] for one in asyncio.all_tasks() if one is not asyncio.current_task()]
+    return "\n".join(["held by:", *_holders(database)[:40], "tasks not ended:", *tasks])
 
 
 async def test_a_database_dropped_after_a_store_was_made_on_it_leaves_no_copies(
@@ -55,7 +79,8 @@ async def test_a_closed_database_whose_copies_were_read_leaves_none(tmp_path: Pa
     del store, database
     gc.collect()
 
-    assert gone() is None
+    held = gone()
+    assert held is None, _still_held(held)
     assert len(kept_files._KEPT) == before
 
 
