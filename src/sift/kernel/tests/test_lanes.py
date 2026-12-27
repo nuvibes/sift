@@ -692,6 +692,20 @@ async def test_a_scan_somebody_asked_for_is_handed_a_place_before_a_walks_queued
     await asyncio.gather(*walk, asked, return_exceptions=True)
 
 
+async def test_a_scan_somebody_asked_for_waits_among_the_readers_that_go_ahead() -> None:
+    lanes = StorageLanes(network_reads_at_once=1)
+    lane = lanes.lane_for(Path("/nas/a/x"))
+    await lane.take(lanes_module.ORDINARY)
+
+    asked = asyncio.create_task(lane.take(lanes_module.ASKED))
+    await asyncio.sleep(0)
+    assert (lane.waiting, lane.urgent_waiting) == (1, 1)
+
+    lane.give_back()
+    await asked
+    assert (lane.waiting, lane.urgent_waiting) == (0, 0)
+
+
 async def test_a_task_asked_ahead_stays_ahead_inside_a_reader_that_goes_first() -> None:
     async def asked() -> int:
         lanes_module.ahead_of_passes()
