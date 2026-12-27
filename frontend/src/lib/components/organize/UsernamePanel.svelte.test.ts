@@ -288,9 +288,8 @@ describe('who is this, answered in the people picker', () => {
 		expect((pager as unknown as PagerProps).offset).toBe(60);
 	});
 
-	it('makes somebody new from the typed name at the picker, then joins them', async () => {
+	it('joins somebody new by the name typed at the picker, in one call', async () => {
 		mocks.list.mockResolvedValue({ items: [username()], total: 1 });
-		mocks.create.mockResolvedValue({ id: 'p-new', name: 'Elina Sorrel' });
 		mocks.attach.mockResolvedValue({ person_name: 'Elina Sorrel' });
 
 		await draw();
@@ -302,8 +301,9 @@ describe('who is this, answered in the people picker', () => {
 		choose('Create Elina Sorrel');
 		await settle();
 
-		expect(mocks.create).toHaveBeenCalledWith('Elina Sorrel');
-		expect(mocks.attach).toHaveBeenCalledWith('a-1', { personId: 'p-new' });
+		// The join carries the name: a person made in a call of their own outlives its Undo.
+		expect(mocks.create).not.toHaveBeenCalled();
+		expect(mocks.attach).toHaveBeenCalledWith('a-1', { newPersonName: 'Elina Sorrel' });
 	});
 });
 

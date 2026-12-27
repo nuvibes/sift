@@ -3,6 +3,7 @@
 import type { PickChoice, PickPage } from '$lib/components/common/verbs';
 import { people } from '$lib/people/people.svelte';
 import { personRow } from '$lib/people/person-row';
+import { typedPerson } from '$lib/people/typed-person';
 
 /** One page of people for the picker, from the server and drawn by their faces. */
 export async function askPeople(typed: string): Promise<PickPage> {
@@ -13,9 +14,8 @@ export async function askPeople(typed: string): Promise<PickPage> {
 	};
 }
 
-/* Somebody the library has never heard of, made and then picked: the picker's own contract, and
- * the same two writes the Unnamed faces picker makes. */
-export async function makePerson(named: string): Promise<PickChoice> {
-	const made = await people.create(named);
-	return { id: made.id, name: made.name };
+/* Somebody the library has never heard of, picked by the name typed: the join carries it, so
+ * nobody is made by a call of their own (`typed-person`). */
+export function makePerson(named: string): Promise<PickChoice> {
+	return Promise.resolve(typedPerson(named));
 }

@@ -8,10 +8,11 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from sift.kernel.access import Repository, UsernameSuggestion, Viewer
+from sift.kernel.access.made_person import MADE_FOR_THIS
 from sift.kernel.access.sentences import username_opens
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
-from sift.kernel.workbench import ASSET, Band, Preview, Recorder, Summary
+from sift.kernel.workbench import ASSET, Band, Preview, Recorder, Reversal, Summary
 from sift.slices.people.service import JoinReceipt, PeopleService
 
 log = get_logger(__name__)
@@ -81,8 +82,9 @@ class UsernameQueue:
             return ()
         return (_still(newest[username_id], found),)
 
-    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Take the join off: pointer, filed files and an alias it added; a created person stays."""
+    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool | Reversal:
+        """Take the join off: pointer, filed files and an alias it added; a person the join made
+        goes too where nothing else is kept for them, and the answer says which."""
         recorded = _read(payload)
         username_id = str(recorded.get("username_id", ""))
         if not username_id:
@@ -102,11 +104,14 @@ class UsernameQueue:
         if person_id:
             files += await self._service.assets_of_person(person_id)
         await self._touched(list(dict.fromkeys(files)))
+        if person_id and recorded.get(MADE_FOR_THIS) is True:
+            return Reversal(put_back=1, of=1, said=await self._service.let_go_of_made(person_id))
         return True
 
 
-def join_receipt(recorder: Recorder, user_id: str) -> JoinReceipt:
-    """The receipt a "Who is this?" answer writes, counted as a decision and undoable."""
+def join_receipt(recorder: Recorder, user_id: str, *, made: bool = False) -> JoinReceipt:
+    """The receipt a "Who is this?" answer writes, counted as a decision and undoable. `made`
+    says the answer is somebody new, whom its Undo removes where nothing else is kept for them."""
     return JoinReceipt(
         recorder=recorder,
         queue=NAME,
@@ -114,7 +119,12 @@ def join_receipt(recorder: Recorder, user_id: str) -> JoinReceipt:
         title=lambda username, person: f"You said {username} is {person}",
         detail=(
             "The files under the username now belong to the person. Undo removes the username, "
-            "the username's files and the extra name from the person, who stays in your library."
+            "the username's files and the extra name from the person, "
+            + (
+                "and the person too if nothing else is kept for the person."
+                if made
+                else "who stays in your library."
+            )
         ),
     )
 

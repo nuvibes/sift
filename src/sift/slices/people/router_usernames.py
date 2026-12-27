@@ -298,7 +298,7 @@ async def merge_username_into_person(
             by_user=viewer.id,
             actor=Actor.user(viewer.id),
             # The usernames queue's answer, written as its receipt: counted, and with Undo.
-            receipt=join_receipt(recorder, viewer.id),
+            receipt=join_receipt(recorder, viewer.id, made=body.person_id is None),
         )
     except ValueError as refusal:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal

@@ -7,6 +7,8 @@ and a receipt is never written under one spelling and read under another.
 
 from __future__ import annotations
 
+from sift.kernel.access.made_person import MADE_FOR_THIS as MADE_FOR_THIS
+
 #: What the set-aside pile is called wherever a decision about it is recorded.
 FACE_QUEUE = "ignored"
 
@@ -32,7 +34,6 @@ STOPPED_ASKING = "stopped-asking"
 #: and grouping them again (`FaceService.unname_groups`).
 NAMED_GROUPS = "named-groups"
 
-MADE_FOR_THIS = "made_person"
 
 #: Sift naming the groups clearly somebody's: undone back to nobody, never to a question.
 NAMED_FROM_GROUPS = "named-from-groups"

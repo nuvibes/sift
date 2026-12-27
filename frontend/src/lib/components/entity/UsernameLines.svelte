@@ -43,6 +43,8 @@
 		Hint
 	} from '$lib/components/common';
 	import { askPeople, makePerson } from '$lib/people/people-picker';
+	import { joinedTo } from '$lib/people/typed-person';
+	import type { PickChoice } from '$lib/components/common/verbs';
 	import { usernames as writes, type Username } from '$lib/people/usernames.svelte';
 	import { usernameArt } from '$lib/entity/creator-art.svelte';
 	import { sizeOf } from '$lib/entity/entity-counts';
@@ -232,12 +234,12 @@
 
 	/* The join the queue's "Who is this?" makes, from the same picker. The answer carries no ID, so
 	   the sheet keeps the one it already shows and takes only who it now belongs to. */
-	async function belongsTo(personId: string) {
+	async function belongsTo(who: PickChoice) {
 		const one = open;
 		if (!one || choosing) return;
 		choosing = true;
 		try {
-			const joined = await writes.attach(one.id, { personId });
+			const joined = await writes.attach(one.id, joinedTo(who));
 			landed({ ...one, person_id: joined.person_id, person_name: joined.person_name });
 			toasts.show(
 				[
@@ -357,7 +359,7 @@
 								plural="people"
 								inline
 								ask={askPeople}
-								onpick={(choice) => void belongsTo(choice.id)}
+								onpick={(choice) => void belongsTo(choice)}
 								oncreate={makePerson}
 							/>
 						</MenuButton>

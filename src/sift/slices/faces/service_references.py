@@ -13,12 +13,8 @@ from typing import TYPE_CHECKING
 from sift.kernel.access import (
     Viewer,
     by_user,
-    gone_from_hidden,
-    person_is_bare_on,
-    remove_person_on,
 )
-from sift.kernel.access.sentences import many
-from sift.kernel.changes import About, announce, who_may_see_this_thing
+from sift.kernel.access.made_person import let_go_of_made_on
 from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
 from sift.slices.faces import crop as cropping
@@ -115,14 +111,6 @@ class Strengths:
     target: int
     floor: int
     strong: int
-
-
-def _stays(name: str, files: int) -> str:
-    """Why an Undo left the person its naming made."""
-    if files == 0:
-        return f"{name} stays, because another name or a username is kept for {name}"
-    counted = "1 file is" if files == 1 else f"{many(files)} files are"
-    return f"{name} stays, because {counted} filed for {name}"
 
 
 class ReferencesMixin(WeightsMixin, GroupingMixin):
@@ -378,17 +366,9 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
         if name is None:
             return None
         async with self._store.database.write() as connection:
-            if not await person_is_bare_on(connection, person_id):
-                row = await (
-                    await connection.execute(
-                        "SELECT COUNT(*) AS total FROM asset_people WHERE person_id = ?",
-                        (person_id,),
-                    )
-                ).fetchone()
-                return _stays(name, int(row["total"]) if row is not None else 0)
-            announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
-            await gone_from_hidden.keep(connection, "person", person_id)
-            await remove_person_on(connection, person_id)
+            went, said = await let_go_of_made_on(connection, person_id, name)
+        if not went:
+            return said
         await self.release_deleted()
         log.info("faces.made_person_removed")
-        return f"{name} is removed too, because nothing else was filed for {name}"
+        return said

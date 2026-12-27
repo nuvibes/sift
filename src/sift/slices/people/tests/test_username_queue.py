@@ -296,7 +296,7 @@ async def test_a_record_that_cannot_be_read_draws_nothing_rather_than_failing(
 async def test_an_undo_takes_the_join_off_and_leaves_the_person(
     queue: UsernameQueue, temp_db: Database, admin: Viewer
 ) -> None:
-    """A person this decision CREATED is left: somebody may have edited that person since, and an
+    """A person the join did not make is left: somebody may have edited that person since, and an
     undo that deleted a row somebody has been working on is worse than a person with nothing filed
     under them."""
     username = await _a_username(temp_db)

@@ -839,3 +839,50 @@ def test_the_waiting_queue_opens_at_the_top_when_its_address_names_neither(
     assert _queue_page(client, **{"from": NEVER_EXISTED}) == (0, ["brynly"])
     # And a page asked for by offset says where it began, as the anchored one does.
     assert _queue_page(client, offset="1") == (1, ["dellow"])
+
+
+def _new_from(client: TestClient, username: str) -> str:
+    """A username said to be somebody new, in the one call the picker makes. The person's id."""
+    answer = client.post(f"/api/usernames/{username}/person", json={"new_person_name": "Newcomer"})
+    assert answer.status_code == 200, answer.text
+    return str(answer.json()["person_id"])
+
+
+def test_undoing_a_join_that_made_the_person_removes_them(client: TestClient) -> None:
+    sign_in(client)
+    username = make_username(client, "SomeSite", "newcomer")
+    person = _new_from(client, username)
+
+    undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert undone.status_code == 200, undone.text
+    assert (
+        undone.json()["said"]
+        == "Newcomer is removed too, because nothing else was filed for Newcomer"
+    )
+    assert read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,)) == []
+
+
+def test_undoing_it_leaves_a_person_something_else_was_put_on(client: TestClient) -> None:
+    sign_in(client)
+    username = make_username(client, "SomeSite", "newcomer")
+    person = _new_from(client, username)
+    assert client.post(f"/api/people/{person}/aliases", json={"alias": "Nell"}).status_code == 201
+
+    undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert undone.json()["said"] == (
+        "Newcomer stays, because another name or a username is kept for Newcomer"
+    )
+    assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1
+
+
+def test_undoing_a_join_to_somebody_already_here_leaves_them(client: TestClient) -> None:
+    sign_in(client)
+    person = make_person(client, "Neve Arbor")
+    username = make_username(client, "SomeSite", "esmewrenfield")
+    client.post(f"/api/usernames/{username}/person", json={"person_id": person, "as_alias": False})
+
+    client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1

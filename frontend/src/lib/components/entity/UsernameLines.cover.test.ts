@@ -24,7 +24,8 @@ vi.mock('$lib/people/people-picker', () => ({
 		choices: [{ id: 'p-2', name: 'Orla Tennant' }].filter((one) => one.name.includes(typed)),
 		more: 0
 	})),
-	makePerson: vi.fn(async (name: string) => ({ id: 'p-new', name }))
+	// The picker's own: the name typed, picked as it stands (`typed-person`).
+	makePerson: async (name: string) => typedPerson(name)
 }));
 vi.mock('$lib/entity/creator-art.svelte', async (importActual) => ({
 	...(await importActual<typeof import('$lib/entity/creator-art.svelte')>()),
@@ -35,7 +36,7 @@ import UsernameLines from './UsernameLines.svelte';
 import { ApiError } from '$lib/api/client';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import { words } from '$lib/design/testing.svelte';
-import { makePerson } from '$lib/people/people-picker';
+import { typedPerson } from '$lib/people/typed-person';
 import type { Username } from '$lib/people/usernames.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -175,14 +176,16 @@ describe('who it belongs to', () => {
 		expect(onchanged).toHaveBeenCalledTimes(1);
 	});
 
-	it('makes somebody new from the name typed, then joins them', async () => {
+	it('joins somebody new by the name typed, in one call', async () => {
 		writes.attach.mockResolvedValue({ person_id: null, person_name: null });
 		await open();
 		(await personRow('Create Elina Sorrel', 'Elina Sorrel')).click();
 
 		await eventually(() => expect(said()).toEqual(['orlatennant is this person']));
-		expect(makePerson).toHaveBeenCalledWith('Elina Sorrel');
-		expect(writes.attach).toHaveBeenCalledWith('u-1', { personId: 'p-new' });
+		// ONE call: the join carries the name and the server makes the person with it, so the
+		// join's Undo takes back both.
+		expect(writes.attach).toHaveBeenCalledTimes(1);
+		expect(writes.attach).toHaveBeenCalledWith('u-1', { newPersonName: 'Elina Sorrel' });
 	});
 
 	it('belongs to nobody still when the join is refused', async () => {

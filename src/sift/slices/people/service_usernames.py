@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from sift.kernel.access import (
     UsernameNumber,
 )
+from sift.kernel.access.made_person import MADE_FOR_THIS, let_go_of_made_on
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, in_clause
@@ -82,7 +83,7 @@ class UsernamesMixin(PeopleBase):
             return None
         username = str(row["name"])
 
-        landed = person_id
+        landed, made = person_id, person_id is None
         if landed is None:
             landed = await self._new_person_named(new_person_name, by_user)
 
@@ -124,8 +125,19 @@ class UsernamesMixin(PeopleBase):
                 landed=landed,
                 person_name=person_name,
                 alias_id=added.id if added is not None else None,
+                made=made,
             )
         return landed
+
+    async def let_go_of_made(self, person_id: str) -> str | None:
+        """After an Undo of the join that made this person: remove them where nothing else is
+        kept for them. What to tell whoever pressed, or None where they were gone already."""
+        name = await self._person_name(person_id)
+        if not name:
+            return None
+        async with self._db.write() as connection:
+            _went, said = await let_go_of_made_on(connection, person_id, name)
+        return said
 
     async def _new_person_named(self, new_person_name: str | None, by_user: str | None) -> str:
         """A person made for a username somebody said is somebody new. Returns their id."""
@@ -152,6 +164,7 @@ class UsernamesMixin(PeopleBase):
         landed: str,
         person_name: str,
         alias_id: str | None,
+        made: bool = False,
     ) -> None:
         """The record of one join, as a ledger line or as the Usernames queue's receipt."""
         if receipt is None:
@@ -180,6 +193,7 @@ class UsernamesMixin(PeopleBase):
                         "username_id": username_id,
                         "person_id": landed,
                         "alias_id": alias_id,
+                        **({MADE_FOR_THIS: True} if made else {}),
                     }
                 ),
                 subjects=[Subject(kind="username", id=username_id, name=username)],

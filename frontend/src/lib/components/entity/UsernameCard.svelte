@@ -18,6 +18,8 @@
 	import { Button, MenuButton, PickMenu } from '$lib/components/common';
 	import { usernames, type Username } from '$lib/people/usernames.svelte';
 	import { askPeople, makePerson } from '$lib/people/people-picker';
+	import { joinedTo } from '$lib/people/typed-person';
+	import type { PickChoice } from '$lib/components/common/verbs';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { momentary } from '$lib/tips/greyed';
@@ -47,11 +49,11 @@
 
 	/* The join writes the username onto them as an also-known-as name (`as_alias`, the server's
 	   default), and its line on their History. */
-	async function join(personId: string) {
+	async function join(who: PickChoice) {
 		if (busy) return;
 		busy = true;
 		try {
-			const joined = await usernames.attach(one.id, { personId });
+			const joined = await usernames.attach(one.id, joinedTo(who));
 			toasts.show(
 				[
 					thing('username', one.id, shownAs(one)),
@@ -95,7 +97,7 @@
 						plural="people"
 						inline
 						ask={askPeople}
-						onpick={(choice) => void join(choice.id)}
+						onpick={(choice) => void join(choice)}
 						oncreate={makePerson}
 					/>
 				</MenuButton>
