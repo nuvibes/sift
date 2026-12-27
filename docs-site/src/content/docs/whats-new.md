@@ -51,6 +51,12 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 ### 🆕 Additions and New Features
 
+**Users and sharing**
+
+- `4323c93e4` **A guest's menu in Settings > Users has Add to group.** Tick the groups the guest is
+  in, clear one to remove them from it, or type a name to create a group.
+- `d945b62ef` **The sharing dialog lists Groups and Guests under their own headings.**
+
 **Merging and deleting**
 
 - `1667cfad6` **A merge can show each file it moves.** Press Show each beside the count to read
