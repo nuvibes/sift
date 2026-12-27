@@ -683,6 +683,22 @@
 		--sheet-inline: 460px;
 	}
 
+	/* The room under the list is outside the box that scrolls, so its last row in view stops short
+	   of the note as the end of the list does. */
+	.rows-box {
+		margin-block-end: var(--space-4);
+	}
+
+	.rows-box .rows:last-child {
+		margin-block-end: 0;
+	}
+
+	/* The bar floats over the content: room for it, as every sheet's scrolling body has
+	   (`.sheet-scroll-view` in app.css). */
+	.rows-box :global([data-scroll-area-viewport]) {
+		padding-inline-end: var(--space-3);
+	}
+
 	/* The cap on the box that SCROLLS, anchored to `.rows-box`; on the `<ul>` it would spill. */
 	.rows-box :global(.scroll-root) {
 		max-block-size: 40vh;
@@ -704,7 +720,6 @@
 		gap: var(--space-3);
 		/* The names start where their heading does. */
 		padding-block: var(--space-2);
-		padding-inline-end: var(--space-1);
 		flex-wrap: wrap;
 	}
 

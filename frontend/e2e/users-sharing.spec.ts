@@ -1,7 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { agreed } from './settled';
+import { agreed, settled } from './settled';
 
 /* A guest from creation to being shown something: the screens wired to each other.
  * Serial, one guest: each account costs a deliberately slow, capped password hash. */
@@ -54,6 +54,17 @@ async function aPerson(page: Page, name = `e2e-person-${Date.now()}`): Promise<s
 	});
 	expect(created.ok(), 'could not create a person to share').toBeTruthy();
 	return String((await created.json()).id);
+}
+
+/** Enough groups that the sharing list is longer than its box, at a desk's size and a phone's. */
+async function aLongList(page: Page): Promise<void> {
+	for (let one = 0; one < 5; one += 1) {
+		const made = await page.request.post('/api/sharing/groups', {
+			data: { name: `e2e row ${one} ${Date.now()}` },
+			headers: { 'x-csrf-token': await csrf(page) }
+		});
+		expect(made.ok(), 'could not create a group to share with').toBeTruthy();
+	}
 }
 
 /** Opens the Sharing panel from an entity page's Options menu. */
@@ -183,6 +194,39 @@ test('the sharing panel sets groups and guests under headings of one weight', as
 	expect(await drawn(guests)).toEqual(heading);
 	const row = await drawn(panel.locator('.row .name').first());
 	expect(heading.size, 'a heading is larger than the names under it').toBeGreaterThan(row.size);
+});
+
+test('a sharing list that scrolls stops short of the note under it, and its bar of the buttons', async ({
+	page
+}) => {
+	await theGuest(page);
+	await aLongList(page);
+	const person = await aPerson(page);
+	const panel = page.locator('.share-sheet');
+
+	for (const size of [
+		{ width: 1524, height: 860 },
+		{ width: 393, height: 850 }
+	]) {
+		await page.setViewportSize(size);
+		await page.goto(`/people/${person}`);
+		await openSharing(page);
+		await expect(panel.locator('.scroll-bar.vertical[data-state="visible"]')).toBeVisible();
+		await settled(panel);
+		const room = await panel.evaluate((node) => {
+			const box = (one: Element) => one.getBoundingClientRect();
+			const list = node.querySelector('.rows-box .scroll-root')!;
+			const buttons = [...list.querySelectorAll('.choices button')];
+			return {
+				under: box(node.querySelector('.rows-box ~ .note')!).top - box(list).bottom,
+				beside:
+					box(list.querySelector('.scroll-bar')!).left -
+					Math.max(...buttons.map((one) => box(one).right))
+			};
+		});
+		expect(room.under, `the list runs into the note at ${size.width}`).toBeGreaterThanOrEqual(12);
+		expect(room.beside, `the bar covers a button at ${size.width}`).toBeGreaterThanOrEqual(0);
+	}
 });
 
 test('and Cancel throws the staged decision away', async ({ page }) => {
