@@ -18,6 +18,7 @@ CORROBORATED_CONFIDENCE = 0.40
 
 #: Two people whose blended reference pictures are this alike are told apart at the higher line.
 LOOK_ALIKE = 0.45
+SAME_PERSON_ASK = 0.55
 
 #: The top of the setting's scale, which promises always being asked.
 ALWAYS_ASK = 1.0

@@ -17,7 +17,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.workbench import Named, Recorded
 from sift.slices.faces import settings as face_settings
-from sift.slices.faces import weights
+from sift.slices.faces import tuning, weights
 from sift.slices.faces.jobs import FACE_REMATCH
 from sift.slices.faces.matching import Gallery
 from sift.slices.faces.models import ToCheckKind, Vector
@@ -134,6 +134,16 @@ async def test_every_two_people_who_look_alike_are_offered_the_most_alike_first(
     place = [await service.position_in_to_check(admin, one) for one, _ in both]
     assert place == [0, 1]
     assert await service.position_in_to_check(admin, "nobody:here") is None
+
+
+async def test_a_pair_less_alike_than_the_asking_line_is_not_asked_about(
+    service: FaceService, admin: Viewer, alike: Alike, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tuning, "SAME_PERSON_ASK", 0.7)
+
+    assert await _offered(service, admin) == [(pair_key(alike.ada, alike.bea), 80)]
+    # Still somebody she looks like: the line is for the question alone.
+    assert alike.cy in (await _gallery(service)).look_alikes
 
 
 async def test_a_pair_with_somebody_held_back_is_absent(

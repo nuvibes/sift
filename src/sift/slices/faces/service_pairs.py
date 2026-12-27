@@ -14,6 +14,7 @@ from sift.kernel.changes import About, announce
 from sift.kernel.ids import new_id
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Worded
+from sift.slices.faces import tuning
 from sift.slices.faces.matching import AlikePair, look_alikes
 from sift.slices.faces.models import Attribution, ToCheckKind
 from sift.slices.faces.receipts import DIFFERENT_PEOPLE_QUEUE
@@ -65,7 +66,8 @@ class PairsMixin(IdentifiedMixin):
 
         def waits(pair: AlikePair) -> bool:
             both = (pair.person_id, pair.other_person_id)
-            return both not in answered and any(kept(who, one) for one in both)
+            asked = pair.likeness >= tuning.SAME_PERSON_ASK and both not in answered
+            return asked and any(kept(who, one) for one in both)
 
         waiting = await self._alike(viewer, waits)
         begin = max(0, offset)
