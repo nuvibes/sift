@@ -74,6 +74,11 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 - `bab3d8345` **When something goes wrong inside Sift, many screens now show a reference.** An
   admin can press Open the log to go straight to its line.
+- `e8a7b845f` **The reference also shows when People, Sites, Tags, Collections, Photo Sets, Music
+  or a Collection can't load because of a fault in Sift.** The same goes for a list inside
+  another page.
+- `20cab6370` **A fault Sift answers itself now says why on its line in the log.** The reason is
+  never shown on the page, and home folder names are left out of it.
 
 **Merging and deleting**
 
@@ -196,11 +201,22 @@ What's new lists what each release of Sift changes for you, newest first. To see
   characters was dropped by every level and search filter, so the failures with the most detail
   were the ones missing.
 
+**Signing in and starting**
+
+- `a13a1e064` **If Sift stops answering while a page is opening, the page now tries again by
+  itself and then says so, instead of staying blank.** Try again is under the message.
+- `97d75f690` **A late answer no longer sends a new sign-in back to the sign-in screen.**
+
 **Other**
 
 - `1667cfad6` **The first tour waits until you've answered the models' offer.**
 - `fd10fb916` **The selection bar stays whole at every width.** It no longer scrolls or cuts
   Remove off, and Play and Add to look alike.
+- `12c812081` **On a phone the selection bar drops the size whole, never half of the count.**
+- `02e6a0336` **The sharing dialog's list stays clear of the note under it, and its scroll bar
+  no longer covers Restrict.**
+- `8bc8be156` **A scrolling list no longer shifts a few pixels when you drag a selection past
+  its end.**
 - `1d2b00e69` **A menu keeps its regular width when a row has a long note.** The note wraps.
 - `c521c599f` **Every filter column opens on five rows before Show 5 more.** How many you chose is
   said above the rows, centred.
