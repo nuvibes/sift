@@ -25,7 +25,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `89fcf1696` **A face has a name or it doesn't.** Recognized and Confirmed are one state on
   screen, shown as N faces recognized as a person, and nothing asks you to confirm a name Sift
   gave. Pick the faces that are wrong and press Not and the person's name.
-- `f5b6a5110` **Organize > Faces has three tabs: Needs your input, Unnamed faces and People.**
+- `f5b6a5110` **`Organize > Faces` has three tabs: Needs your input, Unnamed faces and People.**
   Discarded groups and small groups are buttons on Unnamed faces, and Organize counts only the
   questions as waiting for you.
 - `68c6c0e2e` **A question about faces says why Sift asks.** For example, 12 look like the
