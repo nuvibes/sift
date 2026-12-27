@@ -562,9 +562,13 @@ class FolderRuleMixin(SuggestionBase):
         claims = await self._store.claims_for(folder_id)
         if any(one.kind == "person" and one.state == "confirmed" for one in claims):
             return False
+        return not await self._on_a_path_named_for(folder_id, person_id)
+
+    async def _on_a_path_named_for(self, folder_id: str, person_id: str) -> bool:
+        """Whether the folder, or one above it, carries a name or other name of this person."""
         hers = fold_known((person_id, name) for name in await self._store.spellings_of(person_id))
         exact = {one.folded for one in hers if one.folded}
-        return not any(
+        return any(
             fold(strip_noise(name)) in exact or known_names_in(name, hers)
             for name in await self._store.names_on_the_path(folder_id)
         )

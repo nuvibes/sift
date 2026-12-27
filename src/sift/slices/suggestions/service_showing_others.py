@@ -127,9 +127,18 @@ class ShowingOthersMixin(FolderRuleMixin):
         """Whether each (person, folder) is a folder named or answered for the person, by the
         pass's own reading (`_led_by_faces`)."""
         return {
-            (person_id, folder_id): not await self._led_by_faces(folder_id, person_id)
+            (person_id, folder_id): await self._is_named_for(folder_id, person_id)
             for person_id, folder_id in pairs
         }
+
+    async def _is_named_for(self, folder_id: str, person_id: str) -> bool:
+        """A folder answered as somebody else is not named for this person: it is where a face
+        alone can have filed them."""
+        claims = await self._store.claims_for(folder_id)
+        return any(
+            one.kind == "person" and one.state == "confirmed" and one.person_id == person_id
+            for one in claims
+        ) or await self._on_a_path_named_for(folder_id, person_id)
 
     async def answer_showing_others(
         self, viewer: Viewer, person_id: str, *, folder_id: str | None, keep: bool

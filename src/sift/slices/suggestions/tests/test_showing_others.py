@@ -77,6 +77,27 @@ async def test_a_person_leads_with_the_folders_faces_alone_filed(
     assert await service.showing_others_total(admin) == 4
 
 
+async def test_a_folder_answered_as_somebody_else_is_not_named_for_them(
+    service: SuggestionService, admin: Viewer, scene: Scene, temp_db: Database
+) -> None:
+    await temp_db.execute(
+        "INSERT INTO folder_claims (id, folder_id, kind, name_key, proposed, evidence, state,"
+        " person_id, created_at) VALUES (?, ?, 'person', 'lake', 'Lake', 'name_only', 'confirmed',"
+        " ?, 0)",
+        (new_id(), scene.folders["Lake"], scene.elina),
+    )
+
+    bryn = (await service.showing_others(admin))[0]
+
+    assert {row.folder: row.named_for for row in bryn.rows}["Lake"] is False
+    await temp_db.execute(
+        "UPDATE folder_claims SET person_id = ? WHERE folder_id = ?",
+        (scene.bryn, scene.folders["Lake"]),
+    )
+    bryn = (await service.showing_others(admin))[0]
+    assert {row.folder: row.named_for for row in bryn.rows}["Lake"] is True
+
+
 async def test_a_yes_over_one_folder_reaches_its_asked_files_alone(
     service: SuggestionService, admin: Viewer, scene: Scene, faces: FakeFaces
 ) -> None:
