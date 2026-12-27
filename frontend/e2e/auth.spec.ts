@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { ADMIN, PASSWORD, signInAsAdmin, signInByForm } from './admin';
+import { reread } from './routes';
 
 /* Signing in through the real form. The specs share a server, so the fresh-instance branch is not
  * tested; a second setup being refused is. */
@@ -53,7 +54,7 @@ test('an answer from before the sign-in does not send the page back to sign in',
 		page.route('**/api/auth/me', async (route) => {
 			if (held) return route.continue();
 			held = true;
-			const answer = await route.fetch();
+			const answer = await reread(route);
 			said(answer.status());
 			await signedIn;
 			await route.fulfill({ response: answer });
