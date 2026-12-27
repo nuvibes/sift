@@ -167,12 +167,17 @@ export function announceRefusal(caught: unknown, fallback = "Sift couldn't save 
  * repeated here so a client that would be refused never sends the request. */
 const MOST_PER_WRITE = 500;
 
+/** What was caught where a request of the write failed outright, for the toast that says so. */
+export interface Stopped {
+	failure?: unknown;
+}
+
 /** Run one bulk write over a selection of any size, as however many requests it takes. */
 export async function overChunks(
 	ids: readonly string[],
 	send: (chunk: string[]) => Promise<FilesAdded>
-): Promise<FilesAdded> {
-	const done: FilesAdded = {
+): Promise<FilesAdded & Stopped> {
+	const done: FilesAdded & Stopped = {
 		changed: 0,
 		skipped: 0,
 		reason: null,
@@ -195,6 +200,7 @@ export async function overChunks(
 					: 'Sift stopped before it finished. Try again.';
 			done.reason ??= stopped;
 			done.reason_many ??= stopped;
+			done.failure = failure;
 			return done;
 		}
 		/* Named only while it is the one file added across every chunk. */

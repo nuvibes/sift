@@ -1,7 +1,7 @@
 /* The collection list, and the writes that change it. */
 
 import { coverBody, type CoverMore } from '$lib/entity/cover-frame';
-import { overChunks, type BulkWriteDone } from '$lib/library/bulk';
+import { overChunks, type BulkWriteDone, type Stopped } from '$lib/library/bulk';
 import type { FilesAdded } from '$lib/library/files-added';
 import { api } from '$lib/api/client';
 import { session } from '$lib/shell/session.svelte';
@@ -208,7 +208,7 @@ export class Collections {
 		return await overChunks(assetIds, (chunk) => this.#edit(id, chunk, 'add'));
 	}
 
-	async removeItems(id: string, assetIds: string[]): Promise<BulkWriteDone> {
+	async removeItems(id: string, assetIds: string[]): Promise<BulkWriteDone & Stopped> {
 		return await overChunks(assetIds, (chunk) => this.#edit(id, chunk, 'remove'));
 	}
 

@@ -257,9 +257,10 @@ describe('a write over more files than one request will take', () => {
 	it('reports what LANDED when a chunk fails, rather than throwing it all away', async () => {
 		/* The chunks before a failure have already been written and nothing can put them back. */
 		let calls = 0;
+		const failure = new Error('the server went away');
 		const done = await overChunks(ids(1500), async (chunk) => {
 			calls += 1;
-			if (calls === 3) throw new Error('the server went away');
+			if (calls === 3) throw failure;
 			return {
 				changed: chunk.length,
 				skipped: 0,
@@ -273,6 +274,7 @@ describe('a write over more files than one request will take', () => {
 		// Everything from the failed chunk onwards, because none of it was attempted.
 		expect(done.skipped).toBe(500);
 		expect(done.reason).toBeTruthy();
+		expect(done.failure).toBe(failure);
 		// And it stopped rather than carrying on into a server that is not answering.
 		expect(calls).toBe(3);
 	});

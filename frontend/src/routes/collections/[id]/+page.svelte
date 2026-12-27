@@ -398,8 +398,8 @@
 		try {
 			keep(await collections.setCover(id, assetId, atMs, { frame }));
 			toasts.show('Cover set', { tone: 'success' });
-		} catch {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -461,9 +461,9 @@
 			if (done.skipped === 0 && here.about(one)) selection.clear();
 			if (here.about(one)) await reread();
 			/* A refused write comes back counted as skipped, not thrown. */
-			if (done.skipped > 0) toasts.show(notRemoved, { tone: 'error' });
-		} catch {
-			toasts.show(notRemoved, { tone: 'error' });
+			if (done.skipped > 0) toasts.show(notRemoved, { tone: 'error', failure: done.failure });
+		} catch (error) {
+			toasts.show(notRemoved, { tone: 'error', failure: error });
 		} finally {
 			if (confirming === taken) confirming = [];
 		}
@@ -481,8 +481,8 @@
 			);
 			announceSkipped(done);
 			if (here.about(one)) await reread();
-		} catch {
-			toasts.show("Those files couldn't be added", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
 		}
 	}
 
@@ -533,8 +533,8 @@
 			const one = id;
 			await collections.setFavorite(one, favorite);
 			if (collection?.id === one) collection = { ...collection, favorite };
-		} catch {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -543,8 +543,8 @@
 			const one = id;
 			await collections.setRating(one, rating);
 			if (collection?.id === one) collection = { ...collection, rating };
-		} catch {
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -561,9 +561,10 @@
 			if (!here.about(one)) return;
 			chipsAsked += 1;
 			chips = held;
-		} catch {
+		} catch (error) {
 			toasts.show(add ? "That tag couldn't be added" : "That tag couldn't be removed", {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		}
 	}

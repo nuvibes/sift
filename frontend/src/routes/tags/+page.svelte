@@ -210,8 +210,8 @@
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
-		} catch {
-			toasts.show("Those files couldn't be tagged", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Those files couldn't be tagged", { tone: 'error', failure: error });
 		}
 	}
 
@@ -219,16 +219,16 @@
 	async function heart(one: { id: string; name: string }, favorite: boolean) {
 		try {
 			await tags.setFavorite(one.id, favorite);
-		} catch {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
 	async function rate(one: { id: string; name: string }, rating: number | null) {
 		try {
 			await tags.setRating(one.id, rating);
-		} catch {
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 

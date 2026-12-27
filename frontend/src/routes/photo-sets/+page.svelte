@@ -288,9 +288,9 @@
 				{ body: { favorite: wanted } }
 			);
 			put(set.id, held);
-		} catch {
+		} catch (error) {
 			put(set.id, { favorite: set.favorite, rating: set.rating });
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -302,9 +302,9 @@
 				{ body: { rating: wanted } }
 			);
 			put(set.id, held);
-		} catch {
+		} catch (error) {
 			put(set.id, { favorite: set.favorite, rating: set.rating });
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -324,8 +324,8 @@
 			);
 			announceSkipped(done, 'picture');
 			await load();
-		} catch {
-			toasts.show("Those files couldn't be added", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
 		}
 	}
 </script>

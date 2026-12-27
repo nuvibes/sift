@@ -142,16 +142,16 @@
 	async function heart(site: Site, favorite: boolean) {
 		try {
 			await sites.setFavorite(site.id, favorite);
-		} catch {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
 	async function rate(site: Site, rating: number | null) {
 		try {
 			await sites.setRating(site.id, rating);
-		} catch {
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -250,8 +250,11 @@
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
-		} catch {
-			toasts.show("Those files couldn't be filed under that Site", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Those files couldn't be filed under that Site", {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 

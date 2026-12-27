@@ -89,8 +89,8 @@
 			// Which answer is current (an older one landing late must not overwrite a newer) is the
 			// search's to decide; this only says what happened.
 			if (await typedSearch.run(typed)) aliasTarget = null;
-		} catch {
-			toasts.show("That search couldn't be run", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That search couldn't be run", { tone: 'error', failure: error });
 		}
 	}
 
@@ -244,7 +244,7 @@
 				error instanceof ApiError && error.status === 409
 					? `${person.name} already has that name.`
 					: "That name couldn't be added.";
-			toasts.show(message, { tone: 'error' });
+			toasts.show(message, { tone: 'error', failure: error });
 		}
 	}
 
@@ -260,8 +260,8 @@
 				{ tone: 'success' }
 			);
 			announceSkipped(done);
-		} catch {
-			toasts.show("Those files couldn't be added", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
 		}
 	}
 
@@ -269,16 +269,16 @@
 	async function heart(person: Person, favorite: boolean) {
 		try {
 			await people.setFavorite(person.id, favorite);
-		} catch {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
 	async function rate(person: Person, rating: number | null) {
 		try {
 			await people.setRating(person.id, rating);
-		} catch {
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
