@@ -875,14 +875,15 @@ def test_in_clause_writes_out_a_list_of_the_most_marks() -> None:
         [*range(IN_MARKS_MOST), True],
         [*(f"id-{n}" for n in range(IN_MARKS_MOST)), None],
         [float(n) for n in range(IN_MARKS_MOST + 1)],
+        list(range(IN_MARKS_MOST + 1)),
     ],
-    ids=["text and a number", "numbers and a yes", "text and nothing", "fractions"],
+    ids=["text and a number", "numbers and a yes", "text and nothing", "fractions", "numbers"],
 )
 def test_in_clause_writes_out_a_long_list_it_could_compare_differently(
     values: list[object],
 ) -> None:
-    """One value compares by its own kind where a written-out mark takes the column's, so a long
-    list that is not all text or all whole numbers keeps its marks."""
+    """One value compares by its own kind where a written-out mark takes the column's: a number
+    in the one value matches nothing in a text column. So only a list of text is bound as one."""
     query, params = in_clause("SELECT * FROM assets WHERE id IN (?*)", values)
 
     assert query.count("?") == len(values)
@@ -907,21 +908,14 @@ async def test_in_clause_folds_case_the_same_way_past_the_marks(temp_db: Databas
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("kind", ["text", "whole numbers"])
 async def test_in_clause_finds_the_same_rows_past_what_one_statement_binds(
-    temp_db: Database, kind: str
+    temp_db: Database,
 ) -> None:
-    most = most_bound_values()
-    if kind == "text":
-        await temp_db.execute("CREATE TABLE things (id TEXT PRIMARY KEY)")
-    else:
-        await temp_db.execute("CREATE TABLE things (id INTEGER PRIMARY KEY)")
-    held: list[object] = ["a", "b", "c"] if kind == "text" else [1, 2, 3]
+    await temp_db.execute("CREATE TABLE things (id TEXT PRIMARY KEY)")
+    held = ["a", "b", "c"]
     for one in held:
         await temp_db.execute("INSERT INTO things (id) VALUES (?)", (one,))
-    absent: list[object] = (
-        [f"absent-{n}" for n in range(most)] if kind == "text" else list(range(10, 10 + most))
-    )
+    absent = [f"absent-{n}" for n in range(most_bound_values())]
 
     query, params = in_clause(
         "SELECT id FROM things WHERE id IN (?*) ORDER BY id", [*absent, *held]
@@ -929,6 +923,41 @@ async def test_in_clause_finds_the_same_rows_past_what_one_statement_binds(
     rows = await temp_db.fetch_all(query, params)
 
     assert [row["id"] for row in rows] == held
+
+
+@pytest.mark.integration
+async def test_a_long_list_of_text_matches_what_its_marks_match_in_every_kind_of_column(
+    temp_db: Database,
+) -> None:
+    """The one-value form must answer as the written-out marks do, whatever the column holds."""
+    await temp_db.execute(
+        "CREATE TABLE kinds (whole INTEGER, words TEXT, bare, part REAL, bytes BLOB, sum NUMERIC)"
+    )
+    for held in (1, "1", 1.0, "1.0", "one", b"1", None):
+        await temp_db.execute("INSERT INTO kinds VALUES (?, ?, ?, ?, ?, ?)", (held,) * 6)
+    asked = ["1", "1.0", "one"]
+    padded = [*asked, *(f"absent-{n}" for n in range(IN_MARKS_MOST))]
+
+    for column in ("whole", "words", "bare", "part", "bytes", "sum"):
+        counts = []
+        for values in (asked, padded):
+            query, params = in_clause(_COUNT_OF[column], values)
+            row = await temp_db.fetch_one(query, params)
+            assert row is not None
+            counts.append(row["n"])
+
+        assert counts[0] == counts[1], column
+    assert "json_each" in in_clause(_COUNT_OF["words"], padded)[0]
+
+
+_COUNT_OF = {
+    "whole": "SELECT COUNT(*) AS n FROM kinds WHERE whole IN (?*)",
+    "words": "SELECT COUNT(*) AS n FROM kinds WHERE words IN (?*)",
+    "bare": "SELECT COUNT(*) AS n FROM kinds WHERE bare IN (?*)",
+    "part": "SELECT COUNT(*) AS n FROM kinds WHERE part IN (?*)",
+    "bytes": "SELECT COUNT(*) AS n FROM kinds WHERE bytes IN (?*)",
+    "sum": "SELECT COUNT(*) AS n FROM kinds WHERE sum IN (?*)",
+}
 
 
 @pytest.mark.integration
