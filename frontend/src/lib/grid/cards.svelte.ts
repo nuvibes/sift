@@ -460,6 +460,8 @@ export interface HeldWall<T> {
 	loaded: boolean;
 	loading: boolean;
 	failed: boolean;
+	/** What was caught, for the problem line. */
+	failure: unknown;
 }
 
 /**
@@ -488,9 +490,9 @@ export async function fillHeld<A, T>(
 		store.at = page.offset;
 		store.loaded = true;
 		paging.land(page.offset);
-	} catch {
+	} catch (error) {
 		if (!current()) return;
-		store.failed = true;
+		[store.failed, store.failure] = [true, error];
 	} finally {
 		if (current()) store.loading = false;
 	}

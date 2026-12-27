@@ -98,21 +98,24 @@ describe('a wall whose read failed', () => {
 		at: 0,
 		loaded: true,
 		loading: false,
-		failed: false
+		failed: false,
+		failure: null
 	});
 
-	it('says so, keeps the rows it had, and has stopped loading', async () => {
+	it('says so and why, keeps the rows it had, and has stopped loading', async () => {
 		const store = held();
 		let during: boolean | null = null;
+		const why = new Error('no');
 		const ask = async (): Promise<Page<number>> => {
 			during = store.loading;
-			throw new Error('no');
+			throw why;
 		};
 
 		await fillHeld(store, new CardPaging(10), '', ask, read, () => true);
 
 		expect(during).toBe(true);
-		expect(store).toEqual({ ...held(), failed: true });
+		expect(store).toEqual({ ...held(), failed: true, failure: why });
+		expect(store.failure).toBe(why);
 	});
 
 	it('says nothing once the wall has moved on to another question', async () => {

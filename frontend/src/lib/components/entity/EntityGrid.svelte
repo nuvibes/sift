@@ -30,6 +30,8 @@
 		/** The page as asked for; the entrance replays only when it changes. */
 		page?: string | null;
 		failed?: string | null;
+		/** What was caught, for the problem line. See `Problem.failure`. */
+		failure?: unknown;
 		/** The cards are the last answer, kept quiet and out of reach while the next one comes. */
 		held?: boolean;
 		/** A control that is part of the title (an entity page's tabs), drawn just after it. */
@@ -71,6 +73,7 @@
 		loading = false,
 		page,
 		failed = null,
+		failure,
 		held = false,
 		controls,
 		lede,
@@ -93,7 +96,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 
 {#snippet wall()}
 	{#if failed}
-		<Problem message={failed} />
+		<Problem {failure} message={failed} />
 	{:else if loading && drawn === 0}
 		<!-- The cards' own footprint while loading: one busy region, the placeholders hidden. -->
 

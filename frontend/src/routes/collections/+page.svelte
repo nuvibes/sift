@@ -290,6 +290,7 @@
 	measure={measureWall}
 	page={paging.showing}
 	failed={collections.failed ? "The Collections couldn't be loaded." : null}
+	failure={collections.failure}
 	empty={emptyWallSays(
 		'Collections',
 		prefix,

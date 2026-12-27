@@ -344,6 +344,7 @@
 	total={matches !== null ? shown.length : people.total}
 	loading={people.loading}
 	failed={people.failed ? "The people couldn't be loaded." : null}
+	failure={people.failure}
 	empty={matches !== null
 		? `No name here contains "${searched}".`
 		: session.isAdmin

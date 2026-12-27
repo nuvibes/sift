@@ -397,6 +397,8 @@ export class Grid {
 	totalBytes = $state<number | null>(null);
 	loading = $state(false);
 	failed = $state<string | null>(null);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 
 	/** The server's sentence for a search it refused whole, or null. */
 	get refused(): string | null {
@@ -795,6 +797,7 @@ export class Grid {
 	#fail(error: unknown, options: { quiet?: boolean }): void {
 		if (options.quiet) return;
 		this.items = [];
+		this.failure = error;
 		this.failed =
 			error instanceof Error ? error.message : "Sift couldn't load this page. Try again.";
 	}

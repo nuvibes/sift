@@ -11,8 +11,8 @@ const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
 const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
 const PERSON = '/people/fault-1';
 
-async function failThePerson(page: Page): Promise<void> {
-	await page.route('**/api/people/fault-1', (route) =>
+async function fail(page: Page, read: string | RegExp): Promise<void> {
+	await page.route(read, (route) =>
 		route.fulfill({
 			status: 500,
 			headers: { 'x-correlation-id': REFERENCE },
@@ -21,6 +21,8 @@ async function failThePerson(page: Page): Promise<void> {
 		})
 	);
 }
+
+const failThePerson = (page: Page) => fail(page, '**/api/people/fault-1');
 
 const problem = (page: Page) => page.getByRole('alert').filter({ hasText: REFERENCE });
 
@@ -62,6 +64,29 @@ test('an admin goes from the problem line to its line in the log', async ({ page
 	await page.reload();
 	await expect(page.getByRole('searchbox', { name: 'Filter the log' })).toHaveValue(REFERENCE);
 	await expect(log.locator('.line')).toBeInViewport();
+});
+
+test('a wall says the reference in place of its own sentence, inside the window at any width', async ({
+	page
+}) => {
+	await signInAsAdmin(page);
+	// The wall's own read, not one row's or the filter panel's.
+	await fail(page, /\/api\/people(\?|$)/);
+
+	for (const viewport of [
+		{ width: 1524, height: 900 },
+		{ width: 375, height: 812 }
+	]) {
+		await page.setViewportSize(viewport);
+		await page.goto('/people');
+		await expect(problem(page)).toContainText(SAID);
+		await expect(problem(page)).not.toContainText("couldn't be loaded");
+		await expect(problem(page).getByRole('link', { name: 'Open the log' })).toHaveAttribute(
+			'href',
+			new RegExp(`find=${REFERENCE}`)
+		);
+		await expect(problem(page)).toBeInViewport({ ratio: 1 });
+	}
 });
 
 test('a guest is given the reference and no press', async ({ page, browser }) => {

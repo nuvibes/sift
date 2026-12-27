@@ -270,6 +270,7 @@
 	measure={paging.cards}
 	page={paging.showing}
 	failed={sites.failed ? "The Sites couldn't be loaded." : null}
+	failure={sites.failure}
 	empty={emptyWallSays(
 		'Sites',
 		prefix,

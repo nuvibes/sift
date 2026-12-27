@@ -288,6 +288,7 @@
 	total={tags.total}
 	loading={tags.loading}
 	failed={tags.failed ? "The tags couldn't be loaded." : null}
+	failure={tags.failure}
 	measure={measureWall}
 	page={paging.showing}
 	empty={emptyWallSays(

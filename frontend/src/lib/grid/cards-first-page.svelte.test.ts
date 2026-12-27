@@ -386,7 +386,8 @@ describe('a store filled through `fillHeld`', () => {
 			at: 0,
 			loaded: false,
 			loading: false,
-			failed: false
+			failed: false,
+			failure: null
 		};
 		const seen: boolean[] = [];
 		const watched = async (query: PageAsk) => {

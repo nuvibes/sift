@@ -64,6 +64,8 @@ export class People {
 	items = $state<Person[]>([]);
 	loading = $state(false);
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	loaded = $state(false);
 	/** How many this account may see in total, which is what the paginator is drawn from. */
 	total = $state(0);
@@ -152,9 +154,9 @@ export class People {
 			// Where the server actually started.
 			this.at = page.offset;
 			this.loaded = true;
-		} catch {
+		} catch (error) {
 			if (generation !== this.#generation) return;
-			this.failed = true;
+			[this.failed, this.failure] = [true, error];
 		} finally {
 			if (generation === this.#generation) this.loading = false;
 		}
@@ -471,6 +473,8 @@ export class Sites {
 	items = $state<Site[]>([]);
 	loading = $state(false);
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	loaded = $state(false);
 
 	/* Empty this cache, so the next screen that wants it fetches again. */
@@ -554,9 +558,9 @@ export class Sites {
 			this.total = page.total;
 			this.at = page.offset;
 			this.loaded = true;
-		} catch {
+		} catch (error) {
 			if (generation !== this.#generation) return;
-			this.failed = true;
+			[this.failed, this.failure] = [true, error];
 		} finally {
 			if (generation === this.#generation) this.loading = false;
 		}

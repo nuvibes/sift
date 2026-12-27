@@ -168,7 +168,9 @@
 		}
 	]);
 	let rowFailed = $state(false);
+	let rowFailure: unknown = $state(null);
 	const failed = $derived(rowFailed || grid.failed !== null);
+	const failure = $derived(rowFailed ? rowFailure : grid.failure);
 	/* The server said there is no such collection for this account (a 404 means "no such id" and
 	   "not yours" alike). */
 	let missing = $state(false);
@@ -365,7 +367,7 @@
 		} catch (error) {
 			if (ask !== asking) return;
 			missing = isMissing(error);
-			rowFailed = !missing;
+			[rowFailed, rowFailure] = [!missing, error];
 		}
 	}
 
@@ -793,7 +795,7 @@
 								{/snippet}
 
 								{#if failed}
-									<Problem message="This Collection couldn't be loaded." />
+									<Problem {failure} message="This Collection couldn't be loaded." />
 								{:else if grid.refused && !grid.loading && items.length === 0}
 									<SearchRefused reason={grid.refused} icon="box" />
 								{:else if !grid.loading && items.length === 0 && searched}

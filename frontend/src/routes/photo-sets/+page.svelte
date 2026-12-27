@@ -65,6 +65,7 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let failed = $state<string | null>(null);
+	let failure: unknown = $state(null);
 
 	/* A page is the rows that fill a screenful, measured off a real card: the same machinery every
 	   other card wall uses, so a page here is the same distance of scrolling as a page there. */
@@ -191,8 +192,8 @@
 			paging.land(page.offset);
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
 			loading = false;
-		} catch {
-			failed = "The Photo Sets couldn't be loaded.";
+		} catch (error) {
+			[failed, failure] = ["The Photo Sets couldn't be loaded.", error];
 			loading = false;
 		}
 	}
@@ -338,6 +339,7 @@
 	{total}
 	{loading}
 	failed={failed ?? undefined}
+	{failure}
 	measure={paging.cards}
 	page={paging.showing}
 	empty={emptyWallSays(

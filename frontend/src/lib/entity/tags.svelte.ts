@@ -56,6 +56,8 @@ export class Tags {
 	items = $state<Tag[]>([]);
 	loading = $state(false);
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	loaded = $state(false);
 
 	/* Empty this cache, so the next screen that wants it fetches again. */
@@ -136,9 +138,9 @@ export class Tags {
 			this.total = page.total;
 			this.at = page.offset;
 			this.loaded = true;
-		} catch {
+		} catch (error) {
 			if (generation !== this.#generation) return;
-			this.failed = true;
+			[this.failed, this.failure] = [true, error];
 		} finally {
 			if (generation === this.#generation) this.loading = false;
 		}
