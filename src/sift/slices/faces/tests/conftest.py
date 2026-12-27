@@ -17,7 +17,7 @@ import pytest
 
 import sift.slices.suggestions.schema  # a test answers a file's folder
 import sift.slices.workbench.schema  # noqa: F401  (a scan records a ledger event; the table must exist)
-from sift.kernel.access import Repository
+from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.content.identity_models import Ingested
@@ -37,6 +37,7 @@ from sift.slices.faces.crop import CHIP_SIZE, Aligned
 from sift.slices.faces.models import Box, Description, Detection, Quality, Vector
 from sift.slices.faces.recognize import recognisability
 from sift.slices.faces.service import FaceService
+from sift.slices.faces.service_decisions import RunAnswered
 from sift.slices.faces.store import Store
 
 #: How many numbers a stand-in recognizer produces: eight, so a test can read one.
@@ -466,3 +467,19 @@ async def many_files(database: Database, library: Root, count: int) -> list[str]
                 (new_id(), asset_id, library.id, folder["id"], name, name),
             )
     return assets
+
+
+async def reject_named(
+    service: FaceService, viewer: Viewer, person_id: str, *, only: Sequence[str] | None = None
+) -> RunAnswered:
+    """No over a person's named faces, read and refused as the route does it in a request."""
+    standing = await service.standing_to_refuse(viewer, person_id, named=True, only=only)
+    return await service.refuse_standing(viewer, person_id, standing)
+
+
+async def reject_look_alikes(
+    service: FaceService, viewer: Viewer, person_id: str, *, only: Sequence[str] | None = None
+) -> RunAnswered:
+    """No over a person's proposals, read and refused as the route does it in a request."""
+    standing = await service.standing_to_refuse(viewer, person_id, named=False, only=only)
+    return await service.refuse_standing(viewer, person_id, standing)

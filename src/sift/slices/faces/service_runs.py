@@ -140,22 +140,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             only,
         )
 
-    async def reject_look_alikes(
-        self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
-    ) -> RunAnswered:
-        """Refuse every proposal standing for one person: how many were written, and the receipt.
-
-        Asked of the person, through `reject`; a withheld person answers "nothing changed".
-        """
-        return await self._refuse_run(viewer, person_id, (Attribution.SUGGESTED,), only)
-
-    async def reject_named(
-        self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
-    ) -> RunAnswered:
-        """Refuse every face named as one person, whoever gave the name: how many were written, and
-        the receipt. The picture a face gave her goes with its name (`reject`)."""
-        return await self._refuse_run(viewer, person_id, NAMES_THE_FILE, only)
-
     async def refuse_face(self, viewer: Viewer, track_id: str, person_id: str) -> RunAnswered:
         """No, this one face is not her, whoever it carried: refused through `reject`, and the
         receipt that undoes it. A face already refused as her changes nothing and writes none."""
@@ -209,17 +193,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             },
             taken=taken,
         )
-
-    async def _refuse_run(
-        self,
-        viewer: Viewer,
-        person_id: str,
-        attributions: Collection[Attribution],
-        only: Collection[str] | None = None,
-    ) -> RunAnswered:
-        """Refuse every face standing for one person in these states, a paced page a write."""
-        refusing = await self._standing(viewer, person_id, attributions, only)
-        return await self.refuse_standing(viewer, person_id, refusing)
 
     async def standing_to_refuse(
         self, viewer: Viewer, person_id: str, *, named: bool, only: Collection[str] | None = None

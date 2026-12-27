@@ -20,7 +20,7 @@ from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import NAMES_THE_FILE, Store
 from sift.slices.faces.tests import test_no_to_one_face as one_face
 from sift.slices.faces.tests import test_routes as routes
-from sift.slices.faces.tests.conftest import make_person
+from sift.slices.faces.tests.conftest import make_person, reject_named
 from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
     admin,
     clip,
@@ -106,7 +106,7 @@ async def test_a_no_over_the_named_faces_takes_both_kinds_and_its_undo_puts_both
     pictures = await _rows(temp_db, person)
     assert len(pictures) == 1, "the confirmed face gave her a picture"
 
-    done = await service.reject_named(admin, person)
+    done = await reject_named(service, admin, person)
 
     assert done.changed == 2
     held = await store.tracks(faces)
@@ -139,7 +139,7 @@ async def test_a_no_over_picked_faces_leaves_the_others_and_the_questions(
 ) -> None:
     person, faces = named
 
-    done = await service.reject_named(admin, person, only=[faces[0], faces[2]])
+    done = await reject_named(service, admin, person, only=[faces[0], faces[2]])
 
     assert done.changed == 1
     held = await store.tracks(faces)

@@ -20,7 +20,7 @@ from sift.slices.faces.jobs_refuse import FACE_REFUSE
 from sift.slices.faces.queue import IdentifiedRecords
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
-from sift.slices.faces.tests.conftest import make_person, many_files
+from sift.slices.faces.tests.conftest import make_person, many_files, reject_named
 from sift.slices.workbench.store import Decision
 from sift.slices.workbench.store import Store as WorkbenchStore
 from sift.testing.fixtures import create_user
@@ -81,7 +81,7 @@ def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_a_whole_run_is_one_receipt_however_many_pages_it_took(
     temp_db: Database, service: FaceService, admin: Viewer, written: WorkbenchStore, bryn: str
 ) -> None:
-    done = await service.reject_named(admin, bryn)
+    done = await reject_named(service, admin, bryn)
 
     assert done.changed == FACES and await _named(temp_db, bryn) == 0
     (receipt,) = await _receipts(written)
@@ -115,7 +115,7 @@ async def test_a_run_cut_half_way_leaves_a_receipt_that_undoes_what_it_did(
     monkeypatch.setattr(store, "refuse_page", cut_after_two)
 
     with pytest.raises(RuntimeError):
-        await service.reject_named(admin, bryn)
+        await reject_named(service, admin, bryn)
 
     assert await _named(temp_db, bryn) == FACES - 2 * PAGE
     (receipt,) = await _receipts(written)

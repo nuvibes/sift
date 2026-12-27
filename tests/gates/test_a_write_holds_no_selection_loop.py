@@ -143,8 +143,11 @@ BOUNDED: dict[str, str] = {
     "slices/faces/store_references.py::bring_back_starters::range(0, len(wanted), MAX_PAGE_SIZE)": (
         "one person's five starters"
     ),
-    "slices/faces/store_references.py::remove_references_from_track::drops": (
-        "one track's claim and its pictures"
+    "slices/faces/store_refusals.py::refuse_page::track_ids": (
+        "one paced page of a No over a person's faces (`_refuse_each_page`), 500 at most"
+    ),
+    "slices/faces/store_refusals.py::unrefuse_page::faces": (
+        "one paced page of that No's Undo (`unreject`), 500 at most"
     ),
     "slices/faces/store_removals.py::_remove_page::rows": (
         "one paced page of a faces press; 114 ms the longest write of 500 on 10,000 faces"

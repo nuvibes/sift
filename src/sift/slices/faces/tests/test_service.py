@@ -54,6 +54,7 @@ from sift.slices.faces.tests.conftest import (
     make_person,
     noisy_frame,
     person_vector,
+    reject_look_alikes,
     unit,
 )
 from sift.testing.fixtures import create_user
@@ -1107,7 +1108,7 @@ async def test_refusing_every_proposal_for_somebody_settles_all_of_them_in_one_p
         tracks[1].id, person_id, confidence=1.0, attribution=Attribution.CONFIRMED
     )
 
-    refused = await service.reject_look_alikes(admin, person_id)
+    refused = await reject_look_alikes(service, admin, person_id)
 
     assert refused.changed == 1
     taken_off = await store.track(tracks[0].id)
@@ -1132,7 +1133,7 @@ async def test_refusing_the_proposals_of_a_person_this_account_may_not_be_told_a
     """
     admin = await create_user(temp_db, Role.ADMIN)
 
-    assert (await service.reject_look_alikes(admin, "01M0NOSUCHPERSON000000000")).changed == 0
+    assert (await reject_look_alikes(service, admin, "01M0NOSUCHPERSON000000000")).changed == 0
 
 
 async def test_the_proposals_for_somebody_are_narrowed_before_the_page_is_taken(

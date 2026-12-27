@@ -47,6 +47,8 @@ from sift.slices.faces.tests.conftest import (
     make_person,
     noisy_frame,
     person_vector,
+    reject_look_alikes,
+    reject_named,
 )
 from sift.slices.faces.tests.test_service import (
     Scripted,
@@ -684,7 +686,7 @@ async def test_refusing_a_run_writes_a_record_that_puts_the_name_back(
             track.id, person_id, confidence=0.61, attribution=Attribution.SUGGESTED
         )
 
-    run = await service.reject_look_alikes(admin, person_id)
+    run = await reject_look_alikes(service, admin, person_id)
     assert run.changed == 2
 
     receipts, _total = await written.recent(limit=5, offset=0)
@@ -731,7 +733,7 @@ async def test_refusing_every_match_is_one_press_and_remembers_it(
     admin = await create_user(temp_db, Role.ADMIN)
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
 
-    assert (await service.reject_named(admin, person)).changed == 2
+    assert (await reject_named(service, admin, person)).changed == 2
 
     for one in (clip, other_clip):
         track = (await store.tracks_of(one.asset.id))[0]
@@ -788,7 +790,7 @@ async def test_a_scoped_no_refuses_only_the_named_faces_and_writes_one_receipt_f
     await _matched_on_both(service, store, detector, recognizer, clip, other_clip, person)
     picked = (await store.tracks_of(clip.asset.id))[0].id
 
-    assert (await service.reject_named(admin, person, only=[picked])).changed == 1
+    assert (await reject_named(service, admin, person, only=[picked])).changed == 1
 
     assert (await store.tracks_of(clip.asset.id))[0].person_id is None
     assert (await store.tracks_of(other_clip.asset.id))[0].person_id == person
@@ -816,7 +818,7 @@ async def test_a_scope_naming_nothing_standing_writes_nothing(
 
     assert await service.confirm_matches(admin, person, only=[]) == (0, 0, "")
     assert (
-        await service.reject_named(admin, person, only=["01M0NOSUCHFACE00000000000"])
+        await reject_named(service, admin, person, only=["01M0NOSUCHFACE00000000000"])
     ).changed == 0
 
     for one in (clip, other_clip):

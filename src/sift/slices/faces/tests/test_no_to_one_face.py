@@ -24,7 +24,7 @@ from sift.slices.faces.queue import IdentifiedRecords
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests import test_routes as routes
-from sift.slices.faces.tests.conftest import make_person, unit
+from sift.slices.faces.tests.conftest import make_person, reject_named, unit
 from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
     admin,
     axis,
@@ -251,7 +251,7 @@ async def test_undo_of_a_run_or_an_agreement_puts_back_when_each_face_was_named(
         await store.attribute(face, person, confidence=0.7, attribution=Attribution.MATCHED)
     await _named_long_ago(temp_db, *faces)
 
-    refused = await service.reject_named(admin, person)
+    refused = await reject_named(service, admin, person)
     assert await _undo(service, ledger, admin, refused.decision_id) is True
     assert await _named_when(store, *faces) == [1_000, 1_000]
 
@@ -390,7 +390,7 @@ async def test_undo_of_a_run_puts_its_pictures_back(
     await _filed_by_hand(store, service, person, faces[0], settings)
     before = await _rows(temp_db, person)
 
-    run = await service.reject_named(admin, person)
+    run = await reject_named(service, admin, person)
     assert (run.changed, len(await _rows(temp_db, person))) == (1, 1)
 
     assert await _undo(service, ledger, admin, run.decision_id) is True
