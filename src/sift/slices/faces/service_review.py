@@ -286,7 +286,7 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         self,
         viewer: Viewer,
         *,
-        limit: int = 24,
+        limit: int | None = 24,
         offset: int = 0,
         faces_per_card: int = 12,
         who: frozenset[str] | None = None,
@@ -301,7 +301,7 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
             return [], 0
         people = await self._proposed_people(viewer, who)
         begin = max(0, offset)
-        wanted = begin + max(0, limit)
+        wanted = None if limit is None else begin + max(0, limit)
         names: dict[str, str | None] = {one: name for one, (name, _size) in people.items()}
         # Each person's proposals read by her own index: her place is where her surest face this
         # viewer is shown falls in the surest-first order of them all, so her first face is read
@@ -586,7 +586,7 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         above = 0
         if wanted is None or ToCheckKind.PERSON in wanted:
             proposed, people_total = await self.look_alikes(
-                viewer, limit=tuning.SUGGESTIONS_AT_MOST, offset=0, faces_per_card=1, who=who
+                viewer, limit=None, offset=0, faces_per_card=1, who=who
             )
             for index, (person_id, *_rest) in enumerate(proposed):
                 if person_id == item_id:
@@ -594,7 +594,7 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
             above += people_total
         if wanted is None or ToCheckKind.MAY_BE in wanted:
             cards, may_be_total = await self.groups_that_may_be(
-                viewer, limit=tuning.SUGGESTIONS_AT_MOST, offset=0, faces_per_group=0, who=who
+                viewer, limit=None, offset=0, faces_per_group=0, who=who
             )
             for index, card in enumerate(cards):
                 if card.id == item_id:

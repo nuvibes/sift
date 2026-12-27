@@ -598,8 +598,8 @@ class TracksStore(PicturesStore):
 
         Between the two lines, plus the faces offered off a named group, which carry no confidence
         and sort last. **Surest first is the answer**: how close the arithmetic came is the only
-        rank for "which should I look at". Narrowed in SQL on the attribution and bounded by
-        `SUGGESTIONS_AT_MOST`, since visibility is settled over the whole set.
+        rank for "which should I look at". Narrowed in SQL on the attribution, and bounded by
+        `most`.
         """
         rows = await self._db.fetch_all(PROPOSED, (most,))
         return [_track(row) for row in rows]

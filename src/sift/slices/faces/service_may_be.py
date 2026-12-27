@@ -192,7 +192,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         self,
         viewer: Viewer,
         *,
-        limit: int,
+        limit: int | None,
         offset: int,
         faces_per_group: int = tuning.FACES_PER_GROUP,
         who: frozenset[str] | None = None,
@@ -206,7 +206,9 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         if not await self.enabled():
             return [], 0
         cards = await self._may_be_cards(viewer)
-        window, total = searched_page(cards, who, _person_of, offset=offset, limit=max(0, limit))
+        window, total = searched_page(
+            cards, who, _person_of, offset=offset, limit=None if limit is None else max(0, limit)
+        )
         drawing = {
             (one.pile_id, person_id): one
             for person_id, _name, groups in window

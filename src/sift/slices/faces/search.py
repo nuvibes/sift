@@ -22,9 +22,9 @@ def searched_page[T](
     person_of: Callable[[T], str],
     *,
     offset: int,
-    limit: int,
+    limit: int | None,
 ) -> tuple[list[T], int]:
-    """One page of the rows this search keeps, and how many it keeps."""
+    """One page of the rows this search keeps, and how many it keeps. No `limit` is every row."""
     found = [row for row in rows if kept(who, person_of(row))]
     begin = max(0, offset)
-    return found[begin : begin + limit], len(found)
+    return found[begin : None if limit is None else begin + limit], len(found)
