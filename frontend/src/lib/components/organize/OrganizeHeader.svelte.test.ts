@@ -23,7 +23,7 @@ vi.mock('$lib/organize/organize.svelte', async (importOriginal) => ({
 				},
 				{
 					name: 'known-people',
-					title: 'People Sift can recognize',
+					title: 'People',
 					icon: 'supervised_user_circle',
 					count: 40,
 					band: 'decision',
@@ -78,5 +78,5 @@ it("counts what a search found on the lit tab, and the board's count on the othe
 	const tabs = [...document.body.querySelectorAll('.tab-line a')].map((one) =>
 		(one.textContent ?? '').replace(/\s+/g, ' ').trim()
 	);
-	expect(tabs).toEqual(['Faces3', 'People Sift can recognize2']);
+	expect(tabs).toEqual(['Faces3', 'People2']);
 });

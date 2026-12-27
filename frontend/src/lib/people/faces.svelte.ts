@@ -190,7 +190,8 @@ export async function toCheck(
 			items: [],
 			total: 0,
 			offset: 0,
-			small_groups: 0
+			small_groups: 0,
+			discarded_groups: 0
 		}
 	);
 }

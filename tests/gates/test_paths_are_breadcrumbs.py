@@ -175,7 +175,7 @@ def test_a_place_named_another_way_is_found(line: str) -> None:
     [
         "Open `Settings > Folders` and add a folder.",
         "- `Settings > Privacy` can hide your profile folder.",
-        "Faces to confirm are in `Organize > Faces > Faces to confirm`.",
+        "Faces to confirm are in `Organize > Faces > Needs your input`.",
         "Sift reads the folders you add, and nothing else.",
         "A score > 0.5 is kept.",
     ],

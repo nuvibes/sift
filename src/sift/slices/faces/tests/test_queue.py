@@ -32,7 +32,6 @@ from sift.slices.faces.queue import (
     IdentifiedRecords,
     IgnoredRecords,
     PeopleKnownQueue,
-    SetAsideQueue,
     SuggestionsQueue,
     ToNameQueue,
     _picture,
@@ -141,11 +140,10 @@ async def seed_group(temp_db: Database, number: str, faces: int) -> str:
     return pile
 
 
-#: The four tabs of the Faces page, which are four queues. See the slice's `queue.py`.
+#: The three tabs of the Faces page, which are three queues. See the slice's `queue.py`.
 EVERY_TAB: list[Any] = [
     SuggestionsQueue,
     ToNameQueue,
-    SetAsideQueue,
     PeopleKnownQueue,
 ]
 
@@ -174,14 +172,13 @@ def test_only_the_list_of_work_is_work(service: FaceService) -> None:
     """
     assert SuggestionsQueue(service).band is Band.DECISION
     assert ToNameQueue(service).band is Band.DECISION
-    # And the two that can never be worked down to nothing are records, not work.
-    assert SetAsideQueue(service).band is Band.RECORD
+    # And the one that can never be worked down to nothing is a record, not work.
     assert PeopleKnownQueue(service).band is Band.RECORD
 
 
-def test_the_four_share_one_page(service: FaceService) -> None:
-    """Four answers to one question (who is this), so they are tabs of one screen rather than
-    four destinations. The tab row is the group's own membership; nothing on the client holds a
+def test_the_three_share_one_page(service: FaceService) -> None:
+    """Three answers to one question (who is this), so they are tabs of one screen rather than
+    three destinations. The tab row is the group's own membership; nothing on the client holds a
     list of these names."""
     assert {build(service).group for build in EVERY_TAB} == {FACES_GROUP}
 
@@ -190,7 +187,7 @@ def test_the_card_is_titled_for_the_whole_page(service: FaceService) -> None:
     """The first queue names the group, so the board draws one card called Faces rather than one
     card per queue. The record declares nothing, which is what keeps it a tab."""
     assert SuggestionsQueue(service).group_title == "Faces"
-    assert [build(service).group_title for build in EVERY_TAB[1:]] == [None, None, None]
+    assert [build(service).group_title for build in EVERY_TAB[1:]] == [None, None]
 
 
 def _a_sighting() -> Sighting:
@@ -238,11 +235,11 @@ async def test_each_says_what_it_is_and_what_deciding_one_means(
 
 
 async def test_the_record_counts_people_in_people(service: FaceService, admin: Viewer) -> None:
-    """The words the board puts after the number: "18 people", and the singular is a different
-    phrase rather than the plural again."""
+    """The words after the number, "18 people with faces": a different phrase for one, and never
+    the tab's title over again."""
     found = await PeopleKnownQueue(service).survey(admin)
 
-    assert (found.verb, found.verb_one) == ("people", "person")
+    assert (found.verb, found.verb_one) == ("people with faces", "person with faces")
 
 
 async def test_an_empty_install_counts_nothing_rather_than_failing(
@@ -366,11 +363,25 @@ async def test_what_was_set_aside_is_a_filter_rather_than_a_tab(
     await service.ignore(put_away, admin)
 
     waiting, _total, _small = await service.to_check(admin)
-    aside, total, _none = await service.to_check(admin, show=ToCheckShow.IGNORED)
+    aside, total, small = await service.to_check(admin, show=ToCheckShow.IGNORED)
 
     assert put_away not in {one.id for one in waiting}
     assert [one.id for one in aside] == [put_away]
     assert total == 1
+    # The other chip on the same line still counts its groups: the fixture's group of one.
+    assert small == 1
+    assert await service.discarded_groups(admin) == 1
+
+
+async def test_nothing_discarded_is_counted_as_none(
+    service: FaceService, preferences: FakePreferences, admin: Viewer, seeded_pile: str
+) -> None:
+    """No group, and no count at all while recognition is off."""
+    assert await service.discarded_groups(admin) == 0
+    await service.ignore(seeded_pile, admin)
+    assert await service.discarded_groups(admin) == 1
+    preferences.values[face_settings.ENABLED_KEY] = False
+    assert await service.discarded_groups(admin) == 0
 
 
 async def test_the_list_pages_across_both_kinds_as_one(
@@ -517,7 +528,6 @@ def test_the_tabs_are_the_faces_page_in_the_order_they_are_drawn(service: FaceSe
     assert [build(service).name for build in EVERY_TAB] == [
         "faces",
         "faces-to-name",
-        "discarded-faces",
         "known-people",
     ]
 
@@ -527,25 +537,10 @@ async def test_each_tab_is_titled_for_what_it_holds(service: FaceService, admin:
     titles = [(await build(service).survey(admin)).title for build in EVERY_TAB]
 
     assert titles == [
-        "Faces to confirm",
+        "Needs your input",
         "Unnamed faces",
-        "Discarded",
-        "People Sift can recognize",
+        "People",
     ]
-
-
-async def test_the_groups_put_aside_are_a_tab_of_their_own(
-    service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
-) -> None:
-    """A tab rather than a dropdown on the work (see `SetAsideQueue`). A record: its count is of
-    questions already answered, so it can never be worked down to nothing."""
-    put_away = await seed_group(temp_db, "2", 6)
-    await service.ignore(put_away, admin)
-
-    found = await SetAsideQueue(service).survey(admin)
-
-    assert found.count == 1
-    assert [one.id for one in found.preview] != []
 
 
 # --- putting decisions back ----------------------------------------------------------------------
@@ -1232,7 +1227,7 @@ async def test_the_faces_card_counts_questions_not_people(
 ) -> None:
     """The board's Faces card draws the first queue's words after the group's number (every
     pending tab added up, people and files and groups together), not "people Sift is proposing",
-    which only the Faces to confirm tab counts."""
+    which only the Needs your input tab counts."""
     found = await SuggestionsQueue(service).survey(admin)
 
     assert (found.verb, found.verb_one) == ("questions about faces", "question about faces")
@@ -1268,8 +1263,8 @@ async def test_a_queue_whose_receipts_belong_to_another_record_takes_nothing_bac
     assert feature.restored == []
 
 
-@pytest.mark.parametrize("queue", [ToNameQueue, SetAsideQueue])
-async def test_undoing_a_groups_answer_puts_the_group_back_among_the_waiting(queue: Any) -> None:
+async def test_undoing_a_groups_answer_puts_the_group_back_among_the_waiting() -> None:
+    queue: Any = ToNameQueue
     feature = _Restoring()
     assert await queue(feature).reverse(None, "01R", json.dumps({"pile_id": "pile-1"}))
     assert feature.restored == ["pile-1"]

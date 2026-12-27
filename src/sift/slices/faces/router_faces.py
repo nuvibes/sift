@@ -186,7 +186,7 @@ async def ignore_group(
 ) -> GroupSetAside:
     """Discard a pile. It stays listed under Discarded and can be brought back, never deleted.
 
-    The address keeps the stored word, `ignore` (`queue.SET_ASIDE`).
+    The address keeps the stored word, `ignore` (`queue.IGNORED`).
     """
     try:
         recorded = await service.ignore(pile_id, viewer)

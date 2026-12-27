@@ -43,6 +43,7 @@ from sift.slices.faces.router_common import (
 )
 from sift.slices.faces.service import (
     FaceService,
+    ToCheckView,
 )
 
 router = APIRouter(tags=["faces"])
@@ -170,6 +171,44 @@ async def identified_people(
     )
 
 
+def _to_check_card(item: ToCheckView, art: str) -> ToCheckCard:
+    """One row of the review list, as it travels."""
+    return ToCheckCard(
+        kind=item.kind,
+        id=item.id,
+        size=item.size,
+        person_name=item.person_name,
+        best=item.best,
+        status=item.status,
+        person_id=item.person_id,
+        source=item.source,
+        faces=[_card(sighting, art) for sighting in item.faces],
+        # The groups a may-be card asks about, closest first, with the faces a Yes
+        # confirms and why each is offered. Empty on the other kinds.
+        groups=[
+            MayBeGroup(
+                pile_id=group.pile_id,
+                size=group.size,
+                likeness=group.likeness,
+                ticked=group.ticked,
+                faces=[_card(sighting, art) for sighting in group.faces],
+                reasons=[
+                    GroupReasonView(
+                        kind=reason.kind,
+                        folder_id=reason.folder_id,
+                        folder_name=reason.folder_name,
+                        in_folder=reason.in_folder,
+                        group_files=reason.group_files,
+                        box_names=list(reason.box_names),
+                    )
+                    for reason in group.reasons
+                ],
+            )
+            for group in item.groups
+        ],
+    )
+
+
 @router.get("/faces/to-check")
 async def to_check(
     service: Annotated[FaceService, Depends(_service)],
@@ -209,45 +248,11 @@ async def to_check(
         who=who,
     )
     art = face_version(viewer.cache_stamp)
+    of_groups = show is not ToCheckShow.WAITING or not kind or ToCheckKind.GROUP in kind
     return ToCheckPage(
-        items=[
-            ToCheckCard(
-                kind=item.kind,
-                id=item.id,
-                size=item.size,
-                person_name=item.person_name,
-                best=item.best,
-                status=item.status,
-                person_id=item.person_id,
-                source=item.source,
-                faces=[_card(sighting, art) for sighting in item.faces],
-                # The groups a may-be card asks about, closest first, with the faces a Yes
-                # confirms and why each is offered. Empty on the other kinds.
-                groups=[
-                    MayBeGroup(
-                        pile_id=group.pile_id,
-                        size=group.size,
-                        likeness=group.likeness,
-                        ticked=group.ticked,
-                        faces=[_card(sighting, art) for sighting in group.faces],
-                        reasons=[
-                            GroupReasonView(
-                                kind=reason.kind,
-                                folder_id=reason.folder_id,
-                                folder_name=reason.folder_name,
-                                in_folder=reason.in_folder,
-                                group_files=reason.group_files,
-                                box_names=list(reason.box_names),
-                            )
-                            for reason in group.reasons
-                        ],
-                    )
-                    for group in item.groups
-                ],
-            )
-            for item in items
-        ],
+        items=[_to_check_card(item, art) for item in items],
         total=total,
         offset=max(0, offset),
         small_groups=small,
+        discarded_groups=await service.discarded_groups(viewer) if of_groups else 0,
     )

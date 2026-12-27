@@ -41,7 +41,7 @@
 	import OrganizeHeader from '$lib/components/organize/OrganizeHeader.svelte';
 	import Pressable from '$lib/components/common/Pressable.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
-	import { organizeCrumbs, tabOpenedFrom } from '$lib/organize/bands';
+	import { organizeCrumbs } from '$lib/organize/bands';
 	import { heldBoard } from '$lib/organize/organize.svelte';
 	import {
 		ActionBar,
@@ -247,17 +247,9 @@
 		return Promise.resolve(typedPerson(named));
 	}
 
-	/* The tab this group was opened from (`pileHref`, `tabOpenedFrom`). */
-	const opened = $derived(
-		tabOpenedFrom(
-			heldBoard.found?.queues ?? [],
-			'faces-to-name',
-			address.url.searchParams.get('via')
-		) ?? 'faces-to-name'
-	);
-
-	/* Leaves for that tab through `leaveFor`, the browser's own step where it can. */
-	const home = $derived(`/organize/${opened}`);
+	/* Left for through `leaveFor`, which steps back to the list it was opened from, the small or
+	 * the discarded groups included. */
+	const home = '/organize/faces-to-name';
 
 	/* Where this wall was left (`$lib/grid/anchor`); `path` is captured once. */
 	const path = address.url.pathname;
@@ -517,17 +509,11 @@
 />
 
 <PageFrame
-	crumbs={organizeCrumbs(
-		heldBoard.found?.queues ?? [],
-		'faces-to-name',
-		'A group of faces',
-		undefined,
-		opened
-	)}
+	crumbs={organizeCrumbs(heldBoard.found?.queues ?? [], 'faces-to-name', 'A group of faces')}
 >
 	{#snippet header()}
 		<!-- No `controls`: the group's control is on its own row, above its faces. -->
-		<OrganizeHeader queue={opened} here="A group of faces"></OrganizeHeader>
+		<OrganizeHeader queue="faces-to-name" here="A group of faces"></OrganizeHeader>
 	{/snippet}
 	{#snippet footer()}
 		{#if !loading || faces.length > 0}

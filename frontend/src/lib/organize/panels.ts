@@ -32,10 +32,8 @@ const FILED = 'filed';
 /* Not exported: the one thing outside this file that would name them is `addresses.ts`. */
 /* What a file's OWN NAME said about where it came from, grouped by the username it named. */
 const FILENAMES = 'filenames';
-/* The faces: one page with four tabs, each its own queue on the server. */
+/* The faces: one page with three tabs, each its own queue on the server. */
 const FACES = 'faces';
-/* The groups somebody discarded. The older `ignored-faces` address redirects (`movedTo`). */
-const SET_ASIDE = 'discarded-faces';
 const PEOPLE_KNOWN = 'known-people';
 /* The queue's name on the server and the pile's address (`/organize/usernames`). */
 export const USERNAMES = 'usernames';
@@ -52,10 +50,14 @@ const WAS_UNIDENTIFIED = 'unidentified';
 const WAS_IGNORED = 'ignored';
 const WAS_IDENTIFIED = 'identified';
 const WAS_LOOK_ALIKES = 'look-alikes';
-/* And the one list the faces queues were once folded into, which the four tabs replace. */
+/* And the one list the faces queues were once folded into, which the tabs replace. */
 const WAS_TO_CHECK = 'to-check';
-/* The tab's own older address, from before the word changed. */
-const WAS_IGNORED_FACES = 'ignored-faces';
+/* The discarded groups' own tab, now a chip of Unnamed faces, by its three older names. */
+const WAS_DISCARDED: ReadonlySet<string> = new Set([
+	WAS_IGNORED,
+	'ignored-faces',
+	'discarded-faces'
+]);
 
 const COPIES = 'copies';
 const QUARANTINE = 'quarantine';
@@ -66,9 +68,7 @@ const PANELS: Record<string, Component> = {
 	[FILED]: FiledPanel,
 	[FILENAMES]: FilenamesPanel,
 	[FACES]: SuggestionsPanel,
-	/* One component for two names: one wall of group cards, filtered by the address. */
 	[TO_NAME]: FaceGroupsPanel,
-	[SET_ASIDE]: FaceGroupsPanel,
 	[PEOPLE_KNOWN]: IdentifiedPanel,
 	[USERNAMES]: UsernamePanel,
 	[TAGGER]: TaggerPanel,
@@ -86,9 +86,8 @@ const WIDE_ONLY: ReadonlySet<string> = new Set([
 	DUPLICATES,
 	COPIES,
 	TO_NAME,
-	SET_ASIDE,
 	WAS_UNIDENTIFIED,
-	WAS_IGNORED,
+	...WAS_DISCARDED,
 	WAS_TO_CHECK
 ]);
 
@@ -106,13 +105,11 @@ export const WIDER_WINDOW = {
 /* And how to draw ONE ITEM of a queue, for the queues that have something worth opening. */
 const DETAILS: Record<string, Component> = {
 	[TO_NAME]: PileDetail,
-	[SET_ASIDE]: PileDetail,
 	[WAS_TO_CHECK]: PileDetail,
 	[PEOPLE_KNOWN]: IdentifiedForPerson,
-	/* And the three addresses those two replaced, still in links, bookmarks and decision
-	   receipts. */
+	/* And the addresses those two replaced, still in links, bookmarks and decision receipts. */
 	[WAS_UNIDENTIFIED]: PileDetail,
-	[WAS_IGNORED]: PileDetail,
+	...Object.fromEntries([...WAS_DISCARDED].map((name) => [name, PileDetail])),
 	[WAS_IDENTIFIED]: IdentifiedForPerson,
 	/* A chain (a group past the cap) opened on a screen of its own. */
 	[DUPLICATES]: ChainDetail
@@ -122,11 +119,22 @@ const DETAILS: Record<string, Component> = {
 export function movedTo(queue: string | undefined): string | null {
 	/* Each old name goes to the tab that holds what that name held, not to the front of the
 	   group. */
-	if (queue === WAS_UNIDENTIFIED) return TO_NAME;
+	if (queue === undefined) return null;
+	if (queue === WAS_UNIDENTIFIED || WAS_DISCARDED.has(queue)) return TO_NAME;
 	if (queue === WAS_HANDLES) return USERNAMES;
-	if (queue === WAS_IGNORED || queue === WAS_IGNORED_FACES) return SET_ASIDE;
 	if (queue === WAS_LOOK_ALIKES || queue === WAS_TO_CHECK) return FACES;
 	return queue === WAS_IDENTIFIED ? PEOPLE_KNOWN : null;
+}
+
+/** The whole address a renamed queue's link goes to, with what the link carried (`search`), or null.
+ * An old name of the discarded groups opens Unnamed faces with them showing. */
+export function movedAddress(queue: string | undefined, search: string): string | null {
+	const now = movedTo(queue);
+	if (now === null) return null;
+	const carried = new URLSearchParams(search);
+	if (WAS_DISCARDED.has(queue ?? '')) carried.set('show', 'discarded');
+	const asked = carried.toString();
+	return asked ? `/organize/${now}?${asked}` : `/organize/${now}`;
 }
 
 /** Where one ITEM of a moved queue goes: the same map as `movedTo`, except for `to-check`. */

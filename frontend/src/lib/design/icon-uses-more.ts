@@ -399,7 +399,7 @@ export const MORE_ICON_USES = {
 	remove: {
 		what: 'Discard it',
 		where:
-			'The Discard verb on a face and on a face group, and Organize > Faces > Discarded. Not the bin, which deletes permanently. A discarded face stays listed, and you can restore it.'
+			'The Discard verb on a face and on a face group, and the discarded groups under Organize > Faces > Unnamed faces. Not the bin, which deletes permanently. A discarded face stays listed, and you can restore it.'
 	},
 	volume_off: {
 		what: 'Muted',

@@ -97,8 +97,7 @@ async function answered(how: 'answer' | 'refuse' = 'answer') {
 	owed.shift()![how]();
 	await settle();
 }
-const goes = (address: string, queue = 'faces-to-name') => {
-	mocks.at.params = { queue };
+const goes = (address: string) => {
 	mocks.at.url = new URL(`http://sift.test/organize/${address}`);
 	flushSync();
 };
@@ -114,13 +113,13 @@ it('says it is loading before the first answer, and says no count', async () => 
 });
 
 it.each([
-	['the small groups', 'faces-to-name?show=small', 'faces-to-name', 'small groups', 900],
-	['the discarded groups', 'discarded-faces', 'discarded-faces', 'discarded groups', 40]
+	['the small groups', 'faces-to-name?show=small', 'small groups', 900],
+	['the discarded groups', 'faces-to-name?show=discarded', 'discarded groups', 40]
 ])(
 	'takes the groups down when %s are opened, and says no count until theirs comes',
-	async (_what, address, queue, noun, total) => {
+	async (_what, address, noun, total) => {
 		await answered();
-		goes(address, queue);
+		goes(address);
 		expect([groups(), loading()]).toEqual([0, true]);
 		expect(pager).toMatchObject({ total: 0, shown: 0, loading: true, noun });
 		await answered();
@@ -161,7 +160,7 @@ it('says so when the list opened could not be read, and leaves no count of the o
 	expect([groups(), loading()]).toEqual([0, false]);
 	expect(pager).toMatchObject({ total: 0 });
 
-	goes('discarded-faces', 'discarded-faces');
+	goes('faces-to-name?show=discarded');
 	expect(host.querySelector('[role="alert"]')).toBeNull();
 	expect(loading()).toBe(true);
 	await answered();
@@ -175,7 +174,7 @@ it('says so when the list opened could not be read, and leaves no count of the o
 it('says nothing of a list left before its read was refused', async () => {
 	await answered();
 	goes('faces-to-name?show=small');
-	goes('discarded-faces', 'discarded-faces');
+	goes('faces-to-name?show=discarded');
 	await answered('refuse');
 	expect(host.querySelector('[role="alert"]')).toBeNull();
 	expect([groups(), loading()]).toEqual([0, true]);

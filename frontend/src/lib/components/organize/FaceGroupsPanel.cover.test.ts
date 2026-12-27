@@ -1,4 +1,5 @@
-/* The way into the small groups and back out, as the tab line draws it. */
+/* The two chips of Unnamed faces, the small groups and the discarded ones, as the tab line draws
+ * them. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Snippet } from 'svelte';
 import { Panel } from '$lib/components/common';
@@ -36,10 +37,16 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-/** The link the panel hands the tab line, drawn there. */
-async function link(search: string, small_groups: number) {
+/** The chips the panel hands the tab line, drawn there: words, address, and whether chosen. */
+async function chips(search: string, small_groups: number, discarded_groups: number) {
 	mocks.at.url = new URL(`http://sift.test/organize/faces-to-name${search}`);
-	mocks.toCheck.mockResolvedValue({ items: [], total: 0, offset: 0, small_groups });
+	mocks.toCheck.mockResolvedValue({
+		items: [],
+		total: 0,
+		offset: 0,
+		small_groups,
+		discarded_groups
+	});
 	let tools: Snippet | null = null;
 	drawn.push(
 		mount(FaceGroupsPanel, {
@@ -54,23 +61,46 @@ async function link(search: string, small_groups: number) {
 		mount(Panel, { target: line, props: { children: tools! } }) as Record<string, unknown>
 	);
 	flushSync();
-	const found = line.querySelector('a')!;
-	return [words(found), found.getAttribute('href')];
+	return [...line.querySelectorAll('a')].map((one) => [
+		words(one),
+		one.getAttribute('href'),
+		one.getAttribute('aria-current')
+	]);
 }
 
+const WALL = '/organize/faces-to-name';
+const SMALL = `${WALL}?show=small`;
+const DISCARDED = `${WALL}?show=discarded`;
+
 it.each([
-	['', 1, '1 small group', '/organize/faces-to-name?show=small'],
-	['', 4171, '4,171 small groups', '/organize/faces-to-name?show=small']
-])(
-	'counts the small groups and leads to them, given %o and %i',
-	async (search, count, said, href) => {
-		expect(await link(search, count)).toEqual([said, href]);
-	}
-);
+	[1, 1, '1 small group', '1 discarded group'],
+	[4171, 1200, '4,171 small groups', '1,200 discarded groups']
+])('counts both and leads to each, given %i and %i', async (small, discarded, first, second) => {
+	expect(await chips('', small, discarded)).toEqual([
+		[first, SMALL, null],
+		[second, DISCARDED, null]
+	]);
+});
 
-it('leads back from the small groups', async () => {
-	const [said, href] = await link('?show=small', 3);
+it.each([
+	[3, 0, [['3 small groups', SMALL, null]]],
+	[0, 2, [['2 discarded groups', DISCARDED, null]]]
+])('draws no chip that leads to nothing, given %i and %i', async (small, discarded, drawn) => {
+	expect(await chips('', small, discarded)).toEqual(drawn);
+});
 
-	expect(said).toContain('Back to the groups');
-	expect(href).toBe('/organize/faces-to-name');
+it('lights the list on screen, which pressed again leads back to every group', async () => {
+	expect(await chips('?show=small', 3, 2)).toEqual([
+		['3 small groups', WALL, 'page'],
+		['2 discarded groups', DISCARDED, null]
+	]);
+	document.body.innerHTML = '';
+	expect(await chips('?show=discarded', 3, 2)).toEqual([
+		['3 small groups', SMALL, null],
+		['2 discarded groups', WALL, 'page']
+	]);
+});
+
+it('keeps the lit chip when its list has emptied, so there is a way back', async () => {
+	expect(await chips('?show=discarded', 0, 0)).toEqual([['0 discarded groups', WALL, 'page']]);
 });

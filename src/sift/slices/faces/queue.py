@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The faces as the workbench sees them: one page of four tabs, each a tier of one list.
+"""The faces as the workbench sees them: one page of three tabs, each a tier of one list.
 
 The receipts keep their old queue names (`ignored`, `identified`) as reversers, since a decision on
 disk is found again by the name it was written under. Every decision stays in the service.
@@ -31,7 +31,7 @@ from sift.kernel.workbench import (
     payload_held,
 )
 from sift.slices.faces.jobs import ask_for_rematching
-from sift.slices.faces.models import Attribution, NamedBy, ToCheckKind, ToCheckShow
+from sift.slices.faces.models import Attribution, NamedBy, ToCheckKind
 from sift.slices.faces.service import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,
@@ -63,13 +63,10 @@ DISAGREEMENTS = DISAGREEMENTS_QUEUE
 #: The groups of look-alike faces nobody has named yet.
 TO_NAME = "faces-to-name"
 
-#: The groups somebody discarded, a record. `ignored` is a receipt's name, and the stored word.
-SET_ASIDE = "discarded-faces"
-
 #: The people Sift has faces for; also half of `_person_href`'s address.
 PEOPLE_KNOWN = "known-people"
 
-#: Where a decision about a set-aside group is recorded: a reverser now, not a queue.
+#: Where a decision about a discarded group is recorded: a reverser, not a queue. The stored word.
 IGNORED = FACE_QUEUE
 
 #: Where a decision a match pass took on its own is recorded; also a reverser.
@@ -128,7 +125,7 @@ class SuggestionsQueue(_FaceQueue):
     """The people Sift is proposing, surest first, and the tab the Faces page opens on."""
 
     name = SUGGESTIONS
-    title = "Faces to confirm"
+    title = "Needs your input"
     band = Band.DECISION
     group = FACES_GROUP
     #: The whole page's name: the queue heading the group names the card.
@@ -231,48 +228,11 @@ class ToNameQueue(_FaceQueue):
         return await self._service.restore(str(recorded["pile_id"]))
 
 
-class SetAsideQueue(_FaceQueue):
-    """The groups somebody put aside: a record, as a tab rather than a filter behind a control."""
-
-    name = SET_ASIDE
-    title = "Discarded"
-    band = Band.RECORD
-    group = FACES_GROUP
-    group_title = None
-    purpose = None
-    reversible = True
-
-    async def survey(self, viewer: Viewer) -> Summary:
-        items, total, _small = await self._service.to_check(
-            viewer, show=ToCheckShow.IGNORED, limit=PREVIEW
-        )
-        return Summary(
-            name=SET_ASIDE,
-            title=self.title,
-            verb="groups you discarded",
-            verb_one="group you discarded",
-            decision="Sift doesn't ask about groups you discarded. You can restore one at any time.",
-            # The Discard glyph, as on the verbs (`DISCARD_ICON` in the client).
-            icon="remove",
-            count=total,
-            preview=tuple(
-                shown
-                for item in items[:PREVIEW]
-                if (shown := _picture(item, _pile_href(item.id))) is not None
-            ),
-        )
-
-    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Put a group back among the ones waiting."""
-        recorded: Any = json.loads(payload)
-        return await self._service.restore(str(recorded["pile_id"]))
-
-
 class PeopleKnownQueue(_FaceQueue):
     """The people Sift has faces for, by person and most recent first: a record, not a question."""
 
     name = PEOPLE_KNOWN
-    title = "People Sift can recognize"
+    title = "People"
     band = Band.RECORD
     group = FACES_GROUP
     group_title = None
@@ -285,8 +245,8 @@ class PeopleKnownQueue(_FaceQueue):
         return Summary(
             name=PEOPLE_KNOWN,
             title=self.title,
-            verb="people",
-            verb_one="person",
+            verb="people with faces",
+            verb_one="person with faces",
             decision="Who Sift has faces for, what you confirmed, and what needs your input.",
             icon="supervised_user_circle",
             count=total,

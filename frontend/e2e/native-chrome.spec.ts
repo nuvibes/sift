@@ -322,9 +322,9 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 				   `known-people` are tabs of the same page. */
 				queues: [
 					queue('folders', 'Folders that look like somebody'),
-					queue('faces', 'Suggestions', { group: 'faces', group_title: 'Faces' }),
-					queue('faces-to-name', 'To name', { group: 'faces' }),
-					queue('known-people', 'People Sift can recognize', {
+					queue('faces', 'Needs your input', { group: 'faces', group_title: 'Faces' }),
+					queue('faces-to-name', 'Unnamed faces', { group: 'faces' }),
+					queue('known-people', 'People', {
 						band: 'record',
 						group: 'faces',
 						pending: false

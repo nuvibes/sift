@@ -372,10 +372,6 @@ NO_RECEIPT: dict[str, str] = {
         "a group set aside is written under `ignored`; only a receipt from before that name"
         " reaches this reverse, which brings the group back exactly as `IgnoredRecords` does"
     ),
-    "slices.faces.queue:SetAsideQueue": (
-        "a group set aside is written under `ignored`; only a receipt from before that name"
-        " reaches this reverse, which brings the group back exactly as `IgnoredRecords` does"
-    ),
 }
 
 _SITE_STAYS = (

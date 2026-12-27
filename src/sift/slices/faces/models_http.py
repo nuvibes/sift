@@ -146,12 +146,14 @@ class ToCheckCard(Wire):
 
 
 class ToCheckPage(Wire):
-    """One page of the review list, its total, and the groups under the floor counted beside it."""
+    """One page of the review list, its total, and on a list of groups the two it holds back: the
+    small ones and the discarded ones, counted."""
 
     items: list[ToCheckCard] = Field(default=[])
     total: int = 0
     offset: int = 0
     small_groups: int = 0
+    discarded_groups: int = 0
 
 
 class IdentifiedPage(Wire):

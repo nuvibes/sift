@@ -565,11 +565,23 @@ class ReviewMixin(ClearGroupsMixin):
             offset=offset,
             floor=tuning.STRANGER_FLOOR,
         )
-        # The count under the floor is the groups tab's alone.
+        return [_as_group(group) for group in groups[:room]], group_total, await self._small(viewer)
+
+    async def _small(self, viewer: Viewer) -> int:
+        """How many groups wait under the floor: the groups tab's count alone."""
         _at_least, small_groups = await self._repository.waiting_pile_sizes(
             viewer, PileStatus.OPEN.value, at_least=tuning.STRANGER_FLOOR
         )
-        return [_as_group(group) for group in groups[:room]], group_total, small_groups
+        return small_groups
+
+    async def discarded_groups(self, viewer: Viewer) -> int:
+        """How many discarded groups this viewer sees any face of."""
+        if not await self.enabled():
+            return 0
+        shown, _none = await self._repository.waiting_pile_sizes(
+            viewer, PileStatus.IGNORED.value, at_least=1
+        )
+        return shown
 
     async def _held_back(
         self,
@@ -581,7 +593,7 @@ class ReviewMixin(ClearGroupsMixin):
         faces_per_card: int,
         who: frozenset[str] | None,
     ) -> tuple[list[ToCheckView], int, int]:
-        """`to_check` for the small or set-aside groups; a search finds none of them."""
+        """`to_check` for the small or discarded groups; a search finds none of them."""
         if who is not None:
             return [], 0, 0
         small = show is ToCheckShow.SMALL
@@ -594,7 +606,7 @@ class ReviewMixin(ClearGroupsMixin):
             # The list's own bound turned round, so the foot line and what it opens agree.
             ceiling=tuning.STRANGER_FLOOR - 1 if small else 0,
         )
-        return [_as_group(group) for group in groups], total, total if small else 0
+        return [_as_group(group) for group in groups], total, await self._small(viewer)
 
     async def _held_back_position(
         self, viewer: Viewer, item_id: str, show: ToCheckShow, *, who: frozenset[str] | None

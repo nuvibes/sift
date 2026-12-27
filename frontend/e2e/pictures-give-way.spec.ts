@@ -173,7 +173,7 @@ test('the small groups are asked for while the pictures of the wall being left a
 	await expect.poll(() => door.held().filter((path) => path.includes('waiting-'))).toEqual([]);
 
 	door.forget();
-	await page.getByRole('link', { name: 'Back to the groups' }).click();
+	await smallGroups(page).click();
 	await expect.poll(groupsAsked).toContain('waiting at 0');
 	await expect(card(page, 'waiting-0')).toBeVisible();
 });
@@ -184,7 +184,7 @@ test('between a press and its answer nothing of the old list stands under the ne
 	await openGroups(page);
 	let release = holdList();
 	await smallGroups(page).click();
-	await expect(page.getByRole('link', { name: 'Back to the groups' })).toBeVisible();
+	await expect(smallGroups(page)).toHaveAttribute('aria-current', 'page');
 	await expect(page.locator('a.faces')).toHaveCount(0);
 	await expect(page.getByRole('status', { name: 'Loading' })).toBeVisible();
 	await expect(pager(page)).toHaveText('');

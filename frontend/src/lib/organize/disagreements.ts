@@ -49,7 +49,7 @@ export async function disagreementsOf(
 			`/faces/disagreements/${encodeURIComponent(personId)}`,
 			{ query: page }
 		),
-		{ items: [], total: 0, offset: 0, small_groups: 0 }
+		{ items: [], total: 0, offset: 0, small_groups: 0, discarded_groups: 0 }
 	);
 }
 

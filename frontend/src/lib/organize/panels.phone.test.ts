@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { needsWiderWindow } from './panels';
 
 describe('the contact sheets', () => {
-	it('are Duplicates, Exact duplicates, Unnamed faces and Discarded, and their older names', () => {
+	it('are Duplicates, Exact duplicates and Unnamed faces, and their older names', () => {
 		for (const queue of [
 			'duplicates',
 			'copies',

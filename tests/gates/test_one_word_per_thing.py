@@ -65,7 +65,7 @@ _DESTROYING_SCREENS: tuple[str, ...] = vocabulary.scope("destroying_screens")
 #: can be wrong in two parts for two reasons ("set aside" is a second name for quarantine on the
 #: downloads screens AND for a discarded pile on the face screens). Elsewhere they are ordinary
 #: English, and a blanket ban would need an exemption per sentence. A face pile put away is
-#: Discarded (the stored status stays `ignored`, see `SET_ASIDE` in the faces slice's `queue.py`). A
+#: Discarded (the stored status stays `ignored`, see `IGNORED` in the faces slice's `queue.py`). A
 #: thing that ceases to exist is Deleted on every screen that destroys one, and "Forget" is refused
 #: on the Cookies sheet. What a Site needs before it shows its files is cookies, never a login: Sift
 #: never asks for a Site's password. `Sites.` reaches the pane's search sidecar too.

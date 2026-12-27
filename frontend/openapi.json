@@ -34202,8 +34202,13 @@
         "type": "string"
       },
       "ToCheckPage": {
-        "description": "One page of the review list, its total, and the groups under the floor counted beside it.",
+        "description": "One page of the review list, its total, and on a list of groups the two it holds back: the\nsmall ones and the discarded ones, counted.",
         "properties": {
+          "discarded_groups": {
+            "default": 0,
+            "title": "Discarded Groups",
+            "type": "integer"
+          },
           "items": {
             "default": [],
             "items": {
@@ -34232,7 +34237,8 @@
           "items",
           "total",
           "offset",
-          "small_groups"
+          "small_groups",
+          "discarded_groups"
         ],
         "title": "ToCheckPage",
         "type": "object"
@@ -46148,7 +46154,7 @@
     },
     "/api/faces/groups/{pile_id}/ignore": {
       "post": {
-        "description": "Discard a pile. It stays listed under Discarded and can be brought back, never deleted.\n\nThe address keeps the stored word, `ignore` (`queue.SET_ASIDE`).",
+        "description": "Discard a pile. It stays listed under Discarded and can be brought back, never deleted.\n\nThe address keeps the stored word, `ignore` (`queue.IGNORED`).",
         "operationId": "ignore_group_api_faces_groups__pile_id__ignore_post",
         "parameters": [
           {

@@ -22,8 +22,9 @@ describe('a queue that moved', () => {
 	it('sends each old work address to the tab that holds what it held', () => {
 		const moves = {
 			unidentified: '/organize/faces-to-name',
-			ignored: '/organize/discarded-faces',
-			'ignored-faces': '/organize/discarded-faces',
+			ignored: '/organize/faces-to-name?show=discarded',
+			'ignored-faces': '/organize/faces-to-name?show=discarded',
+			'discarded-faces': '/organize/faces-to-name?show=discarded',
 			'look-alikes': '/organize/faces',
 			'to-check': '/organize/faces'
 		};
@@ -57,6 +58,16 @@ describe('a queue that moved', () => {
 		expect(went?.location).toBe('/organize/known-people?show=matched');
 	});
 
+	it('keeps the page a link into Discarded was left on', () => {
+		const went = whereItGoes(() =>
+			queueLoad({
+				params: { queue: 'discarded-faces' },
+				url: new URL('http://x/organize/discarded-faces?from=g24&near=24')
+			})
+		);
+		expect(went?.location).toBe('/organize/faces-to-name?from=g24&near=24&show=discarded');
+	});
+
 	it('leaves a queue that never moved alone', () => {
 		// The known positive. A redirect that fired for everything would be an endless one.
 		expect(
@@ -77,6 +88,16 @@ describe('one item of a queue that moved', () => {
 		);
 		expect(went?.status).toBe(308);
 		expect(went?.location).toBe('/organize/faces-to-name/pile-1');
+	});
+
+	it('sends a discarded group to the group itself', () => {
+		const went = whereItGoes(() =>
+			itemLoad({
+				params: { queue: 'discarded-faces', id: 'pile-3' },
+				url: new URL('http://x/organize/discarded-faces/pile-3')
+			})
+		);
+		expect(went?.location).toBe('/organize/faces-to-name/pile-3');
 	});
 
 	it('sends a face group of the one list to the tab that opens a pile, not to the lead page', () => {

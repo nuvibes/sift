@@ -1,7 +1,7 @@
 <script lang="ts">
-	/* The groups of look-alike faces waiting for a name, and those put aside: one wall for two tabs,
-	 * read off the address. Groups under five faces are left out behind one chip at the tab line's
-	 * end; the page is kept in the address (`from`), placed by the server. */
+	/* The groups of look-alike faces waiting for a name. The groups under five faces and the
+	 * discarded ones are left out behind two chips at the tab line's end, each a filter of this one
+	 * wall read off the address; the page is kept there too (`from`), placed by the server. */
 	import { page as address } from '$app/state';
 	import { onDestroy, untrack } from 'svelte';
 
@@ -23,20 +23,23 @@
 		type ToCheckShow
 	} from '$lib/people/faces.svelte';
 
-	/** Where the pager and the small-groups chip go, both drawn by the route. */
+	/** Where the pager and the two chips go, both drawn by the route. */
 	let { onpaging, ontools }: { onpaging?: OnPaging; ontools?: OnTools } = $props();
 
-	/** The queue this is drawing, which is the one thing that differs between the two tabs. */
-	const queue = $derived(address.params.queue ?? '');
-	const aside = $derived(queue === 'discarded-faces');
+	const WALL = '/organize/faces-to-name';
 
-	/* The groups under the floor, a query rather than a tab of its own. */
-	const small = $derived(!aside && address.url.searchParams.get('show') === 'small');
+	const show = $derived(address.url.searchParams.get('show'));
+	const aside = $derived(show === 'discarded');
+	const small = $derived(show === 'small');
 	const showing = $derived<ToCheckShow>(aside ? 'ignored' : small ? 'small' : 'waiting');
 
 	let groups = $state<FaceGroup[]>([]);
 	let total = $state(0);
-	let underFloor = $state(0);
+	/* How many groups each chip opens, off the last answer; null before the first one. */
+	let underFloor = $state<number | null>(null);
+	let discarded = $state<number | null>(null);
+	const someSmall = $derived((underFloor ?? 0) > 0);
+	const someDiscarded = $derived((discarded ?? 0) > 0);
 	let loading = $state(true);
 	let failed = $state(false);
 	/** Files a running scan still has to look at: groups are piled as it runs, not before. */
@@ -69,10 +72,7 @@
 
 	async function read() {
 		const asked = showing;
-		/*
-		 * Taken as the read starts: one instance draws both tabs, so the anchor lands on the right
-		 * one.
-		 */
+		/* Taken as the read starts; the address may have moved on by the answer. */
 		const path = address.url.pathname;
 		const page = await paging.fill(
 			asked,
@@ -97,7 +97,10 @@
 		groups = page.rows;
 		total = page.total;
 		// A landing brings no answer, so the count on screen stands.
-		if (page.answer) underFloor = page.answer.small_groups;
+		if (page.answer) {
+			underFloor = page.answer.small_groups;
+			discarded = page.answer.discarded_groups;
+		}
 		/* In the same synchronous turn as the rows (`CardPaging.land`). */
 		paging.land(page.offset);
 		rememberAnchor(address.url, path, groups[0]?.id, page.offset);
@@ -146,9 +149,9 @@
 	});
 	onDestroy(() => onpaging?.(null));
 
-	/* The chip, reported to the tab line, and taken back as the panel goes. */
+	/* The chips, reported to the tab line, and taken back as the panel goes. */
 	$effect(() => {
-		ontools?.(small || (showing === 'waiting' && underFloor > 0) ? floorChip : null);
+		ontools?.(small || aside || someSmall || someDiscarded ? heldBack : null);
 	});
 	onDestroy(() => ontools?.(null));
 
@@ -156,21 +159,30 @@
 		`Sift is still looking for faces in ${scanning.toLocaleString()} ${scanning === 1 ? 'file' : 'files'}.`
 	);
 
-	/** The chip's words: the number and what they are. */
-	const smallLine = $derived(
-		underFloor === 1 ? '1 small group' : `${underFloor.toLocaleString()} small groups`
-	);
+	/** A chip's words: the number, once it is known, and what they are. */
+	const counted = (many: number | null, kind: 'small' | 'discarded') =>
+		many === null
+			? `${kind === 'small' ? 'Small' : 'Discarded'} groups`
+			: `${many.toLocaleString()} ${kind} ${many === 1 ? 'group' : 'groups'}`;
 </script>
 
-<!-- One chip for both states; a link, so the filter survives a refresh and a shared link. -->
-{#snippet floorChip()}
-	{#if small}
-		<Chip shape="square" tone="quiet" icon="arrow_back" href="/organize/faces-to-name">
-			Back to the groups
-		</Chip>
-	{:else}
-		<Chip shape="square" tone="quiet" href="/organize/faces-to-name?show=small">{smallLine}</Chip>
+<!-- Links, so the filter survives a refresh and a shared link; the lit one leads back to them all. -->
+{#snippet heldBack()}
+	{#if small || someSmall}{@render chip(counted(underFloor, 'small'), 'small', small)}{/if}
+	{#if aside || someDiscarded}
+		{@render chip(counted(discarded, 'discarded'), 'discarded', aside)}
 	{/if}
+{/snippet}
+
+{#snippet chip(words: string, opens: string, lit: boolean)}
+	<Chip
+		shape="square"
+		tone={lit ? 'accent' : 'quiet'}
+		selected={lit}
+		href={lit ? WALL : `${WALL}?show=${opens}`}
+	>
+		{words}
+	</Chip>
 {/snippet}
 
 <section class="panel">
@@ -186,7 +198,7 @@
 			title={aside ? 'Nothing discarded' : small ? 'No small groups' : 'No unnamed faces'}
 		>
 			{#if aside}
-				A group you discard stays listed here, and you can restore it.
+				A group you discard stays listed here, and you can restore the group at any time.
 			{:else if small}
 				Groups of fewer than five faces are kept here, so the main list shows the people who appear
 				most.
@@ -198,13 +210,16 @@
 			{/if}
 		</Empty>
 	{:else if groups.length > 0}
-		<!-- Kept through a turn, so what it reads once is not read again for every page. `tab` is
-		     this queue's name, so an opened group finds its way back here. -->
+		{#if aside}
+			<p class="said">
+				Sift doesn't ask about the groups you discarded. You can restore one at any time.
+			</p>
+		{/if}
+		<!-- Kept through a turn, so what it reads once is not read again for every page. -->
 		<FaceGroups
 			status={aside ? 'ignored' : 'open'}
 			supplied={drawn}
 			onreload={load}
-			tab={queue}
 			measure={paging.cards}
 			quiet
 		/>
@@ -216,5 +231,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
+	}
+
+	.said {
+		margin: 0;
+		font: var(--text-body-sm);
+		color: var(--sift-ink-2);
 	}
 </style>

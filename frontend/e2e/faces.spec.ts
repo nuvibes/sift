@@ -63,7 +63,7 @@ test('the face queues: the board leaves an empty pile off, and one page holds th
 	/* The queues sharing a page are tabs (`kernel/workbench.Queue.group`). */
 	await page
 		.getByRole('navigation', { name: 'Sections on this page' })
-		.getByRole('link', { name: /People Sift can recognize/i })
+		.getByRole('link', { name: /^People/ })
 		.click();
 	await expect(page).toHaveURL(/\/organize\/known-people$/);
 });
@@ -77,9 +77,15 @@ test('with nothing found, the sections say what they are for rather than looking
 	// Every install with no model sits here, so it explains rather than errs.
 	await expect(page.getByText(/one\s+answer\s+names\s+all\s+of\s+them/i)).toBeVisible();
 
-	// Discarded is a tab of the same page.
+	// Discarded is a chip of Unnamed faces, and its own older address still opens it.
 	await page.goto('/organize/discarded-faces');
-	await expect(page.getByText(/Restore\s+one\s+at\s+any\s+time/i)).toBeVisible();
+	await expect(page).toHaveURL(/\/organize\/faces-to-name\?show=discarded$/);
+	await expect(page.getByText(/restore\s+the\s+group\s+at\s+any\s+time/i)).toBeVisible();
+	const chip = page.getByRole('link', { name: '0 discarded groups' });
+	await expect(chip).toHaveAttribute('aria-current', 'page');
+	await chip.click();
+	await expect(page).toHaveURL(/\/organize\/faces-to-name$/);
+	await expect(page.getByText(/Faces\s+Sift\s+doesn't\s+recognize/)).toBeVisible();
 });
 
 /** Where the recognition switches stand; the Faces pane links there. */
@@ -310,7 +316,7 @@ test('a tab pressed on a person does not lose the wall the trail comes back to',
 	await expect(page).toHaveURL(new RegExp(`/organize/known-people/${id}\\?show=named`));
 
 	/* The queue's crumb, by name. */
-	await pressCrumb(page, 'People Sift can recognize');
+	await pressCrumb(page, 'People');
 
 	await expect(page).toHaveURL(/\/organize\/known-people(\?|$)/);
 	await expect(into(id)).toBeVisible();

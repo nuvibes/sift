@@ -122,7 +122,7 @@ describe('a group is one card', () => {
 			}),
 			queue({
 				name: 'known-people',
-				title: 'People Sift can recognize',
+				title: 'People',
 				band: 'record',
 				pending: false,
 				group: 'faces',
@@ -266,15 +266,15 @@ describe('the trail under Organize', () => {
 	/* THE PAGE A TAB IS ON, AND THE TAB A DETAIL WAS OPENED FROM. */
 	const TABS = [
 		{ name: 'faces', title: 'Needs Your Input', group: 'faces', group_title: 'Faces' },
-		{ name: 'discarded-faces', title: 'Discarded', group: 'faces', group_title: null },
-		{ name: 'known-people', title: 'People Sift can recognize', group: 'faces', group_title: null }
+		{ name: 'faces-to-name', title: 'Unnamed faces', group: 'faces', group_title: null },
+		{ name: 'known-people', title: 'People', group: 'faces', group_title: null }
 	];
 
 	it('names the page a tab is on, between the board and the tab', () => {
-		expect(organizeCrumbs(TABS, 'discarded-faces', undefined)).toEqual([
+		expect(organizeCrumbs(TABS, 'faces-to-name', undefined)).toEqual([
 			{ label: 'Organize', href: '/organize' },
 			{ label: 'Faces', href: '/organize/faces' },
-			{ label: 'Discarded' }
+			{ label: 'Unnamed faces' }
 		]);
 	});
 
@@ -294,7 +294,7 @@ describe('the trail under Organize', () => {
 		expect(organizeCrumbs(TABS, 'known-people', 'Marissa Vale', undefined, 'duplicates')).toEqual([
 			{ label: 'Organize', href: '/organize' },
 			{ label: 'Faces', href: '/organize/faces' },
-			{ label: 'People Sift can recognize', href: '/organize/known-people' },
+			{ label: 'People', href: '/organize/known-people' },
 			{ label: 'Marissa Vale' }
 		]);
 	});

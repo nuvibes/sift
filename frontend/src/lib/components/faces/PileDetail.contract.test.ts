@@ -19,18 +19,9 @@ describe("the group's one control sits with the faces", () => {
 	});
 
 	it('is not in the band the tabs are in', () => {
-		// `OrganizeHeader` is handed nothing; the queue is `opened`, the tab it was reached
-		// through.
-		expect(source).toContain('<OrganizeHeader queue={opened} here="A group of faces">');
+		// `OrganizeHeader` is handed nothing but the tab a group belongs to.
+		expect(source).toContain('<OrganizeHeader queue="faces-to-name" here="A group of faces">');
 		expect(source, 'a control is back in the header band').not.toContain('{#snippet controls()}');
-	});
-});
-
-describe('the way back is the tab it was opened from', () => {
-	/* The origin travels in the address, to survive a refresh and Back. */
-	it('reads the origin off the address and hands it to the trail', () => {
-		expect(source).toContain("address.url.searchParams.get('via')");
-		expect(source).toContain('tabOpenedFrom(');
 	});
 });
 

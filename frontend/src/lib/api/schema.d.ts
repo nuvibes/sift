@@ -3628,7 +3628,7 @@ export interface paths {
          * Ignore Group
          * @description Discard a pile. It stays listed under Discarded and can be brought back, never deleted.
          *
-         *     The address keeps the stored word, `ignore` (`queue.SET_ASIDE`).
+         *     The address keeps the stored word, `ignore` (`queue.IGNORED`).
          */
         post: operations["ignore_group_api_faces_groups__pile_id__ignore_post"];
         delete?: never;
@@ -27085,9 +27085,15 @@ export interface components {
         ToCheckKind: "person" | "may_be" | "group" | "mismatch";
         /**
          * ToCheckPage
-         * @description One page of the review list, its total, and the groups under the floor counted beside it.
+         * @description One page of the review list, its total, and on a list of groups the two it holds back: the
+         *     small ones and the discarded ones, counted.
          */
         ToCheckPage: {
+            /**
+             * Discarded Groups
+             * @default 0
+             */
+            discarded_groups: number;
             /**
              * Items
              * @default []

@@ -1,11 +1,8 @@
 /*
- * Unnamed faces's small groups: one chip on the tab line, in the same spot both ways.
- *
- * The way into the small groups and the way back out are one chip reported to the tab line through
- * `ontools`, the slot every panel shares, so the control does not move when pressed. Pinned here is
- * the panel's half: it reports the chip whenever there is somewhere to lead, reports nothing on
- * Ignored, takes it back as it goes, and draws nothing at the list's head or foot. The route's half
- * (drawing what lands at the far end of the tab line) is pinned beside the route.
+ * Unnamed faces's small and discarded groups: chips on the tab line, reported through `ontools`,
+ * the slot every panel shares. Pinned here is the panel's half: it reports them whenever there is
+ * somewhere to lead, takes them back as it goes, and draws nothing at the list's head or foot. The
+ * route's half (drawing what lands at the far end of the tab line) is pinned beside the route.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Snippet } from 'svelte';
@@ -93,7 +90,13 @@ beforeEach(() => {
 	pagers.length = 0;
 	mocks.replaced.length = 0;
 	mocks.toCheck.mockReset();
-	mocks.toCheck.mockResolvedValue({ items: [], total: 0, offset: 0, small_groups: 4171 });
+	mocks.toCheck.mockResolvedValue({
+		items: [],
+		total: 0,
+		offset: 0,
+		small_groups: 4171,
+		discarded_groups: 0
+	});
 });
 
 afterEach(() => {
@@ -112,28 +115,50 @@ it('reports the chip to the tab line while there are small groups to open', asyn
 	expect(host.textContent).not.toContain('small groups');
 });
 
-it('reports the same chip on the small groups, where it leads back', async () => {
+it('reports the chips on the small groups, where the lit one leads back', async () => {
 	await render('faces-to-name', '?show=small');
 
 	expect(reported.at(-1)).toBeTypeOf('function');
-	expect(host.textContent).not.toContain('Back to the groups');
 });
 
 it('reports nothing where there is nowhere for it to lead', async () => {
-	mocks.toCheck.mockResolvedValue({ items: [], total: 0, offset: 0, small_groups: 0 });
+	mocks.toCheck.mockResolvedValue({
+		items: [],
+		total: 0,
+		offset: 0,
+		small_groups: 0,
+		discarded_groups: 0
+	});
 
 	await render('faces-to-name');
 
 	expect(reported.filter((one) => one !== null)).toEqual([]);
 });
 
-it('reports nothing on Discarded, and takes the chip back as it goes', async () => {
-	await render('discarded-faces');
-	expect(reported.filter((one) => one !== null)).toEqual([]);
+it('asks for the discarded groups where the address says so, and says what they are', async () => {
+	mocks.toCheck.mockResolvedValue({
+		items: [{ kind: 'group', id: 'g1', size: 9, status: 'ignored', faces: [] }],
+		total: 1,
+		offset: 0,
+		small_groups: 0,
+		discarded_groups: 1
+	});
+	await render('faces-to-name', '?show=discarded');
 
-	void unmount(panel as Record<string, unknown>);
-	host.remove();
-	reported.length = 0;
+	expect(mocks.toCheck.mock.calls.map((call) => call[1])).toEqual(['ignored']);
+	expect(pagers.at(-1)).toMatchObject({ noun: 'discarded groups' });
+	expect(host.textContent).toContain(
+		"Sift doesn't ask about the groups you discarded. You can restore one at any time."
+	);
+});
+
+it('says nothing of discarding over the groups waiting for a name', async () => {
+	mocks.toCheck.mockImplementation(async (query) => listing(query));
+	await render('faces-to-name');
+	expect(host.textContent).not.toContain('discarded');
+});
+
+it('takes the chips back as it goes', async () => {
 	await render('faces-to-name');
 	expect(reported.at(-1)).toBeTypeOf('function');
 	void unmount(panel as Record<string, unknown>);

@@ -737,6 +737,12 @@ def test_what_was_set_aside_is_a_filter_on_the_review_list(
 
     assert waiting["items"] == []
     assert [item["id"] for item in aside["items"]] == [pile]
+    # Counted on every list of groups, and never on a list of questions, which draws no chip.
+    questions = client.get("/api/faces/to-check", params={"kind": ["person", "may_be"]}).json()
+    small = client.get("/api/faces/to-check", params={"show": "small"}).json()
+    groups = client.get("/api/faces/to-check", params={"kind": "group"}).json()
+    counted = [one["discarded_groups"] for one in (waiting, aside, small, groups, questions)]
+    assert counted == [1, 1, 1, 1, 0]
 
 
 def test_the_review_list_is_empty_with_recognition_off(client: TestClient, scene: Scene) -> None:
@@ -749,6 +755,7 @@ def test_the_review_list_is_empty_with_recognition_off(client: TestClient, scene
         "total": 0,
         "offset": 0,
         "small_groups": 0,
+        "discarded_groups": 0,
     }
 
 

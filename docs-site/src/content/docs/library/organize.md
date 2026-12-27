@@ -31,15 +31,15 @@ Files that don't match the rest of the folder are listed under it. Deselect any 
 
 Faces holds the questions about who is in your files. Sift groups the faces that look alike, and each answer teaches it that person.
 
-**Faces to confirm** shows groups of faces that look like people you already named, the surest first. Click **Yes**, or use the arrow for **No**, **No, one at a time** or **Show these faces**. Type a name in **Search people** to see only that person's questions, by name or alias.
+**Needs your input** holds the questions: faces that look like people you already named, the surest first. Click **Yes**, or use the arrow for **No**, **No, one at a time** or **Show these faces**. Type a name in **Search people** to see only that person's questions, by name or alias.
 
 **Unnamed faces** holds groups of look-alike faces Sift can't name yet, the largest first. **Add as person** names every face in the group. Under the arrow, **Discard** stops Sift asking about the group, and **Delete** deletes the faces Sift found in it. Your files aren't touched, and you can't bring a deleted face back.
 
 A group can look like someone from a facial fingerprints file you added in [Settings > Faces](/settings/faces). The group then offers **Create a person**, while [Settings > Faces > Create people from these fingerprints as their faces are recognized](/settings/faces#faces.people_from_files) is off.
 
-**Discarded** lists the groups you discarded. **Restore** has Sift ask about one again.
+Two buttons at the end of the tabs open the groups the list leaves out. **Small groups** holds the groups of fewer than five faces. **Discarded groups** holds the ones you discarded, and **Restore** puts one back in the list.
 
-**People Sift can recognize** lists everyone Sift has faces for, with how many faces are recognized as them and how many still need you. Open someone to see those faces. The button that starts with **Not** and their name takes the name off the faces that are wrong. **Starter pictures only** and **Everyone else** split the list.
+**People** lists everyone Sift has faces for, with how many faces are recognized as them and how many still need you. Open someone to see those faces. The button that starts with **Not** and their name takes the name off the faces that are wrong. **Starter pictures only** and **Everyone else** split the list.
 
 ## Duplicates
 

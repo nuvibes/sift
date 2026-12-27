@@ -77,20 +77,10 @@
 		onreload?: () => Promise<void> | void;
 		/** The host draws one empty state for its whole list. */
 		quiet?: boolean;
-		/** The tab this wall is on, carried into the group screen (`pileHref`). */
-		tab?: string;
 		measure?: Attachment<HTMLElement>;
 	}
 
-	let {
-		status,
-		onpaging,
-		supplied = null,
-		onreload,
-		quiet = false,
-		tab,
-		measure
-	}: Props = $props();
+	let { status, onpaging, supplied = null, onreload, quiet = false, measure }: Props = $props();
 
 	const handed = $derived(supplied !== null);
 
@@ -542,7 +532,7 @@
 								{
 									label: 'Open this group',
 									icon: 'arrow_forward',
-									run: () => void goto(pileHref(group, tab))
+									run: () => void goto(pileHref(group))
 								},
 								...rarer(group)
 							]}
@@ -605,12 +595,12 @@
 						question={status === 'open' ? asked : undefined}
 						detail={said}
 						answers={answered}
-						opens={pileHref(group, tab)}
+						opens={pileHref(group)}
 					>
 						<FaceCovers
 							faces={group.faces}
 							most={CROPS_ON_A_CARD}
-							href={pileHref(group, tab)}
+							href={pileHref(group)}
 							label="Open this group"
 							picked={selection.has(group.id) || aimed === group.id}
 							oncontextmenu={() => aimAt(group.id)}

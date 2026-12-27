@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { chainHref, pileHref } from './addresses';
-import { canOpen, detailFor, itemMovedTo, movedTo, panelFor, wayIn } from './panels';
+import { canOpen, detailFor, itemMovedTo, movedAddress, movedTo, panelFor, wayIn } from './panels';
 
 /* Which component draws which queue, and where a card goes when it is pressed. */
 
@@ -12,12 +12,15 @@ describe('which component draws a queue', () => {
 	});
 
 	it('draws every tab of the faces page', () => {
-		// The faces are one page of four tabs. The first queue is named for the group, so the
+		// The faces are one page of three tabs. The first queue is named for the group, so the
 		// board's Faces card opens `/organize/faces`.
 		expect(panelFor('faces')).toBeDefined();
 		expect(panelFor('faces-to-name')).toBeDefined();
-		expect(panelFor('discarded-faces')).toBeDefined();
 		expect(panelFor('known-people')).toBeDefined();
+	});
+
+	it('draws no tab for the discarded groups, which are a chip of Unnamed faces', () => {
+		expect(canOpen('discarded-faces')).toBe(false);
 	});
 
 	it('draws no tab for the files whose face and name disagree', () => {
@@ -86,15 +89,6 @@ describe('the addresses held here rather than assembled by their callers', () =>
 		expect(pileHref({ id: 'p1' })).toBe('/organize/faces-to-name/p1');
 		expect(pileHref({ id: 'p1', status: 'ignored' })).toBe('/organize/faces-to-name/p1');
 	});
-
-	it('carries the tab a group was opened from, and only when there is one', () => {
-		/* One screen draws a group whichever tab it was reached through, so the origin travels
-		   with it. */
-		expect(pileHref({ id: 'p1' }, 'discarded-faces')).toBe(
-			'/organize/faces-to-name/p1?via=discarded-faces'
-		);
-		expect(pileHref({ id: 'p1' }, undefined)).toBe('/organize/faces-to-name/p1');
-	});
 });
 
 describe('a queue that has been renamed', () => {
@@ -104,9 +98,11 @@ describe('a queue that has been renamed', () => {
 		// the suggestions would be a redirect that works and is wrong.
 		expect(movedTo('unidentified')).toBe('faces-to-name');
 		expect(movedTo('handles')).toBe('usernames');
-		expect(movedTo('ignored')).toBe('discarded-faces');
-		// The tab's own older address, from before its word became Discard.
-		expect(movedTo('ignored-faces')).toBe('discarded-faces');
+		for (const discarded of ['ignored', 'ignored-faces', 'discarded-faces']) {
+			expect(movedTo(discarded)).toBe('faces-to-name');
+			expect(movedAddress(discarded, '')).toBe('/organize/faces-to-name?show=discarded');
+		}
+		expect(movedAddress('unidentified', '?show=small')).toBe('/organize/faces-to-name?show=small');
 		expect(movedTo('look-alikes')).toBe('faces');
 	});
 
@@ -132,6 +128,7 @@ describe('a queue that has been renamed', () => {
 	it('leaves every other queue exactly where it is', () => {
 		// The known positive: a queue that never moved must not be redirected to itself or anywhere
 		// else, and a name this build has never heard of is not a move either.
+		expect(movedAddress('folders', '?show=small')).toBeNull();
 		expect(movedTo('folders')).toBeNull();
 		expect(movedTo('faces')).toBeNull();
 		expect(movedTo(undefined)).toBeNull();
