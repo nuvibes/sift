@@ -19,6 +19,7 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	import Button, { type ButtonTone } from '$lib/components/common/Button.svelte';
+	import { glyphsAlone } from '$lib/components/common/bar-room';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -37,6 +38,8 @@
 		leadMenuScrolls?: boolean;
 		/** What the main half's menu is called; required with `leadMenu`, enforced below. */
 		leadMenuLabel?: string;
+		/** The main half's words again, for its Label where a narrow bar draws the glyph alone. */
+		leadLabel?: string;
 		/** The trailing half's glyph; a chevron when it is a door. */
 		trailingIcon?: IconName;
 		/** The trailing half's name, for its tooltip and a screen reader; required. */
@@ -69,6 +72,7 @@
 		children,
 		leadMenu,
 		leadMenuLabel,
+		leadLabel = leadMenuLabel,
 		leadMenuScrolls = true,
 		trailingIcon = 'expand_more',
 		trailingLabel,
@@ -83,6 +87,10 @@
 		busy = false,
 		...rest
 	}: Props = $props();
+
+	/* In a selection bar the main half may be its glyph alone, and then its Label is its name. */
+	const alone = glyphsAlone();
+	const named = $derived(alone?.() === true && leadLabel !== undefined);
 
 	/* In an effect, as in `Chip`: a prop read at the top is checked on the first render only. */
 	$effect(() => {
@@ -128,8 +136,14 @@
 		{/if}
 	{/snippet}
 	<span class="half lead">
-		{#if why}
-			<Hint onlyWhy heading={why.heading} sentence={why.sentence} stretch={full} shrinks>
+		{#if why || alone}
+			<Hint
+				onlyWhy={!named}
+				heading={why?.heading ?? leadLabel ?? ''}
+				sentence={why?.sentence ?? ''}
+				stretch={full}
+				shrinks
+			>
 				{@render lead()}
 			</Hint>
 		{:else}

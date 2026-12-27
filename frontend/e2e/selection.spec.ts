@@ -371,6 +371,147 @@ test('a menu is as wide with a long second line as without one', async ({ page }
 	).toBe(true);
 });
 
+/* The bar at every width from the widest window to the narrowest that is not a phone, over a pick
+ * whose question is far bigger than the page, the longest line it draws. */
+for (const width of [2286, 1400, 1100, 960, 768]) {
+	test(`the bar draws every verb whole on one line, and never scrolls, at ${width}`, async ({
+		page
+	}) => {
+		await openGrid(page);
+		await page.route('**/api/assets?*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ items: ASSETS, total: 234_448, limit: 50, offset: 0 })
+			})
+		);
+		await page.route('**/api/assets/sizes', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ size_bytes: 4_800_000_000, counted: ASSETS.length })
+			})
+		);
+		await page.setViewportSize({ width, height: 900 });
+		await page.reload();
+		await expect(page.locator('.tile').first()).toBeVisible();
+		await pickFirst(page, ASSETS.length);
+		await expect(bar(page).locator('.size')).toContainText('4.8 GB');
+
+		/* By name, whatever the bar has room to draw of each. */
+		for (const name of ['Play', 'Remove', 'Add to', `More for ${ASSETS.length} files`])
+			await expect(bar(page).getByRole('button', { name, exact: true })).toBeVisible();
+		await expect(bar(page).getByRole('button', { name: 'Select 1,000 of 234,448' })).toBeVisible();
+
+		const drawn = await bar(page).evaluate((node) => {
+			const edge = node.getBoundingClientRect();
+			const presses = [...node.querySelectorAll('button')].map((one) => ({
+				name: one.getAttribute('aria-label') ?? one.textContent?.trim(),
+				box: one.getBoundingClientRect()
+			}));
+			return {
+				spills: node.scrollWidth > node.clientWidth,
+				strips: node.querySelectorAll('[data-scroll-area-viewport]').length,
+				outside: presses
+					.filter(({ box }) => box.left < edge.left || box.right > edge.right)
+					.map((one) => one.name),
+				heights: [...new Set(presses.map(({ box }) => Math.round(box.height)))],
+				room: edge.left >= 0 && edge.right <= window.innerWidth
+			};
+		});
+		expect(drawn).toEqual({ spills: false, strips: 0, outside: [], heights: [36], room: true });
+	});
+}
+
+test('the bar gives way in order as it narrows: size, total, then words for glyphs', async ({
+	page
+}) => {
+	await openGrid(page);
+	await page.route('**/api/assets?*', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ items: ASSETS, total: 234_448, limit: 50, offset: 0 })
+		})
+	);
+	await page.route('**/api/assets/sizes', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ size_bytes: 4_800_000_000, counted: ASSETS.length })
+		})
+	);
+	await page.reload();
+	await expect(page.locator('.tile').first()).toBeVisible();
+	await pickFirst(page, ASSETS.length);
+	await expect(bar(page).locator('.size')).toContainText('4.8 GB');
+
+	/* The screen's own room, narrowed as a panel beside it narrows it. */
+	const roomTo = (width: number | null) =>
+		bar(page).evaluate((node, to) => {
+			const screen = (node as HTMLElement).offsetParent as HTMLElement;
+			screen.style.maxInlineSize = to === null ? '' : `${to}px`;
+		}, width);
+	const seen: string[] = [];
+	for (let width = 900; width >= 480; width -= 20) {
+		await roomTo(width);
+		await page.evaluate(
+			() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
+		);
+		const now = (await bar(page).getAttribute('data-gives-way')) ?? '0';
+		if (seen.at(-1) !== now) seen.push(now);
+	}
+	expect(seen, 'a step was skipped, or came back as the bar narrowed').toEqual([
+		'0',
+		'1',
+		'2',
+		'3'
+	]);
+	expect(await bar(page).evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+
+	/* At the last step a press is its glyph, named on hover as every glyph-only control is. */
+	const play = bar(page).getByRole('button', { name: 'Play', exact: true });
+	await play.hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Play');
+
+	/* And all of it comes back with the room. */
+	await roomTo(null);
+	await expect(bar(page)).toHaveAttribute('data-gives-way', '0');
+	await expect(bar(page)).toContainText('Select 1,000 of 234,448');
+});
+
+test('on a phone the bar stays inside the window', async ({ page }) => {
+	await page.setViewportSize({ width: 393, height: 800 });
+	await openGrid(page);
+	await page.route('**/api/assets?*', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ items: ASSETS, total: 234_448, limit: 50, offset: 0 })
+		})
+	);
+	await page.reload();
+	await expect(page.locator('.tile').first()).toBeVisible();
+	await pickFirst(page, ASSETS.length);
+	const box = (await bar(page).boundingBox())!;
+	expect(box.x).toBe(393 - (box.x + box.width));
+});
+
+test('every press on the bar stands on one ground', async ({ page }) => {
+	await openGrid(page);
+	await pickFirst(page, 3);
+	const ground = (name: string) =>
+		bar(page)
+			.getByRole('button', { name, exact: true })
+			.evaluate((node) => {
+				const style = getComputedStyle(node);
+				return [style.backgroundColor, style.fontWeight, style.borderBlockStartWidth].join(' ');
+			});
+	const play = await ground('Play');
+	expect(await ground('Add to')).toBe(play);
+	expect(await ground('More for 3 files')).toBe(play);
+});
+
 /* Every other verb on the bar, each asserted on the request it sends. */
 
 test('the stars rate every picked file with the value chosen', async ({ page }) => {

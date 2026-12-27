@@ -6,13 +6,13 @@
 		category: 'surface',
 		role: 'the bar that floats over a screen while something is picked, carrying the verbs for the pick',
 		basis: 'own',
-		states: ['resting', 'with a count', 'with verbs']
+		states: ['resting', 'with a count', 'with verbs', 'giving way']
 	} satisfies DesignEntry;
 </script>
 
 <script lang="ts">
 	import Button from './Button.svelte';
-	import Scroller from './Scroller.svelte';
+	import Tooltip from './Tooltip.svelte';
 	/* WHY NOT BITS-UI: the floating region, not the controls inside it. The verbs arrive as a snippet from
 	whoever opened the bar; roving focus belongs to VerbButtons, not the box. */
 	/* The bar that floats over the grid when things are picked, so no tile moves under a click; the
@@ -21,6 +21,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
 	import { MOST_SELECTED } from '$lib/grid/grid.svelte';
+	import { GLYPHS_ALONE, giveGlyphsAlone, givesWay } from './bar-room';
 	import { phoneWidth } from './phone-width.svelte';
 	import { withSize } from '$lib/entity/entity-counts';
 	import { standsAtTheFoot } from '$lib/shell/foot-stack';
@@ -38,7 +39,7 @@
 		onclear: () => void;
 		/** The buttons. Given as a snippet so the bar has no opinion about what can be done. */
 		actions: Snippet;
-		/** The door to the verbs the bar does not name, outside the scrolling strip. */
+		/** The door to the verbs the bar does not name, at its end. */
 		overflow?: Snippet;
 		/** How big the picked things are together, in bytes; absent while unknown. */
 		size?: number;
@@ -72,12 +73,21 @@
 	/* More of the question than is picked, by the pager's own number. */
 	const more = $derived(total !== undefined && onselectall !== undefined && count < total);
 
-	/* The offer states the cap (`MOST_SELECTED`) where the query is bigger, never a false "all". */
-	const allLabel = $derived(
+	/* The offer states the cap (`MOST_SELECTED`) where the query is bigger, never a false "all": the
+	 * act, then the total, which a narrow bar leaves to the Label. */
+	const offer = $derived(
 		(total ?? 0) > MOST_SELECTED
-			? `Select ${MOST_SELECTED.toLocaleString()} of ${(total ?? 0).toLocaleString()}`
-			: `Select all ${(total ?? 0).toLocaleString()}`
+			? {
+					act: `Select ${MOST_SELECTED.toLocaleString()}`,
+					of: `of ${(total ?? 0).toLocaleString()}`
+				}
+			: { act: 'Select all', of: (total ?? 0).toLocaleString() }
 	);
+
+	/* How far the bar has given way to the room it has (`bar-room`). */
+	let step = $state(0);
+	giveGlyphsAlone(() => step === GLYPHS_ALONE);
+	const fitted = (node: HTMLElement) => givesWay(node, (now) => (step = now));
 
 	/* Disabled while reading, so a second press cannot run it twice. */
 	let picking = $state(false);
@@ -101,8 +111,10 @@
 		class="bar"
 		role="region"
 		aria-label="Selection"
+		data-gives-way={step}
 		transition:arrive={{ y: 16, pace: 'base', spring: true }}
 		{@attach standsAtTheFoot('selection')}
+		{@attach phoneWidth.yes ? undefined : fitted}
 	>
 		<button class="clear" type="button" onclick={onclear} aria-label="Clear selection">
 			<Icon name="close" />
@@ -122,9 +134,11 @@
 
 		{#if more}
 			<span class="all">
-				<Button tone="ghost" disabled={picking} onclick={pickEverything}>
-					{picking ? 'Selecting\u2026' : allLabel}
-				</Button>
+				<Tooltip label={step > 1 ? `${offer.act} ${offer.of}` : ''}>
+					<Button tone="ghost" disabled={picking} onclick={pickEverything}>
+						{#if picking}Selecting&hellip;{:else}{offer.act} <span class="of">{offer.of}</span>{/if}
+					</Button>
+				</Tooltip>
 			</span>
 		{/if}
 
@@ -135,11 +149,9 @@
 				{#if overflow}<span class="more">{@render overflow()}</span>{/if}
 			</div>
 		{:else}
-			<Scroller horizontal>
-				<div class="actions">{@render actions()}</div>
-			</Scroller>
+			<div class="actions">{@render actions()}</div>
 
-			<!-- And the rest of the verbs, outside the strip that scrolls. See `overflow`. -->
+			<!-- And the rest of the verbs. See `overflow`. -->
 			{#if overflow}<span class="more">{@render overflow()}</span>{/if}
 		{/if}
 	</div>
@@ -159,6 +171,8 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
+		/* Its own width: left to shrink from the middle, it would have half the screen. */
+		inline-size: max-content;
 		max-inline-size: calc(100% - var(--space-8));
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-xl);
@@ -166,8 +180,43 @@
 		box-shadow: var(--elev-3);
 	}
 
+	/* Nothing here is squeezed: the bar gives way a step at a time instead (`bar-room`). */
+	.bar > *,
+	.all > :global(*),
+	.more > :global(*) {
+		flex: none;
+	}
+
 	.said {
 		white-space: nowrap;
+	}
+
+	.bar:not([data-gives-way='0']) .size {
+		display: none;
+	}
+
+	/* Out of sight and still in the press's name. */
+	.bar:is([data-gives-way='2'], [data-gives-way='3']) .of,
+	.bar[data-gives-way='3'] :global(button > .icon + .label) {
+		position: absolute;
+		inline-size: var(--hairline);
+		block-size: var(--hairline);
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.bar[data-gives-way='3'] :global(button:has(> .icon + .label)) {
+		inline-size: var(--control-height);
+		padding-inline: 0;
+		justify-content: center;
+	}
+
+	/* The last to give: the count is cut short rather than a press. */
+	.bar[data-gives-way='3'] .said {
+		flex: 0 1 auto;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.count {
@@ -186,16 +235,16 @@
 		visibility: hidden;
 	}
 
-	/* The verbs may shrink and, last, scroll; min 0 so the last is not cut off. */
 	.actions {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-inline-size: 0;
 	}
 
-	/* The callers' buttons, dressed here through the slot, at the one press height. */
-	.actions :global(button) {
+	/* The callers' buttons, dressed here through the slot, at the one press height; the door at the
+	   end is their peer and wears the same. */
+	.actions :global(button),
+	.more :global(.btn) {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -213,7 +262,8 @@
 		transition: background var(--dur-instant) var(--ease);
 	}
 
-	.actions :global(button:hover:not(:disabled)) {
+	.actions :global(button:hover:not(:disabled)),
+	.more :global(.btn:hover:not(:disabled)) {
 		background: var(--sift-surface-2);
 	}
 
@@ -277,6 +327,7 @@
 				'clear count all'
 				'verbs verbs verbs';
 			gap: var(--space-1) var(--space-2);
+			inline-size: auto;
 			max-inline-size: none;
 			padding: var(--space-1) var(--space-2) var(--space-2);
 		}

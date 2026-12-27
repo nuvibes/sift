@@ -23,6 +23,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
+	import { glyphsAlone } from '$lib/components/common/bar-room';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 	interface Props {
@@ -32,7 +33,23 @@
 	}
 
 	let { verbs, ids }: Props = $props();
+
+	/* DRESSED BY: .label (ActionBar takes a press's word out of sight where its room runs out, and
+	the Label here says it) */
+	const alone = glyphsAlone();
 </script>
+
+{#snippet press(verb: Verb)}
+	<button
+		type="button"
+		class={verb.destructive ? 'destructive' : undefined}
+		disabled={verb.disabled ?? false}
+		onclick={() => verb.run?.(ids)}
+	>
+		<Icon name={verb.icon} size={18} filled={verb.filled ?? false} />
+		<span class="label">{verb.label}</span>
+	</button>
+{/snippet}
 
 {#each verbs as verb (verb.id)}
 	{#if verb.children}
@@ -66,22 +83,16 @@
 	{:else if verb.disabled && verb.why}
 		<!-- An offered verb that cannot be answered says why. -->
 
-		<Tooltip label={verb.why}>
+		<Tooltip label={alone?.() ? `${verb.label}: ${verb.why}` : verb.why}>
 			<button type="button" class="unanswerable {verb.destructive ? 'destructive' : ''}" disabled>
 				<Icon name={verb.icon} size={18} filled={verb.filled ?? false} />
-				{verb.label}
+				<span class="label">{verb.label}</span>
 			</button>
 		</Tooltip>
+	{:else if phoneWidth.yes}
+		{@render press(verb)}
 	{:else}
-		<button
-			type="button"
-			class={verb.destructive ? 'destructive' : undefined}
-			disabled={verb.disabled ?? false}
-			onclick={() => verb.run?.(ids)}
-		>
-			<Icon name={verb.icon} size={18} filled={verb.filled ?? false} />
-			{verb.label}
-		</button>
+		<Tooltip label={alone?.() ? verb.label : ''}>{@render press(verb)}</Tooltip>
 	{/if}
 {/each}
 
