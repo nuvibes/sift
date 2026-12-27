@@ -737,11 +737,9 @@ class ReferencesStore(StrengthStore):
 
         digests = await asyncio.to_thread(read)
         gone = 0
+        drops = [(_DROP_CLAIMED, track_id), *((_DROP_PICTURED, digest) for digest in digests)]
         async with self._db.write() as connection:
-            for sql, key in (
-                (_DROP_CLAIMED, track_id),
-                *((_DROP_PICTURED, digest) for digest in digests),
-            ):
+            for sql, key in drops:
                 removed = list(await connection.execute_fetchall(sql, (person_id, key)))
                 gone += len(removed)
                 if kept is not None:

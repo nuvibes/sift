@@ -100,7 +100,7 @@ def test_a_no_about_one_face_written_with_the_plural_verb_reads_singular() -> No
     assert said.said == (DOER, " said 1 face is not ", Named(kind="person", id="01P"))
     first = said.more[0]
     assert isinstance(first, str)
-    assert first.startswith("The face had this name. Undo puts the name back")
+    assert first.startswith("The face was named. Undo puts the name back")
     # A No about several faces is worded from its payload too, its stored line kept under it.
     several = replace(
         _receipt(
