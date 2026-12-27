@@ -61,6 +61,10 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 - `1667cfad6` **A megabyte in a log is 1,000,000 bytes, as on every screen.** Maximum log size
   counts the same way, so a log at its limit is 4.6% smaller.
+- `b73479b82` **The Logs tab opens on the log.** Record something slow is under it, and the
+  log's settings are last, under Log settings.
+- `aa369bdf6` **Logs opens on the newest line.** Older lines are below it, Refresh keeps your
+  place when you've scrolled down, and a fault's Open the log link shows its line on a phone too.
 
 ### 🆕 Additions and New Features
 
@@ -92,6 +96,12 @@ What's new lists what each release of Sift changes for you, newest first. To see
   another page.
 - `20cab6370` **A fault Sift answers itself now says why on its line in the log.** The reason is
   never shown on the page, and home folder names are left out of it.
+- `cd52e9622` **A press that fails because of a fault in Sift gives the reference in its
+  message.** An admin gets Open the log there too.
+- `386625b1e` **A failed change on People, Sites, Tags, Collections, Photo Sets or Music now
+  gives the reference to look up in the log.**
+- `c36e432e3` **When something is only partly done, the message also gives the reference of
+  what went wrong.**
 
 **Merging and deleting**
 
@@ -193,6 +203,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
   people.**
 - `efb8e270c` **A group is offered to someone from 45% alike, up from 35%.** Under that line
   about one offer in ten was right.
+- `fc2ab1a6b` **Undo of a naming also removes a person you created by typing a new name
+  there.** The person stays when anything else is filed for them, and you're told which
+  happened.
 - `cdbeb6a34` **A person's card under filed folders counts each file once.** A folder and its own
   subfolder on one card counted the subfolder's files twice.
 - `1667cfad6` **A stash-box that's turned off isn't asked for starter pictures.** People linked
@@ -213,6 +226,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 - `dddb4be40` **Folders to review loads on a library with very large folders.** It failed whenever
   one page held more than 32,766 files that don't match their folder, and one folder alone had 60,289.
+- `facc3edc3` **A list under Organize that can't be read says so once.** Exact duplicates,
+  Duplicates, Quarantine and Skipped showed two lines, and a Duplicates list that failed could
+  read as nothing to review.
 
 **Logs**
 
@@ -227,6 +243,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `97d75f690` **A late answer no longer sends a new sign-in back to the sign-in screen.**
 - `d99d8b942` **Signing in or giving your password again in one tab no longer sends another tab
   to the sign-in screen or refuses what you were saving there.**
+- `b9a3719ee` **When you sign in again in one tab, your other tabs shut Hidden as soon as they
+  next reach Sift.** They showed it open before.
 
 **Other**
 
@@ -238,6 +256,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
   no longer covers Restrict.**
 - `8bc8be156` **A scrolling list no longer shifts a few pixels when you drag a selection past
   its end.**
+- `4be64ec99` **The reference in an error message no longer breaks across two lines.** It can
+  be read and copied whole.
 - `1d2b00e69` **A menu keeps its regular width when a row has a long note.** The note wraps.
 - `c521c599f` **Every filter column opens on five rows before Show 5 more.** How many you chose is
   said above the rows, centred.
