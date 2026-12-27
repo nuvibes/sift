@@ -296,27 +296,17 @@ it('draws ONE box, with the edit inside it rather than under it', () => {
 	expect(host.querySelectorAll('section')).toHaveLength(1);
 });
 
-it('lets the panel fall shut while an edit is open, and holds it while a name is being typed', () => {
+it('lets the panel fall shut while an edit is open', () => {
 	/*
-	 * `data-unfinished` stops the panel closing on hover (see `screen-bar`), and which region
-	 * carries it is a decision.
-	 *
-	 * The edit does not carry it: the draft lives in the store, so shutting the panel costs nothing
-	 * and reopening shows the edit where it was, while a panel that will not close when you point
-	 * away is the more annoying fault.
-	 *
-	 * The rename does, because a half-typed name is destroyed by a close, and `#someoneIsTyping`
-	 * holds only while the caret is still in the box.
+	 * `data-unfinished` stops the panel closing on hover (see `screen-bar`). The edit does not carry
+	 * it: the draft lives in the store, so shutting the panel costs nothing and reopening shows the
+	 * edit where it was, while a panel that will not close when you point away is the more annoying
+	 * fault. A rename is a dialog, which holds the panel as a layer it opened.
 	 */
 	savedSearches.editing = { id: 'one', name: 'Runway clips', draft: 'tags=runway', kind: 'asset' };
 	draw();
 
 	expect(editingRegion()!.hasAttribute('data-unfinished')).toBe(false);
-
-	// Open the rename on the first pill, through the verb the menu declares.
-	host.querySelector<HTMLElement>('.kept button.more')?.click();
-	flushSync();
-	expect(host.querySelector('.renaming')).toBeNull();
 });
 
 it('offers no Edit where the host cannot edit', () => {

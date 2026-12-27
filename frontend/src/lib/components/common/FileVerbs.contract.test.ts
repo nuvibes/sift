@@ -143,6 +143,8 @@ describe('every endpoint that changes a file has a named caller', () => {
 
 /** Shared components that rightly have one user, each with why. */
 const ONE_USER_IS_RIGHT: Record<string, string> = {
+	'EditMarks.svelte':
+		"the one cross and tick inside the box of a value edited where it stands, which today is a file's record; a second value edited in place comes through here, so the two cannot drift",
 	'GuideStep.svelte':
 		"the one step every tour draws, by the shell's one host, so two tours cannot come to look or walk differently; it is in common beside the Notice and the card it is built on",
 	'Meter.svelte':

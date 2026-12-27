@@ -260,6 +260,14 @@ describe('Escape', () => {
 		expect(key.defaultPrevented).toBe(true);
 	});
 
+	it('leaves the panel open when a dialog over it answered the key', () => {
+		screenBar.show(FILTERS_PANEL);
+		const key = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+		key.preventDefault();
+		window.dispatchEvent(key);
+		expect(screenBar.open).toBe(FILTERS_PANEL);
+	});
+
 	it('leaves the key alone when nothing is open, so the screen may have it', () => {
 		const key = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
 		window.dispatchEvent(key);

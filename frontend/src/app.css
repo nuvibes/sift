@@ -667,8 +667,6 @@
 	/* A drawer that slides in beside or over the page: its width at the right edge, its height at
 	   the bottom. Named here so a drawer is one size wherever one opens. */
 	--drawer-width: 22rem;
-	/* A field that takes a name (a library's, a person's): as wide as a name, never the column. */
-	--name-field-width: 18rem;
 	/* The most a list inside a Settings pane stands before it scrolls in place, so a list of
 	   hundreds of People is one scroll among the rows rather than the pane growing by all of them. */
 	--settings-list-cap: 22rem;

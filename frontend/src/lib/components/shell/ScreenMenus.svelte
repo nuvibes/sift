@@ -14,6 +14,7 @@
 	import { rail } from './rail-state.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
+	import { keystrokeIsUnanswered } from '$lib/shell/layers';
 	import { sentenceOf } from '$lib/tips/hints';
 	import {
 		FILTERS_PANEL,
@@ -156,6 +157,8 @@
 
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key !== 'Escape' || screenBar.open === null) return;
+		// A dialog or a menu over the panel answers Escape itself.
+		if (!keystrokeIsUnanswered(event)) return;
 		cancel();
 		screenBar.close();
 		/*

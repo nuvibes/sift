@@ -308,6 +308,20 @@ describe('a panel somebody is typing in has not been left', () => {
 	});
 });
 
+describe('a panel with a dialog it opened over it', () => {
+	/* The dialog belongs to the panel's own list: shut, the panel takes it and what was typed. */
+	it.each(['dialog', 'alertdialog'])('stays open under the %s role', (role) => {
+		const over = document.createElement('div');
+		over.setAttribute('role', role);
+		document.body.append(over);
+		screenBar.showByHover(FILTERS);
+		screenBar.leaving();
+		vi.advanceTimersByTime(AFTER_THE_GRACE);
+		expect(screenBar.open).toBe(FILTERS);
+		over.remove();
+	});
+});
+
 describe('a panel holding something unfinished', () => {
 	/*
 	 * A panel with a Save and a Cancel in it is a MODE, and the pointer drifting off must not abandon

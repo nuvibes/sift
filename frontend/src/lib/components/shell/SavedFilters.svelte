@@ -8,21 +8,17 @@
 	 * The kept filters, at the foot of the filter panel. Editing one edits a draft that the facet
 	 * columns read and write (`Narrowing` in `FilterBar`), so the screen never moves.
 	 */
-	import {
-		Button,
-		Chip,
-		EditMarks,
-		Empty,
-		SectionHeading,
-		TextInput
-	} from '$lib/components/common';
+	import { Button, Chip, Empty, SectionHeading } from '$lib/components/common';
+	import { ApiError } from '$lib/api/client';
 	import { ASSET_WALL, savedSearches, type SavedSearch } from '$lib/search/saved-searches.svelte';
+	import RenameDialog from '$lib/components/entity/RenameDialog.svelte';
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import FilterChip from './FilterChip.svelte';
 	import SavedFilterButton from './SavedFilterButton.svelte';
 	import { partsOf, written } from '$lib/search/query-parts';
 	import { ChipOrder } from './filter-bar.svelte';
+	import { stage } from './stage.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
@@ -67,9 +63,10 @@
 		void savedSearches.ensure();
 	});
 
-	/** Which one is having its NAME changed, and to what. Null when none is. */
-	let renaming = $state<string | null>(null);
-	let draft = $state('');
+	/** Which one is having its NAME changed, and to what; kept while its dialog goes. */
+	let renaming = $state.raw<SavedSearch | null>(null);
+	let renameOpen = $state(false);
+	let renameTo = $state('');
 
 	// Which write is in flight, shown so a slow save is not pressed again; also the re-entry guard.
 	let saving = $state(false);
@@ -135,18 +132,22 @@
 	}
 
 	function startRename(kept: SavedSearch) {
-		renaming = kept.id;
-		draft = kept.name;
+		renaming = kept;
+		renameTo = kept.name;
+		renameOpen = true;
 	}
 
-	async function commitRename(kept: SavedSearch) {
-		const wanted = draft.trim();
-		renaming = null;
-		if (!wanted || wanted === kept.name) return;
+	/* The same name is a press, not an edit; a name already used is refused in the server's words. */
+	async function commitRename() {
+		const wanted = renameTo.trim();
+		if (!renaming || wanted === renaming.name) return;
 		try {
-			await savedSearches.rename(kept.id, wanted);
+			await savedSearches.rename(renaming.id, wanted);
 		} catch (error) {
-			toasts.show(saveProblem(error, "Sift couldn't rename the filter"), { tone: 'error' });
+			const taken = error instanceof ApiError && error.status === 409 ? error.detail : undefined;
+			toasts.show(taken ?? saveProblem(error, "Sift couldn't rename the filter"), {
+				tone: 'error'
+			});
 		}
 	}
 
@@ -188,43 +189,18 @@
 		<ul>
 			{#each keptHere as kept (kept.id)}
 				<li>
-					{#if renaming === kept.id}
-						<!-- A tick and a cross inside the field keep the pill's width. -->
-						<div class="renaming">
-							<!-- `EditMarks`, as a file's record uses, so the two cannot drift. -->
-							<EditMarks
-								oncancel={() => (renaming = null)}
-								onkeep={() => void commitRename(kept)}
-								cancelLabel="Keep the name {kept.name}"
-								keepLabel="Save the new name"
-							>
-								<!-- svelte-ignore a11y_autofocus: the menu row that opened this exists to type into -->
-								<TextInput
-									bind:value={draft}
-									maxlength={120}
-									autofocus
-									aria-label="Rename {kept.name}"
-									onkeydown={(event) => {
-										if (event.key === 'Enter') void commitRename(kept);
-										if (event.key === 'Escape') renaming = null;
-									}}
-								/>
-							</EditMarks>
-						</div>
-					{:else}
-						<SavedFilterButton
-							{kept}
-							applied={kept.id === inForce}
-							busy={updating === kept.id}
-							onapply={apply}
-							onupdate={updateFromCurrent}
-							onedit={editable ? beginEdit : undefined}
-							onrename={startRename}
-							onremove={remove}
-							onopenwith={wall === null ? undefined : openWith}
-							opens={wall !== null && kept.opens_wall === wall}
-						/>
-					{/if}
+					<SavedFilterButton
+						{kept}
+						applied={kept.id === inForce}
+						busy={updating === kept.id}
+						onapply={apply}
+						onupdate={updateFromCurrent}
+						onedit={editable ? beginEdit : undefined}
+						onrename={startRename}
+						onremove={remove}
+						onopenwith={wall === null ? undefined : openWith}
+						opens={wall !== null && kept.opens_wall === wall}
+					/>
 				</li>
 			{/each}
 		</ul>
@@ -272,6 +248,16 @@
 	{/if}
 </section>
 
+<RenameDialog
+	bind:open={renameOpen}
+	named={renaming?.name ?? ''}
+	consequence="The saved filter is listed under the new name. Nothing else changes."
+	bind:value={renameTo}
+	maxlength={120}
+	portalTo={stage.whatFillsTheWindow}
+	onconfirm={() => void commitRename()}
+/>
+
 <style>
 	/* A line round it makes these a set without a second ground on the panel's surface. */
 	.saved {
@@ -289,11 +275,6 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-	}
-
-	/* A long name gets room rather than being typed into a pill. */
-	.renaming {
-		min-inline-size: var(--name-field-width);
 	}
 
 	/* A rule, not a second box; negative margins run it the full width. */

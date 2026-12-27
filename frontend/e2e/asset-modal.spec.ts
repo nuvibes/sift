@@ -53,6 +53,31 @@ test('the popup is a quarter bigger than the 900px base', async ({ page }) => {
 	expect(box.width).toBeLessThan(1150);
 });
 
+/* The glyphs, not just the buttons, sit on the field's middle: a line box can reserve room for a
+ * descender a lone icon does not have (`app.css` collapses that strut). */
+test('the marks inside a value edited in place sit on the middle of its field', async ({
+	page
+}) => {
+	await serveLibrary(page);
+	await page.goto('/browse');
+	await page.locator('.tile').first().click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Add Title' }).click();
+	const editing = page.locator('.edit-marks');
+	await expect(editing.locator('input')).toBeVisible();
+
+	const off = await editing.evaluate((box) => {
+		const middle = (one: Element) => {
+			const at = one.getBoundingClientRect();
+			return (at.top + at.bottom) / 2;
+		};
+		const wanted = middle(box.querySelector('input')!);
+		return [...box.querySelectorAll('.marks .icon')].map((one) => Math.abs(middle(one) - wanted));
+	});
+	// Both, or a rule that reached one passes.
+	expect(off).toHaveLength(2);
+	for (const drift of off) expect(drift).toBeLessThanOrEqual(1);
+});
+
 test('the popup lines up with the line under the search bar, not the card above it', async ({
 	page
 }) => {

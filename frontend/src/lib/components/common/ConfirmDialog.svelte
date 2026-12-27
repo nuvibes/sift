@@ -43,6 +43,10 @@
 		cancelLabel?: string;
 		/** A class for the consequence, for a sheet whose `extra` follows it closely. */
 		consequenceClass?: string;
+		/** Where it is drawn: the filled box while a screen fills the window (`Modal.portalTo`). */
+		portalTo?: Element | null;
+		/** Where focus lands on open, for a question with a box to type in. */
+		onOpenAutoFocus?: (event: Event) => void;
 		onconfirm: () => void;
 	}
 
@@ -58,6 +62,8 @@
 		confirmDisabled = false,
 		cancelLabel,
 		consequenceClass,
+		portalTo,
+		onOpenAutoFocus,
 		onconfirm
 	}: Props = $props();
 
@@ -67,7 +73,15 @@
 	}
 </script>
 
-<Modal bind:open {title} description={consequence} descriptionClass={consequenceClass} insistent>
+<Modal
+	bind:open
+	{title}
+	description={consequence}
+	descriptionClass={consequenceClass}
+	{portalTo}
+	{onOpenAutoFocus}
+	insistent
+>
 	{#snippet children({ Cancel, Act })}
 		{#if more}<MoreAbout text={more} />{/if}
 		{#if extra}{@render extra()}{/if}

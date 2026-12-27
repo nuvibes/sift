@@ -456,7 +456,8 @@ class ScreenBar {
 	// A portalled dropdown is outside the panel in the DOM; nothing to subscribe to, so asked.
 	#aLayerIsOpen(): boolean {
 		if (typeof document === 'undefined') return false;
-		return document.querySelector('[role="listbox"], [role="menu"], [role="dialog"]') !== null;
+		const layers = '[role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"]';
+		return document.querySelector(layers) !== null;
 	}
 
 	// Work with Save and Cancel (`data-unfinished`) vetoes only the hover close.

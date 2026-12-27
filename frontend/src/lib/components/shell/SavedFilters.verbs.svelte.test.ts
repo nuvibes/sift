@@ -11,6 +11,7 @@ import { ApiError } from '$lib/api/client';
 import { words } from '$lib/design/testing.svelte';
 import { savedSearches } from '$lib/search/saved-searches.svelte';
 import SavedFilters from './SavedFilters.svelte';
+import { stage } from './stage.svelte';
 
 const KEPT = {
 	id: 'one',
@@ -72,34 +73,95 @@ async function pick(label: string): Promise<void> {
 	await settle();
 }
 
-const nameBox = () =>
-	host.querySelector<HTMLInputElement>('input[aria-label="Rename runway clips"]');
+const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+const nameBox = () => dialog()?.querySelector<HTMLInputElement>('input') ?? null;
+const save = () => dialog()!.querySelector<HTMLButtonElement>('.confirm')!;
 
-async function rename(to: string, key: string): Promise<void> {
+async function typeName(to: string): Promise<void> {
 	await pick('Rename');
-	const box = nameBox()!;
+	const box = nameBox();
+	if (!box) throw new Error('no dialog to type the name in');
 	box.value = to;
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
-	box.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}
+
+/** Leaving by a key; the dialog is drawn a moment longer, so its going is waited for. */
+async function rename(to: string, key: string): Promise<void> {
+	await typeName(to);
+	nameBox()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 	await settle();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(dialog()).toBeNull();
+	});
 }
 
 describe('Rename', () => {
-	it('sends the new name on Enter, trimmed, and shuts the field', async () => {
+	it('opens a dialog on the name as it is, and draws no box in the list', async () => {
 		draw();
-		await rename(' Harbor ', 'Enter');
-		expect(savedSearches.rename).toHaveBeenCalledWith('one', 'Harbor');
-		expect(nameBox()).toBeNull();
+		await pick('Rename');
+		expect(words(dialog()!.querySelector('.title')!)).toBe('Rename "runway clips"?');
+		expect(nameBox()?.value).toBe('runway clips');
+		expect(nameBox()?.maxLength).toBe(120);
+		expect(host.querySelector('input')).toBeNull();
+		await vi.waitFor(() => expect(document.activeElement).toBe(nameBox()));
+		expect(words(host.querySelector('.kept .name')!)).toContain('runway clips');
 	});
 
-	it('sends nothing for the same name, an empty one, or Escape', async () => {
+	it('sends the new name on Enter, trimmed, and shuts', async () => {
+		draw();
+		await rename(' Harbor ', 'Enter');
+		expect(savedSearches.rename).toHaveBeenCalledExactlyOnceWith('one', 'Harbor');
+	});
+
+	it('sends the new name from Save', async () => {
+		draw();
+		await typeName('Harbor');
+		save().click();
+		await settle();
+		expect(savedSearches.rename).toHaveBeenCalledExactlyOnceWith('one', 'Harbor');
+	});
+
+	it('sends nothing for the same name, or Escape, which forgets what was typed', async () => {
 		draw();
 		await rename('runway clips ', 'Enter');
-		await rename('  ', 'Enter');
 		await rename('Harbor', 'Escape');
-		expect(nameBox()).toBeNull();
 		expect(savedSearches.rename).not.toHaveBeenCalled();
+		await pick('Rename');
+		expect(nameBox()?.value).toBe('runway clips');
+	});
+
+	it('stays up on an empty name, with Save greyed', async () => {
+		draw();
+		await typeName('  ');
+		expect(save().disabled).toBe(true);
+		nameBox()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await settle();
+		expect(nameBox()).not.toBeNull();
+		expect(savedSearches.rename).not.toHaveBeenCalled();
+	});
+
+	it("says a name is taken in the server's sentence, which names it", async () => {
+		const taken = 'You already have a saved filter called "Harbor".';
+		vi.mocked(savedSearches.rename).mockRejectedValue(new ApiError(409, 'Conflict', taken));
+		draw();
+		await rename('Harbor', 'Enter');
+		expect(show).toHaveBeenCalledExactlyOnceWith(taken, { tone: 'error' });
+	});
+
+	it('is drawn in the screen that fills the window, where one does', async () => {
+		const filled = document.body.appendChild(document.createElement('div'));
+		stage.register(filled);
+		stage.filling = true;
+		try {
+			draw();
+			await pick('Rename');
+			expect(filled.contains(dialog())).toBe(true);
+		} finally {
+			stage.filling = false;
+			stage.register(null);
+		}
 	});
 });
 

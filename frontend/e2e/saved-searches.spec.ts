@@ -122,47 +122,53 @@ test('keeping one under a name already used replaces it rather than adding a sec
 	await expect(page).toHaveURL(/[?&]tags=sunset/);
 });
 
-test('a kept search can be renamed in place', async ({ page }) => {
+/** The dialog a kept filter is renamed in, opened from its menu. */
+async function renaming(page: Page, name: string): Promise<Locator> {
+	await (await menuFor(page, name)).getByRole('menuitem', { name: 'Rename' }).click();
+	const dialog = page.getByRole('alertdialog', { name: `Rename "${name}"?` });
+	await expect(dialog).toBeVisible();
+	return dialog;
+}
+
+test('a kept search is renamed in a dialog, which gives the keyboard back', async ({ page }) => {
 	await narrowedTo(page, 'tags:beach');
 	await keepAs(page, 'First name');
 
-	await (await menuFor(page, 'First name')).getByRole('menuitem', { name: 'Rename' }).click();
 	const kept = await keptList(page);
-	await kept.getByLabel('Rename First name').fill('Second name');
-	await kept.getByLabel('Rename First name').press('Enter');
+	const dialog = await renaming(page, 'First name');
+	const box = dialog.getByLabel('Name');
+	await expect(box).toBeFocused();
+	await expect(box).toHaveValue('First name');
+	await box.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(kept, 'Escape shut the panel with the dialog').toBeVisible();
+	await expect(kept.getByRole('button', { name: 'More for First name' })).toBeFocused();
 
+	await renaming(page, 'First name');
+	await box.fill('Second name');
+	await box.press('Enter');
+	await expect(dialog).toHaveCount(0);
 	await expect(kept.getByRole('button', { name: 'Second name', exact: true })).toBeVisible();
 	await expect(kept.getByRole('button', { name: 'First name', exact: true })).toHaveCount(0);
+	await expect(kept.getByRole('button', { name: 'More for Second name' })).toBeFocused();
 });
 
-/* The glyphs, not just the buttons, sit on the field's middle: a line box can reserve room for a
- * descender a lone icon does not have (`app.css` collapses that strut). */
-test('the marks inside the rename box sit on the middle of the field', async ({ page }) => {
+test('a name another kept filter has is refused, and both keep their own', async ({ page }) => {
 	await narrowedTo(page, 'tags:beach');
-	await keepAs(page, 'Centred name');
+	await keepAs(page, 'Beach one');
+	await narrowedTo(page, 'tags:sunset');
+	await keepAs(page, 'Sunset one');
 
-	await (await menuFor(page, 'Centred name')).getByRole('menuitem', { name: 'Rename' }).click();
+	const box = (await renaming(page, 'Sunset one')).getByLabel('Name');
+	await box.fill('Beach one');
+	await box.press('Enter');
+
+	await expect(page.locator('.toast.error')).toContainText(
+		'You already have a saved filter called "Beach one"'
+	);
 	const kept = await keptList(page);
-	await expect(kept.getByLabel('Rename Centred name')).toBeVisible();
-
-	const off = await page.evaluate(() => {
-		const box = document.querySelector('.renaming');
-		if (!box) return null;
-		const field = box.querySelector('input');
-		const glyphs = [...box.querySelectorAll('.marks .icon')];
-		if (!field || glyphs.length === 0) return null;
-		const middle = (one: Element) => {
-			const at = one.getBoundingClientRect();
-			return (at.top + at.bottom) / 2;
-		};
-		const wanted = middle(field);
-		return { drift: glyphs.map((one) => Math.abs(middle(one) - wanted)), marks: glyphs.length };
-	});
-
-	expect(off, 'the rename box was not on screen to measure').not.toBeNull();
-	// Both, or a rule that reached one passes.
-	expect(off!.marks).toBe(2);
-	for (const drift of off!.drift) expect(drift).toBeLessThanOrEqual(1);
+	await expect(kept.getByRole('button', { name: 'Sunset one', exact: true })).toBeVisible();
+	await expect(kept.getByRole('button', { name: 'Beach one', exact: true })).toHaveCount(1);
 });
 
 test('there is nothing to keep on a screen nobody has narrowed', async ({ page }) => {
@@ -324,8 +330,8 @@ test('"Update from current filters" keeps what is on screen under an existing na
 	await expect(page).not.toHaveURL(/[?&]tags=beach/);
 });
 
-/* A HOVER-OPENED PANEL FALLS SHUT, UNLESS SOMETHING IN IT IS HALF DONE: the rename form carries
- * `data-unfinished`, which only a real browser can open. A pressed panel is pinned. */
+/* A HOVER-OPENED PANEL FALLS SHUT, UNLESS A DIALOG IT OPENED IS OVER IT: the rename is one, and it
+ * goes with the panel. A pressed panel is pinned. */
 
 /** The dwell before a trigger opens, plus room (`dwell()` in `ScreenMenus`). */
 const OPENS_AFTER_MS = 400;
@@ -355,19 +361,12 @@ test('a hover-opened panel shuts when you point away, and not while a name is ha
 	await page.waitForTimeout(SHUTS_AFTER_MS);
 	await expect(list, 'a hover-opened panel did not fall shut when the pointer left').toHaveCount(0);
 
-	/* With the caret OUT of the box, or `#someoneIsTyping` holds the panel on its own. Tab moves to
-	 * Cancel, so only the attribute is holding it. */
 	await hoverOpen(page);
 	await page.getByRole('button', { name: 'More for Half typed' }).click();
 	await page.getByRole('menuitem', { name: 'Rename' }).click();
-	const box = page.getByLabel('Rename Half typed');
+	const box = page.getByRole('alertdialog').getByLabel('Name');
 	await expect(box).toBeVisible();
 	await box.fill('Half typed and not fin');
-	await box.press('Tab');
-	await expect(
-		box,
-		'the caret is still in the box, so this proves the wrong guard'
-	).not.toBeFocused();
 
 	await page.mouse.move(0, 0);
 	await page.waitForTimeout(SHUTS_AFTER_MS);
