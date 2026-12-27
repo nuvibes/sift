@@ -395,6 +395,94 @@ def test_a_tree_the_whole_suite_has_not_passed_is_refused(
         release.check_the_suite(_suite(run), COMMIT)
 
 
+class _Refused:
+    """A GitHub CLI whose every read fails for a reason that is not "not found"."""
+
+    def __call__(self, args: list[str], stdin: str | None) -> Any:
+        return release.GhRun(1, "", "gh: Resource not accessible by this login (HTTP 403)")
+
+
+def test_a_call_that_fails_is_told_in_its_own_words_and_not_as_a_tree_that_has_not_passed(
+    signer: Signer,
+) -> None:
+    with pytest.raises(release.ReleaseFailed) as failed:
+        release.check_the_suite(_Refused(), COMMIT)
+
+    assert "gh api" in str(failed.value) and "HTTP 403" in str(failed.value)
+    assert "has not passed" not in str(failed.value)
+
+
+def test_no_record_may_also_be_a_login_that_cannot_see_the_runs(signer: Signer) -> None:
+    with pytest.raises(release.ReleaseFailed, match="this login cannot see the repository's runs"):
+        release.check_the_suite(FakeGh({}), COMMIT)
+
+
+def _only_asks(monkeypatch: pytest.MonkeyPatch, gh: Any) -> None:
+    """`--check-suite` on a device that cannot build, with every other step a failure."""
+    monkeypatch.setattr(release, "run_gh", lambda args, stdin, **_kwargs: gh(args, stdin))
+    monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
+    monkeypatch.setattr(release.sys, "platform", "linux")  # not Windows
+    for step in ("check_the_changelog", "check_the_tree", "check_the_notices", "build", "publish"):
+        monkeypatch.setattr(
+            release, step, lambda *_args, _step=step, **_kwargs: pytest.fail(f"ran {_step}")
+        )
+    monkeypatch.setattr(release, "sign_what_is_built", lambda **_kwargs: pytest.fail("signed"))
+
+
+def test_check_suite_asks_for_the_tree_and_says_the_run_that_passed(
+    signer: Signer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gh = _suite(_run())
+    _only_asks(monkeypatch, gh)
+
+    assert release.main(["--check-suite"]) == 0
+
+    assert f"name=whole-run-{COMMIT}" in gh.calls[0][0]
+    assert gh.writes() == []
+    assert f"https://github.com/{REPOSITORY}/actions/runs/7" in capsys.readouterr().out
+
+
+def test_check_suite_refuses_a_tree_that_has_not_passed(
+    signer: Signer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _only_asks(monkeypatch, _suite(_run(conclusion="failure")))
+
+    assert release.main(["--check-suite"]) == 1
+
+    said = capsys.readouterr().err
+    assert "Nothing was built or sent" in said and "has not passed" in said
+
+
+def test_check_suite_says_a_failed_call_apart_from_a_refusal(
+    signer: Signer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _only_asks(monkeypatch, _Refused())
+
+    assert release.main(["--check-suite"]) == 1
+
+    said = capsys.readouterr().err
+    assert "HTTP 403" in said and "has not passed" not in said
+
+
+def test_check_suite_beside_publish_still_only_asks(
+    signer: Signer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The launcher that publishes puts `--publish` in front of whatever it is given."""
+    gh = _suite(_run())
+    _only_asks(monkeypatch, gh)
+
+    assert release.main(["--publish", "--check-suite"]) == 0
+
+    assert gh.writes() == []
+    assert "The whole suite passed on this tree" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("other", ["--no-sign", "--dry-run", "--no-build", "--packages-only"])
+def test_check_suite_goes_with_nothing_that_builds_or_sends(other: str) -> None:
+    with pytest.raises(SystemExit):
+        release.main(["--publish", "--check-suite", other])
+
+
 def test_a_publish_stops_before_it_builds_when_the_suite_is_red(
     tmp_path: Path, signer: Signer, monkeypatch: pytest.MonkeyPatch
 ) -> None:

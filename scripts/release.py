@@ -8,6 +8,7 @@
     python scripts/release.py --packages-only    # prove the locked packages; no installer
     python scripts/release.py --publish          # build, sign, and publish it on GitHub
     python scripts/release.py --publish --dry-run   # say what publishing would do; send nothing
+    python scripts/release.py --check-suite      # ask only whether the whole suite passed here
     python scripts/release.py --tools-dir D:/tools  # where a release tool not on PATH is found
 
 One script, because a release has to contain things that are easy to forget: the drag addon is
@@ -696,13 +697,15 @@ def publish(
     return steps
 
 
-def check_the_suite(gh: Gh | None = None, commit: str | None = None) -> None:
-    """Refuse to publish a commit whose tree the whole hosted suite has not passed."""
+def check_the_suite(gh: Gh | None = None, commit: str | None = None) -> str:
+    """Refuse a commit whose tree the whole hosted suite has not passed; else that run's address."""
     call: Gh = gh if gh is not None else (lambda args, stdin: run_gh(args, stdin, where=ROOT))
     tree = _names(f"{commit or 'HEAD'}^{{tree}}")
-    found = whole_runs.against(release_repository(), tree, lambda path: _github(call, path))
-    if found is not None:
-        raise ReleaseFailed(f"A release is published only from a tree that passed: {found}")
+    found = whole_runs.passed(release_repository(), tree, lambda path: _github(call, path))
+    if found is None:
+        refusal = whole_runs.not_passed(tree)
+        raise ReleaseFailed(f"A release is published only from a tree that passed: {refusal}")
+    return found
 
 
 def check_the_notices(manifest: Path = MANIFEST) -> None:
@@ -824,7 +827,7 @@ def main(argv: list[str] | None = None) -> int:
     args = arguments(argv)
     if args.tools_dir is not None:
         os.environ[TOOLS_DIR_VARIABLE] = str(args.tools_dir)
-    building = not (args.dry_run or args.no_build)
+    building = not (args.dry_run or args.no_build or args.check_suite)
 
     if building and sys.platform != "win32":
         print(
@@ -836,6 +839,9 @@ def main(argv: list[str] | None = None) -> int:
 
     stage = "published" if args.publish else "built"
     try:
+        if args.check_suite:
+            print(f"\n  The whole suite passed on this tree: {check_the_suite()}\n")
+            return 0
         if args.packages_only:
             prove_the_packages()
             return 0
@@ -854,7 +860,8 @@ def main(argv: list[str] | None = None) -> int:
             publish(pre_release=args.pre_release, dry_run=args.dry_run)
         return 0
     except ReleaseFailed as failure:
-        print(f"\nThe release was not {stage}.\n\n  {failure}\n", file=sys.stderr)
+        said = "Nothing was built or sent" if args.check_suite else f"The release was not {stage}"
+        print(f"\n{said}.\n\n  {failure}\n", file=sys.stderr)
         return 1
 
 

@@ -42,6 +42,11 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
         help="with --publish: sign if need be and publish the release built for this version",
     )
     parser.add_argument(
+        "--check-suite",
+        action="store_true",
+        help="ask only what --publish asks first: did the whole suite pass on this tree",
+    )
+    parser.add_argument(
         "--pre-release",
         action="store_true",
         help="with --publish: mark it a pre-release, which the update check never offers",
@@ -52,6 +57,10 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
         help=f"the folder a release tool not on PATH is found in (else {TOOLS_DIR_VARIABLE})",
     )
     args = parser.parse_args(argv)
+    # Beside --publish it is still only the question: a launcher that always publishes can ask it.
+    asking = {"check_suite", "publish", "tools_dir"}
+    if args.check_suite and {name for name, given in vars(args).items() if given} - asking:
+        parser.error("--check-suite only asks; nothing goes with it but --publish")
     if args.packages_only and (args.publish or args.no_sign or args.skip_vendor):
         parser.error("--packages-only makes no installer; drop --publish, --no-sign, --skip-vendor")
     if not args.publish and (args.dry_run or args.no_build or args.pre_release):

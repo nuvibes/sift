@@ -100,12 +100,15 @@ def against(repository: str, tree: str, ask: Ask = ask_github) -> str | None:
     """What stands against a release of this tree, in one sentence, or None when it passed.
 
     The tree and not the commit: a commit that changes no file was tested by the run before it."""
-    if passed(repository, tree, ask) is not None:
-        return None
+    return None if passed(repository, tree, ask) is not None else not_passed(tree)
+
+
+def not_passed(tree: str) -> str:
+    """The refusal. An answer of "not found" reads as no record, so the login is named too."""
     return (
         f"the newest whole run of {SUITE} on the tree {tree[:12]} has not passed, or there is "
-        "none. One still running says nothing until it ends: wait for it, or start one by hand "
-        "on the branch or the tag, then publish."
+        "none, or this login cannot see the repository's runs. One still running says nothing "
+        "until it ends: wait for it, or start one by hand on the branch or the tag, then publish."
     )
 
 
