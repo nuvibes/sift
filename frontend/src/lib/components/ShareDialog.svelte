@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Button, SettingLink } from '$lib/components/common';
+	import { Button, SectionHeading, SettingLink } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/*
 	 * Who can see this, and the two ways of changing it, for any kind of thing or selection. Not
@@ -53,6 +53,7 @@
 		type GroupGrant,
 		type GuestGroup
 	} from '$lib/library/guest-groups';
+	import { noPlace } from '$lib/settings-ui/settings-path';
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
@@ -63,6 +64,9 @@
 	}
 
 	let { open = $bindable(false), targets, onapplied }: Props = $props();
+
+	/* Opened from a settings pane too, and its headings name no setting. */
+	noPlace();
 
 	let users = $state<ShareableUser[]>([]);
 	let recorded = $state<Grant[][]>([]);
@@ -90,6 +94,9 @@
 	const changes = $derived(Object.keys(staged).length + Object.keys(groupStaged).length);
 	/* What was made to each guest themselves: the two buttons on a guest's row set only that. */
 	const direct = $derived(recorded.map((grants) => grants.filter(isDirect)));
+
+	/* Two lists are told apart by a heading each; guests alone need none. */
+	const sectioned = $derived(groups.length > 0 || groupsFailed);
 
 	const nothingToDecide = $derived(!loading && !failed && guests.length === 0);
 
@@ -491,153 +498,159 @@
 	{:else}
 		<div class="rows-box">
 			<Scroller>
-				<ul class="rows">
-					<!-- Groups first, in the same rows: the word under the name says which is which. -->
-					{#each groups as group (group.id)}
-						{@const held = groupReading(group)}
-						<li class="row" data-kind="group">
-							<span class="who">
-								<span class="name">{group.name}</span>
-								<span class="kind">Group of {guestsSaid(group.members)}</span>
-								<span class="standing" data-standing={held}>
-									{held === 'shared'
-										? 'Shared'
-										: held === 'restricted'
-											? 'Restricted'
-											: held === 'mixed'
-												? 'Mixed'
-												: 'Not shared'}
+				{#if sectioned}
+					<SectionHeading level={3}>Groups</SectionHeading>
+					<ul class="rows" aria-label="Groups">
+						{#each groups as group (group.id)}
+							{@const held = groupReading(group)}
+							<li class="row" data-kind="group">
+								<span class="who">
+									<span class="name">{group.name}</span>
+									<span class="kind">Group of {guestsSaid(group.members)}</span>
+									<span class="standing" data-standing={held}>
+										{held === 'shared'
+											? 'Shared'
+											: held === 'restricted'
+												? 'Restricted'
+												: held === 'mixed'
+													? 'Mixed'
+													: 'Not shared'}
+									</span>
 								</span>
-							</span>
-							<span class="choices">
-								<Button
-									class="choice"
-									icon="group"
-									pressed={held === 'shared'}
-									aria-label="Share with {group.name}"
-									onclick={() => chooseGroup(group, 'shared')}
-								>
-									Share
-								</Button>
-								<Button
-									class="choice restrict"
-									icon="block"
-									pressed={held === 'restricted'}
-									aria-label="Restrict for {group.name}"
-									onclick={() => chooseGroup(group, 'restricted')}
-								>
-									Restrict
-								</Button>
-							</span>
-						</li>
-					{/each}
-					{#if groupsFailed}
-						<li class="row"><span class="kind">The groups couldn't be loaded.</span></li>
-					{/if}
-					{#each guests as user (user.id)}
-						{@const word = reading(user)}
-						{@const local = localReading(user)}
-						{@const shared = local === 'shared'}
-						{@const restricted = local === 'restricted'}
-						{@const reachedShare = !shared && word === 'shared'}
-						{@const reachedRestrict = !restricted && word === 'restricted'}
-						<!-- Recorded here and BEATEN by something that outranks it. -->
-						{@const beatenShare = shared && word !== 'shared'}
-						{@const beatenRestrict = restricted && word !== 'restricted'}
-						<!-- The word is the OUTCOME; the buttons are what is set HERE. -->
-						<li class="row">
-							<span class="who">
-								<span class="name">{user.username}</span>
-								{#if groups.length > 0}<span class="kind">Guest</span>{/if}
-								<span class="standing" data-standing={word}>
-									{word === 'shared'
-										? 'Shared'
-										: word === 'restricted'
-											? 'Restricted'
-											: word === 'mixed'
-												? 'Mixed'
-												: 'Not shared'}
+								<span class="choices">
+									<Button
+										class="choice"
+										icon="group"
+										pressed={held === 'shared'}
+										aria-label="Share with {group.name}"
+										onclick={() => chooseGroup(group, 'shared')}
+									>
+										Share
+									</Button>
+									<Button
+										class="choice restrict"
+										icon="block"
+										pressed={held === 'restricted'}
+										aria-label="Restrict for {group.name}"
+										onclick={() => chooseGroup(group, 'restricted')}
+									>
+										Restrict
+									</Button>
 								</span>
+							</li>
+						{/each}
+						{#if groupsFailed}
+							<li class="row"><span class="kind">The groups couldn't be loaded.</span></li>
+						{/if}
+					</ul>
+				{/if}
+				{#if guests.length > 0}
+					{#if sectioned}<SectionHeading level={3}>Guests</SectionHeading>{/if}
+					<ul class="rows" aria-label="Guests">
+						{#each guests as user (user.id)}
+							{@const word = reading(user)}
+							{@const local = localReading(user)}
+							{@const shared = local === 'shared'}
+							{@const restricted = local === 'restricted'}
+							{@const reachedShare = !shared && word === 'shared'}
+							{@const reachedRestrict = !restricted && word === 'restricted'}
+							<!-- Recorded here and BEATEN by something that outranks it. -->
+							{@const beatenShare = shared && word !== 'shared'}
+							{@const beatenRestrict = restricted && word !== 'restricted'}
+							<!-- The word is the OUTCOME; the buttons are what is set HERE. -->
+							<li class="row">
+								<span class="who">
+									<span class="name">{user.username}</span>
+									<span class="standing" data-standing={word}>
+										{word === 'shared'
+											? 'Shared'
+											: word === 'restricted'
+												? 'Restricted'
+												: word === 'mixed'
+													? 'Mixed'
+													: 'Not shared'}
+									</span>
 
-								<!-- POSITION in the key: neither words nor names are unique. -->
-								{#each reasons(user) as reason, at (`${at}:${reason.verb}${reason.lead}${reason.name ?? ''}`)}
-									{#if reason.decides}
-										<span class="reason">
-											<!--
-											Weight on the verb and the name, never a whole red line. The
-											verb the line above already says is not said again.
-											-->
-											{#if reason.verb.toLowerCase() !== word}
-												<span class="verb" data-effect={reason.effect}>{reason.verb}</span>
-											{/if}
-											{reason.lead}
-											{#if reason.name}
-												{@render named(reason.type, reason.id, reason.name)}
-											{/if}
-										</span>
-									{:else}
-										<Tooltip label={reason.why} placement="bottom">
-											<span class="reason beaten">
-												<span class="verb">{reason.verb}</span>
+									<!-- POSITION in the key: neither words nor names are unique. -->
+									{#each reasons(user) as reason, at (`${at}:${reason.verb}${reason.lead}${reason.name ?? ''}`)}
+										{#if reason.decides}
+											<span class="reason">
+												<!--
+												Weight on the verb and the name, never a whole red line. The
+												verb the line above already says is not said again.
+												-->
+												{#if reason.verb.toLowerCase() !== word}
+													<span class="verb" data-effect={reason.effect}>{reason.verb}</span>
+												{/if}
 												{reason.lead}
 												{#if reason.name}
 													{@render named(reason.type, reason.id, reason.name)}
 												{/if}
 											</span>
-										</Tooltip>
-									{/if}
-								{/each}
-							</span>
+										{:else}
+											<Tooltip label={reason.why} placement="bottom">
+												<span class="reason beaten">
+													<span class="verb">{reason.verb}</span>
+													{reason.lead}
+													{#if reason.name}
+														{@render named(reason.type, reason.id, reason.name)}
+													{/if}
+												</span>
+											</Tooltip>
+										{/if}
+									{/each}
+								</span>
 
-							<span class="choices">
-								<Button
-									class="choice {reachedShare ? 'reached' : ''} {beatenShare ? 'beaten' : ''}"
-									icon="group"
-									pressed={shared && !beatenShare}
-									disabled={momentary(saving)}
-									onclick={() => choose(user, 'shared')}
-								>
-									Share
-								</Button>
-								<Button
-									class="choice restrict {reachedRestrict ? 'reached' : ''} {beatenRestrict
-										? 'beaten'
-										: ''}"
-									icon="block"
-									pressed={restricted && !beatenRestrict}
-									disabled={momentary(saving)}
-									onclick={() => choose(user, 'restricted')}
-								>
-									Restrict
-								</Button>
-							</span>
-							{#if user.disabled}
-								<p class="signin-off">
-									This guest's sign-in is turned off, so they see nothing until you turn on sign-in
-									in <SettingLink section="users">User Management</SettingLink>.
-								</p>
-							{/if}
-							<!-- Taking off their own share while a group still gives it changes nothing
-							     they see: said under the row, with the press that does. -->
-							{#each stillThrough(user) as one (one.group_id)}
-								<p class="still">
-									<span>
-										{user.disabled
-											? `This is still shared with ${user.username}`
-											: `${user.username} still sees this`} through the group {one.name}. To stop
-										that, remove
-										{user.username} from the group in
-										<SettingLink section="users">User Management</SettingLink>, or stop sharing with
-										the whole group.
-									</span>
-									<Button onclick={() => stopSharingWith(one.group_id)}>
-										Stop sharing with {one.name}
+								<span class="choices">
+									<Button
+										class="choice {reachedShare ? 'reached' : ''} {beatenShare ? 'beaten' : ''}"
+										icon="group"
+										pressed={shared && !beatenShare}
+										disabled={momentary(saving)}
+										onclick={() => choose(user, 'shared')}
+									>
+										Share
 									</Button>
-								</p>
-							{/each}
-						</li>
-					{/each}
-				</ul>
+									<Button
+										class="choice restrict {reachedRestrict ? 'reached' : ''} {beatenRestrict
+											? 'beaten'
+											: ''}"
+										icon="block"
+										pressed={restricted && !beatenRestrict}
+										disabled={momentary(saving)}
+										onclick={() => choose(user, 'restricted')}
+									>
+										Restrict
+									</Button>
+								</span>
+								{#if user.disabled}
+									<p class="signin-off">
+										This guest's sign-in is turned off, so they see nothing until you turn on
+										sign-in in <SettingLink section="users">User Management</SettingLink>.
+									</p>
+								{/if}
+								<!-- Taking off their own share while a group still gives it changes nothing
+								     they see: said under the row, with the press that does. -->
+								{#each stillThrough(user) as one (one.group_id)}
+									<p class="still">
+										<span>
+											{user.disabled
+												? `This is still shared with ${user.username}`
+												: `${user.username} still sees this`} through the group {one.name}. To stop
+											that, remove
+											{user.username} from the group in
+											<SettingLink section="users">User Management</SettingLink>, or stop sharing
+											with the whole group.
+										</span>
+										<Button onclick={() => stopSharingWith(one.group_id)}>
+											Stop sharing with {one.name}
+										</Button>
+									</p>
+								{/each}
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			</Scroller>
 		</div>
 
@@ -689,7 +702,9 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
-		padding: var(--space-2) var(--space-1);
+		/* The names start where their heading does. */
+		padding-block: var(--space-2);
+		padding-inline-end: var(--space-1);
 		flex-wrap: wrap;
 	}
 
@@ -717,7 +732,7 @@
 	}
 
 	/* Beaten: no green "Shared" on a line doing nothing. */
-	/* Which a row is, a group or a guest: a word, quieter than the name. */
+	/* How many guests a group holds, quieter than the name. */
 	.kind {
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);

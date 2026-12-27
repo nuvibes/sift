@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { agreed } from './settled';
@@ -156,6 +156,33 @@ test('the sharing panel stages a decision and writes it on Apply', async ({ page
 	await expect(panel.locator('li').filter({ hasText: GUEST }).locator('.standing')).toHaveText(
 		'Restricted'
 	);
+});
+
+test('the sharing panel sets groups and guests under headings of one weight', async ({ page }) => {
+	await theGuest(page);
+	const name = `e2e group ${Date.now()}`;
+	const created = await page.request.post('/api/sharing/groups', {
+		data: { name },
+		headers: { 'x-csrf-token': await csrf(page) }
+	});
+	expect(created.ok(), 'could not create a group to share with').toBeTruthy();
+	await page.goto(`/people/${await aPerson(page)}`);
+	await openSharing(page);
+
+	const panel = page.locator('.share-sheet');
+	const groups = panel.getByRole('heading', { name: 'Groups', exact: true });
+	const guests = panel.getByRole('heading', { name: 'Guests', exact: true });
+	const drawn = (one: Locator) =>
+		one.evaluate((node) => {
+			const { fontSize, fontWeight, color } = getComputedStyle(node);
+			return { size: parseFloat(fontSize), fontWeight, color };
+		});
+	await expect(panel.getByRole('list', { name: 'Groups' })).toContainText(name);
+	await expect(panel.getByRole('list', { name: 'Guests' })).toContainText(GUEST);
+	const heading = await drawn(groups);
+	expect(await drawn(guests)).toEqual(heading);
+	const row = await drawn(panel.locator('.row .name').first());
+	expect(heading.size, 'a heading is larger than the names under it').toBeGreaterThan(row.size);
 });
 
 test('and Cancel throws the staged decision away', async ({ page }) => {

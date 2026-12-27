@@ -1,12 +1,13 @@
 /*
- * The sharing panel with groups of guests in it: a group is a row like a guest's with a word that
- * says which it is, a guest's row says when they hold the thing through a group, and taking a
+ * The sharing panel with groups of guests in it: the groups under one heading and the
+ * guests under another of the same weight, a guest's row says when they hold the thing through a group, and taking a
  * guest's own share off while a group still gives it says so and offers the press that does.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 
 import ShareDialog from './ShareDialog.svelte';
+import InSettings from './ShareDialogInSettingsProbe.test.svelte';
 import type { Grant, GrantSource, ShareableUser, ShareTarget } from '$lib/library/sharing';
 import type { GroupGrant, GuestGroup } from '$lib/library/guest-groups';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -81,6 +82,12 @@ function here(user: ShareableUser): GrantSource {
 let host: HTMLElement;
 
 async function open(grants: Grant[], held: GroupGrant[] = [GIVEN], groups = [FRIENDS, FAMILY]) {
+	answer(grants, held, groups);
+	mount(ShareDialog, { target: host, props: { open: true, targets: [TARGET] } });
+	await settled();
+}
+
+function answer(grants: Grant[], held: GroupGrant[], groups: GuestGroup[]) {
 	mocks.fetchUsers.mockResolvedValue([SAM, LEE]);
 	mocks.fetchGrants.mockResolvedValue(grants);
 	mocks.fetchSources.mockResolvedValue(grants.map((one) => here(one === grants[0] ? SAM : LEE)));
@@ -90,7 +97,9 @@ async function open(grants: Grant[], held: GroupGrant[] = [GIVEN], groups = [FRI
 	mocks.putGroup.mockResolvedValue(undefined);
 	host = document.createElement('div');
 	document.body.append(host);
-	mount(ShareDialog, { target: host, props: { open: true, targets: [TARGET] } });
+}
+
+async function settled() {
 	for (let turn = 0; turn < 4; turn += 1) {
 		flushSync();
 		await tick();
@@ -103,6 +112,17 @@ function rows(): HTMLElement[] {
 
 function said(row: HTMLElement | undefined): string {
 	return (row?.querySelector('.who')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Each heading in the list of rows, with its rank and the names on the rows under it. */
+function sections(): [string, string, string[]][] {
+	const found: [string, string, string[]][] = [];
+	for (const one of document.querySelectorAll('.share-sheet .rows-box :is(h2, h3, h4, .row)')) {
+		if (one.classList.contains('row')) {
+			found.at(-1)?.[2].push(one.querySelector('.name')?.textContent ?? '');
+		} else found.push([one.tagName, one.textContent?.trim() ?? '', []]);
+	}
+	return found;
 }
 
 function lit(row: HTMLElement | undefined): string[] {
@@ -128,7 +148,7 @@ afterEach(() => {
 });
 
 describe('groups of guests on the sharing panel', () => {
-	it('lists the groups first, then the guests, each row saying which it is', async () => {
+	it('lists the groups under their heading, then the guests under theirs', async () => {
 		await open([grant(SAM, false)]);
 		expect(rows().map((row) => row.querySelector('.name')?.textContent)).toEqual([
 			'Friends',
@@ -139,9 +159,18 @@ describe('groups of guests on the sharing panel', () => {
 		expect(rows().map((row) => row.querySelector('.kind')?.textContent)).toEqual([
 			'Group of 2 guests',
 			'Group of 1 guest',
-			'Guest',
-			'Guest'
+			undefined,
+			undefined
 		]);
+		expect(sections()).toEqual([
+			['H3', 'Groups', ['Friends', 'Family']],
+			['H3', 'Guests', ['sam', 'lee']]
+		]);
+		expect(
+			[...document.querySelectorAll('.share-sheet ul.rows')].map((one) =>
+				one.getAttribute('aria-label')
+			)
+		).toEqual(['Groups', 'Guests']);
 		expect(lit(rows()[0])).toEqual(['Share']);
 		expect(lit(rows()[1])).toEqual([]);
 	});
@@ -149,11 +178,11 @@ describe('groups of guests on the sharing panel', () => {
 	it('says a guest holds the thing through a group, and lights no button of their own', async () => {
 		await open([grant(SAM, false)]);
 		const sam = rows()[2];
-		expect(said(sam)).toBe(['sam', 'Guest', 'Shared', 'through Friends'].join(' '));
+		expect(said(sam)).toBe(['sam', 'Shared', 'through Friends'].join(' '));
 		expect(lit(sam)).toEqual([]);
 		expect(said(sam)).not.toContain('itself');
 		// A guest nothing reaches says nothing of the group.
-		expect(said(rows()[3])).toBe('lee Guest Not shared');
+		expect(said(rows()[3])).toBe('lee Not shared');
 	});
 
 	it('shares with a group on Apply, as one write for the group', async () => {
@@ -177,9 +206,7 @@ describe('groups of guests on the sharing panel', () => {
 		await open([grant(SAM, true)]);
 		const sam = rows()[2];
 		expect(lit(sam)).toEqual(['Share']);
-		expect(said(sam)).toBe(
-			['sam', 'Guest', 'Shared', 'on this tag itself through Friends'].join(' ')
-		);
+		expect(said(sam)).toBe(['sam', 'Shared', 'on this tag itself through Friends'].join(' '));
 		expect(sam.querySelector('.still')).toBeNull();
 		await press(sam.querySelector('.choices') ?? undefined, 'Share');
 		const still = rows()[2].querySelector('.still');
@@ -210,10 +237,19 @@ describe('groups of guests on the sharing panel', () => {
 		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'shared', []);
 	});
 
-	it('marks no row where there are no groups', async () => {
+	it('draws the guests with no heading where there are no groups', async () => {
 		await open([grant(SAM, true, [])], [], []);
 		expect(rows().map((row) => row.querySelector('.name')?.textContent)).toEqual(['sam', 'lee']);
 		expect(document.querySelector('.share-sheet .kind')).toBeNull();
+		expect(sections()).toEqual([]);
+	});
+
+	it('offers no settings path beside a heading when a settings pane opened it', async () => {
+		answer([], [], [FRIENDS]);
+		mount(InSettings, { target: host, props: { targets: [TARGET] } });
+		await settled();
+		expect(sections().map(([, heading]) => heading)).toEqual(['Groups', 'Guests']);
+		expect(document.querySelector('.share-sheet .path-copy')).toBeNull();
 	});
 
 	it('says so when the groups cannot be read, and still draws the guests', async () => {
@@ -231,6 +267,7 @@ describe('groups of guests on the sharing panel', () => {
 		}
 		const text = document.querySelector('.share-sheet')?.textContent ?? '';
 		expect(text).toContain("The groups couldn't be loaded.");
+		expect(sections().map(([, heading]) => heading)).toEqual(['Groups', 'Guests']);
 		expect(text).toContain('sam');
 	});
 });

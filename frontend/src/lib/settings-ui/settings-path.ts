@@ -65,6 +65,11 @@ export function groupPlace(heading: () => string | undefined): void {
 	setContext<Place>(PLACE, { trail: () => full(above), group: heading });
 }
 
+/** A dialog a pane opened: what it names is not a setting, so nothing in it has a path to copy. */
+export function noPlace(): void {
+	setContext<Place | undefined>(PLACE, undefined);
+}
+
 /** The path of a ROW named `name` standing here: through the group's heading. */
 export function rowPath(place: Place, name: string): string {
 	return pathOf([...full(place), name]);
