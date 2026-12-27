@@ -1,7 +1,7 @@
 import { type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
-import { csrfOf, removePhotos, seedPhotos } from './seed';
+import { csrfOf, removePhotos, seedPhotos, type SeededFolder } from './seed';
 
 /* A change made in one window shows in the other in place: nothing on the page moves, nothing is
  * taken off the screen and drawn again, and no loading state stands over what was drawn.
@@ -24,9 +24,21 @@ const REMOUNT = 20;
 test.describe.configure({ mode: 'serial' });
 
 const opened: BrowserContext[] = [];
+/** What a case added to the library, and the page that added it. */
+const added: { by: Page; folder: SeededFolder }[] = [];
 test.afterEach(async () => {
+	// Here and not at a case's last line: a case that fails leaves its folder in the library,
+	// and its retry, on the same Sift, is refused the same folder.
+	for (const { by, folder } of added.splice(0)) await removePhotos(by, folder);
 	for (const context of opened.splice(0)) await context.close();
 });
+
+/** A folder of photos this case owns, taken out of the library when the case ends. */
+async function photosHere(by: Page, name: string, count: number): Promise<SeededFolder> {
+	const folder = await seedPhotos(by, name, count);
+	added.push({ by, folder });
+	return folder;
+}
 
 async function twoWindows(browser: Browser) {
 	const [first, second] = [await browser.newContext(), await browser.newContext()];
@@ -218,7 +230,7 @@ for (const [list, path] of [
 
 test('a file hearted elsewhere joins Favorites without a reload', async ({ browser }) => {
 	const { writer, watcher } = await twoWindows(browser);
-	const seeded = await seedPhotos(writer, 'live-flash-favorites', 1);
+	const seeded = await photosHere(writer, 'live-flash-favorites', 1);
 	const file = seeded.assetIds[0];
 	await watcher.goto('/favorites');
 	await expect(watcher.getByRole('status', { name: 'Loading' })).toHaveCount(0);
@@ -229,12 +241,11 @@ test('a file hearted elsewhere joins Favorites without a reload', async ({ brows
 
 	expect(seen.loading).toBe(0);
 	await write(writer, 'put', `/api/assets/${file}/favorite`, { favorite: false });
-	await removePhotos(writer, seeded);
 });
 
 test("a file's page says the file is gone when it is deleted elsewhere", async ({ browser }) => {
 	const { writer, watcher } = await twoWindows(browser);
-	const seeded = await seedPhotos(writer, 'live-flash-gone', 1);
+	const seeded = await photosHere(writer, 'live-flash-gone', 1);
 	const file = seeded.assetIds[0];
 	await watcher.goto(`/asset/${file}`);
 	await expect(watcher.locator('.acts')).toBeVisible();
@@ -244,14 +255,13 @@ test("a file's page says the file is gone when it is deleted elsewhere", async (
 
 	await write(writer, 'post', '/api/assets/delete', { asset_ids: [file], mode: 'sift' });
 	await figures(watcher, Date.now());
-	await removePhotos(writer, seeded);
 });
 
 test("a folder made elsewhere joins Browse's folders and the rest stay drawn", async ({
 	browser
 }) => {
 	const { writer, watcher } = await twoWindows(browser);
-	const seeded = await seedPhotos(writer, 'live-flash-explorer', 1);
+	const seeded = await photosHere(writer, 'live-flash-explorer', 1);
 	const top = (
 		(await (await writer.request.get('/api/library/folders')).json()) as {
 			folders: { id: string; root_id: string; parent_id: string | null }[];
@@ -298,5 +308,4 @@ test("a folder made elsewhere joins Browse's folders and the rest stay drawn", a
 	expect(seen.rowsGone, 'a folder already drawn was taken off and drawn again').toBe(0);
 	expect(made.id).toBeTruthy();
 	expect(first.id).toBeTruthy();
-	await removePhotos(writer, seeded);
 });
