@@ -1403,7 +1403,7 @@ describe('a named-thing column of files', () => {
 		expect(all()).toHaveLength(5);
 	});
 
-	it('keeps a ladder in its own order with a picked band brought in', async () => {
+	it('keeps a ladder in its own order with a picked band shown', async () => {
 		const bands = ['0s..<1m', '1m..<3m', '3m..<5m', '5m..<15m', '15m..<30m', '30m..<60m', '60m+'];
 		const rows = await drawPicked(
 			'duration',
