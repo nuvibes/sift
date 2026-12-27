@@ -886,3 +886,28 @@ def test_undoing_a_join_to_somebody_already_here_leaves_them(client: TestClient)
     client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
 
     assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1
+
+
+def test_undoing_it_leaves_a_person_somebody_rated(client: TestClient) -> None:
+    """Everything the library keeps for a person holds them, not only files and names."""
+    sign_in(client)
+    username = make_username(client, "SomeSite", "newcomer")
+    person = _new_from(client, username)
+    user = read(db_path(client), "SELECT id FROM users LIMIT 1")[0]["id"]
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO person_user_state (person_id, user_id, rating, updated_at)"
+                " VALUES (?, ?, 8, 0)",
+                (person, user),
+            )
+        ],
+    )
+
+    undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert undone.json()["said"] == (
+        "Newcomer stays, because something else in your library is kept for Newcomer"
+    )
+    assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1

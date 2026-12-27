@@ -138,3 +138,64 @@ def test_a_new_name_that_names_no_face_makes_nobody(client: TestClient, scene: S
     assert answer.json()["changed"] == 0
     assert answer.json()["person_id"] is None
     assert _called(client, "Bryn Calloway") == 0
+
+
+_ELSE = "Bryn Calloway stays, because something else in your library is kept for Bryn Calloway"
+
+
+def test_undo_leaves_a_person_somebody_rated(client: TestClient, scene: Scene) -> None:  # noqa: F811
+    person, receipt = _named_anew(client, scene)
+    [(user,)] = _read(client, "SELECT id FROM users LIMIT 1")
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO person_user_state (person_id, user_id, rating, updated_at)"
+                " VALUES (?, ?, 8, 0)",
+                (person, user),
+            )
+        ],
+    )
+
+    undone = client.post(f"/api/workbench/decisions/{receipt}/undo")
+
+    assert undone.json()["said"] == _ELSE
+    assert len(_read(client, "SELECT id FROM people WHERE id = ?", person)) == 1
+
+
+def test_a_new_name_is_handed_what_a_pack_held_for_it(client: TestClient, scene: Scene) -> None:  # noqa: F811
+    turn_on(client)
+    sign_in(client)
+    pack, entry = new_id(), new_id()
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO face_packs (id, name, version, recognizer, dimension, digest,"
+                " installed_at) VALUES (?, 'a pack', '1', 'r', 512, 'd', 0)",
+                (pack,),
+            ),
+            (
+                "INSERT INTO pack_entries (id, pack_id, name, created_at) VALUES (?, ?, ?, 0)",
+                (entry, pack, "Bryn Calloway"),
+            ),
+        ],
+    )
+
+    answer = client.post(
+        "/api/faces/name", json={"track_ids": [scene.track], "name": "Bryn Calloway"}
+    )
+
+    person = answer.json()["person_id"]
+    assert _read(client, "SELECT claimed_person_id FROM pack_entries WHERE id = ?", entry) == [
+        (person,)
+    ]
+    [(receipt,)] = _read(
+        client,
+        "SELECT d.id FROM workbench_decisions d JOIN workbench_decision_subjects s"
+        " ON s.decision_id = d.id WHERE s.kind = 'person' AND s.subject_id = ?"
+        " AND d.queue = 'identified'",
+        person,
+    )
+    # What a pack gave is not lost to an Undo of something else: the person stays.
+    assert client.post(f"/api/workbench/decisions/{receipt}/undo").json()["said"] == _ELSE

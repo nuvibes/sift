@@ -144,6 +144,9 @@ async def name_faces(
                 0,
             )
     if changed:
+        if made and person_id is not None:
+            # What a pack held for the name, as for anybody made in People.
+            await service.claim_for(person_id, str(body.name))
         await ask_for_rematching(queue)
     elif made and not offered and person_id is not None:
         # The new name named no face: nothing was named, so nobody is kept for it.

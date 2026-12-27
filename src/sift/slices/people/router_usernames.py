@@ -29,7 +29,7 @@ from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.partial_write import UNCHANGED
-from sift.kernel.seams import ReindexSeam
+from sift.kernel.seams import RecognitionSeam, ReindexSeam
 from sift.kernel.site_icons import icon_token as site_icon_token
 from sift.kernel.workbench import Recorder
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -40,7 +40,7 @@ from sift.slices.people.models import (
     UsernameWrite,
 )
 from sift.slices.people.queue import join_receipt
-from sift.slices.people.router_base import _missing, _service
+from sift.slices.people.router_base import _missing, _recognition, _service
 from sift.slices.people.service import (
     PeopleService,
     UsernameFacts,
@@ -281,6 +281,7 @@ async def merge_username_into_person(
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     recorder: Annotated[Recorder, Depends(wiring.recorder)],
+    recognition: Annotated[RecognitionSeam, Depends(_recognition)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> UsernameView:
     """Say who a username belongs to: somebody who already exists, or somebody new."""
@@ -304,6 +305,9 @@ async def merge_username_into_person(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
     if landed is None:  # pragma: no cover (the username was resolved a few lines above)
         raise _missing()
+    if body.new_person_name is not None:
+        # What a pack held for the name, as for anybody made in People.
+        await recognition.claim_for(landed, body.new_person_name)
     # A username joining a person changes the indexed text of every file under it. An alias may have
     # been written onto the person as well (this is the one route that asks for that), and an
     # alias is indexed on every file that person is on, which is a WIDER set than the username's. So

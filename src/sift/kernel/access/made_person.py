@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from sift.kernel.access import gone_from_hidden
+from sift.kernel.access.catalog.holding import held_among
 from sift.kernel.access.catalog.people import person_is_bare_on, remove_person_on
 from sift.kernel.access.sentences import many
 from sift.kernel.changes import About, announce, who_may_see_this_thing
@@ -11,6 +12,10 @@ from sift.kernel.db import Connection
 
 #: On a press's record: it made the person it is about, so its Undo lets them go.
 MADE_FOR_THIS = "made_person"
+
+#: The acts that are the press itself and its Undo: a naming's record, a join's, the join taken
+#: off. What any of them left standing is a row, and a row holds.
+_THE_PRESS = ("decided", "linked", "unlinked")
 
 _FILED = "SELECT COUNT(*) AS total FROM asset_people WHERE person_id = ?"
 
@@ -27,6 +32,9 @@ async def let_go_of_made_on(connection: Connection, person_id: str, name: str) -
     if not await person_is_bare_on(connection, person_id):
         row = await (await connection.execute(_FILED, (person_id,))).fetchone()
         return False, _stays(name, int(row["total"]) if row is not None else 0)
+    # Everything else that holds a person: a face, a rating, a share, what a pack gave.
+    if await held_among(connection, "person", [person_id], not_acts=_THE_PRESS):
+        return False, f"{name} stays, because something else in your library is kept for {name}"
     announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
     await gone_from_hidden.keep(connection, "person", person_id)
     await remove_person_on(connection, person_id)
