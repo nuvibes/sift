@@ -97,7 +97,8 @@
 
 	function lostWords(one: RunningSwap): string {
 		const lost = 'The connection to the other person was lost.';
-		if (gaveUp(one)) return `${lost} Open the swap to try again.`;
+		if (gaveUp(one))
+			return `${lost} Sift is still trying, and you can open the swap to paste a new token.`;
 		if (one.role === 'guest') return `${lost} Sift is trying to reach the other person again.`;
 		const until = one.rejoin_until ? ` until ${exactly(one.rejoin_until)}` : '';
 		return `${lost} The other person can rejoin${until}.`;

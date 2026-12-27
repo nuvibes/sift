@@ -209,6 +209,6 @@ it('says a token pasted while cut off reached nothing, until the next dial', asy
 	expect(said()).toContain("The token you pasted didn't reach the other person's Sift");
 	expect(button('Paste a new token').disabled).toBe(false);
 	await go('S2');
-	expect(said()).toContain('Sift tries to reach the other person a few times');
+	expect(said()).toContain('Sift keeps trying to reach the other person');
 	expect(said()).not.toContain('The token you pasted');
 });

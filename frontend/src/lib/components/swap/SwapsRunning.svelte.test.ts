@@ -97,7 +97,9 @@ it('says a lost connection, and until when only for how long the swap can be joi
 	expect(rows[0]).toContain('Sift is trying to reach the other person again.');
 	expect(rows[0]).not.toContain('until');
 	expect(rows[2]).toContain('The other person can rejoin until');
-	expect(rows[1]).toContain('Open the swap to try again.');
+	expect(rows[1]).toContain(
+		'Sift is still trying, and you can open the swap to paste a new token.'
+	);
 	expect(rows[1]).not.toContain('is trying');
 });
 

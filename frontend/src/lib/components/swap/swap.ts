@@ -411,7 +411,7 @@ export function isLive(session: SwapSession | null): boolean {
 	return session !== null && !['done', 'ended', 'failed'].includes(session.state);
 }
 
-/** A guest cut off that has stopped dialling: only a new token from them reaches them now. */
+/** A guest cut off that asks for a new token. Its dials go on, unless a pasted token missed. */
 export function gaveUp(
 	session: Partial<Pick<SwapSession, 'role' | 'state' | 'retry_at'>>
 ): boolean {
@@ -419,7 +419,7 @@ export function gaveUp(
 }
 
 /** A tunnel cut off: not ended, what the guest's Sift does about it, and what to do when it can't.
- * No time is said: a dial is counted, and one can take longer than another. */
+ * No time is said: the waits are the server's, and a dial can take longer than another. */
 export function cutOffWords(
 	session: Pick<SwapSession, 'role'> &
 		Partial<Pick<SwapSession, 'state' | 'retry_at' | 'token' | 'token_missed'>>
@@ -433,9 +433,9 @@ export function cutOffWords(
 		return "The token you pasted didn't reach the other person's Sift. Ask the other person for the token on the other person's screen now, then paste that token here.";
 	}
 	if (gaveUp(session)) {
-		return "The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here.";
+		return "The connection was lost, and Sift is still trying to reach the other person. To rejoin sooner, ask the other person for the token on the other person's screen now, then paste that token here.";
 	}
-	return 'The connection was lost. Sift tries to reach the other person a few times, then asks you for a new token.';
+	return 'The connection was lost. Sift keeps trying to reach the other person, and asks you for a new token if that takes a few minutes.';
 }
 
 /** What a cut-off swap leaves in place, each side's files in that side's own library. The host's

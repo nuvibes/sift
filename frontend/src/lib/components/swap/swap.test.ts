@@ -214,7 +214,7 @@ describe('a swap cut off by a tunnel', () => {
 			retry_at: 5
 		} as const;
 		expect(cutOffWords(trying)).toBe(
-			'The connection was lost. Sift tries to reach the other person a few times, then asks you for a new token.'
+			'The connection was lost. Sift keeps trying to reach the other person, and asks you for a new token if that takes a few minutes.'
 		);
 		expect(gaveUp(trying)).toBe(false);
 	});
@@ -229,7 +229,7 @@ describe('a swap cut off by a tunnel', () => {
 		expect(gaveUp(stopped)).toBe(true);
 		expect(gaveUp({ ...stopped, role: 'host' })).toBe(false);
 		expect(cutOffWords({ ...stopped, token_missed: false })).toBe(
-			"The connection was lost, and Sift couldn't get through again. Ask the other person for the token on the other person's screen now, then paste that token here."
+			"The connection was lost, and Sift is still trying to reach the other person. To rejoin sooner, ask the other person for the token on the other person's screen now, then paste that token here."
 		);
 	});
 
