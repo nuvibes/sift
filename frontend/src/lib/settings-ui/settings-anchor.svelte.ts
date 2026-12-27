@@ -212,6 +212,7 @@ function follow(row: HTMLElement): void {
 	const scroller = scrollerOf(row);
 	const pane = paneOnScreen();
 	let place = placeOf(row, scroller);
+	let height = row.getBoundingClientRect().height;
 	let drawn = 0;
 	let seen = 0;
 	const watcher = new MutationObserver(() => (drawn += 1));
@@ -232,8 +233,11 @@ function follow(row: HTMLElement): void {
 		const now = Date.now();
 		if (!row.isConnected || paneOnScreen() === null || now - began >= FOLLOW_MS) return stop();
 		const moved = placeOf(row, scroller);
-		if (moved !== place) {
+		/* A row that fills in itself, as the log does once its lines are read, grows out of view. */
+		const tall = row.getBoundingClientRect().height;
+		if (moved !== place || tall !== height) {
 			place = moved;
+			height = tall;
 			show(row);
 		}
 		const busy = requestsInFlight() || drawn !== seen;

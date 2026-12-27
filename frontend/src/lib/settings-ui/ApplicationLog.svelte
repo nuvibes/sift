@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (log lines are written many times a second and announced by nothing; the pane reads them again whenever the narrowing changes) */
 	/* The end of the log, on the Logs tab, under the settings that decide what goes into it. */
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		Button,
 		Empty,
@@ -25,7 +25,7 @@
 	import type { components } from '$lib/api/schema';
 	import { COPY, LOG_LEVELS, type LogLevel } from './Logs.search';
 	import LogLine, { record, rest } from './LogLine.svelte';
-	import { mergeLogs, momentOf, type LogSource, type MarkedLine } from './merged-log';
+	import { mergeLogs, momentOf, newestFirst, type LogSource, type MarkedLine } from './merged-log';
 	import {
 		offersServer,
 		readServerAppLog,
@@ -60,6 +60,8 @@
 		lines: MarkedLine[];
 		library: LogPage;
 		app: LogPage | null;
+		/** The level and the words it was read for, so a new question starts at its newest match. */
+		asked: string;
 	}
 
 	/* A problem line's link names the line it is about in the address, and that line is an error. */
@@ -83,7 +85,10 @@
 	const appName = $derived(readsThere ? COPY.appThere : COPY.app);
 
 	const narrowed = $derived(level !== 'debug' || words.trim() !== '');
+	/* As written, oldest first: what is copied for a bug report. */
 	const lines = $derived(shown?.lines ?? []);
+	/* As drawn, newest first, as History on the next tab is: what just happened is at the top. */
+	const drawn = $derived(newestFirst(lines));
 	/* The log whose older lines the one span of time left out, if either. */
 	const leftOut = $derived.by((): LogSource | null => {
 		if (!shown?.app) return null;
@@ -124,6 +129,7 @@
 
 	/** Both logs, narrowed as the screen says, as one list. `most` is how many of each to keep. */
 	async function readBoth(most: number): Promise<Shown> {
+		const asked = `${level} ${words.trim()}`;
 		const [library, app] = await Promise.all([
 			fromTheLibrary(most),
 			canReadApp ? fromTheApp(most) : Promise.resolve(null)
@@ -131,6 +137,7 @@
 		return {
 			library,
 			app,
+			asked,
 			lines: mergeLogs(
 				{ lines: library.lines ?? [], cut: (library.lines ?? []).length >= most },
 				app && { lines: app.lines ?? [], cut: (app.lines ?? []).length >= most }
@@ -142,12 +149,50 @@
 		loading = true;
 		refused = null;
 		try {
-			shown = await readBoth(LINES);
+			const read = await readBoth(LINES);
+			const settle = holdPlace(read.asked);
+			shown = read;
+			await tick();
+			settle();
 		} catch (caught) {
 			refused = (caught instanceof ApiError && caught.detail) || COPY.cannotLoad;
 		} finally {
 			loading = false;
 		}
+	}
+
+	let viewport: HTMLElement | null = null;
+
+	const drawnLines = () => [...(viewport?.querySelectorAll<HTMLElement>('.line') ?? [])];
+
+	/** Before a read is drawn: where the list is to stand after it, as the step that puts it there.
+	 * The newest end, unless the same question is asked again further back: then the line at the
+	 * top of the box stays where it is, whatever came in above it. */
+	function holdPlace(asked: string): () => void {
+		const box = viewport;
+		if (!box || box.scrollTop < 1 || shown?.asked !== asked) {
+			return () => {
+				if (viewport) viewport.scrollTop = 0;
+			};
+		}
+		const edge = box.getBoundingClientRect().top;
+		const tops = drawnLines().map((line) => line.getBoundingClientRect().top);
+		// Held by a line that carries a time: one that carries none can be written many times over.
+		const held = drawn.reduce(
+			(found, { line }, index) =>
+				momentOf(line) !== null && (found < 0 || tops[index] <= edge) ? index : found,
+			-1
+		);
+		const was = drawn[held];
+		return () => {
+			const now = was
+				? drawn.findIndex(({ line, from }) => from === was.from && line.raw === was.line.raw)
+				: -1;
+			const line = drawnLines()[now];
+			// Gone past the oldest line one read holds: the nearest left to it is the last.
+			if (!line) box.scrollTop = box.scrollHeight;
+			else box.scrollTop += line.getBoundingClientRect().top - tops[held];
+		};
 	}
 
 	function fromTheLibrary(most: number): Promise<LogPage> {
@@ -247,7 +292,7 @@
 	}
 
 	/* THE DAY, as a heading wherever it changes: "Today", "Yesterday", "Sep 12, 2026". */
-	const days = $derived(dayStarts(lines.map(({ line }) => momentOf(line))));
+	const days = $derived(dayStarts(drawn.map(({ line }) => momentOf(line))));
 </script>
 
 <div class="log" id="activity.log.lines">
@@ -350,8 +395,8 @@
 	{:else if shown}
 		<!-- Bounded and scrolling, because a screenful of log is longer than a settings pane. -->
 		<div class="lines">
-			<Scroller>
-				{#each lines as { line, from }, index (index)}
+			<Scroller onviewport={(element) => (viewport = element)}>
+				{#each drawn as { line, from }, index (index)}
 					{#if days[index]}
 						<div class="day"><SectionHeading band level={3}>{days[index]}</SectionHeading></div>
 					{/if}
@@ -432,6 +477,8 @@
 	/* A line comes to rest whole, under the pinned day rather than half behind it: the list
 	   snaps each line's top to the edge of the band. */
 	.lines :global([data-scroll-area-viewport]) {
+		/* The place is kept by `holdPlace`, in every browser alike. */
+		overflow-anchor: none;
 		scroll-snap-type: y proximity;
 		scroll-padding-block-start: var(--day-band);
 	}

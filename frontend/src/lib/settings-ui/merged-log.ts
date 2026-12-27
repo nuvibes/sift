@@ -61,3 +61,27 @@ export function mergeLogs(library: LogRead, app: LogRead | null): MarkedLine[] {
 	}
 	return merged;
 }
+
+/** That list as the page draws it: the newest line first. A line with no time stays under the line
+ * it followed in its own log, so a failure's own lines still read downwards. */
+export function newestFirst(merged: readonly MarkedLine[]): MarkedLine[] {
+	const groups: { at: number; lines: MarkedLine[] }[] = [];
+	const latest: Partial<Record<LogSource, MarkedLine[]>> = {};
+	for (const one of merged) {
+		const at = momentOf(one.line);
+		const followed = latest[one.from];
+		if (at === null && followed) {
+			followed.push(one);
+			continue;
+		}
+		const lines = [one];
+		groups.push({ at: at ?? 0, lines });
+		latest[one.from] = lines;
+	}
+	// Turned over first, so of two lines at one moment the later written is on top. By time rather
+	// than turned over alone: a job's own lines come with its summary first.
+	return groups
+		.reverse()
+		.sort((a, b) => b.at - a.at)
+		.flatMap(({ lines }) => lines);
+}

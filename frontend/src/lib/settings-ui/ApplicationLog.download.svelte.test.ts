@@ -100,15 +100,15 @@ function pressDownload() {
 }
 
 describe('the one list', () => {
-	it('is both logs in the order they were written, each line marked', () => {
+	it('is both logs, the newest line first, each line marked', () => {
 		const rows = [...host.querySelectorAll('.line')].map(
 			(one) =>
 				`${one.querySelector('.from')?.textContent}:${one.querySelector('.what')?.textContent}`
 		);
 		expect(rows).toEqual([
-			`${COPY.library}:scan.started`,
+			`${COPY.library}:scan.done`,
 			`${COPY.app}:drag.started`,
-			`${COPY.library}:scan.done`
+			`${COPY.library}:scan.started`
 		]);
 		expect(host.textContent).toContain(COPY.bothCovers);
 	});

@@ -130,14 +130,14 @@ afterEach(() => {
 describe('filtering', () => {
 	it('by level asks the library for it and leaves out quieter lines of the app', async () => {
 		await draw();
-		expect(events()).toEqual(['scan.done', 'drag.started', 'update.failed']);
+		expect(events()).toEqual(['update.failed', 'drag.started', 'scan.done']);
 
 		await show(COPY.levels.error);
 
 		expect(mocks.get).toHaveBeenLastCalledWith('/logs', {
 			query: { lines: '200', level: 'error', search: undefined }
 		});
-		expect(events()).toEqual(['scan.done', 'update.failed']);
+		expect(events()).toEqual(['update.failed', 'scan.done']);
 		expect(host.textContent).toContain(COPY.appNarrowed(COPY.app));
 	});
 
@@ -148,7 +148,7 @@ describe('filtering', () => {
 
 		await show(COPY.levels.info);
 
-		expect(events()).toEqual(['scan.done', 'update.failed']);
+		expect(events()).toEqual(['update.failed', 'scan.done']);
 	});
 
 	it('by words waits for the typing to pause, then reads what each line carries', async () => {
@@ -244,7 +244,24 @@ describe('reading', () => {
 
 		await press(COPY.refresh);
 
-		expect(events()).toEqual(['scan.done', 'drag.started', 'update.failed', 'scan.started']);
+		expect(events()).toEqual(['scan.started', 'update.failed', 'drag.started', 'scan.done']);
+	});
+
+	it('has its days in order, the newest day at the top', async () => {
+		const on = (day: number, event: string) =>
+			JSON.stringify({
+				event,
+				level: 'info',
+				timestamp: new Date(Date.UTC(2025, 2, day, 12)).toISOString()
+			});
+		mocks.get.mockResolvedValue(library([on(3, 'a'), on(4, 'b'), on(5, 'c')]));
+		mocks.shellLog.mockResolvedValue(app([on(4, 'd')]));
+
+		await draw();
+
+		const days = [...host.querySelectorAll('.day')].map((one) => one.textContent?.trim());
+		expect(days).toEqual(['Mar 5, 2025', 'Mar 4, 2025', 'Mar 3, 2025']);
+		expect(events()).toEqual(['c', 'd', 'b', 'a']);
 	});
 
 	it.each([
@@ -259,6 +276,67 @@ describe('reading', () => {
 			error instanceof ApiError ? 'The log file is locked.' : COPY.cannotLoad
 		);
 		expect(host.querySelector('.line')).toBeNull();
+	});
+});
+
+/* jsdom lays nothing out, so every line is given a height here and stands where the scroll puts it. */
+describe('where the list stands', () => {
+	const TALL = 20;
+	const box = () => host.querySelector<HTMLElement>('.lines [data-scroll-area-viewport]')!;
+	const numbered = (from: number, to: number) =>
+		Array.from({ length: to - from }, (_, at) => raw(`line.${from + at}`, 'info', from + at));
+	const topOf = (event: string) => events().indexOf(event) * TALL - box().scrollTop;
+
+	beforeEach(async () => {
+		vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+			this: Element
+		) {
+			const at = [...host.querySelectorAll('.line')].indexOf(this);
+			return new DOMRect(0, at < 0 ? 0 : at * TALL - box().scrollTop, 100, TALL);
+		});
+		mocks.shellLog.mockResolvedValue(app([]));
+		mocks.get.mockResolvedValue(library(numbered(0, 40)));
+		await draw();
+	});
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it('stays on the lines being read when Refresh brings newer ones', async () => {
+		box().scrollTop = 200;
+		const before = topOf('line.29');
+		mocks.get.mockResolvedValue(library(numbered(0, 45)));
+
+		await press(COPY.refresh);
+
+		expect(events()[0]).toBe('line.44');
+		expect(topOf('line.29')).toBe(before);
+	});
+
+	it('shows the new lines on Refresh from the newest end', async () => {
+		mocks.get.mockResolvedValue(library(numbered(0, 45)));
+
+		await press(COPY.refresh);
+
+		expect(box().scrollTop).toBe(0);
+		expect(events()[0]).toBe('line.44');
+	});
+
+	it('goes to the oldest line kept where the ones being read are no longer in the list', async () => {
+		Object.defineProperty(box(), 'scrollHeight', { value: 800 });
+		box().scrollTop = 700;
+		mocks.get.mockResolvedValue(library(numbered(30, 70)));
+
+		await press(COPY.refresh);
+
+		expect(box().scrollTop).toBe(800);
+	});
+
+	it('goes to the newest match when the level changes', async () => {
+		box().scrollTop = 200;
+
+		await show(COPY.levels.info);
+
+		expect(box().scrollTop).toBe(0);
 	});
 });
 

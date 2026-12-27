@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeLogs, type LogRead } from './merged-log';
+import { mergeLogs, newestFirst, type LogRead } from './merged-log';
 
 function read(lines: [string | null, string][], cut = false): LogRead {
 	return {
@@ -89,5 +89,63 @@ describe('the one list of both logs', () => {
 	it('is the library alone where there is no app log', () => {
 		const library = read([['2026-10-03T06:00:00Z', 'scan.started']], true);
 		expect(order(library, null)).toEqual(['library:scan.started']);
+	});
+});
+
+describe('the list as it is drawn', () => {
+	const drawn = (library: LogRead, app: LogRead | null = null) =>
+		newestFirst(mergeLogs(library, app)).map(({ line }) => line.event);
+
+	it('has the newest line first, whichever log each is from', () => {
+		const library = read([
+			['2026-10-03T06:00:00Z', 'scan.started'],
+			['2026-10-03T06:00:05Z', 'scan.done']
+		]);
+		const app = read([['2026-10-03T06:00:02Z', 'drag.started']]);
+		expect(drawn(library, app)).toEqual(['scan.done', 'drag.started', 'scan.started']);
+	});
+
+	it('keeps lines with no time under the line they followed, in the order written', () => {
+		const library = read([
+			['2026-10-03T06:00:00Z', 'job.failed'],
+			[null, 'Traceback'],
+			[null, 'ValueError'],
+			['2026-10-03T06:00:05Z', 'job.retried']
+		]);
+		expect(drawn(library)).toEqual(['job.retried', 'job.failed', 'Traceback', 'ValueError']);
+	});
+
+	it('keeps them under it where a line of the other log shares the moment', () => {
+		const library = read([['2026-10-03T06:00:00Z', 'scan.started']]);
+		const app = read([
+			['2026-10-03T06:00:00Z', 'app.failed'],
+			[null, 'Error: no such file']
+		]);
+		expect(drawn(library, app)).toEqual(['app.failed', 'Error: no such file', 'scan.started']);
+	});
+
+	it('puts lines whose own first line was cut off at the oldest end', () => {
+		const library = read([
+			[null, 'the end of a failure'],
+			['2026-10-03T06:00:00Z', 'scan.started']
+		]);
+		expect(drawn(library)).toEqual(['scan.started', 'the end of a failure']);
+	});
+
+	it("puts a job's summary at its own time, the last thing the job wrote", () => {
+		const library = read([
+			['2026-10-03T06:00:09Z', 'job.summary'],
+			['2026-10-03T06:00:00Z', 'job.claimed'],
+			['2026-10-03T06:00:05Z', 'content.probed']
+		]);
+		expect(drawn(library)).toEqual(['job.summary', 'content.probed', 'job.claimed']);
+	});
+
+	it('has the later written of two lines at one moment first', () => {
+		const library = read([
+			['2026-10-03T06:00:00Z', 'one'],
+			['2026-10-03T06:00:00Z', 'two']
+		]);
+		expect(drawn(library)).toEqual(['two', 'one']);
 	});
 });

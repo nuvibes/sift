@@ -75,8 +75,8 @@ it('merges the app log of the computer running Sift, read there and marked by it
 		one.querySelector('.what')?.textContent
 	]);
 	expect(rows).toEqual([
-		[COPY.library, 'scan.started'],
-		[COPY.appThere, 'backend.started']
+		[COPY.appThere, 'backend.started'],
+		[COPY.library, 'scan.started']
 	]);
 });
 

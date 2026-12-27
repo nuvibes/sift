@@ -40,8 +40,10 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 
 ## Reading and saving the log
 
+The newest line is at the top. Scroll down for older ones.
+
 - **Show**, on the **Logs** tab, sets the least serious line to show, from **Critical** through **Error**, **Warning** and **Info** to **Debug**. Each choice also shows everything more serious than it.
 - **Filter the log**: shows only the lines holding the words you type.
-- **Refresh**: reads the newest lines.
+- **Refresh**: reads the newest lines. If you've scrolled down, the lines you're reading stay where they are.
 - **Copy for a bug report**: copies the lines on screen as they are, without redaction. Read the lines before you paste anywhere public.
 - **Download log**: saves every log whole as one zip file, whatever the screen is filtered to, without your personal details and secrets. In the Sift app the file holds the library's log and the app's own. In a browser it holds the library's. The line under it reads **Download redacted log**. Attach this file to a bug report.

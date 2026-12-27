@@ -120,6 +120,23 @@ describe('a row the pane pushes down as it goes on loading', () => {
 		expect(target.dataset.siftFound).toBe('');
 	});
 
+	it('is shown again when the row itself grows as it is read', async () => {
+		const body = pane();
+		const target = row('activity.log.lines');
+		let height = 120;
+		target.getBoundingClientRect = () => ({ top: 100, height }) as DOMRect;
+		body.append(target);
+		loading.now = true;
+
+		await revealSetting('activity.log.lines');
+		await vi.advanceTimersByTimeAsync(200);
+		expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+
+		height = 570;
+		await vi.advanceTimersByTimeAsync(100);
+		expect(target.scrollIntoView).toHaveBeenCalledTimes(2);
+	});
+
 	it('is let go the moment the person scrolls for themselves', async () => {
 		const body = pane();
 		const { target, moveTo } = movable('performance.keeping_up');

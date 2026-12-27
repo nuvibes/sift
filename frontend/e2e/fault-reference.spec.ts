@@ -66,6 +66,137 @@ test('an admin goes from the problem line to its line in the log', async ({ page
 	await expect(log.locator('.line')).toBeInViewport();
 });
 
+/* A log longer than its box: one line a minute, the newest `count - 1`. */
+const FIRST = Date.UTC(2026, 0, 2, 3, 0);
+const lineAt = (at: number, level = 'info') => {
+	const raw = JSON.stringify({ n: `n${at}`, note: 'made up for this test' });
+	return { raw, at: new Date(FIRST + at * 60_000).toISOString(), level, event: `made.up.${at}` };
+};
+
+/** Answers the log with `count()` lines, or with only the fault's own among them when searched, each
+ *  read once `ready` settles. */
+async function serveTheLog(
+	page: Page,
+	count: () => number,
+	ready: Promise<void> = Promise.resolve()
+): Promise<void> {
+	await page.route('**/api/logs?*', async (route) => {
+		await ready;
+		const search = new URL(route.request().url()).searchParams.get('search');
+		const all = Array.from({ length: count() }, (_, at) => lineAt(at));
+		const lines = all.slice(-200);
+		const raw = JSON.stringify({ route: '/api/people/{person_id}', correlation_id: REFERENCE });
+		const fault = { ...lineAt(20, 'error'), raw, event: 'http.error' };
+		return route.fulfill({
+			json: {
+				lines: search === REFERENCE ? [fault] : lines,
+				path: 'sift.log',
+				size_bytes: 48_000,
+				present: true,
+				searched_bytes: 48_000,
+				whole: true
+			}
+		});
+	});
+}
+
+/** The log's answer held back until the page has gone to the log, which then fills in. */
+function heldBack(page: Page): { ready: Promise<void>; arrive: () => Promise<void> } {
+	let release = () => {};
+	const ready = new Promise<void>((resolve) => (release = resolve));
+	return {
+		ready,
+		arrive: async () => {
+			await expect(page.locator('[id="activity.log.lines"]')).toHaveAttribute(
+				'data-sift-found',
+				''
+			);
+			release();
+		}
+	};
+}
+
+const theLines = (page: Page) => page.locator('[id="activity.log.lines"] .lines');
+const lineOf = (page: Page, at: number) =>
+	theLines(page)
+		.locator('.line')
+		.filter({ has: page.getByText(`made.up.${at}`, { exact: true }) });
+
+/** How far a line stands below the top of the list's own box, in pixels. */
+async function below(page: Page, at: number): Promise<number> {
+	const line = await lineOf(page, at).boundingBox();
+	const box = await theLines(page).boundingBox();
+	return Math.round((line?.y ?? NaN) - (box?.y ?? NaN));
+}
+
+for (const viewport of [
+	{ width: 1524, height: 900 },
+	{ width: 375, height: 812 }
+]) {
+	test(`the log opens on its newest line at ${viewport.width} wide`, async ({ page }) => {
+		await signInAsAdmin(page);
+		await page.setViewportSize(viewport);
+		const { ready, arrive } = heldBack(page);
+		await serveTheLog(page, () => 120, ready);
+		await page.goto('/settings/tasks?show=log#activity.log.lines');
+		await arrive();
+
+		await expect(theLines(page).locator('.line')).toHaveCount(120);
+		await expect(lineOf(page, 119)).toBeInViewport({ ratio: 1 });
+		await expect(lineOf(page, 0)).not.toBeInViewport();
+	});
+
+	test(`a fault opened from its link has its line in view at ${viewport.width} wide`, async ({
+		page
+	}) => {
+		await signInAsAdmin(page);
+		await page.setViewportSize(viewport);
+		await failThePerson(page);
+		const { ready, arrive } = heldBack(page);
+		await serveTheLog(page, () => 120, ready);
+		await page.goto(PERSON);
+		await problem(page).getByRole('link', { name: 'Open the log' }).click();
+		await arrive();
+
+		await expect(theLines(page).locator('.line')).toHaveCount(1);
+		await expect(theLines(page).locator('.line')).toContainText(REFERENCE);
+		await expect(theLines(page).locator('.line')).toBeInViewport({ ratio: 1 });
+
+		// The search cleared: the newest line is there without a scroll.
+		await page.getByRole('searchbox', { name: 'Filter the log' }).fill('');
+		await expect(theLines(page).locator('.line')).toHaveCount(120);
+		await expect(lineOf(page, 119)).toBeInViewport({ ratio: 1 });
+	});
+}
+
+test('Refresh shows the new lines at the newest end and keeps the place further back', async ({
+	page
+}) => {
+	await signInAsAdmin(page);
+	await page.setViewportSize({ width: 1524, height: 900 });
+	let written = 190;
+	await serveTheLog(page, () => written);
+	await page.goto('/settings/tasks?show=log#activity.log.lines');
+	const refresh = page.getByRole('button', { name: 'Refresh' });
+	await expect(lineOf(page, 189)).toBeInViewport({ ratio: 1 });
+
+	written = 195;
+	await refresh.click();
+	await expect(lineOf(page, 194)).toBeInViewport({ ratio: 1 });
+
+	await lineOf(page, 100).evaluate((line) => line.scrollIntoView({ block: 'start' }));
+	await expect(lineOf(page, 100)).toBeInViewport({ ratio: 1 });
+	const before = await below(page, 100);
+
+	// Past the 200 lines one read holds, so the oldest also leave the list.
+	written = 230;
+	await refresh.click();
+	await expect(lineOf(page, 229)).toBeAttached();
+	await expect(lineOf(page, 0)).toHaveCount(0);
+	await expect(lineOf(page, 229)).not.toBeInViewport();
+	await expect.poll(() => below(page, 100)).toBe(before);
+});
+
 test('a wall says the reference in place of its own sentence, inside the window at any width', async ({
 	page
 }) => {
