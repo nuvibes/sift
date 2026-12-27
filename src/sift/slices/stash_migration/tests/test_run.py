@@ -484,7 +484,15 @@ def _brought_in(client: TestClient, database: Path) -> dict[str, Any]:
 
 
 #: What a run keeps about itself, which a second run adds to by being a second run.
-_THE_RUNS_OWN = ("jobs", "job_family_tallies", "work_runs", "schema_version", "sqlite_sequence")
+#: The queue's tallies move too when work an earlier run left behind it ends.
+_THE_RUNS_OWN = (
+    "jobs",
+    "job_tallies",
+    "job_family_tallies",
+    "work_runs",
+    "schema_version",
+    "sqlite_sequence",
+)
 
 #: What the library still has to do, tallied from the rows counted here whenever the Tasks page or
 #: the clock behind a live run asks: between two readings or not, whatever the run did.
@@ -546,6 +554,39 @@ def _differ(before: dict[str, int], after: dict[str, int]) -> dict[str, tuple[in
         for name in sorted(set(before) | set(after))
         if before.get(name, 0) != after.get(name, 0)
     }
+
+
+def test_a_task_that_ends_between_two_counts_is_not_counted(tmp_path: Path) -> None:
+    """A run leaves work behind it, a Loop's still for one, that may end before or after the next
+    count. The queue's tally keeps a row for each state a kind of work was ever in."""
+    database = tmp_path / "sift.sqlite3"
+
+    async def made() -> None:
+        opened = Database(database, readers=1)
+        await opened.connect()
+        try:
+            await opened.initialize_schema()
+        finally:
+            await opened.close()
+
+    asyncio.run(made())
+    _run_sql(
+        database,
+        [
+            (
+                "INSERT INTO jobs (id, type, state, payload, created_at, updated_at, root_id)"
+                " VALUES ('J1', 'loop_thumbnail', 'running', '{}', ?, ?, 'J1')",
+                (_EPOCH, _EPOCH),
+            )
+        ],
+    )
+    under_way = _counts(database)
+    _run_sql(database, [("UPDATE jobs SET state = 'failed' WHERE id = 'J1'", ())])
+    assert _read(database, "SELECT state, n FROM job_tallies ORDER BY state") == [
+        ("failed", 1),
+        ("running", 0),
+    ]
+    assert _differ(under_way, _counts(database)) == {}
 
 
 def test_nothing_lands_without_its_file_and_what_waits_is_listed(
