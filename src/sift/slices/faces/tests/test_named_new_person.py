@@ -140,7 +140,8 @@ def test_a_new_name_that_names_no_face_makes_nobody(client: TestClient, scene: S
     assert _called(client, "Bryn Calloway") == 0
 
 
-_ELSE = "Bryn Calloway stays, because something else in your library is kept for Bryn Calloway"
+_RATED = "Bryn Calloway stays, because Bryn Calloway has a rating or is a favorite"
+_PACK = "Bryn Calloway stays, because facial fingerprints are kept for Bryn Calloway"
 
 
 def test_undo_leaves_a_person_somebody_rated(client: TestClient, scene: Scene) -> None:  # noqa: F811
@@ -159,7 +160,7 @@ def test_undo_leaves_a_person_somebody_rated(client: TestClient, scene: Scene) -
 
     undone = client.post(f"/api/workbench/decisions/{receipt}/undo")
 
-    assert undone.json()["said"] == _ELSE
+    assert undone.json()["said"] == _RATED
     assert len(_read(client, "SELECT id FROM people WHERE id = ?", person)) == 1
 
 
@@ -198,4 +199,4 @@ def test_a_new_name_is_handed_what_a_pack_held_for_it(client: TestClient, scene:
         person,
     )
     # What a pack gave is not lost to an Undo of something else: the person stays.
-    assert client.post(f"/api/workbench/decisions/{receipt}/undo").json()["said"] == _ELSE
+    assert client.post(f"/api/workbench/decisions/{receipt}/undo").json()["said"] == _PACK

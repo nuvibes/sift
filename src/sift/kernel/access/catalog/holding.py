@@ -161,6 +161,30 @@ _HELD_BY: Mapping[str, tuple[tuple[str, str], ...]] = {
     for table, pointing in POINTING_AT.items()
 }
 
+#: The same lists as counts of one row's holders, for `first_holding`; a table named twice (a
+#: grant) keeps its first rule.
+_COUNT = "SELECT COUNT(*) AS total FROM {{TABLE}} WHERE {{COLUMN}} = ?{{UNLESS}}"
+_COUNTED_BY: Mapping[str, tuple[tuple[str, str], ...]] = {
+    table: tuple(
+        (
+            other,
+            splice(
+                _COUNT,
+                TABLE=other,
+                COLUMN=column,
+                UNLESS="" if rule == HOLDS else f" AND NOT ({rule})",
+            ),
+        )
+        for other, column, rule in pointing
+        if rule is not None
+    )
+    + tuple(
+        (other, splice(_COUNT, TABLE=other, COLUMN=column, UNLESS=f" AND {also}"))
+        for other, column, also in NOT_DECLARED.get(table, ())
+    )
+    for table, pointing in POINTING_AT.items()
+}
+
 #: Whether a person ever did something to it, off the ledger: a link made by hand, a cover or a
 #: note set, a name typed, as the subject or as the object of the line. An act a caller names in
 #: `not_acts` is not one on it (a file of theirs deleted names them as well).
@@ -237,6 +261,34 @@ async def held_among(
             rows = await connection.execute_fetchall(statement, (wanted, kind, acts))
             held.update(str(row["id"]) for row in rows)
     return frozenset(held)
+
+
+#: `first_holding`'s name for an act of a person on the ledger, which is no table's row.
+BY_AN_ACT = "an act"
+
+
+async def first_holding(
+    connection: Connection,
+    kind: str,
+    row_id: str,
+    *,
+    first: Sequence[str] = (),
+    not_acts: Collection[str] = (),
+) -> tuple[str, int] | None:
+    """What holds this row, for a sentence: the pointing table and how many of its rows do, the
+    tables in `first` asked before the list's own order; `BY_AN_ACT` where only the ledger does;
+    None where nothing does (`held_among` is the question itself)."""
+    present = await tables_here(connection)
+    counted = dict(_COUNTED_BY[SHELL_TABLES[kind]])
+    for other in (*first, *(one for one in counted if one not in first)):
+        if other not in present or other not in counted:
+            continue
+        row = await (await connection.execute(counted[other], (row_id,))).fetchone()
+        if row is not None and int(row["total"]):
+            return other, int(row["total"])
+    if await held_among(connection, kind, [row_id], not_acts=not_acts, here=present):
+        return BY_AN_ACT, 1
+    return None
 
 
 async def remove_shells_on(connection: Connection, kind: str, ids: Sequence[str]) -> int:

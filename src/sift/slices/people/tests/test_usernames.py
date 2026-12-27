@@ -908,7 +908,7 @@ def test_undoing_it_leaves_a_person_somebody_rated(client: TestClient) -> None:
     undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
 
     assert undone.json()["said"] == (
-        "Newcomer stays, because something else in your library is kept for Newcomer"
+        "Newcomer stays, because Newcomer has a rating or is a favorite"
     )
     assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1
 

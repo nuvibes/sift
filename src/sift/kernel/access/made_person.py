@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from sift.kernel.access import gone_from_hidden
-from sift.kernel.access.catalog.holding import held_among
+from sift.kernel.access.catalog.holding import BY_AN_ACT, first_holding
 from sift.kernel.access.catalog.people import person_is_bare_on, remove_person_on
 from sift.kernel.access.sentences import many
 from sift.kernel.changes import About, announce, who_may_see_this_thing
@@ -20,12 +20,53 @@ _THE_PRESS = ("decided", "linked", "unlinked", "removed")
 
 _FILED = "SELECT COUNT(*) AS total FROM asset_people WHERE person_id = ?"
 
+#: The order the Undo looks in, after files, other names and usernames: what a person would miss
+#: most first. A holder not listed here is asked after these and has the last sentence.
+_ORDER = (
+    "face_tracks",
+    "face_references",
+    "pack_entries",
+    "person_tags",
+    "person_user_state",
+    "downloads",
+    "acl_grants",
+    "acl_group_grants",
+    "folder_people",
+    "folder_claims",
+    "face_rejections",
+    "face_rejected",
+)
+
+
+def _one_or(count: int, one: str, more: str) -> str:
+    return one if count == 1 else f"{many(count)} {more}"
+
 
 def _stays(name: str, files: int) -> str:
     if files == 0:
         return f"{name} stays, because another name or a username is kept for {name}"
-    counted = "1 file is" if files == 1 else f"{many(files)} files are"
-    return f"{name} stays, because {counted} filed for {name}"
+    return f"{name} stays, because {_one_or(files, '1 file is', 'files are')} filed for {name}"
+
+
+def _held(name: str, by: str, count: int) -> str:
+    """Why the wider list keeps them, by what holds first."""
+    why = {
+        "face_tracks": f"{_one_or(count, '1 face is', 'faces are')} named as {name}",
+        "face_references": f"{_one_or(count, '1 reference picture is', 'reference pictures are')}"
+        f" kept for {name}",
+        "pack_entries": f"facial fingerprints are kept for {name}",
+        "person_tags": f"{name} has {_one_or(count, '1 tag', 'tags')}",
+        "person_user_state": f"{name} has a rating or is a favorite",
+        "downloads": f"{_one_or(count, '1 download is', 'downloads are')} kept for {name}",
+        "acl_grants": f"{name} is shared with or kept from a guest",
+        "acl_group_grants": f"{name} is shared with or kept from a group",
+        "folder_people": f"a folder is read as {name}",
+        "folder_claims": f"a folder is read as {name}",
+        "face_rejections": f"a face was refused as {name}",
+        "face_rejected": f"a face was refused as {name}",
+        BY_AN_ACT: f"{name} was changed by hand",
+    }.get(by, f"something else in your library is kept for {name}")
+    return f"{name} stays, because {why}"
 
 
 async def let_go_of_made_on(connection: Connection, person_id: str, name: str) -> tuple[bool, str]:
@@ -34,8 +75,9 @@ async def let_go_of_made_on(connection: Connection, person_id: str, name: str) -
         row = await (await connection.execute(_FILED, (person_id,))).fetchone()
         return False, _stays(name, int(row["total"]) if row is not None else 0)
     # Everything else that holds a person: a face, a rating, a share, what a pack gave.
-    if await held_among(connection, "person", [person_id], not_acts=_THE_PRESS):
-        return False, f"{name} stays, because something else in your library is kept for {name}"
+    held = await first_holding(connection, "person", person_id, first=_ORDER, not_acts=_THE_PRESS)
+    if held is not None:
+        return False, _held(name, *held)
     announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
     await gone_from_hidden.keep(connection, "person", person_id)
     await remove_person_on(connection, person_id)
