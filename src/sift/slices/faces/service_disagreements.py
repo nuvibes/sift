@@ -38,7 +38,7 @@ from sift.slices.faces.store import FiledFace, FiledOff
 
 @dataclass(frozen=True, slots=True)
 class DisagreeingPerson:
-    """One person the Disagreements tab is about: how many of her files, where most came from."""
+    """One person whose files' faces disagree: how many of her files, where most came from."""
 
     person_id: str
     name: str
@@ -208,7 +208,7 @@ class DisagreementsMixin(ReviewMixin):
     """The disagreements by person, and the two answers over a run of them."""
 
     async def disagreeing_people(self, viewer: Viewer) -> list[DisagreeingPerson]:
-        """Everybody the Disagreements tab is about, the most files first, from the tab's rows."""
+        """Everybody whose files' faces disagree, the most files first."""
         reach = await self._filed_in_reach(viewer)
         sources: dict[str, Counter[str]] = {}
         by_folder: dict[str, list[str]] = {}

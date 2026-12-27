@@ -193,6 +193,11 @@ DECISIONS: dict[str, Decision] = {
         reverse=("slices.dedup.queue:CarriedAttributions.reverse",),
         within=("slices.dedup.service", "slices.dedup.service_carrying", *_CATALOG),
     ),
+    "slices.faces.queue:DisagreementsRecords": Decision(
+        accept=("slices.faces.service_disagreements:DisagreementsMixin.answer_disagreements",),
+        reverse=("slices.faces.queue:DisagreementsRecords.reverse",),
+        within=(*_FACES, "slices.faces.service_disagreements"),
+    ),
     "slices.faces.queue:IgnoredRecords": Decision(
         accept=("slices.faces.service_decisions:DecisionsMixin.ignore",),
         reverse=("slices.faces.queue:IgnoredRecords.reverse",),
@@ -356,9 +361,6 @@ DECISIONS: dict[str, Decision] = {
 #: decision of theirs to read. Each says where its decisions are written instead.
 NO_RECEIPT: dict[str, str] = {
     "slices.faces.queue:SuggestionsQueue": (
-        "its answers are written as receipts of `identified`, and that reverser takes them back"
-    ),
-    "slices.faces.queue:DisagreementsQueue": (
         "its answers are written as receipts of `identified`, and that reverser takes them back"
     ),
     "slices.faces.queue:PeopleKnownQueue": (

@@ -12,13 +12,16 @@ describe('which component draws a queue', () => {
 	});
 
 	it('draws every tab of the faces page', () => {
-		// The faces are one page of five tabs. The first queue is named for the group, so the
+		// The faces are one page of four tabs. The first queue is named for the group, so the
 		// board's Faces card opens `/organize/faces`.
 		expect(panelFor('faces')).toBeDefined();
-		expect(panelFor('disagreements')).toBeDefined();
 		expect(panelFor('faces-to-name')).toBeDefined();
 		expect(panelFor('discarded-faces')).toBeDefined();
 		expect(panelFor('known-people')).toBeDefined();
+	});
+
+	it('draws no tab for the files whose face and name disagree', () => {
+		expect(canOpen('disagreements')).toBe(false);
 	});
 
 	it('has no drawing for a queue a newer server might send, and says so rather than throwing', () => {

@@ -29,7 +29,6 @@ from sift.slices.faces import settings as face_settings
 from sift.slices.faces.models import PileStatus, ToCheckKind, ToCheckShow
 from sift.slices.faces.queue import (
     FACES_GROUP,
-    DisagreementsQueue,
     IdentifiedRecords,
     IgnoredRecords,
     PeopleKnownQueue,
@@ -142,10 +141,9 @@ async def seed_group(temp_db: Database, number: str, faces: int) -> str:
     return pile
 
 
-#: The five tabs of the Faces page, which are five queues. See the slice's `queue.py`.
+#: The four tabs of the Faces page, which are four queues. See the slice's `queue.py`.
 EVERY_TAB: list[Any] = [
     SuggestionsQueue,
-    DisagreementsQueue,
     ToNameQueue,
     SetAsideQueue,
     PeopleKnownQueue,
@@ -175,16 +173,15 @@ def test_only_the_list_of_work_is_work(service: FaceService) -> None:
     way out, so there is one answer and it lives here. See `kernel.workbench.Summary.band`.
     """
     assert SuggestionsQueue(service).band is Band.DECISION
-    assert DisagreementsQueue(service).band is Band.DECISION
     assert ToNameQueue(service).band is Band.DECISION
     # And the two that can never be worked down to nothing are records, not work.
     assert SetAsideQueue(service).band is Band.RECORD
     assert PeopleKnownQueue(service).band is Band.RECORD
 
 
-def test_the_five_share_one_page(service: FaceService) -> None:
-    """Five answers to one question (who is this), so they are tabs of one screen rather than
-    five destinations. The tab row is the group's own membership; nothing on the client holds a
+def test_the_four_share_one_page(service: FaceService) -> None:
+    """Four answers to one question (who is this), so they are tabs of one screen rather than
+    four destinations. The tab row is the group's own membership; nothing on the client holds a
     list of these names."""
     assert {build(service).group for build in EVERY_TAB} == {FACES_GROUP}
 
@@ -193,7 +190,7 @@ def test_the_card_is_titled_for_the_whole_page(service: FaceService) -> None:
     """The first queue names the group, so the board draws one card called Faces rather than one
     card per queue. The record declares nothing, which is what keeps it a tab."""
     assert SuggestionsQueue(service).group_title == "Faces"
-    assert [build(service).group_title for build in EVERY_TAB[1:]] == [None, None, None, None]
+    assert [build(service).group_title for build in EVERY_TAB[1:]] == [None, None, None]
 
 
 def _a_sighting() -> Sighting:
@@ -519,7 +516,6 @@ def test_the_tabs_are_the_faces_page_in_the_order_they_are_drawn(service: FaceSe
     """
     assert [build(service).name for build in EVERY_TAB] == [
         "faces",
-        "disagreements",
         "faces-to-name",
         "discarded-faces",
         "known-people",
@@ -532,7 +528,6 @@ async def test_each_tab_is_titled_for_what_it_holds(service: FaceService, admin:
 
     assert titles == [
         "Faces to confirm",
-        "Disagreements",
         "Unnamed faces",
         "Discarded",
         "People Sift can recognize",
@@ -1262,7 +1257,7 @@ class _Restoring:
         return SimpleNamespace(allowed=list(track_ids))
 
 
-@pytest.mark.parametrize("queue", [SuggestionsQueue, DisagreementsQueue, PeopleKnownQueue])
+@pytest.mark.parametrize("queue", [SuggestionsQueue, PeopleKnownQueue])
 async def test_a_queue_whose_receipts_belong_to_another_record_takes_nothing_back(
     queue: Any,
 ) -> None:

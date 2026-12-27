@@ -4,7 +4,6 @@ import type { Component } from 'svelte';
 
 import PileDetail from '$lib/components/faces/PileDetail.svelte';
 import SuggestionsPanel from '$lib/components/organize/SuggestionsPanel.svelte';
-import DisagreementsPanel from '$lib/components/organize/DisagreementsPanel.svelte';
 import FaceGroupsPanel from '$lib/components/organize/FaceGroupsPanel.svelte';
 import ChainDetail from '$lib/components/organize/ChainDetail.svelte';
 import IdentifiedForPerson from '$lib/components/organize/IdentifiedForPerson.svelte';
@@ -33,9 +32,8 @@ const FILED = 'filed';
 /* Not exported: the one thing outside this file that would name them is `addresses.ts`. */
 /* What a file's OWN NAME said about where it came from, grouped by the username it named. */
 const FILENAMES = 'filenames';
-/* The faces: one page with five tabs, each its own queue on the server. */
+/* The faces: one page with four tabs, each its own queue on the server. */
 const FACES = 'faces';
-const DISAGREEMENTS = 'disagreements';
 /* The groups somebody discarded. The older `ignored-faces` address redirects (`movedTo`). */
 const SET_ASIDE = 'discarded-faces';
 const PEOPLE_KNOWN = 'known-people';
@@ -54,7 +52,7 @@ const WAS_UNIDENTIFIED = 'unidentified';
 const WAS_IGNORED = 'ignored';
 const WAS_IDENTIFIED = 'identified';
 const WAS_LOOK_ALIKES = 'look-alikes';
-/* And the one list the faces queues were once folded into, which the five tabs replace. */
+/* And the one list the faces queues were once folded into, which the four tabs replace. */
 const WAS_TO_CHECK = 'to-check';
 /* The tab's own older address, from before the word changed. */
 const WAS_IGNORED_FACES = 'ignored-faces';
@@ -68,7 +66,6 @@ const PANELS: Record<string, Component> = {
 	[FILED]: FiledPanel,
 	[FILENAMES]: FilenamesPanel,
 	[FACES]: SuggestionsPanel,
-	[DISAGREEMENTS]: DisagreementsPanel,
 	/* One component for two names: one wall of group cards, filtered by the address. */
 	[TO_NAME]: FaceGroupsPanel,
 	[SET_ASIDE]: FaceGroupsPanel,

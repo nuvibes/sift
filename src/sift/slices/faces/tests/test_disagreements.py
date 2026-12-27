@@ -30,7 +30,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
 from sift.slices.faces import recognize, service_identified, store_removals
 from sift.slices.faces.models import Attribution, StartersShow, ToCheckKind
-from sift.slices.faces.queue import DisagreementsQueue, IdentifiedRecords
+from sift.slices.faces.queue import DisagreementsRecords, IdentifiedRecords
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.service_disagreements import (
@@ -260,7 +260,7 @@ async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
     )
     assert receipt is not None
     assert receipt["queue"] == DISAGREEMENTS_QUEUE
-    assert await DisagreementsQueue(service).reverse(admin, run.decision_id, receipt["payload"])
+    assert await DisagreementsRecords(service).reverse(admin, run.decision_id, receipt["payload"])
 
     back = await library.fetch_all(
         "SELECT asset_id, source, decided_at FROM asset_people WHERE person_id = ? "
@@ -276,7 +276,7 @@ async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
         )
         == []
     )
-    assert not await DisagreementsQueue(service).reverse(admin, run.decision_id, "not json")
+    assert not await DisagreementsRecords(service).reverse(admin, run.decision_id, "not json")
 
 
 async def test_a_no_and_its_undo_leave_the_stash_box_on_the_filing(
@@ -296,7 +296,7 @@ async def test_a_no_and_its_undo_leave_the_stash_box_on_the_filing(
         "SELECT payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
     )
     assert receipt is not None
-    assert await DisagreementsQueue(service).reverse(admin, run.decision_id, receipt["payload"])
+    assert await DisagreementsRecords(service).reverse(admin, run.decision_id, receipt["payload"])
 
     back = await library.fetch_one(
         "SELECT source, decided_at, box_id FROM asset_people WHERE asset_id = ? AND person_id = ?",
@@ -546,7 +546,7 @@ async def test_a_no_cut_short_keeps_a_receipt_for_the_files_it_reached(
     assert json.loads(receipts[0]["payload"])["at"] == moments[0]["refused_at"]
     assert reindexer.bulk_calls == [(refused[0]["asset_id"],)]
     writes.fail_at = 0
-    assert await DisagreementsQueue(service).reverse(
+    assert await DisagreementsRecords(service).reverse(
         admin, receipts[0]["id"], receipts[0]["payload"]
     )
     filed = "SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?"
@@ -614,18 +614,6 @@ async def test_an_undo_that_puts_nothing_back_tells_the_search_index_nothing(
     read anything again, and the queue's Undo says nothing moved."""
     assert await service.put_filed_back(WREN, [FiledOff("gone", "folder", 1)]) == 0
     assert reindexer.bulk_calls == []
-
-
-async def test_the_board_s_crop_of_a_disagreement_leads_to_the_file(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    """The row is about the file whose face and name disagree, so that is what its crop opens."""
-    asset, track = await _filed(library, service, WREN, person_vector(7))
-
-    summary = await DisagreementsQueue(service).survey(admin)
-
-    assert summary.count == 1
-    assert [(one.id, one.href) for one in summary.preview] == [(track, f"/asset/{asset}")]
 
 
 def test_a_receipt_this_build_cannot_read_is_not_put_back() -> None:
@@ -1019,6 +1007,9 @@ def test_the_routes_gather_page_and_answer_with_an_undo(client: TestClient, scen
     decision = answered.json()["decision_id"]
     assert client.get("/api/faces/disagreements").json() == {"people": [], "total": 0}
 
+    # No tab and no count on the board, and the receipt's Undo still answers.
+    board = [one["name"] for one in client.get("/api/workbench").json()["queues"]]
+    assert "faces" in board and "disagreements" not in board
     assert client.post(f"/api/workbench/decisions/{decision}/undo").status_code == 200
     back = _one(
         db_path(client),

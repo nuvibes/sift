@@ -212,7 +212,7 @@ class RunWrite(Wire):
 
 
 class DisagreeingPersonView(Wire):
-    """One person the Disagreements tab is about, with the line saying where her name came from."""
+    """One person whose files' faces disagree, with the line saying where her name came from."""
 
     person_id: str
     person_name: str
@@ -230,7 +230,7 @@ class DisagreeingPersonView(Wire):
 
 
 class DisagreeingPeople(Wire):
-    """Everybody the Disagreements tab is about, the most files first, and the tab's total."""
+    """Everybody whose files' faces disagree, the most files first, and how many files in all."""
 
     people: list[DisagreeingPersonView] = Field(default=[])
     total: int = 0

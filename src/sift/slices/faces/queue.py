@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The faces as the workbench sees them: one page of five tabs, each a tier of one list.
+"""The faces as the workbench sees them: one page of four tabs, each a tier of one list.
 
 The receipts keep their old queue names (`ignored`, `identified`) as reversers, since a decision on
 disk is found again by the name it was written under. Every decision stays in the service.
@@ -185,53 +185,6 @@ def _suggestion_href(item: ToCheckView) -> str:
     return _person_href(item.id)
 
 
-class DisagreementsQueue(_FaceQueue):
-    """The names a pass filed that the face in the file disagrees with: work done wrongly."""
-
-    name = DISAGREEMENTS
-    title = "Disagreements"
-    band = Band.DECISION
-    group = FACES_GROUP
-    group_title = None
-    purpose = "Files whose face and name disagree, for you to choose which is right."
-    #: A No over her files is written under this queue's name and taken back here.
-    reversible = True
-
-    async def survey(self, viewer: Viewer) -> Summary:
-        items, total, _small = await self._service.to_check(
-            viewer, kind=ToCheckKind.MISMATCH, limit=PREVIEW
-        )
-        return Summary(
-            name=DISAGREEMENTS,
-            title=self.title,
-            verb="files where the face and the name disagree",
-            verb_one="file where the face and the name disagree",
-            decision=(
-                "Each file already has a name, and its face is named as someone else. Choose "
-                "which is right."
-            ),
-            icon="person_alert",
-            count=total,
-            advice=(
-                "Each of these names is already in use in your library. Correcting one fixes the "
-                "name everywhere."
-            ),
-            preview=tuple(
-                shown
-                for item in items[:PREVIEW]
-                if (shown := _picture(item, _file_href(item.id))) is not None
-            ),
-        )
-
-    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Put her back on the files a No took her off, each row as it was. True if any moved."""
-        read = filed_rows(payload)
-        if read is None:
-            return False
-        person_id, rows = read
-        return await self._service.put_filed_back(person_id, rows) > 0
-
-
 class ToNameQueue(_FaceQueue):
     """The groups of look-alike faces nobody has named, largest first, above the stranger floor."""
 
@@ -309,11 +262,6 @@ class SetAsideQueue(_FaceQueue):
         return await self._service.restore(str(recorded["pile_id"]))
 
 
-def _file_href(asset_id: str) -> str:
-    """Where one file lives, for a crop on a mismatched row: the row is about the file."""
-    return f"/asset/{asset_id}"
-
-
 class PeopleKnownQueue(_FaceQueue):
     """The people Sift has faces for, by person and most recent first: a record, not a question."""
 
@@ -342,6 +290,22 @@ class PeopleKnownQueue(_FaceQueue):
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
         """Nothing. The receipts belong to `IdentifiedRecords`, which is registered beside this."""
         return False
+
+
+class DisagreementsRecords(_FaceQueue):
+    """How a name taken off files whose face disagreed is put back: a reverser with no card."""
+
+    group = FACES_GROUP
+    name = DISAGREEMENTS
+    reversible = True
+
+    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
+        """Put her back on the files a No took her off, each row as it was. True if any moved."""
+        read = filed_rows(payload)
+        if read is None:
+            return False
+        person_id, rows = read
+        return await self._service.put_filed_back(person_id, rows) > 0
 
 
 class IgnoredRecords(_FaceQueue):

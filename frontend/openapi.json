@@ -5376,7 +5376,7 @@
         "type": "object"
       },
       "DisagreeingPeople": {
-        "description": "Everybody the Disagreements tab is about, the most files first, and the tab's total.",
+        "description": "Everybody whose files' faces disagree, the most files first, and how many files in all.",
         "properties": {
           "people": {
             "default": [],
@@ -5400,7 +5400,7 @@
         "type": "object"
       },
       "DisagreeingPersonView": {
-        "description": "One person the Disagreements tab is about, with the line saying where her name came from.",
+        "description": "One person whose files' faces disagree, with the line saying where her name came from.",
         "properties": {
           "art": {
             "anyOf": [
@@ -45521,7 +45521,7 @@
     },
     "/api/faces/disagreements": {
       "get": {
-        "description": "Everybody the Disagreements tab is about, the most files first, with how many of each.\n\nThe tab's rows gathered by person, which is the shape they arrive in: a pass files a whole\nfolder in one go, so its mistakes come by the hundred under one name. The counts are of the same\nrows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,\nand it gathers every row the tab counts.\n\nAdmin, like every list this feature offers. See `to_check`.",
+        "description": "Everybody whose files' faces disagree, the most files first, with how many of each.\n\nThe tab's rows gathered by person, which is the shape they arrive in: a pass files a whole\nfolder in one go, so its mistakes come by the hundred under one name. The counts are of the same\nrows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,\nand it gathers every row the tab counts.\n\nAdmin, like every list this feature offers. See `to_check`.",
         "operationId": "disagreeing_people_api_faces_disagreements_get",
         "responses": {
           "200": {

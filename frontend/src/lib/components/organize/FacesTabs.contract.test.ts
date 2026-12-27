@@ -1,4 +1,4 @@
-/* The Faces page is five tabs, each reading its own tier on the server; read from the source,
+/* The Faces page is four tabs, each reading its own tier on the server; read from the source,
  * since a render cannot tell a server filter from one over a fetched page. */
 import { readFileSync } from 'node:fs';
 

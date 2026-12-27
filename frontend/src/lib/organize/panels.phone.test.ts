@@ -20,14 +20,7 @@ describe('the contact sheets', () => {
 	});
 
 	it('are not the queues that ask one question at a time', () => {
-		for (const queue of [
-			'faces',
-			'disagreements',
-			'known-people',
-			'folders',
-			'usernames',
-			'tagger'
-		]) {
+		for (const queue of ['faces', 'known-people', 'folders', 'usernames', 'tagger']) {
 			expect(needsWiderWindow(queue), queue).toBe(false);
 		}
 	});

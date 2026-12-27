@@ -52,7 +52,7 @@ const FIRST_ICON_USES = {
 	person_alert: {
 		what: "A name already on a file, and the face in it doesn't agree.",
 		where:
-			'The Disagreements tab under Organize > Faces, and its card on the board. The plain figure beside it means a person. This one means a question about one.'
+			'Beside files whose name and face disagree. The plain figure beside it means a person. This one means a question about one.'
 	},
 	view_column: {
 		what: 'Names flowed down a column and then across, rather than one per line.',

@@ -3392,7 +3392,7 @@ export interface paths {
         };
         /**
          * Disagreeing People
-         * @description Everybody the Disagreements tab is about, the most files first, with how many of each.
+         * @description Everybody whose files' faces disagree, the most files first, with how many of each.
          *
          *     The tab's rows gathered by person, which is the shape they arrive in: a pass files a whole
          *     folder in one go, so its mistakes come by the hundred under one name. The counts are of the same
@@ -14698,7 +14698,7 @@ export interface components {
         };
         /**
          * DisagreeingPeople
-         * @description Everybody the Disagreements tab is about, the most files first, and the tab's total.
+         * @description Everybody whose files' faces disagree, the most files first, and how many files in all.
          */
         DisagreeingPeople: {
             /**
@@ -14714,7 +14714,7 @@ export interface components {
         };
         /**
          * DisagreeingPersonView
-         * @description One person the Disagreements tab is about, with the line saying where her name came from.
+         * @description One person whose files' faces disagree, with the line saying where her name came from.
          */
         DisagreeingPersonView: {
             /** Art */

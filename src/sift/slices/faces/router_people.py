@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One person's faces: the Disagreements tab, Identified for a person, starter pictures, and
+"""One person's faces: files whose face disagrees, Identified for a person, starter pictures, and
 how well Sift knows somebody."""
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ async def disagreeing_people(
     service: Annotated[FaceService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DisagreeingPeople:
-    """Everybody the Disagreements tab is about, the most files first, with how many of each.
+    """Everybody whose files' faces disagree, the most files first, with how many of each.
 
     The tab's rows gathered by person, which is the shape they arrive in: a pass files a whole
     folder in one go, so its mistakes come by the hundred under one name. The counts are of the same

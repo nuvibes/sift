@@ -249,11 +249,11 @@ def _register_face_piles(
 ) -> None:
     # The faces page; registration order is tab order (see `Workbench.register`).
     board.register(faces.SuggestionsQueue(face_service))
-    board.register(faces.DisagreementsQueue(face_service))
     board.register(faces.ToNameQueue(face_service))
     board.register(faces.SetAsideQueue(face_service))
     board.register(faces.PeopleKnownQueue(face_service))
-    # The names those four wrote receipts under, kept reversible after the cards go.
+    # The names those wrote receipts under, kept reversible after the cards go.
+    board.register_reverser(faces.DisagreementsRecords(face_service))
     board.register_reverser(faces.IgnoredRecords(face_service))
     board.register_reverser(faces.IdentifiedRecords(face_service, queue=queue))
     board.register_reverser(faces.AskedOnlyRecords())
