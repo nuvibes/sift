@@ -17,9 +17,9 @@ describe('a scoped verb belongs to its own screens', () => {
 
 	it('is counted anywhere else, and where no file is named', () => {
 		expect(startsWithAVerb('Start again', 'lib/components/AssetDetailControls.svelte')).toBe(false);
-		expect(
-			startsWithAVerb('Take this off', 'lib/components/organize/DisagreementsPanel.svelte')
-		).toBe(false);
+		expect(startsWithAVerb('Take this off', 'lib/components/organize/FaceGroupsPanel.svelte')).toBe(
+			false
+		);
 		expect(startsWithAVerb('End the task', 'lib/jobs/JobsScreen.svelte')).toBe(false);
 		expect(startsWithAVerb('Take theirs')).toBe(false);
 	});

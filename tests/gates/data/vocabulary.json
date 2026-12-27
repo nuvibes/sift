@@ -327,7 +327,6 @@
 			"organize/IdentifiedPanel",
 			"organize/FaceGroupsPanel",
 			"organize/SuggestionsPanel",
-			"organize/DisagreementsPanel",
 			"organize/DoesNotLookLike",
 			"routes/organize"
 		],

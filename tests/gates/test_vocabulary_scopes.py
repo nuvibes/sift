@@ -15,7 +15,7 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SWAP = "lib/components/swap/SwapProgress.svelte"
 RECONCILE = "lib/components/organize/ReconcilePanel.svelte"
-ELSEWHERE = "lib/components/organize/DisagreementsPanel.svelte"
+ELSEWHERE = "lib/components/organize/FaceGroupsPanel.svelte"
 
 
 @pytest.mark.parametrize(

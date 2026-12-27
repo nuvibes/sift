@@ -14,12 +14,6 @@ describe('each tab asks the one door for its own tier', () => {
 		expect(source).toContain("toCheck(query, 'waiting', TIERS, asked)");
 	});
 
-	it('asks for the names a pass filed that the face disagrees with, gathered by person', () => {
-		const source = read('DisagreementsPanel');
-		expect(source).toContain('disagreeingPeople()');
-		expect(source).toContain('disagreementsOf(personId');
-	});
-
 	it('asks for the groups, or for the ones put aside, off the address it is drawn at', () => {
 		const source = read('FaceGroupsPanel');
 		expect(source).toContain("show === 'discarded'");
@@ -60,7 +54,7 @@ describe('a suggestion is answered yes or no', () => {
 describe('what was discarded is a chip rather than a dropdown', () => {
 	// The discarded groups are one press away, never in a dropdown that hides them.
 	it('draws no Select anywhere on the faces tabs', () => {
-		for (const name of ['SuggestionsPanel', 'DisagreementsPanel', 'FaceGroupsPanel']) {
+		for (const name of ['SuggestionsPanel', 'FaceGroupsPanel']) {
 			expect(read(name)).not.toContain('<Select');
 		}
 	});
