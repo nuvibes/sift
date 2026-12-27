@@ -104,3 +104,37 @@ def test_undo_of_naming_somebody_who_was_already_here_leaves_them(
 
     assert undone.status_code == 200
     assert _read(client, "SELECT COUNT(*) FROM people WHERE id = ?", scene.person) == [(1,)]
+
+
+def _called(client: TestClient, name: str) -> int:  # noqa: F811
+    [(total,)] = _read(client, "SELECT COUNT(*) FROM people WHERE name = ?", name)
+    return int(str(total))
+
+
+def test_a_new_name_with_no_face_to_name_makes_nobody(client: TestClient, scene: Scene) -> None:  # noqa: F811
+    turn_on(client)
+    sign_in(client)
+
+    answer = client.post(
+        "/api/faces/name", json={"track_ids": ["no-such-face"], "name": "Bryn Calloway"}
+    )
+
+    assert answer.status_code == 200
+    assert answer.json()["changed"] == 0
+    assert answer.json()["person_id"] is None
+    assert _called(client, "Bryn Calloway") == 0
+
+
+def test_a_new_name_that_names_no_face_makes_nobody(client: TestClient, scene: Scene) -> None:  # noqa: F811
+    turn_on(client)
+    sign_in(client)
+    named = {"track_ids": [scene.track], "person_id": scene.person, "whole_group": True}
+    assert client.post("/api/faces/name", json=named).json()["changed"] == 1
+
+    again = {"track_ids": [scene.track], "name": "Bryn Calloway", "whole_group": True}
+    answer = client.post("/api/faces/name", json=again)
+
+    assert answer.status_code == 200
+    assert answer.json()["changed"] == 0
+    assert answer.json()["person_id"] is None
+    assert _called(client, "Bryn Calloway") == 0

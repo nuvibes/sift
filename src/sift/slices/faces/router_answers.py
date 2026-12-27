@@ -91,6 +91,20 @@ async def face_group(
     )
 
 
+async def _whom(
+    service: FaceService, viewer: Viewer, body: NameFacesWrite, *, make: bool
+) -> tuple[str | None, bool]:
+    """Who a naming is for, and whether this call made them. Nobody is made unless `make`: a
+    name typed for faces this viewer cannot name stands for nobody."""
+    if body.person_id is not None:
+        if not await service.may_see_person(viewer, body.person_id):
+            raise _missing()
+        return body.person_id, False
+    if not str(body.name).strip():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a name for the new person.")
+    return await service.person_named(str(body.name), by=viewer.id, make=make)
+
+
 @router.post("/faces/name", dependencies=[Depends(csrf_protect)])
 async def name_faces(
     body: NameFacesWrite,
@@ -114,17 +128,11 @@ async def name_faces(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
 
-    person_id, made = body.person_id, False
-    if person_id is None:
-        person_id, made = await service.person_named(str(body.name), by=viewer.id)
-        if person_id is None:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a name for the new person.")
-    elif not await service.may_see_person(viewer, person_id):
-        raise _missing()
-
     named = list(actionable.allowed)
+    person_id, made = await _whom(service, viewer, body, make=bool(named))
+
     changed, offered, receipt = 0, 0, None
-    if named:
+    if named and person_id is not None:
         if body.whole_group:
             # With the receipt a group's Yes writes, so it is taken back the same way.
             answered = await service.name_groups(viewer, named, person_id, made=made)
@@ -137,12 +145,16 @@ async def name_faces(
             )
     if changed:
         await ask_for_rematching(queue)
+    elif made and not offered and person_id is not None:
+        # The new name named no face: nothing was named, so nobody is kept for it.
+        await service.let_go_of_made(person_id)
+        person_id = None
     log.info("faces.named", changed=changed, offered=offered, skipped=actionable.skipped)
     # SPREAD, never a field list, so a field added to the reply cannot be left out.
     return FacesDecided(
         **BulkWriteDone.after(actionable, changed).model_dump(),
         person_id=person_id,
-        person_name=await service.name_of(viewer, person_id),
+        person_name=None if person_id is None else await service.name_of(viewer, person_id),
         offered=offered,
         decision_id=receipt,
     )

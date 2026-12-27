@@ -356,15 +356,18 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
         """Somebody by that name, matched ignoring case or made, as typed by `by`; None if blank."""
         return (await self.person_named(name, by=by))[0]
 
-    async def person_named(self, name: str, *, by: str) -> tuple[str | None, bool]:
-        """`find_or_create_person`, and whether this call made them."""
+    async def person_named(
+        self, name: str, *, by: str, make: bool = True
+    ) -> tuple[str | None, bool]:
+        """`find_or_create_person`, and whether this call made them; nobody is made unless
+        `make`."""
         await self._require_enabled()
         wanted = name.strip()
         if not wanted:
             return None, False
         known = await self._store.existing_people([wanted])
         found = known.get(wanted.casefold())
-        if found is not None:
+        if found is not None or not make:
             return found, False
         return await self._store.create_person(wanted, by_user(by)), True
 
