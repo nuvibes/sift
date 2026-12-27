@@ -190,6 +190,19 @@ describe('a toast of a fault in Sift itself', () => {
 		expect(toasts.items).toEqual([]);
 	});
 
+	it('stands its press under the words, so the reference has the width of the toast', () => {
+		signedInAs('admin');
+		toasts.show(SAID, { tone: 'error' });
+		toasts.show('Removed', { action: { label: 'Undo', run: () => {} } });
+		flushSync();
+
+		const [fault, plain] = host.querySelectorAll('.toast');
+		expect(fault.querySelector('.message > .action')?.textContent?.trim()).toBe('Open the log');
+		expect(fault.querySelectorAll('.action')).toHaveLength(1);
+		expect(plain.querySelector('.message > .action')).toBeNull();
+		expect(plain.querySelector('.action')?.textContent?.trim()).toBe('Undo');
+	});
+
 	it('gives a guest the reference and no press', () => {
 		signedInAs('guest');
 		toasts.show(SAID, { tone: 'error' });

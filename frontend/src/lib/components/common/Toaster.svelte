@@ -53,10 +53,27 @@
 	};
 </script>
 
+<!-- Named by what it acts on, so stacked buttons can be told apart. -->
+{#snippet press(toast: Toast, action: NonNullable<Toast['action']>)}
+	<button
+		class="action"
+		aria-label="{action.label}: {toast.message}"
+		onclick={() => {
+			action.run();
+			toasts.dismiss(toast.id);
+		}}
+	>
+		{action.label}
+	</button>
+{/snippet}
+
 <!-- Rendered once, by the layout; polite, since these report what already happened. -->
 <div class="toaster" role="status" aria-live="polite">
 	{#each toasts.items as toast (toast.id)}
 		{@const action = actionOf(toast)}
+		<!-- A reference is one long word, and is read out or copied whole: a press beside the words
+		leaves it too little room at any width, so it goes under them. -->
+		{@const under = toast.reference !== undefined}
 		<!--
 		They rise in and fade out, as every small surface does: a toast carries the only Undo.
 		-->
@@ -67,6 +84,7 @@
 			pointer; the handlers stop a clock. -->
 		<div
 			class="toast {toast.tone}"
+			class:fault={under}
 			transition:surface
 			animate:reflow
 			onpointerenter={() => toasts.hold(toast.id)}
@@ -89,20 +107,13 @@
 						label={toast.message}
 					/>
 				{/if}
+				{#if action && under}
+					{@render press(toast, action)}
+				{/if}
 			</span>
 
-			<!-- Named by what they act on, so stacked buttons can be told apart. -->
-			{#if action}
-				<button
-					class="action"
-					aria-label="{action.label}: {toast.message}"
-					onclick={() => {
-						action.run();
-						toasts.dismiss(toast.id);
-					}}
-				>
-					{action.label}
-				</button>
+			{#if action && !under}
+				{@render press(toast, action)}
 			{/if}
 
 			<!-- The x hides the toast, or stops the work where the toast reports some. -->
@@ -181,6 +192,7 @@
 
 	.action {
 		flex: none;
+		justify-self: start;
 		border: 0;
 		padding: 0;
 		background: none;
@@ -233,6 +245,18 @@
 
 		.toast {
 			max-inline-size: none;
+		}
+
+		/* On the narrowest phone the column beside the mark is still short of a reference: the
+		   words are the problem line's size, and every line after the first starts under the mark. */
+		.toast.fault {
+			align-items: flex-start;
+			font: var(--text-body-sm);
+		}
+
+		.toast.fault .message {
+			margin-inline-start: calc(-1 * (var(--space-4) + var(--space-3)));
+			text-indent: calc(var(--space-4) + var(--space-3));
 		}
 	}
 </style>
