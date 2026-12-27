@@ -535,8 +535,11 @@
 		}))
 	);
 
-	/** The No's rows alone, for the tab with no Yes to stand beside them. */
-	const noRows = $derived(tabRows.find((row) => row.id === 'no')?.children ?? []);
+	/** The No's rows for the named tab: the page or the selection. A No over every named face is
+	 * one request a face at a time, so that tab does not offer it. */
+	const noRows = $derived(
+		(tabRows.find((row) => row.id === 'no')?.children ?? []).filter((row) => row.id !== 'no-all')
+	);
 
 	function pressed(face: Sighting, event: MouseEvent) {
 		/*
