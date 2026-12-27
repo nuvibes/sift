@@ -205,6 +205,12 @@ is published.
 - `fc2ab1a6b` **Undo of a naming also removes a person you created by typing a new name
   there.** The person stays when anything else is filed for them, and you're told which
   happened.
+- `09cdd1d46` **Add as person on a username is one step, and its Undo removes the person it
+  created.** The person stays while anything else is kept for them, and the message names what,
+  such as a rating, a share or reference pictures.
+- `b27e0399c` **A new name that names no face creates nobody.**
+- `9ec92c043` **A person created by typing a new name while naming faces receives the facial
+  fingerprints a file held under that name.**
 - `cdbeb6a34` **A person's card under filed folders counts each file once.** A folder and its own
   subfolder on one card counted the subfolder's files twice.
 - `1667cfad6` **A stash-box that's turned off isn't asked for starter pictures.** People linked
@@ -247,6 +253,14 @@ is published.
 
 **Other**
 
+- `186ce33e5` **On a phone, holding a finger on a picture or a video no longer opens the
+  browser's own menu.** That menu offered to download or share the file, Hidden files included.
+- `749a2f3e7` **On a phone, pulling down at the top of a list no longer reloads Sift.**
+- `4da345cd0` **On a phone, the tab bar no longer ends up below the screen.**
+- `0610491c9` **On a phone, the docked player stands clear of the pager.**
+- `d5e8a25eb` **On a narrow phone, the bar under a file fits the screen.**
+- `1e2c0cf82` **User Management in the Sharing panel closes the panel on the way.** Sift asks first
+  when you have sharing changes you haven't applied.
 - `1667cfad6` **The first tour waits until you've answered the models' offer.**
 - `fd10fb916` **The selection bar stays whole at every width.** It no longer scrolls or cuts
   Remove off, and Play and Add to look alike.
