@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { settled } from './settled';
 
 /* The Status column of Tasks and Activity holds its longest words: the state and its failed
  * chip stay inside the cell (the chip goes under the state where both do not fit), and the line
@@ -49,7 +50,7 @@ async function drawn(page: Page): Promise<void> {
 	await page.goto('/settings/tasks?show=now');
 	await expect(page.locator('.now-cell', { hasText: LONG_STATE }).first()).toBeVisible();
 	await expect(page.locator('.now-cell', { hasText: 'files failed' }).first()).toBeVisible();
-	await page.waitForFunction(() => document.getAnimations().length === 0);
+	await settled(page.locator('body'));
 }
 
 for (const width of [1100, 1600]) {
