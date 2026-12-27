@@ -577,6 +577,19 @@ async def test_cancelling_is_on_the_record_with_who_pressed_it(
     assert [kind for kind, _ in events[0].about] == ["download"]
 
 
+async def test_giving_up_is_on_the_record_about_the_row_and_never_a_file(
+    download_service: DownloadService, temp_db: Database
+) -> None:
+    """A download Sift gave up on produced no file, so the event is about the queue row."""
+    await _insert_download(temp_db, "d1", state="queued")
+
+    await download_service.mark_failed("d1", error="The page is gone.", code="http-410")
+
+    events = await _events(temp_db)
+    assert [one.verb for one in events] == ["download_failed"]
+    assert [kind for kind, _ in events[0].about] == ["download"]
+
+
 async def test_a_cancel_that_changes_nothing_records_nothing(
     download_service: DownloadService, temp_db: Database, admin_id: str
 ) -> None:
