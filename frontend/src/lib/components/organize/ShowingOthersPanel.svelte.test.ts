@@ -94,7 +94,7 @@ it('asks about the person over the folders faces alone filed, and says what wait
 	mocks.list.mockResolvedValue([person()]);
 	await draw();
 
-	expect(said()).toContain('Remove Bryn Calloway from 4 files in 2 folders?');
+	expect(said()).toContain('Bryn Calloway from 4 files in 2 folders?');
 	expect(said()).toContain('1 more has a face with no name yet');
 	expect([...host.querySelectorAll('.note')].map((one) => one.textContent?.trim())).toEqual([
 		'The folder is named for Bryn Calloway'

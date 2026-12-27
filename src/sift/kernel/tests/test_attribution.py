@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from sift.kernel.attribution import FacesUnnamed, FolderFaces, FolderStamp
+from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 
 pytestmark = pytest.mark.unit
 
@@ -80,3 +81,10 @@ def test_the_stamp_is_a_short_string_that_moves_when_any_part_of_it_does() -> No
         FolderStamp(tracks=3, looked_at=2, latest=1).as_text(),
     }
     assert len(written) == 4, "two different folders wrote the same stamp"
+
+
+def test_an_answer_that_reached_nothing_names_no_receipt() -> None:
+    waiting = FiledShowingOthers(asset_id="file-1", person_id="person-1", waits=True)
+
+    assert waiting.waits
+    assert FilesAnswered(changed=0).decision_id == ""
