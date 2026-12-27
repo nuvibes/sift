@@ -936,9 +936,10 @@
 
 	/*
 	 * Above a screen's footer, not across it: the pager lives there, and a bar over it swallows
-	 * every press aimed at a page. The same clearance the selection bar takes from the frame.
+	 * every press aimed at a page. The same clearance the selection bar takes from the frame. Not
+	 * the docked strip's, which stands on the tabs as well and says its own below.
 	 */
-	:global(:root:has(.frame > .frame-footer)) .mini.bar:not(.beside) {
+	:global(:root:has(.frame > .frame-footer)) .mini.bar:not(.beside, .docked) {
 		inset-block-end: calc(var(--page-footer-height) + var(--space-4));
 	}
 

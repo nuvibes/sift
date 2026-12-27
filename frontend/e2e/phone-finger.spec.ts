@@ -4,10 +4,11 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { removePeople, seedPeople } from './seed';
+import { settled } from './settled';
 
 /*
- * What a finger meets on a phone: a hold on a picture never raises the browser's own menu, and a
- * pull at the top of a list stays in the list. The library is intercepted, so the files are the same each run.
+ * What a finger meets on a phone: a hold on a picture never raises the browser's own menu, a pull
+ * at the top of a list stays in the list, and every press on the pager can be reached. The library is intercepted, so the files are the same each run.
  */
 
 const PHONES = [
@@ -120,6 +121,33 @@ async function refused(picture: Locator, pointerType: 'touch' | 'mouse'): Promis
 	}, pointerType);
 }
 
+/** The buttons of a bar that a finger cannot press all over: covered, cut or off the screen. */
+async function unreachable(bar: Locator): Promise<string[]> {
+	return bar.evaluate((element) => {
+		const lost: string[] = [];
+		for (const button of element.querySelectorAll('button')) {
+			const box = button.getBoundingClientRect();
+			const corners = [
+				[box.left + 2, box.top + 2],
+				[box.right - 2, box.top + 2],
+				[box.left + 2, box.bottom - 2],
+				[box.right - 2, box.bottom - 2],
+				[box.left + box.width / 2, box.top + box.height / 2]
+			];
+			const met = corners.filter(([x, y]) => {
+				const top = document.elementFromPoint(x, y);
+				return top !== null && (button.contains(top) || top.contains(button));
+			});
+			if (met.length < corners.length) {
+				lost.push(
+					`${button.getAttribute('aria-label')}: ${met.length} of 5 at ${Math.round(box.left)}-${Math.round(box.right)} x ${Math.round(box.top)}-${Math.round(box.bottom)}`
+				);
+			}
+		}
+		return lost;
+	});
+}
+
 test.use({ hasTouch: true, isMobile: true, viewport: PHONES[0] });
 
 test.beforeEach(async ({ page }) => {
@@ -185,3 +213,30 @@ test('a pull past the top of a list stays in the app', async ({ page }) => {
 	expect(await kept('body')).toBe('contain');
 	expect(await kept('.frame-body')).toBe('contain');
 });
+
+for (const phone of PHONES) {
+	test.describe(`at ${phone.width} wide`, () => {
+		test.use({ viewport: phone });
+
+		test('the docked mini player leaves the whole pager to press', async ({ page }) => {
+			const picture = await openTheFile(page, CLIP);
+			await picture.tap();
+			await page.getByRole('button', { name: 'Open mini player' }).tap();
+			const docked = page.locator('section.mini.docked');
+			await expect(docked).toBeVisible();
+			await expect(page.locator('.sheet')).toHaveCount(0);
+			await settled(docked);
+			await shot(page, `docked-pager-${phone.width}`);
+			const pager = page.getByRole('navigation', { name: 'Pages' });
+			await expect(pager).toBeVisible();
+			expect(await unreachable(pager)).toEqual([]);
+			expect(await unreachable(page.locator('nav.tabs, .mobile-tabs').first())).toEqual([]);
+		});
+	});
+}
+
+/** A photograph for a person to look at, when the run names a folder for them. */
+async function shot(page: Page, name: string): Promise<void> {
+	const folder = process.env.E2E_LOOKS;
+	if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
+}
