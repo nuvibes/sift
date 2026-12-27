@@ -151,14 +151,20 @@
 		landed = null;
 	}
 
+	/* On the whole list, and on `dragenter` as well as `dragover`: the rows slide under a still
+	   hand, so letting go can find another row or the gap between two, and is refused there unless
+	   the last event was cancelled. It only accepts; which place is chosen is `onDragOver`'s. */
+	function allowDrop(event: DragEvent): void {
+		if (carrying === null) return;
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+	}
+
 	/* The rows follow the pointer rather than waiting for the drop, and `landed` is what makes
 	   that affordable: `dragover` fires many times a second over the same row, and each one
 	   would otherwise re-run the move and start another animation over the top of the last. */
 	function onDragOver(event: DragEvent, id: string): void {
-		if (carrying === null) return;
-		event.preventDefault();
-		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-		if (carrying === id) return;
+		if (carrying === null || carrying === id) return;
 
 		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		const side = event.clientY > box.top + box.height / 2 ? 'after' : 'before';
@@ -312,13 +318,18 @@
 		/>
 		<p class="note">Saved in this browser only, so each device can have its own arrangement.</p>
 
-		<ul class="rows" bind:this={listEl}>
+		<ul
+			class="rows"
+			bind:this={listEl}
+			ondragenter={allowDrop}
+			ondragover={allowDrop}
+			ondrop={onDrop}
+		>
 			{#each rows as entry (isItem(entry) ? entry.id : RAIL_DIVIDER)}
 				{#if isItem(entry)}
 					<li
 						class:carrying={carrying === entry.id}
 						ondragover={(event) => onDragOver(event, entry.id)}
-						ondrop={onDrop}
 					>
 						<!-- The handle is what is draggable, not the whole row. -->
 						<Tooltip label="Move {entry.label}">
@@ -355,11 +366,7 @@
 					<!-- The rule, as a row. It cannot be moved and has nothing to switch: it marks where the
 					     bottom of the sidebar begins, so what it needs is to be a place a row can be dropped
 					     on either side of. -->
-					<li
-						class="rule section-label"
-						ondragover={(event) => onDragOver(event, RAIL_DIVIDER)}
-						ondrop={onDrop}
-					>
+					<li class="rule section-label" ondragover={(event) => onDragOver(event, RAIL_DIVIDER)}>
 						<span>Bottom of the sidebar</span>
 					</li>
 				{/if}

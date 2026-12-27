@@ -183,13 +183,35 @@ describe('the sidebar, arranged from here', () => {
 		expect(order().slice(0, 3)).toEqual(['browse', 'sites', 'people']);
 	});
 
+	/* What comes under a still pointer as the rows slide: the row itself, or the list between two. */
+	it.each([
+		['the row itself', () => handle('people').closest('li')!],
+		['a gap between two rows', () => host.querySelector('ul.rows')!]
+	])('takes a row let go as %s comes under the pointer, and leaves it there', async (_, under) => {
+		await show();
+
+		drag('dragstart', handle('people'));
+		drag('dragover', handle('sites').closest('li')!, 40);
+		const entered = drag('dragenter', under(), 40);
+		const over = drag('dragover', under(), 40);
+		const dropped = drag('drop', under(), 40);
+		await settle();
+
+		expect(entered.defaultPrevented).toBe(true);
+		expect(over.defaultPrevented).toBe(true);
+		expect(dropped.defaultPrevented).toBe(true);
+		expect(order().slice(0, 3)).toEqual(['browse', 'sites', 'people']);
+	});
+
 	it('takes no drop with nothing picked up', async () => {
 		await show();
 		const sites = handle('sites').closest('li') as HTMLElement;
 
+		const entered = drag('dragenter', sites, 40);
 		const over = drag('dragover', sites, 40);
 		const dropped = drag('drop', sites, 40);
 
+		expect(entered.defaultPrevented).toBe(false);
 		expect(over.defaultPrevented).toBe(false);
 		expect(dropped.defaultPrevented).toBe(false);
 	});
