@@ -30,6 +30,9 @@ function files(count: number) {
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
+	/* The suggestion of models is drawn above the wall of a library with no folders, and takes
+	 * rows from it: this server's has folders or not as other specs ran before on its worker. */
+	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 	/* A file wall with nothing on it draws no pager, and this server's library starts empty. */
 	await page.route('**/api/assets?*', (route) =>
 		route.fulfill({
@@ -215,6 +218,18 @@ test('the count is the first mark on a tile, whatever else is drawn', async ({ p
 	});
 	await wallOfMarkedTiles(page);
 
+	/* Every tile the window has room for carries a row, however many that is: a tile is drawn
+	 * before its marks are, and how many fit is the window's and the tile size's. */
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					document.querySelectorAll('.tile-frame').length -
+					document.querySelectorAll('.tile-frame .marks').length
+			)
+		)
+		.toBe(0);
+
 	/* Through the tooltip wrapper that wraps every mark. */
 	const rows = await page.evaluate(() =>
 		[...document.querySelectorAll('.marks')].map((row) =>
@@ -225,7 +240,7 @@ test('the count is the first mark on a tile, whatever else is drawn', async ({ p
 		)
 	);
 
-	expect(rows.length, 'no tile on this wall carries any mark').toBeGreaterThan(4);
+	expect(rows.length, 'one tile at most is on this wall').toBeGreaterThan(1);
 	/* Or "the count is first" is true of identical rows. */
 	expect(
 		new Set(rows.map((row) => row.length)).size,
