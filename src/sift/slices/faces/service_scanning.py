@@ -46,14 +46,14 @@ def _named_before(old: Standing | None, person_id: str) -> bool:
 
 
 def _kept_name(track: StoredTrack, old: Standing) -> Ruling | None:
-    """What a recognized face found again becomes (`_keep_names`), or None to leave it: a name
-    Sift gives again, or somebody else's now."""
+    """What a recognized face found again becomes (`_keep_names`), or None to leave it. A name
+    somebody gave outranks the arithmetic whoever it lands on; one Sift gave does not."""
     theirs = old.named_by is NamedBy.PERSON
-    if track.person_id not in (None, old.person_id):
-        return None
     if track.attribution is Attribution.CONFIRMED:
         return None
-    if track.attribution is Attribution.MATCHED and not theirs:
+    if not theirs and (
+        track.attribution is Attribution.MATCHED or track.person_id not in (None, old.person_id)
+    ):
         return None
     return Ruling(
         track_id=track.id,
@@ -62,7 +62,9 @@ def _kept_name(track: StoredTrack, old: Standing) -> Ruling | None:
         person_id=old.person_id,
         attribution=Attribution.MATCHED if theirs else Attribution.SUGGESTED,
         # A question about a face nobody was found for carries no score, as a group's does.
-        confidence=old.confidence if theirs and track.person_id is None else track.confidence,
+        confidence=(
+            old.confidence if theirs and track.person_id != old.person_id else track.confidence
+        ),
         asked_by=AskedBy.MATCH,
         named_by=NamedBy.PERSON if theirs else None,
     )
@@ -301,7 +303,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         )
         # Then by the name Sift had given it, now the arithmetic has spoken (`_carry_by_name`).
         carried |= await self._carry_by_name(asset_id, before, carried, track_ids)
-        unsure = await self._keep_names(asset_id, carried, decided)
+        unsure = await self._keep_names(asset_id, carried, decided, matched)
         # A face whose name somebody took back is asked about again, never named (`unmatch`).
         await self._still_asked(carried, matched)
         # After attribution: a hand-made pile holds only unnamed faces.
@@ -425,11 +427,16 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         return out
 
     async def _keep_names(
-        self, asset_id: str, carried: Mapping[str, Standing], decided: Collection[str]
+        self,
+        asset_id: str,
+        carried: Mapping[str, Standing],
+        decided: Collection[str],
+        matched: dict[str, list[tuple[str, float]]],
     ) -> dict[str, list[tuple[str, str, float | None]]]:
         """Keep the names of recognized faces found again. Where the arithmetic is no longer sure
         of one, a name somebody gave stays and one Sift gave becomes a question. Answers those
-        questions per person: face, file and how sure Sift was.
+        questions per person: face, file and how sure Sift was. A name kept over the one just
+        given leaves `matched`, so nothing is recorded for a naming that did not stand.
 
         Another recognizer model is not covered: `_remeasure_file` has cleared these names by then.
         """
@@ -449,6 +456,8 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             and (ruling := _kept_name(track, named[track.id])) is not None
         ]
         landed = await self._store.restate(rulings)
+        for person_id, pairs in matched.items():
+            matched[person_id] = [pair for pair in pairs if pair[0] not in landed]
         unsure: dict[str, list[tuple[str, str, float | None]]] = {}
         for ruling in rulings:
             if ruling.track_id in landed and ruling.attribution is Attribution.SUGGESTED:

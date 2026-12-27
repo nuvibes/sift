@@ -254,22 +254,50 @@ async def test_a_no_wins_over_the_name_that_was_there(
     assert await _no_longer_sure(written) == []
 
 
-@pytest.mark.parametrize("giver", list(NamedBy))
-async def test_a_face_now_recognized_as_somebody_else_is_theirs(
-    store: Store,
-    temp_db: Database,
-    person: str,
-    rescan: Rescan,
-    written: WorkbenchStore,
-    giver: NamedBy,
+async def _recognized(written: WorkbenchStore) -> list[str]:
+    receipts, _total = await written.recent(limit=20, offset=0)
+    return [one.title for one in receipts if one.title.startswith("Sift recognized ")]
+
+
+async def test_a_name_sift_gave_moves_to_who_the_face_is_recognized_as_now_with_its_line(
+    store: Store, temp_db: Database, person: str, rescan: Rescan, written: WorkbenchStore
 ) -> None:
-    await _given_by(temp_db, giver)
     await _only_picture(store, temp_db, person, WONDERS)
     other = await make_person(temp_db, "Orla Tennant")
     await _only_picture(store, temp_db, other, 1.0)
+    before = await _recognized(written)
     now = await rescan()
     assert (now.person_id, now.attribution) == (other, Attribution.MATCHED)
+    assert now.named_by is NamedBy.SIFT
+    (said, *older) = await _recognized(written)
+    assert older == before and "Orla Tennant" in said
     assert await _no_longer_sure(written) == []
+
+
+@pytest.mark.parametrize("score", [1.0, WONDERS])
+async def test_a_name_somebody_gave_outranks_a_rescan_that_names_or_asks_about_somebody_else(
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+    person: str,
+    rescan: Rescan,
+    written: WorkbenchStore,
+    score: float,
+) -> None:
+    (before,) = await store.tracks_of(clip.asset.id)
+    await _given_by(temp_db, NamedBy.PERSON)
+    await _only_picture(store, temp_db, person, NOTHING)
+    other = await make_person(temp_db, "Orla Tennant")
+    await _only_picture(store, temp_db, other, score)
+    lines = await _recognized(written)
+
+    for _again in range(2):
+        now = await rescan()
+        assert (now.person_id, now.attribution) == (person, Attribution.MATCHED)
+        assert (now.named_by, now.confidence) == (NamedBy.PERSON, before.confidence)
+    assert await _recognized(written) == lines
+    on_file = await temp_db.fetch_all("SELECT person_id FROM asset_people")
+    assert [str(row["person_id"]) for row in on_file] == [person]
 
 
 async def test_who_asked_long_ago_does_not_turn_a_recognized_face_into_a_question(
