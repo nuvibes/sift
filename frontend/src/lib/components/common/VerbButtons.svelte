@@ -5,8 +5,8 @@
 		name: 'VerbButtons',
 		category: 'composition',
 		role: 'a declared list of verbs drawn as buttons',
-		basis: 'composes:Button,MenuButton',
-		states: ['default', 'with a group']
+		basis: 'composes:Button,MenuButton,SplitButton',
+		states: ['default', 'with a group', 'with another way']
 	} satisfies DesignEntry;
 </script>
 
@@ -20,6 +20,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import RatingChip from '$lib/components/common/RatingChip.svelte';
+	import SplitButton from '$lib/components/common/SplitButton.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
@@ -89,6 +90,20 @@
 				<span class="label">{verb.label}</span>
 			</button>
 		</Tooltip>
+	{:else if verb.ways}
+		<!-- The press as ever, and its other ways behind the arrow. -->
+		<SplitButton
+			icon={verb.icon}
+			leadLabel={verb.label}
+			trailingLabel={`More ways to ${verb.label.toLowerCase()}`}
+			disabled={verb.disabled ?? false}
+			onclick={() => verb.run?.(ids)}
+		>
+			{verb.label}
+			{#snippet menu()}
+				<VerbMenuItems verbs={verb.ways ?? []} {ids} />
+			{/snippet}
+		</SplitButton>
 	{:else if phoneWidth.yes}
 		{@render press(verb)}
 	{:else}

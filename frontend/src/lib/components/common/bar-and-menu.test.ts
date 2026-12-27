@@ -38,11 +38,12 @@ import {
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-/** Every id the BAR can reach, doors opened, so a verb cannot be hidden from it inside a group. */
+/** Every id the BAR can reach, doors and arrows opened, so a verb cannot be hidden from it. */
 function barIds(verbs: readonly Verb[]): string[] {
 	const shape = barShape(verbs);
 	const door = shape.door ? [shape.door] : [];
-	return flatVerbs([...shape.named, ...door, ...shape.rest]).map((verb) => verb.id);
+	const named = shape.named.flatMap((verb) => [verb, ...(verb.ways ?? [])]);
+	return flatVerbs([...named, ...door, ...shape.rest]).map((verb) => verb.id);
 }
 
 /** Every id the MENU can reach, the same way. */
@@ -95,6 +96,8 @@ function handlersForFiles(): FileVerbHandlers {
 		link: noop,
 		autoEnrich: noop,
 		enrich: noop,
+		play: noop,
+		theater: noop,
 		remove: noop
 	};
 }
@@ -217,6 +220,30 @@ describe('the bar over a selection of files', () => {
 		const behind = shape.rest.map((verb) => verb.id);
 		for (const id of behind) expect(named).not.toContain(id);
 		for (const id of ['rate', 'auto-enrich', 'enrich']) expect(behind).toContain(id);
+	});
+});
+
+describe('the other way to play', () => {
+	const files = PAGES[0].verbs;
+
+	it('stands behind the arrow beside Play on the bar, by the name the menu gives it, not behind the dots', () => {
+		const shape = barShape(files, Number.POSITIVE_INFINITY, true);
+		const play = shape.named.find((verb) => verb.id === 'play');
+		expect(play?.ways?.map((verb) => verb.label)).toEqual(['Open in Theater']);
+		expect(shape.rest.map((verb) => verb.id)).not.toContain('theater');
+	});
+
+	it('is a row of its own in the menu, right below Play whatever the alphabet says', () => {
+		const labels = menuVerbs(files).map((verb) => verb.label);
+		expect(labels.slice(0, 2)).toEqual(['Play', 'Open in Theater']);
+	});
+
+	it('goes behind the dots where there is no Play, or no arrow, to stand beside', () => {
+		const alone = files.filter((verb) => verb.id !== 'play');
+		expect(barShape(alone, 4, true).rest.map((verb) => verb.id)).toContain('theater');
+		const columns = barShape(files, 4, false);
+		expect(columns.rest.map((verb) => verb.id)).toContain('theater');
+		expect(columns.named.find((verb) => verb.id === 'play')?.ways).toBeUndefined();
 	});
 });
 

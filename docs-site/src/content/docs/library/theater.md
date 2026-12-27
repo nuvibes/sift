@@ -13,7 +13,7 @@ A wall holds up to four cells. Each cell plays one file after another from its f
 
 With autoplay off, a wall you open with nothing chosen asks how to start. **Play random files** fills every cell from the whole library. **Open a Saved Layout** is there once you have saved one.
 
-To play files you picked, select them on any wall of files and choose **Open in Theater**. The cells take the files in the order you picked them, and pictures are left out, because Theater plays videos and GIFs only.
+To play files you picked, select them on any wall of files, press the arrow beside **Play** and choose **Open in Theater**. It's also on the menu when you right-click the selection. The cells take the files in the order you picked them, and pictures are left out, because Theater plays videos and GIFs only.
 
 An empty cell says **Choose what plays here**. Press those words to open the filter panel on that cell.
 

@@ -512,6 +512,36 @@ test('every press on the bar stands on one ground', async ({ page }) => {
 	expect(await ground('More for 3 files')).toBe(play);
 });
 
+test('Play is a press and an arrow: the arrow opens Open in Theater, and the dots do not', async ({
+	page
+}) => {
+	await openGrid(page);
+	await pickFirst(page, 4);
+
+	await bar(page).getByRole('button', { name: 'More for 4 files' }).click();
+	await expect(page.getByRole('menu').getByRole('menuitem', { name: 'Hide' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: /in Theater/ })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+
+	await bar(page).getByRole('button', { name: 'More ways to play' }).click();
+	const row = page.getByRole('menuitem', { name: 'Open in Theater' });
+	await expect(row).toContainText('1 picture is left out');
+	await row.click();
+	await expect(page).toHaveURL(/\/theater$/);
+});
+
+test('a right-click on the picks lists Play, and Open in Theater right below it', async ({
+	page
+}) => {
+	await openGrid(page);
+	await pickFirst(page, 2);
+	await page.locator('.tile').first().click({ button: 'right' });
+	const rows = page.getByRole('menu').getByRole('menuitem');
+	await expect(rows.nth(0)).toContainText('Play');
+	await expect(rows.nth(1)).toContainText('Open in Theater');
+});
+
 /* Every other verb on the bar, each asserted on the request it sends. */
 
 test('the stars rate every picked file with the value chosen', async ({ page }) => {

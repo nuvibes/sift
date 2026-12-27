@@ -289,6 +289,7 @@ function theaterVerb(context: FileVerbsContext): Verb | null {
 		label: 'Open in Theater',
 		icon: 'interactive_space',
 		group: 'open',
+		otherWayTo: 'play',
 		...(note ? { note } : {}),
 		run: opening
 	};

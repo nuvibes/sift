@@ -127,6 +127,11 @@ export interface Verb {
 	primary?: boolean;
 	/** The bar draws it as the main half of its three dots, one control with them. */
 	leads?: boolean;
+	/** The id of the verb this is another way to do: its row stands right under that one's, and
+	 * the bar draws it behind that press's arrow. */
+	otherWayTo?: string;
+	/** The other ways to do this one, behind its arrow on the bar: `barShape`'s answer alone. */
+	ways?: readonly Verb[];
 	/** A second line about the subject under the row ("Last: ..."). */
 	note?: string;
 	/** Meaningless over a set, so the bar leaves it out: the only reason for one surface. */
@@ -162,10 +167,18 @@ export function menuGroups(verbs: readonly Verb[]): Verb[][] {
 	const groups: Verb[][] = [benign.filter((verb) => verb.group === undefined)];
 	for (const { group, arranged } of VERB_GROUPS) {
 		const rows = benign.filter((verb) => verb.group === group);
-		groups.push(arranged ? rows : [...rows].sort(byLabel));
+		groups.push(underTheirs(arranged ? rows : [...rows].sort(byLabel)));
 	}
 	groups.push(destroying);
 	return groups.filter((rows) => rows.length > 0);
+}
+
+/** Another way to do a verb goes right under it, whatever the alphabet says of the two. */
+function underTheirs(rows: readonly Verb[]): Verb[] {
+	const hosted = (verb: Verb): boolean => rows.some((one) => one.id === verb.otherWayTo);
+	return rows
+		.filter((verb) => !hosted(verb))
+		.flatMap((verb) => [verb, ...rows.filter((one) => one.otherWayTo === verb.id)]);
 }
 
 function byLabel(one: Verb, other: Verb): number {
@@ -183,8 +196,9 @@ export function menuVerbs(verbs: readonly Verb[]): Verb[] {
 
 export const PHONE_BAR_NAMED = 4;
 
-/** The bar's parts: the named few, the rest behind its dots, and the one drawn joined to them as
- *  their main half (bar-and-menu.test.ts). At a phone's width every named one is a column. */
+/** The bar's parts: the named few, each with its other ways behind its arrow, the rest behind the
+ *  dots, and the one drawn joined to them as their main half (bar-and-menu.test.ts). At a phone's
+ *  width every named one is a column, and an other way is behind the dots. */
 export function barShape(
 	verbs: readonly Verb[],
 	most: number = phoneWidth.yes ? PHONE_BAR_NAMED : Number.POSITIVE_INFINITY,
@@ -194,9 +208,16 @@ export function barShape(
 	const stays = (verb: Verb): boolean => verb.primary === true || verb.destructive === true;
 	const kept = keepTheMost(rows.filter(stays), most);
 	const door = (joined && kept.find((verb) => verb.leads === true)) || null;
+	const waysTo = (verb: Verb): Verb[] =>
+		joined ? rows.filter((one) => one.otherWayTo === verb.id && !kept.includes(one)) : [];
+	const named = kept.filter((verb) => verb !== door);
+	const behind = named.flatMap(waysTo);
 	return {
-		named: kept.filter((verb) => verb !== door),
-		rest: rows.filter((verb) => !kept.includes(verb)),
+		named: named.map((verb) => {
+			const ways = waysTo(verb);
+			return ways.length > 0 ? { ...verb, ways } : verb;
+		}),
+		rest: rows.filter((verb) => !kept.includes(verb) && !behind.includes(verb)),
 		door
 	};
 }

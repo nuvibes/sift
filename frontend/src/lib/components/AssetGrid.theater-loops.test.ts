@@ -137,13 +137,11 @@ function pick(...places: number[]): void {
 	}
 }
 
-/* Open in Theater is behind the bar's dots (`VerbMore` names them "More for ..."), which open on
+/* Open in Theater is behind the arrow beside the bar's Play (`VerbButtons`), which opens on
    pointerdown. */
 async function pressOpenInTheater(): Promise<void> {
-	const door = [...document.querySelectorAll('.bar button')].find((one) =>
-		(one.getAttribute('aria-label') ?? '').startsWith('More for ')
-	);
-	if (!(door instanceof HTMLButtonElement)) throw new Error('the bar has no dots');
+	const door = document.querySelector('.bar [aria-label="More ways to play"]');
+	if (!(door instanceof HTMLButtonElement)) throw new Error('Play has no arrow');
 	door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	flushSync();
 	const row = await vi.waitFor(
@@ -154,7 +152,7 @@ async function pressOpenInTheater(): Promise<void> {
 			flushSync();
 			if (!found)
 				throw new Error(
-					'no Open in Theater row behind the door: ' +
+					'no Open in Theater row behind the arrow: ' +
 						[...document.querySelectorAll('[role="menuitem"]')].map(words).join(' / ')
 				);
 			return found;
