@@ -471,7 +471,22 @@ class IdentifiedRecords(_FaceQueue):
             said = await self._service.let_go_of_made(person_id) or said
         if along or (moved and said):
             return Reversal(put_back=1, of=1, said=said if moved else None, along=tuple(along))
-        return moved
+        return moved or await self._named_again(recorded, track_ids)
+
+    async def _named_again(self, recorded: dict[str, Any], track_ids: list[str]) -> bool | Reversal:
+        """Why a "no longer sure" line had nothing to put back, where every face carries a name
+        again: said, or the Undo reads as a fault. False for any other act or state."""
+        if recorded.get("act") != NO_LONGER_SURE:
+            return False
+        carrying = await self._service.named_among(track_ids)
+        if not carrying or carrying != len(track_ids):
+            return False
+        one = carrying == 1
+        return Reversal(
+            put_back=0,
+            of=1,
+            said=f"The {'face has' if one else 'faces have'} been named again since.",
+        )
 
     async def _reverse_act(
         self, recorded: dict[str, Any], person_id: str, track_ids: list[str]

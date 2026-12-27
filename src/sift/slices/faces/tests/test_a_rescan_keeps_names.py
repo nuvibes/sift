@@ -15,7 +15,7 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.workbench import DOER, Named
+from sift.kernel.workbench import DOER, Named, Reversal
 from sift.slices.faces import recognize
 from sift.slices.faces.frames import Frame
 from sift.slices.faces.models import Attribution, NamedBy, Vector
@@ -205,7 +205,9 @@ async def test_the_undo_reaches_a_face_that_lost_its_question_and_never_one_answ
     other = await make_person(temp_db, "Orla Tennant")
     for answer in (person, other):
         await service.confirm(now.id, answer)
-        assert not await records.reverse(admin, receipt.id, receipt.payload)
+        told = await records.reverse(admin, receipt.id, receipt.payload)
+        assert isinstance(told, Reversal) and told.put_back == 0
+        assert told.said == "The face has been named again since."
         still = await store.track(now.id)
         assert still is not None
         assert (still.person_id, still.attribution) == (answer, Attribution.CONFIRMED)

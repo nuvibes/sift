@@ -23,7 +23,7 @@ from sift.slices.faces.receipts import (
     STOPPED_ASKING,
 )
 from sift.slices.faces.service_learning import LearningMixin
-from sift.slices.faces.store import Ruling, Standing
+from sift.slices.faces.store import NAMES_THE_FILE, Ruling, Standing
 
 log = get_logger("sift.slices.faces.service_matching")
 
@@ -385,6 +385,11 @@ class TakingBackMixin(LearningMixin):
         await self._settle_all([found[one].asset_id for one in sorted(landed)])
         log.info("faces.named_as_before", person_id=person_id, faces=len(landed))
         return len(landed)
+
+    async def named_among(self, track_ids: Sequence[str]) -> int:
+        """How many of these faces carry a name now, whoever gave it."""
+        found = await self._store.tracks(track_ids)
+        return sum(1 for track in found.values() if track.attribution in NAMES_THE_FILE)
 
     async def ask_again(self, person_id: str, confidence: Mapping[str, float | None]) -> int:
         """Put questions a re-match stopped asking back under Needs your input. Returns how many.
