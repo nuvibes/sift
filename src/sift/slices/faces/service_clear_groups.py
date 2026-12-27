@@ -36,7 +36,7 @@ class ClearGroupsMixin(MayBeMixin):
 
         Only for the group's closest person, one with enough pictures of their own whom nobody
         else looks like. A
-        group with a face whose name an Undo took off is left to be asked about.
+        group with a face whose name an Undo took off is never named here again.
         """
         await self._require_enabled()
         await self.refresh_near()
@@ -146,8 +146,8 @@ class ClearGroupsMixin(MayBeMixin):
                 title=f"Sift named {many} as {name} from groups that looked like {name}",
                 detail=(
                     f"Each group was compared as a whole with {len(pictures)} reference pictures "
-                    f"of {name}. Undo takes the name off every face, and Sift only asks about "
-                    "those groups from then on. No file is touched and nothing is deleted."
+                    f"of {name}. Undo takes the name off every face, and Sift names none of "
+                    "the faces again without asking. No file is touched and nothing is deleted."
                 ),
                 payload=json.dumps(
                     {
