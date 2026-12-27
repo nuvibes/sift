@@ -111,7 +111,7 @@ describe("a row's press and a box, drawn a finger's size at a phone width", () =
 		['RatingChoices', ratingChoices, '.choice {', 'min-block-size: var(--touch-target);'],
 		['Select', select, ':global(.ui-select-item) {', 'min-block-size: var(--touch-target);'],
 		['SettingsModal', modal, ':global(.close) {', 'inline-size: var(--touch-target);'],
-		['DataRow', dataRow, '.subject {', 'flex-basis: 8rem;'],
+		['DataRow', dataRow, '.subject {', 'flex-basis: var(--row-subject-floor, 8rem);'],
 		['FormCard', formCard, '.card {', '--row-pack: flex-start;'],
 		['PathSteps', pathSteps, 'a {', 'padding-block: calc((var(--touch-target) - 1lh) / 2);']
 	])('%s', (_name, source, selector, declaration) => {
