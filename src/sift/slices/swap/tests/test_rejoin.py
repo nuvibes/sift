@@ -39,6 +39,7 @@ from sift.slices.swap.handshake import (
 from sift.slices.swap.lock import LockFailed
 from sift.slices.swap.session import SwapRefused
 from sift.slices.swap.tests.test_cut_off import _Said
+from sift.slices.swap.tests.test_host import _said
 from sift.slices.swap.tests.test_session import (
     _ADDRESS,
     _MASTER,
@@ -212,6 +213,7 @@ async def test_a_guest_that_cannot_dial_back_asks_for_a_new_token_dials_on_and_j
                 )
             )
             assert live.retry_at is None, "still asking, and still dialling"
+            assert await _said(rig, 1) == [("swap_waiting", None)], "said once for the cut"
             failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
             assert all(one["why"] == "the connection couldn't be locked" for one in failed)
             assert not extras.token_missed, "no token was pasted"
@@ -338,6 +340,8 @@ async def test_a_host_still_cut_off_after_the_guests_dials_hosts_again_and_shows
             assert facts is not None and facts.token not in (None, old), "the new one is shown"
             assert hoster.stopped == ["tunnel-host"], "the old hosting let go first"
             assert hoster.preferred == [0, 0], "a port that reaches nothing is not asked for"
+            # History: the provider gave another port, and the swap now waits for the token.
+            assert await _said(rig, 2) == [("swap_port", False), ("swap_waiting", None)]
             assert live.token is not None and live.token.secret == rig.started.token.secret
             await asyncio.sleep(0.5)
             assert hoster.calls == 2, "once for the cut"
@@ -629,6 +633,19 @@ async def test_a_host_hosting_again_passes_over_what_it_cannot_do_and_what_no_lo
             live.context = rig.context  # type: ignore[assignment]
             await live.unless_joined_again(7)
             assert live.hosting, "hosted again although the old hosting would not stop"
+
+            waiting = await _said(rig, 1)
+            hosts_again = live.host_again
+
+            async def joined_meanwhile(**_kwargs: object) -> None:
+                live.cut_at = None
+
+            monkeypatch.setattr(live, "host_again", joined_meanwhile)
+            live.cut_at = 9
+            await live.unless_joined_again(9)
+            assert await _said(rig) == waiting, "joined again meanwhile: nothing waits"
+            monkeypatch.setattr(live, "host_again", hosts_again)
+            live.cut_at = 7
 
             live.control = _Said()  # type: ignore[assignment]
             token = live.token

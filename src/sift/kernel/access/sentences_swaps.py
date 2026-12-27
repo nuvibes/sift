@@ -103,6 +103,29 @@ def swap_started(by: str | None, payload: Mapping[str, object]) -> Line:
     return _active(by, "started a swap", "a swap was started")
 
 
+def _the_swap(payload: Mapping[str, object]) -> str:
+    device = non_empty_str(payload.get("device"))
+    return f"the swap with device {device}" if device else "the swap"
+
+
+def swap_waiting(payload: Mapping[str, object]) -> Line:
+    """A swap cut off long enough that it now needs a new token to be joined again."""
+    return capitalized(
+        said(f"{_the_swap(payload)} lost the connection and is waiting for a new token")
+    )
+
+
+def swap_port(payload: Mapping[str, object]) -> Line:
+    """Whether a swap hosted again got the port it had, and what that means: never the port."""
+    kept = payload.get("same") is True
+    after = (
+        "kept the same port after the connection dropped, so the same token still works"
+        if kept
+        else "was given a new port after the connection dropped, so the token changed"
+    )
+    return capitalized(said(f"{_the_swap(payload)} {after}"))
+
+
 def swap_ended(payload: Mapping[str, object]) -> Line:
     """How a swap ended and what crossed, from this device's side. A swap that sent and received is
     an exchange; a reason this build has no words for says only that it ended."""

@@ -34,7 +34,13 @@ from sift.kernel.access.sentences_pieces import (
     times,
 )
 from sift.kernel.access.sentences_songs import _song_line
-from sift.kernel.access.sentences_swaps import _arrived_by_swap, swap_ended, swap_started
+from sift.kernel.access.sentences_swaps import (
+    _arrived_by_swap,
+    swap_ended,
+    swap_port,
+    swap_started,
+    swap_waiting,
+)
 from sift.kernel.access.sentences_things import files_were_on, group_of, slot, things_said
 from sift.kernel.access.sentences_who import FROM_PASS_MANY, pressed_act, times_said, today_words
 from sift.kernel.text import non_empty_str
@@ -239,6 +245,9 @@ def _folded_own_words(
         # NEVER FOLDED (`history_events._FOLD_KEY`): each end of each swap is its own line. Said as
         # the newest act says it, should a press ever hold two.
         return Said(swap_started(by, payload) if verb == "swap_started" else swap_ended(payload))
+    if verb in ("swap_waiting", "swap_port"):
+        # One swap's, by the fold's key: said as the newest says it.
+        return Said(swap_waiting(payload) if verb == "swap_waiting" else swap_port(payload))
     if verb == "song_named":
         # ONE SONG FROM ONE PLACE: the fold's key holds the song and what it was named from
         # (`history_events._FOLD_KEY`), so the newest act's song and the one object are the whole

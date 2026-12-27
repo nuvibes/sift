@@ -625,7 +625,9 @@ def _marked(kind: str, which: str) -> Piece:
 
 
 #: The acts of a swap itself, which name no thing of the library.
-_OF_A_SESSION = frozenset({"swap_started", "swap_ended", "swap_undone"})
+_OF_A_SESSION = frozenset(
+    {"swap_started", "swap_ended", "swap_waiting", "swap_port", "swap_undone"}
+)
 
 #: A swap's end records its device and never the User who pressed, so its line names the device.
 _OF = {"device": "ABCD-EFGH"}

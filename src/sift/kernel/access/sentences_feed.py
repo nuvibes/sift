@@ -121,6 +121,8 @@ FEED: Mapping[str, Act] = {
     # either table is read: the session they are about has no name a line may say.
     "swap_started": Act("{by} started a swap"),
     "swap_ended": Act("The swap ended"),
+    "swap_waiting": Act("The swap lost the connection and is waiting for a new token"),
+    "swap_port": Act("The swap kept the same port or was given a new one"),
     "swap_undone": Act("{by} undid a swap"),
     # A guest's request for a swap: the guest is the object, or the subject once nothing asked
     # for is left to name. The guest is the actor of the first two, so neither names them again.

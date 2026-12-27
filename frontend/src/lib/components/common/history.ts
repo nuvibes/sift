@@ -89,6 +89,8 @@ const MARKS: Record<string, IconName> = {
 	song_named: 'music_note_2',
 	swap_started: 'swap_horiz',
 	swap_ended: 'swap_horiz',
+	swap_waiting: 'swap_horiz',
+	swap_port: 'swap_horiz',
 	swap_undone: 'undo',
 	swap_asked: 'swap_horiz',
 	swap_withdrawn: 'undo',

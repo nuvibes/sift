@@ -69,6 +69,8 @@ VERBS: Final = frozenset(
         # A swap's payload never holds an address, a token or the code.
         "swap_started",
         "swap_ended",
+        "swap_waiting",
+        "swap_port",
         "swap_undone",
         # A guest's request for a swap: asked, taken back, declined, and a decline taken back.
         "swap_asked",

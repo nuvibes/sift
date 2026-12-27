@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from pathlib import Path
 from typing import Any, cast
@@ -573,6 +574,7 @@ async def test_a_hosting_the_tunnel_lost_cuts_the_session_off_and_hosts_again(
         assert rig.live.cut_at is not None, "hosting again is not the guest joining again"
         # Any port at the start; the token's own when hosting again, so the token stays good.
         assert rig.hoster.preferred == [0, _PORT]
+        assert await _said(rig, 1) == [("swap_port", True)]
         assert rig.live.token is not None and rig.live.token.text == rig.started.token.text
 
 
@@ -740,6 +742,22 @@ async def test_a_stream_offering_files_back_in_a_swap_one_way_is_turned_away(
 
         await _dropped(stream)
         assert rig.live.streams_in == set() and rig.live.reason is None
+
+
+async def _said(rig: Any, lines: int = 0) -> list[tuple[str, object]]:
+    """What History was told of a running swap: the verb, and whether the port was the same.
+    Read once `lines` of them are written: a line is written after the change it tells of."""
+    rows: list[Any] = []
+    for _ in range(100):
+        rows = await rig.sessions.store.database.fetch_all(
+            "SELECT verb, payload FROM workbench_decisions"
+            " WHERE verb IN ('swap_waiting', 'swap_port') ORDER BY rowid",
+            (),
+        )
+        if len(rows) >= lines:
+            break
+        await asyncio.sleep(0.05)
+    return [(str(one["verb"]), json.loads(one["payload"]).get("same")) for one in rows]
 
 
 class _Renewing(_Hoster):

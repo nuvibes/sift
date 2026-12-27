@@ -69,6 +69,8 @@ MEANS: Mapping[str, str] = {
     "song_named": "A song Sift named from a Site's page, AcoustID or another file with the song",
     "swap_started": "A swap with another Sift started",
     "swap_ended": "A swap with another Sift ended",
+    "swap_waiting": "A swap lost the connection and needs a new token",
+    "swap_port": "A swap kept the same port or was given a new one after the connection dropped",
     "swap_undone": "A swap was undone, and the files from the swap were removed",
     "swap_asked": "A guest asked for a swap",
     "swap_withdrawn": "A guest withdrew a request for a swap",

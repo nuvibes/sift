@@ -529,6 +529,22 @@ class SessionStore:
                 announce(Audience.of_user(str(asked[0]["user_id"])), About.MESSAGES)
             return True
 
+    async def said(self, session_id: str, verb: str, **more: object) -> None:
+        """A line on History about a swap still running: its side, the other device, and `more`.
+        Never an address or a port."""
+        async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
+            rows = list(await connection.execute_fetchall(_ENDED_FACTS, (session_id,)))
+            if not rows:
+                return
+            payload = {"role": str(rows[0]["role"]), "device": rows[0]["peer_device"], **more}
+            await record_event(
+                connection,
+                actor=Actor.sift(VIA_SWAP),
+                verb=verb,
+                subject=Subject(kind="swap", id=session_id),
+                payload=json.dumps(payload),
+            )
+
     async def tell_asker(self, session_id: str) -> None:
         """The token or the code changed, which no row holds: the guest whose request opened this
         swap reads their request again. Told at those and at the end alone, so the guest's

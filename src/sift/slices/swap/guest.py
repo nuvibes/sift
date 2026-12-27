@@ -93,6 +93,8 @@ class GuestSession(_Receiving, _Live):
         #: reached nothing, which the screen says until the next dial.
         self._pasted = False
         self.token_missed = False
+        #: The cut History was last told is waiting for a token.
+        self._asked_at: int | None = None
         #: Whether joining turned this side's tunnel on, to be turned off again at the end, and
         #: whether the drive has started (it holds the tunnel, so it turns it off once let go).
         self.switched_on = False
@@ -197,6 +199,9 @@ class GuestSession(_Receiving, _Live):
                     why=str(error) if isinstance(error, lock.LockFailed) else None,
                 )
             asking = self.owner.clock() - self.cut_clock >= self.owner.rejoin_after
+            if asking and self._asked_at != self.cut_at:
+                self._asked_at = self.cut_at
+                await self.owner.store.said(self.id, "swap_waiting")
             if asking and self.words.finishing:
                 await self.end(REASON_DONE, tell=False)
                 return

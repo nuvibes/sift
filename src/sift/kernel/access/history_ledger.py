@@ -176,6 +176,8 @@ _EVENT_KINDS: Mapping[str, str] = {
     "song_named": "song_named",
     "swap_started": "swap_started",
     "swap_ended": "swap_ended",
+    "swap_waiting": "swap_waiting",
+    "swap_port": "swap_port",
     "swap_undone": "swap_undone",
     "swap_asked": "swap_asked",
     "swap_withdrawn": "swap_withdrawn",

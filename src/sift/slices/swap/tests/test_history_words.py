@@ -67,6 +67,27 @@ def _both(role: str, reason: str, files: int, back: int) -> str:
 # --- the words ------------------------------------------------------------------------------------
 
 
+def test_a_swap_waiting_for_a_token_and_the_port_its_provider_gave_have_their_words() -> None:
+    """Neither says a port or an address: the payload holds neither."""
+    on = {"role": "host", "device": DEVICE}
+    assert _feed("swap_waiting", on, task=VIA_SWAP) == (
+        f"The swap with device {DEVICE} lost the connection and is waiting for a new token"
+    )
+    assert _feed("swap_waiting", {"role": "guest"}, task=VIA_SWAP) == (
+        "The swap lost the connection and is waiting for a new token"
+    )
+    assert _feed("swap_port", {**on, "same": True}, task=VIA_SWAP) == (
+        f"The swap with device {DEVICE} kept the same port after the connection dropped,"
+        " so the same token still works"
+    )
+    assert _feed("swap_port", {**on, "same": False}, task=VIA_SWAP) == (
+        f"The swap with device {DEVICE} was given a new port after the connection dropped,"
+        " so the token changed"
+    )
+    for verb in ("swap_waiting", "swap_port"):
+        assert DEVICE in say.feed_folded(verb, by="Sift", acts=2, payload=on).what
+
+
 def test_every_way_a_swap_ends_has_its_words() -> None:
     """Both ways: a reason the session can write and this table cannot say reads only "ended"; a
     reason here the session never writes is a sentence nothing can reach."""

@@ -534,6 +534,9 @@ class HostSession(_Sending, _Live):
                 )
         log.info("swap.hosting_anew", swap=self.short_id)
         await self.host_again(wait=False, fresh=True)
+        if self.cut_at == cut_at and not self.ended.is_set():
+            # The new token is on screen for the person to send.
+            await self.owner.store.said(self.id, "swap_waiting")
 
     async def host_again(self, *, wait: bool = True, fresh: bool = False) -> None:
         """Host on the same tunnel again, every `RETRY_SECONDS` until it takes or the token runs
@@ -569,6 +572,13 @@ class HostSession(_Sending, _Live):
                 else:
                     self.hosting = True
                     log.info("swap.hosting_again", swap=self.short_id)
+                    # No test can say what a real provider answers; History keeps it.
+                    held = self.token
+                    same = held is not None and (held.address, held.port) == (
+                        hosting.public_ipv4,
+                        hosting.external_port,
+                    )
+                    await self.owner.store.said(self.id, "swap_port", same=same)
                     await self.hosting_moved(hosting)
                     return
 

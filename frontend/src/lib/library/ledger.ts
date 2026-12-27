@@ -134,6 +134,8 @@ export const VERBS: Record<string, { label: string }> = {
 	song_named: { label: 'Named a song' },
 	swap_started: { label: 'Started or joined a swap' },
 	swap_ended: { label: 'Swap ended' },
+	swap_waiting: { label: 'Swap waiting for a token' },
+	swap_port: { label: 'Swap port kept or changed' },
 	swap_undone: { label: 'Swap undone' },
 	swap_asked: { label: 'Asked for a swap' },
 	swap_withdrawn: { label: 'Withdrew a request for a swap' },

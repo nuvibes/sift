@@ -64,8 +64,10 @@ from sift.kernel.access.sentences_swaps import (
     _took_back_from,
     _took_back_line,
     swap_ended,
+    swap_port,
     swap_started,
     swap_undone,
+    swap_waiting,
 )
 from sift.kernel.access.sentences_things import (
     files_were_on,
@@ -168,6 +170,10 @@ def _swapped_or_added(
         return Said(swap_started(by, payload))
     if verb == "swap_ended":
         return Said(swap_ended(payload))
+    if verb == "swap_waiting":
+        return Said(swap_waiting(payload))
+    if verb == "swap_port":
+        return Said(swap_port(payload))
     if verb == "swap_undone":
         return Said(swap_undone(by, payload))
     if verb == "added" and (moved := songs_moved(by, payload, count)) is not None:
