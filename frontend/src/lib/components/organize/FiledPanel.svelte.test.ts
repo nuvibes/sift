@@ -27,6 +27,7 @@ function folder(at: number, over: Record<string, unknown> = {}) {
 		folder: `Beach ${at}`,
 		path: `Pictures/Beach ${at}`,
 		files: 3,
+		person_files: 3,
 		art: null,
 		cover_asset_id: null,
 		cover_upload_id: null,
@@ -94,10 +95,27 @@ it('leaves a short list open, with no control at all', async () => {
 	expect(toggle()).toBeNull();
 });
 
-it('sums the folders and the files a person was filed for', async () => {
+it('counts a file once where a folder and its own subfolder are both on the card', async () => {
+	// Each folder's count holds its subfolders' files: 596 and the 108 of them in the subfolder.
+	mocks.filed.mockResolvedValue([
+		folder(1, { files: 596, person_files: 596 }),
+		folder(2, { files: 108, person_files: 596, path: 'Pictures/Beach 1/Beach 2' })
+	]);
+
+	await draw();
+
+	const tally = host.querySelector('.tally')?.textContent?.replace(/\s+/g, ' ');
+	expect(tally).toContain('2 folders');
+	expect(tally).toContain('596 files');
+	expect(tally).not.toContain('704');
+});
+
+it('says the folders and the files a person was filed for', async () => {
 	/* The card's own line, which is what the folded rows leave somebody with, so it has to be
 	   about the WHOLE group rather than about what is showing. */
-	mocks.filed.mockResolvedValue(Array.from({ length: 6 }, (_one, at) => folder(at)));
+	mocks.filed.mockResolvedValue(
+		Array.from({ length: 6 }, (_one, at) => folder(at, { person_files: 18 }))
+	);
 
 	await draw();
 

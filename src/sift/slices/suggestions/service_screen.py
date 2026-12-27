@@ -156,6 +156,9 @@ class ScreenMixin(SuggestionBase):
         counts = await self._access.filed_counts(
             viewer, [(folder.id, person.id) for folder, person in scoped]
         )
+        totals = await self._access.filed_totals(
+            viewer, [(folder.id, person.id) for folder, person in scoped]
+        )
         out: list[Filed] = []
         for folder, person in scoped:
             folder_id, person_id = folder.id, person.id
@@ -168,6 +171,7 @@ class ScreenMixin(SuggestionBase):
                     folder=folder.name,
                     path=folder.rel_path,
                     files=files,
+                    person_files=totals.get(person_id, 0),
                     cover_asset_id=person.cover_asset_id,
                     cover_upload_id=person.cover_upload_id,
                     cover_at_ms=person.cover_at_ms,

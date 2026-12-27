@@ -176,6 +176,9 @@ class FiledView(Wire):
     folder: str
     path: str
     files: int
+    person_files: int = Field(
+        description="This person's files under all their folders here, each counted once."
+    )
     #: Which picture this person's cover is, and the token on the end of its address: the same
     #: four the People wall's card is handed. Without them the portrait here would be addressed
     #: bare, which the server answers the careful way, so every visit would re-ask about a picture

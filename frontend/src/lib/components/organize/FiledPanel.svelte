@@ -139,7 +139,8 @@
 		return [...held.entries()].map(([id, group]) => ({
 			id,
 			...group,
-			files: group.folders.reduce((sum, one) => sum + one.files, 0)
+			// The server's total: a folder's count holds its subfolders', so a sum counts twice.
+			files: group.cover.person_files
 		}));
 	});
 </script>

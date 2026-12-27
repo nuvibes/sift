@@ -16166,6 +16166,11 @@ export interface components {
             path: string;
             /** Person */
             person: string;
+            /**
+             * Person Files
+             * @description This person's files under all their folders here, each counted once.
+             */
+            person_files: number;
             /** Person Id */
             person_id: string;
         };

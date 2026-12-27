@@ -130,6 +130,7 @@ class Filed:
     folder: str
     path: str
     files: int
+    person_files: int
     #: Which picture this person's cover is, so its address names it and may be kept (`EntityCard`).
     cover_asset_id: str | None = None
     cover_upload_id: str | None = None

@@ -25,14 +25,14 @@ from sift.kernel.access.repository.views import (
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.content import ROOT_REL_PATH
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.sql_splice import splice
 
 #: How many files carry each of several people by a pass's doing (a `source`, which filing by hand
 #: leaves NULL) under each of several folders, as one user may see them. The pairs bind as JSON
 #: `[[folder_id, person_id], ...]`; a pair with nothing to count is absent. The verdict is an
 #: EXISTS, not a join: a join lets the planner walk an admin's whole verdict first, and an EXISTS
 #: cannot be an outer loop, whatever the statistics say.
-_FILED_COUNTS = """
-SELECT p.folder_id AS folder_id, p.person_id AS person_id, COUNT(DISTINCT ap.asset_id) AS files
+_FILED = """
   FROM (SELECT json_extract(pair.value, '$[0]') AS folder_id,
                json_extract(pair.value, '$[1]') AS person_id
           FROM json_each(?) pair) p
@@ -45,8 +45,26 @@ SELECT p.folder_id AS folder_id, p.person_id AS person_id, COUNT(DISTINCT ap.ass
                 WHERE va.user_id = ?
                   AND va.asset_id = ap.asset_id
                   AND va.concealed = 0)
- GROUP BY p.folder_id, p.person_id
 """
+
+_FILED_COUNTS = splice(
+    """
+SELECT p.folder_id AS folder_id, p.person_id AS person_id, COUNT(DISTINCT ap.asset_id) AS files
+{{FILED}}
+ GROUP BY p.folder_id, p.person_id
+""",
+    FILED=_FILED,
+)
+
+#: By person alone: a file under a folder and its own subfolder is one file.
+_FILED_TOTALS = splice(
+    """
+SELECT p.person_id AS person_id, COUNT(DISTINCT ap.asset_id) AS files
+{{FILED}}
+ GROUP BY p.person_id
+""",
+    FILED=_FILED,
+)
 
 
 def _folders_of(root_id: str, rel_path: str) -> list[tuple[str, str]]:
@@ -87,6 +105,27 @@ class FolderReads(RepositoryCore):
             rows = await self._db.fetch_all(_FILED_COUNTS, (json.dumps(chunk), viewer.id))
             for row in rows:
                 found[(str(row["folder_id"]), str(row["person_id"]))] = int(row["files"])
+        return found
+
+    async def filed_totals(
+        self, viewer: Viewer, pairs: Sequence[tuple[str, str]]
+    ) -> dict[str, int]:
+        """How many files carry each person by a pass's doing under ANY of the folders asked
+        about with them, each file once: `filed_counts` runs through the subtree, so a folder's
+        count and its own subfolder's share files. Absent means none."""
+        folders: dict[str, list[str]] = {}
+        for folder_id, person_id in dict.fromkeys(pairs):
+            if _is_object_id(folder_id) and _is_object_id(person_id):
+                folders.setdefault(person_id, []).append(folder_id)
+        found: dict[str, int] = {}
+        chunk: list[tuple[str, str]] = []
+        # A person's folders stay in one statement: a total split in two would count twice.
+        for at, (person_id, theirs) in enumerate(folders.items(), start=1):
+            chunk += [(folder_id, person_id) for folder_id in theirs]
+            if len(chunk) >= MAX_PAGE_SIZE or at == len(folders):
+                rows = await self._db.fetch_all(_FILED_TOTALS, (json.dumps(chunk), viewer.id))
+                found.update({str(row["person_id"]): int(row["files"]) for row in rows})
+                chunk = []
         return found
 
     async def visible_folders_of(

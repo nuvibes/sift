@@ -1033,6 +1033,24 @@ async def test_how_many_of_a_folders_files_a_pass_filed_under_somebody(
     assert await access.filed_counts(actors.guest, [(world.top, world.person)]) == {}
 
 
+async def test_a_folder_and_its_own_subfolder_count_a_persons_files_once(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """Each folder's count runs through its subtree, so adding a folder's to its subfolder's
+    counts a file twice. The person's own total counts it once."""
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id, source) VALUES (?, ?, 'folder')"
+        " ON CONFLICT(asset_id, person_id) DO UPDATE SET source = 'folder'",
+        (world.solo, world.person),
+    )
+    both = [(world.top, world.person), (world.leaf, world.person)]
+
+    assert sum((await access.filed_counts(actors.admin, both)).values()) == 2
+    assert await access.filed_totals(actors.admin, both) == {world.person: 1}
+    assert await access.filed_totals(actors.guest, both) == {}
+    assert await access.filed_totals(actors.admin, [("../../etc", world.person)]) == {}
+
+
 async def test_a_filed_count_asked_about_nothing_valid_asks_the_database_nothing(
     access: Repository, actors: Actors, world: World
 ) -> None:

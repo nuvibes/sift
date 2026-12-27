@@ -9142,6 +9142,11 @@
             "title": "Person",
             "type": "string"
           },
+          "person_files": {
+            "description": "This person's files under all their folders here, each counted once.",
+            "title": "Person Files",
+            "type": "integer"
+          },
           "person_id": {
             "title": "Person Id",
             "type": "string"
@@ -9154,6 +9159,7 @@
           "folder",
           "path",
           "files",
+          "person_files",
           "cover_asset_id",
           "cover_upload_id",
           "cover_at_ms",

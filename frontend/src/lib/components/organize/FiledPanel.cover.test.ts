@@ -26,6 +26,7 @@ const ROW = {
 	folder: 'beach',
 	path: 'pictures/beach',
 	files: 3,
+	person_files: 3,
 	art: null,
 	cover_asset_id: null,
 	cover_upload_id: null
