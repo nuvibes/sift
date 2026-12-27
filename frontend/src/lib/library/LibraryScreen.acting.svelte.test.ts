@@ -370,7 +370,8 @@ describe('the screen as a whole', () => {
 
 		expect(sent.some((one) => one.method === 'PUT' && one.path === '/settings')).toBe(true);
 		expect(vi.mocked(toasts.show)).toHaveBeenCalledWith("Sift couldn't save the setting", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(toggle().getAttribute('aria-checked')).toBe('true');
 	});

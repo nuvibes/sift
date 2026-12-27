@@ -154,7 +154,10 @@ describe('sending the request', () => {
 			const done = vi.fn();
 			swapAsk.files(['a1'], () => null, done);
 			await swapAsk.send();
-			expect(show).toHaveBeenCalledExactlyOnceWith(words, { tone: 'error' });
+			expect(show).toHaveBeenCalledExactlyOnceWith(words, {
+				tone: 'error',
+				failure: expect.anything()
+			});
 			expect(done).not.toHaveBeenCalled();
 		});
 	}

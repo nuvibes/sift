@@ -354,9 +354,10 @@
 			const rows = await grid.everyRow(order.fullQuery);
 			filesBeyond = new Map(rows.map((each) => [each.id, each]));
 			selection.pickWholeQuery(rows.map((each) => each.id));
-		} catch {
+		} catch (error) {
 			toasts.show("Sift couldn't read every file that matches, so no files were selected", {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		}
 	}

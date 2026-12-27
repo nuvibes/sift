@@ -245,7 +245,7 @@
 		{#if tidy.loading && !tidy.loaded}
 			<Skeleton lines={3} />
 		{:else if !tidy.loaded}
-			<Problem message={COPY.cannotCheck} />
+			<Problem failure={tidy.failure} message={COPY.cannotCheck} />
 		{:else}
 			{#if !tidy.anythingToDo}
 				<Empty scope="block">
@@ -377,7 +377,10 @@
 	{#if tidying && tidy.listing?.needsUnlock}
 		<p class="opens">{COPY.tidy.unlockToList(tidying.count ?? 0)}</p>
 	{/if}
-	{#if tidy.listing?.failed}<Problem message={COPY.tidy.cannotList} />{/if}
+	{#if tidy.listing?.failed}<Problem
+			failure={tidy.listing.failure}
+			message={COPY.tidy.cannotList}
+		/>{/if}
 {/snippet}
 
 <!-- The log is Activity's Log tab. See `Logs.svelte`. -->

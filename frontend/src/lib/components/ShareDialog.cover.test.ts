@@ -203,7 +203,7 @@ describe('a refusal', () => {
 
 		expect(mocks.unhide).toHaveBeenCalledWith(folder);
 		expect(mocks.show.mock.calls).toEqual([
-			["Sift couldn't unhide what you chose", { tone: 'error' }]
+			["Sift couldn't unhide what you chose", { tone: 'error', failure: expect.anything() }]
 		]);
 		expect(words(panel()?.querySelector('.hidden-by'))).toContain('marram');
 	});
@@ -217,7 +217,7 @@ describe('a refusal', () => {
 		await press(panel(), 'Apply (1)');
 
 		expect(mocks.show.mock.calls).toEqual([
-			["The sharing change couldn't be saved", { tone: 'error' }]
+			["The sharing change couldn't be saved", { tone: 'error', failure: expect.anything() }]
 		]);
 		expect(props.open).toBe(true);
 		expect(onapplied).not.toHaveBeenCalled();

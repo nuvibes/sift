@@ -143,7 +143,8 @@ describe('the rows', () => {
 		await pick(control(UNITS_KEY), 'Imperial');
 
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("The units couldn't be saved", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 	});
 

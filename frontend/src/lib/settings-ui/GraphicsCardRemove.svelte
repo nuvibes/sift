@@ -17,7 +17,7 @@
 		try {
 			await card.remove();
 		} catch (error) {
-			toasts.show(saveProblem(error, COPY.remove.failed), { tone: 'error' });
+			toasts.show(saveProblem(error, COPY.remove.failed), { tone: 'error', failure: error });
 		}
 	}
 

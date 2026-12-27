@@ -65,7 +65,7 @@ export async function setKeptLocal(
 			error instanceof ApiError && error.detail
 				? error.detail
 				: "The enrichment choice couldn't be changed",
-			{ tone: 'error' }
+			{ tone: 'error', failure: error }
 		);
 		return null;
 	}

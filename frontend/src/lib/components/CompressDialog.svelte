@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { faultOr } from '$lib/api/fault';
 	import { filesSaid as counted } from '$lib/entity/entity-counts';
 	/*
 	 * What to compress to, asked before any of it is encoded.
@@ -131,13 +132,14 @@
 	let sampling = $state(false);
 	let sampleAt = $state<string | null>(null);
 	let sampleFailed = $state(false);
+	let sampleFailure = $state<unknown>(null);
 	/* The whole copy's size, off the sample's own. */
 	let measured = $state<number | null>(null);
 
 	async function showASample(): Promise<void> {
 		sampling = true;
 		sampleAt = null;
-		sampleFailed = false;
+		[sampleFailed, sampleFailure] = [false, null];
 		measured = null;
 		try {
 			const started = await askForSample(assetIds[0], request);
@@ -146,8 +148,8 @@
 			if (bytes === null) return;
 			sampleAt = sampleUrl(started.job_id);
 			measured = wholeCopy(bytes, started);
-		} catch {
-			sampleFailed = true;
+		} catch (error) {
+			[sampleFailed, sampleFailure] = [true, error];
 		} finally {
 			sampling = false;
 		}
@@ -184,10 +186,13 @@
 			.then((result) => {
 				if (mine === turn) answer = result;
 			})
-			.catch(() => {
+			.catch((error: unknown) => {
 				if (mine !== turn) return;
 				answer = null;
-				failed = "Sift couldn't work out the result. Change a setting to try again.";
+				failed = faultOr(
+					error,
+					"Sift couldn't work out the result. Change a setting to try again."
+				);
 			})
 			.finally(() => {
 				if (mine === turn) asking = false;
@@ -268,8 +273,8 @@
 						: `Compressing ${counted(result.started)} in the background`
 			);
 			onqueued?.(result.started);
-		} catch {
-			toasts.show("Sift couldn't start compressing", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't start compressing", { tone: 'error', failure: error });
 		} finally {
 			starting = false;
 		}
@@ -350,7 +355,7 @@
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video src={sampleAt} controls autoplay muted {@attach letGo}></video>
 					{:else if sampleFailed}
-						<Problem message="Sift couldn't create the sample." />
+						<Problem failure={sampleFailure} message="Sift couldn't create the sample." />
 					{/if}
 				</div>
 			{/if}

@@ -63,8 +63,8 @@
 			choices = groups.map(({ id, name }) => ({ id, name }));
 			guest = user;
 			open = true;
-		} catch {
-			if (mine === asked) toasts.show(WORDS.notLoaded, { tone: 'error' });
+		} catch (error) {
+			if (mine === asked) toasts.show(WORDS.notLoaded, { tone: 'error', failure: error });
 		}
 	}
 
@@ -84,7 +84,7 @@
 				landed.push(group.name);
 			}
 		} catch (error) {
-			toasts.show(saveProblem(error, sorry), { tone: 'error' });
+			toasts.show(saveProblem(error, sorry), { tone: 'error', failure: error });
 		}
 		if (landed.length > 0) toasts.show(said(username, groupsSaid(landed)), { tone: 'success' });
 		// Rung after a refusal too: a group created for this guest is there whether they joined it.

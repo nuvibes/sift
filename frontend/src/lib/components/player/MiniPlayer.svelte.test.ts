@@ -869,7 +869,8 @@ describe('stepping past a file the server will not give', () => {
 
 			await vi.waitFor(() =>
 				expect(said).toHaveBeenCalledWith(`Sift couldn't open the ${which} file. Try again.`, {
-					tone: 'error'
+					tone: 'error',
+					failure: expect.anything()
 				})
 			);
 			expect(mini.asset?.id).toBe('asset-2');

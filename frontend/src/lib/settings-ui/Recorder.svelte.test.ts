@@ -232,7 +232,9 @@ describe('keeping a recording', () => {
 		vi.spyOn(api, 'get').mockRejectedValue(new Error('no'));
 		open({}, recording());
 		button(COPY.save)!.click();
-		await vi.waitFor(() => expect(said).toEqual([[COPY.cannotSave, { tone: 'error' }]]));
+		await vi.waitFor(() =>
+			expect(said).toEqual([[COPY.cannotSave, { tone: 'error', failure: expect.anything() }]])
+		);
 		expect(downloaded).toEqual([]);
 	});
 

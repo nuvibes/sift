@@ -91,6 +91,14 @@ describe('a fault in Sift itself, which its log can explain', () => {
 		}
 	});
 
+	it('finds the reference in the sentence where a screen kept only that', () => {
+		signedInAs('admin');
+		const line = render(SAID);
+
+		expect(words(line)).toBe(`${SAID} Open the log`);
+		expect(line?.querySelector('a')?.getAttribute('href')).toContain(`find=${REFERENCE}`);
+	});
+
 	it('draws nothing for a failure the screen no longer shows', () => {
 		signedInAs('admin');
 		expect(render(null, fault())).toBeNull();

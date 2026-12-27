@@ -21,6 +21,7 @@
 
 	let granted = $state<Granted | null>(null);
 	let failed = $state(false);
+	let failure = $state<unknown>(null);
 	/* Which kind is open, under which heading: one at a time, as a row opens on the pane. */
 	let open = $state<string | null>(null);
 	/* Bumped after a share is written, so an open list reads again. */
@@ -33,8 +34,8 @@
 		try {
 			granted = await readGranted(user);
 			failed = false;
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		}
 	}
 	onMount(() => void load());
@@ -125,7 +126,10 @@
 {/snippet}
 
 {#if failed}
-	<Problem message="What this guest can see couldn't be loaded. Reload the page to try again." />
+	<Problem
+		{failure}
+		message="What this guest can see couldn't be loaded. Reload the page to try again."
+	/>
 {:else if granted === null}
 	<Empty busy scope="block">{GRANTS_PAGE.loading}</Empty>
 {:else if granted.role === 'admin'}

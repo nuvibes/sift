@@ -22,15 +22,26 @@
 	import { givePressSize } from './press-size';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { IconName } from '$lib/design/icons';
-	import type { ToastTone } from '$lib/shell/toasts.svelte';
+	import type { Toast, ToastTone } from '$lib/shell/toasts.svelte';
 	import { finishedDownloads } from '$lib/shell/toasts-downloads.svelte';
 	import { benchmarkRun } from '$lib/shell/toasts-benchmark.svelte';
 	import { session } from '$lib/shell/session.svelte';
+	import { openSettings } from '$lib/settings-ui/settings-view';
 
 	/* A finished download is said here on every screen, once an admin is signed in. */
 	$effect(() => finishedDownloads.follow(session.adminUnlocked));
 	/* The first-folder benchmark: that it runs, and what it set, in every admin window. */
 	$effect(() => benchmarkRun.follow(session.adminUnlocked));
+
+	/* Where `Problem`'s link goes. A toast's own action, where it has one, is kept instead. */
+	function actionOf(toast: Toast): Toast['action'] {
+		const { reference } = toast;
+		if (toast.action || reference === undefined || !session.isAdmin) return toast.action;
+		return {
+			label: 'Open the log',
+			run: () => openSettings('logs', 'activity.log.lines', undefined, reference)
+		};
+	}
 
 	/* A toast is itself small: a press in its sentence is the small one (`press-size`). */
 	givePressSize('small');
@@ -45,6 +56,7 @@
 <!-- Rendered once, by the layout; polite, since these report what already happened. -->
 <div class="toaster" role="status" aria-live="polite">
 	{#each toasts.items as toast (toast.id)}
+		{@const action = actionOf(toast)}
 		<!--
 		They rise in and fade out, as every small surface does: a toast carries the only Undo.
 		-->
@@ -80,16 +92,16 @@
 			</span>
 
 			<!-- Named by what they act on, so stacked buttons can be told apart. -->
-			{#if toast.action}
+			{#if action}
 				<button
 					class="action"
-					aria-label="{toast.action.label}: {toast.message}"
+					aria-label="{action.label}: {toast.message}"
 					onclick={() => {
-						toast.action?.run();
+						action.run();
 						toasts.dismiss(toast.id);
 					}}
 				>
-					{toast.action.label}
+					{action.label}
 				</button>
 			{/if}
 

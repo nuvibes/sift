@@ -155,7 +155,10 @@ describe('Save a copy', () => {
 		await save();
 
 		await eventually(() =>
-			expect(toasts.show).toHaveBeenCalledWith("Sift couldn't save the copy", { tone: 'error' })
+			expect(toasts.show).toHaveBeenCalledWith("Sift couldn't save the copy", {
+				tone: 'error',
+				failure: expect.anything()
+			})
 		);
 		expect(onqueued).not.toHaveBeenCalled();
 	});

@@ -2,8 +2,8 @@
 	import {
 		Button,
 		ConfirmDialog,
-		Empty,
 		Panel,
+		Problem,
 		SectionHeading,
 		Skeleton,
 		Switch
@@ -191,7 +191,7 @@
 		} catch (error) {
 			installingThere = null;
 			const said = error instanceof ApiError ? (error.detail ?? error.message) : REFUSALS.failed!;
-			toasts.show(said, { tone: 'error' });
+			toasts.show(said, { tone: 'error', failure: error });
 			return;
 		}
 		installingThere = 'updating';
@@ -428,7 +428,7 @@
 		</section>
 	{/if}
 {:else if updates.unavailable}
-	<Empty scope="block">{COPY.unavailable}</Empty>
+	<Problem failure={updates.failure} message={COPY.unavailable} />
 {/if}
 
 {#if session.isAdmin && hidden}

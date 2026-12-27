@@ -118,7 +118,10 @@ it("says why in the server's words when the choice is refused", async () => {
 	mocks.list.setWhen.mockRejectedValue(new ApiError(403, 'refused', 'Only an admin can.'));
 	await draw([task()], false);
 	await choose('Only when you press');
-	expect(mocks.show).toHaveBeenCalledExactlyOnceWith('Only an admin can.', { tone: 'error' });
+	expect(mocks.show).toHaveBeenCalledExactlyOnceWith('Only an admin can.', {
+		tone: 'error',
+		failure: expect.anything()
+	});
 });
 
 it('says the task could not be loaded only once the list has failed', async () => {

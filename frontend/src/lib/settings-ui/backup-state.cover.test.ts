@@ -80,7 +80,10 @@ it.each([
 		expect(view.pending).toBeNull();
 		expect(view.daily).toBe(7);
 		expect(mocks.put).not.toHaveBeenCalled();
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(words, { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(words, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	}
 );
 

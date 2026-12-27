@@ -84,9 +84,10 @@
 				}
 			});
 			await load();
-		} catch {
+		} catch (error) {
 			toasts.show([thing('site', one.id, one.name), " couldn't be changed. Try again."], {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		} finally {
 			busy = null;

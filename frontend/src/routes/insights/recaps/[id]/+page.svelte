@@ -242,8 +242,8 @@
 			filming = { ...filming, encoding: true };
 			const mp4 = await encodeFilm(recap.id, filmOf(frames));
 			await deliver(mp4, filmName(recap.period));
-		} catch {
-			toasts.show("The video couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("The video couldn't be saved", { tone: 'error', failure: error });
 		} finally {
 			staged = null;
 			filming = null;
@@ -294,8 +294,8 @@
 			takenOut = ids;
 			leaving = null;
 			await read(id);
-		} catch {
-			toasts.show("Your change to this recap couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your change to this recap couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -322,8 +322,8 @@
 			keepTicks = new Set(
 				lists.lists.filter((one) => one.ticked && !one.kept).map((one) => one.key)
 			);
-		} catch {
-			toasts.show("Keep as Collections couldn't be opened", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Keep as Collections couldn't be opened", { tone: 'error', failure: error });
 		}
 	}
 
@@ -348,8 +348,8 @@
 			toasts.show(kept.length ? ['Sift created ', ...named] : 'Nothing new to keep', {
 				tone: 'success'
 			});
-		} catch {
-			toasts.show("The Collections couldn't be created", { tone: 'error' });
+		} catch (error) {
+			toasts.show("The Collections couldn't be created", { tone: 'error', failure: error });
 		} finally {
 			keeping = false;
 		}

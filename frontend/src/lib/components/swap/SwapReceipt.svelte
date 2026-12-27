@@ -10,7 +10,7 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError, isMissing } from '$lib/api/client';
-	import { ConfirmDialog, Empty, Skeleton } from '$lib/components/common';
+	import { ConfirmDialog, Empty, Problem, Skeleton } from '$lib/components/common';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import SwapReceiptCard from './SwapReceiptCard.svelte';
@@ -34,6 +34,7 @@
 	let receipt = $state<SwapReceipt | null>(null);
 	let missing = $state(false);
 	let failed = $state(false);
+	let failure = $state<unknown>(null);
 	let undoing = $state(false);
 	let problem = $state<string | null>(null);
 	let asking = $state(false);
@@ -54,7 +55,7 @@
 				if (!stopped) receipt = read;
 			} catch (error) {
 				if (stopped) return;
-				if (!isMissing(error)) failed = true;
+				if (!isMissing(error)) [failed, failure] = [true, error];
 				else if (left > 1) timer = setTimeout(() => void look(left - 1), LOOK_AGAIN_MS);
 				else missing = true;
 			}
@@ -123,7 +124,7 @@
 {:else if missing}
 	<Empty icon="swap_horiz" scope="block">Sift kept no receipt for this swap.</Empty>
 {:else if failed}
-	<Empty icon="swap_horiz" scope="block">The receipt couldn't be read. Try again later.</Empty>
+	<Problem {failure} message="The receipt couldn't be read. Try again later." />
 {:else}
 	<Skeleton lines={4} />
 {/if}

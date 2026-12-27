@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* Performance: this device, and how Sift is doing on it. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -202,8 +203,8 @@
 			await api.post(`/jobs/${job}/cancel`);
 			canceled = selfTest?.measured ?? false;
 			await refresh();
-		} catch {
-			testProblem = COPY.measure.cannotCancel;
+		} catch (error) {
+			testProblem = faultOr(error, COPY.measure.cannotCancel);
 		} finally {
 			canceling = false;
 		}

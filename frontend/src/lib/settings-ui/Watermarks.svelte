@@ -3,6 +3,7 @@
 	it can run, what it has read, and the two controls.
 -->
 <script lang="ts">
+	import { faultOr } from '$lib/api/fault';
 	import { runsOn } from './runs-on.svelte';
 	import { onMount } from 'svelte';
 	import { ConfirmDialog, Problem, ProgressBar } from '$lib/components/common';
@@ -92,7 +93,7 @@
 			entries = new Map(entries);
 			// The server's own words when it sent any. Choosing a graphics card this installation
 			// cannot drive is refused with a sentence saying so, and a generic message would hide it.
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 
@@ -107,8 +108,8 @@
 		try {
 			const started = await fetchWatermarkModels(again);
 			modelFetch.follow(started.job_id);
-		} catch {
-			modelFetch.couldNotStart(COPY.models.couldNotStart);
+		} catch (error) {
+			modelFetch.couldNotStart(faultOr(error, COPY.models.couldNotStart));
 		}
 	}
 
@@ -120,7 +121,7 @@
 			toasts.show(`${gone.removed} watermark results deleted. Sites on your files didn't change.`);
 			status = await watermarkStatus().catch(() => status);
 		} catch (error) {
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 

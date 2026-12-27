@@ -235,9 +235,10 @@
 	async function doPause(which: Which, paused: boolean, title: string): Promise<void> {
 		try {
 			await queue.pause(which, paused);
-		} catch {
+		} catch (error) {
 			toasts.show(paused ? `Couldn't pause ${title}` : `Couldn't resume ${title}`, {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		}
 	}
@@ -268,8 +269,8 @@
 		try {
 			const { count, task } = await queue.cancelWork(asked.which);
 			sayCanceled(count, task);
-		} catch {
-			toasts.show(`Couldn't cancel ${asked.title}`, { tone: 'error' });
+		} catch (error) {
+			toasts.show(`Couldn't cancel ${asked.title}`, { tone: 'error', failure: error });
 		}
 	}
 
@@ -293,18 +294,18 @@
 		if (!job) return;
 		try {
 			await queue.cancel(job.id);
-		} catch {
+		} catch (error) {
 			// Never auto-dismissed, by the toaster's own rule: an action that did not happen is
 			// exactly the message worth not missing.
-			toasts.show(["Couldn't cancel ", named(job)], { tone: 'error' });
+			toasts.show(["Couldn't cancel ", named(job)], { tone: 'error', failure: error });
 		}
 	}
 
 	async function doRetry(job: Job) {
 		try {
 			await queue.retry(job.id);
-		} catch {
-			toasts.show(["Couldn't run ", named(job), ' again'], { tone: 'error' });
+		} catch (error) {
+			toasts.show(["Couldn't run ", named(job), ' again'], { tone: 'error', failure: error });
 		}
 	}
 
@@ -321,8 +322,8 @@
 					: `${counted(count)} tasks are queued to run again`,
 				{ tone: 'success' }
 			);
-		} catch {
-			toasts.show("Couldn't run the failed tasks again", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Couldn't run the failed tasks again", { tone: 'error', failure: error });
 		} finally {
 			retryingAll = false;
 		}
@@ -379,8 +380,8 @@
 					: `${count.toLocaleString()} canceled tasks were cleared`,
 				{ tone: 'success' }
 			);
-		} catch {
-			toasts.show("Couldn't clear the tasks", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Couldn't clear the tasks", { tone: 'error', failure: error });
 		} finally {
 			clearingCanceled = false;
 		}
@@ -396,8 +397,8 @@
 					: `${count.toLocaleString()} canceled tasks resumed`,
 				{ tone: 'success' }
 			);
-		} catch {
-			toasts.show("Couldn't resume the canceled tasks", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Couldn't resume the canceled tasks", { tone: 'error', failure: error });
 		} finally {
 			startingCanceled = false;
 		}
@@ -408,8 +409,8 @@
 		try {
 			const { count, task } = await queue.cancelAll();
 			sayCanceled(count, task);
-		} catch {
-			toasts.show("Couldn't cancel the tasks", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Couldn't cancel the tasks", { tone: 'error', failure: error });
 		} finally {
 			cancelingAll = false;
 		}
@@ -425,8 +426,8 @@
 					: `${counted(count)} failed tasks were cleared`,
 				{ tone: 'success' }
 			);
-		} catch {
-			toasts.show("Couldn't clear the tasks", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Couldn't clear the tasks", { tone: 'error', failure: error });
 		} finally {
 			clearingAll = false;
 		}

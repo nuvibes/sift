@@ -264,7 +264,7 @@
 		<Skeleton lines={3} />
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
-		<Problem message={COPY.notLoaded} />
+		<Problem failure={view.failure} message={COPY.notLoaded} />
 	{:else}
 		<!-- When to run first, then what is about the file: how many to keep and where. The When
 		     and its two rows are the task's own, changed here and nowhere else: its row on Tasks

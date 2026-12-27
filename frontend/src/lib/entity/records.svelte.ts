@@ -1,5 +1,6 @@
 /* What a person, a site, a tag or a file is made of, as the server describes it. */
 
+import { faultOr } from '$lib/api/fault';
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { pageOf, type EntityKind } from '$lib/entity/related.svelte';
@@ -165,7 +166,7 @@ export function saveProblem(failure: unknown, ours = "Your changes couldn't be s
 	if (failure instanceof ApiError && failure.said) return failure.message;
 	if (failure instanceof ApiError && failure.status === 422 && failure.detail)
 		return failure.detail;
-	return ours;
+	return faultOr(failure, ours);
 }
 
 /* Follow the switch, on the shared instance only, so a test's `Fields` leaves no listener. */

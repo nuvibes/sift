@@ -71,7 +71,10 @@ it('moves an open settings panel to the verdict instead of opening a second', as
 it('says a Stop that did not work, and opens nothing', async () => {
 	await press(() => void (recorder.failed = true));
 	await Promise.resolve();
-	expect(went.said).toHaveBeenCalledWith(COPY.cannotStart, { tone: 'error' });
+	expect(went.said).toHaveBeenCalledWith(COPY.cannotStart, {
+		tone: 'error',
+		failure: null
+	});
 	expect(went.open).not.toHaveBeenCalled();
 });
 

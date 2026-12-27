@@ -145,7 +145,8 @@ describe('an act that does not go through', () => {
 
 		expect(mocks.post).toHaveBeenCalledExactlyOnceWith('/auth/users/u2/sign-out');
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Couldn't sign wren out", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 	});
 
@@ -156,7 +157,8 @@ describe('an act that does not go through', () => {
 		await choose('Create invite link');
 
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Couldn't create a link for wren", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(host.textContent).not.toContain('Invite link for wren');
 	});
@@ -172,7 +174,8 @@ describe('an act that does not go through', () => {
 		await settle();
 
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Couldn't cancel the link for wren", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(cancel?.isConnected).toBe(true);
 		expect(cancel?.disabled).toBe(false);

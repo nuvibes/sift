@@ -556,7 +556,7 @@ export class WallVerbs {
 			this.#around.changed();
 		} catch (error) {
 			putBack();
-			toasts.show(renameRefusal(facts.one, wanted, error), { tone: 'error' });
+			toasts.show(renameRefusal(facts.one, wanted, error), { tone: 'error', failure: error });
 		}
 	}
 
@@ -609,7 +609,7 @@ export class WallVerbs {
 				await api.del(`/${facts.wall}/${row.id}` as ApiPath);
 			}
 			this.#around.clear();
-		} catch {
+		} catch (error) {
 			toasts.show(
 				rows.length === 1
 					? `That ${facts.one} couldn't be deleted`
@@ -617,7 +617,8 @@ export class WallVerbs {
 							thing(this.#around.kind(), at.id, at.name),
 							" couldn't be deleted, so Sift stopped there"
 						],
-				{ tone: 'error' }
+				// Several names the one it stopped at, which a fault's own sentence can't.
+				{ tone: 'error', failure: rows.length === 1 ? error : undefined }
 			);
 		} finally {
 			this.confirming = [];
@@ -670,8 +671,8 @@ export class WallVerbs {
 		for (const id of ids) {
 			try {
 				await api.put(`/${facts.wall}/${id}/${what}` as ApiPath, { body });
-			} catch {
-				toasts.show(`Your ${what} couldn't be saved`, { tone: 'error' });
+			} catch (error) {
+				toasts.show(`Your ${what} couldn't be saved`, { tone: 'error', failure: error });
 				return;
 			}
 		}

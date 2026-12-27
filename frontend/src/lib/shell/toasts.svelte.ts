@@ -1,5 +1,6 @@
 /* The app saying something happened: the quiet half; never how a question is asked. */
 
+import { faultIn } from '$lib/api/fault';
 import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { IconName } from '$lib/design/icons';
@@ -42,6 +43,13 @@ function piecesOf(words: ToastWords): { message: string; pieces: HistoryPiece[] 
 	return { message: said.slice(0, said.length - cut), pieces: pieces.filter((one) => one.text) };
 }
 
+/** The words, or a fault's own in their place. A sentence kept of one has its reference in it. */
+function saidOf(words: ToastWords, failure: unknown) {
+	const fault = faultIn(failure);
+	const said = piecesOf(fault?.said ?? words);
+	return { ...said, reference: (fault ?? faultIn(said.message))?.reference };
+}
+
 interface ToastAction {
 	label: string;
 	run: () => void;
@@ -63,6 +71,8 @@ interface Toast {
 	/* Does NOT leave on its own: the message must outlast the work. See `settle`. */
 	progress?: ToastProgress;
 	pieces: HistoryPiece[];
+	/** A fault in Sift itself: what the log calls it, so an admin is offered its line there. */
+	reference?: string;
 	/** For a toast reporting work in flight, where the tone's glyph would be wrong. */
 	icon?: IconName;
 }
@@ -92,12 +102,16 @@ class Toasts {
 			close?: ToastAction;
 			progress?: ToastProgress;
 			icon?: IconName;
+			/** What was caught, as `Problem` takes it: a fault in Sift itself is said in place of
+			 * `words`. */
+			failure?: unknown;
 		} = {}
 	): number {
 		const tone = options.tone ?? 'info';
+		const said = saidOf(words, options.failure);
 		const toast: Toast = {
 			id: this.#nextId++,
-			...piecesOf(words),
+			...said,
 			tone,
 			action: options.action,
 			close: options.close,
@@ -132,13 +146,13 @@ class Toasts {
 	}
 
 	/** The work is over: its presses go with the bar, since there is nothing left to stop. */
-	settle(id: number, words: ToastWords, tone: ToastTone = 'info'): void {
+	settle(id: number, words: ToastWords, tone: ToastTone = 'info', failure?: unknown): void {
 		if (!this.#items.some((toast) => toast.id === id)) return;
 		this.#items = this.#items.map((toast) =>
 			toast.id === id
 				? {
 						...toast,
-						...piecesOf(words),
+						...saidOf(words, failure),
 						tone,
 						progress: undefined,
 						action: undefined,

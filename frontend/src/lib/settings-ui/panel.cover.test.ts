@@ -61,7 +61,8 @@ describe('a setting that is saved', () => {
 		await saving;
 		expect(panel.value('player.resume')).toBe(false);
 		expect(show).toHaveBeenCalledExactlyOnceWith("That setting couldn't be saved", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 	});
 });

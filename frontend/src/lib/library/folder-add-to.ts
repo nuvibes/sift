@@ -54,7 +54,7 @@ function refused(name: string | ToastPiece, why: unknown): void {
 		toasts.show([name, ' has no files to add']);
 		return;
 	}
-	toasts.show(["Sift couldn't read the files in ", name], { tone: 'error' });
+	toasts.show(["Sift couldn't read the files in ", name], { tone: 'error', failure: why });
 }
 
 /** The two places a folder is NAMED as, by the row's id in the declaration (`grid/verbs.ts`). */
@@ -76,7 +76,8 @@ export function namingFolder(folderId: string): NameFolder {
 			return 'landed';
 		} catch (error) {
 			toasts.show(error instanceof Error ? error.message : "Sift couldn't add the files", {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 			return 'refused';
 		}

@@ -52,10 +52,10 @@
 			presets.asking = null;
 		} catch (failure) {
 			// A name already used is an answer somebody acts on, in the server's own sentence.
-			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error' });
+			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error', failure });
 			else {
 				const ours = over ? "That Saved Layout couldn't be updated" : "This wall couldn't be saved";
-				toasts.show(saveProblem(failure, ours), { tone: 'error' });
+				toasts.show(saveProblem(failure, ours), { tone: 'error', failure });
 			}
 		} finally {
 			keeping = false;

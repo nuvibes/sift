@@ -76,6 +76,8 @@ export class GrantedList {
 	at = $state(0);
 	loaded = $state(false);
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 
 	readonly #user: string;
 	readonly #kind: ShareableType;
@@ -138,8 +140,8 @@ export class GrantedList {
 			this.at = at;
 			this.loaded = true;
 			this.failed = false;
-		} catch {
-			this.failed = true;
+		} catch (error) {
+			[this.failed, this.failure] = [true, error];
 		}
 	}
 }

@@ -76,6 +76,8 @@ class RecorderStore {
 	failed = $state(false);
 	/** A read that did not work; the next read that works clears it. */
 	unread = $state(false);
+	/** What was caught for either. */
+	failure = $state<unknown>(null);
 	/** The recording this browser started, while it runs. */
 	mine = $state<string | null>(null);
 	private collector: Collector | null = null;
@@ -91,8 +93,8 @@ class RecorderStore {
 		try {
 			this.state = await api.get<RecorderState>('/diagnosis');
 			this.unread = false;
-		} catch {
-			this.unread = true;
+		} catch (error) {
+			[this.unread, this.failure] = [true, error];
 		}
 	}
 
@@ -114,8 +116,8 @@ class RecorderStore {
 			// The server closes the window by itself; this browser then sends its half at once.
 			this.ends = setTimeout(() => void this.stop(), started.most_seconds * 1000);
 			await this.load();
-		} catch {
-			this.failed = true;
+		} catch (error) {
+			[this.failed, this.failure] = [true, error];
 		} finally {
 			this.busy = false;
 		}
@@ -155,8 +157,8 @@ class RecorderStore {
 			const verdict = await api.post<Recording>(`/diagnosis/${id}/stop`, { body: { browser } });
 			this.asked += 1;
 			this.shown = verdict;
-		} catch {
-			this.failed = true;
+		} catch (error) {
+			[this.failed, this.failure] = [true, error];
 		} finally {
 			this.busy = false;
 			await this.load();

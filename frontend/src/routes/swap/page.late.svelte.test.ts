@@ -164,7 +164,10 @@ describe.each(ACTS)('%s, answered for the swap just left', (_name, over, act) =>
 		writes.pop()!.refuse(new ApiError(409, 'That swap is over.'));
 		await settle();
 		expect(said()).not.toContain('That swap is over.');
-		expect(mocks.show).toHaveBeenCalledWith('That swap is over.', { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledWith('That swap is over.', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 
 	it("does not hold the open one's buttons, nor let them go mid-press", async () => {

@@ -51,6 +51,7 @@
 	 * (`chosen` and `shareBoxes` are bound out; there is no Start). `initial` is what it picked in
 	 * swap mode before it pasted the token, which the pickers start from.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount, untrack } from 'svelte';
 	import {
 		Button,
@@ -235,8 +236,8 @@
 		try {
 			const answer = await picker.ask('');
 			if (mine === opening) choices = answer;
-		} catch {
-			if (mine === opening) problem = "The list couldn't be loaded. Try again.";
+		} catch (error) {
+			if (mine === opening) problem = faultOr(error, "The list couldn't be loaded. Try again.");
 		}
 	}
 

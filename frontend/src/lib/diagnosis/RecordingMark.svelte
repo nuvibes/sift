@@ -14,7 +14,8 @@
 	/* Stop is pressed to read the verdict, so the press ends on it, whatever page it was made on. */
 	async function stop() {
 		await recorder.stop();
-		if (recorder.failed) return void toasts.show(COPY.cannotStart, { tone: 'error' });
+		if (recorder.failed)
+			return void toasts.show(COPY.cannotStart, { tone: 'error', failure: recorder.failure });
 		if (recorder.shown === null) return;
 		const [{ section, show }] = SEARCHABLE;
 		if (page.state.settings) showSettingsSection(section, VERDICT_KEY, show);

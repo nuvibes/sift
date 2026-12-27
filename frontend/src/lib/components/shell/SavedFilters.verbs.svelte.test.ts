@@ -147,7 +147,10 @@ describe('Rename', () => {
 		vi.mocked(savedSearches.rename).mockRejectedValue(new ApiError(409, 'Conflict', taken));
 		draw();
 		await rename('Harbor', 'Enter');
-		expect(show).toHaveBeenCalledExactlyOnceWith(taken, { tone: 'error' });
+		expect(show).toHaveBeenCalledExactlyOnceWith(taken, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 
 	it('is drawn in the screen that fills the window, where one does', async () => {
@@ -205,10 +208,13 @@ it('says which verb was refused', async () => {
 	await pick('Delete');
 	expect(savedSearches.remove).toHaveBeenCalledWith('one');
 	expect(show.mock.calls).toEqual([
-		["Sift couldn't rename the filter", { tone: 'error' }],
-		["Sift couldn't save the filter", { tone: 'error' }],
-		["Sift couldn't change what this page opens with", { tone: 'error' }],
-		["Sift couldn't delete the filter", { tone: 'error' }]
+		["Sift couldn't rename the filter", { tone: 'error', failure: expect.anything() }],
+		["Sift couldn't save the filter", { tone: 'error', failure: expect.anything() }],
+		[
+			"Sift couldn't change what this page opens with",
+			{ tone: 'error', failure: expect.anything() }
+		],
+		["Sift couldn't delete the filter", { tone: 'error', failure: expect.anything() }]
 	]);
 });
 
@@ -224,5 +230,7 @@ it("says the server's own sentence where a refusal has one", async () => {
 	await pick('Update from current filters');
 	await pick('Open this page with this filter');
 	await pick('Delete');
-	expect(show.mock.calls).toEqual(Array(4).fill([said, { tone: 'error' }]));
+	expect(show.mock.calls).toEqual(
+		Array(4).fill([said, { tone: 'error', failure: expect.anything() }])
+	);
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { faultOr } from '$lib/api/fault';
 	import { Problem } from '$lib/components/common';
 	/* How downloading behaves, set once: the registered rows of Settings, Downloads. */
 	import { onMount } from 'svelte';
@@ -76,8 +77,8 @@
 			const sections = await fetchSettings();
 			entries = sections.find((one) => one.name === SECTION)?.settings ?? [];
 			problem = null;
-		} catch {
-			problem = COPY.cannotLoad;
+		} catch (error) {
+			problem = faultOr(error, COPY.cannotLoad);
 		}
 		try {
 			const hardware =
@@ -135,9 +136,9 @@
 		entries = entries.map((one) => (one.key === key ? { ...one, value } : one));
 		try {
 			await saveSettings({ [key]: value });
-		} catch {
+		} catch (error) {
 			entries = before;
-			toasts.show(COPY.notSaved, { tone: 'error' });
+			toasts.show(COPY.notSaved, { tone: 'error', failure: error });
 		}
 	}
 </script>

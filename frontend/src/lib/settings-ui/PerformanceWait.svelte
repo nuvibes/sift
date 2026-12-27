@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* A benchmark going: how far, the time left counted down every second, and the press that
 	   stops it (Skip on a first folder's wait; the Performance pane has its Cancel by its Run). */
+	import { faultOr } from '$lib/api/fault';
 	import { onDestroy } from 'svelte';
 	import { api } from '$lib/api/client';
 	import Button from '$lib/components/common/Button.svelte';
@@ -50,8 +51,8 @@
 		try {
 			await api.post(`/jobs/${jobId}/cancel`);
 			onstopped?.();
-		} catch {
-			problem = COPY.measure.cannotCancel;
+		} catch (error) {
+			problem = faultOr(error, COPY.measure.cannotCancel);
 		} finally {
 			stopping = false;
 		}

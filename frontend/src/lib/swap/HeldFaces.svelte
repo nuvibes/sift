@@ -62,9 +62,10 @@
 					: `${counted(answer.added)} facial fingerprints`;
 			toasts.show([`Added ${added} to `, thing('person', personId, name)]);
 			onadded?.(answer.added);
-		} catch {
+		} catch (error) {
 			toasts.show("The facial fingerprints couldn't be added. Try again in a moment.", {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		} finally {
 			adding = false;

@@ -17,6 +17,7 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { faultIn } from '$lib/api/fault';
 	import { session } from '$lib/shell/session.svelte';
 	import SettingLink from './SettingLink.svelte';
 	/*
@@ -37,11 +38,8 @@
 
 	let { message, failure, action, id }: Props = $props();
 
-	const fault = $derived(
-		failure instanceof Error && 'reference' in failure && typeof failure.reference === 'string'
-			? { said: failure.message, reference: failure.reference }
-			: null
-	);
+	/* A screen that kept only the sentence has the reference in it. */
+	const fault = $derived(faultIn(failure) ?? faultIn(message));
 </script>
 
 {#if message}

@@ -26,8 +26,8 @@ it("says the server's reason, or its own where there is none, and changes nothin
 	await createSetsFrom(['f1'], onchanged);
 	await createSetsFrom(['f1'], onchanged);
 	expect(mocks.show.mock.calls).toEqual([
-		['A scan is running.', { tone: 'error' }],
-		['No Photo Set could be created', { tone: 'error' }]
+		['A scan is running.', { tone: 'error', failure: expect.anything() }],
+		['No Photo Set could be created', { tone: 'error', failure: expect.anything() }]
 	]);
 	expect(onchanged).not.toHaveBeenCalled();
 });
@@ -46,12 +46,16 @@ it('says why an Undo did not go through, and leaves the screen as it is', async 
 	mocks.undo.mockRejectedValueOnce(REFUSED).mockRejectedValueOnce(DROPPED);
 	action.run();
 	await vi.waitFor(() =>
-		expect(mocks.show).toHaveBeenLastCalledWith('A scan is running.', { tone: 'error' })
+		expect(mocks.show).toHaveBeenLastCalledWith('A scan is running.', {
+			tone: 'error',
+			failure: expect.anything()
+		})
 	);
 	action.run();
 	await vi.waitFor(() =>
 		expect(mocks.show).toHaveBeenLastCalledWith("Sift couldn't undo creating the Photo Sets", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		})
 	);
 	expect(onchanged).toHaveBeenCalledTimes(1);

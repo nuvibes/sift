@@ -27,6 +27,8 @@ export interface InboxLike {
 	readonly messages: readonly Message[];
 	readonly total: number;
 	readonly state: ListState;
+	/** What was caught where the state is `failed`, for the problem line. */
+	readonly failure?: unknown;
 	open(): Promise<void>;
 	close(): void;
 	more(): Promise<void>;
@@ -47,6 +49,7 @@ export class Inbox implements InboxLike {
 	messages = $state<Message[]>([]);
 	total = $state(0);
 	state = $state<ListState>('idle');
+	failure = $state<unknown>(null);
 
 	#open = false;
 	#started = false;
@@ -125,8 +128,8 @@ export class Inbox implements InboxLike {
 			this.total = page.total;
 			this.unread = page.unread;
 			this.state = 'read';
-		} catch {
-			if (replace && ask === this.#asked) this.state = 'failed';
+		} catch (error) {
+			if (replace && ask === this.#asked) [this.state, this.failure] = ['failed', error];
 		}
 	}
 
@@ -164,7 +167,7 @@ export class Inbox implements InboxLike {
 		} catch (error) {
 			/* A refusal the person can act on is said; the row comes back as it stands. */
 			const words = error instanceof ApiError ? error.detail : undefined;
-			toasts.show(words ?? MESSAGES.notAnswered, { tone: 'error' });
+			toasts.show(words ?? MESSAGES.notAnswered, { tone: 'error', failure: error });
 		} finally {
 			await this.again();
 		}

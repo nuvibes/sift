@@ -45,7 +45,7 @@ class ArtistRename {
 				error instanceof ApiError && error.status === 404
 					? 'No song you can see credits that artist any more'
 					: "That name couldn't be saved",
-				{ tone: 'error' }
+				{ tone: 'error', failure: error }
 			);
 			return;
 		}

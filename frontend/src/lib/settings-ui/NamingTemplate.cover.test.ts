@@ -135,7 +135,10 @@ describe('the download folder', () => {
 
 		await pick(COPY.defaultFolder, 'Stills');
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith('That folder is gone.', { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith('That folder is gone.', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(chooser(COPY.defaultFolder)?.textContent).toContain('Clips');
 	});
 
@@ -172,7 +175,10 @@ describe('the download folder', () => {
 		explorer.click();
 
 		await vi.waitFor(() =>
-			expect(mocks.show).toHaveBeenCalledExactlyOnceWith(sentence, { tone: 'error' })
+			expect(mocks.show).toHaveBeenCalledExactlyOnceWith(sentence, {
+				tone: 'error',
+				failure: expect.anything()
+			})
 		);
 		await settle();
 		expect(mocks.put).not.toHaveBeenCalled();
@@ -259,7 +265,10 @@ describe('a Site', () => {
 
 		await pick(COPY.folderFor('YouTube'), 'Clips');
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notSaved, { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notSaved, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(chooser(COPY.folderFor('YouTube'))?.textContent).toContain('Stills');
 	});
 
@@ -271,7 +280,10 @@ describe('a Site', () => {
 		await settle();
 
 		expect(mocks.del).toHaveBeenCalledExactlyOnceWith('/site-options/youtube');
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notUndone, { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notUndone, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(cards()).toEqual(['YouTube']);
 	});
 });

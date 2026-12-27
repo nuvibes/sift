@@ -3,7 +3,7 @@
 	 * Why this is hidden and the way back out, nothing about sharing. The list is empty while the
 	 * vault is shut, since its names are the concealed things.
 	 */
-	import { Button, Modal } from '$lib/components/common';
+	import { Button, Modal, Problem } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { HIDDEN_VERB } from '$lib/library/sharing-marks';
@@ -30,6 +30,7 @@
 	let sources = $state<VaultSource[]>([]);
 	let loading = $state(false);
 	let failed = $state(false);
+	let failure = $state<unknown>(null);
 	let taking = $state<string | null>(null);
 
 	/* Asked again whenever the vault moves (`generation`). */
@@ -48,8 +49,8 @@
 			.then((found) => {
 				if (current) sources = found;
 			})
-			.catch(() => {
-				if (current) failed = true;
+			.catch((error: unknown) => {
+				if (current) [failed, failure] = [true, error];
 			})
 			.finally(() => {
 				if (current) loading = false;
@@ -67,8 +68,8 @@
 			sources = sources.filter((each) => each.source_id !== source.source_id);
 			libraryChanges.changed();
 			if (sources.length === 0) open = false;
-		} catch {
-			toasts.show("Sift couldn't unhide what you chose", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't unhide what you chose", { tone: 'error', failure: error });
 		} finally {
 			taking = null;
 		}
@@ -111,7 +112,7 @@
 	{/if}
 
 	{#if failed}
-		<p class="note" role="alert">Sift couldn't load what hides this {noun}.</p>
+		<Problem {failure} message="Sift couldn't load what hides this {noun}." />
 	{:else if loading}
 		<p class="note">Looking&hellip;</p>
 	{:else if sources.length === 0}

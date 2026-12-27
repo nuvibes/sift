@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* Settings > Updates: which programs do the fetching, and which version of each. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { api } from '$lib/api/client';
@@ -22,6 +23,7 @@
 	let checking = $state(false);
 	let release = $state<Release | null>(null);
 	let checkFailed = $state(false);
+	let failure = $state<unknown>(null);
 
 	async function readTools(): Promise<void> {
 		try {
@@ -64,9 +66,9 @@
 		checkFailed = false;
 		try {
 			release = await api.post<Release>('/download-tools/latest', { body: { tool: 'yt-dlp' } });
-		} catch {
+		} catch (error) {
 			release = null;
-			checkFailed = true;
+			[checkFailed, failure] = [true, error];
 		} finally {
 			checking = false;
 		}
@@ -74,7 +76,7 @@
 
 	/* What pressing the button found, as one sentence. Null until it has been pressed. */
 	const found = $derived.by((): string | null => {
-		if (checkFailed) return COPY.cannotCheck;
+		if (checkFailed) return faultOr(failure, COPY.cannotCheck);
 		if (release === null) return null;
 		if (release.latest === null)
 			return release.problem ? COPY.proxy[release.problem] : COPY.unreachable;

@@ -3,6 +3,7 @@
 	   surface this file hands them, with `:global` from their own files). */
 
 	/* The users who may sign in, and where they come from. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -59,8 +60,8 @@
 			await api.post<void>(`/auth/users/${encodeURIComponent(user.id)}/sign-out`);
 			await load();
 			toasts.show(`${user.username} was signed out everywhere`, { tone: 'success' });
-		} catch {
-			toasts.show(`Couldn't sign ${user.username} out`, { tone: 'error' });
+		} catch (error) {
+			toasts.show(`Couldn't sign ${user.username} out`, { tone: 'error', failure: error });
 		} finally {
 			busy = null;
 		}
@@ -76,8 +77,8 @@
 				link: inviteLink(made.token, values.get(PUBLIC_ADDRESS_KEY), window.location.origin)
 			};
 			await load();
-		} catch {
-			toasts.show(`Couldn't create a link for ${user.username}`, { tone: 'error' });
+		} catch (error) {
+			toasts.show(`Couldn't create a link for ${user.username}`, { tone: 'error', failure: error });
 		} finally {
 			busy = null;
 		}
@@ -108,8 +109,11 @@
 			if (invited?.user.id === user.id) invited = null;
 			await load();
 			toasts.show(`The invite link for ${user.username} was canceled`, { tone: 'success' });
-		} catch {
-			toasts.show(`Couldn't cancel the link for ${user.username}`, { tone: 'error' });
+		} catch (error) {
+			toasts.show(`Couldn't cancel the link for ${user.username}`, {
+				tone: 'error',
+				failure: error
+			});
 		} finally {
 			busy = null;
 		}
@@ -123,6 +127,7 @@
 
 	let users = $state<User[]>([]);
 	let loadFailed = $state(false);
+	let failure = $state<unknown>(null);
 
 	let newUsername = $state('');
 	let newPassword = $state('');
@@ -171,8 +176,8 @@
 			generated =
 				await api.post<components['schemas']['GeneratedUserResponse']>('/auth/users/generate');
 			await load();
-		} catch {
-			toasts.show("Couldn't create a guest", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Couldn't create a guest", { tone: 'error', failure: error });
 		} finally {
 			generating = false;
 		}
@@ -211,7 +216,7 @@
 			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && error.status === 409)
 				renameError = error.detail ?? "That username can't be used.";
-			else renameError = "The username couldn't be saved.";
+			else renameError = faultOr(error, "The username couldn't be saved.");
 		} finally {
 			busy = null;
 		}
@@ -298,8 +303,8 @@
 		try {
 			users = await api.get<User[]>('/auth/users');
 			loadFailed = false;
-		} catch {
-			loadFailed = true;
+		} catch (error) {
+			[loadFailed, failure] = [true, error];
 		}
 	}
 
@@ -329,7 +334,7 @@
 				nameError = error.detail ?? "That username can't be used.";
 			else if (error instanceof ApiError && error.status === 422)
 				passwordError = error.detail ?? "That password doesn't meet the requirements.";
-			else toasts.show("The guest couldn't be created", { tone: 'error' });
+			else toasts.show("The guest couldn't be created", { tone: 'error', failure: error });
 		} finally {
 			creating = false;
 		}
@@ -340,8 +345,8 @@
 		try {
 			await api.put<User>(`/auth/users/${user.id}/disabled`, { body: { disabled } });
 			await load();
-		} catch {
-			toasts.show("That guest's sign-in couldn't be changed", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That guest's sign-in couldn't be changed", { tone: 'error', failure: error });
 		} finally {
 			busy = null;
 		}
@@ -369,7 +374,7 @@
 		} catch (error) {
 			if (error instanceof ApiError && error.status === 422)
 				form.error = error.detail ?? "That password doesn't meet the requirements.";
-			else form.error = "The new password couldn't be saved.";
+			else form.error = faultOr(error, "The new password couldn't be saved.");
 		} finally {
 			busy = null;
 		}
@@ -381,8 +386,8 @@
 			await api.del<void>(`/auth/users/${user.id}`);
 			await load();
 			toasts.show(`${user.username} was deleted`, { tone: 'success' });
-		} catch {
-			toasts.show(`Couldn't delete ${user.username}`, { tone: 'error' });
+		} catch (error) {
+			toasts.show(`Couldn't delete ${user.username}`, { tone: 'error', failure: error });
 		} finally {
 			busy = null;
 		}
@@ -398,7 +403,7 @@
 	</header>
 
 	{#if loadFailed}
-		<Problem message="These users couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="These users couldn't be loaded. Reload the page to try again." />
 	{:else}
 		<SettingGroup
 			heading="New guest"

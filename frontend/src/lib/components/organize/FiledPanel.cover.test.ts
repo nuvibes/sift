@@ -97,7 +97,7 @@ describe('Undo on a folder', () => {
 		await settle();
 
 		expect(mocks.show.mock.calls).toEqual([
-			["Sift couldn't undo adding that folder", { tone: 'error' }]
+			["Sift couldn't undo adding that folder", { tone: 'error', failure: expect.anything() }]
 		]);
 		expect(mocks.decided).not.toHaveBeenCalled();
 		undo().click();

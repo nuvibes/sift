@@ -482,13 +482,17 @@ describe('taking one back', () => {
 		undo.click();
 		await settle();
 		expect(shown).toHaveBeenLastCalledWith('There\'s already a tag called "poolside"', {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 
 		asked.undo.mockRejectedValueOnce(new ApiError(500, 'Something went wrong'));
 		(host.querySelector('.history-row button') as HTMLButtonElement).click();
 		await settle();
-		expect(shown).toHaveBeenLastCalledWith("That change couldn't be undone", { tone: 'error' });
+		expect(shown).toHaveBeenLastCalledWith("That change couldn't be undone", {
+			tone: 'error',
+			failure: expect.anything()
+		});
 
 		asked.undo.mockResolvedValueOnce('Put 2 of the 3 files back.');
 		(host.querySelector('.history-row button') as HTMLButtonElement).click();

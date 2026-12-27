@@ -37,7 +37,10 @@ const door: Verb = {
 beforeEach(() => vi.clearAllMocks());
 
 const said = () => show.mock.calls.map(([words, how]) => [wordsOf(words), how]);
-const COULD_NOT = ["Sift couldn't read the files in beach", { tone: 'error' }];
+const COULD_NOT = [
+	"Sift couldn't read the files in beach",
+	{ tone: 'error', failure: expect.anything() }
+];
 
 it('says so and adds nothing, then reads again at the next press', async () => {
 	const files = vi.fn().mockRejectedValueOnce(new Error('no')).mockResolvedValue(['a']);

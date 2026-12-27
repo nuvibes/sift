@@ -46,7 +46,7 @@ it('says so, and leaves them offered to be added again', async () => {
 	await vi.waitFor(() =>
 		expect(said).toHaveBeenCalledExactlyOnceWith(
 			"The facial fingerprints couldn't be added. Try again in a moment.",
-			{ tone: 'error' }
+			{ tone: 'error', failure: expect.anything() }
 		)
 	);
 	flushSync();

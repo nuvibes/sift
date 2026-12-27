@@ -24,6 +24,7 @@
 	 *
 	 * WHY NOT BITS-UI: it is a `Modal`, which is the one door to the dialog primitives.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import CreatesList from '$lib/components/organize/CreatesList.svelte';
 	import MatchRow from '$lib/components/organize/MatchRow.svelte';
@@ -172,8 +173,9 @@
 				return;
 			}
 			await look(file, mine);
-		} catch {
-			if (mine === sitting) problem = "Sift couldn't ask the stash-boxes about this file.";
+		} catch (error) {
+			if (mine === sitting)
+				problem = faultOr(error, "Sift couldn't ask the stash-boxes about this file.");
 		} finally {
 			if (mine === sitting) {
 				asking = false;
@@ -200,8 +202,9 @@
 			}
 			await look(file, mine);
 			if (mine === sitting) unchanged = items.length === 0;
-		} catch {
-			if (mine === sitting) problem = "Sift couldn't ask the stash-boxes about this file.";
+		} catch (error) {
+			if (mine === sitting)
+				problem = faultOr(error, "Sift couldn't ask the stash-boxes about this file.");
 		} finally {
 			if (mine === sitting) {
 				asking = false;
@@ -273,8 +276,8 @@
 			);
 			onapplied?.();
 			open = false;
-		} catch {
-			problem = "Those details couldn't be applied. Try again.";
+		} catch (error) {
+			problem = faultOr(error, "Those details couldn't be applied. Try again.");
 		} finally {
 			busy = false;
 		}
@@ -303,8 +306,8 @@
 			});
 			onapplied?.();
 			await begin();
-		} catch {
-			problem = "That match couldn't be discarded.";
+		} catch (error) {
+			problem = faultOr(error, "That match couldn't be discarded.");
 		} finally {
 			busy = false;
 		}
@@ -316,8 +319,8 @@
 			await undoDecision(receipt);
 			onapplied?.();
 			if (open) await begin();
-		} catch {
-			toasts.show("Sift couldn't undo that change", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't undo that change", { tone: 'error', failure: error });
 		}
 	}
 
@@ -328,8 +331,8 @@
 			await refuse(items);
 			toasts.show("Discarded. Sift won't suggest this match again.", { tone: 'info' });
 			open = false;
-		} catch {
-			problem = "That match couldn't be discarded.";
+		} catch (error) {
+			problem = faultOr(error, "That match couldn't be discarded.");
 		} finally {
 			busy = false;
 		}

@@ -199,8 +199,8 @@ export function decided(
 								);
 								answered.changed();
 								await options.after?.();
-							} catch {
-								toasts.show("Sift couldn't undo that change", { tone: 'error' });
+							} catch (error) {
+								toasts.show("Sift couldn't undo that change", { tone: 'error', failure: error });
 							}
 						})();
 					}

@@ -5,6 +5,7 @@
 	 * theirs, with how many files and when last, and the files themselves under Show each. A swap
 	 * an admin started by hand names no guest, so it is not here.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Fold, Panel, Problem, SectionHeading, ShowMore } from '$lib/components/common';
 	import { whenText } from '$lib/components/common/history';
@@ -35,8 +36,8 @@
 			now = Date.now() / 1000;
 			guests = await guestsSent(wanted);
 			problem = null;
-		} catch {
-			problem = REQUEST_WORDS.guestsFailed;
+		} catch (error) {
+			problem = faultOr(error, REQUEST_WORDS.guestsFailed);
 		}
 	}
 	onMount(() => void read());

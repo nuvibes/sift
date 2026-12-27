@@ -287,8 +287,8 @@
 			const one = song.id;
 			await api.put(`/songs/${one}/favorite`, { body: { favorite } });
 			subject.amend(one, { favorite });
-		} catch {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -298,8 +298,8 @@
 			const one = song.id;
 			await api.put(`/songs/${one}/rating`, { body: { rating } });
 			subject.amend(one, { rating });
-		} catch {
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -323,8 +323,8 @@
 				body: coverBody(assetId, atMs, { frame })
 			});
 			toasts.show('Cover set', { tone: 'success' });
-		} catch {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -350,8 +350,11 @@
 			toasts.show(['Removed from ', thing('song', id, called), ". The file hasn't moved."], {
 				tone: 'success'
 			});
-		} catch {
-			toasts.show("That file couldn't be removed from this song", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That file couldn't be removed from this song", {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 

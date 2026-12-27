@@ -25,6 +25,7 @@ interface Listing {
 	/** Whether the server names none of them until Hidden is unlocked. */
 	needsUnlock: boolean;
 	failed: boolean;
+	failure?: unknown;
 }
 
 type JobsPage = components['schemas']['JobsPage'];
@@ -59,6 +60,9 @@ export class Tidy {
 	loaded = $state(false);
 	loading = $state(false);
 	problem = $state<string | null>(null);
+	/** What was caught where the first read failed: that is the list's own line, so one failure is
+	 * one line, and `problem` stays for a press and a later read. */
+	failure = $state<unknown>(null);
 	busy = $state(false);
 
 	/** What the last run removed, kept so the screen can say so afterwards. */
@@ -130,8 +134,8 @@ export class Tidy {
 			at.needsUnlock = page.needs_unlock ?? false;
 			at.read += page.files.length;
 			return page.files;
-		} catch {
-			at.failed = true;
+		} catch (error) {
+			[at.failed, at.failure] = [true, error];
 			return [];
 		}
 	}
@@ -240,7 +244,8 @@ export class Tidy {
 			void this.countRebuildable();
 			void this.countRestyleable();
 		} catch (error) {
-			this.problem = refusal(error);
+			this.failure = error;
+			if (this.loaded) this.problem = refusal(error);
 		} finally {
 			this.loading = false;
 		}

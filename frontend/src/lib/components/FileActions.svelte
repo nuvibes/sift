@@ -125,7 +125,7 @@
 			const why = refusal(failure, "Sift couldn't rename the file.");
 			// The box shuts with the file it was opened on.
 			if (wanted === id) error = why;
-			else toasts.show(why, { tone: 'error' });
+			else toasts.show(why, { tone: 'error', failure });
 		} finally {
 			busy = false;
 		}
@@ -144,7 +144,8 @@
 			await ask(wanted);
 		} catch (failure) {
 			toasts.show(refusal(failure, "Sift couldn't undo your last change to this file"), {
-				tone: 'error'
+				tone: 'error',
+				failure
 			});
 		} finally {
 			busy = false;

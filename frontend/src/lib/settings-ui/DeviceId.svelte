@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is drawn on Settings > Swaps, and its one press resets this install's real device id. */
 	/* Settings > Swaps > Your device id: what another Sift is told about this one. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
 	import {
@@ -31,8 +32,8 @@
 		try {
 			device = await swapDevice();
 			problem = null;
-		} catch {
-			problem = COPY.cannotLoad;
+		} catch (error) {
+			problem = faultOr(error, COPY.cannotLoad);
 		}
 	}
 

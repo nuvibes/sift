@@ -48,5 +48,7 @@ it('asks for the PIN from one refused write, which is a lock and not a failure',
 
 it('offers nothing to unlock where the write failed for another reason', () => {
 	announceRefusal(new ApiError(500, 'Broken'));
-	expect(mocks.show.mock.calls).toEqual([["Sift couldn't save the change", { tone: 'error' }]]);
+	expect(mocks.show.mock.calls).toEqual([
+		["Sift couldn't save the change", { tone: 'error', failure: expect.anything() }]
+	]);
 });

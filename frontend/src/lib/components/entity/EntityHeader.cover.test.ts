@@ -68,7 +68,9 @@ describe('a cover write that is refused', () => {
 		await shown();
 
 		await press('Remove the cover');
-		expect(mocks.show.mock.calls).toEqual([["The cover couldn't be removed", { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			["The cover couldn't be removed", { tone: 'error', failure: expect.anything() }]
+		]);
 
 		await press('Remove the cover');
 		expect(write).toHaveBeenCalledTimes(2);
@@ -90,7 +92,9 @@ describe('a cover write that is refused', () => {
 		await settle();
 
 		expect(write).toHaveBeenLastCalledWith('a1', 1500, { frame: null });
-		expect(mocks.show.mock.calls).toEqual([["The cover couldn't be put back", { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			["The cover couldn't be put back", { tone: 'error', failure: expect.anything() }]
+		]);
 	});
 
 	/** Open the sheet, move the window one step right, and press Save. */
@@ -114,7 +118,9 @@ describe('a cover write that is refused', () => {
 
 		await reframe();
 		expect(write).toHaveBeenCalledTimes(1);
-		expect(mocks.show.mock.calls).toEqual([["The cover couldn't be reframed", { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			["The cover couldn't be reframed", { tone: 'error', failure: expect.anything() }]
+		]);
 		await vi.waitFor(() => expect(document.querySelector('img.measure')).toBeNull());
 
 		await reframe();

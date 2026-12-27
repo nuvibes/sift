@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* Windows Firewall on the computer running Sift, seen from another computer. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Button, Note } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
@@ -30,8 +31,8 @@
 		try {
 			firewall = await openServerFirewall('private');
 			if (firewall.state !== 'open') problem = WORDS.unchanged;
-		} catch {
-			problem = WORDS.unchanged;
+		} catch (error) {
+			problem = faultOr(error, WORDS.unchanged);
 		} finally {
 			opening = false;
 		}

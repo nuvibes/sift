@@ -132,7 +132,9 @@ describe('an answer the server refuses', () => {
 		await give();
 
 		expect(ask).toHaveBeenCalledTimes(1);
-		expect(mocks.show.mock.calls).toEqual([['That folder has moved.', { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			['That folder has moved.', { tone: 'error', failure: expect.anything() }]
+		]);
 		expect(mocks.decided).not.toHaveBeenCalled();
 		expect(mocks.suggestions).toHaveBeenCalledTimes(1);
 		expect(button('Yes, a person')?.disabled).toBe(false);
@@ -144,7 +146,9 @@ describe('an answer the server refuses', () => {
 
 		await give();
 
-		expect(mocks.show.mock.calls).toEqual([["That answer couldn't be saved", { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			["That answer couldn't be saved", { tone: 'error', failure: expect.anything() }]
+		]);
 	});
 
 	it('leaves the name that was typed in its box', async () => {

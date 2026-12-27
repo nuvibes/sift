@@ -250,7 +250,7 @@
 			toasts.show(undoneLine(put, whole, 'There was nothing left to undo'));
 			if (put.undone) ondone?.();
 		} catch (failure) {
-			toasts.show(said(failure, "Sift couldn't undo that change"), { tone: 'error' });
+			toasts.show(said(failure, "Sift couldn't undo that change"), { tone: 'error', failure });
 		}
 	}
 </script>

@@ -2,6 +2,7 @@
 	/* Signing on network shares on Settings > Performance: drawn only in the Sift app's window on
 	 * the PC running Sift, on Windows, for an admin, and only when a library folder is on a network
 	 * share. Elsewhere nothing is drawn. Windows' state is read live each time. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { askAgain } from '$lib/shell/ask-again.svelte';
@@ -47,8 +48,8 @@
 				...shown,
 				state: change.state
 			};
-		} catch {
-			said = COPY.nothingChanged;
+		} catch (error) {
+			said = faultOr(error, COPY.nothingChanged);
 		} finally {
 			busy = false;
 		}

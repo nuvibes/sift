@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { faultOr } from '$lib/api/fault';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { onMount } from 'svelte';
 	import {
@@ -111,8 +112,11 @@
 		lookProblem = undefined;
 		try {
 			answers = await boxes.lookUp(term.trim());
-		} catch {
-			lookProblem = "Couldn't search the stash-boxes. Check that at least one is turned on.";
+		} catch (error) {
+			lookProblem = faultOr(
+				error,
+				"Couldn't search the stash-boxes. Check that at least one is turned on."
+			);
 			answers = null;
 		} finally {
 			looking = false;

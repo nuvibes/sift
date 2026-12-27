@@ -1173,7 +1173,7 @@ describe('run task on the file', () => {
 		await vi.waitFor(() =>
 			expect(said).toHaveBeenCalledWith(
 				'There was nothing to compress, so no task started: this file is already waiting for it.',
-				{ tone: 'error' }
+				{ tone: 'error', failure: expect.anything() }
 			)
 		);
 		said.mockRestore();

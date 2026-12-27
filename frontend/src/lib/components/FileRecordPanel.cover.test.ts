@@ -190,7 +190,9 @@ describe('a song name another file shared', () => {
 
 		await press('Undo');
 
-		expect(mocks.show.mock.calls).toEqual([["Sift couldn't undo the change", { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			["Sift couldn't undo the change", { tone: 'error', failure: expect.anything() }]
+		]);
 		expect(onreload).not.toHaveBeenCalled();
 	});
 

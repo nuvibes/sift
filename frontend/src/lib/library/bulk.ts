@@ -151,7 +151,7 @@ const VAULT_LOCKED = 423;
 export function announceRefusal(caught: unknown, fallback = "Sift couldn't save the change"): void {
 	const locked = caught instanceof ApiError && caught.status === VAULT_LOCKED;
 	if (!locked) {
-		toasts.show(fallback, { tone: 'error' });
+		toasts.show(fallback, { tone: 'error', failure: caught });
 		return;
 	}
 	toasts.show(caught.detail ?? 'This item is in your vault. Unlock the vault to include it.', {

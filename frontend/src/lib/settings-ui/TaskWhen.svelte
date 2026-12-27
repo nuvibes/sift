@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* One task's row: its press (Run now, with when it runs and the other ways to run it behind
 	 * the chevron), and what it last did and does next. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount, type Snippet } from 'svelte';
 	import {
 		Badge,
@@ -64,7 +65,7 @@
 		try {
 			await taskList.setWhen(task, value);
 		} catch (error) {
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 
@@ -360,7 +361,7 @@
 			{@render more?.()}
 		</p>
 	{:else if taskList.failed}
-		<p class="facts">{COPY.when.cannotLoad}</p>
+		<p class="facts">{faultOr(taskList.failure, COPY.when.cannotLoad)}</p>
 	{/if}
 {/snippet}
 

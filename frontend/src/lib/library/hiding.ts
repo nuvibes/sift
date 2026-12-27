@@ -124,7 +124,7 @@ function refused(error: unknown, hide: boolean): void {
 			: hide
 				? "Sift couldn't hide what you chose"
 				: "Sift couldn't unhide what you chose",
-		{ tone: 'error' }
+		{ tone: 'error', failure: error }
 	);
 }
 

@@ -122,7 +122,8 @@ describe('the Undo of one file', () => {
 		undoOf(0)!.click();
 		await settle();
 		expect(toasts.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't undo that change", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(mocks.filings).toHaveBeenCalledTimes(1);
 		undoOf(0)!.click();
@@ -153,7 +154,7 @@ it('says when a whole username could not be taken back', async () => {
 	expect(mocks.takeBack).toHaveBeenCalledExactlyOnceWith('u1');
 	expect(toasts.show).toHaveBeenCalledExactlyOnceWith(
 		"Sift couldn't remove those files from the username",
-		{ tone: 'error' }
+		{ tone: 'error', failure: expect.anything() }
 	);
 	expect(words(host.querySelector('.username'))).toBe('quillmoss on SomeSite');
 });

@@ -538,7 +538,7 @@ export class AssetActions<Item extends Actionable> {
 				failure instanceof ApiError
 					? (failure.detail ?? failure.message)
 					: "Sift couldn't remove what you selected",
-				{ tone: 'error' }
+				{ tone: 'error', failure }
 			);
 			return;
 		}
@@ -675,8 +675,8 @@ export class AssetActions<Item extends Actionable> {
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
-		} catch {
-			toasts.show("Sift couldn't add the tags", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't add the tags", { tone: 'error', failure: error });
 			return null;
 		}
 	}
@@ -701,7 +701,8 @@ export class AssetActions<Item extends Actionable> {
 			// A cap the server words for the person (a guest's collection is full) is said as it is.
 			const said = failure instanceof ApiError && failure.said;
 			toasts.show(said ? failure.message : "Sift couldn't add the files to the Collection", {
-				tone: 'error'
+				tone: 'error',
+				failure
 			});
 			return null;
 		}
@@ -723,8 +724,8 @@ export class AssetActions<Item extends Actionable> {
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
-		} catch {
-			toasts.show("Sift couldn't add the person to the files", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't add the person to the files", { tone: 'error', failure: error });
 			return null;
 		}
 	}
@@ -745,8 +746,8 @@ export class AssetActions<Item extends Actionable> {
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
-		} catch {
-			toasts.show("Sift couldn't add the files to the Site", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't add the files to the Site", { tone: 'error', failure: error });
 			return null;
 		}
 	}
@@ -767,8 +768,11 @@ export class AssetActions<Item extends Actionable> {
 			announceSkipped(done, 'picture');
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
-		} catch {
-			toasts.show("Sift couldn't add the files to the Photo Set", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't add the files to the Photo Set", {
+				tone: 'error',
+				failure: error
+			});
 			return null;
 		}
 	}
@@ -788,8 +792,8 @@ export class AssetActions<Item extends Actionable> {
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
-		} catch {
-			toasts.show("Sift couldn't add the files to the song", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't add the files to the song", { tone: 'error', failure: error });
 			return null;
 		}
 	}

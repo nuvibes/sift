@@ -133,13 +133,15 @@ describe('renaming', () => {
 		);
 		await renameTo('Pier wall');
 		expect(show).toHaveBeenLastCalledWith('You already have a Saved Layout called Pier wall', {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		vi.mocked(api.patch).mockRejectedValue(new Error('no'));
 		button('Save')?.click();
 		await settle();
 		expect(show).toHaveBeenLastCalledWith("That Saved Layout couldn't be renamed", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(nameBox()).not.toBeNull();
 	});
@@ -150,7 +152,10 @@ describe('the rest', () => {
 		await draw();
 		vi.mocked(api.del).mockRejectedValueOnce(new Error('no'));
 		await fromMenu('Delete');
-		expect(show).toHaveBeenCalledWith("That Saved Layout couldn't be deleted", { tone: 'error' });
+		expect(show).toHaveBeenCalledWith("That Saved Layout couldn't be deleted", {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(button('runway wall')).toBeDefined();
 
 		await fromMenu('Delete');
@@ -167,7 +172,10 @@ describe('the rest', () => {
 	it('says when they could not be read', async () => {
 		vi.mocked(api.get).mockRejectedValue(new Error('no'));
 		await draw();
-		expect(show).toHaveBeenCalledWith("Your Saved Layouts couldn't be loaded", { tone: 'error' });
+		expect(show).toHaveBeenCalledWith("Your Saved Layouts couldn't be loaded", {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 });
 
@@ -176,6 +184,9 @@ it('puts a Saved Layout back when neither its delete nor the next read lands', a
 	vi.mocked(api.del).mockRejectedValue(new Error('no'));
 	vi.mocked(api.get).mockRejectedValue(new Error('no'));
 	await fromMenu('Delete');
-	expect(show).toHaveBeenCalledWith("That Saved Layout couldn't be deleted", { tone: 'error' });
+	expect(show).toHaveBeenCalledWith("That Saved Layout couldn't be deleted", {
+		tone: 'error',
+		failure: expect.anything()
+	});
 	expect(button('runway wall')).toBeDefined();
 });

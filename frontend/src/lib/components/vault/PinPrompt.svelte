@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { faultOr } from '$lib/api/fault';
 	import { Button, PinBox, Hint } from '$lib/components/common';
 	/*
 	 * NOT ON THE GALLERY: one of these exists, in the layout, for the whole application, for the
@@ -80,9 +81,9 @@
 		let failure: UnlockFailure | null;
 		try {
 			failure = await vault.unlock(pin);
-		} catch {
+		} catch (caught) {
 			// Not a refusal: without this the box stays disabled with no message.
-			error = "Sift couldn't be reached. Try again.";
+			error = faultOr(caught, "Sift couldn't be reached. Try again.");
 			pin = '';
 			working = false;
 			return;

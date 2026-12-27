@@ -5,7 +5,14 @@
 	 * The envelope's panel: its heading and Mark all as read, then the messages newest first, a
 	 * first few and "Show N more" in steps. Reading, failed and empty each say so in the list's place.
 	 */
-	import { Button, Empty, SectionHeading, ShowMore, type Stepping } from '$lib/components/common';
+	import {
+		Button,
+		Empty,
+		Problem,
+		SectionHeading,
+		ShowMore,
+		type Stepping
+	} from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import type { InboxLike } from './inbox.svelte';
 	import MessageRow from '$lib/messages/MessageRow.svelte';
@@ -50,14 +57,13 @@
 	{/if}
 
 	{#if inbox.state === 'failed'}
-		<Empty scope="block" icon="mail">
-			{MESSAGES.failed}
+		<Problem failure={inbox.failure} message={MESSAGES.failed}>
 			{#snippet action()}
 				<Button tone="secondary" onclick={() => void inbox.open()}>
 					{MESSAGES.again}
 				</Button>
 			{/snippet}
-		</Empty>
+		</Problem>
 	{:else if inbox.state !== 'read' && inbox.messages.length === 0}
 		<Empty scope="block" icon="mail" busy>{MESSAGES.title}</Empty>
 	{:else if inbox.messages.length === 0}

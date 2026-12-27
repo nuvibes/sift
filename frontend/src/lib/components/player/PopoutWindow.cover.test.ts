@@ -284,7 +284,8 @@ describe('Ctrl and S', () => {
 
 		await vi.waitFor(() =>
 			expect(toasts.show).toHaveBeenCalledWith("Sift couldn't save the file. Try again.", {
-				tone: 'error'
+				tone: 'error',
+				failure: expect.anything()
 			})
 		);
 	});
@@ -346,7 +347,8 @@ describe('a file that is gone', () => {
 
 		await vi.waitFor(() =>
 			expect(toasts.show).toHaveBeenCalledWith("Sift couldn't open the file. Try again.", {
-				tone: 'error'
+				tone: 'error',
+				failure: expect.anything()
 			})
 		);
 		expect(host.querySelector('video, img')).toBeNull();

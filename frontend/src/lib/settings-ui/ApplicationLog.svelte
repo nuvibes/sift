@@ -233,8 +233,8 @@
 			setTimeout(() => URL.revokeObjectURL(url), 0);
 			const folder = await bridge.downloadFolder();
 			toasts.show(folder ? COPY.savedTo(folder.path) : COPY.savedInBrowser, { tone: 'success' });
-		} catch {
-			toasts.show(COPY.cannotDownload, { tone: 'error' });
+		} catch (error) {
+			toasts.show(COPY.cannotDownload, { tone: 'error', failure: error });
 		} finally {
 			downloading = false;
 		}

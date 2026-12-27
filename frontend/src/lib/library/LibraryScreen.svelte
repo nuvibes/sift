@@ -490,9 +490,9 @@
 		preferences = preferences.map((one) => (one.key === key ? { ...one, value } : one));
 		try {
 			await saveSettings({ [key]: value });
-		} catch {
+		} catch (error) {
 			preferences = previous;
-			toasts.show("Sift couldn't save the setting", { tone: 'error' });
+			toasts.show("Sift couldn't save the setting", { tone: 'error', failure: error });
 		}
 	}
 

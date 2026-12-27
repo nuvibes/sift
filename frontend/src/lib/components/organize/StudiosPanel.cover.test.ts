@@ -133,7 +133,7 @@ it('names the Site whose answer was refused, and leaves its question to answer a
 
 	expect(mocks.show).toHaveBeenCalledTimes(1);
 	expect(toasts()).toEqual(["Esme Wrenfield couldn't be changed. Try again."]);
-	expect(mocks.show.mock.calls[0][1]).toEqual({ tone: 'error' });
+	expect(mocks.show.mock.calls[0][1]).toEqual({ tone: 'error', failure: expect.anything() });
 	expect(cards()).toHaveLength(2);
 	expect(yes(cards()[0]).disabled).toBe(false);
 	expect(reads).toBe(1);

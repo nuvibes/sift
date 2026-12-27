@@ -29,6 +29,7 @@
 	 * Only usernames that hold something reach this component (see `holdsSomething`): the profile
 	 * links a stash-box writes are the record's Links, not usernames.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
 	import {
@@ -157,7 +158,9 @@
 
 	/** The server's own sentence where it wrote one for people (a 409), else ours. */
 	function refusal(error: unknown, ours: string): string {
-		return error instanceof ApiError && error.status === 409 && error.detail ? error.detail : ours;
+		return error instanceof ApiError && error.status === 409 && error.detail
+			? error.detail
+			: faultOr(error, ours);
 	}
 
 	function editId() {
@@ -221,7 +224,7 @@
 			detailsProblem =
 				error instanceof ApiError && error.status === 422
 					? 'A page link starts with http:// or https://.'
-					: "The username details couldn't be saved.";
+					: faultOr(error, "The username details couldn't be saved.");
 		} finally {
 			savingDetails = false;
 		}
@@ -246,8 +249,8 @@
 				],
 				{ tone: 'success' }
 			);
-		} catch {
-			toasts.show("That username couldn't be assigned", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That username couldn't be assigned", { tone: 'error', failure: error });
 		} finally {
 			choosing = false;
 		}
@@ -269,8 +272,11 @@
 				{ tone: 'success' }
 			);
 			onchanged?.();
-		} catch {
-			toasts.show("That username couldn't be removed from the person", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That username couldn't be removed from the person", {
+				tone: 'error',
+				failure: error
+			});
 		} finally {
 			parting = false;
 		}

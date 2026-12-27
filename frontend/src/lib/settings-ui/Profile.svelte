@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* You, and the things you can do about being you: change your name, change the password, set
 	 * the PIN, and sign out. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import {
 		Button,
@@ -81,8 +82,8 @@
 				newPin = '';
 				toasts.show('PIN saved', { tone: 'success' });
 			}
-		} catch {
-			pinError = "The PIN couldn't be saved.";
+		} catch (error) {
+			pinError = faultOr(error, "The PIN couldn't be saved.");
 		} finally {
 			savingPin = false;
 		}
@@ -103,7 +104,7 @@
 			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && (error.status === 409 || error.status === 429))
 				nameError = error.detail ?? "That username can't be used.";
-			else nameError = "The username couldn't be saved.";
+			else nameError = faultOr(error, "The username couldn't be saved.");
 		} finally {
 			renaming = false;
 		}
@@ -137,7 +138,7 @@
 				// The policy sentence is written for the person to act on, so it is shown as-is.
 				newError = error.detail ?? "That password doesn't meet the requirements.";
 			} else {
-				toasts.show("The password couldn't be changed", { tone: 'error' });
+				toasts.show("The password couldn't be changed", { tone: 'error', failure: error });
 			}
 		} finally {
 			busy = false;

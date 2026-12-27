@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '$lib/api/client';
 import {
 	DISMISS_AFTER_MS,
 	ERROR_DISMISS_AFTER_MS,
@@ -452,5 +453,46 @@ describe('the full stop on a toast', () => {
 			oneSentence('Downloaded. The file is in your downloads folder, ready to drag anywhere.')
 		).toBe(false);
 		expect(oneSentence('Is that right? It looked wrong.')).toBe(false);
+	});
+});
+
+describe('a fault in Sift itself', () => {
+	const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
+	const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
+	const fault = () => new ApiError(500, SAID, SAID, undefined, false, false, undefined, REFERENCE);
+	const last = () => toasts.items[toasts.items.length - 1];
+
+	it('is said with its reference, in place of the words the screen had', () => {
+		toasts.show("That tag couldn't be added", { tone: 'error', failure: fault() });
+
+		expect(last()).toMatchObject({ message: SAID, reference: REFERENCE, tone: 'error' });
+		expect(last().pieces.map((one) => one.text)).toEqual([SAID]);
+	});
+
+	it('is known in a sentence a screen kept of it, alone or after its own words', () => {
+		toasts.show(SAID, { tone: 'error' });
+		expect(last()).toMatchObject({ message: SAID, reference: REFERENCE });
+
+		toasts.show(['2 folders were left alone', `. ${SAID}`], { tone: 'error' });
+		expect(last()).toMatchObject({
+			message: `2 folders were left alone. ${SAID}`,
+			reference: REFERENCE
+		});
+	});
+
+	it('is said by a toast whose work ended in one', () => {
+		const id = toasts.show('Getting the file', { progress: { value: null, max: 1 } });
+		toasts.settle(id, "Sift couldn't get the file", 'error', fault());
+
+		expect(last()).toMatchObject({ message: SAID, reference: REFERENCE });
+	});
+
+	it('leaves the words alone for every other failure', () => {
+		for (const failure of [undefined, null, new Error('no'), new ApiError(503, 'Busy.')]) {
+			toasts.show("That tag couldn't be added", { tone: 'error', failure });
+
+			expect(last().message).toBe("That tag couldn't be added");
+			expect(last().reference).toBeUndefined();
+		}
 	});
 });

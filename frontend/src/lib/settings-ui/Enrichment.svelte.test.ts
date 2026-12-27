@@ -419,7 +419,10 @@ it('says why a save was refused, and puts the switch back', async () => {
 	const toggle = host.querySelector<HTMLElement>('[role="switch"]')!;
 	toggle.click();
 	await vi.waitFor(() =>
-		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", { tone: 'error' })
+		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", {
+			tone: 'error',
+			failure: expect.anything()
+		})
 	);
 	flushSync();
 	expect(toggle.getAttribute('aria-checked')).toBe('false');
@@ -457,6 +460,9 @@ it('says why when every rule together was refused', async () => {
 		)
 	);
 	await vi.waitFor(() =>
-		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", { tone: 'error' })
+		expect(show).toHaveBeenCalledWith("That setting couldn't be saved.", {
+			tone: 'error',
+			failure: expect.anything()
+		})
 	);
 });

@@ -227,7 +227,8 @@
 			await load();
 		} catch (error) {
 			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		} finally {
 			busy = new Set([...busy].filter((id) => id !== row.id));
@@ -255,7 +256,8 @@
 			await load();
 		} catch (error) {
 			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		} finally {
 			busy = new Set([...busy].filter((id) => id !== row.id));
@@ -276,7 +278,8 @@
 			await load();
 		} catch (error) {
 			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		} finally {
 			busy = new Set([...busy].filter((id) => id !== row.id));

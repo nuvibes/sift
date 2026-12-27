@@ -245,8 +245,8 @@
 			const kept = await presets.byId(id);
 			if (kept) wall.adopt(kept);
 			else toasts.show('That Saved Layout no longer exists', { tone: 'error' });
-		} catch {
-			toasts.show("Your Saved Layouts couldn't be loaded", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your Saved Layouts couldn't be loaded", { tone: 'error', failure: error });
 		}
 	}
 

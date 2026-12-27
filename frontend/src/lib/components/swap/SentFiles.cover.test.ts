@@ -83,6 +83,8 @@ it('says when they could not be read, once', async () => {
 	const read = vi.fn().mockRejectedValue(new Error('no'));
 	await draw(3, read);
 
-	expect(mocks.show.mock.calls).toEqual([[REQUEST_WORDS.sentFailed, { tone: 'error' }]]);
+	expect(mocks.show.mock.calls).toEqual([
+		[REQUEST_WORDS.sentFailed, { tone: 'error', failure: expect.anything() }]
+	]);
 	expect(read).toHaveBeenCalledTimes(1);
 });

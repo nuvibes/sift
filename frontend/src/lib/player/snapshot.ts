@@ -222,7 +222,7 @@ async function saveToLibrary(
 			failure instanceof ApiError && failure.detail
 				? failure.detail
 				: "The screenshot couldn't be saved",
-			{ tone: 'error' }
+			{ tone: 'error', failure }
 		);
 		return true;
 	}

@@ -55,6 +55,7 @@
 
 	let groups = $state<GuestGroup[]>([]);
 	let failed = $state(false);
+	let failure = $state<unknown>(null);
 	let open = $state<string | null>(null);
 	let detail = $state<GroupDetail | null>(null);
 	let busy = $state(false);
@@ -100,8 +101,8 @@
 		try {
 			groups = await fetchGroups();
 			failed = false;
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		}
 	}
 
@@ -165,7 +166,7 @@
 			libraryChanges.changed();
 			rang = libraryChanges.generation;
 		} catch (error) {
-			toasts.show(saveProblem(error, sorry), { tone: 'error' });
+			toasts.show(saveProblem(error, sorry), { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -216,7 +217,7 @@
 			const why = taken(error) ?? saveProblem(error, GROUPS.notRenamed);
 			// Said under the name it is about, or in a toast once that group is shut.
 			if (open === id) renameError = why;
-			else toasts.show(why, { tone: 'error' });
+			else toasts.show(why, { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -259,7 +260,7 @@
 	</FormCard>
 
 	{#if failed}
-		<Problem message={GROUPS.notLoaded} />
+		<Problem {failure} message={GROUPS.notLoaded} />
 	{:else if groups.length === 0}
 		<p class="note">{GROUPS.none}</p>
 	{:else}

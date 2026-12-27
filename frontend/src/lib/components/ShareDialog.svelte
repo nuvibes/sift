@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Button, SectionHeading, SettingLink } from '$lib/components/common';
+	import { Button, Problem, SectionHeading, SettingLink } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/*
 	 * Who can see this, and the two ways of changing it, for any kind of thing or selection. Not
@@ -80,8 +80,10 @@
 	let groupRecorded = $state<GroupGrant[][]>([]);
 	let groupStaged = $state<Record<string, Standing>>({});
 	let groupsFailed = $state(false);
+	let groupsFailure = $state<unknown>(null);
 	let loading = $state(false);
 	let failed = $state(false);
+	let failure = $state<unknown>(null);
 	let saving = $state(false);
 	let unhiding = $state<string | null>(null);
 	let within = $state(0);
@@ -123,8 +125,8 @@
 				recorded = current;
 				sources = from;
 				concealing = hiddenBy;
-			} catch {
-				if (about === asked) failed = true;
+			} catch (error) {
+				if (about === asked) [failed, failure] = [true, error];
 			} finally {
 				if (about === asked) loading = false;
 			}
@@ -143,8 +145,8 @@
 			groups = every;
 			groupRecorded = held;
 			groupsFailed = false;
-		} catch {
-			if (about === asked) groupsFailed = true;
+		} catch (error) {
+			if (about === asked) [groupsFailed, groupsFailure] = [true, error];
 		}
 	}
 
@@ -370,8 +372,8 @@
 			concealing = concealing.filter((each) => each.source_id !== source.source_id);
 			libraryChanges.changed();
 			rang = libraryChanges.generation;
-		} catch {
-			toasts.show("Sift couldn't unhide what you chose", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't unhide what you chose", { tone: 'error', failure: error });
 		} finally {
 			unhiding = null;
 		}
@@ -413,8 +415,8 @@
 			// Said out loud: nothing on this screen moves.
 			toasts.show(said, { tone: 'success' });
 			onapplied?.();
-		} catch {
-			toasts.show("The sharing change couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("The sharing change couldn't be saved", { tone: 'error', failure: error });
 		} finally {
 			saving = false;
 		}
@@ -488,7 +490,10 @@
 	{#if loading}
 		<p class="note">Loading&hellip;</p>
 	{:else if failed}
-		<p class="note">The guests couldn't be loaded. Close this panel and open it again.</p>
+		<Problem
+			{failure}
+			message="The guests couldn't be loaded. Close this panel and open it again."
+		/>
 	{:else if guests.length === 0 && groups.length === 0}
 		<!-- No guests is the ordinary state: said as a fact. -->
 		<p class="note">
@@ -540,7 +545,9 @@
 							</li>
 						{/each}
 						{#if groupsFailed}
-							<li class="row"><span class="kind">The groups couldn't be loaded.</span></li>
+							<li class="row">
+								<Problem failure={groupsFailure} message="The groups couldn't be loaded." />
+							</li>
 						{/if}
 					</ul>
 				{/if}

@@ -68,7 +68,10 @@
 </script>
 
 {#if list.failed}
-	<Problem message="This list couldn't be loaded. Reload the page to try again." />
+	<Problem
+		failure={list.failure}
+		message="This list couldn't be loaded. Reload the page to try again."
+	/>
 {:else if list.loaded}
 	<DataRows items={list.things} key={keyOf} label={noun[1]} edges>
 		{#snippet row(thing: GrantedThing)}

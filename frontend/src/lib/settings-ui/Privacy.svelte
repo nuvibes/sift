@@ -54,8 +54,8 @@
 		try {
 			await api.del('/insights/history');
 			toasts.show(COPY.yourHistory.clear.done);
-		} catch {
-			toasts.show(COPY.yourHistory.clear.failed, { tone: 'error' });
+		} catch (error) {
+			toasts.show(COPY.yourHistory.clear.failed, { tone: 'error', failure: error });
 		} finally {
 			clearingNow = false;
 		}
@@ -71,8 +71,8 @@
 		try {
 			await api.post<void>('/auth/sign-out-everyone');
 			toasts.show(COPY.everyone.done, { tone: 'success' });
-		} catch {
-			toasts.show(COPY.everyone.failed, { tone: 'error' });
+		} catch (error) {
+			toasts.show(COPY.everyone.failed, { tone: 'error', failure: error });
 		} finally {
 			signingOutNow = false;
 		}
@@ -128,11 +128,11 @@
 		prefs = { ...prefs, [key]: value } as VaultPreferences;
 		try {
 			await saveSettings({ [key]: value });
-		} catch {
+		} catch (error) {
 			// Snapped back, deliberately. Leaving the control showing a setting that did not save
 			// is how somebody comes to believe the vault locks on a timer that was never stored.
 			if (prefs) prefs = { ...prefs, [key]: previous } as VaultPreferences;
-			toasts.show("That setting couldn't be saved", { tone: 'error' });
+			toasts.show("That setting couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 

@@ -118,7 +118,8 @@ describe('an accent', () => {
 		expect(theme.accent).toBe(before);
 		expect(accent('Green').getAttribute('aria-checked')).toBe('false');
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("That setting couldn't be saved", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 	});
 
@@ -173,7 +174,8 @@ describe('saving a color', () => {
 		await pressButton('Save this color');
 
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("That color couldn't be saved", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(kept()).toEqual([]);
 	});
@@ -229,7 +231,8 @@ describe('a saved color', () => {
 
 		expect(kept()).toEqual(ROW);
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("That color couldn't be removed", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 	});
 });

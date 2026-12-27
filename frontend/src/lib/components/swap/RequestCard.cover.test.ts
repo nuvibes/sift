@@ -208,7 +208,10 @@ it('says the rest of the files could not be read, and offers them again', async 
 	more.click();
 	await settle();
 	expect(held.files).toHaveBeenCalledExactlyOnceWith('r1', 5);
-	expect(toasts.show).toHaveBeenCalledWith(REQUEST_WORDS.filesFailed, { tone: 'error' });
+	expect(toasts.show).toHaveBeenCalledWith(REQUEST_WORDS.filesFailed, {
+		tone: 'error',
+		failure: expect.anything()
+	});
 	expect(host.querySelectorAll('.files li')).toHaveLength(5);
 	expect(host.querySelector<HTMLButtonElement>('[data-step="more"]')?.disabled).toBe(false);
 });

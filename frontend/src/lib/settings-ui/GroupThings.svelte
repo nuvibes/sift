@@ -24,6 +24,7 @@
 	let total = $state(0);
 	let loaded = $state(false);
 	let failed = $state(false);
+	let failure = $state<unknown>(null);
 
 	const steps = new FirstFew(() => total, {
 		held: () => items.length,
@@ -41,8 +42,8 @@
 			total = page.total;
 			loaded = true;
 			failed = false;
-		} catch {
-			if (mine === turn) failed = true;
+		} catch (error) {
+			if (mine === turn) [failed, failure] = [true, error];
 		}
 	}
 
@@ -56,7 +57,7 @@
 </script>
 
 {#if failed}
-	<Problem message={GROUPS.thingsNotLoaded} />
+	<Problem {failure} message={GROUPS.thingsNotLoaded} />
 {:else if loaded}
 	<DataRows items={rows} key={(row: { at: number }) => String(row.at)} {label} edges>
 		{#snippet row({ thing }: { thing: GroupThing; at: number })}

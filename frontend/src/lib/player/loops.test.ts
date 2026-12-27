@@ -119,6 +119,9 @@ describe('forgetting a selection', () => {
 		await forgetLoops(['a'], gone);
 
 		expect(gone).not.toHaveBeenCalled();
-		expect(shown).toHaveBeenCalledWith("Sift couldn't delete the Loops", { tone: 'error' });
+		expect(shown).toHaveBeenCalledWith("Sift couldn't delete the Loops", {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 });

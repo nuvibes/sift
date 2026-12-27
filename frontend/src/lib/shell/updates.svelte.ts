@@ -44,6 +44,8 @@ export class Updates {
 	loaded = $state(false);
 	/** The last read failed. The next good one clears it. */
 	unavailable = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	/** What version THIS copy of the application is where it is not the library's own (client mode);
 	 *  null in a browser and on the computer running Sift (`bridge.shellVersion`). */
 	here = $state<string | null>(null);
@@ -53,8 +55,8 @@ export class Updates {
 		try {
 			this.state = await api.get<UpdateState>('/update/check');
 			this.unavailable = false;
-		} catch {
-			this.unavailable = true;
+		} catch (error) {
+			[this.unavailable, this.failure] = [true, error];
 		} finally {
 			this.loaded = true;
 		}

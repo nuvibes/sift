@@ -4,6 +4,7 @@
 	 * name and one Save that carries every step. Every rule is the server's, asked on every change.
 	 * Each edit writes a NEW file beside the original.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { ConfirmDialog, Empty, Field, Panel, Problem, TextInput } from '$lib/components/common';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { copiesOf, type FileCopy } from '$lib/organize/copies';
@@ -189,9 +190,12 @@
 				.then((result) => {
 					answer = result;
 				})
-				.catch(() => {
+				.catch((error: unknown) => {
 					answer = null;
-					failed = "Sift couldn't work out the result. Change a setting to try again.";
+					failed = faultOr(
+						error,
+						"Sift couldn't work out the result. Change a setting to try again."
+					);
 				})
 				.finally(() => {
 					asking = false;
@@ -227,8 +231,8 @@
 			toasts.show(`Saving ${result.output_filename} in the background`);
 			onqueued?.();
 			open = false;
-		} catch {
-			toasts.show("Sift couldn't save the copy", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't save the copy", { tone: 'error', failure: error });
 		} finally {
 			starting = false;
 		}

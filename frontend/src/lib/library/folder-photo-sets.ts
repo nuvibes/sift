@@ -117,7 +117,7 @@ async function undo(receipt: string, made: number, onundone: () => void): Promis
 		onundone();
 	} catch (failure) {
 		const why = failure instanceof ApiError ? failure.detail : null;
-		toasts.show(why ?? "Sift couldn't undo creating the Photo Sets", { tone: 'error' });
+		toasts.show(why ?? "Sift couldn't undo creating the Photo Sets", { tone: 'error', failure });
 	}
 }
 
@@ -138,7 +138,7 @@ export async function createSetsFrom(
 		if (pressed.created.length) onchanged();
 	} catch (failure) {
 		const why = failure instanceof ApiError ? failure.detail : null;
-		toasts.show(why ?? 'No Photo Set could be created', { tone: 'error' });
+		toasts.show(why ?? 'No Photo Set could be created', { tone: 'error', failure });
 	}
 }
 

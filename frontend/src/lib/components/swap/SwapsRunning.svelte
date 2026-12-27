@@ -32,6 +32,7 @@
 	 * Every swap started and not ended, as the server lists them. A swap is held by the server, so
 	 * any admin's browser can go back to any of them.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import {
@@ -70,8 +71,8 @@
 			running = page.items;
 			total = page.total;
 			problem = null;
-		} catch {
-			problem = RUNNING_WORDS.cannotLoad;
+		} catch (error) {
+			problem = faultOr(error, RUNNING_WORDS.cannotLoad);
 		}
 	}
 

@@ -218,6 +218,8 @@ describe('a fault in Sift itself', () => {
 
 		expect(error.reference).toBe(REFERENCE);
 		expect(error.message).toBe(`Something went wrong in Sift. Reference: ${REFERENCE}.`);
+		// Half the screens say the detail where there is one, so it says the reference too.
+		expect(error.detail).toBe(error.message);
 	});
 
 	it('has none where the header is missing, or is not one Sift wrote', async () => {

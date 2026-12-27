@@ -102,7 +102,7 @@ it('repeats the refusal the server gave rather than a sentence nobody can act on
 	expect(said()[0]).toBe(
 		'Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.'
 	);
-	expect(said()[1]).toEqual({ tone: 'error' });
+	expect(said()[1]).toEqual({ tone: 'error', failure: expect.anything() });
 });
 
 it('has something to say when the failure carries no sentence of its own', async () => {
@@ -111,7 +111,7 @@ it('has something to say when the failure carries no sentence of its own', async
 	await enrichMany('person', ['p-1']);
 
 	expect(said()[0]).toBe("Sift couldn't ask the stash-boxes about this person");
-	expect(said()[1]).toEqual({ tone: 'error' });
+	expect(said()[1]).toEqual({ tone: 'error', failure: expect.anything() });
 });
 
 it('asks about a folder through the sweep, not through the by-name route', async () => {
@@ -131,7 +131,7 @@ it('names the folder in the refusal too, so it is clear which one did not go', a
 	await enrichFolder('f-1', 'Holiday');
 
 	expect(said()[0]).toBe("Sift couldn't ask about Holiday");
-	expect(said()[1]).toEqual({ tone: 'error' });
+	expect(said()[1]).toEqual({ tone: 'error', failure: expect.anything() });
 });
 
 it('asks about files by their fingerprints, and answers with nothing when it worked', async () => {
@@ -330,7 +330,7 @@ it("repeats the server's refusal while the lookup is off or has no key", async (
 	await lookUpSongs(['a1']);
 	expect(said()).toEqual([
 		'Song lookup is off. Turn it on under Settings > Music.',
-		{ tone: 'error' }
+		{ tone: 'error', failure: expect.anything() }
 	]);
 });
 

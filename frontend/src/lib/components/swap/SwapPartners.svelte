@@ -6,6 +6,7 @@
 	 * this admin's own text and nothing the other device said. Rename and Forget wait behind the
 	 * three dots, as the device id's reset does; forgetting leaves History as it was.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
@@ -53,8 +54,8 @@
 			partners = await swapPartners();
 			now = Math.floor(Date.now() / 1000);
 			problem = null;
-		} catch {
-			problem = COPY.cannotLoad;
+		} catch (error) {
+			problem = faultOr(error, COPY.cannotLoad);
 		}
 	}
 

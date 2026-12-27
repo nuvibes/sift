@@ -4,6 +4,7 @@
 	 * Requests for a swap, a card each (`RequestCard`): a guest's own, or every guest's for an
 	 * admin, whose Approve goes through the tunnel chosen above the list.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
@@ -67,8 +68,8 @@
 			else mine = await myRequests(wanted, holding);
 			looked = holding ?? null;
 			problem = null;
-		} catch {
-			problem = REQUEST_WORDS.failed;
+		} catch (error) {
+			problem = faultOr(error, REQUEST_WORDS.failed);
 		}
 	}
 	onMount(() => void read());
@@ -111,7 +112,7 @@
 			return true;
 		} catch (error) {
 			const words = error instanceof ApiError ? (error.detail ?? null) : null;
-			toasts.show(words ?? REQUEST_WORDS.notDone, { tone: 'error' });
+			toasts.show(words ?? REQUEST_WORDS.notDone, { tone: 'error', failure: error });
 			return false;
 		} finally {
 			busy = null;

@@ -84,7 +84,9 @@ it('says why each file was refused, and that the rest of them could not be read'
 
 	more().click();
 	await settle();
-	expect(mocks.show.mock.calls).toEqual([[LIST_UNREAD, { tone: 'error' }]]);
+	expect(mocks.show.mock.calls).toEqual([
+		[LIST_UNREAD, { tone: 'error', failure: expect.anything() }]
+	]);
 	expect(listed()).toHaveLength(5);
 
 	more().click();

@@ -49,7 +49,10 @@ describe('a request declined from the bell', () => {
 		saidDeclined(ROW);
 		vi.mocked(toasts.show).mock.calls[0][1]?.action?.run();
 		await vi.waitFor(() =>
-			expect(toasts.show).toHaveBeenLastCalledWith('wren has asked again since', { tone: 'error' })
+			expect(toasts.show).toHaveBeenLastCalledWith('wren has asked again since', {
+				tone: 'error',
+				failure: expect.anything()
+			})
 		);
 	});
 });

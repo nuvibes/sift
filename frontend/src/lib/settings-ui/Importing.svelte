@@ -118,7 +118,7 @@
 		} catch (error) {
 			if (entry) entries.set(key, { ...entry, value: previous });
 			entries = new Map(entries);
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 
@@ -182,7 +182,7 @@
 			sheet = await fetchBuildSheet();
 			void leftOut.read();
 		} catch (error) {
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		} finally {
 			retrying = null;
 		}

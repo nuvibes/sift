@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* Where a download lands, what downloads it, and what the file is called, for everything,
 	 * and per Site. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -70,8 +71,8 @@
 			sites = [...options.sites, ...sites.filter((one) => unsaved.has(one.scope))];
 			known = supported;
 			problem = null;
-		} catch {
-			problem = COPY.cannotLoad;
+		} catch (error) {
+			problem = faultOr(error, COPY.cannotLoad);
 		}
 	}
 
@@ -157,7 +158,7 @@
 			return true;
 		} catch (error) {
 			const said = error instanceof ApiError ? error.detail : null;
-			toasts.show(said ?? COPY.notSaved, { tone: 'error' });
+			toasts.show(said ?? COPY.notSaved, { tone: 'error', failure: error });
 			return false;
 		}
 	}
@@ -190,7 +191,7 @@
 		} catch (error) {
 			const said =
 				error instanceof ApiError ? error.detail : error instanceof Error ? error.message : null;
-			toasts.show(said || COPY.notSaved, { tone: 'error' });
+			toasts.show(said || COPY.notSaved, { tone: 'error', failure: error });
 		} finally {
 			choosing = false;
 		}
@@ -231,8 +232,8 @@
 			await api.del(`/site-options/${encodeURIComponent(scope)}`);
 			unsaved.delete(scope);
 			sites = sites.filter((one) => one.scope !== scope);
-		} catch {
-			toasts.show(COPY.notUndone, { tone: 'error' });
+		} catch (error) {
+			toasts.show(COPY.notUndone, { tone: 'error', failure: error });
 		}
 	}
 </script>

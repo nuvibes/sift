@@ -97,8 +97,8 @@ export function tagPickerFor(kind: EntityKind, many: string, done: () => void): 
 				toasts.show(ids.length === 1 ? 'Tagged' : `Tagged ${counted(ids.length)} ${many}`);
 				done();
 				return 'landed';
-			} catch {
-				toasts.show("That tag couldn't be added", { tone: 'error' });
+			} catch (error) {
+				toasts.show("That tag couldn't be added", { tone: 'error', failure: error });
 				return went === 0 ? 'refused' : 'partly';
 			}
 		},

@@ -6,6 +6,7 @@
 	 *
 	 * NOT ON THE GALLERY: a singleton the layout already renders, drawn only from Windows' live state
 	 * in the Sift app; its shape is `ShellBanner`, drawn there. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Button, ShellBanner } from '$lib/components/common';
 	import { session } from '$lib/shell/session.svelte';
@@ -44,8 +45,8 @@
 		if (keep === null || keep === undefined) return;
 		try {
 			if (await keep()) owed = false;
-		} catch {
-			said = COPY.nothingChanged;
+		} catch (error) {
+			said = faultOr(error, COPY.nothingChanged);
 		}
 	}
 
@@ -57,8 +58,8 @@
 			const change = await signing.setSmbSigning(true);
 			owed = change.state !== 'required';
 			said = owed ? changeSaid(change) : null;
-		} catch {
-			said = COPY.nothingChanged;
+		} catch (error) {
+			said = faultOr(error, COPY.nothingChanged);
 		} finally {
 			busy = false;
 		}

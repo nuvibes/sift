@@ -98,7 +98,8 @@ it('puts the count back and says so when the server refuses', async () => {
 	await settle();
 	expect(counter().getAttribute('aria-label')).toBe('O counter: 4');
 	expect(mocks.show).toHaveBeenCalledExactlyOnceWith("Sift couldn't save the change", {
-		tone: 'error'
+		tone: 'error',
+		failure: expect.anything()
 	});
 });
 

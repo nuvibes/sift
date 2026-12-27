@@ -28,8 +28,8 @@ export async function deleteFromPage(
 	const { noun, wall } = KINDS[kind];
 	try {
 		await remove(id);
-	} catch {
-		toasts.show([thing(kind, id, name), " couldn't be deleted"], { tone: 'error' });
+	} catch (error) {
+		toasts.show([thing(kind, id, name), " couldn't be deleted"], { tone: 'error', failure: error });
 		return;
 	}
 	/* Words, not a link: the page it would open is gone. */

@@ -48,8 +48,8 @@ describe('a screenshot', () => {
 		mocks.request.mockRejectedValueOnce(new Error('dropped'));
 		await deliver(PICTURE, 'screenshot-a.png');
 		expect(mocks.show.mock.calls).toEqual([
-			['The disk is full.', { tone: 'error' }],
-			["The screenshot couldn't be saved", { tone: 'error' }]
+			['The disk is full.', { tone: 'error', failure: expect.anything() }],
+			["The screenshot couldn't be saved", { tone: 'error', failure: expect.anything() }]
 		]);
 		expect(mocks.copy).not.toHaveBeenCalled();
 	});

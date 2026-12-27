@@ -102,8 +102,8 @@
 		fetch: async () => {
 			try {
 				further = [...further, ...(await refusedFiles(session.id, refused.length)).files];
-			} catch {
-				toasts.show(LIST_UNREAD, { tone: 'error' });
+			} catch (error) {
+				toasts.show(LIST_UNREAD, { tone: 'error', failure: error });
 			}
 		}
 	});

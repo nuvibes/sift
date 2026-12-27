@@ -3,6 +3,7 @@
 	/* Choosing the picture a person, a site or a tag is shown with, from the pencil on the cover: one
 	 * page of its files newest first; a clip then picks a moment (opening on the frame pressed, off
 	 * the player's strip), and every picture is framed with CoverFramer before Save. */
+	import { faultOr } from '$lib/api/fault';
 	import {
 		Button,
 		ChooseFile,
@@ -127,9 +128,9 @@
 			});
 			if (mine !== readings) return;
 			items = (answer.items ?? []).filter((one) => one?.id);
-		} catch {
+		} catch (error) {
 			if (mine !== readings) return;
-			problem = "The files to choose from couldn't be loaded.";
+			problem = faultOr(error, "The files to choose from couldn't be loaded.");
 			items = [];
 		} finally {
 			if (mine === readings) loading = false;
@@ -161,8 +162,8 @@
 			// Where the file's own picture was taken. See the note at the top of this file.
 			atMs = 0;
 			moved = false;
-		} catch {
-			if (mine === closings) problem = "That video couldn't be read.";
+		} catch (error) {
+			if (mine === closings) problem = faultOr(error, "That video couldn't be read.");
 		} finally {
 			saving = '';
 		}
@@ -222,7 +223,7 @@
 				framing = null;
 				fitting = null;
 			} else {
-				problem = "That file couldn't be used as the picture.";
+				problem = faultOr(error, "That file couldn't be used as the picture.");
 			}
 		} finally {
 			saving = '';

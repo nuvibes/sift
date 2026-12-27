@@ -2,6 +2,7 @@
 	/* Usernames nobody has said who they belong to, as a wall of cards. Joining one to a person
 	 * counts its files under them; "Who is this?" opens the same PickMenu as Unnamed faces. The
 	 * picture is fetched under the username as creator name, the Site a small mark at its foot. */
+	import { faultOr } from '$lib/api/fault';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
 	import UsernameCard from '$lib/components/entity/UsernameCard.svelte';
 	import { coverUrl } from '$lib/entity/art';
@@ -63,8 +64,8 @@
 			// In the same synchronous turn as the rows. See `CardPaging.land`.
 			paging.land(page.offset);
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
-		} catch {
-			failed = "The usernames couldn't be loaded. Try again.";
+		} catch (error) {
+			failed = faultOr(error, "The usernames couldn't be loaded. Try again.");
 		} finally {
 			loading = false;
 		}

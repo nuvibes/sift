@@ -53,7 +53,12 @@ it.each([
 	const show = vi.spyOn(toasts, 'show').mockReturnValue(1);
 	draw().click();
 
-	await vi.waitFor(() => expect(show).toHaveBeenCalledExactlyOnceWith(sentence, { tone: 'error' }));
+	await vi.waitFor(() =>
+		expect(show).toHaveBeenCalledExactlyOnceWith(sentence, {
+			tone: 'error',
+			failure: expect.anything()
+		})
+	);
 	flushSync();
 	expect(document.body.textContent).toContain(COPY.remove.label);
 });

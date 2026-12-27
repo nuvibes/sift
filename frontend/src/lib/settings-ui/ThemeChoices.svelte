@@ -126,8 +126,8 @@
 	async function saved(work: Promise<void>): Promise<void> {
 		try {
 			await work;
-		} catch {
-			toasts.show("That setting couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That setting couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 	const chooseBase = (value: Base) => void saved(theme.set('base', value));
@@ -171,8 +171,8 @@
 		try {
 			const came = await theme.keep();
 			keepSaid = came === 'full' ? FULL : '';
-		} catch {
-			toasts.show("That color couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That color couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -186,8 +186,8 @@
 			toasts.show(`Removed ${colour} from your saved colors`, {
 				action: { label: 'Undo', run: () => void saved(theme.keepAt(colour, at)) }
 			});
-		} catch {
-			toasts.show("That color couldn't be removed", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That color couldn't be removed", { tone: 'error', failure: error });
 		}
 	}
 

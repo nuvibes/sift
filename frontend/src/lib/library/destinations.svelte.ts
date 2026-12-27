@@ -37,7 +37,10 @@ export async function saveDownloadFolder(folderId: string | null, name?: string)
 		});
 	} catch (error) {
 		const said = error instanceof ApiError ? (error.detail ?? error.message) : null;
-		toasts.show(said ?? "Sift couldn't change your download folder", { tone: 'error' });
+		toasts.show(said ?? "Sift couldn't change your download folder", {
+			tone: 'error',
+			failure: error
+		});
 		return false;
 	}
 	stored.folderId = folderId;

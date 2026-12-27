@@ -61,8 +61,8 @@
 		try {
 			await api.del(`/auth/sessions/${encodeURIComponent(device.id)}`);
 			toasts.show(`${kindOf(device)} signed out`, { tone: 'success' });
-		} catch {
-			toasts.show("That device couldn't be signed out", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That device couldn't be signed out", { tone: 'error', failure: error });
 		} finally {
 			ending = null;
 			await load();

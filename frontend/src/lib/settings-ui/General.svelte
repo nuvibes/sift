@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* General: what the application does on THIS device, and the choices about the whole app
 	 * that belong to no one feature. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Note, Problem, Switch } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
@@ -75,9 +76,9 @@
 		desk = { ...desk, starts_with_windows: on };
 		try {
 			desk = await setServerStartsWithWindows(on);
-		} catch {
+		} catch (error) {
 			desk = await readServerDesktop();
-			serverProblem = COPY.server.cannotStart;
+			serverProblem = faultOr(error, COPY.server.cannotStart);
 		}
 	}
 

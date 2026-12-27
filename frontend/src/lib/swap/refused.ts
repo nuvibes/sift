@@ -71,8 +71,8 @@ async function letGo(
 		await setKeptFromSwaps(kind, id, false);
 		const tail = ' can be offered in swaps again';
 		toasts.show(typeof name === 'string' ? name + tail : [name, tail], { tone: 'success' });
-	} catch {
-		toasts.show("The swap setting couldn't be changed", { tone: 'error' });
+	} catch (error) {
+		toasts.show("The swap setting couldn't be changed", { tone: 'error', failure: error });
 	}
 }
 

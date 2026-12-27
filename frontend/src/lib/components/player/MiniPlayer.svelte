@@ -206,9 +206,9 @@
 			// `saveToDevice`, never `saveAsset`, which copies a still to the clipboard: Save means the
 			// disk.
 			await saveToDevice(file);
-		} catch {
+		} catch (error) {
 			// A file missing from its folder is said by `saveToDevice`; this is the record unread.
-			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error' });
+			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error', failure: error });
 		}
 	}
 
@@ -275,7 +275,7 @@
 						onward === stepBack
 							? "Sift couldn't open the previous file. Try again."
 							: "Sift couldn't open the next file. Try again.",
-						{ tone: 'error' }
+						{ tone: 'error', failure }
 					);
 					return;
 				}

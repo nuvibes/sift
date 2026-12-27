@@ -259,7 +259,7 @@ describe("a stage's Edit page", () => {
 		expect(isOn(ZIPS)).toBe('true');
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(
 			refusal instanceof ApiError ? refusal.detail : "That setting couldn't be saved.",
-			{ tone: 'error' }
+			{ tone: 'error', failure: expect.anything() }
 		);
 	});
 });
@@ -301,7 +301,10 @@ describe('trying again the files a product gave up on', () => {
 		again()?.click();
 		await settle();
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith('A pass is running.', { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith('A pass is running.', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(again()?.textContent?.trim()).toBe(COPY.tryAgain);
 		expect(again()?.disabled).toBe(false);
 	});

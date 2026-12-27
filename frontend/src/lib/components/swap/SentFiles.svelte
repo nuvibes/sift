@@ -32,8 +32,8 @@
 			const page = await read(files.length);
 			const held = new Set(files.map((file) => file.id));
 			files = [...files, ...page.items.filter((file) => !held.has(file.id))];
-		} catch {
-			toasts.show(REQUEST_WORDS.sentFailed, { tone: 'error' });
+		} catch (error) {
+			toasts.show(REQUEST_WORDS.sentFailed, { tone: 'error', failure: error });
 		}
 	}
 	$effect(() => {

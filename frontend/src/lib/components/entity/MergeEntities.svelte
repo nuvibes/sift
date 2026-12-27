@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { faultOr } from '$lib/api/fault';
 	import { counted } from '$lib/entity/entity-counts';
 	/* Two people, two Sites or two songs that turn out to be one: the candidates as cards, what would
 	 * happen in short lines under them and one button, in one sheet. It cannot be undone, so the
@@ -198,12 +199,15 @@
 			if (mine !== readingFor) return;
 			subjects = rows;
 			if (!keeperPressed) keeping = rows.length > 1 ? (biggestFirst[0]?.id ?? '') : '';
-		} catch {
+		} catch (error) {
 			if (mine !== readingFor) return;
 			subjects = [];
 			const which =
 				wanted.length > 1 ? `One of the ${words.many} picked` : `The ${words.one} picked`;
-			failed = `${which} couldn't be read, so nothing was merged. It may have been deleted or hidden.`;
+			failed = faultOr(
+				error,
+				`${which} couldn't be read, so nothing was merged. It may have been deleted or hidden.`
+			);
 		} finally {
 			if (mine === readingFor) reading = false;
 		}

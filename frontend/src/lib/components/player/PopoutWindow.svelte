@@ -72,7 +72,7 @@
 			if (answer !== null && held?.id === file.id) around = answer.around;
 		} catch (failure) {
 			if (notGiven(failure)) return 'not given';
-			toasts.show(`Sift couldn't open ${which}. Try again.`, { tone: 'error' });
+			toasts.show(`Sift couldn't open ${which}. Try again.`, { tone: 'error', failure });
 		}
 	}
 
@@ -145,9 +145,9 @@
 	async function save(id: string) {
 		try {
 			await saveToDevice(await api.get<AssetDetail>(`/assets/${encodeURIComponent(id)}`));
-		} catch {
+		} catch (error) {
 			// A file missing from its folder is said by `saveToDevice`; this is the record unread.
-			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error' });
+			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error', failure: error });
 		}
 	}
 

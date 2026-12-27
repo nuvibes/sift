@@ -219,8 +219,8 @@
 			const one = set.id;
 			await api.put(`/photo-sets/${one}/favorite`, { body: { favorite } });
 			subject.amend(one, { favorite });
-		} catch {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -230,8 +230,8 @@
 			const one = set.id;
 			await api.put(`/photo-sets/${one}/rating`, { body: { rating } });
 			subject.amend(one, { rating });
-		} catch {
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -244,8 +244,8 @@
 				body: { name: renamed.trim() }
 			});
 			toasts.show('Photo Set renamed', { tone: 'success' });
-		} catch {
-			toasts.show("That Photo Set couldn't be renamed", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That Photo Set couldn't be renamed", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -262,8 +262,8 @@
 				body: { notes: held || null }
 			});
 			toasts.show('Notes saved', { tone: 'success' });
-		} catch {
-			toasts.show("The notes couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("The notes couldn't be saved", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -290,8 +290,8 @@
 				body: coverBody(assetId, atMs, { frame })
 			});
 			toasts.show('Cover set', { tone: 'success' });
-		} catch {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -323,8 +323,11 @@
 			toasts.show(['Removed from ', thing('photo_set', id, called), ". The file hasn't moved."], {
 				tone: 'success'
 			});
-		} catch {
-			toasts.show("That picture couldn't be removed from this Photo Set", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That picture couldn't be removed from this Photo Set", {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 

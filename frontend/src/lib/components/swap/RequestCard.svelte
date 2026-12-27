@@ -110,8 +110,8 @@
 				total: page.total,
 				files: [...(further.total === page.total ? further.files : []), ...page.items]
 			};
-		} catch {
-			toasts.show(REQUEST_WORDS.filesFailed, { tone: 'error' });
+		} catch (error) {
+			toasts.show(REQUEST_WORDS.filesFailed, { tone: 'error', failure: error });
 		}
 	}
 </script>

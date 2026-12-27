@@ -220,7 +220,10 @@ describe('the settings', () => {
 		await settle();
 
 		expect(mocks.saveSettings).toHaveBeenCalledExactlyOnceWith({ [ENABLED]: false });
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith('A run is under way.', { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith('A run is under way.', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(toggle.getAttribute('aria-checked')).toBe('true');
 	});
 
@@ -314,7 +317,7 @@ describe('moving to the new models', () => {
 
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(
 			error instanceof ApiError ? 'Nothing to switch.' : COPY.switchOver.couldNotStart,
-			{ tone: 'error' }
+			{ tone: 'error', failure: expect.anything() }
 		);
 	});
 

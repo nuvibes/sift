@@ -13,6 +13,7 @@
 	 * until the password is given again (`onPasswordAsked`) waits here, and goes through once
 	 * it is accepted.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Button, Field, Modal, PasswordInput, Hint } from '$lib/components/common';
 	import { api, ApiError, onPasswordAsked } from '$lib/api/client';
@@ -46,7 +47,9 @@
 			await api.post('/auth/again', { body: { password } });
 		} catch (caught) {
 			error =
-				caught instanceof ApiError && caught.status === 401 ? ASK_AGAIN.wrong : ASK_AGAIN.failed;
+				caught instanceof ApiError && caught.status === 401
+					? ASK_AGAIN.wrong
+					: faultOr(caught, ASK_AGAIN.failed);
 			password = '';
 			working = false;
 			return;

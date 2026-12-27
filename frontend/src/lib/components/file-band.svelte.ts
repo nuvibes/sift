@@ -252,8 +252,11 @@ export class FileBand {
 				try {
 					await removeFiling(id, usernameId);
 					return true;
-				} catch {
-					toasts.show("Sift couldn't remove the username from this file", { tone: 'error' });
+				} catch (error) {
+					toasts.show("Sift couldn't remove the username from this file", {
+						tone: 'error',
+						failure: error
+					});
 					return false;
 				}
 			}

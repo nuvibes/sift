@@ -18,6 +18,7 @@
 	 * Their password as well as the PIN, because the server asks for it: a screen left signed in must
 	 * not be enough to plant a PIN and take Hidden over.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { Button, Field, PinBox, TextInput, Hint } from '$lib/components/common';
 	import { PIN_DIGITS } from '$lib/components/common/PinBox.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -61,8 +62,8 @@
 				pin = '';
 				return;
 			}
-		} catch {
-			error = "Sift couldn't be reached. Try again.";
+		} catch (caught) {
+			error = faultOr(caught, "Sift couldn't be reached. Try again.");
 			return;
 		} finally {
 			working = false;

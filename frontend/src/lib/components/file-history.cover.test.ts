@@ -70,7 +70,9 @@ describe('undoing one event', () => {
 
 		await history.undo(MOVE, reload);
 
-		expect(mocks.show.mock.calls).toEqual([["Sift couldn't undo the change", { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			["Sift couldn't undo the change", { tone: 'error', failure: expect.anything() }]
+		]);
 		expect(reload).not.toHaveBeenCalled();
 		expect(history.undoing).toBeNull();
 

@@ -113,8 +113,8 @@
 				);
 			}
 			await load();
-		} catch {
-			toasts.show("Sift couldn't undo adding that folder", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't undo adding that folder", { tone: 'error', failure: error });
 		} finally {
 			taking = null;
 		}

@@ -164,7 +164,8 @@ describe('an answer already applied', () => {
 
 		expect(mocks.undo.mock.calls).toEqual([['d1']]);
 		expect(mocks.show).toHaveBeenLastCalledWith("Sift couldn't undo that change", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(onapplied).toHaveBeenCalledTimes(1);
 	});

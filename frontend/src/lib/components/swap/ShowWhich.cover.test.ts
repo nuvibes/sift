@@ -42,7 +42,9 @@ it('says the list could not be loaded, and reads it when opened once more', asyn
 	expect(mocks.read).not.toHaveBeenCalled();
 
 	await press();
-	expect(mocks.show.mock.calls).toEqual([[LIST_UNREAD, { tone: 'error' }]]);
+	expect(mocks.show.mock.calls).toEqual([
+		[LIST_UNREAD, { tone: 'error', failure: expect.anything() }]
+	]);
 	expect(document.querySelectorAll('li')).toHaveLength(0);
 
 	mocks.read.mockResolvedValue({ files: ['reed', 'dune'] });

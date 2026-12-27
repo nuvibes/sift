@@ -42,8 +42,8 @@
 		void (async () => {
 			try {
 				await presets.ensure();
-			} catch {
-				toasts.show("Your Saved Layouts couldn't be loaded", { tone: 'error' });
+			} catch (error) {
+				toasts.show("Your Saved Layouts couldn't be loaded", { tone: 'error', failure: error });
 			}
 		})();
 	});
@@ -69,8 +69,8 @@
 			await presets.rename(kept, called);
 			renaming = null;
 		} catch (failure) {
-			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error' });
-			else toasts.show("That Saved Layout couldn't be renamed", { tone: 'error' });
+			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error', failure });
+			else toasts.show("That Saved Layout couldn't be renamed", { tone: 'error', failure });
 		}
 	}
 
@@ -78,8 +78,8 @@
 		working = kept.id;
 		try {
 			await presets.remove(kept.id);
-		} catch {
-			toasts.show("That Saved Layout couldn't be deleted", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That Saved Layout couldn't be deleted", { tone: 'error', failure: error });
 			// In case it had gone already; the list as drawn stands where this cannot be read.
 			await presets.reload().catch(() => undefined);
 		} finally {

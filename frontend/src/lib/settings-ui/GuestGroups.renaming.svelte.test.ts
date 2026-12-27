@@ -168,8 +168,11 @@ describe('who is in it', () => {
 		await press('Add odo to Friends');
 		await press('Remove wren from Friends');
 		expect(show.mock.calls).toEqual([
-			["That guest couldn't be added to the group", { tone: 'error' }],
-			["That guest couldn't be removed from the group", { tone: 'error' }]
+			["That guest couldn't be added to the group", { tone: 'error', failure: expect.anything() }],
+			[
+				"That guest couldn't be removed from the group",
+				{ tone: 'error', failure: expect.anything() }
+			]
 		]);
 		expect(words(host)).toContain('wren');
 	});
@@ -180,7 +183,7 @@ describe('who is in it', () => {
 		await draw();
 		await openRow();
 		await press('Add odo to Friends');
-		expect(show.mock.calls).toEqual([[said, { tone: 'error' }]]);
+		expect(show.mock.calls).toEqual([[said, { tone: 'error', failure: expect.anything() }]]);
 	});
 });
 

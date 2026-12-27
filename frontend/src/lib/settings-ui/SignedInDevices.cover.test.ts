@@ -44,7 +44,8 @@ it('says a device could not be signed out, and lists it still with its press bac
 
 	await vi.waitFor(() =>
 		expect(show).toHaveBeenCalledExactlyOnceWith("That device couldn't be signed out", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		})
 	);
 	expect(del).toHaveBeenCalledExactlyOnceWith('/auth/sessions/a%2Fb');

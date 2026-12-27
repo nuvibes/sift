@@ -174,6 +174,9 @@ describe('Download log', () => {
 		pressDownload();
 		await vi.waitFor(() => expect(show).toHaveBeenCalled());
 		expect(triggerDownload).not.toHaveBeenCalled();
-		expect(show).toHaveBeenCalledWith(COPY.cannotDownload, { tone: 'error' });
+		expect(show).toHaveBeenCalledWith(COPY.cannotDownload, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 });

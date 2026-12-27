@@ -319,6 +319,9 @@ describe('taking a person off a selection', () => {
 		const { wrote, landed } = untick(PICKED, new Error('down'));
 		expect(await landed).toBe('refused');
 		expect(wrote).not.toHaveBeenCalled();
-		expect(toasts.show).toHaveBeenCalledWith('Nothing was removed. Try again.', { tone: 'error' });
+		expect(toasts.show).toHaveBeenCalledWith('Nothing was removed. Try again.', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 });

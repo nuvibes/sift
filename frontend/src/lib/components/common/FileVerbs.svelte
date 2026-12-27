@@ -400,8 +400,8 @@
 			if (done === null) return 'refused';
 			say(done);
 			return landedOf(done, ids.length);
-		} catch {
-			toasts.show('Nothing was removed. Try again.', { tone: 'error' });
+		} catch (error) {
+			toasts.show('Nothing was removed. Try again.', { tone: 'error', failure: error });
 			return 'refused';
 		}
 	}
@@ -571,8 +571,9 @@
 			editing = fresh;
 			editMode = mode;
 			editOpen = true;
-		} catch {
-			if (!held) toasts.show("Sift couldn't open that file to edit it", { tone: 'error' });
+		} catch (error) {
+			if (!held)
+				toasts.show("Sift couldn't open that file to edit it", { tone: 'error', failure: error });
 		}
 	}
 
@@ -713,9 +714,10 @@
 					toasts.show(kept ? 'Kept out of swaps' : 'Allowed in swaps again');
 					return true;
 				},
-				() => {
+				(error: unknown) => {
 					toasts.show("Sift couldn't change what is kept out of swaps. Try again.", {
-						tone: 'error'
+						tone: 'error',
+						failure: error
 					});
 					return false;
 				}

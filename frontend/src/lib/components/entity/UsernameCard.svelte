@@ -63,8 +63,8 @@
 				{ tone: 'success' }
 			);
 			onjoined?.();
-		} catch {
-			toasts.show("That username couldn't be assigned", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That username couldn't be assigned", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}

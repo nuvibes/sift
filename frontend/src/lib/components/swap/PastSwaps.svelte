@@ -5,6 +5,7 @@
 	 * row says when, with whom, which way, how many files and how much, how it ended and whether it
 	 * was undone; its press opens the receipt under it, the same card History opens, with its Undo.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import {
 		Button,
@@ -62,8 +63,8 @@
 			swaps = start === 0 ? page.items : [...(swaps ?? []), ...page.items];
 			total = page.total;
 			problem = null;
-		} catch {
-			problem = COPY.cannotLoad;
+		} catch (error) {
+			problem = faultOr(error, COPY.cannotLoad);
 		}
 	}
 

@@ -8,6 +8,7 @@
 	 * Each row opens the chooser HERE, over the queue, with the name already in it; a row goes the
 	 * moment the record is linked, by whatever linked it.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { DataRow, DataRows, Empty, Pressable, Problem, Skeleton } from '$lib/components/common';
@@ -33,6 +34,7 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let failed = $state(false);
+	let failure = $state<unknown>(null);
 
 	/* Which page: the same paging every list in Organize has (`CardPaging`), with the name the page
 	   starts at written into the address as `from` (and where it was, `near`) so the way back lands
@@ -64,8 +66,8 @@
 			// In the same synchronous turn as the rows. See `CardPaging.land`.
 			paging.land(page.offset);
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		} finally {
 			loading = false;
 		}
@@ -131,9 +133,9 @@
 			values = held.values;
 			choosing = one;
 			open = true;
-		} catch {
+		} catch (error) {
 			if (mine !== pressed) return;
-			problem = `The details for ${one.name} couldn't be loaded. Try again.`;
+			problem = faultOr(error, `The details for ${one.name} couldn't be loaded. Try again.`);
 		}
 	}
 
@@ -146,7 +148,10 @@
 
 <section>
 	{#if failed}
-		<Problem message="Names to choose for couldn't be loaded. Reload the page to try again." />
+		<Problem
+			{failure}
+			message="Names to choose for couldn't be loaded. Reload the page to try again."
+		/>
 	{:else if loading && items.length === 0}
 		<Skeleton lines={3} />
 	{:else if total === 0}

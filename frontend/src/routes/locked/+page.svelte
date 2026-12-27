@@ -2,6 +2,7 @@
 	/* LIVE: nothing moves it (the lock screen reads who is signed in once, and unlocking leaves it) */
 	/* Sift, locked. This screen is drawn because the SERVER refused the request that brought us
 	 * here, not to hide a page that is still working underneath. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { Button, DoorCard, Field, PinBox, TextInput } from '$lib/components/common';
@@ -84,7 +85,7 @@
 				// Named after what was actually typed.
 				error = usingPin ? 'Incorrect PIN.' : 'Incorrect password.';
 			} else {
-				error = "Sift couldn't be unlocked. Try again.";
+				error = faultOr(caught, "Sift couldn't be unlocked. Try again.");
 			}
 			refuse();
 			// After the redraw, so a switch to the password lands in the field it just drew.

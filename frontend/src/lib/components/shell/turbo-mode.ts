@@ -208,7 +208,8 @@ export async function pressTurboMode(on: boolean): Promise<void> {
 		holdPress(null);
 		if (before !== null && imports.page !== null) imports.page = { ...imports.page, ...before };
 		toasts.show(error instanceof ApiError ? TURBO_MODE_COPY.failed : UNREACHABLE, {
-			tone: 'error'
+			tone: 'error',
+			failure: error
 		});
 		return;
 	}

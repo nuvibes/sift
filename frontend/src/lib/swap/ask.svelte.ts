@@ -79,7 +79,7 @@ class SwapAsk {
 			});
 		} catch (error) {
 			const words = error instanceof ApiError ? (error.detail ?? error.message) : null;
-			toasts.show(words ?? REQUEST_WORDS.notSent, { tone: 'error' });
+			toasts.show(words ?? REQUEST_WORDS.notSent, { tone: 'error', failure: error });
 		}
 	}
 }

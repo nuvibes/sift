@@ -110,7 +110,10 @@
 			// The filter's own wall, carried on the draft, not read off the screen.
 			await savedSearches.update(was.name, was.draft, was.kind);
 		} catch (error) {
-			toasts.show(saveProblem(error, "Sift couldn't save the filter"), { tone: 'error' });
+			toasts.show(saveProblem(error, "Sift couldn't save the filter"), {
+				tone: 'error',
+				failure: error
+			});
 			return;
 		} finally {
 			saving = false;
@@ -125,7 +128,10 @@
 			await savedSearches.update(kept.name, current, kept.kind ?? ASSET_WALL);
 			toasts.show(`Updated the saved filter "${kept.name}"`, { tone: 'success' });
 		} catch (error) {
-			toasts.show(saveProblem(error, "Sift couldn't save the filter"), { tone: 'error' });
+			toasts.show(saveProblem(error, "Sift couldn't save the filter"), {
+				tone: 'error',
+				failure: error
+			});
 		} finally {
 			updating = null;
 		}
@@ -146,7 +152,8 @@
 		} catch (error) {
 			const taken = error instanceof ApiError && error.status === 409 ? error.detail : undefined;
 			toasts.show(taken ?? saveProblem(error, "Sift couldn't rename the filter"), {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		}
 	}
@@ -162,7 +169,8 @@
 			);
 		} catch (error) {
 			toasts.show(saveProblem(error, "Sift couldn't change what this page opens with"), {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		}
 	}
@@ -171,7 +179,10 @@
 		try {
 			await savedSearches.remove(kept.id);
 		} catch (error) {
-			toasts.show(saveProblem(error, "Sift couldn't delete the filter"), { tone: 'error' });
+			toasts.show(saveProblem(error, "Sift couldn't delete the filter"), {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 </script>

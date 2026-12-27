@@ -105,6 +105,9 @@ export class Backup {
 	/** Whole-library work running anywhere, by the server's word, or null. */
 	working = $state<string | null>(null);
 	problem = $state<string | null>(null);
+	/** What was caught where the first read failed: that is the list's own line, so one failure is
+	 * one line, and `problem` stays for a press and a later read. */
+	failure = $state<unknown>(null);
 	/** What just went right, so a click that produces a file somewhere else is not silent. */
 	done = $state<string | null>(null);
 	/** The backup the last press of Save a backup wrote, while the pane says where it went. */
@@ -129,7 +132,8 @@ export class Backup {
 			this.loaded = true;
 			await this.loadKeeping();
 		} catch (error) {
-			this.problem = refusal(error);
+			this.failure = error;
+			if (this.loaded) this.problem = refusal(error);
 		} finally {
 			this.loading = false;
 		}
@@ -199,7 +203,7 @@ export class Backup {
 			const started = await api.post<BackupStarted>('/backup/export');
 			this.saving.follow(started.job_id);
 		} catch (error) {
-			toasts.show(refusal(error), { tone: 'error' });
+			toasts.show(refusal(error), { tone: 'error', failure: error });
 		} finally {
 			this.busy = false;
 		}
@@ -277,7 +281,7 @@ export class Backup {
 		} catch (error) {
 			if (asked !== this.#asked) return;
 			this.dropPending();
-			toasts.show(refusal(error), { tone: 'error' });
+			toasts.show(refusal(error), { tone: 'error', failure: error });
 		}
 	}
 
@@ -346,7 +350,7 @@ export class Backup {
 			await this.loadUnmarked();
 			await this.loadKeeping();
 		} catch (error) {
-			toasts.show(refusal(error), { tone: 'error' });
+			toasts.show(refusal(error), { tone: 'error', failure: error });
 			// Back to what is stored, so the rows show the rules that still apply.
 			try {
 				this.apply(await api.get<ScheduleView>('/backup/schedule'));

@@ -1,6 +1,7 @@
 import type { paths } from './schema';
 import { CLIENT_HEADER, clientKind } from '$lib/shell/client-kind';
 import { UNREACHABLE } from '$lib/shell/unreachable';
+import { faultSaid, isReference } from './fault';
 import { toldSoFar } from './told';
 import { writeAnswered, writeSent } from './writes';
 
@@ -72,9 +73,6 @@ const FIELD_HEADER = 'Sift-Field';
 
 /** What the server wrote its line about a request under. Every answer carries one. */
 const REFERENCE_HEADER = 'x-correlation-id';
-
-/** The shape Sift gives a reference, so one a proxy in front of it wrote is not taken for it. */
-const REFERENCE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /** Says a sign-in needs a code from an authenticator app. */
 const CODE_HEADER = 'Sift-Code';
@@ -281,7 +279,7 @@ function messageFor(status: number): string {
 function referenceOf(response: Response): string | undefined {
 	if (response.status !== 500) return undefined;
 	const id = response.headers?.get(REFERENCE_HEADER) ?? '';
-	return REFERENCE.test(id) ? id : undefined;
+	return isReference(id) ? id : undefined;
 }
 
 /** What a refusal carried, or undefined where it was not JSON. */
@@ -480,15 +478,12 @@ async function refusalOf(response: Response): Promise<ApiError> {
 		(response.status === 429 && SENTENCE.test(detail ?? ''));
 	const inWords = said && detail ? detail : undefined;
 	const reference = inWords === undefined ? referenceOf(response) : undefined;
-	// No "Try again" with a reference: a fault in Sift is there the next time too.
-	const ours =
-		reference === undefined
-			? messageFor(response.status)
-			: `Something went wrong in Sift. Reference: ${reference}.`;
+	const fault = reference === undefined ? undefined : faultSaid(reference);
 	return new ApiError(
 		response.status,
-		inWords ?? ours,
-		detail,
+		inWords ?? fault ?? messageFor(response.status),
+		// A fault's as well: half the screens say the detail where there is one.
+		fault ?? detail,
 		response.headers?.get(FIELD_HEADER) ?? undefined,
 		response.headers?.get(CODE_HEADER) === 'asked',
 		inWords !== undefined,

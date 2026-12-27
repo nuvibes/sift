@@ -164,7 +164,8 @@ describe('changing the password', () => {
 		await save(AT);
 
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith("The password couldn't be changed", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(form(AT).querySelector('[role="alert"]')).toBeNull();
 		expect(form(AT).querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(

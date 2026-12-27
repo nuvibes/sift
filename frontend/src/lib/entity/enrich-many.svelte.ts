@@ -56,7 +56,10 @@ export async function enrichMany(
 	} catch (error) {
 		const named = name ? thing(subject, ids[0], name) : one;
 		const about = ids.length === 1 ? named : several;
-		toasts.show(why(error, ["Sift couldn't ask the stash-boxes about ", about]), { tone: 'error' });
+		toasts.show(why(error, ["Sift couldn't ask the stash-boxes about ", about]), {
+			tone: 'error',
+			failure: error
+		});
 		return false;
 	}
 }
@@ -70,7 +73,10 @@ export async function enrichFolder(folderId: string, name: string): Promise<void
 			tone: 'success'
 		});
 	} catch (error) {
-		toasts.show(why(error, ["Sift couldn't ask about ", folder]), { tone: 'error' });
+		toasts.show(why(error, ["Sift couldn't ask about ", folder]), {
+			tone: 'error',
+			failure: error
+		});
 	}
 }
 
@@ -100,7 +106,10 @@ export async function lookUpSongs(ids: string[], again = false): Promise<boolean
 		}
 		return true;
 	} catch (error) {
-		toasts.show(why(error, "Sift couldn't ask AcoustID about those files"), { tone: 'error' });
+		toasts.show(why(error, "Sift couldn't ask AcoustID about those files"), {
+			tone: 'error',
+			failure: error
+		});
 		return false;
 	}
 }
@@ -202,7 +211,7 @@ export async function enrichFiles(
 			"Sift couldn't ask the stash-boxes about ",
 			ids.length === 1 ? theFile(ids, name) : 'those files'
 		]);
-		if (!quiet) toasts.show(said, { tone: 'error' });
+		if (!quiet) toasts.show(said, { tone: 'error', failure: error });
 		return wordsOf(said);
 	}
 }

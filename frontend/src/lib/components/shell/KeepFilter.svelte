@@ -43,7 +43,8 @@
 			name = '';
 		} catch (error) {
 			toasts.show(saveProblem(error, "That filter couldn't be saved. Try again."), {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		} finally {
 			keeping = false;

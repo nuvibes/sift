@@ -61,7 +61,8 @@ describe('an artist on every song', () => {
 		artistRename.typed = 'Ilsa Moor';
 		await artistRename.save();
 		expect(mocks.shown).toHaveBeenCalledWith('No song you can see credits that artist any more', {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(mocks.changed).not.toHaveBeenCalled();
 	});

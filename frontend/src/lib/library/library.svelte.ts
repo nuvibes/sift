@@ -59,7 +59,7 @@ export class Library {
 			// made a guest in another tab): not a failure of this screen, they get the tree and the
 			// settings simply are not theirs.
 			if (!(error instanceof ApiError && (error.status === 403 || error.status === 401))) {
-				toasts.show(messageOf(error), { tone: 'error' });
+				toasts.show(messageOf(error), { tone: 'error', failure: error });
 			}
 			this.roots = [];
 			this.canManage = false;
@@ -197,7 +197,7 @@ export class Library {
 			// Reloaded on failure too, so the switch goes back to what the server actually thinks
 			// rather than staying where the click left it and lying about it.
 			await this.load();
-			toasts.show(messageOf(error), { tone: 'error' });
+			toasts.show(messageOf(error), { tone: 'error', failure: error });
 		} finally {
 			this.busy = false;
 		}
@@ -215,7 +215,7 @@ export class Library {
 				tone: 'success'
 			});
 		} catch (error) {
-			toasts.show(messageOf(error), { tone: 'error' });
+			toasts.show(messageOf(error), { tone: 'error', failure: error });
 		} finally {
 			this.busy = false;
 		}
@@ -234,7 +234,7 @@ export class Library {
 				tone: 'info'
 			});
 		} catch (error) {
-			toasts.show(messageOf(error), { tone: 'error' });
+			toasts.show(messageOf(error), { tone: 'error', failure: error });
 		} finally {
 			this.busy = false;
 		}
@@ -251,7 +251,7 @@ export class Library {
 				tone: 'info'
 			});
 		} catch (error) {
-			toasts.show(messageOf(error), { tone: 'error' });
+			toasts.show(messageOf(error), { tone: 'error', failure: error });
 		} finally {
 			this.busy = false;
 		}

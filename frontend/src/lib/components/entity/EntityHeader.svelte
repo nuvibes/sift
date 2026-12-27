@@ -198,8 +198,8 @@
 		removing = true;
 		try {
 			await write(null, null);
-		} catch {
-			toasts.show("The cover couldn't be removed", { tone: 'error' });
+		} catch (error) {
+			toasts.show("The cover couldn't be removed", { tone: 'error', failure: error });
 			return;
 		} finally {
 			removing = false;
@@ -214,8 +214,8 @@
 						action: {
 							label: 'Undo',
 							run: () => {
-								write(assetId, was.atMs, { frame: was.frame }).catch(() =>
-									toasts.show("The cover couldn't be put back", { tone: 'error' })
+								write(assetId, was.atMs, { frame: was.frame }).catch((error: unknown) =>
+									toasts.show("The cover couldn't be put back", { tone: 'error', failure: error })
 								);
 							}
 						}
@@ -267,8 +267,8 @@
 			if (coverUploadId) await oncover(null, null, { uploadId: coverUploadId, frame });
 			else await oncover(coverAssetId, coverAtMs, { frame });
 			reframing = false;
-		} catch {
-			toasts.show("The cover couldn't be reframed", { tone: 'error' });
+		} catch (error) {
+			toasts.show("The cover couldn't be reframed", { tone: 'error', failure: error });
 		} finally {
 			savingFrame = false;
 		}

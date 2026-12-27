@@ -96,7 +96,7 @@
 		} catch (error) {
 			folder.answers = was;
 			folders = [...folders];
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 

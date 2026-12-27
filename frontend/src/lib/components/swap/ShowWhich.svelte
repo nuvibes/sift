@@ -38,8 +38,8 @@
 			files = [...files, ...page.files];
 			listed = page.listed ?? null;
 			rest = page.rest ?? [];
-		} catch {
-			toasts.show(LIST_UNREAD, { tone: 'error' });
+		} catch (error) {
+			toasts.show(LIST_UNREAD, { tone: 'error', failure: error });
 		}
 	}
 

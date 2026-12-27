@@ -156,7 +156,7 @@
 		} catch (error) {
 			// The server's own sentence where it wrote one, as for a name another thing holds now.
 			const said = error instanceof ApiError && error.said ? error.message : null;
-			toasts.show(said ?? "That change couldn't be undone", { tone: 'error' });
+			toasts.show(said ?? "That change couldn't be undone", { tone: 'error', failure: error });
 		} finally {
 			undoing = null;
 		}

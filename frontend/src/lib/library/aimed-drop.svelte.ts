@@ -20,8 +20,8 @@ export async function fetchOnto(
 			body: { url, aimed_kind: kind, aimed_id: id }
 		});
 		toasts.show(`Sift will add the download to ${where}`, { icon: 'download' });
-	} catch {
-		toasts.show("Sift couldn't queue the link", { tone: 'error' });
+	} catch (error) {
+		toasts.show("Sift couldn't queue the link", { tone: 'error', failure: error });
 	}
 }
 

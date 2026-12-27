@@ -7,6 +7,7 @@
 
 <script lang="ts">
 	/* Activity > History: everything this installation has done, newest first. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount, tick, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import {
@@ -119,8 +120,8 @@
 			total = page.total;
 			offset = at;
 			asked = true;
-		} catch {
-			failed = problem;
+		} catch (error) {
+			failed = faultOr(error, problem);
 		} finally {
 			reading = false;
 		}
@@ -202,8 +203,8 @@
 			const done = await undoAll(event.id, narrowing);
 			toasts.show(COPY.undoneAll(done.undone, done.of));
 			await reload();
-		} catch {
-			toasts.show(COPY.notUndone, { tone: 'error' });
+		} catch (error) {
+			toasts.show(COPY.notUndone, { tone: 'error', failure: error });
 		} finally {
 			undoing = null;
 		}
@@ -218,8 +219,8 @@
 			   says how many, which the line itself cannot. */
 			if (answer?.said) toasts.show(answer.pieces?.length ? answer.pieces : answer.said);
 			await reload();
-		} catch {
-			toasts.show(COPY.notUndone, { tone: 'error' });
+		} catch (error) {
+			toasts.show(COPY.notUndone, { tone: 'error', failure: error });
 		} finally {
 			undoing = null;
 		}
@@ -256,8 +257,8 @@
 				report = await api.get<RunReport>(`/performance/runs/${encodeURIComponent(run)}/report`);
 			} while (asked !== vault.generation);
 			reports.set(run, report);
-		} catch {
-			reportFailed = COPY.cannotReport;
+		} catch (error) {
+			reportFailed = faultOr(error, COPY.cannotReport);
 		}
 	}
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* `Tasks and Activity > Logs`, first: record something slow, then read what held it up. */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import {
 		Button,
@@ -98,8 +99,8 @@
 			triggerDownload(url, COPY.fileName);
 			setTimeout(() => URL.revokeObjectURL(url), 0);
 			toasts.show(COPY.saved, { tone: 'success' });
-		} catch {
-			toasts.show(COPY.cannotSave, { tone: 'error' });
+		} catch (error) {
+			toasts.show(COPY.cannotSave, { tone: 'error', failure: error });
 		}
 	}
 </script>
@@ -124,9 +125,9 @@
 			<Note>{COPY.elsewhere}</Note>
 		{/if}
 		{#if recorder.failed}
-			<Note tone="caution">{COPY.cannotStart}</Note>
+			<Note tone="caution">{faultOr(recorder.failure, COPY.cannotStart)}</Note>
 		{:else if recorder.unread}
-			<Note tone="caution">{COPY.cannotLoad}</Note>
+			<Note tone="caution">{faultOr(recorder.failure, COPY.cannotLoad)}</Note>
 		{/if}
 	</SettingGroup>
 

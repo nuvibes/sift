@@ -180,8 +180,11 @@
 					taken.decision_id || null
 				);
 			}
-		} catch {
-			toasts.show("Sift couldn't remove those files from the username", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't remove those files from the username", {
+				tone: 'error',
+				failure: error
+			});
 		} finally {
 			declining = null;
 		}
@@ -195,8 +198,8 @@
 			/* Announced; the effect above re-reads. */
 			answered.changed();
 			toasts.show(['Removed from ', usernameOf(group)]);
-		} catch {
-			toasts.show("Sift couldn't undo that change", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Sift couldn't undo that change", { tone: 'error', failure: error });
 		} finally {
 			undoing = null;
 		}

@@ -196,7 +196,7 @@
 		} catch (error) {
 			const why = sayError(error, otherwise);
 			if (id === sessionId) problem = why;
-			else toasts.show(why, { tone: 'error' });
+			else toasts.show(why, { tone: 'error', failure: error });
 			return false;
 		} finally {
 			if (id === sessionId) busy = false;

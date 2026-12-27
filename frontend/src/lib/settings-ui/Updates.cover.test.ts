@@ -137,7 +137,7 @@ describe('installing on the computer running Sift', () => {
 
 		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(
 			refusal instanceof ApiError ? 'The app there is closed.' : COPY.refusals.failed,
-			{ tone: 'error' }
+			{ tone: 'error', failure: expect.anything() }
 		);
 		expect(mocks.followSwitch).not.toHaveBeenCalled();
 		expect(button(COPY.there.action('1.5.0', 'ATTIC')).disabled).toBe(false);
@@ -171,7 +171,9 @@ describe('installing in this window', () => {
 
 		await press(COPY.downloadInstall('1.5.0'));
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(sentence, { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(sentence, {
+			tone: 'error'
+		});
 		expect(button(COPY.downloadInstall('1.5.0')).disabled).toBe(false);
 	});
 });

@@ -14,6 +14,7 @@
 	 * The token is read from the address's fragment, which never reaches a server or its log, and
 	 * is taken off the address bar immediately so it is not left in the history.
 	 */
+	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -63,7 +64,7 @@
 			gone =
 				caught instanceof ApiError && caught.status === 404
 					? (caught.detail ?? INVITE.incomplete)
-					: INVITE.failed;
+					: faultOr(caught, INVITE.failed);
 		}
 	}
 
@@ -87,7 +88,7 @@
 			} else if (caught instanceof ApiError && caught.status === 422) {
 				error = caught.detail ?? "That password isn't strong enough.";
 			} else {
-				error = INVITE.failed;
+				error = faultOr(caught, INVITE.failed);
 			}
 		} finally {
 			busy = false;

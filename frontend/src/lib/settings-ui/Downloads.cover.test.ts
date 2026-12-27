@@ -118,7 +118,10 @@ it('puts a refused change back and says so', async () => {
 	await settle();
 
 	expect(control(REMEMBER).getAttribute('aria-checked')).toBe('true');
-	expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notSaved, { tone: 'error' });
+	expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notSaved, {
+		tone: 'error',
+		failure: expect.anything()
+	});
 });
 
 it.each([

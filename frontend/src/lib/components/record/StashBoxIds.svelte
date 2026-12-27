@@ -60,7 +60,7 @@
 			await forgetLink(subject, id, one.box_id);
 			await onforgot?.();
 		} catch (error) {
-			toasts.show(problemFrom(error), { tone: 'error' });
+			toasts.show(problemFrom(error), { tone: 'error', failure: error });
 		} finally {
 			busy = '';
 		}

@@ -59,7 +59,10 @@ it('says a refusal in the server-s words and keeps the default it had', async ()
 
 	expect(await saveDownloadFolder('f2', 'Clips')).toBe(false);
 
-	expect(said).toHaveBeenCalledWith('That folder is read-only.', { tone: 'error' });
+	expect(said).toHaveBeenCalledWith('That folder is read-only.', {
+		tone: 'error',
+		failure: expect.anything()
+	});
 	expect(chooser.defaultFolderId).toBe('f1');
 });
 

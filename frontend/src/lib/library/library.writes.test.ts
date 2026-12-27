@@ -102,7 +102,9 @@ describe('reading the library', () => {
 		await library.load();
 
 		expect(library.canManage).toBe(false);
-		expect(said()).toEqual([{ message: UNREACHABLE, options: { tone: 'error' } }]);
+		expect(said()).toEqual([
+			{ message: UNREACHABLE, options: { tone: 'error', failure: expect.anything() } }
+		]);
 	});
 });
 
@@ -229,7 +231,9 @@ describe('forgetting a library folder', () => {
 
 		await library.removeRoot(ROOT);
 
-		expect(said()).toEqual([{ message: UNREACHABLE, options: { tone: 'error' } }]);
+		expect(said()).toEqual([
+			{ message: UNREACHABLE, options: { tone: 'error', failure: expect.anything() } }
+		]);
 		expect(library.busy).toBe(false);
 	});
 });
@@ -262,7 +266,9 @@ describe('checking for new files', () => {
 
 		await library.rescanFolder('r1', 'inner-1', 'Holidays');
 
-		expect(said()).toEqual([{ message: UNREACHABLE, options: { tone: 'error' } }]);
+		expect(said()).toEqual([
+			{ message: UNREACHABLE, options: { tone: 'error', failure: expect.anything() } }
+		]);
 	});
 
 	it('reads a whole library folder, leaving the reading-only flag out unless asked', async () => {
@@ -283,6 +289,8 @@ describe('checking for new files', () => {
 
 		await library.rescan(ROOT);
 
-		expect(said()).toEqual([{ message: UNREACHABLE, options: { tone: 'error' } }]);
+		expect(said()).toEqual([
+			{ message: UNREACHABLE, options: { tone: 'error', failure: expect.anything() } }
+		]);
 	});
 });

@@ -34,7 +34,7 @@ export async function forgetLoops(ids: string[], gone: (id: string) => void): Pr
 		for (const id of ids) gone(id);
 		if (done.changed > 0) toasts.show(forgottenWords(done), { tone: 'success' });
 		announceSkipped(done, 'Loop');
-	} catch {
-		toasts.show("Sift couldn't delete the Loops", { tone: 'error' });
+	} catch (error) {
+		toasts.show("Sift couldn't delete the Loops", { tone: 'error', failure: error });
 	}
 }

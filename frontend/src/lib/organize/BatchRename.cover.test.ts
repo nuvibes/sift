@@ -234,7 +234,8 @@ describe('a rename that does not land', () => {
 		await pass(0);
 		expect(calls.undo).toHaveBeenCalledExactlyOnceWith('r1');
 		expect(calls.toast).toHaveBeenLastCalledWith("Sift couldn't undo that change", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 		expect(ondone).toHaveBeenCalledOnce();
 	});

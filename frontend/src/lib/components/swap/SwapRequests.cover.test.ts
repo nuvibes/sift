@@ -156,8 +156,8 @@ describe('withdrawing a request', () => {
 		await press('Withdraw');
 
 		expect(mocks.show.mock.calls).toEqual([
-			['It was just approved.', { tone: 'error' }],
-			["The request couldn't be updated. Try again.", { tone: 'error' }]
+			['It was just approved.', { tone: 'error', failure: expect.anything() }],
+			["The request couldn't be updated. Try again.", { tone: 'error', failure: expect.anything() }]
 		]);
 		expect(host.querySelectorAll('.list > li')).toHaveLength(1);
 	});

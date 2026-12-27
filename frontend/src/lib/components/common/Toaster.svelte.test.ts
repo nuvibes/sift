@@ -1,11 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import Toaster from './Toaster.svelte';
 // The component's own text, for the one check that has to read the stylesheet: jsdom lays nothing out.
 import toasterSource from './Toaster.svelte?raw';
+import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { place, thing } from '$lib/components/common/toast-pieces';
+
+const opened = vi.hoisted(() => vi.fn());
+vi.mock('$lib/settings-ui/settings-view', () => ({ openSettings: opened }));
 
 /* A download's mark moves and others stand still: which toasts carry the class. */
 
@@ -157,5 +161,49 @@ describe('the foot of the window', () => {
 			'calc(var(--space-4) + var(--foot-under-toasts, 0px))',
 			'calc(56px + var(--space-3) + var(--foot-under-toasts, 0px))'
 		]);
+	});
+});
+
+describe('a toast of a fault in Sift itself', () => {
+	const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
+	const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
+	const press = () => host.querySelector<HTMLButtonElement>('.action');
+	/* Locked, so the toaster's own followers of an admin's downloads ask nothing here. */
+	const signedInAs = (role: Viewer['role']) => {
+		session.viewer = { id: 'u1', role, locked: true } as Viewer;
+	};
+
+	afterEach(() => {
+		session.viewer = undefined;
+		opened.mockClear();
+	});
+
+	it('opens the log at its line for an admin', () => {
+		signedInAs('admin');
+		toasts.show(SAID, { tone: 'error' });
+		flushSync();
+
+		expect(press()?.textContent?.trim()).toBe('Open the log');
+		press()?.click();
+		flushSync();
+		expect(opened).toHaveBeenCalledWith('logs', 'activity.log.lines', undefined, REFERENCE);
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('gives a guest the reference and no press', () => {
+		signedInAs('guest');
+		toasts.show(SAID, { tone: 'error' });
+		flushSync();
+
+		expect(host.querySelector('.message')?.textContent).toContain(REFERENCE);
+		expect(press()).toBeNull();
+	});
+
+	it("keeps a toast's own press", () => {
+		signedInAs('admin');
+		toasts.show(SAID, { tone: 'error', action: { label: 'Unlock', run: () => {} } });
+		flushSync();
+
+		expect(press()?.textContent?.trim()).toBe('Unlock');
 	});
 });

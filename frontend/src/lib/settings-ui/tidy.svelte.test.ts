@@ -182,7 +182,7 @@ describe('what has built up', () => {
 		// The screen keys its wording off this. Set in the failure path too, it would say the
 		// library is clean on the strength of a request nobody answered.
 		expect(view.loaded).toBe(false);
-		expect(view.problem).toBeTruthy();
+		expect(view.failure).toBeTruthy();
 	});
 
 	it('takes the counts after a run from the server, not from arithmetic', async () => {

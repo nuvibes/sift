@@ -31,7 +31,7 @@ async function putBack(row: SwapRequestRow): Promise<void> {
 		toasts.show(putBackToast(row));
 	} catch (error) {
 		const words = error instanceof ApiError ? (error.detail ?? null) : null;
-		toasts.show(words ?? REQUEST_WORDS.notDone, { tone: 'error' });
+		toasts.show(words ?? REQUEST_WORDS.notDone, { tone: 'error', failure: error });
 	}
 }
 

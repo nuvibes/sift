@@ -162,7 +162,7 @@
 			await saveSettings(batch);
 		} catch (error) {
 			values = before;
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 
@@ -173,7 +173,7 @@
 			await saveSettings({ [key]: next });
 		} catch (error) {
 			values = { ...values, [key]: before };
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 

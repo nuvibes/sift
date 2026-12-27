@@ -59,12 +59,16 @@ describe('Kept local', () => {
 	it("says a refusal in the server's words where it gave any", async () => {
 		vi.mocked(api.put).mockRejectedValueOnce(new ApiError(403, 'no', 'Only an admin can do that'));
 		expect(await enrichment.setKeptLocal('person', 'p1', true)).toBeNull();
-		expect(said).toHaveBeenLastCalledWith('Only an admin can do that', { tone: 'error' });
+		expect(said).toHaveBeenLastCalledWith('Only an admin can do that', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 
 		vi.mocked(api.put).mockRejectedValueOnce(new TypeError('dropped'));
 		await enrichment.setKeptLocal('person', 'p1', true);
 		expect(said).toHaveBeenLastCalledWith("The enrichment choice couldn't be changed", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		});
 	});
 

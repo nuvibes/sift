@@ -248,10 +248,16 @@ describe('answering a message', () => {
 		const inbox = await opened();
 		vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, 'no', 'That was already answered'));
 		await inbox.answer(inbox.messages[0], 'accept');
-		expect(toasts.show).toHaveBeenLastCalledWith('That was already answered', { tone: 'error' });
+		expect(toasts.show).toHaveBeenLastCalledWith('That was already answered', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 
 		vi.mocked(api.post).mockRejectedValueOnce(new Error('dropped'));
 		await inbox.answer(inbox.messages[0], 'accept');
-		expect(toasts.show).toHaveBeenLastCalledWith(MESSAGES.notAnswered, { tone: 'error' });
+		expect(toasts.show).toHaveBeenLastCalledWith(MESSAGES.notAnswered, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 });

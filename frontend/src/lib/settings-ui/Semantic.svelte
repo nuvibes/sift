@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* Search by meaning: the switch, what it runs on, and the two jobs it can be asked to do. */
+	import { faultOr } from '$lib/api/fault';
 	import { runsOn } from './runs-on.svelte';
 	import { onMount, onDestroy } from 'svelte';
 	import {
@@ -138,7 +139,7 @@
 			entries = new Map(entries);
 			// The server's own words when it sent any. Choosing a graphics card this installation
 			// cannot drive is refused with a sentence saying so, and a generic toast would hide it.
-			toasts.show(refusalOf(error), { tone: 'error' });
+			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 
@@ -155,8 +156,8 @@
 		try {
 			const started = await fetchSemanticModels(again);
 			modelFetch.follow(started.job_id);
-		} catch {
-			modelFetch.couldNotStart(COPY.models.couldNotStart);
+		} catch (error) {
+			modelFetch.couldNotStart(faultOr(error, COPY.models.couldNotStart));
 		}
 	}
 
@@ -165,8 +166,8 @@
 		try {
 			const started = await removeSemanticIndex();
 			if (started.job_id) indexRemoval.follow(started.job_id);
-		} catch {
-			indexRemoval.couldNotStart();
+		} catch (error) {
+			indexRemoval.couldNotStart(faultOr(error, undefined));
 		}
 	}
 
@@ -180,7 +181,8 @@
 		} catch (error) {
 			// The server's own sentence where it gave one: "nothing to switch" says why.
 			toasts.show(error instanceof ApiError && error.detail ? error.detail : failed, {
-				tone: 'error'
+				tone: 'error',
+				failure: error
 			});
 		} finally {
 			switchBusy = false;

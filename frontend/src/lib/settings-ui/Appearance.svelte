@@ -120,8 +120,8 @@
 	async function changeUnits(next: unknown): Promise<void> {
 		try {
 			await appearance.setUnits(unitSystem(next));
-		} catch {
-			toasts.show("The units couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("The units couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 

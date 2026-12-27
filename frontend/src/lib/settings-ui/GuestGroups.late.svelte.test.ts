@@ -146,7 +146,10 @@ it('says a name was refused in a toast once its group is shut, not under the ope
 	const [path] = Object.keys(out).filter((one) => /^(del|post|put) /.test(one));
 	out[path].refuse(new ApiError(409, 'taken'));
 	await settle();
-	expect(show).toHaveBeenCalledWith(GROUPS.nameTaken, { tone: 'error' });
+	expect(show).toHaveBeenCalledWith(GROUPS.nameTaken, {
+		tone: 'error',
+		failure: expect.anything()
+	});
 	expect(words(document.body)).not.toContain(GROUPS.nameTaken);
 });
 

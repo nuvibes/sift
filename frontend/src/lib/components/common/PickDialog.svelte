@@ -302,7 +302,7 @@
 				failure instanceof ApiError && failure.detail
 					? failure.detail
 					: `${name} couldn't be created`,
-				{ tone: 'error' }
+				{ tone: 'error', failure }
 			);
 		} finally {
 			making = false;

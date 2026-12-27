@@ -123,7 +123,8 @@ it('shows a choice before it is saved, and puts it back when it is refused', asy
 	refuse(new ApiError(409, 'Conflict', 'That folder was removed.'));
 	await settle();
 	expect(mocks.show).toHaveBeenCalledExactlyOnceWith('That folder was removed.', {
-		tone: 'error'
+		tone: 'error',
+		failure: expect.anything()
 	});
 	expect(chooser('Hover previews')?.textContent).toContain(COPY.off);
 	expect(row()).toContain('Off: Hover previews.');

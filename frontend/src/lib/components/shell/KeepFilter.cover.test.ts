@@ -47,7 +47,8 @@ it('says a save that failed, and keeps the sheet and the name for another try', 
 	send();
 	await vi.waitFor(() =>
 		expect(show).toHaveBeenCalledExactlyOnceWith("That filter couldn't be saved. Try again.", {
-			tone: 'error'
+			tone: 'error',
+			failure: expect.anything()
 		})
 	);
 	flushSync();
@@ -71,6 +72,9 @@ it("says the server's own sentence for a filter it refused", async () => {
 
 	send();
 	await vi.waitFor(() =>
-		expect(show).toHaveBeenCalledExactlyOnceWith('You have 200 saved filters.', { tone: 'error' })
+		expect(show).toHaveBeenCalledExactlyOnceWith('You have 200 saved filters.', {
+			tone: 'error',
+			failure: expect.anything()
+		})
 	);
 });

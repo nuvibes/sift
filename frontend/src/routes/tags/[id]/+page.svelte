@@ -114,8 +114,8 @@
 		try {
 			subject.value = await tags.setCover(tagId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
-		} catch {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -187,7 +187,7 @@
 			subject.value = { ...(await tags.rename(id, to)), asset_count };
 			toasts.show('Tag renamed', { tone: 'success' });
 		} catch (error) {
-			toasts.show(renameRefusal('tag', to, error), { tone: 'error' });
+			toasts.show(renameRefusal('tag', to, error), { tone: 'error', failure: error });
 		}
 	}
 

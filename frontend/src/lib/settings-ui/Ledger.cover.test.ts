@@ -234,7 +234,10 @@ describe('undoing from the list', () => {
 
 		await press(COPY.undo);
 
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notUndone, { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notUndone, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(button(COPY.undo)?.disabled).toBe(false);
 	});
 
@@ -250,7 +253,10 @@ describe('undoing from the list', () => {
 		await settle();
 
 		expect(mocks.undoAll).toHaveBeenCalledOnce();
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notUndone, { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledExactlyOnceWith(COPY.notUndone, {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(button(COPY.undoAll)?.disabled).toBe(false);
 	});
 });

@@ -105,7 +105,7 @@ describe('reading the schedule', () => {
 		await view.load();
 
 		expect(view.loaded).toBe(false);
-		expect(view.problem).toBeTruthy();
+		expect(view.failure).toBeTruthy();
 	});
 });
 
@@ -209,7 +209,10 @@ describe('saving a backup now', () => {
 		await view.exportNow();
 
 		expect(view.saved).toBeNull();
-		expect(said).toHaveBeenCalledWith('A restore is running.', { tone: 'error' });
+		expect(said).toHaveBeenCalledWith('A restore is running.', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 	});
 });
 
@@ -271,7 +274,10 @@ describe('saving the schedule', () => {
 
 		await view.saveRules({ folder: 'Z:\\nowhere' });
 
-		expect(said).toHaveBeenCalledWith('Sift cannot write to that folder.', { tone: 'error' });
+		expect(said).toHaveBeenCalledWith('Sift cannot write to that folder.', {
+			tone: 'error',
+			failure: expect.anything()
+		});
 		expect(view.folder).toBe(SCHEDULE.folder);
 		expect(view.done).toBeNull();
 	});

@@ -136,8 +136,8 @@
 			// The tile draws the mark's tags, so the wall re-reads rather than being patched: the
 			// same signal a rename sends.
 			libraryChanges.changed();
-		} catch {
-			toasts.show("Those tags couldn't be added", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Those tags couldn't be added", { tone: 'error', failure: error });
 		}
 	}
 
@@ -168,8 +168,8 @@
 			// The row on screen is the server's answer to a question this screen no longer holds, so
 			// the wall re-reads rather than being patched: the same signal a share or a hide sends.
 			libraryChanges.changed();
-		} catch {
-			toasts.show("That loop couldn't be renamed", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That loop couldn't be renamed", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}

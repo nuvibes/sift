@@ -400,8 +400,8 @@
 		try {
 			subject.value = await sites.setCover(siteId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
-		} catch {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -425,8 +425,8 @@
 			const one = siteId;
 			await sites.setFavorite(one, favorite);
 			subject.amend(one, { favorite });
-		} catch {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -435,8 +435,8 @@
 			const one = siteId;
 			await sites.setRating(one, rating);
 			subject.amend(one, { rating });
-		} catch {
-			toasts.show("Your rating couldn't be saved", { tone: 'error' });
+		} catch (error) {
+			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
 		}
 	}
 
@@ -445,16 +445,16 @@
 	async function addTag(tag: { id: string }) {
 		try {
 			await entityTags.set('sites', siteId, tag.id, true);
-		} catch {
-			toasts.show("That tag couldn't be added", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That tag couldn't be added", { tone: 'error', failure: error });
 		}
 	}
 
 	async function untag(tagId: string) {
 		try {
 			await entityTags.set('sites', siteId, tagId, false);
-		} catch {
-			toasts.show("That tag couldn't be removed", { tone: 'error' });
+		} catch (error) {
+			toasts.show("That tag couldn't be removed", { tone: 'error', failure: error });
 		}
 	}
 
