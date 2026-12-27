@@ -32,9 +32,10 @@
 			// there is nothing to put a cover on until the create has answered.
 			if (cover) await tags.uploadCover(made.id, cover);
 			toasts.show([thing('tag', made.id, name), ' was added'], { tone: 'success' });
-		} catch {
+		} catch (error) {
 			toasts.show([thing('tag', made.id, name), " was added, but some details couldn't be saved"], {
-				tone: 'error'
+				tone: 'error',
+				partFailure: error
 			});
 		}
 		if (here()) await goto(`/tags/${made.id}`);

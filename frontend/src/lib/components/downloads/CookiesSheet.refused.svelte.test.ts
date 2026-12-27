@@ -8,6 +8,7 @@ const show = vi.hoisted(() => vi.fn());
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show } }));
 
 import { api, ApiError } from '$lib/api/client';
+import { faultSaid } from '$lib/api/fault';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
 import CookiesSheet from './CookiesSheet.svelte';
 
@@ -30,6 +31,7 @@ const SAVED = {
 	updated_at: 1
 };
 const GOOD = { cookies: 1, domains: [], expires_at: null, expired: false };
+const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
 const NOT_STARTED = "Your cookies are saved, but the download couldn't start again.";
 
 let drawn: Record<string, unknown> | undefined;
@@ -121,6 +123,31 @@ describe('a save whose download could not start again', () => {
 		expect(document.querySelector('textarea')).toBeNull();
 	});
 
+	it('gives the reference of a fault in Sift after the words, in the sheet and in a toast', async () => {
+		const said = faultSaid(REFERENCE);
+		const failure = new ApiError(500, said, said, undefined, false, false, undefined, REFERENCE);
+		const retrying = later();
+		answer = (path) => {
+			if (path.endsWith('/retry')) throw failure;
+			return refused(path);
+		};
+		await draw();
+		await type('# made up');
+		await press(/^Save/);
+		expect(text()).toContain(`${NOT_STARTED} Reference: ${REFERENCE}.`);
+
+		void unmount(drawn!);
+		answer = (path) => (path.endsWith('/retry') ? retrying.wait : refused(path));
+		const props = await draw();
+		await type('# made up');
+		await press(/^Save/);
+		props.open = false;
+		await settle();
+		retrying.refuse(failure);
+		await settle();
+		expect(show).toHaveBeenCalledWith(NOT_STARTED, { tone: 'error', partFailure: failure });
+	});
+
 	it('says it in a toast once the sheet is shut', async () => {
 		const retrying = later();
 		answer = (path) => (path.endsWith('/retry') ? retrying.wait : refused(path));
@@ -131,7 +158,10 @@ describe('a save whose download could not start again', () => {
 		await settle();
 		retrying.refuse(new ApiError(409, 'x', 'That download is gone.'));
 		await settle();
-		expect(show).toHaveBeenCalledWith(`${NOT_STARTED} That download is gone.`, { tone: 'error' });
+		expect(show).toHaveBeenCalledWith(`${NOT_STARTED} That download is gone.`, {
+			tone: 'error',
+			partFailure: expect.any(ApiError)
+		});
 	});
 });
 

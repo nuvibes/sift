@@ -1,8 +1,13 @@
 /* The app saying something happened: the quiet half; never how a question is asked. */
 
-import { faultIn } from '$lib/api/fault';
+import { faultIn, referenceAfter } from '$lib/api/fault';
 import type { HistoryPiece } from '$lib/components/common/history';
-import { pieceOf, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
+import {
+	pieceOf,
+	wordsOf,
+	type ToastPiece,
+	type ToastWords
+} from '$lib/components/common/toast-pieces';
 import type { IconName } from '$lib/design/icons';
 
 const DISMISS_AFTER_MS = 4000;
@@ -44,7 +49,13 @@ function piecesOf(words: ToastWords): { message: string; pieces: HistoryPiece[] 
 }
 
 /** The words, or a fault's own in their place. A sentence kept of one has its reference in it. */
-function saidOf(words: ToastWords, failure: unknown) {
+function saidOf(words: ToastWords, failure: unknown, partFailure?: unknown) {
+	const part = faultIn(partFailure);
+	if (part) {
+		const runs = typeof words === 'string' ? [words] : words;
+		const after = referenceAfter(wordsOf(words), partFailure);
+		return { ...piecesOf([...runs, after]), reference: part.reference };
+	}
 	const fault = faultIn(failure);
 	const said = piecesOf(fault?.said ?? words);
 	return { ...said, reference: (fault ?? faultIn(said.message))?.reference };
@@ -105,10 +116,13 @@ class Toasts {
 			/** What was caught, as `Problem` takes it: a fault in Sift itself is said in place of
 			 * `words`. */
 			failure?: unknown;
+			/** What was caught, where `words` also say what did succeed: they stay, and the
+			 * reference of a fault in Sift itself follows them. */
+			partFailure?: unknown;
 		} = {}
 	): number {
 		const tone = options.tone ?? 'info';
-		const said = saidOf(words, options.failure);
+		const said = saidOf(words, options.failure, options.partFailure);
 		const toast: Toast = {
 			id: this.#nextId++,
 			...said,

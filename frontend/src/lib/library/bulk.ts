@@ -2,6 +2,7 @@
 /* What a write over a selection left out, said once for the whole application. */
 
 import { ApiError } from '$lib/api/client';
+import { faultIn } from '$lib/api/fault';
 import type { components } from '$lib/api/schema';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
@@ -52,19 +53,22 @@ export function sayable(words: Words): ToastWords {
 }
 
 export function announceSkipped(
-	done: BulkWriteDone & { left?: readonly FileLeft[] },
+	done: BulkWriteDone & Stopped & { left?: readonly FileLeft[] },
 	noun = 'file',
 	/** What the files could not be: a delete says removed, for either kind of delete. */
 	unable: 'included' | 'removed' = 'included'
 ): void {
 	if (done.skipped <= 0) return;
 	const many = done.skipped === 1 ? `One ${noun}` : `${counted(done.skipped)} ${noun}s`;
-	const why = reasonFor(done, done.skipped);
+	const reason = reasonFor(done, done.skipped);
+	// How many were left stays said, so a fault adds its reference and not its whole sentence.
+	const why = reason === faultIn(done.failure)?.said ? null : reason;
 	const which = leftNamed(done.left ?? [], done.skipped, many);
 	toasts.show(sayable([...which, ` couldn't be ${unable}.${why ? ` ${why}` : ''}`]), {
 		// Red only where NOTHING landed. Where the rest of the work went through, painting the
 		// whole thing as a failure says the write did not happen, and it did.
 		tone: done.changed > 0 ? 'info' : 'error',
+		partFailure: done.failure,
 		// The one fact the tone cannot carry, which is what the icon override is for: this is a
 		// lock, not a loss.
 		icon: done.vault_locked ? 'lock' : undefined,
@@ -132,7 +136,7 @@ export function announceKept(done: DeleteDone): void {
 }
 
 /** One answer out of several, for a screen that sends one request per destination. */
-export function mergeBulk(results: BulkWriteDone[]): BulkWriteDone {
+export function mergeBulk(results: (BulkWriteDone & Stopped)[]): BulkWriteDone & Stopped {
 	const stopped = results.find((done) => done.skipped > 0);
 	return {
 		changed: results.reduce((total, done) => total + done.changed, 0),
@@ -140,7 +144,8 @@ export function mergeBulk(results: BulkWriteDone[]): BulkWriteDone {
 		reason: stopped?.reason ?? null,
 		// Taken from the SAME answer as the sentence beside it.
 		reason_many: stopped?.reason_many ?? null,
-		vault_locked: stopped?.vault_locked ?? false
+		vault_locked: stopped?.vault_locked ?? false,
+		...(stopped?.failure === undefined ? {} : { failure: stopped.failure })
 	};
 }
 

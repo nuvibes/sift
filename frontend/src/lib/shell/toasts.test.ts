@@ -487,6 +487,23 @@ describe('a fault in Sift itself', () => {
 		expect(last()).toMatchObject({ message: SAID, reference: REFERENCE });
 	});
 
+	it('leaves its reference after words that also say what did succeed', () => {
+		toasts.show([thing('tag', 't1', 'Beach'), ' was added, but its picture is missing'], {
+			tone: 'error',
+			partFailure: fault()
+		});
+
+		expect(last()).toMatchObject({
+			message: `Beach was added, but its picture is missing. Reference: ${REFERENCE}.`,
+			reference: REFERENCE
+		});
+		expect(last().pieces[0]).toMatchObject({ text: 'Beach', kind: 'tag', id: 't1' });
+
+		toasts.show('Beach was added', { partFailure: new ApiError(503, 'Busy.') });
+		expect(last().message).toBe('Beach was added');
+		expect(last().reference).toBeUndefined();
+	});
+
 	it('leaves the words alone for every other failure', () => {
 		for (const failure of [undefined, null, new Error('no'), new ApiError(503, 'Busy.')]) {
 			toasts.show("That tag couldn't be added", { tone: 'error', failure });

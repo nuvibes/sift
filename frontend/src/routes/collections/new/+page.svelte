@@ -21,10 +21,10 @@
 			// The picture LAST, because it goes on a row and the row was made by the line above.
 			if (cover) await collections.uploadCover(made.id, cover);
 			toasts.show([thing('collection', made.id, name), ' was added'], { tone: 'success' });
-		} catch {
+		} catch (error) {
 			toasts.show(
 				[thing('collection', made.id, name), " was added, but the picture couldn't be saved"],
-				{ tone: 'error' }
+				{ tone: 'error', partFailure: error }
 			);
 		}
 		if (here()) await goto(`/collections/${made.id}`);

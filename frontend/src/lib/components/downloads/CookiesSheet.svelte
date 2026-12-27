@@ -39,6 +39,7 @@
 	import { dragBeganInside } from '$lib/components/common/drag-origin.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { api, ApiError } from '$lib/api/client';
+	import { faultIn, referenceAfter } from '$lib/api/fault';
 	import { Connections, nameOf } from '$lib/settings-ui/connections-state.svelte';
 	import SettingsSearch from '$lib/settings-ui/SettingsSearch.svelte';
 	import { linkMarks } from '$lib/entity/entity-picture';
@@ -283,25 +284,27 @@
 				return;
 			}
 			if (!open) {
-				toasts.show(stopped, { tone: 'error' });
+				toasts.show(stopped.words, { tone: 'error', partFailure: stopped.failure });
 				return;
 			}
 			// The cookies are saved, so the form is done with and the list says what is not.
 			if (adding === kept) back();
-			said = stopped;
+			said = stopped.words + referenceAfter(stopped.words, stopped.failure);
 		} finally {
 			saving = false;
 		}
 	}
 
 	/** Start the waiting download again: what to say when it could not be, or nothing. */
-	async function startAgain(id: string): Promise<string | null> {
+	async function startAgain(id: string): Promise<{ words: string; failure: unknown } | null> {
 		try {
 			await api.post(`/downloads/${id}/retry`);
 			return null;
 		} catch (error) {
+			const words = "Your cookies are saved, but the download couldn't start again.";
+			if (faultIn(error)) return { words, failure: error };
 			const why = error instanceof ApiError ? (error.detail ?? error.message) : UNREACHABLE;
-			return `Your cookies are saved, but the download couldn't start again. ${why}`;
+			return { words: `${words} ${why}`, failure: error };
 		}
 	}
 

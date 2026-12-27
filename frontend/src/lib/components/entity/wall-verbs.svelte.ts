@@ -457,18 +457,22 @@ export class WallVerbs {
 		if (swapped) {
 			const standing = this.swapStanding(swapped);
 			handlers.keepFromSwaps = (ids, kept) => {
+				let failure: unknown;
 				const each = ids.map((id) =>
 					setKeptFromSwaps(swapped, id, kept).then(
 						(state) => {
 							standing.mark(state);
 							return true;
 						},
-						() => false
+						(error: unknown) => {
+							failure ??= error;
+							return false;
+						}
 					)
 				);
 				lettingGoOn(
 					Promise.all(each).then((went) => {
-						this.#saySwapping(ids, kept, went.filter((one) => !one).length);
+						this.#saySwapping(ids, kept, went.filter((one) => !one).length, failure);
 						return went.every(Boolean);
 					}),
 					letGo
@@ -481,12 +485,15 @@ export class WallVerbs {
 	}
 
 	/** What a press of Don't swap or Allow swapping did, by name, or that it was refused. */
-	#saySwapping(ids: string[], kept: boolean, refused: number): void {
+	#saySwapping(ids: string[], kept: boolean, refused: number, failure: unknown): void {
 		const { one, many } = this.facts;
 		if (refused > 0) {
 			const which =
 				ids.length > 1 ? ` for ${counted(refused)} of the ${counted(ids.length)} ${many}` : '';
-			toasts.show(`The swap setting couldn't be changed${which}`, { tone: 'error' });
+			toasts.show(`The swap setting couldn't be changed${which}`, {
+				tone: 'error',
+				...(ids.length === 1 ? { failure } : { partFailure: failure })
+			});
 			return;
 		}
 		const name = ids.length === 1 ? this.rowsFor(ids)[0]?.name : undefined;
@@ -618,7 +625,10 @@ export class WallVerbs {
 							" couldn't be deleted, so Sift stopped there"
 						],
 				// Several names the one it stopped at, which a fault's own sentence can't.
-				{ tone: 'error', failure: rows.length === 1 ? error : undefined }
+				{
+					tone: 'error',
+					...(rows.length === 1 ? { failure: error } : { partFailure: error })
+				}
 			);
 		} finally {
 			this.confirming = [];

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '$lib/api/client';
+import { faultSaid } from '$lib/api/fault';
 import {
 	announceKept,
 	announceSkipped,
@@ -277,6 +279,20 @@ describe('a write over more files than one request will take', () => {
 		expect(done.failure).toBe(failure);
 		// And it stopped rather than carrying on into a server that is not answering.
 		expect(calls).toBe(3);
+	});
+
+	it('says how many a fault in Sift left, and hands the fault on for its reference', async () => {
+		const reference = '01MAVCFH6DKY83WD2J2A4WV2YS';
+		const said = faultSaid(reference);
+		const failure = new ApiError(500, said, said, undefined, false, false, undefined, reference);
+		const left = await overChunks(ids(2), () => Promise.reject(failure));
+		for (const one of [left, mergeBulk([done({ changed: 1 }), left])]) {
+			announceSkipped(one);
+			expect(lastToast()).toMatchObject({
+				message: "2 files couldn't be included.",
+				partFailure: failure
+			});
+		}
 	});
 
 	it('keeps the FIRST reason when later chunks give their own', async () => {

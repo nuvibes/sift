@@ -1,6 +1,7 @@
 import { goto } from '$app/navigation';
 import { stopAccountScopedReaders } from '$lib/shell/account-scoped';
 import { api, ApiError, requestsInFlight } from '$lib/api/client';
+import { faultIn } from '$lib/api/fault';
 import { mini } from '$lib/player/mini.svelte';
 import { session } from '$lib/shell/session.svelte';
 import { theme } from '$lib/theme/theme.svelte';
@@ -33,9 +34,11 @@ export async function signOut(): Promise<void> {
 	} catch (error) {
 		// A sign-out the server never heard still clears this browser: leaving somebody on a screen
 		// that says they are signed in, right after they pressed sign out, is the worse outcome.
-		if (!(error instanceof ApiError)) {
+		// A refusal is the session already over; a fault may have left it open, so it is said.
+		if (!(error instanceof ApiError) || faultIn(error)) {
 			toasts.show("You're signed out on this device, but Sift couldn't confirm the sign-out", {
-				tone: 'error'
+				tone: 'error',
+				partFailure: error
 			});
 		}
 	}

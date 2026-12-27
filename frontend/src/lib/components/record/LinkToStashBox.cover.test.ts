@@ -254,7 +254,9 @@ describe('a take that is refused', () => {
 		refuse(REASON);
 		await settle();
 
-		expect(mocks.show.mock.calls).toEqual([['StashDB did not answer.', { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			['StashDB did not answer.', { tone: 'error', failure: expect.anything() }]
+		]);
 	});
 
 	it('is said in a toast, not in a sheet since opened on another record', async () => {
@@ -270,6 +272,8 @@ describe('a take that is refused', () => {
 		await settle();
 
 		expect(problem()).toBeUndefined();
-		expect(mocks.show.mock.calls).toEqual([['StashDB did not answer.', { tone: 'error' }]]);
+		expect(mocks.show.mock.calls).toEqual([
+			['StashDB did not answer.', { tone: 'error', failure: expect.anything() }]
+		]);
 	});
 });

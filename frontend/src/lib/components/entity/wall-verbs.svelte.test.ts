@@ -115,7 +115,10 @@ describe('which verbs a kind has', () => {
 				? said
 				: said.map((one) => (typeof one === 'string' ? one : one.text)).join('')
 		).toBe(sentence);
-		expect(how).toEqual({ tone: refused ? 'error' : 'success' });
+		const keptBy = ids.length === 1 ? 'failure' : 'partFailure';
+		expect(how).toEqual(
+			refused ? { tone: 'error', [keptBy]: expect.any(Error) } : { tone: 'success' }
+		);
 		show.mockRestore();
 	});
 
@@ -433,6 +436,25 @@ describe('what a delete says it will do', () => {
 		await verbs.remove();
 		expect(mocked.del.mock.calls.map((call) => call[0])).toEqual(['/tags/r1', '/tags/r2']);
 		expect(toasts.items[0].message).toBe("shore couldn't be deleted, so Sift stopped there");
+	});
+
+	it('gives the reference of a fault in Sift after the name it stopped at', async () => {
+		const reference = '01MAVCFH6DKY83WD2J2A4WV2YS';
+		const { verbs } = wall('tag', [
+			{ id: 'r1', name: 'beach', count: 1 },
+			{ id: 'r2', name: 'shore', count: 1 }
+		]);
+		mocked.del
+			.mockResolvedValueOnce(undefined)
+			.mockRejectedValueOnce(
+				new ApiError(500, 'no', 'no', undefined, false, false, undefined, reference)
+			);
+		verbs.askToDelete(['r1', 'r2']);
+		await verbs.remove();
+		expect(toasts.items[0]).toMatchObject({
+			message: `shore couldn't be deleted, so Sift stopped there. Reference: ${reference}.`,
+			reference
+		});
 	});
 });
 

@@ -7,6 +7,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { api, ApiError } from '$lib/api/client';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
 import { fields } from '$lib/entity/records.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
 import LinkToStashBox from './LinkToStashBox.svelte';
 
 const RECORD = {
@@ -198,6 +199,25 @@ describe('taking an entry', () => {
 		expect(text()).toContain("The details were saved, but the picture couldn't be downloaded.");
 		expect(sent.some((one) => one.endsWith('/take'))).toBe(true);
 		expect(props.open).toBe(true);
+	});
+
+	it('says in a toast, once the sheet is shut, that the fields were kept, with the reference of a fault', async () => {
+		const reference = '01MAVCFH6DKY83WD2J2A4WV2YS';
+		const props = await draw();
+		onlinked.mockImplementationOnce(() => (props.open = false));
+		await candidate();
+		await press('Also use the picture from StashDB');
+		failing = {
+			picture: new ApiError(500, 'no', 'no', undefined, false, false, undefined, reference)
+		};
+		await press('Take what is ticked');
+		expect(toasts.items.map((one) => [one.message, one.reference])).toEqual([
+			[
+				`The details were saved, but the picture couldn't be downloaded. Reference: ${reference}.`,
+				reference
+			]
+		]);
+		toasts.clear();
 	});
 
 	it('says an entry with nothing for Sift to hold, and goes back to the answers', async () => {

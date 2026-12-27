@@ -261,28 +261,35 @@
 			await link(to.subject, to.id, from.source_id, from.remote_id);
 			await api.post(`/stash-boxes/links/${to.subject}/${to.id}/${from.source_id}/take`, { body });
 			/* The picture last, never allowed to undo the rest. */
-			let left: string | undefined;
+			let left: { failure: unknown } | undefined;
 			if (picture) {
 				try {
 					await keepPicture(to.subject, to.id, from.source_id);
-				} catch {
-					left = "The details were saved, but the picture couldn't be downloaded.";
+				} catch (error) {
+					left = { failure: error };
 				}
 			}
 			onlinked?.();
-			if (left) sayOf(mine, left);
+			if (left)
+				sayOf(mine, "The details were saved, but the picture couldn't be downloaded.", {
+					partFailure: left.failure
+				});
 			else if (mine === opening) open = false;
 		} catch (error) {
-			sayOf(mine, problemFrom(error));
+			sayOf(mine, problemFrom(error), { failure: error });
 		} finally {
 			if (mine === opening) saving = false;
 		}
 	}
 
 	/** In the sheet while it is still the one it is about, else in a toast. */
-	function sayOf(mine: number, words: string) {
+	function sayOf(
+		mine: number,
+		words: string,
+		caught: { failure: unknown } | { partFailure: unknown }
+	) {
 		if (open && mine === opening) problem = words;
-		else toasts.show(words, { tone: 'error' });
+		else toasts.show(words, { tone: 'error', ...caught });
 	}
 
 	/* Every tick but the picture's: each row's, then each address's. */

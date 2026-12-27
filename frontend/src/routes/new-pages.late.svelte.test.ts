@@ -3,13 +3,15 @@
  * person stays on the screen opened since. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 
 const mocks = vi.hoisted(() => ({
 	goto: vi.fn(),
 	show: vi.fn(),
 	create: vi.fn(),
+	cover: vi.fn(),
 	navigating: { to: null as null | { url: URL } },
-	oncreate: null as unknown as (draft: object, cover: null) => Promise<void>
+	oncreate: null as unknown as (draft: object, cover: File | null) => Promise<void>
 }));
 
 vi.mock('$app/navigation', () => ({
@@ -34,10 +36,10 @@ vi.mock('$lib/components/entity/NewEntity.svelte', () => ({
 /* What only a guest is shown, and the heaviest to load. */
 vi.mock('$lib/components/common', () => ({ Empty: () => {} }));
 vi.mock('$lib/components/shell/PageFrame.svelte', () => ({ default: () => {} }));
-vi.mock('$lib/api/client', () => ({ api: { put: vi.fn(), post: vi.fn(), get: vi.fn() } }));
+vi.mock('$lib/api/client', () => ({ api: { put: vi.fn(), post: mocks.cover, get: vi.fn() } }));
 vi.mock('$lib/entity/entity-tags.svelte', () => ({ entityTags: { set: vi.fn() } }));
 vi.mock('$lib/components/entity/record-draft', () => ({ recordFrom: () => ({}) }));
-const creates = { create: mocks.create, update: vi.fn() };
+const creates = { create: mocks.create, update: vi.fn(), uploadCover: mocks.cover };
 vi.mock('$lib/people/people.svelte', () => ({ people: creates, sites: creates }));
 vi.mock('$lib/entity/tags.svelte', () => ({ tags: creates }));
 vi.mock('$lib/entity/songs.svelte', () => ({ songs: creates }));
@@ -67,10 +69,10 @@ afterEach(() => {
 });
 
 describe.each(Object.entries(PAGES))('a new thing on %s', (kind, Page) => {
-	function press(): Promise<void> {
+	function press(cover: File | null = null): Promise<void> {
 		drawn = mount(Page, { target: document.body });
 		flushSync();
-		return mocks.oncreate({ name: 'Harbor' }, null);
+		return mocks.oncreate({ name: 'Harbor' }, cover);
 	}
 
 	it('opens once it is created', async () => {
@@ -90,5 +92,16 @@ describe.each(Object.entries(PAGES))('a new thing on %s', (kind, Page) => {
 		await done;
 		expect(JSON.stringify(mocks.show.mock.calls)).toContain('"text":"Harbor"');
 		expect(mocks.goto).not.toHaveBeenCalled();
+	});
+
+	it('is said to be added, with what stopped its picture kept beside the words', async () => {
+		const failure = new Error('no');
+		mocks.cover.mockRejectedValueOnce(failure);
+		const done = press(new File([], 'cover.jpg'));
+		land({ id: 'n1' });
+		await done;
+		const [said, how] = mocks.show.mock.calls[0];
+		expect(wordsOf(said)).toMatch(/^Harbor was added, but /);
+		expect(how).toEqual({ tone: 'error', partFailure: failure });
 	});
 });

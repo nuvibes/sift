@@ -10,9 +10,13 @@ export function isReference(id: string): boolean {
 	return WHOLE.test(id);
 }
 
+function referenceSaid(reference: string): string {
+	return `Reference: ${reference}.`;
+}
+
 /** No "Try again": a fault in Sift is there the next time too. */
 export function faultSaid(reference: string): string {
-	return `Something went wrong in Sift. Reference: ${reference}.`;
+	return `Something went wrong in Sift. ${referenceSaid(reference)}`;
 }
 
 export interface Fault {
@@ -30,6 +34,14 @@ export function faultIn(kept: unknown): Fault | null {
 	return kept instanceof Error && 'reference' in kept && typeof kept.reference === 'string'
 		? { said: kept.message, reference: kept.reference }
 		: null;
+}
+
+/** What follows `ours` where it also says what did succeed, so a fault can't be said in its place:
+ * the reference, or nothing for every other failure. */
+export function referenceAfter(ours: string, failure: unknown): string {
+	const fault = faultIn(failure);
+	if (fault === null) return '';
+	return `${/[.?!]$/.test(ours) ? '' : '.'} ${referenceSaid(fault.reference)}`;
 }
 
 /** A fault's own sentence, or `ours` for every other failure. */

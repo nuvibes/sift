@@ -4,6 +4,7 @@
  * sentence for the whole press, saying how many went and which did not. */
 
 import { api, ApiError } from '$lib/api/client';
+import { faultIn } from '$lib/api/fault';
 import type { BulkWriteDone } from '$lib/library/bulk';
 import { setKeptFromSwaps } from '$lib/components/swap/swap';
 import type { Selection } from '$lib/components/common/selection.svelte';
@@ -43,7 +44,7 @@ export function hidingOrder(ids: readonly string[], parentOf: ParentOf, hide: bo
 export interface Settled {
 	done: string[];
 	failed: string[];
-	/** The first refusal, for the server's own words when nothing went. */
+	/** The first refusal: its reference, or the server's own words when nothing went. */
 	first?: unknown;
 }
 
@@ -117,11 +118,16 @@ function tellOnce(settled: Settled, said: Said, nameOf: (id: string) => string):
 	}
 	const missed: Words = [...linksOf(failed, nameOf), ` couldn't be ${said.not}`];
 	if (done.length === 0) {
-		const why = settled.first instanceof ApiError ? settled.first.detail : null;
-		toasts.show(why ? [...missed, `. ${why}`] : missed, { tone: 'error' });
+		const { first } = settled;
+		// A fault's own sentence is not said again: its reference follows the names.
+		const why = first instanceof ApiError && !faultIn(first) ? first.detail : null;
+		toasts.show(why ? [...missed, `. ${why}`] : missed, {
+			tone: 'error',
+			partFailure: first
+		});
 		return;
 	}
-	toasts.show([...went, '. ', ...missed, '.'], { tone: 'info' });
+	toasts.show([...went, '. ', ...missed, '.'], { tone: 'info', partFailure: settled.first });
 }
 
 /** Where a picked folder is: its library folder, and whether it is that library folder's top. */

@@ -50,13 +50,14 @@
 					{ tone: 'info' }
 				);
 			}
-		} catch {
+		} catch (error) {
 			// The person exists by this point, so this is not a failed create: it is a record that
 			// did not finish.
 			toasts.show(
 				[thing('person', made.id, name), " was added, but some details couldn't be saved"],
 				{
-					tone: 'error'
+					tone: 'error',
+					partFailure: error
 				}
 			);
 		}
