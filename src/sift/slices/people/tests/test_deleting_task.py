@@ -209,6 +209,26 @@ async def test_sift_stopping_hands_the_delete_back_between_two_pages(
     assert await job_queue.is_live(deleting_task.DELETE_PEOPLE, {})
 
 
+@pytest.mark.integration
+async def test_the_press_lets_go_of_the_answers_that_she_is_somebody_else(
+    temp_db: Database, access: Repository
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+    going, *others = [await _filed(temp_db, PERSON, name, []) for name in ("Ada", "Bea", "Cy")]
+    pairs = [sorted((going, others[0])), sorted((going, others[1])), sorted(others)]
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO face_pair_answers (id, person_id, other_person_id, answer, answered_at)"
+            " VALUES (?, ?, ?, 'different', 0)",
+            [(str(place), *pair) for place, pair in enumerate(pairs)],
+        )
+
+    assert await deleting.begin(temp_db, PERSON, going, actor=Actor.user(admin.id))
+
+    left = await temp_db.fetch_all("SELECT id FROM face_pair_answers")
+    assert [row["id"] for row in left] == ["2"]
+
+
 @pytest.mark.unit
 def test_the_task_says_what_it_did() -> None:
     assert deleting_task.note_of(PERSON, []) == ["This task is up to date."]

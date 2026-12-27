@@ -110,6 +110,7 @@ _CLEARED: Final = {
         "DELETE FROM folder_refusals WHERE person_id = ?",
         "DELETE FROM face_pile_proposals WHERE person_id = ?",
         "DELETE FROM face_starter_refusals WHERE person_id = ?",
+        "DELETE FROM face_pair_answers WHERE person_id = ?1 OR other_person_id = ?1",
         "UPDATE usernames SET person_id = NULL WHERE person_id = ?",
         # Its cover stays, but as chosen: Sift picks no other as each file it is on goes.
         "UPDATE people SET cover_by_default = NULL WHERE id = ? AND cover_by_default IS NOT NULL",

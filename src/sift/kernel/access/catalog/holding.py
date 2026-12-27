@@ -46,6 +46,9 @@ POINTING_AT: Mapping[str, tuple[tuple[str, str, str | None], ...]] = {
         ("downloads", "person_id", HOLDS),
         ("face_asset_people", "person_id", HOLDS),
         ("face_confirmations", "person_id", HOLDS),
+        # That she is not somebody else: it means nothing without her.
+        ("face_pair_answers", "other_person_id", None),
+        ("face_pair_answers", "person_id", None),
         ("face_pile_proposals", "person_id", HOLDS),
         ("face_references", "person_id", "origin = 'seed'"),
         ("face_rejected", "person_id", HOLDS),

@@ -198,3 +198,35 @@ async def test_a_library_before_39_gains_an_entrys_folder_and_count_and_twice_is
 
         names = [str(row[0]) for row in await connection.execute_fetchall(columns)]
     assert (names.count("source"), names.count("confirmed")) == (1, 1)
+
+
+_AN_ANSWER = (
+    "INSERT INTO face_pair_answers (id, person_id, other_person_id, answer, answered_at)"
+    " VALUES (?, ?, ?, ?, 0)"
+)
+
+
+async def test_a_library_before_56_gains_the_answers_about_two_people(temp_db: Database) -> None:
+    """One answer to two people, their ids in order, and no word but the one that is stored."""
+    async with temp_db.write() as connection:
+        await _parents(connection)
+        await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY)")
+        for person in ("a", "b"):
+            await connection.execute("INSERT INTO people (id) VALUES (?)", (person,))
+        await faces_schema.initialize(connection, on_disk=0)
+        await connection.execute("DROP TABLE face_pair_answers")
+
+        await faces_schema.initialize(connection, on_disk=55)
+        await faces_schema.initialize(connection, on_disk=55)
+
+        await connection.execute(_AN_ANSWER, ("1", "a", "b", "different"))
+        for refused in (
+            ("2", "a", "b", "different"),
+            ("3", "b", "a", "different"),
+            ("4", "a", "a", "different"),
+        ):
+            with pytest.raises(Exception, match="constraint"):
+                await connection.execute(_AN_ANSWER, refused)
+        await connection.execute("DELETE FROM face_pair_answers")
+        with pytest.raises(Exception, match="CHECK"):
+            await connection.execute(_AN_ANSWER, ("5", "a", "b", "same"))

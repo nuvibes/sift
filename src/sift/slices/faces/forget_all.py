@@ -9,7 +9,8 @@ sized to fit `TURN_SECONDS`. The pictures go last, after every row naming them, 
 while the disk works. It runs as a job (`FACE_FORGET`), so Activity shows it.
 
 The names this feature put on files go with it, and only those: a person attached by hand stays.
-`face_removals` stays too: it says a picture is not a face at all, a fact about the file.
+`face_removals` stays too: it says a picture is not a face at all, a fact about the file. So does
+`face_pair_answers`: that two people are different people is about them, not about a face.
 """
 
 from __future__ import annotations

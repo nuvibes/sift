@@ -801,6 +801,47 @@ def test_a_merge_carries_the_group_proposals_to_the_survivor(
     assert left == [{"pile_id": pile, "person_id": keeping} for pile in sorted((moved, shared))]
 
 
+def test_a_merge_carries_who_is_somebody_else_to_the_survivor(client: TestClient) -> None:
+    """Somebody answered to be a different person from the one going stays different from the
+    survivor. An answer the survivor already holds is kept once, and one about the two of them,
+    which the merge overrules, goes."""
+    sign_in(client)
+    going = make_person(client, "Jane")
+    keeping = make_person(client, "Jane Doe")
+    ada, bea, cy, dot = (make_person(client, name) for name in ("Ada", "Bea", "Cy", "Dot"))
+    pairs = {
+        "only-hers": (going, ada),
+        "hers-too": (going, bea),
+        "the-survivors": (keeping, bea),
+        "the-two": (going, keeping),
+        "nobody-here": (cy, dot),
+    }
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO face_pair_answers"
+                " (id, person_id, other_person_id, answer, answered_at)"
+                " VALUES (?, ?, ?, 'different', 0)",
+                (name, *sorted(pair)),
+            )
+            for name, pair in pairs.items()
+        ],
+    )
+
+    assert _merge(client, going, keeping).status_code == 200
+
+    left = read(
+        db_path(client),
+        "SELECT id, person_id, other_person_id FROM face_pair_answers ORDER BY id",
+    )
+    assert [(row["id"], (row["person_id"], row["other_person_id"])) for row in left] == [
+        ("nobody-here", tuple(sorted((cy, dot)))),
+        ("only-hers", tuple(sorted((keeping, ada)))),
+        ("the-survivors", tuple(sorted((keeping, bea)))),
+    ]
+
+
 def test_a_merge_carries_a_folder_taken_back_to_the_survivor(
     client: TestClient, library: Library
 ) -> None:

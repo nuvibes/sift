@@ -115,6 +115,16 @@ _TABLES: tuple[_Moves, ...] = (
         move="UPDATE OR IGNORE face_pile_proposals SET person_id = ? WHERE person_id = ?",
         sweep="DELETE FROM face_pile_proposals WHERE person_id = ?",
     ),
+    # Two people in one row, in order, so either column may be the one going. Ignored, and then
+    # swept: an answer the survivor already has, and one about the two being merged.
+    _Moves(
+        what="answers about two people",
+        move="UPDATE OR IGNORE face_pair_answers SET"
+        " person_id = min(?1, CASE person_id WHEN ?2 THEN other_person_id ELSE person_id END),"
+        " other_person_id = max(?1, CASE person_id WHEN ?2 THEN other_person_id ELSE person_id END)"
+        " WHERE person_id = ?2 OR other_person_id = ?2",
+        sweep="DELETE FROM face_pair_answers WHERE person_id = ?1 OR other_person_id = ?1",
+    ),
     _Moves(
         what="faces on files",
         move="UPDATE OR IGNORE face_asset_people SET person_id = ? WHERE person_id = ?",

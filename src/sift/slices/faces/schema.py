@@ -32,13 +32,14 @@ from sift.slices.faces.schema_kept import (
     KEPT_REFILLS,
     KEPT_TRIGGERS,
 )
+from sift.slices.faces.schema_pairs import PAIRS_56
 from sift.slices.faces.schema_subscriptions import SUBSCRIPTIONS_53
 from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
 
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 55
+VERSION = 56
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -785,6 +786,8 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
     (54, _to_version_54, False),
     # A file filed for somebody while its faces say otherwise, over every face (`schema_kept`).
     (55, _running(*KEPT_55), True),
+    # The people somebody said are different people (`schema_pairs`).
+    (56, _running(*PAIRS_56), True),
 )
 
 
