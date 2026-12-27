@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { reread } from './routes';
 import { settled } from './settled';
 
 /* The Status column of Tasks and Activity holds its longest words: the state and its failed
@@ -16,7 +17,7 @@ async function longWords(page: Page): Promise<void> {
 	await page.route(
 		(url) => url.pathname === '/api/jobs',
 		async (route) => {
-			const answer = await route.fetch();
+			const answer = await reread(route);
 			const body = await answer.json();
 			const families = body.families ?? {};
 			// Two passes that can run on a new install: one long state with its pace line, one paused.
@@ -29,7 +30,7 @@ async function longWords(page: Page): Promise<void> {
 	await page.route(
 		(url) => url.pathname === '/api/importing/build',
 		async (route) => {
-			const answer = await route.fetch();
+			const answer = await reread(route);
 			const sheet = await answer.json();
 			sheet.rows = (sheet.rows ?? []).map((row: { key: string }) => ({ ...row, cannot: 5 }));
 			await route.fulfill({ response: answer, json: sheet });
@@ -111,7 +112,7 @@ for (const width of [1920, 2286]) {
 		await page.route(
 			(url) => url.pathname === '/api/jobs',
 			async (route) => {
-				const answer = await route.fetch();
+				const answer = await reread(route);
 				const body = await answer.json();
 				for (const [family, words] of Object.entries(LONGEST)) {
 					if (!body.families[family]) continue;
@@ -176,7 +177,7 @@ for (const width of [2286, 1100]) {
 		await page.route(
 			(url) => url.pathname === '/api/jobs',
 			async (route) => {
-				const answer = await route.fetch();
+				const answer = await reread(route);
 				const body = await answer.json();
 				const still = { on: true, ready: true, outstanding: 5, paused: false, reason: null };
 				const { generate, semantic } = body.families;
@@ -192,7 +193,7 @@ for (const width of [2286, 1100]) {
 		await page.route(
 			(url) => url.pathname === '/api/importing/build',
 			async (route) => {
-				const answer = await route.fetch();
+				const answer = await reread(route);
 				const sheet = await answer.json();
 				sheet.rows = (sheet.rows ?? []).map((row: { key: string }) => ({ ...row, cannot: 14 }));
 				await route.fulfill({ response: answer, json: sheet });
@@ -241,7 +242,7 @@ test('a task card on a narrow window keeps its presses off its words', async ({ 
 	await page.route(
 		(url) => url.pathname === '/api/jobs',
 		async (route) => {
-			const answer = await route.fetch();
+			const answer = await reread(route);
 			const body = await answer.json();
 			const failed = {
 				id: 'failed-one',

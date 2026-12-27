@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { reread } from './routes';
 import { stillFor } from './settled';
 
 /* What a new install shows first, where one thing on the screen could cover another. */
@@ -17,7 +18,7 @@ async function brandNew(page: Page): Promise<void> {
 	);
 	await page.route('**/api/settings/interface', async (route) => {
 		if (route.request().method() !== 'GET') return route.fulfill({ status: 204 });
-		const answer = await route.fetch();
+		const answer = await reread(route);
 		const body = (await answer.json()) as { state: Record<string, string> };
 		delete body.state['seen.tour.first_run'];
 		await route.fulfill({ response: answer, json: body });

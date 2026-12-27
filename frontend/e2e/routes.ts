@@ -1,4 +1,23 @@
-import type { Route } from '@playwright/test';
+import type { APIResponse, Route } from '@playwright/test';
+
+/** How many more times a read the server reset is asked. */
+const AGAIN = 2;
+
+/**
+ * The server's own answer to an intercepted read, asked again when the connection was reset.
+ *
+ * The server closes a connection nobody has used for a few seconds, and the reads made here share
+ * kept-open connections. One picked up as the server lets it go fails with ECONNRESET, under load
+ * only. A browser asks again by itself; `route.fetch()` does when told to, and for that error
+ * alone.
+ *
+ * Reads only: asking twice for something that writes would write twice.
+ */
+export async function reread(route: Route, url?: string): Promise<APIResponse> {
+	const method = route.request().method();
+	if (method !== 'GET') throw new Error(`reread is for a GET, and this is a ${method}`);
+	return route.fetch({ url, maxRetries: AGAIN });
+}
 
 /**
  * Answer an intercepted request with the server's own JSON, changed.
@@ -18,7 +37,7 @@ export async function rewrite<T>(route: Route, change: (body: T) => void): Promi
 	let answer;
 	let body: T;
 	try {
-		answer = await route.fetch();
+		answer = await reread(route);
 		body = (await answer.json()) as T;
 	} catch {
 		await route.fallback().catch(() => undefined);

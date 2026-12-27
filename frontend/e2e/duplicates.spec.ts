@@ -6,6 +6,7 @@ import { type Page } from '@playwright/test';
 import { size } from '../src/lib/library/facts';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { reread } from './routes';
 import { MEDIA, removePhotos, watchFolder, type SeededFolder } from './seed';
 
 /* Organize > Duplicates, from two real files to one: a clip and a RE-ENCODE of it, never a byte
@@ -38,7 +39,7 @@ async function onlyOurs(page: Page, ids: string[]): Promise<void> {
 		async (route) => {
 			const url = new URL(route.request().url());
 			url.search = '?limit=200';
-			const answer = await route.fetch({ url: url.href });
+			const answer = await reread(route, url.href);
 			const queue = await answer.json();
 			const groups = (queue.groups as { files: { id: string }[] }[]).filter((group) =>
 				group.files.every((file) => ids.includes(file.id))
