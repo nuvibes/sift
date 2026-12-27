@@ -55,6 +55,9 @@ _WRITTEN = {
 }
 
 
+_GIVER = {"confirmed": "person", "matched": "sift"}
+
+
 def _face(
     client: TestClient, asset_id: str, person: str, *, word: str = "confirmed", claimed: bool = True
 ) -> str:
@@ -69,9 +72,10 @@ def _face(
         ),
         (
             "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality,"
-            " person_id, confidence, attribution, attributed_at, created_at)"
-            " VALUES (?, ?, 0, 0, 1, 0.8, ?, 0.9, ?, 5, 0)",
-            (track, asset_id, person, word),
+            " person_id, confidence, attribution, attributed_at, created_at, named_by)"
+            " VALUES (?, ?, 0, 0, 1, 0.8, ?, 0.9, ?, 5, 0, ?)",
+            # Who gave the name, as the faces' own writes record it.
+            (track, asset_id, person, word, _GIVER.get(word)),
         ),
         (
             "INSERT INTO face_detections (id, track_id, timestamp_ms, box_x, box_y, box_w, box_h,"
