@@ -20,6 +20,8 @@ interface Given {
 	subject: string;
 	choices: PickChoice[];
 	createLabel?: string;
+	maxlength?: number;
+	none?: string;
 	kind?: FrequentKind;
 	confirmLabel: (on: number, off: number) => string;
 	onpick: (choices: Choice[]) => void;
@@ -114,6 +116,11 @@ describe('Enter in the box', () => {
 		expect(box().maxLength).toBe(64);
 	});
 
+	it('stops a new name at the length its caller holds it to', () => {
+		show({ createLabel: 'Create', oncreate, maxlength: 60 });
+		expect(box().maxLength).toBe(60);
+	});
+
 	it('makes nothing where making is not offered', async () => {
 		show({ oncreate });
 		type('thrift');
@@ -130,6 +137,17 @@ describe('Enter in the box', () => {
 		expect(key('a').defaultPrevented).toBe(false);
 		expect(ticked()).toEqual([]);
 		expect(box().value).toBe('sea holly');
+	});
+});
+
+describe('a list with nothing in it', () => {
+	it("says the caller's sentence, and gives way to the press that creates one", () => {
+		show({ choices: [], none: 'No groups yet.', createLabel: 'Create', oncreate });
+		const line = () => document.querySelector('.pick-sheet p.none')?.textContent;
+		expect(line()).toBe('No groups yet.');
+		type('thrift');
+		expect(line()).toBeUndefined();
+		expect(document.querySelector('.make')?.textContent?.trim()).toBe('Create "thrift"');
 	});
 });
 

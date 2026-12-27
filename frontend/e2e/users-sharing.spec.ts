@@ -91,6 +91,40 @@ test('blocking a guest changes what the row says, and can be lifted from the sam
 	await expect(row.getByText('Can sign in')).toBeVisible();
 });
 
+test('a guest joins a group from the menu on their row, and leaves it the same way', async ({
+	page
+}) => {
+	await theGuest(page);
+	const row = guestRows(page).filter({ hasText: GUEST });
+	const name = `e2e group ${Date.now()}`;
+	const group = page
+		.getByRole('list', { name: 'Groups of guests' })
+		.getByRole('listitem')
+		.filter({ hasText: name });
+	const sheet = page.getByRole('dialog', { name: `Add ${GUEST} to a group` });
+	const choose = async () => {
+		await row.getByRole('button', { name: `More for ${GUEST}` }).click();
+		await page.getByRole('menuitem', { name: 'Add to group' }).click();
+		await expect(sheet).toBeVisible();
+	};
+
+	// A name no group has creates the group with the guest in it.
+	await choose();
+	await sheet.getByRole('searchbox', { name: 'Type a group name' }).fill(name);
+	await sheet.getByRole('button', { name: `Create "${name}"` }).click();
+	await expect(sheet).toBeHidden();
+	await expect(group).toContainText('1 guest');
+
+	// Asked again, that group is ticked, and clearing the tick removes the guest from it.
+	await choose();
+	const choice = sheet.getByRole('listitem').filter({ hasText: name }).getByRole('button');
+	await expect(choice).toHaveAttribute('aria-pressed', 'true');
+	await choice.click();
+	await sheet.getByRole('button', { name: 'Remove from group' }).click();
+	await expect(sheet).toBeHidden();
+	await expect(group).toContainText('0 guests');
+});
+
 test('the sharing panel stages a decision and writes it on Apply', async ({ page }) => {
 	/* Nothing is written until Apply, and Shared and Restricted exclude each other: holding both
 	 * would leave a share that does nothing until the restrict lifts. */

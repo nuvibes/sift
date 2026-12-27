@@ -23,6 +23,7 @@
 		Hint
 	} from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
+	import AddToGroup from './AddToGroup.svelte';
 	import FieldRow from './FieldRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -30,7 +31,7 @@
 	import GuestRules from './GuestRules.svelte';
 	import UserGrants from './UserGrants.svelte';
 	import { drilldown } from './drilldown.svelte';
-	import { GRANTS_PAGE, GUESTS, RANDOM_GUEST } from './Users.search';
+	import { GRANTS_PAGE, GROUPS, GUESTS, RANDOM_GUEST } from './Users.search';
 	import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 	import { DataRow, DataRows } from '$lib/components/common';
 	import type { Verb } from '$lib/components/common/verbs';
@@ -152,6 +153,9 @@
 	let newName = $state('');
 	let renameError = $state<string | undefined>(undefined);
 
+	/* The sheet a guest's groups are chosen in. */
+	let groupSheet = $state<ReturnType<typeof AddToGroup> | null>(null);
+
 	/* Whose grants the sub-page is open on. */
 	let grantsOf = $state<User | null>(null);
 
@@ -223,6 +227,12 @@
 				label: GRANTS_PAGE.verb,
 				icon: 'visibility',
 				run: () => showGrants(user)
+			},
+			{
+				id: 'group',
+				label: GROUPS.addTo,
+				icon: 'group',
+				run: () => void groupSheet?.choose(user)
 			},
 			{
 				id: 'signin',
@@ -641,6 +651,8 @@
 {#snippet grantsPage()}
 	{#if grantsOf}{#key grantsOf.id}<UserGrants user={grantsOf.id} />{/key}{/if}
 {/snippet}
+
+<AddToGroup bind:this={groupSheet} />
 
 <ConfirmDialog
 	bind:open={signOutOpen}

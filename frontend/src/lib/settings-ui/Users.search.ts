@@ -44,6 +44,8 @@ export const GROUPS = {
 	empty: 'No guests are in this group yet.',
 	add: 'Add a guest',
 	addOne: 'Add',
+	/** The same act from a guest's own row, where the groups are what is chosen. */
+	addTo: 'Add to group',
 	takeOut: 'Remove',
 	noGuests: 'There are no guests yet.',
 	everyone: 'Every guest is in this group.',

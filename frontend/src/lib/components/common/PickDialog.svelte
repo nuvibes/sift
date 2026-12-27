@@ -54,6 +54,10 @@
 		/** The word for the button that makes a new one. Absent means no making. */
 		createLabel?: string;
 		placeholder?: string;
+		/** The longest name the box takes, where the thing it creates has a limit of its own. */
+		maxlength?: number;
+		/** Said in place of the rows while there is nothing to pick from yet. */
+		none?: string;
 		/**
 		 * The finishing button's words for how many go on and come off, and the rows ticked as it
 		 * stands, so it never misstates the act.
@@ -88,6 +92,8 @@
 		choices,
 		createLabel,
 		placeholder = 'Search',
+		maxlength,
+		none,
 		confirmLabel,
 		onpick,
 		oncreate,
@@ -329,13 +335,13 @@
 		bind:value={typed}
 		{placeholder}
 		label={placeholder}
-		maxlength={kind === 'tag' ? 64 : 120}
+		maxlength={maxlength ?? (kind === 'tag' ? 64 : 120)}
 		autofocus
 		onkeydown={onKeydown}
 	/>
 
 	{#if matching.length === 0 && !isNew}
-		<p class="none">Nothing matches what you typed.</p>
+		<p class="none">{none ?? 'Nothing matches what you typed.'}</p>
 	{:else}
 		<!-- The box carries the ceiling the scroller cannot be styled with. -->
 		<div class="rows-box">
