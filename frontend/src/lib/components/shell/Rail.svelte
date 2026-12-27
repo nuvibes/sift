@@ -227,6 +227,9 @@
 		overZone = null;
 	}
 
+	/* On `dragenter` as well as `dragover`: letting go as another element comes under the pointer,
+	 * which the rows moving can do to a still hand, is decided on the first alone. It only accepts:
+	 * a gap sliding past must not send the row to the end of the half, so what was shown lands. */
 	function allowDrop(event: DragEvent): void {
 		if (carrying === null) return;
 		event.preventDefault();
@@ -339,8 +342,9 @@
 
 	/** The pointer has left the rail altogether, so nothing should still look like a destination. */
 	function leaveRail(event: DragEvent): void {
-		// `dragleave` also fires onto a child; only leaving the rail itself counts.
-		if (event.currentTarget !== event.target) return;
+		// Told by where the pointer went: it leaves from a row or a half, never from the rail itself.
+		const entering = event.relatedTarget;
+		if (entering instanceof Node && railEl?.contains(entering)) return;
 		overZone = null;
 	}
 
@@ -521,6 +525,7 @@
 	class:carrying={carrying !== null}
 	aria-label="Main"
 	bind:this={railEl}
+	ondragenter={allowDrop}
 	ondragover={dragOverRail}
 	ondragleave={leaveRail}
 	ondrop={endDrop}

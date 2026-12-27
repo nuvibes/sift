@@ -339,9 +339,46 @@ describe('dragging a row while arranging', () => {
 		drag('dragover', nav, data, -40);
 		expect(host.querySelector('.group.over')).not.toBeNull();
 
-		drag('dragleave', nav, data);
+		drag('dragleave', rowBox('people'), data, 0, rowBox('sites'));
+		expect(host.querySelector('.group.over')).not.toBeNull();
+
+		drag('dragleave', rowBox('sites'), data, 0, document.body);
 
 		expect(host.querySelector('.group.over')).toBeNull();
+	});
+
+	/* An element coming under the pointer gets `dragenter` alone, and a drop then is decided on it. */
+	it('lands in the lit half when let go as another element comes under the pointer', () => {
+		render();
+		rail.editing = true;
+		flushSync();
+		const nav = host.querySelector('nav') as HTMLElement;
+		const data = transfer();
+
+		drag('dragstart', row('tags'), data);
+		drag('dragover', nav, data, 40);
+		const entered = drag('dragenter', button('Cancel')!, data, 40);
+		expect(host.querySelector('.group.footer')?.classList.contains('over')).toBe(true);
+		drag('drop', button('Cancel')!, data, 40);
+
+		expect(entered.defaultPrevented).toBe(true);
+		expect(rail.order.at(-1)).toBe('tags');
+	});
+
+	it('stays where the rows showed it when let go as a gap between them slides past', () => {
+		render();
+		rail.editing = true;
+		flushSync();
+		const data = transfer();
+
+		drag('dragstart', row('tags'), data);
+		drag('dragover', rowBox('people'), data, 40);
+		const gap = rowBox('people').parentElement!;
+		const entered = drag('dragenter', gap, data, -40);
+		drag('drop', gap, data, -40);
+
+		expect(entered.defaultPrevented).toBe(true);
+		expect(after('people')).toBe('tags');
 	});
 
 	it('moves nothing when let go after the drag was ended', () => {
