@@ -188,6 +188,24 @@ describe('the files that do not match', () => {
 		expect(button('Show 3 more')).toBeUndefined();
 	});
 
+	it("scroll inside the card once there are many, and never take the dialog's class", async () => {
+		mocks.suggestions.mockResolvedValue({
+			proposals: [proposal({ dissenting: files(30) })],
+			total: 1,
+			offset: 0
+		});
+		await render();
+		await press("30 files don't match");
+		await press('Show 5 more');
+		await press('Show 10 more');
+		await press('Show 10 more');
+
+		expect(tiles()).toHaveLength(30);
+		// `.sheet` is the dialog's own class in the app's stylesheet: it would lift this off the card.
+		expect(host.querySelector('.odd.sheet')).toBeNull();
+		expect(host.querySelector('.odd.tall')).not.toBeNull();
+	});
+
 	it('are all there at once where they fit', async () => {
 		mocks.suggestions.mockResolvedValue({
 			proposals: [proposal({ dissenting: files(5) })],

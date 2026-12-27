@@ -440,7 +440,7 @@
 								</fieldset>
 							{/if}
 							{#if row.dissenting_total > 0}
-								<fieldset class="odd" class:sheet={stepping(row.id).shown > SHEET}>
+								<fieldset class="odd" class:tall={stepping(row.id).shown > SHEET}>
 									<legend>
 										These files don't match the rest. Deselect any you want to leave out.
 									</legend>
@@ -605,8 +605,8 @@
 		gap: var(--space-2);
 	}
 
-	/* The sheet scrolls, so the answers stay reachable. */
-	.odd.sheet :global(.scroll-root) {
+	/* Many stills scroll, so the answers stay reachable. */
+	.odd.tall :global(.scroll-root) {
 		max-block-size: 360px;
 	}
 
