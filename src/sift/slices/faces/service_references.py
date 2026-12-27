@@ -340,15 +340,11 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
                 holding.add(str(entry["pack_id"]))
         return await self._store.pack_names_of(holding)
 
-    async def find_or_create_person(self, name: str, *, by: str) -> str | None:
-        """Somebody by that name, matched ignoring case or made, as typed by `by`; None if blank."""
-        return (await self.person_named(name, by=by))[0]
-
     async def person_named(
         self, name: str, *, by: str, make: bool = True
     ) -> tuple[str | None, bool]:
-        """`find_or_create_person`, and whether this call made them; nobody is made unless
-        `make`."""
+        """Somebody by that name, matched ignoring case or made, as typed by `by`, and whether this
+        call made them. None if blank; nobody is made unless `make`."""
         await self._require_enabled()
         wanted = name.strip()
         if not wanted:

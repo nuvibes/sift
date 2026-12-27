@@ -227,11 +227,12 @@ async def test_a_name_is_matched_to_somebody_who_exists_before_one_is_created(
     case, that a pack import matches a folder name."""
     existing = await make_person(temp_db, "Ada Lovelace")
 
-    assert await service.find_or_create_person("ada lovelace", by="who-typed-it") == existing
-    made = await service.find_or_create_person("Grace Hopper", by="who-typed-it")
+    assert await service.person_named("ada lovelace", by="who-typed-it") == (existing, False)
+    made, new = await service.person_named("Grace Hopper", by="who-typed-it")
+    assert new
     assert made is not None and made != existing
-    assert await service.find_or_create_person("GRACE HOPPER", by="who-typed-it") == made
-    assert await service.find_or_create_person("   ", by="who-typed-it") is None
+    assert await service.person_named("GRACE HOPPER", by="who-typed-it") == (made, False)
+    assert await service.person_named("   ", by="who-typed-it") == (None, False)
 
 
 # --- adding a person opens nothing ------------------------------------------------------------------
