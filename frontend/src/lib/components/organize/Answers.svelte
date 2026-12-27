@@ -59,9 +59,11 @@
 		busy?: boolean;
 		/** Nothing here can be pressed (another answer on the screen is on its way). */
 		disabled?: boolean;
+		/** `secondary` for a row's answer under a card that has its own: one main action a card. */
+		tone?: 'primary' | 'secondary';
 	}
 
-	let { yes, rest = [], about, busy = false, disabled = false }: Props = $props();
+	let { yes, rest = [], about, busy = false, disabled = false, tone = 'primary' }: Props = $props();
 
 	/* The two kinds of affirmative, told apart once so each branch below reads its own. */
 	const door = $derived('menu' in yes ? yes : null);
@@ -102,7 +104,7 @@
 				scrolls={door.scrolls ?? true}
 			>
 				{#snippet trigger({ props })}
-					<Button {...props} tone="primary" icon={door.icon} type="button">
+					<Button {...props} {tone} icon={door.icon} type="button">
 						{busy ? ANSWERING : door.label}
 					</Button>
 				{/snippet}
@@ -111,7 +113,7 @@
 		</Hint>
 	{:else if door}
 		<SplitButton
-			tone="primary"
+			{tone}
 			icon={door.icon}
 			disabled={disabled || busy || door.disabled}
 			why={{ heading: door.label, sentence: whyGreyed }}
@@ -125,19 +127,13 @@
 		</SplitButton>
 	{:else if act && rest.length === 0}
 		<Hint onlyWhy heading={act.label} sentence={whyGreyed}>
-			<Button
-				tone="primary"
-				icon={act.icon}
-				{busy}
-				disabled={disabled || act.disabled}
-				onclick={act.run}
-			>
+			<Button {tone} icon={act.icon} {busy} disabled={disabled || act.disabled} onclick={act.run}>
 				{act.label}
 			</Button>
 		</Hint>
 	{:else if act}
 		<SplitButton
-			tone="primary"
+			{tone}
 			icon={act.icon}
 			disabled={disabled || busy || act.disabled}
 			why={{ heading: act.label, sentence: whyGreyed }}

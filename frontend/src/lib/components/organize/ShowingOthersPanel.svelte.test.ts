@@ -107,12 +107,12 @@ it('answers one folder from its row and the person from the card', async () => {
 
 	const yes = yesButtons();
 	expect(yes).toHaveLength(4);
-	yes[0].click();
+	yes[1].click();
 	await settled();
 	expect(mocks.answer).toHaveBeenLastCalledWith('p-1', 'yes', 'f-1');
 	expect(mocks.decided).toHaveBeenCalledTimes(1);
 
-	yesButtons()[3].click();
+	yesButtons()[0].click();
 	await settled();
 	expect(mocks.answer).toHaveBeenLastCalledWith('p-1', 'yes', null);
 });
@@ -124,5 +124,7 @@ it('offers no answer over the person when every folder is named for them', async
 	await draw();
 
 	expect(yesButtons()).toHaveLength(1);
-	expect(said()).toContain('Answer each folder in its row');
+	expect(said()).toContain(
+		'Each folder here is named for Bryn Calloway, so answer each in its row.'
+	);
 });

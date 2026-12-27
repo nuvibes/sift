@@ -3,8 +3,8 @@
 	 * Files Sift added to a person that show only other people: every face on them has a name, and
 	 * none is the person's.
 	 *
-	 * One card a person. The folders Sift added by faces alone lead, and the card's own Yes covers
-	 * all of them in one press. A folder named for the person comes after and is its own press:
+	 * One card a person. The card leads with its own question, whose Yes covers every folder Sift
+	 * added by faces alone in one press; the folders are the detail under it, each a quiet answer. A folder named for the person comes after and is its own press:
 	 * the person may simply be out of the frame there. Yes removes the person from the files; No
 	 * keeps the person on them. Each is one decision, and its toast carries the Undo.
 	 */
@@ -16,8 +16,10 @@
 		Empty,
 		FirstFewEach,
 		Problem,
+		SectionHeading,
 		ShowMore,
-		Skeleton
+		Skeleton,
+		Tooltip
 	} from '$lib/components/common';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
@@ -150,68 +152,11 @@
 								{/if}
 							</div>
 						</header>
-						<DataRows
-							items={person.rows.slice(
-								0,
-								folderSteps.of(person.person_id, () => person.rows.length).shown
-							)}
-							key={(one: OthersFolder) => one.folder_id}
-							label="Folders with files showing other people, added to {person.person}"
-						>
-							{#snippet row(one: OthersFolder)}
-								<DataRow compact>
-									<span class="where">
-										<span class="path">{one.path || one.folder}</span>
-										{#if one.named_for}
-											<span class="note">The folder is named for {person.person}</span>
-										{/if}
-									</span>
-									{#snippet trailing()}
-										<span class="data count">{files(one.files)}</span>
-										<Answers
-											yes={{
-												label: 'Yes',
-												icon: 'check',
-												run: () => void answer(person, 'yes', one)
-											}}
-											rest={[
-												{
-													label: 'No',
-													icon: 'close',
-													run: () => void answer(person, 'no', one)
-												}
-											]}
-											about="{person.person} in {one.path || one.folder}"
-											busy={answering === `${person.person_id}:${one.folder_id}`}
-											disabled={momentary(answering !== null)}
-										/>
-									{/snippet}
-								</DataRow>
-							{/snippet}
-						</DataRows>
-						<div class="steps">
-							<ShowMore
-								of={folderSteps.of(person.person_id, () => person.rows.length)}
-								noun="folders"
-							/>
-						</div>
-						{#snippet question()}
-							{#if person.folders > 0}
-								Remove {person.person} from {files(person.files)} in {folders(person.folders)}?
-							{:else}
-								Remove {person.person} from these files?
-							{/if}
-						{/snippet}
-						{#snippet detail()}
-							{#if person.folders > 0}
-								Every face on these files is named as another person. Yes removes
-								{person.person} from them. No keeps {person.person} on them.
-							{:else}
-								Every face on these files is named as another person. Answer each folder in its row.
-							{/if}
-						{/snippet}
-						{#snippet answers()}
-							{#if person.folders > 0}
+						{#if person.folders > 0}
+							<div class="ask">
+								<SectionHeading band level={3}>
+									Remove {person.person} from {files(person.files)} in {folders(person.folders)}?
+								</SectionHeading>
 								<Answers
 									yes={{
 										label: 'Yes',
@@ -229,8 +174,62 @@
 									busy={answering === `${person.person_id}:`}
 									disabled={momentary(answering !== null)}
 								/>
-							{/if}
-						{/snippet}
+							</div>
+						{:else}
+							<p class="why">
+								Each folder here is named for {person.person}, so answer each in its row.
+							</p>
+						{/if}
+						<div class="folder-rows">
+							<DataRows
+								items={person.rows.slice(
+									0,
+									folderSteps.of(person.person_id, () => person.rows.length).shown
+								)}
+								key={(one: OthersFolder) => one.folder_id}
+								label="Folders with files showing other people, added to {person.person}"
+							>
+								{#snippet row(one: OthersFolder)}
+									<DataRow compact>
+										<span class="where">
+											<Tooltip label={one.path || one.folder} shrinks>
+												<span class="path">{one.path || one.folder}</span>
+											</Tooltip>
+											{#if one.named_for}
+												<span class="note">The folder is named for {person.person}</span>
+											{/if}
+										</span>
+										{#snippet trailing()}
+											<span class="data count">{files(one.files)}</span>
+											<Answers
+												yes={{
+													label: 'Yes',
+													icon: 'check',
+													run: () => void answer(person, 'yes', one)
+												}}
+												rest={[
+													{
+														label: 'No',
+														icon: 'close',
+														run: () => void answer(person, 'no', one)
+													}
+												]}
+												about="{person.person} in {one.path || one.folder}"
+												tone="secondary"
+												busy={answering === `${person.person_id}:${one.folder_id}`}
+												disabled={momentary(answering !== null)}
+											/>
+										{/snippet}
+									</DataRow>
+								{/snippet}
+							</DataRows>
+						</div>
+						<div class="steps">
+							<ShowMore
+								of={folderSteps.of(person.person_id, () => person.rows.length)}
+								noun="folders"
+							/>
+						</div>
 					</DecisionCard>
 				</li>
 			{/each}
@@ -284,21 +283,51 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The row's subject is one cut line; a folder's path and its note are read whole, so they wrap. */
+	/* The person's question and its answer, the card's one main action, above the folders. */
+	.ask {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
+	}
+
+	.why {
+		margin: 0;
+		font: var(--text-data);
+		color: var(--sift-ink-3);
+	}
+
+	/* A card is narrower than a page: a lower floor keeps a row's count and answer on its line. */
+	.folder-rows {
+		--row-subject-floor: 6rem;
+	}
+
+	/* One column no wider than the row gives it, or a long path would widen the note past the cut. */
 	.where {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-1);
 		min-inline-size: 0;
-		white-space: normal;
+	}
+
+	/* On a phone a path and its note are read whole, so they wrap. */
+	@media (max-width: 767px) {
+		.where {
+			white-space: normal;
+		}
 	}
 
 	.path {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		overflow-wrap: anywhere;
 	}
 
+	/* Read whole at any width: it is why the row is its own press. */
 	.note {
 		font: var(--text-data);
 		color: var(--sift-ink-3);
+		white-space: normal;
 	}
 
 	.count {

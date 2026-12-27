@@ -222,7 +222,7 @@ class ShowingOthersQueue:
             verb="folders to check",
             verb_one="folder to check",
             decision=(
-                "Sift added these files to a person, and every face on them is named as "
+                "Sift added these files to a person, but every face on them is named as "
                 "another person. Yes removes the person from the files, and No keeps the "
                 "person on them."
             ),

@@ -536,7 +536,7 @@
 
 	/* A floor under the name, so hover actions wrap the row rather than squeezing it away. */
 	.subject {
-		flex: 1 1 16rem;
+		flex: 1 1 var(--row-subject-floor, 16rem);
 		min-inline-size: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -546,7 +546,7 @@
 	/* Half that floor on a phone, so the arrow stays beside the name. */
 	@media (max-width: 767px) {
 		.subject {
-			flex-basis: 8rem;
+			flex-basis: var(--row-subject-floor, 8rem);
 		}
 
 		/* Room under a row's link for its finger ring, which the next row would cover. */
