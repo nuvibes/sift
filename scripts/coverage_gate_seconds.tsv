@@ -4,152 +4,152 @@
 # with no line here is taken to be of the middle length, so a new gate needs none. Each line is a
 # run's own report of the gate, "PASS  coverage: <label>  (<seconds>s)", and the numbers only have
 # to be roughly right: record them again when the shards have drifted apart.
-2227	coverage: access rules gate, part 1 of 4
-2227	coverage: access rules gate, part 2 of 4
-2227	coverage: access rules gate, part 3 of 4
-2227	coverage: access rules gate, part 4 of 4
-8	coverage: animated webp gate
-8	coverage: answer memo gate
-112	coverage: application assembly gate
-15	coverage: archives gate
+1941	coverage: access rules gate, part 1 of 4
+1672	coverage: access rules gate, part 2 of 4
+1816	coverage: access rules gate, part 3 of 4
+1702	coverage: access rules gate, part 4 of 4
+9	coverage: animated webp gate
+10	coverage: answer memo gate
+86	coverage: application assembly gate
+14	coverage: archives gate
 13	coverage: attention gate
-508	coverage: auth slice gate
-491	coverage: backup slice gate
-6	coverage: being deleted gate
-570	coverage: browse slice gate
-42	coverage: browser client gate
-9	coverage: cache stamp gate
-79	coverage: capture gate
-14	coverage: change bus gate
-5	coverage: chromaprint gate
-256	coverage: collections slice gate
-45	coverage: composition gate
-317	coverage: compress slice gate
-12	coverage: conditional-request gate
-11	coverage: connection bounds gate
-226	coverage: content identity gate
+398	coverage: auth slice gate
+296	coverage: backup slice gate
+9	coverage: being deleted gate
+692	coverage: browse slice gate
+53	coverage: browser client gate
+11	coverage: cache stamp gate
+71	coverage: capture gate
+19	coverage: change bus gate
+8	coverage: chromaprint gate
+236	coverage: collections slice gate
+34	coverage: composition gate
+192	coverage: compress slice gate
+11	coverage: conditional-request gate
+12	coverage: connection bounds gate
+304	coverage: content identity gate
 25	coverage: country names gate
-12	coverage: cover frame gate
-72	coverage: database kernel gate
-362	coverage: dedup slice gate
-320	coverage: delete gate
-98	coverage: desktop slice gate
-177	coverage: destination gate
-8	coverage: device load gate
+11	coverage: cover frame gate
+60	coverage: database kernel gate
+302	coverage: dedup slice gate
+296	coverage: delete gate
+125	coverage: desktop slice gate
+109	coverage: destination gate
+9	coverage: device load gate
 9	coverage: diagnostics kernel gate
-38	coverage: diagnostics recorder gate
-630	coverage: download slice gate
-7	coverage: enrichment rules gate
-120	coverage: entity cover gate
-1859	coverage: faces slice gate
-17	coverage: ffmpeg seam gate
-8	coverage: field registry gate
-8	coverage: filename rules gate
-7	coverage: folder attribution gate
-42	coverage: folder tree gate
-15	coverage: forgetting gate
-12	coverage: frame sampling gate
-94	coverage: front door gate
-57	coverage: hardware probe gate
-11	coverage: heif door gate
-10	coverage: held read gate
-20	coverage: host pacing gate
+23	coverage: diagnostics recorder gate
+504	coverage: download slice gate
+8	coverage: enrichment rules gate
+92	coverage: entity cover gate
+1105	coverage: faces slice gate
+28	coverage: ffmpeg seam gate
+10	coverage: field registry gate
+6	coverage: filename rules gate
+9	coverage: folder attribution gate
+32	coverage: folder tree gate
+13	coverage: forgetting gate
+16	coverage: frame sampling gate
+80	coverage: front door gate
+62	coverage: hardware probe gate
+12	coverage: heif door gate
+8	coverage: held read gate
+18	coverage: host pacing gate
 7	coverage: http contract gate
-23	coverage: identifiers gate
-183	coverage: importing slice gate
-23	coverage: ingress gate
-439	coverage: insights slice gate
-1128	coverage: job queue gate
-20	coverage: jpeg turn gate
-40	coverage: kept from gate
-9	coverage: kernel where gate
-10	coverage: landing gate
-48	coverage: ledger door gate
-940	coverage: library slice gate
-256	coverage: library store gate
-1760	coverage: library write shapes gate
-15	coverage: listener gate
-55	coverage: live slice gate
-8	coverage: location door gate
-7	coverage: log settings gate
-10	coverage: logging kernel gate
-43	coverage: logs slice gate
-161	coverage: loops slice gate
-13	coverage: machine acts gate
-10	coverage: machine budget gate
+25	coverage: identifiers gate
+116	coverage: importing slice gate
+31	coverage: ingress gate
+227	coverage: insights slice gate
+738	coverage: job queue gate
+18	coverage: jpeg turn gate
+31	coverage: kept from gate
+7	coverage: kernel where gate
+6	coverage: landing gate
+37	coverage: ledger door gate
+676	coverage: library slice gate
+195	coverage: library store gate
+993	coverage: library write shapes gate
+12	coverage: listener gate
+52	coverage: live slice gate
+9	coverage: location door gate
+8	coverage: log settings gate
+9	coverage: logging kernel gate
+37	coverage: logs slice gate
+155	coverage: loops slice gate
+14	coverage: machine acts gate
+7	coverage: machine budget gate
 9	coverage: machine clock gate
-751	coverage: media jobs gate
-60	coverage: messages gate
-29	coverage: model runtime gate
+820	coverage: media jobs gate
+61	coverage: messages gate
+30	coverage: model runtime gate
 8	coverage: mount kind gate
-10	coverage: mp4 index gate
-183	coverage: music slice gate
-7	coverage: name ordering gate
-29	coverage: naming gate
-7	coverage: number parsing gate
-431	coverage: organize slice gate
-7	coverage: package settings gate
+9	coverage: mp4 index gate
+145	coverage: music slice gate
+6	coverage: name ordering gate
+24	coverage: naming gate
+5	coverage: number parsing gate
+381	coverage: organize slice gate
+9	coverage: package settings gate
 7	coverage: partial write gate
-29	coverage: pass presses gate
+26	coverage: pass presses gate
 8	coverage: path confinement gate
-1840	coverage: people slice gate
-9	coverage: perceptual hash gate
-393	coverage: performance slice gate
-61	coverage: photo set floor gate
-390	coverage: photo sets slice gate
-370	coverage: player slice gate
-42	coverage: port holder gate
-10	coverage: public net gate
-10	coverage: reach gate
-31	coverage: records slice gate
-70	coverage: related slice gate
-65	coverage: remote slice gate
-18	coverage: request client gate
-9	coverage: restart lifecycle gate
-10	coverage: resumable fetch gate
-13	coverage: scan benchmarks gate
-5	coverage: seams gate
-715	coverage: search slice gate
-37	coverage: secret store gate
-573	coverage: semantic slice gate
-237	coverage: settings hub gate
-6	coverage: settings registry gate
-9	coverage: settings/config gate
-526	coverage: sharing slice gate
-8	coverage: site icons gate
-7	coverage: size wording gate
-130	coverage: songs gate
+1655	coverage: people slice gate
+10	coverage: perceptual hash gate
+243	coverage: performance slice gate
+79	coverage: photo set floor gate
+423	coverage: photo sets slice gate
+373	coverage: player slice gate
+43	coverage: port holder gate
+14	coverage: public net gate
+13	coverage: reach gate
+33	coverage: records slice gate
+115	coverage: related slice gate
+59	coverage: remote slice gate
+19	coverage: request client gate
+7	coverage: restart lifecycle gate
+9	coverage: resumable fetch gate
+12	coverage: scan benchmarks gate
+9	coverage: seams gate
+972	coverage: search slice gate
+24	coverage: secret store gate
+368	coverage: semantic slice gate
+183	coverage: settings hub gate
+7	coverage: settings registry gate
+10	coverage: settings/config gate
+309	coverage: sharing slice gate
+10	coverage: site icons gate
+6	coverage: size wording gate
+174	coverage: songs gate
 7	coverage: sql splice gate
-147	coverage: stash migration gate
-534	coverage: stash-boxes gate
-13	coverage: storage lanes gate
+150	coverage: stash migration gate
+383	coverage: stash-boxes gate
+11	coverage: storage lanes gate
 8	coverage: storage memory gate
-7	coverage: storage waits gate
+11	coverage: storage waits gate
 24	coverage: subprocess gate
-398	coverage: suggestions slice gate
-25	coverage: svg raster gate
-848	coverage: swap slice gate
-10	coverage: system proxy gate
-312	coverage: tags/ratings gate
-134	coverage: tasks slice gate
-9	coverage: text folding gate
-110	coverage: theater slice gate
-25	coverage: theming slice gate
-8	coverage: thread pools gate
-25	coverage: tidy kernel gate
-78	coverage: tidy slice gate
-7	coverage: told outside gate
-33	coverage: tunnels gate
-12	coverage: two texts gate
-65	coverage: update notify gate
-7	coverage: url normaliser gate
-80	coverage: use history gate
-117	coverage: vault slice gate
-6	coverage: version gate
-26	coverage: view rule gate
-108	coverage: watermarks slice gate
-6	coverage: whole file gate
-9	coverage: wire base gate
-9	coverage: wiring and secrets gate
-8	coverage: workbench kernel gate
-338	coverage: workbench slice gate
+345	coverage: suggestions slice gate
+30	coverage: svg raster gate
+354	coverage: swap slice gate
+11	coverage: system proxy gate
+305	coverage: tags/ratings gate
+138	coverage: tasks slice gate
+7	coverage: text folding gate
+105	coverage: theater slice gate
+20	coverage: theming slice gate
+10	coverage: thread pools gate
+19	coverage: tidy kernel gate
+66	coverage: tidy slice gate
+9	coverage: told outside gate
+43	coverage: tunnels gate
+13	coverage: two texts gate
+52	coverage: update notify gate
+9	coverage: url normaliser gate
+59	coverage: use history gate
+127	coverage: vault slice gate
+8	coverage: version gate
+21	coverage: view rule gate
+67	coverage: watermarks slice gate
+7	coverage: whole file gate
+5	coverage: wire base gate
+8	coverage: wiring and secrets gate
+9	coverage: workbench kernel gate
+256	coverage: workbench slice gate
