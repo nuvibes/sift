@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { ADMIN, PASSWORD, signInAsAdmin, signInByForm } from './admin';
-import { reread } from './routes';
+import { forward, reread } from './routes';
 import { csrfOf, removeCollections } from './seed';
 
 /* Signing in through the real form. The specs share a server, so the fresh-instance branch is not
@@ -165,11 +165,10 @@ for (const { does, act, next } of FROM_THE_OTHER_TAB) {
 			await page.route('**/api/collections', async (route) => {
 				if (route.request().method() !== 'POST') return route.fallback();
 				const first = answers.length === 0;
-				// As it left the page: its cookie and its token are those of that moment.
-				const headers = await route.request().allHeaders();
 				sent.resolve();
 				if (first && held) await moved.promise;
-				const answer = await route.fetch({ headers });
+				// As it left the page: its cookie and its token are those of that moment.
+				const answer = await forward(route);
 				answers.push(answer.status());
 				await route.fulfill({ response: answer });
 			});

@@ -43,8 +43,9 @@ def test_no_browser_test_reads_through_fetch_itself() -> None:
 def test_the_one_place_asks_again_and_only_for_a_read() -> None:
     source = ONE_PLACE.read_text(encoding="utf-8")
     code = [line for line in source.splitlines() if not line.lstrip().startswith(("*", "/*"))]
-    assert len(_FETCH.findall("\n".join(code))) == 1, "one call of fetch, in reread"
+    assert len(_FETCH.findall("\n".join(code))) == 2, "a read in reread, a write in forward"
     assert "route.fetch({ url, maxRetries: AGAIN })" in source
+    assert "route.fetch({ headers: await route.request().allHeaders(), maxRetries: 0 })" in source
     assert re.search(r"^const AGAIN = [1-9]\d*;$", source, re.MULTILINE)
     assert "if (method !== 'GET') throw" in source
 

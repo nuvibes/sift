@@ -19,6 +19,11 @@ export async function reread(route: Route, url?: string): Promise<APIResponse> {
 	return route.fetch({ url, maxRetries: AGAIN });
 }
 
+/** An intercepted write sent on once, as it left the page. */
+export async function forward(route: Route): Promise<APIResponse> {
+	return route.fetch({ headers: await route.request().allHeaders(), maxRetries: 0 });
+}
+
 /**
  * Answer an intercepted request with the server's own JSON, changed.
  *
