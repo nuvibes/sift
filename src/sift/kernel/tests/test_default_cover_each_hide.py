@@ -17,17 +17,20 @@ from sift.kernel.access import (
     visibility_refill,
 )
 from sift.kernel.db import Database
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.library import hidden_row
 
 Library = tuple[FixtureLibrary, Database]
 
 
 @pytest.fixture
-async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+async def library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
+) -> AsyncIterator[Library]:
     """A library past the size from which a press of many files defers, the pages driven here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(24_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(24_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

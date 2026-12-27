@@ -25,17 +25,20 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.sharing import SharingService
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 
 Library = tuple[FixtureLibrary, Database, SharingService, str, str]
 
 
 @pytest.fixture
-async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+async def library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
+) -> AsyncIterator[Library]:
     """A root one guest sees none of, of more files than a widening decides in its press; the
     pages run here, not behind the press."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(24_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(24_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()

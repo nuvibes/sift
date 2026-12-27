@@ -27,6 +27,7 @@ from sift.kernel.access import (
 )
 from sift.kernel.db import Connection, Database, StatementRun, statement_budget
 from sift.kernel.db_library import execute_blocking
+from sift.testing.built_library import Built
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.fixtures import Actors, World, create_user, hide
 from sift.testing.library import hidden_row
@@ -428,13 +429,13 @@ _AROUND = (
 
 
 async def test_a_filing_on_both_sides_of_a_refill_ends_exact(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> None:
     """While a User's counts are being made again a page at a time, files on each side of the
     page reached are given a tag somebody is shared, kept from or hides, and some taken back:
     once the pages are through, every answer and count is a fresh one."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await fixture_library(24_000, 7, tmp_path / "library.sqlite3")
+    lib = await built_library(24_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     try:

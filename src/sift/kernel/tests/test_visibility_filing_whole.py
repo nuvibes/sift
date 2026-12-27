@@ -6,11 +6,8 @@ the pages, and the default covers they move are picked once, when the filing end
 
 from __future__ import annotations
 
-import asyncio
 import json
-import shutil
 from collections.abc import AsyncIterator, Iterator, Sequence
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -27,7 +24,8 @@ from sift.kernel.access import (
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
-from sift.testing.fixture_library import FixtureLibrary, fixture_library
+from sift.testing.built_library import Built
+from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.fixtures import Actors, World
 from sift.testing.library import hidden_row
 
@@ -41,21 +39,13 @@ _GRANT = (
 _FILES = visibility_deferred.DEFER_FROM + 600
 
 
-@pytest.fixture(scope="module")
-def built(tmp_path_factory: pytest.TempPathFactory) -> FixtureLibrary:
-    """Built once: each test opens a copy of it."""
-    path = tmp_path_factory.mktemp("built") / "library.sqlite3"
-    return asyncio.run(fixture_library(6_000, 7, path))
-
-
 @pytest.fixture
 async def library(
-    built: FixtureLibrary, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    built_library: Built, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Library]:
     """A library, a guest shown none of it, and more of its files than a press decides."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = replace(built, path=tmp_path / "library.sqlite3")
-    shutil.copy(built.path, lib.path)
+    lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()
