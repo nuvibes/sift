@@ -11,8 +11,8 @@ it('says every reason with its count, in the order the server lists them', () =>
 			{ by: 'box', faces: 2 }
 		])
 	).toBe(
-		'1,200 look like Wren Halloway, 5 are from a group named Wren Halloway, ' +
-			'3 had a match undone and 2 are in files a stash-box filed as Wren Halloway.'
+		'1,200 look like Wren Halloway, 5 are from a named group, ' +
+			'3 had a match undone and 2 are in files a stash-box filed.'
 	);
 });
 

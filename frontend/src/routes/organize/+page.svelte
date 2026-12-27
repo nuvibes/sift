@@ -107,7 +107,9 @@
 			{#if cards.length === 0}
 				<Empty scope="page" icon="inbox" title="Nothing to review">{EMPTY_SENTENCE}</Empty>
 			{:else}
-				<Empty scope="block">Nothing needs you right now. {EMPTY_NEXT}</Empty>
+				<div class="finished">
+					<Empty scope="block">Nothing needs you right now. {EMPTY_NEXT}</Empty>
+				</div>
 			{/if}
 		{/if}
 
@@ -121,3 +123,10 @@
 		{/if}
 	{/if}
 </PageFrame>
+
+<style>
+	/* The wall's own gap, so the sentence stands clear of the cards. */
+	.finished {
+		margin-block-end: var(--space-4);
+	}
+</style>
