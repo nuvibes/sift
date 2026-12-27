@@ -106,6 +106,7 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let failed = $state<string | null>(null);
+	let failure: unknown = $state(null);
 
 	/* Which tab the rows on screen were read for; the last tab's stay until the answer lands. */
 	let rowsOf = $state<Exclude<RelatedKind, 'files'>>(untrack(() => showing));
@@ -221,11 +222,11 @@
 			rowsAt = page.offset;
 			answeredEmpty = page.rows.length === 0 ? emptyWords : null;
 			oncount?.(page.total, Boolean(where.words));
-		} catch {
+		} catch (error) {
 			if (wanted !== generation) return;
 			// A quiet re-read that fails leaves the wall alone; a loud one says so.
 			if (!quiet) {
-				failed = "This list couldn't be loaded.";
+				[failed, failure] = ["This list couldn't be loaded.", error];
 				rows = [];
 				total = 0;
 				answeredEmpty = null;
@@ -495,6 +496,7 @@
 		{total}
 		loading={loading && !heldEmpty}
 		failed={failed ?? undefined}
+		{failure}
 		{held}
 		empty={heldEmpty && answeredEmpty !== null ? answeredEmpty : emptyWords}
 		measure={settled ? paging.cards : undefined}

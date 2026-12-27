@@ -48,7 +48,7 @@ vi.mock('$lib/entity/related.svelte', async (importActual) => ({
 import RelatedWall from './RelatedWall.svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { api } from '$lib/api/client';
+import { ApiError, api } from '$lib/api/client';
 import { loadRelated, type RelatedRow } from '$lib/entity/related.svelte';
 import { forgetMeasurements } from '$lib/grid/cards.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
@@ -234,6 +234,38 @@ describe('a list that cannot be read', () => {
 
 		await eventually(() => expect(words(host)).toContain("This list couldn't be loaded."));
 		expect(cards()).toHaveLength(0);
+	});
+
+	describe('and why', () => {
+		const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
+		const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
+		const fault = () =>
+			new ApiError(500, SAID, undefined, undefined, false, false, undefined, REFERENCE);
+		const line = async (role: Viewer['role'], why: Error) => {
+			session.viewer = { id: 'u1', role } as Viewer;
+			load.mockRejectedValue(why);
+			draw('tags');
+			await eventually(() => expect(host.querySelector('p.problem')).not.toBeNull());
+			return host.querySelector('p.problem')!;
+		};
+
+		it('gives an admin the reference of a fault in Sift, and its line in the log', async () => {
+			const said = await line('admin', fault());
+			expect(words(said)).toBe(`${SAID} Open the log`);
+			expect(said.querySelector('a')?.getAttribute('href')).toContain(`find=${REFERENCE}`);
+		});
+
+		it('gives a guest the reference alone', async () => {
+			const said = await line('guest', fault());
+			expect(words(said)).toBe(SAID);
+			expect(said.querySelector('a')).toBeNull();
+		});
+
+		it('keeps its own sentence for any other failure', async () => {
+			const said = await line('admin', new ApiError(503, 'Busy.'));
+			expect(words(said)).toBe("This list couldn't be loaded.");
+			expect(said.querySelector('a')).toBeNull();
+		});
 	});
 
 	it('keeps the cards when only a re-read fails', async () => {
