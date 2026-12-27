@@ -24,7 +24,7 @@ import json
 import re
 import sys
 from collections import defaultdict
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 PREFIX = "outcomes-"
@@ -59,7 +59,8 @@ def why(folder: Path) -> dict[str, str]:
     """What each flaky test of the folder first said, by the test's name."""
     found: dict[str, str] = {}
     for path in sorted(folder.glob("*.why")):
-        for part in path.read_text(encoding="utf-8").split("== ")[1:]:
+        # A test's part begins a line: what it said may hold `== ` itself.
+        for part in re.split(r"^== ", path.read_text(encoding="utf-8"), flags=re.MULTILINE)[1:]:
             name, _, text = part.partition("\n")
             found.setdefault(name.strip(), first_said(text))
     return found
@@ -71,7 +72,8 @@ def _first_error(test: dict[str, Any]) -> str:
         error = result.get("error") or next(iter(result.get("errors", [])), None)
         if error:
             at = error.get("location") or {}
-            where = f"{Path(at['file']).name}:{at['line']}\n" if at.get("file") else ""
+            # A report written on Windows is read on Linux: this reads either separator on both.
+            where = f"{PureWindowsPath(at['file']).name}:{at['line']}\n" if at.get("file") else ""
             return where + "E " + str(error.get("message", "")).strip().replace("\n", "\nE ")
     return ""
 

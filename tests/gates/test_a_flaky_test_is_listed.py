@@ -185,15 +185,35 @@ def test_a_run_says_where_each_flaky_test_first_failed_and_its_first_line(
     ), "the kept list is names and jobs, as before"
 
 
-def test_a_browser_report_keeps_what_a_flaky_test_first_said(
+def test_what_a_test_said_may_hold_the_mark_that_begins_a_part(
     outcomes: ModuleType, tmp_path: Path
+) -> None:
+    folder = tmp_path / "outcomes-coverage-9"
+    folder.mkdir()
+    (folder / "x.why").write_bytes(
+        b"== t.py::sums\r\n>       assert 3 == 4\r\nE       assert 3 == 4\r\n\r\nsrc\\t.py:9: AssertionError\r\n"
+        b"\r\n== t.py::next\r\nE       ValueError: no\r\n\r\n"
+    )
+
+    assert outcomes.why(folder) == {
+        "t.py::sums": "src\\t.py:9 assert 3 == 4",
+        "t.py::next": "ValueError: no",
+    }
+
+
+@pytest.mark.parametrize(
+    "written",
+    ["D:\\a\\e2e\\a.spec.ts", "/work/e2e/a.spec.ts", "e2e/sub\\a.spec.ts", "a.spec.ts"],
+)
+def test_a_browser_report_keeps_what_a_flaky_test_first_said(
+    outcomes: ModuleType, tmp_path: Path, written: str
 ) -> None:
     tries = [
         {
             "status": "failed",
             "error": {
                 "message": "\x1b[31mError: expect(locator).toHaveCount(expected) failed\x1b[39m\nmore",
-                "location": {"file": "D:\\a\\e2e\\a.spec.ts", "line": 405, "column": 3},
+                "location": {"file": written, "line": 405, "column": 3},
             },
         },
         {"status": "passed"},
