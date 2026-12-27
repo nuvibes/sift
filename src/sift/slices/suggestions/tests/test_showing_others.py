@@ -98,6 +98,39 @@ async def test_a_folder_answered_as_somebody_else_is_not_named_for_them(
     assert {row.folder: row.named_for for row in bryn.rows}["Lake"] is True
 
 
+async def test_a_file_with_a_copy_in_their_own_folder_is_asked_there_alone(
+    service: SuggestionService,
+    admin: Viewer,
+    scene: Scene,
+    faces: FakeFaces,
+    temp_db: Database,
+    library: Library,
+    add_file: Callable[..., Any],
+) -> None:
+    await add_file(library, "Bryn Calloway/copy.jpg")
+    await temp_db.execute(
+        "UPDATE asset_locations SET asset_id = ? WHERE rel_path = 'Bryn Calloway/copy.jpg'",
+        (scene.files["trip_one"],),
+    )
+
+    bryn = (await service.showing_others(admin))[0]
+
+    assert {row.folder: row.files for row in bryn.rows} == {
+        "Summer trip": 1,
+        "Lake": 1,
+        "Bryn Calloway": 2,
+    }
+    assert (bryn.files, bryn.folders) == (2, 2)
+    await service.answer_showing_others(admin, scene.bryn, folder_id=None, keep=False)
+    await service.answer_showing_others(
+        admin, scene.bryn, folder_id=scene.folders["Summer trip"], keep=False
+    )
+    assert faces.answered == [
+        ("yes", scene.bryn, tuple(sorted([scene.files["trip_two"], scene.files["lake"]]))),
+        ("yes", scene.bryn, (scene.files["trip_two"],)),
+    ]
+
+
 async def test_a_yes_over_one_folder_reaches_its_asked_files_alone(
     service: SuggestionService, admin: Viewer, scene: Scene, faces: FakeFaces
 ) -> None:

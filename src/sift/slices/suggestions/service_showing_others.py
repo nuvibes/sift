@@ -17,6 +17,9 @@ from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 from sift.kernel.serving import face_version
 from sift.slices.suggestions.service_folders import FolderRuleMixin
 
+#: Files by the person and the folder they are listed under.
+_Placed = dict[tuple[str, str], set[str]]
+
 
 @dataclass(frozen=True, slots=True)
 class OthersFolder:
@@ -61,20 +64,13 @@ class ShowingOthersMixin(FolderRuleMixin):
         found = await self._faces.showing_others(viewer)
         if not found:
             return []
-        where = await self._store.folders_holding([one.asset_id for one in found])
-        asked: dict[tuple[str, str], set[str]] = {}
-        waiting: dict[tuple[str, str], set[str]] = {}
-        for one in found:
-            for folder_id in where.get(one.asset_id, ()):
-                kept = waiting if one.waits else asked
-                kept.setdefault((one.person_id, folder_id), set()).add(one.asset_id)
+        asked, waiting, named = await self._placed(found)
         folders = await self._access.visible_folders_of(
             viewer, sorted({folder_id for _person, folder_id in asked})
         )
         people = await self._access.visible_people(
             viewer, sorted({person_id for person_id, _folder in asked})
         )
-        named = await self._named_for(asked)
         listed: list[OthersPerson] = []
         for person_id, person in people.items():
             rows = [
@@ -123,6 +119,26 @@ class ShowingOthersMixin(FolderRuleMixin):
         """How many rows the list holds for this viewer: each folder of each person."""
         return sum(len(one.rows) for one in await self.showing_others(viewer))
 
+    async def _placed(
+        self, found: Sequence[FiledShowingOthers]
+    ) -> tuple[_Placed, _Placed, dict[tuple[str, str], bool]]:
+        """The files asked about and the files waiting, by person and the folder each is listed
+        under, and which of those folders are named for the person. A file with a copy in a
+        folder named for the person is listed there alone, so no other press reaches it."""
+        where = await self._store.folders_holding([one.asset_id for one in found])
+        named = await self._named_for(
+            {(one.person_id, folder) for one in found for folder in where.get(one.asset_id, ())}
+        )
+        asked: _Placed = {}
+        waiting: _Placed = {}
+        for one in found:
+            holding = where.get(one.asset_id, set())
+            own = {folder for folder in holding if named[one.person_id, folder]}
+            kept = waiting if one.waits else asked
+            for folder in own or holding:
+                kept.setdefault((one.person_id, folder), set()).add(one.asset_id)
+        return asked, waiting, named
+
     async def _named_for(self, pairs: Iterable[tuple[str, str]]) -> dict[tuple[str, str], bool]:
         """Whether each (person, folder) is a folder named or answered for the person, by the
         pass's own reading (`_led_by_faces`)."""
@@ -151,23 +167,20 @@ class ShowingOthersMixin(FolderRuleMixin):
             for one in await self._faces.showing_others(viewer)
             if one.person_id == person_id and not one.waits
         ]
-        files = await self._files_of(found, person_id, folder_id)
+        asked, _waiting, named = await self._placed(found)
+        if folder_id is not None:
+            files = sorted(asked.get((person_id, folder_id), ()))
+        else:
+            files = sorted(
+                {
+                    asset_id
+                    for (_person, folder), held in asked.items()
+                    if not named[_person, folder]
+                    for asset_id in held
+                }
+            )
         if not files:
             return FilesAnswered(changed=0)
         if keep:
             return await self._faces.keep_showing_others(viewer, person_id, files)
         return await self._faces.take_off_showing_others(viewer, person_id, files)
-
-    async def _files_of(
-        self, found: Sequence[FiledShowingOthers], person_id: str, folder_id: str | None
-    ) -> list[str]:
-        where = await self._store.folders_holding([one.asset_id for one in found])
-        if folder_id is not None:
-            return [one.asset_id for one in found if folder_id in where.get(one.asset_id, ())]
-        sat_in = sorted({folder for folders in where.values() for folder in folders})
-        named = await self._named_for([(person_id, folder) for folder in sat_in])
-        return [
-            one.asset_id
-            for one in found
-            if any(not named[person_id, folder] for folder in where.get(one.asset_id, ()))
-        ]
