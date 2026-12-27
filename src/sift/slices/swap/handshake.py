@@ -133,11 +133,12 @@ def rejoin_until(*, joined: bool, started_at: int, cut_at: int, token_expires: i
     return min(cut_at + REJOIN_SECONDS, started_at + REJOIN_CEILING_SECONDS)
 
 
-#: Failed dials in a row before a cut-off guest asks for a new token.
-REJOIN_DIALS = 8
-#: How many of the guest's dials a cut-off host waits before it hosts anew: fewer, so the new token
-#: is on the host's screen by the time the guest asks for one.
-REHOST_DIALS = 6
+#: How long after a cut the host takes a fresh port and shows a new token. A judgement.
+REHOST_AFTER_SECONDS = 300.0
+#: How long after a cut the guest asks for that token: later, so it is on the host's screen.
+REJOIN_AFTER_SECONDS = 330.0
+#: The longest gap between a cut-off guest's dials, doubling from `RETRY_SECONDS`. A judgement.
+REDIAL_GAP_MOST = 300.0
 
 #: What cut a session off, on its `swap.cut_off` line.
 CUT_SILENT = "silent"

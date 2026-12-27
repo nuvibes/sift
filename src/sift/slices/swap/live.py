@@ -344,6 +344,8 @@ class _Live(AddedFacts, _Figures):
         self.owner = owner
         self.id = session_id
         self.short_id = session_id[-8:]
+        #: `owner.clock` at the cut: the two waits after a cut count from it.
+        self.cut_clock = 0.0
         #: The row's `started_at`: the ceiling on its rejoin window counts from it.
         self.started_at = owner.now()
         self.secret = secret
@@ -495,6 +497,7 @@ class _Live(AddedFacts, _Figures):
         if self.ended.is_set() or self.cut_at is not None:
             return
         self.cut_at = self.owner.now()
+        self.cut_clock = self.owner.clock()
         self.cut_offs += 1
         self.armed = False
         self.resumed.clear()

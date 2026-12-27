@@ -58,7 +58,6 @@ from sift.slices.swap.handshake import (
     LOST,
     NOT_TAKEN,
     OTHER_GUEST,
-    REHOST_DIALS,
     TRIED,
     UNLOCKED_CAP,
     HostJoining,
@@ -515,13 +514,14 @@ class HostSession(_Sending, _Live):
             await self.owner.store.tell_asker(self.id)
 
     async def unless_joined_again(self, cut_at: int) -> None:
-        """Still cut off after most of the guest's dials (`REHOST_DIALS`): the port
+        """Still cut off `REHOST_AFTER_SECONDS` after the cut: the port
         the provider forwards may reach nothing now, though its renewals still answer, and only
         the guest can tell from outside. So the hosting is made again on a fresh port, and the
         token with it, for the person to send; a guest that can still reach the old one has
         joined again by then. A port that moved since the cut is fresh already, and its token may
         have been sent, so that one stays."""
-        await asyncio.sleep(self.owner.retry_seconds * REHOST_DIALS)
+        waited = self.owner.clock() - self.cut_clock
+        await asyncio.sleep(max(0.0, self.owner.rehost_after - waited))
         if self.ended.is_set() or self.cut_at != cut_at or self._remade_for == cut_at:
             return
         if self.hosting:

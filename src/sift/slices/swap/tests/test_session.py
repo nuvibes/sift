@@ -557,6 +557,12 @@ def _sessions(database: Database, root: Path, **kwargs: Any) -> SwapSessions:
         "hello_wait": 5.0,
     }
     defaults.update(kwargs)
+    if "retry_seconds" in defaults:
+        # A rig that shortens the retry shortens the waits counted from a cut with it.
+        retry = defaults["retry_seconds"]
+        defaults.setdefault("rehost_after", 6 * retry)
+        defaults.setdefault("rejoin_after", 8 * retry)
+        defaults.setdefault("redial_gap_most", retry)
     return SwapSessions(SessionStore(database), SecretStore(database), **defaults)
 
 

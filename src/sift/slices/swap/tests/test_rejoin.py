@@ -32,7 +32,6 @@ from sift.slices.swap.handshake import (
     CUT_SILENT,
     CUT_STREAMS_LOST,
     PAUSED,
-    REJOIN_DIALS,
     REJOIN_SECONDS,
     SWAP_SESSION,
     TUNNEL_DOWN,
@@ -186,11 +185,12 @@ async def test_a_cut_joined_again_keeps_its_span_and_each_direction_its_first_an
 
 @pytest.mark.integration
 @_needs_psk
-async def test_a_guest_that_cannot_dial_back_stops_asks_for_a_new_token_and_joins_on_it(
+async def test_a_guest_that_cannot_dial_back_asks_for_a_new_token_dials_on_and_joins_on_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every dial back refused: it stops after `REJOIN_DIALS`, says so by having no next try, and
-    dials no more until a Join; the new token joins the same session again."""
+    """Every dial back refused: after its wait it asks for a token, by having no next try, and
+    goes on dialling the old address. Only a pasted token that does not lock stops the dials;
+    the new token joins the same session again."""
     _quiet(monkeypatch)
     with capture_logs() as written:
         async with _guest_rig(tmp_path, retry_seconds=0.05) as rig:
@@ -205,9 +205,14 @@ async def test_a_guest_that_cannot_dial_back_stops_asks_for_a_new_token_and_join
             await _until(lambda: live.cut_at and live.retry_at is None)
             extras = rig.sessions.extras(rig.id)
             assert extras is not None and extras.retry_at is None
-            await asyncio.sleep(0.3)
+            asked = [one for one in written if one["event"] == "swap.rejoin_failed"]
+            await _until(
+                lambda: (
+                    [one["event"] for one in written].count("swap.rejoin_failed") > len(asked) + 1
+                )
+            )
+            assert live.retry_at is None, "still asking, and still dialling"
             failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
-            assert len(failed) == REJOIN_DIALS, "no dial after it stopped"
             assert all(one["why"] == "the connection couldn't be locked" for one in failed)
             assert not extras.token_missed, "no token was pasted"
 
@@ -227,9 +232,10 @@ async def test_a_guest_that_cannot_dial_back_stops_asks_for_a_new_token_and_join
             await _until(lambda: live.token_missed)
             missed = rig.sessions.extras(rig.id)
             assert missed is not None and missed.token_missed and missed.retry_at is None
+            stopped = [one for one in written if one["event"] == "swap.rejoin_failed"]
             await asyncio.sleep(0.3)
             failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
-            assert len(failed) == REJOIN_DIALS + 1, "one dial for the pasted token"
+            assert len(failed) == len(stopped), "no dial after a token that did not lock"
 
             # The host's new token: the same secret, for the port it hosts on now.
             rig.lock_with[0] = rig.secret
@@ -245,8 +251,12 @@ async def test_a_guest_that_cannot_dial_back_stops_asks_for_a_new_token_and_join
             await paste(_PORT + 1)
             assert not live._pasted, "a paste while joined marks no later cut's dial"
     given_up = [one for one in written if one["event"] == "swap.rejoin_given_up"]
-    assert [one["dials"] for one in given_up] == [REJOIN_DIALS, 1]
+    assert [one["dials"] for one in given_up] == [1], "the pasted token's one dial"
     assert [one["event"] for one in written].count("swap.rejoined") == 1
+
+
+def _failed(written: list[Any]) -> list[Any]:
+    return [one for one in written if one["event"] == "swap.rejoin_failed"]
 
 
 @pytest.mark.integration
@@ -265,6 +275,7 @@ async def test_a_pasted_token_that_reaches_the_host_and_then_fails_is_dialled_ag
             control.close()
             await _until(lambda: live.cut_at and live.retry_at is None)
 
+            before = [one["event"] for one in written].count("swap.rejoin_failed")
             rig.lock_with[0] = rig.secret
             await rig.sessions.join(
                 viewer_id=VIEWER,
@@ -276,18 +287,16 @@ async def test_a_pasted_token_that_reaches_the_host_and_then_fails_is_dialled_ag
             )
             # Locked, so the token was right, and dropped before the host answered.
             (await rig.conn()).close()
-            await _until(
-                lambda: [one["event"] for one in written].count("swap.rejoin_failed") > REJOIN_DIALS
-            )
+            await _until(lambda: any(one["why"] is None for one in _failed(written)))
             assert not live.token_missed
             again = await rig.conn()
             await rig.control_from(again)
             await _until(lambda: live.cut_at is None)
             rig.pinger = asyncio.create_task(_keep_pinging(again))
-    failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
-    assert failed[REJOIN_DIALS]["why"] is None, "the dial after the paste locked"
-    given_up = [one for one in written if one["event"] == "swap.rejoin_given_up"]
-    assert [one["dials"] for one in given_up] == [REJOIN_DIALS]
+    failed = _failed(written)
+    assert all(one["why"] is not None for one in failed[:before])
+    assert any(one["why"] is None for one in failed[before:]), "a dial after the paste locked"
+    assert not [one for one in written if one["event"] == "swap.rejoin_given_up"]
 
 
 # --- the host nobody rejoins ---------------------------------------------------------------------------

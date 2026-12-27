@@ -101,7 +101,10 @@ from sift.slices.swap.handshake import (
     PAUSED,
     PING_SECONDS,
     RATE_WINDOW_SECONDS,
+    REDIAL_GAP_MOST,
     REFUSED,
+    REHOST_AFTER_SECONDS,
+    REJOIN_AFTER_SECONDS,
     RETRY_SECONDS,
     SAME_SERVER,
     SWAP_SESSION,
@@ -336,6 +339,9 @@ class SwapSessions(GuestTunnelMixin):
         hello_wait: float = HELLO_WAIT_SECONDS,
         retry_seconds: float = RETRY_SECONDS,
         idle_seconds: float = IDLE_SECONDS,
+        rehost_after: float = REHOST_AFTER_SECONDS,
+        rejoin_after: float = REJOIN_AFTER_SECONDS,
+        redial_gap_most: float = REDIAL_GAP_MOST,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self.store = store
@@ -370,6 +376,9 @@ class SwapSessions(GuestTunnelMixin):
         self.hello_wait = hello_wait
         self.retry_seconds = retry_seconds
         self.idle_seconds = idle_seconds
+        self.rehost_after = rehost_after
+        self.rejoin_after = rejoin_after
+        self.redial_gap_most = redial_gap_most
         self.sleep = sleep
         self._live: dict[str, _Live] = {}
         self._by_job: dict[str, str] = {}

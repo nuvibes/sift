@@ -13,7 +13,6 @@ minute (`pace_bps`), never an assumption about the line.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import math
 import ssl
 from collections.abc import Callable, Mapping, Sequence
@@ -35,7 +34,6 @@ from sift.slices.swap.handshake import (
     REDIAL_LIMIT,
     REDIAL_PAUSE_FIRST,
     REDIAL_PAUSE_MOST,
-    REJOIN_DIALS,
     TRIED,
     TUNNEL_DOWN,
     USED,
@@ -160,21 +158,21 @@ class GuestSession(_Receiving, _Live):
         self.spawn(self.dial_again(), "redial")
 
     async def dial_again(self) -> None:
-        """Dial the host again every `RETRY_SECONDS`, or immediately on a Join, while cut off.
-
-        After `REJOIN_DIALS` failures in a row it stops: the port in the token reaches nothing,
-        and the host, waiting less (`REHOST_DIALS`), has made a new one. A token just pasted gets
-        one dial, whose limit has room for several tries of the network's own. `retry_at` goes to
-        None, which the screen reads as asking for the new token; a Join with it, or Try now, dials
-        again. The pace runs from each dial's start, so a dial that waits out its limit costs no
-        extra."""
+        """Dial the host again while cut off, for as long as the session waits: after
+        `RETRY_SECONDS`, then twice as long after each failure up to `REDIAL_GAP_MOST`, and
+        immediately on a Join or Try now. `REJOIN_AFTER_SECONDS` after the cut `retry_at` goes to
+        None, which the screen reads as asking for the host's new token, and the dials go on. A
+        pasted token that did not lock is the one thing that stops them, until the next Join.
+        The pace runs from each dial's start, so a dial that waits out its limit costs no extra."""
         loop = asyncio.get_running_loop()
         failed = 0
+        asking = False
         while self.cut_at is not None and not self.ended.is_set():
             self.nudged.clear()
             pasted, self._pasted = self._pasted, False
             self.token_missed = False
-            self.retry_at = self.owner.now()
+            # Asking for a token already: a dial under way does not take the question back.
+            self.retry_at = None if asking else self.owner.now()
             began = loop.time()
             try:
                 await self._rejoin()
@@ -198,19 +196,30 @@ class GuestSession(_Receiving, _Live):
                     error=type(error).__name__,
                     why=str(error) if isinstance(error, lock.LockFailed) else None,
                 )
-            if failed >= REJOIN_DIALS or self.token_missed:
+            asking = self.owner.clock() - self.cut_clock >= self.owner.rejoin_after
+            if asking and self.words.finishing:
+                await self.end(REASON_DONE, tell=False)
+                return
+            if self.token_missed:
                 self.retry_at = None
                 log.info("swap.rejoin_given_up", swap=self.short_id, dials=failed)
-                if self.words.finishing:
-                    await self.end(REASON_DONE, tell=False)
-                    return
                 await self.nudged.wait()
                 failed = 0
                 continue
-            left = max(0.0, began + self.owner.retry_seconds - loop.time())
-            self.retry_at = self.owner.now() + math.ceil(left)
-            with contextlib.suppress(TimeoutError):
+            gap = redial_gap(failed, self.owner.retry_seconds, self.owner.redial_gap_most)
+            left = max(0.0, began + gap - loop.time())
+            if not asking:
+                # A dial when the wait for the host is over, so the question is asked then and
+                # not a whole gap later.
+                waited = self.owner.clock() - self.cut_clock
+                left = min(left, max(0.0, self.owner.rejoin_after - waited))
+            self.retry_at = None if asking else self.owner.now() + math.ceil(left)
+            try:
                 await asyncio.wait_for(self.nudged.wait(), left)
+            except TimeoutError:
+                continue
+            # A person asked: the gaps start again.
+            failed = 0
 
     async def _rejoin(self) -> None:
         """One dial back into the same session, returning once it is settled either way: joined
@@ -541,6 +550,11 @@ class GuestSession(_Receiving, _Live):
             await sending.let_go_of_everything()
         if not self._drove:
             await self._switch_off()
+
+
+def redial_gap(failures: int, first: float, most: float) -> float:
+    """How long a cut-off guest waits between dials, after `failures` in a row."""
+    return min(most, first * (1 << min(max(0, failures - 1), 16)))
 
 
 def redial_pause(failures: int) -> float:

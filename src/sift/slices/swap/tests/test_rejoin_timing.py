@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """How long each screen takes after the path between two Sifts drops, timed against what it
-promises: the guest asks for the host's new token within two minutes, the host shows one about a
-minute after it noticed, and a pasted token that reaches nothing is said within one dial.
+promises: the host shows a new token once it has waited `REHOST_AFTER_SECONDS`, the guest asks for
+it `REJOIN_AFTER_SECONDS` after the drop and goes on asking while it dials, and a pasted token
+that reaches nothing is said within one dial.
 
 A host and a guest on loopback, the guest's tunnel the session tests' own proxy. Every wait the
 sessions keep is shortened by one factor. What is held is the order the two sides' own waits end
@@ -19,7 +20,14 @@ from typing import Any
 import pytest
 
 from sift.slices.swap import lock
-from sift.slices.swap.handshake import HELLO_WAIT_SECONDS, RETRY_SECONDS, WATCHDOG_SECONDS
+from sift.slices.swap.handshake import (
+    HELLO_WAIT_SECONDS,
+    REDIAL_GAP_MOST,
+    REHOST_AFTER_SECONDS,
+    REJOIN_AFTER_SECONDS,
+    RETRY_SECONDS,
+    WATCHDOG_SECONDS,
+)
 from sift.slices.swap.host import HostSession
 from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferScreen
 from sift.slices.swap.tests.test_rejoin import _Moving
@@ -38,10 +46,11 @@ from sift.slices.swap.tests.test_session import (
 #: Real seconds per second the sessions promise.
 _SCALE = 0.05
 
-#: Two minutes for the guest's screen to ask from the drop; about a minute for the host's once it
-#: noticed the cut, the few seconds over it being the new hosting's own.
-_GUEST_ASKS_WITHIN = 120.0
-_HOST_SHOWS_WITHIN = 65.0
+#: The guest's screen asks once its wait from the drop is over, the half minute past it being a
+#: dial under way and the time to notice the cut; the host's shows a token once its own is, the
+#: few seconds over it being the new hosting's own.
+_GUEST_ASKS_WITHIN = REJOIN_AFTER_SECONDS + 30.0
+_HOST_SHOWS_WITHIN = REHOST_AFTER_SECONDS + 5.0
 
 #: One dial's limit, and a moment for the screen to say it.
 _PASTE_SAID_WITHIN = 15.0
@@ -102,6 +111,9 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
         "watchdog_seconds": WATCHDOG_SECONDS * _SCALE,
         "ping_seconds": 2.0 * _SCALE,
         "retry_seconds": RETRY_SECONDS * _SCALE,
+        "rehost_after": REHOST_AFTER_SECONDS * _SCALE,
+        "rejoin_after": REJOIN_AFTER_SECONDS * _SCALE,
+        "redial_gap_most": REDIAL_GAP_MOST * _SCALE,
         "hello_wait": HELLO_WAIT_SECONDS * _SCALE,
     }
     offer = Offer(files=[OfferedFile(key="k", size=4, identity="i", kind="video", title="one")])
@@ -164,6 +176,10 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
             assert asking.done(), "the guest was still dialling"
             await asking
             assert host_shows(), "the guest asked for a token the host did not have yet"
+            # Still dialling, and a dial under way does not take the question back.
+            for _ in range(20):
+                assert guest_asks(), "the question went away while a dial was under way"
+                await asyncio.sleep(_SCALE)
 
         async def the_host_in_time() -> None:
             await _until(lambda: hosted._rehosted_for is not None)
