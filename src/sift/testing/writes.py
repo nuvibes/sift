@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import contextlib
+import sqlite3
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -31,6 +32,12 @@ class Writes:
                 yield connection
 
         monkeypatch.setattr(database, "write", counted)
+
+
+def most_bound_values() -> int:
+    """How many values this engine binds in one statement, asked of the engine itself."""
+    with sqlite3.connect(":memory:") as engine:
+        return engine.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER)
 
 
 async def some_files(database: Database, how_many: int) -> list[str]:

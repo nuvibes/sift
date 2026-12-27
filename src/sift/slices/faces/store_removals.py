@@ -157,14 +157,12 @@ class RemovalsStore(TracksStore):
         taken: list[FiledOff] = []
         async with self._db.write() as connection:
             for start in range(0, len(page), _PILES_PER_READ):
-                sql, _ = in_clause(
+                sql, listed = in_clause(
                     "SELECT asset_id, source, decided_at, box_id FROM asset_people "
                     "WHERE person_id = ? AND asset_id IN (?*) ORDER BY asset_id",
                     page[start : start + _PILES_PER_READ],
                 )
-                rows = await connection.execute_fetchall(
-                    sql, (person_id, *page[start : start + _PILES_PER_READ])
-                )
+                rows = await connection.execute_fetchall(sql, (person_id, *listed))
                 for row in rows:
                     source = row["source"]
                     if source not in self.FILED_BY_A_PASS:

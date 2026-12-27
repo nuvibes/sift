@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
 from typing import Any
@@ -15,13 +16,28 @@ from sift.kernel.log import get_logger
 log = get_logger(__name__)
 
 
+#: The most values written out as one mark each: a statement binds only so many.
+IN_MARKS_MOST = 500
+
+_AS_ONE_VALUE = "(SELECT value FROM json_each(?))"
+
+
+def _all_of(values: Sequence[Any], kind: type) -> bool:
+    return all(isinstance(one, kind) and not isinstance(one, bool) for one in values)
+
+
 def in_clause(sql: str, values: Sequence[Any]) -> tuple[str, list[Any]]:
-    """Expand `IN (?*)` to `IN (?, ?, ?)`: only `?` and `,` are ever added, never a name."""
+    """Expand `IN (?*)` to `IN (?, ?, ?)`: only `?` and `,` are ever added, never a name.
+
+    A long list of one kind is bound as one value: it compares by its own kind, not the column's.
+    """
     if sql.count(IN_MARKER) != 1:
         raise ValueError(f"the query needs exactly one {IN_MARKER} marker: {sql!r}")
     if not values:
         # `IN ()` is a syntax error, and "match nothing" is the caller's decision to make.
         raise ValueError("in_clause needs at least one value")
+    if len(values) > IN_MARKS_MOST and (_all_of(values, str) or _all_of(values, int)):
+        return sql.replace(IN_MARKER, _AS_ONE_VALUE), [json.dumps(list(values))]
 
     placeholders = "(" + ",".join("?" * len(values)) + ")"
     return sql.replace(IN_MARKER, placeholders), list(values)

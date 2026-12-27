@@ -10,19 +10,25 @@ the routes were guarded at all.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+import json
+from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import cast
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sift.kernel.attribution import FolderFaces
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
+from sift.kernel.wiring import part_of_app
 from sift.main import create_app
+from sift.slices.suggestions.service import SERVICE
 from sift.testing.auth import establish_session
+from sift.testing.writes import most_bound_values
 
 pytestmark = pytest.mark.integration
 
@@ -176,6 +182,36 @@ def seed_folder_with_a_claim(client: TestClient, *, who: str = "Nadia Vance") ->
     return claim_id, asset_id
 
 
+def seed_more_files(client: TestClient, claim_id: str, how_many: int) -> list[str]:
+    """More files in the claim's folder, each written in one statement: a folder of any size."""
+    (where,) = read(
+        db_path(client),
+        "SELECT f.id AS folder_id, f.root_id, f.rel_path FROM folder_claims c"
+        " JOIN folders f ON f.id = c.folder_id WHERE c.id = ?",
+        claim_id,
+    )
+    ids = [new_id() for _ in range(how_many)]
+    listed = json.dumps(ids)
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO assets (id, identity, media_type, size_bytes, added_at) "
+                "SELECT value, 'digest-' || value, 'image', 1000, ? FROM json_each(?)",
+                (_EPOCH, listed),
+            ),
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, "
+                "filename, size_bytes, first_seen_at, last_seen_at) "
+                "SELECT 'at-' || value, value, ?, ?, ? || '/' || value || '.jpg', "
+                "value || '.jpg', 1000, ?, ? FROM json_each(?)",
+                (where["root_id"], where["folder_id"], where["rel_path"], _EPOCH, _EPOCH, listed),
+            ),
+        ],
+    )
+    return ids
+
+
 class TestWhoIsRefused:
     def test_a_guest_may_not_read_the_list(self, client: TestClient) -> None:
         sign_in(client, "guest")
@@ -199,6 +235,29 @@ class TestTheList:
         response = client.get("/api/suggestions")
         assert response.status_code == 200
         assert response.json() == {"proposals": [], "total": 0, "offset": 0}
+
+    @pytest.mark.regression
+    def test_a_folder_with_more_odd_files_out_than_a_statement_binds_is_still_listed(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The page asks about its covers and every odd file out, and a folder holds any number."""
+        sign_in(client, "admin")
+        claim_id, _ = seed_folder_with_a_claim(client)
+        odd = seed_more_files(client, claim_id, most_bound_values())
+        seen = FolderFaces(looked_at=len(odd), with_faces=len(odd), dissenting=tuple(odd))
+
+        async def every_file_disagrees(folder_ids: Sequence[str]) -> dict[str, FolderFaces]:
+            return dict.fromkeys(folder_ids, seen)
+
+        faces = part_of_app(cast(FastAPI, client.app), SERVICE)._faces
+        monkeypatch.setattr(faces, "faces_in_many", every_file_disagrees)
+
+        response = client.get("/api/suggestions")
+
+        assert response.status_code == 200
+        (row,) = response.json()["proposals"]
+        assert row["id"] == claim_id
+        assert len(row["dissenting"]) == len(odd)
 
     def test_a_pending_claim_comes_back_with_its_folder_and_its_count(
         self, client: TestClient

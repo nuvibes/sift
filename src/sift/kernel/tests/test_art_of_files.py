@@ -10,6 +10,7 @@ import pytest
 from sift.kernel.access.catalog import art_of_files
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.testing.writes import most_bound_values
 
 pytestmark = pytest.mark.unit
 
@@ -95,5 +96,18 @@ async def test_one_answer_per_file_however_many_pictures_it_has(temp_db: Databas
     await a_picture(temp_db, asset_id, kind="sprite", digest="ccc")
 
     found = await art_of_files(temp_db, [asset_id, asset_id], stamp=STAMP)
+
+    assert list(found) == [asset_id]
+
+
+async def test_a_page_of_more_files_than_one_statement_binds_is_still_answered(
+    temp_db: Database,
+) -> None:
+    """A folder's odd files out are as many as the folder holds, so the page has no ceiling."""
+    asset_id = await a_file(temp_db)
+    await a_picture(temp_db, asset_id, kind="thumb", digest="aaa")
+    others = [new_id() for _ in range(most_bound_values())]
+
+    found = await art_of_files(temp_db, [*others, asset_id], stamp=STAMP)
 
     assert list(found) == [asset_id]

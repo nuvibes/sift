@@ -24,7 +24,7 @@ from sift.kernel.access.history_sources import (
     nearest_naming_folders,
     nearest_naming_folders_of,
 )
-from sift.kernel.db import Database
+from sift.kernel.db import IN_MARKS_MOST, Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
@@ -453,6 +453,27 @@ async def test_only_a_passs_filing_is_taken_off(library: Database, store: Store)
     assert await store.take_filed_off(WREN, []) == []
     assert await store.put_filed_back(WREN, []) == []
     assert await store.put_filed_back(WREN, [FiledOff("gone", "folder", 1)]) == []
+
+
+async def test_a_page_of_more_files_than_are_written_out_as_marks_is_taken_off(
+    library: Database, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fast disk grows the page past the marks one statement writes out."""
+    files = await some_files(library, IN_MARKS_MOST + 1)
+    async with library.write() as connection:
+        await connection.executemany(
+            "INSERT INTO asset_people (asset_id, person_id, source, decided_at) "
+            "VALUES (?, ?, 'folder', 3)",
+            [(one, WREN) for one in files],
+        )
+    whole = len(files)
+    monkeypatch.setattr(
+        store_removals, "PagePacer", lambda _first, **_more: PagePacer(whole, most=whole)
+    )
+
+    taken = await store.take_filed_off(WREN, files)
+
+    assert len(taken) == whole
 
 
 async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_loses_nothing(

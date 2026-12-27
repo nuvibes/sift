@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from sift.kernel import db as db_module
 from sift.kernel import db_schema
 from sift.kernel.db import (
     DEFAULT_READERS,
+    IN_MARKS_MOST,
     PRAGMAS,
     Connection,
     Database,
@@ -36,6 +38,7 @@ from sift.kernel.db import (
     registered_point_reads,
 )
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
+from sift.testing.writes import most_bound_values
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
 
@@ -841,6 +844,91 @@ def test_in_clause_refuses_what_it_cannot_do_safely(
 ) -> None:
     with pytest.raises(ValueError):
         in_clause(sql, values)
+
+
+@pytest.mark.unit
+def test_in_clause_binds_a_long_list_as_one_value() -> None:
+    """Past the marks it writes out, the list is one bound value: the statement has no ceiling."""
+    wanted = [f"id-{n}" for n in range(IN_MARKS_MOST + 1)]
+
+    query, params = in_clause("SELECT * FROM assets WHERE id IN (?*)", wanted)
+
+    assert query == "SELECT * FROM assets WHERE id IN (SELECT value FROM json_each(?))"
+    assert [json.loads(one) for one in params] == [wanted]
+
+
+@pytest.mark.unit
+def test_in_clause_writes_out_a_list_of_the_most_marks() -> None:
+    wanted = [f"id-{n}" for n in range(IN_MARKS_MOST)]
+
+    query, params = in_clause("SELECT * FROM assets WHERE id IN (?*)", wanted)
+
+    assert query.count("?") == IN_MARKS_MOST
+    assert params == wanted
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "values",
+    [
+        [*(f"id-{n}" for n in range(IN_MARKS_MOST)), 7],
+        [*range(IN_MARKS_MOST), True],
+        [*(f"id-{n}" for n in range(IN_MARKS_MOST)), None],
+        [float(n) for n in range(IN_MARKS_MOST + 1)],
+    ],
+    ids=["text and a number", "numbers and a yes", "text and nothing", "fractions"],
+)
+def test_in_clause_writes_out_a_long_list_it_could_compare_differently(
+    values: list[object],
+) -> None:
+    """One value compares by its own kind where a written-out mark takes the column's, so a long
+    list that is not all text or all whole numbers keeps its marks."""
+    query, params = in_clause("SELECT * FROM assets WHERE id IN (?*)", values)
+
+    assert query.count("?") == len(values)
+    assert params == values
+
+
+@pytest.mark.integration
+async def test_in_clause_folds_case_the_same_way_past_the_marks(temp_db: Database) -> None:
+    """A column compared without case stays so when the list is one value."""
+    await temp_db.execute("CREATE TABLE named (name TEXT)")
+    await temp_db.execute("INSERT INTO named (name) VALUES ('Nadia Vance'), ('nadia vance')")
+    absent = [f"nobody-{n}" for n in range(IN_MARKS_MOST)]
+
+    query, params = in_clause(
+        "SELECT COUNT(*) AS n FROM named WHERE name COLLATE NOCASE IN (?*)",
+        [*absent, "NADIA VANCE"],
+    )
+    row = await temp_db.fetch_one(query, params)
+
+    assert row is not None
+    assert row["n"] == 2
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("kind", ["text", "whole numbers"])
+async def test_in_clause_finds_the_same_rows_past_what_one_statement_binds(
+    temp_db: Database, kind: str
+) -> None:
+    most = most_bound_values()
+    if kind == "text":
+        await temp_db.execute("CREATE TABLE things (id TEXT PRIMARY KEY)")
+    else:
+        await temp_db.execute("CREATE TABLE things (id INTEGER PRIMARY KEY)")
+    held: list[object] = ["a", "b", "c"] if kind == "text" else [1, 2, 3]
+    for one in held:
+        await temp_db.execute("INSERT INTO things (id) VALUES (?)", (one,))
+    absent: list[object] = (
+        [f"absent-{n}" for n in range(most)] if kind == "text" else list(range(10, 10 + most))
+    )
+
+    query, params = in_clause(
+        "SELECT id FROM things WHERE id IN (?*) ORDER BY id", [*absent, *held]
+    )
+    rows = await temp_db.fetch_all(query, params)
+
+    assert [row["id"] for row in rows] == held
 
 
 @pytest.mark.integration
