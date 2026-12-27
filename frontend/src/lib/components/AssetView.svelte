@@ -892,16 +892,20 @@
 		min-block-size: var(--touch-target);
 	}
 
-	/* A phone's bar: one line, a finger's width a control, the marks' group opened into the row. */
+	/* A phone's bar: one line of equal columns the width of the screen, as the selection bar's, the
+	   marks' group opened into the row. No gap or inset: seven fingers are all but 320px. A column
+	   grows only for a figure too wide for it. */
 	.acts.fills {
 		flex-wrap: nowrap;
 		block-size: var(--topbar-height);
 		margin-block-start: 0;
-		padding-inline: var(--space-2);
 	}
 
 	.acts.fills .ends {
-		justify-content: space-between;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(auto, 1fr);
+		gap: 0;
 	}
 
 	.acts.fills .ends > :global(.detail-controls) {
@@ -912,6 +916,8 @@
 		min-inline-size: var(--touch-target);
 		min-block-size: var(--touch-target);
 		justify-content: center;
+		gap: var(--space-1);
+		padding-inline: 0;
 	}
 
 	/* Everything the Expand control opens, as ONE block the disclosure moves. */

@@ -8,13 +8,16 @@ import { settled } from './settled';
 
 /*
  * What a finger meets on a phone: a hold on a picture never raises the browser's own menu, a pull
- * at the top of a list stays in the list, and every press on the pager can be reached. The library is intercepted, so the files are the same each run.
+ * at the top of a list stays in the list, and every press on the pager and the file's bar can
+ * be reached. The library is intercepted, so the files are the same each run.
  */
 
 const PHONES = [
 	{ width: 412, height: 915 },
 	{ width: 360, height: 800 }
 ] as const;
+
+const FINGER = 44;
 
 const REAL_MP4 = readFileSync(
 	fileURLToPath(
@@ -232,6 +235,36 @@ for (const phone of PHONES) {
 			expect(await unreachable(pager)).toEqual([]);
 			expect(await unreachable(page.locator('nav.tabs, .mobile-tabs').first())).toEqual([]);
 		});
+	});
+}
+
+for (const width of [412, 360, 320]) {
+	test(`the file's bar fits a screen ${width} wide`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 });
+		await openTheFile(page, CLIP);
+		const bar = page.locator('.acts');
+		await expect(bar.getByRole('button', { name: 'More for this file' })).toBeVisible();
+		await settled(page.locator('.sheet').first());
+		await shot(page, `file-bar-${width}`);
+		const boxes = await bar.getByRole('button').evaluateAll((buttons) =>
+			buttons.map((button) => {
+				const { left, right, width: wide, height } = button.getBoundingClientRect();
+				return { name: button.getAttribute('aria-label'), left, right, wide, height };
+			})
+		);
+		expect(boxes.length).toBe(7);
+		for (const [at, one] of boxes.entries()) {
+			expect(one.left, `${one.name} starts off the screen`).toBeGreaterThanOrEqual(0);
+			expect(one.right, `${one.name} runs off the screen`).toBeLessThanOrEqual(width);
+			expect(one.wide, `${one.name} is narrower than a finger`).toBeGreaterThanOrEqual(FINGER);
+			expect(one.height, `${one.name} is lower than a finger`).toBeGreaterThanOrEqual(FINGER);
+			if (at > 0) {
+				expect(one.left, `${one.name} runs into the press before it`).toBeGreaterThanOrEqual(
+					boxes[at - 1].right - 0.5
+				);
+			}
+		}
+		expect(await unreachable(bar)).toEqual([]);
 	});
 }
 
