@@ -6,11 +6,12 @@ schema saying what the code does, the property tests, and the catalog's writers.
 from __future__ import annotations
 
 import tempfile
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 # Imported for its side effect: registering the face tables the unnamed-face condition reads.
@@ -979,7 +980,7 @@ async def _a_library_of_its_own(directory: str) -> Database:
     return database
 
 
-@given(
+_DRAWN = given(
     asset=st.sampled_from(["solo", "twin", "loose"]),
     grants=st.lists(
         st.tuples(
@@ -989,15 +990,66 @@ async def _a_library_of_its_own(directory: str) -> Database:
         max_size=6,
     ),
 )
-@settings(max_examples=250, deadline=None)
+
+
+@pytest.fixture
+async def one_library(tmp_path: Path) -> AsyncIterator[tuple[Database, Repository, World]]:
+    """One library and one world for every example of a test: opening a library costs more than
+    an example does."""
+    database = await _a_library_of_its_own(str(tmp_path))
+    try:
+        await database.initialize_schema()
+        world = World(**{name: new_id() for name in World.__slots__})
+        await build_world(database, world)
+        access = Repository(database, ContentStore(database, _prop_settings(str(tmp_path))))
+        yield database, access, world
+    finally:
+        await database.close()
+
+
+async def _agrees(
+    database: Database,
+    access: Repository,
+    world: World,
+    asset: str,
+    grants: list[tuple[str, Effect]],
+) -> None:
+    """A guest of this example's own: a grant is made to somebody, so none of another example's
+    reaches them."""
+    guest = await create_user(database, Role.GUEST)
+
+    for name, effect in grants:
+        await access.grant(_TYPE_OF[name], world.object_id(name), guest.id, effect)
+
+    asset_id = world.object_id(asset)
+    assert asset_id is not None
+    assert await access.can_view(guest, asset_id) is _expected(asset, grants)
+
+
+@_DRAWN
+@settings(
+    max_examples=250, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
 async def test_the_resolver_agrees_with_the_rule_on_any_set_of_grants(
-    asset: str, grants: list[tuple[str, Effect]]
+    one_library: tuple[Database, Repository, World], asset: str, grants: list[tuple[str, Effect]]
 ) -> None:
     """Every combination of grants, not just the ones somebody thought to write down.
 
-    Each example gets its own database. A fixture would not be reset between them, and a test
-    that accumulates grants across examples stops testing what it says it does.
+    The examples share a library and its files on purpose: each grants to a guest made for it,
+    and the answer has to hold beside every other guest's grants on the same files. One world for
+    all: a second in the same library collides on its names. A grant is made to one guest, so a
+    guest an example is what keeps the examples apart.
     """
+    await _agrees(*one_library, asset, grants)
+
+
+@_DRAWN
+@settings(max_examples=10, deadline=None)
+async def test_the_resolver_agrees_with_the_rule_in_a_library_that_holds_nothing_else(
+    asset: str, grants: list[tuple[str, Effect]]
+) -> None:
+    """The same rule where the example's guest and grants are all there is: a library of its
+    own each time."""
     with tempfile.TemporaryDirectory() as directory:
         database = await _a_library_of_its_own(directory)
         try:
@@ -1005,14 +1057,7 @@ async def test_the_resolver_agrees_with_the_rule_on_any_set_of_grants(
             access = Repository(database, ContentStore(database, _prop_settings(directory)))
             world = World(**{name: new_id() for name in World.__slots__})
             await build_world(database, world)
-            guest = await create_user(database, Role.GUEST)
-
-            for name, effect in grants:
-                await access.grant(_TYPE_OF[name], world.object_id(name), guest.id, effect)
-
-            asset_id = world.object_id(asset)
-            assert asset_id is not None
-            assert await access.can_view(guest, asset_id) is _expected(asset, grants)
+            await _agrees(database, access, world, asset, grants)
         finally:
             await database.close()
 
