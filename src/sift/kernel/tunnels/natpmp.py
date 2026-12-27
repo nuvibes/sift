@@ -36,8 +36,18 @@ TRIES = 3
 #: 3.5 s and then immediately.
 WAKING_TRIES = 11
 LEASE_SECONDS = 60
-#: Well inside the lease, so one lost renewal is not a lapse.
-RENEW_EVERY_SECONDS = 45.0
+#: Half the lease, so a renewal that fails can be asked again before the port lapses.
+RENEW_EVERY_SECONDS = 30.0
+#: The pause before a failed renewal is asked again. A judgement, not a measurement.
+RENEW_AGAIN_SECONDS = 5.0
+#: Asked again this many times past the lease: a provider may still give the same asker
+#: its port back. A judgement, not a measurement.
+RENEW_AGAIN_PAST_LEASE = 3
+#: How often a failed renewal is asked again before the port is given up: as often as the
+#: lease has room for, and those past it.
+RENEW_ASKS_AGAIN = (
+    int((LEASE_SECONDS - RENEW_EVERY_SECONDS) // RENEW_AGAIN_SECONDS) + RENEW_AGAIN_PAST_LEASE
+)
 
 #: The protocol's result codes in words for the log; none carries an address.
 _RESULTS = {
@@ -317,7 +327,8 @@ Failed = Callable[[NatPmpError], Awaitable[None]]
 
 
 class Renewal:
-    """Keeps one mapping alive while a swap is hosted, passing on moves and ending on a failure."""
+    """Keeps one mapping alive while a swap is hosted, passing on moves. A renewal that fails is
+    asked again (`RENEW_ASKS_AGAIN`); one still failing then ends it."""
 
     def __init__(
         self,
@@ -329,6 +340,8 @@ class Renewal:
         on_failed: Failed,
         every: float = RENEW_EVERY_SECONDS,
         lifetime: int = LEASE_SECONDS,
+        asks_again: int = RENEW_ASKS_AGAIN,
+        again_every: float = RENEW_AGAIN_SECONDS,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._client = client
@@ -338,8 +351,27 @@ class Renewal:
         self._on_failed = on_failed
         self._every = every
         self._lifetime = lifetime
+        self._asks_again = asks_again
+        self._again_every = again_every
         self._sleep = sleep
         self._task: asyncio.Task[None] | None = None
+
+    async def _renewed(self) -> Mapped:
+        """One renewal, asking for the port held; asked again after a failure."""
+        failed = 0
+        while True:
+            try:
+                return await self._client.map_tcp(
+                    self._internal_port,
+                    self._current.external_port,
+                    self._lifetime,
+                    renewing=True,
+                )
+            except NatPmpError:
+                failed += 1
+                if failed > self._asks_again:
+                    raise
+            await self._sleep(self._again_every)
 
     @property
     def current(self) -> Mapped:
@@ -363,12 +395,7 @@ class Renewal:
         while True:
             await self._sleep(self._every)
             try:
-                fresh = await self._client.map_tcp(
-                    self._internal_port,
-                    self._current.external_port,
-                    self._lifetime,
-                    renewing=True,
-                )
+                fresh = await self._renewed()
             except NatPmpError as exc:
                 await self._on_failed(exc)
                 return
@@ -384,6 +411,9 @@ __all__ = [
     "GATEWAY",
     "LEASE_SECONDS",
     "PROXY",
+    "RENEW_AGAIN_PAST_LEASE",
+    "RENEW_AGAIN_SECONDS",
+    "RENEW_ASKS_AGAIN",
     "RENEW_EVERY_SECONDS",
     "SOCKET",
     "TRIES",

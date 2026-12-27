@@ -366,7 +366,7 @@ class TunnelStore:
     ) -> Hosting:
         """Restart the tunnel with a listener to `target_port` and ask the provider for a port.
 
-        Renewed every 45 seconds; refused or lost, the tunnel is put back as it was found."""
+        Renewed every 30 seconds; refused or lost, the tunnel is put back as it was found."""
         async with self._lock_for(tunnel_id):
             if tunnel_id in self._hosted:
                 raise TunnelError("Another swap is already using that tunnel.")

@@ -593,7 +593,7 @@ class _Starts:
 
 
 def _renewing_without_the_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The renewal's 45 seconds made a moment, so a test sees what a renewal does."""
+    """The renewal's waits made a moment, so a test sees what a renewal does."""
 
     async def no_wait(_seconds: float) -> None:
         await asyncio.sleep(0.01)

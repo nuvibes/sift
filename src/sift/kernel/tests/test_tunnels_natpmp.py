@@ -238,10 +238,10 @@ class _Told:
         return sleep
 
 
-async def test_a_mapping_is_renewed_every_45_seconds_asking_to_keep_its_port(
+async def test_a_mapping_is_renewed_every_30_seconds_asking_to_keep_its_port(
     provider: tuple[_Provider, int],
 ) -> None:
-    """45 seconds against a 60-second lease, so one lost renewal is not a lapse. A renewal asks
+    """30 seconds against a 60-second lease, so one lost renewal is not a lapse. A renewal asks
     for the public port already held, which is how the protocol asks to keep it."""
     answerer, port = provider
     client = _client(port)
@@ -259,7 +259,7 @@ async def test_a_mapping_is_renewed_every_45_seconds_asking_to_keep_its_port(
     await asyncio.wait_for(told.done.wait(), EVENTUALLY_SECONDS)
     await renewal.stop()
 
-    assert told.slept[:2] == [45.0, 45.0]
+    assert told.slept[:2] == [30.0, 30.0]
     maps = [one for one in answerer.questions if one[1] == 2]
     assert maps[1:] == [struct.pack("!BBHHHI", 0, 2, 0, _INSIDE, 61000, 60)] * 2
     assert told.moved == [] and told.failed == []
@@ -292,7 +292,7 @@ async def test_a_provider_that_moves_the_port_at_a_renewal_is_passed_on(
     assert renewal.current.external_port == 62000
 
 
-async def test_a_failed_renewal_is_passed_on_and_the_renewing_stops(
+async def test_a_renewal_still_failing_after_its_asks_is_passed_on_and_the_renewing_stops(
     provider: tuple[_Provider, int],
 ) -> None:
     answerer, port = provider
@@ -306,19 +306,53 @@ async def test_a_failed_renewal_is_passed_on_and_the_renewing_stops(
         first,
         on_moved=told.on_moved,
         on_failed=told.on_failed,
-        sleep=told.sleeper(5),
+        sleep=told.sleeper(20),
     )
     renewal.start()
     await asyncio.wait_for(told.done.wait(), EVENTUALLY_SECONDS)
 
     assert len(told.failed) == 1
-    assert told.slept == [45.0], "it went on renewing after the provider stopped answering"
+    again = natpmp.RENEW_ASKS_AGAIN
+    assert told.slept == [30.0] + [5.0] * again, "asked again that often, and no more"
+    # Each ask opens with the address question, which is the one that dies here.
+    assert len(answerer.questions) == 2 + 1 + again
     await renewal.stop()
 
 
+async def test_a_renewal_that_fails_and_then_answers_keeps_the_port(
+    provider: tuple[_Provider, int],
+) -> None:
+    """Two questions lost on the way are not a port lost: the third is answered, with the same
+    port, and nobody is told anything."""
+    answerer, port = provider
+    client = NatPmp(port, first_wait=_QUICK, tries=1)
+    first = await client.map_tcp(_INSIDE)
+    answerer.drop = 2
+    told = _Told()
+    renewal = Renewal(
+        client,
+        _INSIDE,
+        first,
+        on_moved=told.on_moved,
+        on_failed=told.on_failed,
+        sleep=told.sleeper(3),
+    )
+    renewal.start()
+    await asyncio.wait_for(told.done.wait(), EVENTUALLY_SECONDS)
+    await renewal.stop()
+
+    assert told.slept == [30.0, 5.0, 5.0, 30.0]
+    assert told.failed == [] and told.moved == []
+    asked = [one for one in answerer.questions if one[1] == 2][1:]
+    assert asked == [struct.pack("!BBHHHI", 0, 2, 0, _INSIDE, 61000, 60)]
+    assert renewal.current.external_port == 61000
+
+
 def test_the_cadence_sits_inside_the_lease() -> None:
-    assert natpmp.RENEW_EVERY_SECONDS == 45.0
+    assert natpmp.RENEW_EVERY_SECONDS == 30.0
     assert natpmp.LEASE_SECONDS == 60
+    # Six asks fit in what the lease has left, and three follow it.
+    assert (natpmp.RENEW_AGAIN_SECONDS, natpmp.RENEW_ASKS_AGAIN) == (5.0, 9)
     assert natpmp.RENEW_EVERY_SECONDS < natpmp.LEASE_SECONDS
 
 
