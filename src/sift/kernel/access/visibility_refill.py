@@ -299,7 +299,11 @@ ANY_PAGE = (
 )
 _HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_refill'"
 
-_DATABASES: weakref.WeakKeyDictionary[Connection, Database] = weakref.WeakKeyDictionary()
+#: Each writer's database, held weakly too: a connection's own thread holds the connection a moment
+#: past its close, and would hold the closed database with it.
+_DATABASES: weakref.WeakKeyDictionary[Connection, weakref.ref[Database]] = (
+    weakref.WeakKeyDictionary()
+)
 _RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.WeakKeyDictionary()
 _ASKED: weakref.WeakSet[Database] = weakref.WeakSet()
 
@@ -312,19 +316,20 @@ async def holds_pages(database: Database) -> bool:
 
 def database_of(connection: Connection) -> Database | None:
     """The database a write is on, once the start has finished; None before."""
-    return _DATABASES.get(connection)
+    known = _DATABASES.get(connection)
+    return None if known is None else known()
 
 
 async def remember(database: Database) -> None:
     """After start-up: the writer known, so a write that leaves a page owed starts the pages, and
     what a stop left owed is taken up by this write's own check."""
     async with database.write() as connection:
-        _DATABASES[connection] = database
+        _DATABASES[connection] = weakref.ref(database)
 
 
 async def wake(connection: Connection) -> None:
     """Before a write commits: the pages started once it has, when it left one owed."""
-    database = _DATABASES.get(connection)
+    database = database_of(connection)
     if database is None or not RUN_PAGES:
         return
     # nosemgrep: sift-no-string-built-sql (module constants)

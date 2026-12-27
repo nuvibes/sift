@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel.access import visibility_by_media, visibility_refill
 from sift.kernel.db import Database
 from sift.slices.semantic import kept_files, kept_prints
 from sift.slices.semantic.kept import Allowance
@@ -82,6 +83,44 @@ async def test_a_closed_database_whose_copies_were_read_leaves_none(tmp_path: Pa
     held = gone()
     assert held is None, _still_held(held)
     assert len(kept_files._KEPT) == before
+
+
+async def test_a_closed_database_goes_while_its_write_connection_is_still_held(
+    tmp_path: Path,
+) -> None:
+    """A connection's thread holds the connection a moment past its close, on a busy machine a long
+    one: held here by name, so the order never rests on which thread runs first."""
+    database = Database(tmp_path / "writer.sqlite3")
+    await database.connect()
+    await database.initialize_schema()
+    await database.after_boot_settled()
+    writer = database._require_writer()
+    assert visibility_refill.database_of(writer) is database
+    await database.close()
+    gone = weakref.ref(database)
+
+    del database
+    gc.collect()
+
+    held = gone()
+    assert held is None, _still_held(held)
+    assert visibility_refill.database_of(writer) is None
+
+
+async def test_a_wake_that_comes_after_the_close_does_nothing(tmp_path: Path) -> None:
+    """A write's last step may ask for the pages or the fills after its database has gone: it finds
+    none and asks the closed connection nothing, so no error is logged for it."""
+    database = Database(tmp_path / "late.sqlite3")
+    await database.connect()
+    await database.initialize_schema()
+    await database.after_boot_settled()
+    writer = database._require_writer()
+    await database.close()
+    del database
+    gc.collect()
+
+    await visibility_refill.wake(writer)
+    await visibility_by_media.wake_columns(writer)
 
 
 async def test_a_read_stopped_before_its_first_step_leaves_nothing_behind(tmp_path: Path) -> None:
