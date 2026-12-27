@@ -16,6 +16,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.workbench import Reversal
 from sift.slices.faces import jobs, tuning
 from sift.slices.faces.models import Attribution
 from sift.slices.faces.models import Origin as FaceOrigin
@@ -158,6 +159,28 @@ async def test_undo_puts_the_faces_back_to_nobody_and_the_next_pass_only_asks(
     assert await _people(store, faces) == [None] * 4
     [card] = await cards(service, admin)
     assert (card.id, card.size) == (ada, 4)
+
+
+async def test_undo_says_how_many_faces_are_unnamed_again(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+) -> None:
+    service._recorder = WorkbenchStore(temp_db)
+    ada = await make_person(temp_db, "Ada Lovelace")
+    await known(store, service, ada)
+    await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 4, settings)
+    await service.name_clear_groups()
+    [receipt] = await _receipts(temp_db)
+    assert await WorkbenchStore(temp_db).mark_reversed(receipt.id)
+
+    undone = await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload)
+
+    assert isinstance(undone, Reversal)
+    assert (undone.put_back, undone.of, undone.said) == (1, 1, "4 faces are unnamed again")
 
 
 async def test_a_group_whose_yes_was_undone_is_only_asked_about(

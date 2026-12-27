@@ -15,6 +15,7 @@ from sift.kernel.access.sentences import (
     FACES_CONFIRMED,
     FACES_MATCHED,
     FACES_WAITING,
+    counted_faces,
     faces_of_person,
 )
 from sift.kernel.jobs import JobQueue
@@ -326,6 +327,11 @@ class IgnoredRecords(_FaceQueue):
         return ignored_said(recorded)
 
 
+def _unnamed_again(faces: int) -> str:
+    """What an Undo of a pass's naming says: the faces it left with nobody."""
+    return f"{counted_faces(faces)} {'is' if faces == 1 else 'are'} unnamed again"
+
+
 def _ids(held: object) -> list[str]:
     """A receipt's list of faces; empty where it kept none."""
     return [str(one) for one in held] if isinstance(held, list) else []
@@ -435,7 +441,10 @@ class IdentifiedRecords(_FaceQueue):
         recorded = await _as_found_now(self._service, recorded)
         track_ids = [str(one) for one in recorded["track_ids"]]
         pictures = set(await self._service.own_reference_ids(person_id))
-        moved = await self._reverse_act(recorded, person_id, track_ids)
+        back = await self._reverse_act(recorded, person_id, track_ids)
+        moved = back > 0
+        # A group's name taken off says how many faces it left with nobody.
+        said = _unnamed_again(back) if recorded.get("act") == NAMED_FROM_GROUPS else None
         # A No's pictures, before the starters: those come back only where she has none of her own.
         put_back = 0
         if moved and recorded.get("act") in (REFUSED_FACES, REFUSED_GROUPS):
@@ -464,14 +473,15 @@ class IdentifiedRecords(_FaceQueue):
         # A gallery that lost or gained pictures matches differently.
         if self._queue is not None and (removed or put_back):
             await ask_for_rematching(self._queue)
-        if along:
-            return Reversal(put_back=1, of=1, along=tuple(along))
+        if along or (moved and said):
+            return Reversal(put_back=1, of=1, said=said if moved else None, along=tuple(along))
         return moved
 
     async def _reverse_act(
         self, recorded: dict[str, Any], person_id: str, track_ids: list[str]
-    ) -> bool:
-        """The faces of one receipt put back, by the act it records; `made` per confirmed face."""
+    ) -> int:
+        """The faces of one receipt put back, by the act it records; `made` per confirmed face.
+        How many where the act named a group, else whether any did."""
         act = recorded.get("act")
         kept_ids = recorded.get("references")
         made: dict[str, list[str]] | None = (
@@ -497,11 +507,11 @@ class IdentifiedRecords(_FaceQueue):
                 else {}
             )
             when = _times(recorded.get("named_at"))
-            return await self._service.unreject(person_id, held, was, when) > 0
+            return int(await self._service.unreject(person_id, held, was, when) > 0)
         if act in (AGREED_WITH_MATCHES, AGREED_WITH_PROPOSALS):
-            return await self._reverse_agreement(recorded, act, person_id, track_ids, made)
+            return int(await self._reverse_agreement(recorded, act, person_id, track_ids, made))
         if act == NAMED_FROM_GROUPS:
-            return await self._service.unname_groups(person_id, [], matched=track_ids) > 0
+            return await self._service.unname_groups(person_id, [], matched=track_ids)
         if act == NAMED_GROUPS:
             # A may-be Yes: back to nobody, and any name a disagreement's Yes took off goes back on.
             # An older one asked about the rest of the group (`offered`) instead of naming it.
@@ -515,10 +525,10 @@ class IdentifiedRecords(_FaceQueue):
             before = recorded.get("named_before")
             for other, sure, was, when in _named_before(before):
                 back += await self._service.unreject(other, sure, was, when)
-            return back > 0
+            return int(back > 0)
         if act == REFUSED_GROUPS:
             reopen = not recorded.get(ONE_FACE)
-            return await self._service.unrefuse_groups(person_id, track_ids, reopen=reopen) > 0
+            return int(await self._service.unrefuse_groups(person_id, track_ids, reopen=reopen) > 0)
         if act == STOPPED_ASKING:
             # Withdrawn questions are asked again at their old confidence, or none.
             kept = recorded.get("confidence")
@@ -527,7 +537,7 @@ class IdentifiedRecords(_FaceQueue):
                 if isinstance(kept, dict) and kept
                 else dict.fromkeys(track_ids)
             )
-            return await self._service.ask_again(person_id, asked) > 0
+            return int(await self._service.ask_again(person_id, asked) > 0)
         # A run Sift matched on its own: a face that was a question goes back to being one.
         states = recorded.get("attribution")
         numbers = recorded.get("confidence")
@@ -540,7 +550,7 @@ class IdentifiedRecords(_FaceQueue):
             if isinstance(states, dict)
             else {}
         )
-        return await self._service.unmatch(track_ids, person_id, was_asked=was_asked) > 0
+        return int(await self._service.unmatch(track_ids, person_id, was_asked=was_asked) > 0)
 
     async def _reverse_agreement(
         self,
