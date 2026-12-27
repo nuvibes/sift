@@ -15,7 +15,7 @@ from sift.slices.faces import schema as faces_schema
 from sift.slices.faces.schema_kept import REFERENCE_COUNTS_NOW
 from sift.slices.faces.store import Store
 from sift.slices.faces.store_references import GAVE_A_REFERENCE
-from sift.slices.faces.store_tracks import PERSON_PAGE
+from sift.slices.faces.store_tracks import PERSON_FACES
 from sift.slices.faces.tests.test_pile_unnamed import _face, _library
 
 pytestmark = pytest.mark.anyio
@@ -140,8 +140,8 @@ async def test_a_persons_page_is_a_seek_with_no_sort_and_no_throwaway_index(
         plans = {
             "page": await connection.execute_fetchall(
                 # nosemgrep: sift-no-string-built-sql
-                "EXPLAIN QUERY PLAN " + PERSON_PAGE,
-                ("p1", 60),
+                "EXPLAIN QUERY PLAN " + PERSON_FACES,
+                ("p1",),
             ),
             # nosemgrep: sift-no-string-built-sql
             "gave": await connection.execute_fetchall("EXPLAIN QUERY PLAN " + gave, values),

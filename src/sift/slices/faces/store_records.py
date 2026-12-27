@@ -85,6 +85,16 @@ class StoredTrack:
 
 
 @dataclass(frozen=True, slots=True)
+class PersonFace:
+    """One face a person carries, as a count or a press over all of them reads it."""
+
+    track_id: str
+    asset_id: str
+    attribution: Attribution | None
+    confidence: float | None
+
+
+@dataclass(frozen=True, slots=True)
 class Standing:
     """One appearance as a rescan is about to replace it: who it carried, how, and its clearest
     description, so `FaceService.scan` knows a face found again IS the one it was."""

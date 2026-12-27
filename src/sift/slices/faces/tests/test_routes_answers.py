@@ -15,7 +15,7 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
 from sift.slices.faces import jobs as faces_jobs
-from sift.slices.faces import router_answers, tuning
+from sift.slices.faces import router_answers
 from sift.slices.faces.jobs_agree import FACE_AGREE
 from sift.slices.faces.service import FACE_STARTERS, FaceService
 from sift.slices.faces.tests import test_routes
@@ -410,29 +410,12 @@ def test_what_has_been_recognized_lately_is_listed(client: TestClient, scene: Sc
 
 
 def test_one_persons_waiting_faces_survive_everybody_elses_activity(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, tmp_path: Path
 ) -> None:
-    """A person's own numbers must not depend on how busy the rest of the library has been.
-
-    The list behind a person's page is narrowed by person before it is bounded. Taken as the
-    library-wide recency slice with everybody else dropped afterwards, a bound meant for "what has
-    Sift recognized lately" becomes a bound on how many OTHER people can be attributed before
-    somebody's own page goes quiet: on a busy library one person can hold most of the slice, and
-    nearly everybody else with attributed faces is undercounted, some of them to nothing at all.
-
-    The cap is patched to one rather than seeded past, because the number is not what is being
-    tested: what is being tested is what the cap is a cap ON. At one, the two arrangements give
-    opposite answers: narrowed by person, hers is the only row there is and it survives; sliced
-    from the library, the newer decision about somebody else is the only row and hers is gone.
-
-
-    Ordered by `id DESC` here, which is what the statement falls back to when nothing has recorded
-    WHEN a decision was made, so the later-built scene is the newer one, exactly as a later
-    attribution would be.
-    """
+    """A person's page lists her own faces and nobody else's, however recent the others are: the
+    list is narrowed by person in the statement, and has no ceiling for another's faces to fill."""
     turn_on(client)
     sign_in(client)
-    monkeypatch.setattr(tuning, "PERSON_FACES_AT_MOST", 1)
 
     hers = Scene(client, tmp_path / "hers", name="hers")
     hers.attribute(client, how="suggested")

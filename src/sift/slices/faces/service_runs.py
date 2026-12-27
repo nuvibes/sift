@@ -31,8 +31,7 @@ from sift.slices.faces.service_decisions import (
     Taught,
 )
 from sift.slices.faces.service_identified import IdentifiedMixin
-from sift.slices.faces.service_visibility import Sighting
-from sift.slices.faces.store import NAMES_THE_FILE, Stamp
+from sift.slices.faces.store import NAMES_THE_FILE, PersonFace, Stamp
 
 log = get_logger(__name__)
 
@@ -55,7 +54,7 @@ def _said_no(faces: int, name: str) -> str:
     return f"You said {counted_faces(faces)} {'is' if faces == 1 else 'are'} not {name}"
 
 
-def _narrowed(theirs: list[Sighting], only: Collection[str] | None) -> list[Sighting]:
+def _narrowed(theirs: list[PersonFace], only: Collection[str] | None) -> list[PersonFace]:
     """One person's faces of one kind, narrowed to the ones a press named, or all for `None`.
 
     The server decides which named ids still stand, so no id can widen the press.
@@ -128,12 +127,12 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
 
     async def _standing_to_agree(
         self, viewer: Viewer, person_id: str, only: Collection[str] | None
-    ) -> list[Sighting]:
+    ) -> list[PersonFace]:
         """The proposals standing for her that a press names, none for a person withheld."""
         if not await self.may_see_person(viewer, person_id):
             return []
         return _narrowed(
-            await self._sightings_for(viewer, person_id, attributions=(Attribution.SUGGESTED,)),
+            await self._faces_for(viewer, person_id, attributions=(Attribution.SUGGESTED,)),
             only,
         )
 
@@ -219,7 +218,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if not await self.may_see_person(viewer, person_id):
             return RunAnswered(changed=0)
         theirs = _narrowed(
-            await self._sightings_for(viewer, person_id, attributions=attributions), only
+            await self._faces_for(viewer, person_id, attributions=attributions), only
         )
         # Asked again: a file that moved into the vault since is skipped.
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
@@ -312,7 +311,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if not await self.may_see_person(viewer, person_id):
             return 0, 0, ""
         theirs = _narrowed(
-            await self._sightings_for(viewer, person_id, attributions=(Attribution.MATCHED,)), only
+            await self._faces_for(viewer, person_id, attributions=(Attribution.MATCHED,)), only
         )
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
         # How sure Sift was of each, kept because confirming overwrites it.

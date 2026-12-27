@@ -10,10 +10,9 @@ from dataclasses import dataclass, replace
 
 from sift.kernel.access import Viewer
 from sift.kernel.content import VerdictProduct
-from sift.slices.faces import tuning
 from sift.slices.faces.models import Attribution, StartersShow
 from sift.slices.faces.service_visibility import Sighting, VisibilityMixin
-from sift.slices.faces.store import StoredTrack
+from sift.slices.faces.store import PersonFace, StoredTrack
 
 #: A card's best percentage is read a page of its surest matched faces at a time.
 _SUREST_STEP = 48
@@ -182,39 +181,48 @@ class IdentifiedMixin(VisibilityMixin):
     ) -> AppearancesView:
         """One person's decided faces for the opened card, scoped again, narrowed to `attributions`
         before paging, with all three counts."""
-        everything = await self._sightings_for(viewer, person_id, attributions=None)
-        counted = Counter(sighting.attribution for sighting in everything)
+        everything = await self._faces_for(viewer, person_id, attributions=None)
+        counted = Counter(face.attribution for face in everything)
         theirs = [
-            sighting
-            for sighting in everything
-            if attributions is None or sighting.attribution in attributions
+            face for face in everything if attributions is None or face.attribution in attributions
         ]
         begin = max(0, offset)
         return AppearancesView(
-            items=theirs[begin : begin + limit],
+            items=await self._sightings_of(viewer, theirs[begin : begin + limit]),
             total=len(theirs),
             waiting=counted[Attribution.SUGGESTED],
             matched=counted[Attribution.MATCHED],
             confirmed=counted[Attribution.CONFIRMED],
         )
 
-    async def _sightings_for(
+    async def _faces_for(
         self, viewer: Viewer, person_id: str, *, attributions: Collection[Attribution] | None
-    ) -> list[Sighting]:
-        """One person's decided faces, scoped and narrowed, in the screen's order: the one list the
-        page and its lookups read. A withheld person comes back with no id and is dropped."""
-        tracks = await self._store.attributed_to(person_id, most=tuning.PERSON_FACES_AT_MOST)
-        shown = await self._shown_of(viewer, [track.asset_id for track in tracks])
-        names = await self._names_of(viewer, tracks)
-        references = await self._store.reference_tracks([track.id for track in tracks])
-        moments = await self._store.picture_moments(
-            [track.id for track in tracks if track.asset_id in shown]
-        )
-        theirs = []
-        for track in tracks:
-            if track.asset_id not in shown:
-                continue
-            sighting = await self._sighting(
+    ) -> list[PersonFace]:
+        """Every decided face of one person this viewer may be shown, narrowed, in the screen's
+        order: the one list the counts, a page and a press over all of them read. None for a
+        withheld person."""
+        if not await self.may_see_person(viewer, person_id):
+            return []
+        faces = await self._store.faces_of_person(person_id)
+        shown = await self._shown_of(viewer, [face.asset_id for face in faces])
+        return [
+            face
+            for face in faces
+            if face.asset_id in shown and (attributions is None or face.attribution in attributions)
+        ]
+
+    async def _sightings_of(self, viewer: Viewer, faces: Sequence[PersonFace]) -> list[Sighting]:
+        """One page of a person's faces as the screen draws them: only a page pays for the
+        pictures' moments, the names and the reference marks."""
+        wanted = [face.track_id for face in faces]
+        tracks = await self._store.tracks(wanted)
+        shown = await self._shown_of(viewer, [face.asset_id for face in faces])
+        found = [tracks[one] for one in wanted if one in tracks and tracks[one].asset_id in shown]
+        names = await self._names_of(viewer, found)
+        references = await self._store.reference_tracks([track.id for track in found])
+        moments = await self._store.picture_moments([track.id for track in found])
+        return [
+            await self._sighting(
                 viewer,
                 track,
                 moments=moments,
@@ -224,12 +232,8 @@ class IdentifiedMixin(VisibilityMixin):
                 # Her own page keeps her name on a locked face: it says nothing new.
                 named_when_locked=True,
             )
-            if sighting.person_id != person_id:
-                continue
-            if attributions is not None and sighting.attribution not in attributions:
-                continue
-            theirs.append(sighting)
-        return theirs
+            for track in found
+        ]
 
     async def position_of_appearance(
         self,
@@ -240,9 +244,9 @@ class IdentifiedMixin(VisibilityMixin):
         attributions: Collection[Attribution] | None = None,
     ) -> int | None:
         """Where one appearance sits on this person's screen, narrowed as the page is, or None."""
-        theirs = await self._sightings_for(viewer, person_id, attributions=attributions)
-        for index, sighting in enumerate(theirs):
-            if sighting.track_id == track_id:
+        theirs = await self._faces_for(viewer, person_id, attributions=attributions)
+        for index, face in enumerate(theirs):
+            if face.track_id == track_id:
                 return index
         return None
 

@@ -35,6 +35,7 @@ from sift.slices.faces.store_records import (
     _PILES_PER_READ,
     SOURCE_STASH_BOX,
     Asked,
+    PersonFace,
     Ruling,
     Stamp,
     Standing,
@@ -118,9 +119,9 @@ _BOX_QUESTIONS_ALL = splice(_BOX_QUESTIONS, MORE="")
 
 
 #: One person's faces in her page's order, read by `ix_face_tracks_person_page` with no sort.
-PERSON_PAGE = (
-    "SELECT * FROM face_tracks WHERE person_id = ? "
-    "ORDER BY attributed_at IS NULL, attributed_at DESC, id DESC LIMIT ?"
+PERSON_FACES = (
+    "SELECT id, asset_id, attribution, confidence FROM face_tracks WHERE person_id = ? "
+    "ORDER BY attributed_at IS NULL, attributed_at DESC, id DESC"
 )
 
 
@@ -545,15 +546,19 @@ class TracksStore(PicturesStore):
             found.setdefault(str(track.person_id), []).append(track)
         return found
 
-    async def attributed_to(self, person_id: str, *, most: int) -> list[StoredTrack]:
-        """ONE person's attributed appearances, most recent decision first.
-
-        Its own statement, narrowed in SQL on the person (the partial index on `person_id`), so a
-        busy library cannot crowd her out. Bounded by `PERSON_FACES_AT_MOST`, since visibility is
-        settled over the whole set before a page is taken.
-        """
-        rows = await self._db.fetch_all(PERSON_PAGE, (person_id, most))
-        return [_track(row) for row in rows]
+    async def faces_of_person(self, person_id: str) -> list[PersonFace]:
+        """EVERY face one person carries, most recent decision first, as the four facts a count
+        and a page's choice need. Narrowed in SQL on the person (the partial index on
+        `person_id`), so a busy library cannot crowd her out; a page reads the rest by id."""
+        return [
+            PersonFace(
+                track_id=str(row["id"]),
+                asset_id=str(row["asset_id"]),
+                attribution=Attribution(str(row["attribution"])) if row["attribution"] else None,
+                confidence=float(row["confidence"]) if row["confidence"] is not None else None,
+            )
+            for row in await self._db.fetch_all(PERSON_FACES, (person_id,))
+        ]
 
     async def proposed(self, *, most: int) -> list[StoredTrack]:
         """Every appearance Sift has PROPOSED somebody for, surest first.
