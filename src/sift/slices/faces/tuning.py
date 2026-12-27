@@ -123,9 +123,9 @@ STRANGER_FLOOR = 5
 
 # A group is only ever asked about, never attached; its lines sit low, as a miss costs more.
 
-GROUP_ASK = 0.35
+GROUP_ASK = 0.45
 
-GROUP_TICK = 0.40
+GROUP_TICK = 0.45
 
 GROUP_AT_LEAST = 3
 

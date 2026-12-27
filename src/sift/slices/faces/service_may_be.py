@@ -274,7 +274,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         kept = await self.kept_near()
         near: dict[str, list[str]] = {}
         for row in sorted(
-            (one for one in kept if one.near),
+            # The line again: a likeness may have been kept under a lower one.
+            (one for one in kept if one.near and one.likeness >= tuning.GROUP_ASK),
             key=lambda one: (one.likeness, one.person_id),
             reverse=True,
         ):

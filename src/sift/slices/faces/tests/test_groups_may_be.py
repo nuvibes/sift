@@ -190,14 +190,14 @@ async def test_a_group_close_to_her_is_asked_about_closest_first_and_a_far_one_i
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Above the tick line the group starts chosen; between the two lines it is shown unticked;
-    under the ask line it is not on the card at all. The closest group leads."""
+    """Every group over the line is offered and starts chosen, and the closest group leads; under
+    the line it is not on the card at all."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     near, _ = await group(temp_db, store, service, clip.asset.id, toward(a0=0.5), 3, settings)
     close, _ = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 4, settings)
-    doubtful, _ = await group(temp_db, store, service, clip.asset.id, toward(a0=0.37), 5, settings)
-    await group(temp_db, store, service, clip.asset.id, toward(a0=0.30), 6, settings)
+    doubtful, _ = await group(temp_db, store, service, clip.asset.id, toward(a0=0.46), 5, settings)
+    await group(temp_db, store, service, clip.asset.id, toward(a0=0.44), 6, settings)
 
     [card] = await cards(service, admin)
 
@@ -205,8 +205,8 @@ async def test_a_group_close_to_her_is_asked_about_closest_first_and_a_far_one_i
     assert card.id == person
     assert card.person_name == "Ada Lovelace"
     assert [one.pile_id for one in card.groups] == [close, near, doubtful]
-    assert [one.ticked for one in card.groups] == [True, True, False]
-    assert [round(one.likeness or 0, 2) for one in card.groups] == [0.8, 0.5, 0.37]
+    assert [one.ticked for one in card.groups] == [True, True, True]
+    assert [round(one.likeness or 0, 2) for one in card.groups] == [0.8, 0.5, 0.46]
     assert card.groups[0].reasons[0].kind == LIKENESS_REASON
     assert card.size == 4 + 3 + 5
     assert card.best is not None and round(card.best, 2) == 0.8
@@ -241,7 +241,7 @@ async def test_a_group_is_offered_to_its_closest_person_only(
     bryn = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, ada, 0)
     await pictures(store, service, bryn, 1)
-    await group(temp_db, store, service, clip.asset.id, toward(a0=0.6, a1=0.45), 3, settings)
+    await group(temp_db, store, service, clip.asset.id, toward(a0=0.6, a1=0.5), 3, settings)
 
     assert [card.id for card in await cards(service, admin)] == [ada]
 
@@ -261,7 +261,7 @@ async def test_a_group_mostly_refused_as_her_goes_to_the_next_closest(
     await pictures(store, service, ada, 0)
     await pictures(store, service, bryn, 1)
     _pile, faces = await group(
-        temp_db, store, service, clip.asset.id, toward(a0=0.6, a1=0.45), 3, settings
+        temp_db, store, service, clip.asset.id, toward(a0=0.6, a1=0.5), 3, settings
     )
     for track_id in faces[:2]:
         await store.reject(track_id, ada)
@@ -628,7 +628,7 @@ async def test_somebody_known_by_starters_alone_is_offered_with_the_stash_box_re
         source="FansDB",
     )
     await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 4, settings)
-    await group(temp_db, store, service, clip.asset.id, toward(a0=0.37), 5, settings)
+    await group(temp_db, store, service, clip.asset.id, toward(a0=0.5), 5, settings)
 
     [card] = await cards(service, admin)
 
@@ -641,9 +641,29 @@ async def test_somebody_known_by_starters_alone_is_offered_with_the_stash_box_re
         ("FansDB",),
         ("FansDB",),
     ]
-    # The box's likeness is still a likeness, and ticked by the same line as her own: weaker
-    # evidence never starts chosen where the stronger kind would not.
-    assert [one.ticked for one in card.groups] == [True, False]
+    assert [one.ticked for one in card.groups] == [True, True]
+
+
+async def test_a_likeness_kept_under_a_lower_line_is_not_offered(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+    settings: Settings,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The kept likenesses outlive a restart into a version with a higher line, and nothing about
+    them has moved: the line is read again with the cards."""
+    person = await make_person(temp_db, "Ada Lovelace")
+    await pictures(store, service, person, 0)
+    await group(temp_db, store, service, clip.asset.id, toward(a0=0.4), 3, settings)
+    with monkeypatch.context() as earlier:
+        earlier.setattr(tuning, "GROUP_ASK", 0.35)
+        assert len(await cards(service, admin)) == 1
+
+    assert [one.near for one in await service.kept_near()] == [True]
+    assert await cards(service, admin) == []
 
 
 # --- where the tier sits on the list -------------------------------------------------------------
