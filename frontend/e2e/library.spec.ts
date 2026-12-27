@@ -1,6 +1,7 @@
 import { type Page, type Response } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { MEDIA, MEDIA_NAME } from './own';
 import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -15,11 +16,6 @@ test.describe.configure({ mode: 'serial' });
 const CLIP = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.mp4', import.meta.url)
 );
-
-// The server's browse root (set in e2e/serve.mjs); the picker shows nothing outside it.
-const MEDIA = fileURLToPath(new URL('./.media', import.meta.url));
-
-const MEDIA_NAME = '.media';
 
 /** Hand the media area over, as the desktop's folder dialog does; the picker walks only those. */
 async function handOverTheMediaArea(page: Page): Promise<void> {

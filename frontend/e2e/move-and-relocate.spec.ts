@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { MEDIA, MEDIA_NAME } from './own';
 import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
 
 /*
@@ -13,8 +14,6 @@ import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
  * server, on folders this file makes in the media area and removes again.
  */
 
-const MEDIA = fileURLToPath(new URL('./.media', import.meta.url));
-const MEDIA_NAME = '.media';
 const PHOTO = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.jpg', import.meta.url)
 );

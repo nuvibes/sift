@@ -1,5 +1,6 @@
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { HOST, PORT } from './own';
 
 /*
  * The application behind a door that keeps every picture waiting until it is told to let them go.
@@ -9,7 +10,7 @@ import type { AddressInfo } from 'node:net';
  * browser's few connections to one address fill up as they do against a busy install.
  */
 
-const APP = { host: '127.0.0.1', port: 5399 };
+const APP = { host: HOST, port: PORT };
 const PICTURE = /\/(crop|cover|thumb)$/;
 /** One grey pixel: what a picture let go is answered with. */
 const PIXEL = Buffer.from('R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');

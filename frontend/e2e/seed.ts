@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
+import { MEDIA } from './own';
 
 /*
  * Seeding through the real API, and taking it away again.
@@ -86,13 +87,13 @@ export async function writeInterfaceState(
 /*
  * REAL FILES, for a journey that needs the server to hold a file: its history, its people.
  *
- * Written into the media area `serve.mjs` points the folder picker at (`frontend/e2e/.media`, the
- * `MEDIA` of `library.spec.ts`), added as a library folder through the API with its scan on, and
+ * Written into the media area `serve.mjs` points the folder picker at (this worker's own, `MEDIA`
+ * in `own.ts`), added as a library folder through the API with its scan on, and
  * waited for until the files are in the library. Each copy of the fixture photo gets a distinct
  * tail after the image data, so the copies are distinct files to the library rather than one file
  * found several times; a decoder stops at the image's end marker and never reads the tail.
  */
-export const MEDIA = fileURLToPath(new URL('./.media', import.meta.url));
+export { MEDIA };
 const PHOTO = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.jpg', import.meta.url)
 );

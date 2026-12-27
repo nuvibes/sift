@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { ORIGIN } from './own';
 
 export { expect };
 
@@ -6,6 +7,8 @@ export { expect };
     were refused. Attached beside the photograph only when the test did not end as expected, so
     a blank page on a runner says why. */
 export const test = base.extend<{ page: Page }>({
+	/* This worker's own Sift, in place of the one address the configuration names. */
+	baseURL: ORIGIN,
 	page: async ({ page }, use, testInfo) => {
 		const said: string[] = [];
 		page.on('console', (message) => {

@@ -49,14 +49,32 @@ if (python === undefined) {
 	process.exit(1);
 }
 
-const scratch = mkdtempSync(join(tmpdir(), 'sift-e2e-'));
+/* Which worker this server is for: its port, its library and its media area are its own, so
+ * two workers never write one library. `e2e/own.ts` gives a worker the same answers. */
+const slot = Number(process.argv[2] ?? 0);
+if (!Number.isInteger(slot) || slot < 0) {
+	console.error(
+		`e2e/serve.mjs: the worker's slot is a whole number from 0, not ${process.argv[2]}.`
+	);
+	process.exit(1);
+}
+
+/* A new folder each run for the data and for the cache: inside the folder the run names for
+ * each when it names one, inside the system's temporary folder otherwise. Never the folder
+ * Sift uses when none is given, and never inside this checkout. */
+function fresh(named) {
+	const base = named || tmpdir();
+	mkdirSync(base, { recursive: true });
+	return mkdtempSync(join(base, `sift-e2e-${slot}-`));
+}
+const made = [fresh(process.env.SIFT_DATA_DIR), fresh(process.env.SIFT_CACHE_DIR)];
 
 /* Where the tests put the folders they add to the library. A FIXED path rather than a temporary
  * one, because there is no way to tell the tests a directory named after they started. The tests
- * know this path: it is `MEDIA` in library.spec.ts and seed.ts, and the three have to agree. Emptied
+ * know this path: it is `MEDIA` in own.ts, by the same slot, and the two have to agree. Emptied
  * each run so a previous run's folders are not still there. It is not a setting of the
  * server's: the picker browses wherever the library's roots are. */
-const browseRoot = join(ROOT, 'frontend', 'e2e', '.media');
+const browseRoot = join(tmpdir(), 'sift-e2e-media', `media-${slot}`);
 rmSync(browseRoot, { recursive: true, force: true });
 mkdirSync(browseRoot, { recursive: true });
 
@@ -72,9 +90,10 @@ mkdirSync(browseRoot, { recursive: true });
  * lines somebody chasing a failure actually wants.
  */
 const settings = {
-	SIFT_DATA_DIR: join(scratch, 'data'),
-	SIFT_CACHE_DIR: join(scratch, 'cache'),
-	SIFT_PORT: '5399',
+	SIFT_DATA_DIR: made[0],
+	SIFT_CACHE_DIR: made[1],
+	// Two ports a worker, as `portOf` in own.ts: the server takes the one after its own too.
+	SIFT_PORT: String(5399 + 2 * slot),
 	SIFT_LOG_LEVEL: 'WARNING',
 	/* This tree's server and client, even where its .venv is a link to another tree's. */
 	PYTHONPATH: [join(ROOT, 'src'), process.env.PYTHONPATH].filter(Boolean).join(delimiter)
@@ -100,10 +119,12 @@ const child = spawn(python, ['-m', 'sift.main'], {
  * exited WITH), and every remaining spec would fail instantly against a port with nothing on it.
  */
 function tidy() {
-	try {
-		rmSync(scratch, { recursive: true, force: true });
-	} catch (reason) {
-		console.error(`e2e/serve.mjs: could not remove ${scratch}: ${reason}`);
+	for (const folder of made) {
+		try {
+			rmSync(folder, { recursive: true, force: true });
+		} catch (reason) {
+			console.error(`e2e/serve.mjs: could not remove ${folder}: ${reason}`);
+		}
 	}
 }
 

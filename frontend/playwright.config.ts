@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { PRESSED_VIEWPORTS } from './e2e/widths';
+import { HOST, portOf } from './e2e/own';
 import shards from './e2e/shards.json' with { type: 'json' };
 
 /* The server the visual comparison photographs, when one is named. See `e2e/visual.spec.ts`. */
@@ -15,6 +16,10 @@ if (SHARD !== undefined && dealt[SHARD] === undefined) {
 	);
 }
 const SPECS = SHARD === undefined ? undefined : dealt[SHARD];
+
+/* How many browsers at the same time; said where it is used, under `workers`. Read here because
+   each worker has a server of its own, so the servers started are counted from it too. */
+const WORKERS = process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 4;
 
 /* Against the real thing.
  *
@@ -54,7 +59,7 @@ export default defineConfig({
 	 * application, which refuses to boot on an unknown SIFT_ variable, and it inherits this
 	 * environment.
 	 */
-	workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 4,
+	workers: WORKERS,
 
 	/*
 	 * How long an assertion may wait. This suite does not assume a responsive machine: under load
@@ -74,7 +79,8 @@ export default defineConfig({
 	timeout: 60_000,
 
 	use: {
-		baseURL: 'http://127.0.0.1:5399',
+		/* The first worker's; `e2e/test.ts` gives every worker its own. */
+		baseURL: `http://${HOST}:${portOf(0)}`,
 		/*
 		 * Recorded for a test's first retry and at no other time, so a run with no retries records
 		 * nothing.
@@ -138,11 +144,20 @@ export default defineConfig({
 	 * did not start; moving off 5171 stops it colliding with one.
 	 */
 	/* None when the visual comparison names a server of its own: it photographs that one. */
+	/*
+	 * One server for each worker, each with its own port, library and media area (`e2e/own.ts`,
+	 * `e2e/serve.mjs`). The tests are dealt one at a time across the workers, and they write: with
+	 * one library, two of them changed the same folders and the same account's settings at once.
+	 * Playwright starts these one after another, so the first alone builds the client.
+	 */
 	webServer: VISUAL_URL
 		? undefined
-		: {
-				command: 'npm run build:ifstale && npm run e2e:server',
-				url: 'http://127.0.0.1:5399/health',
+		: Array.from({ length: WORKERS }, (_, slot) => ({
+				command:
+					slot === 0
+						? 'npm run build:ifstale && node e2e/serve.mjs 0'
+						: `node e2e/serve.mjs ${slot}`,
+				url: `http://${HOST}:${portOf(slot)}/health`,
 				reuseExistingServer: false,
 				timeout: 180_000,
 				/*
@@ -158,6 +173,6 @@ export default defineConfig({
 				 * every request at INFO, which over a suite of this size is tens of thousands of lines. At
 				 * WARNING what comes through is what somebody would want to read.
 				 */
-				stdout: 'pipe'
-			}
+				stdout: 'pipe' as const
+			}))
 });

@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from sift.kernel.config import Settings
+
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 REPO = Path(__file__).resolve().parents[2]
@@ -63,3 +65,24 @@ def test_the_run_reads_its_shard_from_the_same_file() -> None:
     assert "process.env.E2E_SHARD" in config
     local = (REPO / "scripts" / "ci-local.sh").read_text(encoding="utf-8")
     assert "frontend/e2e/shards.json" in local and 'E2E_SHARD="$shard"' in local
+
+
+def test_each_worker_has_a_server_and_a_library_of_its_own() -> None:
+    """Tests are dealt one at a time across workers, and two on one library write over each other."""
+    frontend = REPO / "frontend"
+    config = (frontend / "playwright.config.ts").read_text(encoding="utf-8")
+    assert "Array.from({ length: WORKERS }, (_, slot) =>" in config
+    assert "workers: WORKERS," in config
+    server = (frontend / "e2e" / "serve.mjs").read_text(encoding="utf-8")
+    # A server also listens where `outside_listener_port` says, so a worker's ports span both.
+    listens = Settings.model_construct(port=5399, outside_port=0)
+    each = listens.outside_listener_port - listens.port + 1
+    assert f"SIFT_PORT: String(5399 + {each} * slot)" in server and "`media-${slot}`" in server
+    assert (
+        "`sift-e2e-${slot}-`" in server and "join(ROOT, 'frontend', 'e2e', '.media'" not in server
+    )
+    own = (frontend / "e2e" / "own.ts").read_text(encoding="utf-8")
+    assert "export const FIRST_PORT = 5399;" in own and "process.env.TEST_PARALLEL_INDEX" in own
+    assert f"export const PORTS_EACH = {each};" in own
+    assert "FIRST_PORT + slot * PORTS_EACH" in own
+    assert "baseURL: ORIGIN," in (frontend / "e2e" / "test.ts").read_text(encoding="utf-8")
