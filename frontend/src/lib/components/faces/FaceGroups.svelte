@@ -46,6 +46,7 @@
 	import { deleteGroupsAsks, discardGroupsAsks } from '$lib/components/faces/group-questions';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { barShape, type PickChoice, type PickPage } from '$lib/components/common/verbs';
+	import { typedPerson, whoIs } from '$lib/people/typed-person';
 	import { people } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
 	import { PickerStrengths } from '$lib/people/strengths.svelte';
@@ -254,12 +255,12 @@
 	 * Naming a pile names every face in it as that person, in one write (`/faces/name`,
 	 * `whole_group`); a vaulted face is skipped and counted.
 	 */
-	async function name(group: FaceGroup, personId: string) {
+	async function name(group: FaceGroup, who: PickChoice) {
 		busy = true;
 		try {
 			const named = await nameFaces(
 				group.faces.map((face) => face.track_id),
-				{ personId },
+				whoIs(who),
 				true
 			);
 			await load();
@@ -275,9 +276,8 @@
 	 * Create and pick, as every picker does; the picker offers create only when no row has the
 	 * name.
 	 */
-	async function makePerson(named: string): Promise<PickChoice> {
-		const made = await people.create(named);
-		return { id: made.id, name: made.name };
+	function makePerson(named: string): Promise<PickChoice> {
+		return Promise.resolve(typedPerson(named));
 	}
 
 	/*
@@ -582,7 +582,7 @@
 						plural="people"
 						inline
 						ask={askPeople}
-						onpick={(choice) => void name(group, choice.id)}
+						onpick={(choice) => void name(group, choice)}
 						oncreate={makePerson}
 					>
 						{#snippet hint(choice)}

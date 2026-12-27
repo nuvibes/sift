@@ -33,6 +33,7 @@
 	import { goto } from '$app/navigation';
 	import { Note, PressSize } from '$lib/components/common';
 	import { loadRunNowGroups, runNow, runNowGroups } from '$lib/jobs/run-now.svelte';
+	import { typedPerson, whoIs } from '$lib/people/typed-person';
 	import { peopleNamed, people as peopleStore } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
 	import { faceVerbs, ONE_FACE_SAYS, oneFaceSays } from '$lib/components/faces/verbs';
@@ -211,7 +212,8 @@
 		if (!face || !who || busy) return;
 		busy = true;
 		try {
-			const done = await nameFaces([face.track_id], { personId: who.id }, true);
+			const done = await nameFaces([face.track_id], whoIs(who), true);
+			const named = { id: done.person_id ?? who.id, name: done.person_name ?? who.name };
 			if (done.skipped > 0) {
 				// Before the "already named" reading: a face left out by the vault is not that.
 				announceSkipped(done, 'face');
@@ -221,18 +223,18 @@
 				toasts.show(
 					[
 						'That face is ',
-						thing('person', who.id, who.name),
+						thing('person', named.id, named.name),
 						done.changed === 2
 							? '. 1 more face from the same group is named too.'
 							: `. ${counted(done.changed - 1)} more faces from the same group are named too.`
 					],
 					{
 						tone: 'success',
-						action: { label: 'Open', run: () => void goto(`/people/${who.id}`) }
+						action: { label: 'Open', run: () => void goto(`/people/${named.id}`) }
 					}
 				);
 			} else {
-				toasts.show(['That face is ', thing('person', who.id, who.name), ' now'], {
+				toasts.show(['That face is ', thing('person', named.id, named.name), ' now'], {
 					tone: 'success'
 				});
 			}
@@ -245,9 +247,8 @@
 	}
 
 	/* No toast: the sheet reports once, by what it goes on to do. */
-	async function makePerson(name: string): Promise<Choice> {
-		const made = await peopleStore.create(name);
-		return { id: made.id, name: made.name };
+	function makePerson(name: string): Promise<Choice> {
+		return Promise.resolve(typedPerson(name));
 	}
 
 	async function reload() {

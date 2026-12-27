@@ -114,9 +114,9 @@ async def name_faces(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
 
-    person_id = body.person_id
+    person_id, made = body.person_id, False
     if person_id is None:
-        person_id = await service.find_or_create_person(str(body.name), by=viewer.id)
+        person_id, made = await service.person_named(str(body.name), by=viewer.id)
         if person_id is None:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a name for the new person.")
     elif not await service.may_see_person(viewer, person_id):
@@ -127,11 +127,14 @@ async def name_faces(
     if named:
         if body.whole_group:
             # With the receipt a group's Yes writes, so it is taken back the same way.
-            answered = await service.name_groups(viewer, named, person_id)
+            answered = await service.name_groups(viewer, named, person_id, made=made)
             changed, offered = answered.changed, answered.offered
             receipt = answered.decision_id or None
         else:
-            changed, offered = await service.confirm_many(named, person_id, viewer=viewer), 0
+            changed, offered = (
+                await service.confirm_many(named, person_id, viewer=viewer, made=made),
+                0,
+            )
     if changed:
         await ask_for_rematching(queue)
     log.info("faces.named", changed=changed, offered=offered, skipped=actionable.skipped)

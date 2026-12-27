@@ -10,7 +10,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sift.kernel.access import Viewer, by_user
+from sift.kernel.access import (
+    Viewer,
+    by_user,
+    gone_from_hidden,
+    person_is_bare_on,
+    remove_person_on,
+)
+from sift.kernel.access.sentences import many
+from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
 from sift.slices.faces import crop as cropping
@@ -107,6 +115,14 @@ class Strengths:
     target: int
     floor: int
     strong: int
+
+
+def _stays(name: str, files: int) -> str:
+    """Why an Undo left the person its naming made."""
+    if files == 0:
+        return f"{name} stays, because another name or a username is kept for {name}"
+    counted = "1 file is" if files == 1 else f"{many(files)} files are"
+    return f"{name} stays, because {counted} filed for {name}"
 
 
 class ReferencesMixin(WeightsMixin, GroupingMixin):
@@ -338,9 +354,38 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
 
     async def find_or_create_person(self, name: str, *, by: str) -> str | None:
         """Somebody by that name, matched ignoring case or made, as typed by `by`; None if blank."""
+        return (await self.person_named(name, by=by))[0]
+
+    async def person_named(self, name: str, *, by: str) -> tuple[str | None, bool]:
+        """`find_or_create_person`, and whether this call made them."""
         await self._require_enabled()
         wanted = name.strip()
         if not wanted:
-            return None
+            return None, False
         known = await self._store.existing_people([wanted])
-        return known.get(wanted.casefold()) or await self._store.create_person(wanted, by_user(by))
+        found = known.get(wanted.casefold())
+        if found is not None:
+            return found, False
+        return await self._store.create_person(wanted, by_user(by)), True
+
+    async def let_go_of_made(self, person_id: str) -> str | None:
+        """After an Undo of the naming that made this person: remove them where nothing else is
+        kept for them. What to tell whoever pressed, or None where they were gone already."""
+        name = await self._store.person_name(person_id)
+        if name is None:
+            return None
+        async with self._store.database.write() as connection:
+            if not await person_is_bare_on(connection, person_id):
+                row = await (
+                    await connection.execute(
+                        "SELECT COUNT(*) AS total FROM asset_people WHERE person_id = ?",
+                        (person_id,),
+                    )
+                ).fetchone()
+                return _stays(name, int(row["total"]) if row is not None else 0)
+            announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
+            await gone_from_hidden.keep(connection, "person", person_id)
+            await remove_person_on(connection, person_id)
+        await self.release_deleted()
+        log.info("faces.made_person_removed")
+        return f"{name} is removed too, because nothing else was filed for {name}"

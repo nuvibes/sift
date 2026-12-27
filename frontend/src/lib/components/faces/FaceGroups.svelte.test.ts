@@ -277,12 +277,10 @@ describe('naming a pile', () => {
 		press('Create Nadia Vance');
 		for (let turn = 0; turn < 6; turn += 1) await tick();
 
-		expect(madePerson).toHaveBeenCalledWith('Nadia Vance');
-		expect(nameFaces).toHaveBeenCalledWith(
-			['pile-1-a', 'pile-1-b'],
-			{ personId: 'person-new' },
-			true
-		);
+		// ONE call: the naming carries the name and the server makes the person with it, so
+		// one Undo takes back both. A person made in a call of their own outlives that Undo.
+		expect(madePerson).not.toHaveBeenCalled();
+		expect(nameFaces).toHaveBeenCalledWith(['pile-1-a', 'pile-1-b'], { name: 'Nadia Vance' }, true);
 	});
 
 	it('offers no way to create somebody already on the page', async () => {

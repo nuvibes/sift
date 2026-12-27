@@ -36,6 +36,7 @@ from sift.slices.faces.service import (
     AGREED_WITH_PROPOSALS,
     FACE_QUEUE,
     IDENTIFIED_QUEUE,
+    MADE_FOR_THIS,
     NAMED_FROM_GROUPS,
     NAMED_GROUPS,
     ONE_FACE,
@@ -473,6 +474,9 @@ class IdentifiedRecords(_FaceQueue):
         # A gallery that lost or gained pictures matches differently.
         if self._queue is not None and (removed or put_back):
             await ask_for_rematching(self._queue)
+        if moved and recorded.get(MADE_FOR_THIS) is True:
+            # One press made the person and named the faces: one Undo takes both back.
+            said = await self._service.let_go_of_made(person_id) or said
         if along or (moved and said):
             return Reversal(put_back=1, of=1, said=said if moved else None, along=tuple(along))
         return moved

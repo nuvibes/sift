@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A person made by typing a new name while naming faces is part of that naming: one Undo."""
+
+from __future__ import annotations
+
+import asyncio
+
+from fastapi.testclient import TestClient
+
+from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.slices.faces.tests.test_routes import (  # noqa: F401 (fixtures, by name)
+    Scene,
+    app,
+    client,
+    db_path,
+    scene,
+    sign_in,
+    turn_on,
+    write,
+)
+
+
+def _read(client: TestClient, statement: str, *given: object) -> list[tuple[object, ...]]:  # noqa: F811
+    """Rows on a connection of this helper's own, as `test_routes.write` writes them."""
+
+    async def run() -> list[tuple[object, ...]]:
+        database = Database(db_path(client), readers=1)
+        await database.connect()
+        try:
+            return [tuple(row) for row in await database.fetch_all(statement, given)]
+        finally:
+            await database.close()
+
+    return asyncio.run(run())
+
+
+def _named_anew(client: TestClient, scene: Scene) -> tuple[str, str]:  # noqa: F811
+    """A face named with a name nobody has, and the receipt of it."""
+    turn_on(client)
+    sign_in(client)
+    answer = client.post(
+        "/api/faces/name", json={"track_ids": [scene.track], "name": "Bryn Calloway"}
+    )
+    assert answer.status_code == 200
+    person = answer.json()["person_id"]
+    assert person != scene.person
+    [(receipt,)] = _read(
+        client,
+        "SELECT d.id FROM workbench_decisions d JOIN workbench_decision_subjects s"
+        " ON s.decision_id = d.id WHERE s.kind = 'person' AND s.subject_id = ?"
+        " AND d.queue = 'identified'",
+        person,
+    )
+    return person, str(receipt)
+
+
+def test_undo_removes_the_person_the_naming_made(client: TestClient, scene: Scene) -> None:  # noqa: F811
+    person, receipt = _named_anew(client, scene)
+
+    undone = client.post(f"/api/workbench/decisions/{receipt}/undo", json={})
+
+    assert undone.status_code == 200
+    assert undone.json()["said"] == (
+        "Bryn Calloway is removed too, because nothing else was filed for Bryn Calloway"
+    )
+    assert _read(client, "SELECT COUNT(*) FROM people WHERE id = ?", person) == [(0,)]
+    assert _read(client, "SELECT person_id FROM face_tracks WHERE id = ?", scene.track) == [(None,)]
+
+
+def test_undo_leaves_a_person_something_else_was_put_on_and_says_so(
+    client: TestClient,  # noqa: F811
+    scene: Scene,  # noqa: F811
+) -> None:
+    person, receipt = _named_anew(client, scene)
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO people_aliases (id, person_id, alias) VALUES (?, ?, ?)",
+                (new_id(), person, "Bryn C"),
+            )
+        ],
+    )
+
+    undone = client.post(f"/api/workbench/decisions/{receipt}/undo", json={})
+
+    assert undone.json()["said"] == (
+        "Bryn Calloway stays, because another name or a username is kept for Bryn Calloway"
+    )
+    assert _read(client, "SELECT COUNT(*) FROM people WHERE id = ?", person) == [(1,)]
+
+
+def test_undo_of_naming_somebody_who_was_already_here_leaves_them(
+    client: TestClient,  # noqa: F811
+    scene: Scene,  # noqa: F811
+) -> None:
+    turn_on(client)
+    sign_in(client)
+    client.post("/api/faces/name", json={"track_ids": [scene.track], "person_id": scene.person})
+    [(receipt,)] = _read(client, "SELECT id FROM workbench_decisions WHERE queue = 'identified'")
+
+    undone = client.post(f"/api/workbench/decisions/{receipt}/undo", json={})
+
+    assert undone.status_code == 200
+    assert _read(client, "SELECT COUNT(*) FROM people WHERE id = ?", scene.person) == [(1,)]

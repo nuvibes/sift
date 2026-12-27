@@ -29,6 +29,7 @@ from sift.slices.faces.receipts import (
     AGREED_WITH_PROPOSALS,
     FACE_QUEUE,
     IDENTIFIED_QUEUE,
+    MADE_FOR_THIS,
     NAMED_GROUPS,
 )
 from sift.slices.faces.service_pictures import PicturesMixin
@@ -318,10 +319,14 @@ class DecisionsMixin(PicturesMixin):
         *,
         viewer: Viewer | None = None,
         taught: Taught | None = None,
+        made: bool = False,
     ) -> int:
-        """Agree that several appearances are the same person. Returns how many were written."""
+        """Agree that several appearances are the same person. Returns how many were written.
+        `made` says the person was made for this naming (`MADE_FOR_THIS`)."""
         return (
-            await self.confirm_answered(track_ids, person_id, viewer=viewer, taught=taught)
+            await self.confirm_answered(
+                track_ids, person_id, viewer=viewer, taught=taught, made=made
+            )
         ).changed
 
     async def confirm_answered(
@@ -331,6 +336,7 @@ class DecisionsMixin(PicturesMixin):
         *,
         viewer: Viewer | None = None,
         taught: Taught | None = None,
+        made: bool = False,
     ) -> RunAnswered:
         """`confirm_many`, with the receipt its Undo takes back where the press wrote one."""
         await self._require_enabled()
@@ -360,6 +366,7 @@ class DecisionsMixin(PicturesMixin):
                     if one in before and before[one].person_id is None
                 ],
                 gathered,
+                made=made,
             )
         return RunAnswered(changed=written, decision_id=receipts[0] if len(receipts) == 1 else "")
 
@@ -369,6 +376,8 @@ class DecisionsMixin(PicturesMixin):
         person_id: str,
         faces: Sequence[StoredTrack],
         taught: Taught | None = None,
+        *,
+        made: bool = False,
     ) -> list[str]:
         """Write a per-user receipt for the faces somebody named or confirmed, and how to undo."""
         if self._recorder is None or not faces:
@@ -429,6 +438,7 @@ class DecisionsMixin(PicturesMixin):
                             "confidence": {one.id: one.confidence for one in run},
                             RECEIPT_FACES: answered,
                             **learned,
+                            **({MADE_FOR_THIS: True} if made else {}),
                         }
                     ),
                     subjects=subjects,

@@ -32,6 +32,8 @@ STOPPED_ASKING = "stopped-asking"
 #: and grouping them again (`FaceService.unname_groups`).
 NAMED_GROUPS = "named-groups"
 
+MADE_FOR_THIS = "made_person"
+
 #: Sift naming the groups clearly somebody's: undone back to nobody, never to a question.
 NAMED_FROM_GROUPS = "named-from-groups"
 

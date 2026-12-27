@@ -76,6 +76,7 @@
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import type { PickChoice, PickPage } from '$lib/components/common/verbs';
 	import NearCrop from '$lib/components/faces/NearCrop.svelte';
+	import { typedPerson, whoIs } from '$lib/people/typed-person';
 	import { people } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
 	import { PickerStrengths } from '$lib/people/strengths.svelte';
@@ -242,9 +243,8 @@
 	/**
 	 * Create, then name through `onpick`; the picker offers create only when no row has the name.
 	 */
-	async function makePerson(named: string): Promise<PickChoice> {
-		const made = await people.create(named);
-		return { id: made.id, name: made.name };
+	function makePerson(named: string): Promise<PickChoice> {
+		return Promise.resolve(typedPerson(named));
 	}
 
 	/* The tab this group was opened from (`pileHref`, `tabOpenedFrom`). */
@@ -670,7 +670,7 @@
 					plural="people"
 					inline
 					ask={askPeople}
-					onpick={(choice) => void name({ personId: choice.id })}
+					onpick={(choice) => void name(whoIs(choice))}
 					oncreate={makePerson}
 				>
 					{#snippet hint(choice)}

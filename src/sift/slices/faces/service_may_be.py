@@ -27,6 +27,7 @@ from sift.slices.faces import matching, tuning
 from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind, Vector
 from sift.slices.faces.receipts import (
     IDENTIFIED_QUEUE,
+    MADE_FOR_THIS,
     NAMED_GROUPS,
     REFUSED_GROUPS,
 )
@@ -465,9 +466,10 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         )
 
     async def name_groups(
-        self, viewer: Viewer, track_ids: Sequence[str], person_id: str
+        self, viewer: Viewer, track_ids: Sequence[str], person_id: str, *, made: bool = False
     ) -> RunAnswered:
-        """Name these faces and the rest of their groups, with a group Yes's receipt."""
+        """Name these faces and the rest of their groups, with a group Yes's receipt. `made` says
+        the person was made for this naming (`MADE_FOR_THIS`)."""
         await self._require_enabled()
         piles = sorted(
             {
@@ -480,7 +482,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             named, others = await self.name_with_their_group(track_ids, person_id)
             return RunAnswered(changed=named + others)
         return await self._name_groups_recorded(
-            viewer, person_id, list(track_ids), piles, groups=len(piles)
+            viewer, person_id, list(track_ids), piles, groups=len(piles), made=made
         )
 
     async def _name_groups_recorded(
@@ -492,6 +494,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         *,
         groups: int,
         proposals: Sequence[str] = (),
+        made: bool = False,
     ) -> RunAnswered:
         """Both halves of naming groups and their one receipt; `proposals` settle as accepted."""
         # Read before any write, so the receipt can say which faces this press named.
@@ -535,6 +538,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             assets=[after[track_id].asset_id for track_id in [*confirmed, *matched]],
             taught=taught,
             accepted=accepted,
+            made=made,
         )
         log.info(
             "faces.groups_named",
@@ -658,6 +662,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         assets: Sequence[str],
         taught: Taught | None = None,
         accepted: Sequence[str] = (),
+        made: bool = False,
     ) -> str:
         """The receipt for a Yes on a may-be card, with what it taught and proposals accepted."""
         if self._recorder is None or not confirmed:
@@ -703,6 +708,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                         RECEIPT_FACES: answered,
                         **learned,
                         **({"proposals": list(accepted)} if accepted else {}),
+                        **({MADE_FOR_THIS: True} if made else {}),
                     }
                 ),
                 subjects=subjects,
