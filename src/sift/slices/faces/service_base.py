@@ -356,6 +356,12 @@ class FaceServiceBase:
         """Everything that follows from one file's attributions changing: its status, its People,
         and the search index when a name moved."""
         status = await self.refresh_status(asset_id)
+        await self._refile(asset_id)
+        return status
+
+    async def _refile(self, asset_id: str) -> list[str]:
+        """The file's People and the search index, brought into line with its faces. Answers who
+        came off the file."""
         added, removed = await self._store.reconcile_people(asset_id)
         if added or removed:
             # After the write; a failing reindex is swallowed by the seam.
@@ -366,7 +372,7 @@ class FaceServiceBase:
                 added=len(added),
                 removed=len(removed),
             )
-        return status
+        return removed
 
     @property
     def settings(self) -> Settings:

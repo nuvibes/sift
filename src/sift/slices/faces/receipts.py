@@ -40,8 +40,7 @@ NAMED_FROM_GROUPS = "named-from-groups"
 #: undo only forgets the refusals (`FaceService.unrefuse_groups`).
 REFUSED_GROUPS = "refused-groups"
 
-#: The record of who Sift decided somebody is. Here because the service writes these receipts and
-#: the queue reads them back, and the queue imports this module.
+#: The record of who Sift decided somebody is.
 IDENTIFIED_QUEUE = "identified"
 
 #: The one-time reconcile of names a question put on a file: its own name because this record is
@@ -60,9 +59,11 @@ BOX_QUESTIONS_QUEUE = "box-questions"
 #: (`FingerprintsMixin.recognize_from_fingerprints`); `service_fingerprints.FingerprintRecords` takes one back.
 FINGERPRINTS_QUEUE = "fingerprints"
 
-#: A waiting entry of facial fingerprints somebody removed (`WaitingMixin.remove_waiting`). Final:
-#: what it held came from a file or a folder, which can be imported again.
+#: A waiting entry of facial fingerprints somebody removed (`WaitingMixin.remove_waiting`); final.
 FINGERPRINTS_REMOVED_QUEUE = "fingerprints-removed"
 
 #: A rescan's less sure look at faces Sift had named, now questions; undone back to matches.
 NO_LONGER_SURE = "no-longer-sure"
+
+#: Named faces a rescan found no more; final.
+NOT_FOUND_AGAIN = "not-found-again"

@@ -26,6 +26,8 @@ _REFUSED_ONE = re.compile(r"You said 1 face are not .+")
 #: `PERSON` the person, said by name with a way to the page. An older version's shape stands beside
 #: today's; `{held}` is the faces the payload holds. "You agreed with 207 matches for" and "1 face are not" are older words.
 _PERSON = object()
+#: The one file a scan's decision is about.
+_FILE = object()
 _BY_TITLE: tuple[tuple[re.Pattern[str], tuple[object, ...]], ...] = tuple(
     (re.compile(shape), said)
     for shape, said in (
@@ -65,6 +67,10 @@ _BY_TITLE: tuple[tuple[re.Pattern[str], tuple[object, ...]], ...] = tuple(
             (" is no longer sure about {faces} of ", _PERSON),
         ),
         (
+            r"Sift didn't find (?P<n>[\d,]+) faces? of .+ again in .+",
+            (" didn't find {faces} of ", _PERSON, " again in ", _FILE),
+        ),
+        (
             r"Sift named (?P<n>[\d,]+) faces? as .+ from (?:the )?groups that looked like .+",
             (" named {faces} as ", _PERSON, " from groups that looked like ", _PERSON),
         ),
@@ -100,6 +106,12 @@ def ignored_said(recorded: Recorded) -> Worded | None:
     )
     verb = " restored " if found["act"] in ("put back", "restored") else " discarded "
     return Worded(said=(DOER, verb, Named(kind="pile", id=pile_id, recorded=group)))
+
+
+def _first_file(recorded: Recorded) -> Piece:
+    """The file a decision is about, or nothing said where it names none."""
+    files = (one for one in recorded.subjects if one.kind == "asset")
+    return next((Named(kind="asset", id=one.id, recorded=one.name) for one in files), "")
 
 
 def identified_said(recorded: Recorded) -> Worded | None:
@@ -148,7 +160,10 @@ def identified_said(recorded: Recorded) -> Worded | None:
             "held_are": "is" if len(tracks) == 1 else "are",
             "sure": found.groupdict().get("sure") or "",
         }
-        said = (person if one is _PERSON else str(one).format(**words) for one in pieces)
+        named: dict[object, Piece] = {_PERSON: person, _FILE: _first_file(recorded)}
+        if _FILE in pieces and not named[_FILE]:
+            return None
+        said = (named[one] if one in named else str(one).format(**words) for one in pieces)
         under = recorded.detail
         if _REFUSED_ONE.fullmatch(title) is not None and len(tracks) == 1:
             states = held.get("attribution")

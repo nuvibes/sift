@@ -28,6 +28,7 @@ from sift.kernel.workbench import (
     Reversal,
     Summary,
     Worded,
+    payload_held,
 )
 from sift.slices.faces.jobs import ask_for_rematching
 from sift.slices.faces.models import Attribution, NamedBy, ToCheckKind, ToCheckShow
@@ -40,6 +41,7 @@ from sift.slices.faces.service import (
     NAMED_FROM_GROUPS,
     NAMED_GROUPS,
     NO_LONGER_SURE,
+    NOT_FOUND_AGAIN,
     ONE_FACE,
     REFUSED_FACES,
     REFUSED_GROUPS,
@@ -426,6 +428,10 @@ class IdentifiedRecords(_FaceQueue):
         #: Where a re-match is asked for after an Undo took pictures away; None where nothing runs.
         self._queue = queue
 
+    def is_final(self, payload: str) -> bool:
+        """Whether the faces are gone, so no name can go back (`NOT_FOUND_AGAIN`)."""
+        return payload_held(payload).get("act") == NOT_FOUND_AGAIN
+
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
         """The faces a re-match attached, leading to the person's page."""
         try:
@@ -436,7 +442,7 @@ class IdentifiedRecords(_FaceQueue):
             return ()
         # Where those faces are now: an agreement is confirmed, a refusal is on no tab of hers.
         act = recorded.get("act")
-        if act in (REFUSED_FACES, STOPPED_ASKING, REFUSED_GROUPS):
+        if act in (REFUSED_FACES, STOPPED_ASKING, REFUSED_GROUPS, NOT_FOUND_AGAIN):
             where = None
         elif act in (AGREED_WITH_MATCHES, AGREED_WITH_PROPOSALS, NAMED_GROUPS):
             where = _person_href(person_id, show=FACES_CONFIRMED)
@@ -453,6 +459,8 @@ class IdentifiedRecords(_FaceQueue):
 
         Sift's own matches come off and are asked about; an agreement goes back to a match.
         """
+        if self.is_final(payload):
+            return False
         try:
             recorded: Any = json.loads(payload)
             person_id = str(recorded["person_id"])

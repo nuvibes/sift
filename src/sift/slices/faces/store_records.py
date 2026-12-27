@@ -96,6 +96,8 @@ class Standing:
     vector: Vector
     named_by: NamedBy | None = None
     confidence: float | None = None
+    started_ms: int = 0
+    ended_ms: int = 0
 
 
 @dataclass(frozen=True, slots=True)

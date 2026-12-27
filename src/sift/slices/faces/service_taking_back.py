@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from collections.abc import Collection, Mapping, Sequence
 
+from sift.kernel.access.history_receipts import files_called
 from sift.kernel.access.sentences import counted_faces, the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
@@ -18,10 +19,11 @@ from sift.slices.faces.receipts import (
     IDENTIFIED_QUEUE,
     NAMED_FROM_GROUPS,
     NO_LONGER_SURE,
+    NOT_FOUND_AGAIN,
     STOPPED_ASKING,
 )
 from sift.slices.faces.service_learning import LearningMixin
-from sift.slices.faces.store import Ruling
+from sift.slices.faces.store import Ruling, Standing
 
 log = get_logger("sift.slices.faces.service_matching")
 
@@ -286,6 +288,33 @@ class TakingBackMixin(LearningMixin):
                     f"Sift to be sure. The {'face is' if one else 'faces are'} now under "
                     f"Needs your input. Undo names {the_faces(len(faces))} as {name} again. "
                     "No file is touched and nothing is deleted."
+                ),
+            )
+
+    async def _record_not_found_again(
+        self, asset_id: str, lost: Mapping[str, Sequence[Standing]], *, left: Collection[str]
+    ) -> None:
+        """The line for the named faces of one file that a rescan found no more, one a person."""
+        if not lost:
+            return
+        file = (await files_called(self._store.database, [asset_id])).get(asset_id, "a file")
+        for person_id, faces in sorted(lost.items()):
+            name = await self._store.person_name(person_id) or "a deleted person"
+            none = "A new scan of the file found no face to put the name back on"
+            where = (
+                f"{none}, so {name} is no longer on the file."
+                if person_id in left
+                else f"{none}. {name} stays on the file."
+            )
+            await self._record_moved(
+                person_id,
+                [(one.track_id, asset_id, one.confidence) for one in faces],
+                act=NOT_FOUND_AGAIN,
+                was=Attribution.MATCHED,
+                title=f"Sift didn't find {counted_faces(len(faces))} of {name} again in {file}",
+                detail=(
+                    f"{where} There's no Undo, because no face is left to name. No file is "
+                    "touched and nothing is deleted."
                 ),
             )
 

@@ -34,7 +34,7 @@ from sift.slices.faces.service_base import Configured
 from sift.slices.faces.service_box import BOX_QUESTIONS_PAGE, BoxQuestionsMixin
 from sift.slices.faces.service_matching import MatchingMixin
 from sift.slices.faces.service_weights import WeightsMixin
-from sift.slices.faces.store import PassRecord, Ruling, Standing, clearest
+from sift.slices.faces.store import NAMES_THE_FILE, PassRecord, Ruling, Standing, clearest
 from sift.slices.faces.store_records import StoredTrack
 
 log = get_logger(__name__)
@@ -68,6 +68,38 @@ def _kept_name(track: StoredTrack, old: Standing) -> Ruling | None:
         asked_by=AskedBy.MATCH,
         named_by=NamedBy.PERSON if theirs else None,
     )
+
+
+def _not_found_again(
+    before: Sequence[Standing],
+    carried: Mapping[str, Standing],
+    now: Sequence[StoredTrack],
+    *,
+    left: Collection[str],
+) -> dict[str, list[Standing]]:
+    """The named faces a rescan found no more, per person: each one somebody named, and one Sift
+    named only where the person is in `left`, who came off the file with it.
+
+    One the rescan joined into another appearance of the same person is found: that one covers its
+    time.
+    """
+    found = {old.track_id for old in carried.values()}
+    named = [track for track in now if track.attribution in NAMES_THE_FILE]
+    lost: dict[str, list[Standing]] = {}
+    for old in before:
+        if old.person_id is None or old.attribution not in NAMES_THE_FILE or old.track_id in found:
+            continue
+        if old.named_by is not NamedBy.PERSON and old.person_id not in left:
+            continue
+        if any(
+            track.person_id == old.person_id
+            and track.started_ms <= old.ended_ms
+            and old.started_ms <= track.ended_ms
+            for track in named
+        ):
+            continue
+        lost.setdefault(old.person_id, []).append(old)
+    return lost
 
 
 def _with_depth(configured: Configured, depth: Depth) -> Configured:
@@ -200,7 +232,8 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         matched, boxed, unsure = await self._decide_the_faces(
             asset_id, configured, track_ids, before, carried
         )
-        status = await self._settle(asset_id)
+        status = await self.refresh_status(asset_id)
+        left = await self._refile(asset_id)
         # After the settle, only what is new: a face found again stays reached by its receipt.
         new = {
             person_id: [
@@ -215,6 +248,10 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         )
         await self._record_box_questions(boxed)
         await self._record_no_longer_sure(unsure)
+        lost = _not_found_again(
+            before, carried, await self._store.tracks_of(asset_id), left=set(left) - set(unsure)
+        )
+        await self._record_not_found_again(asset_id, lost, left=left)
         return status
 
     async def _read_faces(
