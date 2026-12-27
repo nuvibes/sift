@@ -224,7 +224,7 @@ async def test_a_group_mostly_refused_as_her_is_left_alone(
     assert await _people(store, faces) == [None] * 3
 
 
-async def test_a_face_in_a_folder_answered_as_somebody_else_is_not_named(
+async def test_a_folder_answered_as_somebody_else_holds_no_group_back(
     service: FaceService,
     store: Store,
     temp_db: Database,
@@ -251,6 +251,25 @@ async def test_a_face_in_a_folder_answered_as_somebody_else_is_not_named(
         "INSERT INTO folder_people (folder_id, person_id, created_at) VALUES (?, ?, 0)",
         (folder, bryn),
     )
+
+    assert await service.name_clear_groups() == 3
+
+    assert await _people(store, faces) == [ada] * 3
+
+
+async def test_somebody_another_person_looks_like_is_only_asked_about(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+) -> None:
+    ada = await make_person(temp_db, "Ada Lovelace")
+    bryn = await make_person(temp_db, "Bryn Calloway")
+    await known(store, service, ada)
+    await known(store, service, bryn)
+    _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
 
     assert await service.name_clear_groups() == 0
 

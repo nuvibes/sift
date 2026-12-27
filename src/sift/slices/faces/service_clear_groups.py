@@ -34,7 +34,8 @@ class ClearGroupsMixin(MayBeMixin):
     async def name_clear_groups(self) -> int:
         """Name every group clearly somebody's without asking, one receipt a person. How many faces.
 
-        Only for the group's closest person, and only one with enough pictures of their own. A
+        Only for the group's closest person, one with enough pictures of their own whom nobody
+        else looks like. A
         group with a face whose name an Undo took off is left to be asked about.
         """
         await self._require_enabled()
@@ -55,7 +56,8 @@ class ClearGroupsMixin(MayBeMixin):
         """The groups over the naming line, by their closest person."""
         configured = await self.configuration()
         # Their own pictures alone, so somebody known by starters has none.
-        known = (await self._references_for(configured.groups, configured.recognizer)).counts
+        held = await self._references_for(configured.groups, configured.recognizer)
+        known, alike = held.counts, held.gallery.look_alikes
         closest: dict[str, Near] = {}
         for one in await self._store.near_rows():
             best = closest.get(one.pile_id)
@@ -66,6 +68,7 @@ class ClearGroupsMixin(MayBeMixin):
             for one in closest.values()
             if one.likeness >= tuning.GROUP_NAME
             and known.get(one.person_id, 0) >= tuning.STRONG_REFERENCES
+            and one.person_id not in alike
         ]
         piles = [one.pile_id for one in clear]
         unnamed = await self._store.unnamed_of(piles)
@@ -79,20 +82,15 @@ class ClearGroupsMixin(MayBeMixin):
         return found
 
     async def _faces_to_name(self, piles: Sequence[str], person_id: str) -> list[StoredTrack]:
-        """The faces of these groups that take the name: none refused as her, and none in a file
-        whose folders were answered as somebody else."""
+        """The faces of these groups that take the name: none refused as her."""
         taken_back = await self._store.group_names_taken_back(person_id)
         refused = await self._store.refused_tracks(piles, person_id)
-        faces = [
+        return [
             track
             for tracks in (await self._store.tracks_in_piles(piles)).values()
             if not any(track.id in taken_back for track in tracks)
             for track in tracks
             if track.id not in refused
-        ]
-        answered = await self._store.answered_by_folders({track.asset_id for track in faces})
-        return [
-            track for track in faces if person_id in (answered.get(track.asset_id) or (person_id,))
         ]
 
     async def _name_clearly(

@@ -121,7 +121,7 @@ FILED_FACES_AT_MOST = 5000
 #: Small groups are most of a library; under this they are only counted.
 STRANGER_FLOOR = 5
 
-# A group is only ever asked about, never attached; its lines sit low, as a miss costs more.
+# A group's middle reads on its own scale; one wrong name here is many faces.
 
 GROUP_ASK = 0.45
 
