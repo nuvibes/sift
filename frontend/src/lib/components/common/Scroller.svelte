@@ -222,10 +222,15 @@
 <style>
 	/*
 	 * Global throughout: the library renders every element. A column, so flex sizes the viewport.
+	 *
+	 * Clipped, not hidden: a hidden box still scrolls when something in it is brought into view, and
+	 * the thumb's grab area reaches past this one, so the whole list moved by that much. A clipped box
+	 * keeps its content's width as a floor, hence the inline minimum.
 	 */
 	:global(.scroll-root) {
 		position: relative;
-		overflow: hidden;
+		overflow: clip;
+		min-inline-size: 0;
 		display: flex;
 		flex-direction: column;
 		block-size: 100%;

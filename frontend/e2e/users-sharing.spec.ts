@@ -229,6 +229,38 @@ test('a sharing list that scrolls stops short of the note under it, and its bar 
 	}
 });
 
+test('a selection run on past the end of a list leaves the list where it stands', async ({
+	page
+}) => {
+	/* The scrollbar's grab area is wider than the bar and reaches past the list's box, so bringing
+	 * the end of a selection into view used to move the box itself. */
+	await theGuest(page);
+	await aLongList(page);
+	await page.goto(`/people/${await aPerson(page)}`);
+	await openSharing(page);
+	const panel = page.locator('.share-sheet');
+	await settled(panel);
+	const list = panel.locator('.rows-box .scroll-root');
+	const view = list.locator('[data-scroll-area-viewport]');
+	const from = (await view.boundingBox())!;
+
+	await page.mouse.move(from.x + 60, from.y + 60);
+	await page.mouse.wheel(0, 100_000);
+	await expect
+		.poll(() => view.evaluate((one) => one.scrollHeight - one.clientHeight - one.scrollTop))
+		.toBeLessThanOrEqual(1);
+	const name = (await panel.locator('.row .name').last().boundingBox())!;
+	const note = (await panel.locator('.note').first().boundingBox())!;
+	await page.mouse.move(name.x + 4, name.y + 6);
+	await page.mouse.down();
+	await page.mouse.move(note.x + 80, note.y + 8, { steps: 8 });
+	await page.mouse.up();
+	await page.keyboard.press('Shift+End');
+
+	expect(await page.evaluate(() => String(getSelection()))).toContain('A guest set to Restricted');
+	expect(await agreed(page, () => view.boundingBox())).toEqual(from);
+});
+
 test('and Cancel throws the staged decision away', async ({ page }) => {
 	await theGuest(page);
 	const name = `e2e-person-${Date.now()}`;
