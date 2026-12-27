@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { rewrite } from './routes';
 import { removePeople, seedPeople } from './seed';
 import { agreed, settled } from './settled';
 
@@ -178,11 +179,11 @@ for (const file of [PHOTO, CLIP]) {
 test("a hold on a person's cover raises no browser menu", async ({ page }) => {
 	const [id] = await seedPeople(page, `e2e-held-${Date.now()}`, 1);
 	try {
-		await page.route(`**/api/people/${id}`, async (route) => {
-			const answer = await route.fetch();
-			const person = (await answer.json()) as Record<string, unknown>;
-			await route.fulfill({ response: answer, json: { ...person, cover_asset_id: 'p2' } });
-		});
+		await page.route(`**/api/people/${id}`, (route) =>
+			rewrite<Record<string, unknown>>(route, (person) => {
+				person.cover_asset_id = 'p2';
+			})
+		);
 		await serve(page, PHOTO);
 		await page.goto(`/people/${id}`);
 		const cover = page.locator('.cover-column img').first();
