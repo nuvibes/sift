@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Probe from './ActionBarPhoneProbe.test.svelte';
 import barSource from './ActionBar.svelte?raw';
-import { givesWay } from './bar-room';
+import { OFFER_SHORT, givesWay } from './bar-room';
 import { phoneWidth } from './phone-width.svelte';
 
 /** What the bar needs at each step, widest first. */
@@ -106,6 +106,34 @@ describe('the order a bar gives way in', () => {
 	});
 });
 
+describe('the first line on a phone, whose columns hold the bar to the window', () => {
+	/** The bar as wide as the window whatever it holds, so only the count's own box is short. */
+	function line(): { node: HTMLElement; said: HTMLElement } {
+		const node = document.createElement('div');
+		const said = document.createElement('span');
+		node.append(said);
+		Object.defineProperty(node, 'scrollWidth', { get: () => 377 });
+		Object.defineProperty(node, 'clientWidth', { get: () => 377 });
+		Object.defineProperty(said, 'scrollWidth', { get: () => needs(node) });
+		Object.defineProperty(said, 'clientWidth', { get: () => Math.min(needs(node), room) });
+		return { node, said };
+	}
+
+	it.each([
+		[760, 0],
+		[759, 1],
+		[699, 2],
+		[300, 2]
+	])('with %i pixels for the count it stands at step %i, and never at glyphs', (width, step) => {
+		room = width;
+		const { node } = line();
+		const told = vi.fn();
+		const stop = givesWay(node, told, OFFER_SHORT);
+		expect(told).toHaveBeenLastCalledWith(step);
+		stop();
+	});
+});
+
 function drawBar(): HTMLElement {
 	drawn = mount(Probe, { target: document.body, props: {} });
 	flushSync();
@@ -151,10 +179,10 @@ describe('the presses of a bar that has given way', () => {
 		}
 	});
 
-	it('are left to the columns on a phone', () => {
+	it('keep their words in the columns on a phone, however little room the line has', () => {
 		phoneWidth.yes = true;
 		room = 300;
-		expect(drawBar().getAttribute('data-gives-way')).toBe('0');
+		expect(drawBar().getAttribute('data-gives-way')).toBe('2');
 	});
 });
 

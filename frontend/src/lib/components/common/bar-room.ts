@@ -1,22 +1,17 @@
 /*
- * What a selection bar gives up as its room runs out: one order at every width and for every
- * screen's verbs, so the bar never scrolls and never cuts a press.
- *
- *   1. the size beside the count
- *   2. the offer's total: "Select 1,000 of 234,448" reads "Select 1,000"
- *   3. the words on the presses: each is its glyph, named by its Label
- *
- * After the last, the count itself is cut short. Measured rather than written against widths,
- * since how much a bar holds is the screen's: the verbs it offers and the count it says.
+ * What a selection bar gives up as its room runs out, one order at every width, so it never scrolls
+ * and no press is cut: the size, then the offer's total, then the words on the presses. The count is
+ * cut only after them. Measured, since how much a bar holds is the screen's.
  */
 import { getContext, setContext } from 'svelte';
 
-/** The step at which a press is its glyph alone. */
+/** The steps a bar may stop at: a phone's with the offer's total gone, a wide one's at glyphs. */
+export const OFFER_SHORT = 2;
 export const GLYPHS_ALONE = 3;
 
 const ALONE = Symbol('glyphs alone');
 
-/** Tell the presses inside the calling component whether they are drawn as glyphs alone. */
+/** Tell the presses inside the calling component whether they are glyphs alone. */
 export function giveGlyphsAlone(read: () => boolean): void {
 	setContext(ALONE, read);
 }
@@ -27,17 +22,22 @@ export function glyphsAlone(): (() => boolean) | undefined {
 }
 
 /**
- * Keeps `data-gives-way` on the bar at the first step whose contents fit, and tells the step. Each
- * step is tried on the element itself, so what is measured is what is drawn; read again when the
- * screen changes width and when anything in the bar changes.
+ * Keeps `data-gives-way` at the first step whose contents fit, up to `last`, and tells the step. A
+ * phone's bar is always the window's width, so there a part cut short says it is out of room.
  */
-export function givesWay(node: HTMLElement, tell: (step: number) => void): () => void {
+export function givesWay(
+	node: HTMLElement,
+	tell: (step: number) => void,
+	last: number = GLYPHS_ALONE
+): () => void {
+	const cut = (box: Element): boolean => box.scrollWidth > box.clientWidth;
+	const short = (): boolean => cut(node) || (last < GLYPHS_ALONE && [...node.children].some(cut));
 	const wear = (step: number): void => node.setAttribute('data-gives-way', String(step));
 
 	function fit(): void {
 		let step = 0;
 		wear(step);
-		while (step < GLYPHS_ALONE && node.scrollWidth > node.clientWidth) wear((step += 1));
+		while (step < last && short()) wear((step += 1));
 		tell(step);
 	}
 

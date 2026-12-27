@@ -497,6 +497,61 @@ test('on a phone the bar stays inside the window', async ({ page }) => {
 	expect(box.x).toBe(393 - (box.x + box.width));
 });
 
+/* A phone's first line gives way in the bar's one order, the size and then the offer's total, each
+ * whole or not there at all. */
+for (const { width, offer } of [
+	{ width: 393, offer: 'Select 1,000 of 234,448' },
+	{ width: 360, offer: 'Select 1,000' }
+]) {
+	test(`on a phone ${width} wide no word on the bar is cut short`, async ({ page }) => {
+		const many = Array.from({ length: 250 }, (_, at) => ({ ...ASSETS[0], id: `m${at}` }));
+		await openGrid(page);
+		await page.route('**/api/assets?*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ items: many, total: 234_448, limit: 250, offset: 0 })
+			})
+		);
+		await page.route('**/api/assets/sizes', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ size_bytes: 4_800_000_000, counted: many.length })
+			})
+		);
+		await page.reload();
+		await page
+			.locator('.tile')
+			.first()
+			.click({ modifiers: ['ControlOrMeta'] });
+		await page.keyboard.press('ControlOrMeta+a');
+		await expect(bar(page)).toContainText('250 files selected');
+		await expect(bar(page).locator('.size')).toContainText('4.8 GB');
+		await page.setViewportSize({ width, height: 800 });
+		await expect(bar(page).getByRole('button', { name: 'More for 250 files' })).toBeVisible();
+
+		/* A part taken out of sight on purpose is clipped to a hairline, and is not a cut. */
+		const cut = () =>
+			bar(page).evaluate((node) =>
+				[node, ...node.querySelectorAll<HTMLElement>('*')]
+					.filter((one) => one.clientWidth > 0 && getComputedStyle(one).clipPath === 'none')
+					.filter((one) => one.scrollWidth > one.clientWidth)
+					.map((one) => one.textContent?.trim())
+			);
+		await expect.poll(cut, 'words on the bar are cut short').toEqual([]);
+		await expect(bar(page).locator('.size')).toBeHidden();
+		const drawn = await bar(page)
+			.locator('.all button')
+			.evaluate((node) =>
+				[...node.querySelectorAll('.of')].some((of) => getComputedStyle(of).clipPath !== 'none')
+					? 'Select 1,000'
+					: node.textContent?.trim()
+			);
+		expect(drawn).toBe(offer);
+	});
+}
+
 test('every press on the bar stands on one ground', async ({ page }) => {
 	await openGrid(page);
 	await pickFirst(page, 3);

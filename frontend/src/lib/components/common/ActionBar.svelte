@@ -21,7 +21,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
 	import { MOST_SELECTED } from '$lib/grid/grid.svelte';
-	import { GLYPHS_ALONE, giveGlyphsAlone, givesWay } from './bar-room';
+	import { GLYPHS_ALONE, OFFER_SHORT, giveGlyphsAlone, givesWay } from './bar-room';
 	import { phoneWidth } from './phone-width.svelte';
 	import { withSize } from '$lib/entity/entity-counts';
 	import { standsAtTheFoot } from '$lib/shell/foot-stack';
@@ -87,7 +87,8 @@
 	/* How far the bar has given way to the room it has (`bar-room`). */
 	let step = $state(0);
 	giveGlyphsAlone(() => step === GLYPHS_ALONE);
-	const fitted = (node: HTMLElement) => givesWay(node, (now) => (step = now));
+	const fitted = (last: number) => (node: HTMLElement) =>
+		givesWay(node, (now) => (step = now), last);
 
 	/* Disabled while reading, so a second press cannot run it twice. */
 	let picking = $state(false);
@@ -114,7 +115,7 @@
 		data-gives-way={step}
 		transition:arrive={{ y: 16, pace: 'base', spring: true }}
 		{@attach standsAtTheFoot('selection')}
-		{@attach phoneWidth.yes ? undefined : fitted}
+		{@attach fitted(phoneWidth.yes ? OFFER_SHORT : GLYPHS_ALONE)}
 	>
 		<button class="clear" type="button" onclick={onclear} aria-label="Clear selection">
 			<Icon name="close" />
