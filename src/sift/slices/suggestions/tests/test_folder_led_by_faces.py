@@ -42,7 +42,7 @@ async def folder_of_hers(
         nadia = await create_person(temp_db, "Nadia Vance")
         await temp_db.execute(
             "INSERT INTO people_aliases (id, person_id, alias, added_at) VALUES ('al', ?, ?, 0)",
-            (nadia, "Neve Harlow"),
+            (nadia, "Elina Sorrel"),
         )
         files = [await add_file(library, f"{name}/clip{index}.mp4") for index in range(3)]
         await name_folders()
@@ -90,7 +90,7 @@ async def test_a_new_file_with_nobody_on_it_is_given_the_folders_name(
     assert await people_of(temp_db, clip.asset.id) == {nadia}
 
 
-@pytest.mark.parametrize("name", ["Nadia Vance", "Nadia Vance/Videos", "Neve Harlow"])
+@pytest.mark.parametrize("name", ["Nadia Vance", "Nadia Vance/Videos", "Elina Sorrel"])
 async def test_a_folder_named_for_her_gives_her_name_to_a_file_with_other_people(
     service: SuggestionService,
     temp_db: Database,

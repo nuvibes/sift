@@ -247,9 +247,6 @@
 			"downloads",
 			"plays"
 		],
-		"src/sift/kernel/content/tree.py": [
-			"folder_people"
-		],
 		"src/sift/kernel/ledger.py": [
 			"downloads",
 			"swap_requests",
