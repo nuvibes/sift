@@ -110,6 +110,12 @@ def test_a_hang_with_no_workers_ends_the_run_with_its_stack(tmp_path: Path) -> N
     assert "Timeout (0:00:04)!" in run.stderr and "in test_sleeps" in run.stderr, run.stderr[-3000:]
 
 
+def test_a_hang_with_the_worker_plugin_off_ends_the_run_with_its_stack(tmp_path: Path) -> None:
+    run = _run(tmp_path, "-p", "no:xdist", "test_made.py", "-k", "quick or sleeps")
+    assert run.returncode == 1, run.stdout[-2000:] + run.stderr[-2000:]
+    assert "Timeout (0:00:04)!" in run.stderr and "in test_sleeps" in run.stderr, run.stderr[-3000:]
+
+
 def test_a_worker_that_dies_for_another_reason_is_not_called_a_hang(tmp_path: Path) -> None:
     (tmp_path / "test_dies.py").write_text(
         "import os\n\n\ndef test_dies():\n    os._exit(3)\n", encoding="utf-8"

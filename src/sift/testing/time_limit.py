@@ -112,6 +112,8 @@ def _folder(config: pytest.Config) -> Path:
     return Path(config._tmp_path_factory.getbasetemp()) / "time-limit"  # type: ignore[attr-defined]
 
 
+# The two hooks below are the worker plugin's: optional, so a run with it off still starts.
+@pytest.hookimpl(optionalhook=True)
 def pytest_configure_node(node: object) -> None:
     """Tell each worker where to say what it is running."""
     folder = _folder(node.config)  # type: ignore[attr-defined]
@@ -131,7 +133,7 @@ def _ran_out(config: pytest.Config, nodeid: str) -> tuple[float, Path] | None:
     return None
 
 
-@pytest.hookimpl(tryfirst=True)
+@pytest.hookimpl(tryfirst=True, optionalhook=True)
 def pytest_handlecrashitem(crashitem: str, report: pytest.TestReport, sched: object) -> None:
     """A worker that died at a test's limit: say so, and leave nothing to run it again."""
     config: pytest.Config = sched.config  # type: ignore[attr-defined]
