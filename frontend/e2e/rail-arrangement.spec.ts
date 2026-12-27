@@ -1,9 +1,12 @@
 /* Arranging the sidebar and surviving a reload: the arrangement is read from browser storage
  * before the first frame, which only a real page load can show. */
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin, tipsSeen } from './admin';
 import { agreed, settled } from './settled';
+
+/* A drag that ends with no drop leaves nothing in a photograph: keep the recording. */
+test.use({ trace: 'retain-on-failure' });
 
 const ORDER = 'sift.rail.order';
 const HIDDEN = 'sift.rail.hidden';
@@ -426,16 +429,43 @@ async function railAtRest(page: Page): Promise<void> {
 	);
 }
 
-/** Pick `row` up, carry it to a point, tremble, and let go. */
-async function dragTo(page: Page, row: string, to: { x: number; y: number }): Promise<void> {
+/** Pick `row` up, carry it to a point, tremble, and let go over `lit` if one is named. */
+async function dragTo(
+	page: Page,
+	row: string,
+	to: { x: number; y: number },
+	lit?: Locator
+): Promise<void> {
 	const from = await centre(page, row);
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
 	await page.mouse.move(to.x, to.y, { steps: 12 });
+	// A drag the browser never started ends with no drop, and reads as a drop that did nothing.
+	await expect(page.locator('nav.rail.carrying'), 'the row is in the air').toBeVisible();
 	await railAtRest(page);
 	await page.mouse.move(to.x, to.y + WOBBLE, { steps: 2 });
 	await railAtRest(page);
+	if (lit) await expect(lit, 'the hand is over the destination').toHaveClass(/over/);
 	await page.mouse.up();
+}
+
+/** The middle of the tallest stretch of `group` that holds nothing: no row, no button. */
+async function emptySpaceOf(group: Locator): Promise<{ x: number; y: number; height: number }> {
+	return group.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		const x = box.left + box.width / 2;
+		let best = { top: 0, height: 0 };
+		let top: number | null = null;
+		for (let y = Math.ceil(box.top); y <= box.bottom; y++) {
+			const bare = y < box.bottom && document.elementFromPoint(x, y) === el;
+			if (bare && top === null) top = y;
+			if (!bare && top !== null) {
+				if (y - top > best.height) best = { top, height: y - top };
+				top = null;
+			}
+		}
+		return { x, y: best.top + best.height / 2, height: best.height };
+	});
 }
 
 test('a row dropped in the band between the halves stays just below the rule', async ({ page }) => {
@@ -510,15 +540,12 @@ test('a row dropped in the empty space of a half stays at the end of that half',
 
 	await startArranging(page, 'Browse');
 
-	const footer = (await page.locator('nav.rail .footer').boundingBox())!;
-	const rows = page.locator('nav.rail .footer a.item');
-	const last = (await rows.last().boundingBox())!;
-	const blank = footer.y + footer.height - (last.y + last.height);
+	// Under the last row are Cancel and Done, so the space is found, not assumed.
+	const footer = page.locator('nav.rail .footer');
+	const space = await emptySpaceOf(footer);
+	expect(space.height, 'the bottom half has room that is nothing else').toBeGreaterThan(4);
 
-	await dragTo(page, 'Browse', {
-		x: footer.x + footer.width / 2,
-		y: last.y + last.height + Math.min(blank / 2, 24)
-	});
+	await dragTo(page, 'Browse', { x: space.x, y: space.y - WOBBLE / 2 }, footer);
 
 	const below = await inFooter(page);
 	expect(below[below.length - 1]).toBe('/browse');
