@@ -129,10 +129,47 @@ async function below(page: Page, at: number): Promise<number> {
 	return Math.round((line?.y ?? NaN) - (box?.y ?? NaN));
 }
 
+/** The Sift app on the computer running Sift answers with a log of its own, so there are two. */
+async function serveTheAppsLog(page: Page): Promise<void> {
+	await page.route('**/api/desktop', (route) =>
+		route.fulfill({
+			json: { has_app: true, machine: 'DESK-ONE', starts_with_windows: null, sharing: null }
+		})
+	);
+	await page.route('**/api/desktop/log?*', (route) => {
+		const { at: timestamp, level, event } = { ...lineAt(118), event: 'made.up.app' };
+		const lines = [JSON.stringify({ timestamp, level, event })];
+		return route.fulfill({ json: { lines, path: 'shell.log', size: 4_000, present: true } });
+	});
+}
+
 for (const viewport of [
 	{ width: 1524, height: 900 },
 	{ width: 375, height: 812 }
 ]) {
+	for (const logs of ['one log', 'two logs']) {
+		test(`the Logs tab shows its newest line without a scroll, ${logs} at ${viewport.width} wide`, async ({
+			page
+		}) => {
+			await signInAsAdmin(page);
+			await page.setViewportSize(viewport);
+			await serveTheLog(page, () => 120);
+			if (logs === 'two logs') await serveTheAppsLog(page);
+			await page.goto('/settings');
+			await page
+				.getByRole('link', { name: 'Tasks and Activity' })
+				.or(page.getByRole('button', { name: 'Tasks and Activity' }))
+				.first()
+				.click();
+			await page.getByRole('tab', { name: 'Logs' }).click();
+
+			await expect(theLines(page).locator('.line')).toHaveCount(logs === 'one log' ? 120 : 121);
+			await expect(lineOf(page, 119)).toBeInViewport({ ratio: 1 });
+			// The page itself stayed where it opened: its tabs are still over the log.
+			await expect(page.getByRole('tab', { name: 'Logs' })).toBeInViewport({ ratio: 1 });
+		});
+	}
+
 	test(`the log opens on its newest line at ${viewport.width} wide`, async ({ page }) => {
 		await signInAsAdmin(page);
 		await page.setViewportSize(viewport);
@@ -184,7 +221,11 @@ test('Refresh shows the new lines at the newest end and keeps the place further 
 	await refresh.click();
 	await expect(lineOf(page, 194)).toBeInViewport({ ratio: 1 });
 
-	await lineOf(page, 100).evaluate((line) => line.scrollIntoView({ block: 'start' }));
+	// The list alone is scrolled: `scrollIntoView` would move the page under it as well.
+	await lineOf(page, 100).evaluate((line) => {
+		const list = line.closest('[data-scroll-area-viewport]')!;
+		list.scrollTop += line.getBoundingClientRect().top - list.getBoundingClientRect().top - 100;
+	});
 	await expect(lineOf(page, 100)).toBeInViewport({ ratio: 1 });
 	const before = await below(page, 100);
 
@@ -194,7 +235,8 @@ test('Refresh shows the new lines at the newest end and keeps the place further 
 	await expect(lineOf(page, 229)).toBeAttached();
 	await expect(lineOf(page, 0)).toHaveCount(0);
 	await expect(lineOf(page, 229)).not.toBeInViewport();
-	await expect.poll(() => below(page, 100)).toBe(before);
+	// Within a pixel: a line's height is not a whole number of them, and a scroll is rounded.
+	await expect.poll(async () => Math.abs((await below(page, 100)) - before)).toBeLessThanOrEqual(1);
 });
 
 test('a wall says the reference in place of its own sentence, inside the window at any width', async ({

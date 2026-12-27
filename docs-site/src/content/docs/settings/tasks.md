@@ -40,7 +40,7 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 
 ## Recording something slow
 
-- <a id="activity.recorder"></a>**Record something slow**, at the top of the **Logs** tab: press **Start**, do the slow thing anywhere in Sift, then press **Stop**. While it records, **Recording** and its **Stop** stay in the top bar, and the recording ends by itself after 5 minutes.
+- <a id="activity.recorder"></a>**Record something slow**, under the log on the **Logs** tab: press **Start**, do the slow thing anywhere in Sift, then press **Stop**. While it records, **Recording** and its **Stop** stay in the top bar, and the recording ends by itself after 5 minutes.
 - Start the recording in the browser of the device where it was slow. Sift keeps what that browser timed, so a recording started on another device can't judge the network or the page.
 - **What was slow** names each cause the recording shows, with its share of the wait and a link to the setting that changes it. A cause that only happened at the same time says **At the same time**. When most of the wait has no cause in the recording, it says so and how to record it again.
 - **Save as a file** saves the recording without file names, folders, titles or addresses. The last 10 recordings are kept under **Earlier recordings**.

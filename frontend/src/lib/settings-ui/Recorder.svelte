@@ -1,5 +1,5 @@
 <script lang="ts">
-	/* `Tasks and Activity > Logs`, first: record something slow, then read what held it up. */
+	/* `Tasks and Activity > Logs`, under the log: record something slow, then read what held it up. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import {

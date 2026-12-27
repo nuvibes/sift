@@ -25,7 +25,8 @@ export const OWNED: Readonly<Record<string, Landing>> = {
 	'performance.scan_history': { tab: 'history', verb: 'ran' },
 	'activity.log': { tab: 'log' },
 	'activity.log.lines': { tab: 'log' },
-	/* The recorder and its verdict, drawn first on the Log tab. */
+	'activity.log.settings': { tab: 'log' },
+	/* The recorder and its verdict, drawn under the log on the Log tab. */
 	'activity.recorder': { tab: 'log' },
 	'activity.recorder.verdict': { tab: 'log' },
 	/* The settings the Log tab draws. */

@@ -26,6 +26,8 @@ void EVERY_LEVEL;
 export const COPY = {
 	heading: 'Logs',
 	help: 'Read the record of what Sift did, so you can find out why something went wrong.',
+	/* Over the settings that decide what goes into the log, last on the tab. */
+	settings: 'Log settings',
 	library: 'Library',
 	app: 'This app',
 	/* The app's own log on the computer running Sift, read from another computer through the server. */
@@ -81,5 +83,12 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.help,
 		keywords:
 			'logs log file critical error errors warning warnings info debug troubleshoot bug report copy download redacted personal details hide what went wrong crash diagnostics level narrow search'
+	},
+	{
+		name: COPY.settings,
+		key: 'activity.log.settings',
+		section: 'tasks',
+		show: 'log',
+		keywords: 'log settings detail detailed size limit hide personal details download log'
 	}
 ];

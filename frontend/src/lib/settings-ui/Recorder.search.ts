@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The recorder at the top of the Logs tab: its words, and what somebody can type to find it. */
+/* The recorder under the log on the Logs tab: its words, and what somebody can type to find it. */
 import { counted } from '$lib/entity/entity-counts';
 import type { Searchable } from './search';
 

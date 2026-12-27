@@ -1,6 +1,5 @@
 /* The Log's pinned day never stands over a line, and its filter stands in the controls column. */
 import { describe, expect, it } from 'vitest';
-import logsSource from './Logs.svelte?raw';
 import { compile } from 'svelte/compiler';
 
 import source from './ApplicationLog.svelte?raw';
@@ -49,14 +48,6 @@ describe('the pinned day', () => {
 		expect(line).toMatch(/--log-time: 14ch/);
 		expect(line).toMatch(/grid-template-columns: var\(--log-time\) /);
 		expect(rule('.when')).toMatch(/font-variant-numeric: tabular-nums/);
-	});
-});
-
-describe('the Log settings', () => {
-	it('are the rows of the group the heading opens, so nothing is drawn over its sentence', async () => {
-		const group = logsSource.slice(logsSource.indexOf('<SettingGroup id="activity.log"'));
-		expect(group.indexOf('<SettingsList')).toBeGreaterThan(-1);
-		expect(group.indexOf('<SettingsList')).toBeLessThan(group.indexOf('</SettingGroup>'));
 	});
 });
 

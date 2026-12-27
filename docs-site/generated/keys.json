@@ -287,6 +287,7 @@
     "activity.decisions",
     "activity.history",
     "activity.log",
+    "activity.log.settings",
     "activity.recorder",
     "activity.runs",
     "activity.saved",

@@ -1,6 +1,6 @@
 <script lang="ts">
-	/* `Tasks and Activity > Logs`: what Sift writes down, how much of it, and the end of both
-	 * logs. */
+	/* `Tasks and Activity > Logs`: the end of both logs, the recorder, and what Sift writes down
+	 * and how much of it. */
 	import { onMount } from 'svelte';
 	import { tellShell } from '$lib/desktop/shell-log-detail';
 	import SettingGroup from './SettingGroup.svelte';
@@ -30,15 +30,17 @@
 	});
 </script>
 
-<!-- First, because this tab is where somebody comes when something is slow. -->
-<Recorder />
-
-<!-- One group carrying its rows: the heading and its sentence over the settings they introduce. -->
+<!-- First, because a tab named Logs shows the log when it opens, with no scroll to reach it. -->
 <SettingGroup id="activity.log" heading={COPY.heading} help={COPY.help}>
-	<SettingsList {panel} blocks={LOG_SETTINGS} />
+	<ApplicationLog />
 </SettingGroup>
 
-<ApplicationLog />
+<Recorder />
+
+<!-- Last: set once, and read less often than the log they shape. -->
+<SettingGroup id="activity.log.settings" heading={COPY.settings}>
+	<SettingsList {panel} blocks={LOG_SETTINGS} />
+</SettingGroup>
 
 <!-- No title and no `<style>` block. The frame draws the section's title, and the tab strip above
      this says which of the section's tabs is showing. -->

@@ -48,6 +48,9 @@ vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 }));
 
 import Logs from './Logs.svelte';
+import { COPY } from './Logs.search';
+import { COPY as RECORDER } from './Recorder.search';
+import { session } from '$lib/shell/session.svelte';
 import { forgetToldShellLogDetail } from '$lib/desktop/shell-log-detail';
 
 /* jsdom has no pointer capture, and the select primitive releases it on the way down. */
@@ -100,6 +103,7 @@ afterEach(() => {
 	if (shown) unmount(shown);
 	shown = null;
 	host.remove();
+	session.viewer = undefined;
 	document.body.innerHTML = '';
 });
 
@@ -114,6 +118,26 @@ function press(element: Element | null | undefined) {
 	pressWithMouse(element);
 	flushSync();
 }
+
+it('draws the log first under the Logs heading, then the recorder, then the settings under theirs', async () => {
+	session.viewer = { role: 'admin' } as typeof session.viewer;
+	await draw('normal');
+
+	/* The headings in the order they are read, each with the block it opens. */
+	const headings = [...host.querySelectorAll('section.group h2, section.group h3')];
+	expect(headings.map((one) => one.textContent?.trim())).toEqual([
+		COPY.heading,
+		RECORDER.heading,
+		COPY.settings
+	]);
+	const [log, , settings] = headings.map((one) => one.closest('section.group')!);
+	expect(log.textContent).toContain(COPY.help);
+	expect(log.querySelector('[id="activity.log"]'), 'where a link to Logs lands').toBeTruthy();
+	expect(log.querySelector('[id="activity.log.lines"]')).toBeTruthy();
+	expect(settings.querySelector('[id="activity.log.settings"]')).toBeTruthy();
+	expect(settings.querySelector('[id="logs.detail"]')).toBeTruthy();
+	expect(settings.querySelector('[id="logs.hide_personal"]')).toBeTruthy();
+});
 
 it('tells the shell the Detail it reads, once, and again when it is read back changed', async () => {
 	await draw('detailed');

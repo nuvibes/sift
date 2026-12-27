@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (log lines are written many times a second and announced by nothing; the pane reads them again whenever the narrowing changes) */
-	/* The end of the log, on the Logs tab, under the settings that decide what goes into it. */
+	/* The end of the log, first on the Logs tab, over the settings that decide what goes into it. */
 	import { onMount, tick } from 'svelte';
 	import {
 		Button,
@@ -411,7 +411,6 @@
 	.log {
 		display: grid;
 		gap: var(--space-3);
-		margin-block-end: var(--space-4);
 	}
 
 	/* What the list holds, in a sentence: which machine's file each mark stands for, which is
