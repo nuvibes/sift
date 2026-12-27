@@ -431,7 +431,7 @@ async function refusalOf(response: Response): Promise<ApiError> {
 	const ours =
 		reference === undefined
 			? messageFor(response.status)
-			: `Something went wrong in Sift. Reference: ${reference}`;
+			: `Something went wrong in Sift. Reference: ${reference}.`;
 	return new ApiError(
 		response.status,
 		inWords ?? ours,

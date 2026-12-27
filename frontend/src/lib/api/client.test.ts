@@ -217,7 +217,7 @@ describe('a fault in Sift itself', () => {
 		const error = await failure(api.get(ANY_PATH));
 
 		expect(error.reference).toBe(REFERENCE);
-		expect(error.message).toBe(`Something went wrong in Sift. Reference: ${REFERENCE}`);
+		expect(error.message).toBe(`Something went wrong in Sift. Reference: ${REFERENCE}.`);
 	});
 
 	it('has none where the header is missing, or is not one Sift wrote', async () => {

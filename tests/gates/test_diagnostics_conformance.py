@@ -168,6 +168,8 @@ SAFE_REQUEST_FIELDS = frozenset(
         "status",
         "duration_ms",
         "correlation_id",
+        # Why a route answered 500: no home folder or username in it, whatever the log's setting.
+        "reason",
     }
 )
 

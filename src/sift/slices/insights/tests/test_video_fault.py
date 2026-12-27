@@ -35,7 +35,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 def test_a_video_that_cannot_be_made_leaves_an_error_line(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The route answers 500 itself, and the reference it answers with finds the line at Error."""
+    """The route answers 500 itself: its reference finds one line at Error, which says why."""
     app = client.app
     assert isinstance(app, FastAPI)
     database = app.state.database
@@ -55,9 +55,8 @@ def test_a_video_that_cannot_be_made_leaves_an_error_line(
 
     assert answer.status_code == 500, answer.text
     reference = answer.headers["x-correlation-id"]
-    said = [
-        (one.levelname, one.msg["route"])
-        for one in caplog.records
-        if isinstance(one.msg, dict) and one.msg.get("correlation_id") == reference
-    ]
-    assert said == [("ERROR", "/insights/recaps/{recap_id}/video")]
+    lines = [one.msg for one in caplog.records if isinstance(one.msg, dict)]
+    (line,) = (one for one in lines if one.get("correlation_id") == reference)
+    assert (line["level"], line["route"]) == ("error", "/insights/recaps/{recap_id}/video")
+    assert "no-such-ffmpeg" in line["reason"]
+    assert [one for one in lines if "no-such-ffmpeg" in str(one)] == [line], "said once"

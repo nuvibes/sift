@@ -56,7 +56,7 @@ describe('what it says and how it says it', () => {
 describe('a fault in Sift itself, which its log can explain', () => {
 	const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
 	const OWN = "Folders couldn't be loaded. Try again in a moment.";
-	const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}`;
+	const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
 	const fault = () =>
 		new ApiError(500, SAID, undefined, undefined, false, false, undefined, REFERENCE);
 	const signedInAs = (role: Viewer['role']) => (session.viewer = { id: 'u1', role } as Viewer);
@@ -65,7 +65,8 @@ describe('a fault in Sift itself, which its log can explain', () => {
 		signedInAs('admin');
 		const line = render(OWN, fault());
 
-		expect(words(line)).toBe(`${SAID} Open the log`);
+		// A sentence with its full stop, a space, then the link: never tight against the reference.
+		expect(line?.textContent?.trim()).toBe(`${SAID} Open the log`);
 		expect(line?.getAttribute('role')).toBe('alert');
 		expect(line?.querySelector('a')?.getAttribute('href')).toBe(
 			`/settings/tasks?show=log&find=${REFERENCE}#activity.log.lines`

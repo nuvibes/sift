@@ -556,6 +556,33 @@ def test_any_500_leaves_one_error_line_under_the_reference_it_answered_with(
         assert len(louder) == (level == "ERROR"), "one fault is one line"
 
 
+@pytest.mark.parametrize("home", ["/home/somebody", "C:\\Users\\somebody"])
+def test_the_reason_a_route_raises_its_500_from_is_on_the_request_s_line_without_a_name(
+    client: TestClient, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, home: str
+) -> None:
+    """Even with personal details kept in the log: a request's line is one that can be shared."""
+    app = client.app
+    assert isinstance(app, FastAPI)
+    monkeypatch.setattr("sift.kernel.log._redact_personal", False)
+
+    @app.get("/api/answers/{status}")
+    async def answers(status: int) -> None:
+        raise HTTPException(status, "Sift couldn't do that.") from OSError(f"{home}/t is full")
+
+    # Ahead of the catch-all, which is registered last and would answer its own 404.
+    app.router.routes.insert(0, app.router.routes.pop())
+
+    with caplog.at_level(logging.INFO, logger="sift"):
+        answers_given = [client.get(f"/api/answers/{status}") for status in (500, 409)]
+
+    assert all("full" not in one.text for one in answers_given), "for the log alone"
+    lines = [one.msg for one in caplog.records if isinstance(one.msg, dict)]
+    fault, refusal = (one for one in lines if one.get("route") == "/api/answers/{status}")
+    assert fault["reason"].endswith(" is full")
+    assert "somebody" not in fault["reason"]
+    assert "reason" not in refusal
+
+
 def test_a_machine_that_cannot_load_the_vector_add_on_still_boots_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:

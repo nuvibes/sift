@@ -8,7 +8,7 @@ import { csrfOf } from './seed';
  * answered here, and so is the log: the server these tests run writes no such line. */
 
 const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
-const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}`;
+const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
 const PERSON = '/people/fault-1';
 
 async function failThePerson(page: Page): Promise<void> {

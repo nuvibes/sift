@@ -60,6 +60,7 @@ from sift.kernel.log import (
     stop_writing,
     tell_the_shell,
 )
+from sift.kernel.redaction import hide_identity
 from sift.kernel.told_outside import text_told
 from sift.kernel.version import app_version
 from sift.kernel.wire import Refused
@@ -121,10 +122,18 @@ HSTS_HEADER_NAME = "strict-transport-security"
 HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains"
 
 
+#: The most of a 500's reason kept on its line: a tool's own last words can be long.
+_REASON_CAP = 400
+
+
 def _add_refusal_handler(app: FastAPI) -> None:
     @app.exception_handler(HTTPException)
     async def _refused(request: Request, exc: HTTPException) -> Response:
         """A refusal as its route wrote it, quoting no path in an answer going outside."""
+        if exc.status_code == 500 and exc.__cause__ is not None:
+            # What the route raised it from, for the request's own line and never for the answer.
+            # Names go whatever the log's setting: that line is one that can always be shared.
+            request.state.reason = hide_identity(str(exc.__cause__))[:_REASON_CAP]
         if isinstance(exc.detail, str):
             exc = HTTPException(exc.status_code, text_told(exc.detail), exc.headers)
         return await http_exception_handler(request, exc)
@@ -207,6 +216,7 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
         # A route's own 500 is a fault too, found at Error by the reference its answer carries. A
         # bug's never comes here: it is raised past this, and `_unhandled_error` writes its line.
         say = log.error if response.status_code == 500 else log.info
+        reason = getattr(request.state, "reason", None)
         say(
             "http.request",
             method=request.method,
@@ -214,6 +224,7 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
             status=response.status_code,
             duration_ms=round((time.perf_counter() - started) * 1000, 2),
             correlation_id=correlation_id,
+            **({} if reason is None else {"reason": reason}),
         )
         response.headers["x-correlation-id"] = correlation_id
         return response

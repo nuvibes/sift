@@ -376,7 +376,7 @@ def test_an_admin_is_never_charged_for_a_name_that_is_taken(client: TestClient) 
 def test_a_password_change_a_damaged_key_stops_leaves_an_error_line(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The route answers 500 itself, and the reference it answers with finds the line at Error."""
+    """The route answers 500 itself: its reference finds one line at Error, which says why."""
     user_id = sign_in(client, "admin")
     with sqlite3.connect(db_path(client)) as db:
         db.execute("UPDATE users SET mk_wrapped = ? WHERE id = ?", (b"not-a-key", user_id))
@@ -390,8 +390,8 @@ def test_a_password_change_a_damaged_key_stops_leaves_an_error_line(
     assert answer.status_code == 500, answer.text
     reference = answer.headers["x-correlation-id"]
     said = [
-        (one.levelname, one.msg["route"])
+        (one.levelname, one.msg["route"], one.msg.get("reason"))
         for one in caplog.records
         if isinstance(one.msg, dict) and one.msg.get("correlation_id") == reference
     ]
-    assert said == [("ERROR", "/auth/password")]
+    assert said == [("ERROR", "/auth/password", "the stored key could not be re-wrapped")]

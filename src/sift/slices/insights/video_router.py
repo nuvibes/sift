@@ -21,13 +21,10 @@ from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
 from sift.kernel.front_door import Pace, pace_of, too_fast
-from sift.kernel.log import get_logger
 from sift.kernel.media import FFmpegError, render_node
 from sift.kernel.wiring import Part
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.insights import store, video
-
-log = get_logger(__name__)
 
 router = APIRouter(tags=["insights"])
 
@@ -95,7 +92,6 @@ async def recap_video(
                 device=render_node(),
             )
         except FFmpegError as failure:
-            log.warning("insights.recap_video_failed", detail=str(failure)[:400])
             raise HTTPException(
                 status.HTTP_500_INTERNAL_SERVER_ERROR, "Sift couldn't create the video."
             ) from failure
