@@ -237,6 +237,27 @@ async def test_a_handshake_not_done_in_time_is_a_failed_connection() -> None:
         assert said == ["refused"]
 
 
+async def test_a_dial_whose_handshake_is_never_answered_fails_in_its_own_time() -> None:
+    """The guest's limit, not the host's: a listener that takes the connection and says nothing."""
+    held: list[asyncio.StreamWriter] = []
+
+    async def silent(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        held.append(writer)
+
+    server = await asyncio.start_server(silent, "127.0.0.1", 0)
+    port = int(server.sockets[0].getsockname()[1])
+    try:
+        with pytest.raises(lock.LockFailed):
+            await asyncio.wait_for(
+                lock.dial("127.0.0.1", port, None, lock.client_context(_KEY), seconds=0.3),
+                EVENTUALLY_SECONDS,
+            )
+    finally:
+        for writer in held:
+            writer.close()
+        server.close()
+
+
 def test_a_key_that_is_not_thirty_two_bytes_is_refused() -> None:
     with pytest.raises(ValueError, match="32 bytes"):
         lock.client_context(b"\x11" * 31)
