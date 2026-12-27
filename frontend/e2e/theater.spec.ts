@@ -860,20 +860,24 @@ test('leaving full screen from a 1x1 Portrait cell, the cell moves one way only'
 	await settled(page);
 	await stopped(page, cells(page).first());
 
-	/* Read after each paint, so a frame that draws the cell back up is seen. */
+	/* Where each frame DRAWS the cell: an observer's first box is taken as the frame is drawn, after
+	   everything the page did to it. A timer can run between two frames, when the browser has left
+	   full screen and the page has not heard yet, and reads a place that is never drawn. */
 	const sampling = page.evaluate(
 		() =>
 			new Promise<number[]>((resolve) => {
 				const tops: number[] = [];
-				const frame = () =>
-					setTimeout(() => {
-						const cell = document.querySelector('section[aria-label="Cell 1"]')!;
-						tops.push(cell.getBoundingClientRect().top);
+				const frame = () => {
+					const drawn = new IntersectionObserver(([cell]) => {
+						drawn.disconnect();
+						tops.push(cell.boundingClientRect.top);
 						const moved = tops.some((top) => top !== tops[0]);
 						const still = moved && tops.slice(-30).every((top) => top === tops.at(-1));
 						if (still || tops.length > 600) resolve(tops);
 						else requestAnimationFrame(frame);
 					});
+					drawn.observe(document.querySelector('section[aria-label="Cell 1"]')!);
+				};
 				requestAnimationFrame(frame);
 			})
 	);
@@ -881,6 +885,7 @@ test('leaving full screen from a 1x1 Portrait cell, the cell moves one way only'
 	const tops = await sampling;
 
 	const back = tops.slice(1).map((top, at) => top - tops[at]);
+	expect(Math.max(...back), 'the cell did not move when full screen was left').toBeGreaterThan(0);
 	expect(
 		Math.min(...back),
 		`a step moved the cell back: ${back.join(', ')}`
