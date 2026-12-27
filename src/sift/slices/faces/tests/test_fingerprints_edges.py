@@ -18,8 +18,9 @@ from sift.kernel.db import Database
 from sift.kernel.workbench import Recorded
 from sift.slices.faces import jobs as face_jobs
 from sift.slices.faces import settings as face_settings
+from sift.slices.faces import tuning
 from sift.slices.faces.models import Origin as FaceOrigin
-from sift.slices.faces.models import ScanStatus
+from sift.slices.faces.models import ScanStatus, Vector
 from sift.slices.faces.receipts import FINGERPRINTS_QUEUE
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.service_fingerprints import (
@@ -30,7 +31,7 @@ from sift.slices.faces.service_fingerprints import (
     place,
 )
 from sift.slices.faces.store import Store
-from sift.slices.faces.tests.conftest import FakePreferences, make_person, person_vector
+from sift.slices.faces.tests.conftest import FakePreferences, make_person, person_vector, unit
 from sift.slices.faces.tests.test_packs import a_pack
 from sift.slices.faces.tests.test_people_from_files import (
     RECOGNIZER,
@@ -59,6 +60,17 @@ def test_faces_it_cannot_compare_place_nobody() -> None:
     assert place(held, [hers], left_out={"t1"}) == []
     assert place(held, [elsewhere]) == []
     assert place(held, [hers]) == [Placement(entry_id="a", faces=1, person_id=None, pile_id="g")]
+
+
+def test_an_entry_that_looks_like_another_keeps_the_higher_line() -> None:
+    def described(entry_id: str, vector: Vector) -> list[tuple[str, bytes]]:
+        return [_row(entry_id, vector)] * tuning.STRONG_REFERENCES
+
+    alike = unit([0.5, 0.0, 0.0, 0.75**0.5, 0.0, 0.0, 0.0, 0.0])
+    rows = [*described("a", person_vector(0)), *described("b", alike)]
+    held = held_from([*rows, *described("c", person_vector(5))], bar=0.6)
+
+    assert held.bars.tolist() == pytest.approx([0.6, 0.6, 0.5])
 
 
 def test_a_group_described_by_another_model_is_asked_nothing() -> None:

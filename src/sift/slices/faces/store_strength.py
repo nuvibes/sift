@@ -10,7 +10,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
 from sift.kernel.db import Connection
 from sift.kernel.sql_splice import splice
-from sift.slices.faces.models import Attribution, Origin
+from sift.slices.faces.models import GIVEN_BY_A_PERSON, Attribution, Origin
 from sift.slices.faces.store_models import ModelsStore
 
 
@@ -80,9 +80,9 @@ _BY_ATTRIBUTION = {
     "no": "no",
 }
 
-#: How many more faces Sift may file of her itself: never more than people confirmed of her.
+#: How many more faces Sift may file of her itself: never more than people gave of her.
 _ROOM = (
-    "SELECT COALESCE(SUM(origin = ?), 0) - COALESCE(SUM(origin = ?), 0) AS room "
+    "SELECT COALESCE(SUM(origin IN (?, ?, ?)), 0) - COALESCE(SUM(origin = ?), 0) AS room "
     "FROM face_references WHERE person_id = ?"
 )
 
@@ -110,20 +110,20 @@ class StrengthStore(ModelsStore):
 
     async def room_for_picks_on(self, connection: Connection, person_id: str) -> int:
         """How many faces Sift may still file as her references itself, inside the caller's write:
-        her confirmed pictures less the ones it filed already, never below none."""
+        the pictures people gave less the ones it filed already, never below none."""
         rows = list(
             await connection.execute_fetchall(
-                _ROOM, (Origin.CONFIRMED.value, Origin.RECOGNIZED.value, person_id)
+                _ROOM, (*GIVEN_BY_A_PERSON, Origin.RECOGNIZED.value, person_id)
             )
         )
         return max(0, int(rows[0]["room"])) if rows else 0
 
     async def picks_over_cap(self) -> list[tuple[str, int]]:
-        """The people with more of Sift's own picks than confirmed pictures, and by how many."""
+        """The people with more of Sift's own picks than pictures people gave, and by how many."""
         rows = await self._db.fetch_all(
-            "SELECT person_id, SUM(origin = ?) - SUM(origin = ?) AS over FROM face_references "
-            "WHERE origin IN (?, ?) GROUP BY person_id HAVING over > 0 ORDER BY person_id",
-            (Origin.RECOGNIZED.value, Origin.CONFIRMED.value) * 2,
+            "SELECT person_id, SUM(origin = ?) - SUM(origin IN (?, ?, ?)) AS over "
+            "FROM face_references GROUP BY person_id HAVING over > 0 ORDER BY person_id",
+            (Origin.RECOGNIZED.value, *GIVEN_BY_A_PERSON),
         )
         return [(str(row["person_id"]), int(row["over"])) for row in rows]
 

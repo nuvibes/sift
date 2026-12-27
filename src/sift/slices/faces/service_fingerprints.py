@@ -38,8 +38,8 @@ from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACIAL_FINGERPRINTS, Subject
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Reversal, Worded
+from sift.slices.faces import matching, tuning
 from sift.slices.faces import settings as face_settings
-from sift.slices.faces import tuning
 from sift.slices.faces.models import Attribution
 from sift.slices.faces.receipts import FINGERPRINTS_QUEUE
 from sift.slices.faces.service_matching import MatchingMixin
@@ -136,7 +136,7 @@ class FingerprintsRun:
 def held_from(rows: Sequence[tuple[str, bytes]], *, bar: float) -> Held:
     """One description per entry, the middle of its faces scaled back to unit length (as a person's
     references are blended for matching), and its bar: `tuning.bar_for` over how many faces it
-    holds, so an entry of twenty pictures is trusted as a person of twenty references is."""
+    holds and whether another entry looks like it, as a person's is."""
     grouped: dict[str, list[bytes]] = {}
     for entry_id, raw in rows:
         grouped.setdefault(entry_id, []).append(raw)
@@ -151,10 +151,16 @@ def held_from(rows: Sequence[tuple[str, bytes]], *, bar: float) -> Held:
         middle = stacked.mean(axis=0)
         length = float(np.linalg.norm(middle))
         middles.append(middle / length if length > 0 else middle)
+    vectors = np.asarray(middles, dtype=np.float32)
+    alike = matching.look_alikes(entries, vectors)
     bars = np.asarray(
-        [tuning.bar_for(len(grouped[entry_id]), bar=bar) for entry_id in entries], dtype=np.float32
+        [
+            tuning.bar_for(len(grouped[entry_id]), bar=bar, look_alike=entry_id in alike)
+            for entry_id in entries
+        ],
+        dtype=np.float32,
     )
-    return Held(entries=entries, vectors=np.asarray(middles, dtype=np.float32), bars=bars)
+    return Held(entries=entries, vectors=vectors, bars=bars)
 
 
 def place(held: Held, faces: Sequence[Face], *, left_out: Collection[str] = ()) -> list[Placement]:

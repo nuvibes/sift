@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A person's strength is the library's own rate, and Sift files no more of its own picks of her
-than people confirmed."""
+than pictures people gave."""
 
 from __future__ import annotations
 
@@ -107,7 +107,7 @@ async def test_her_reading_counts_her_pictures_by_origin_and_her_faces_by_outcom
     assert wall.counted == strength.counted
 
 
-async def test_sift_files_no_more_of_its_own_picks_than_people_confirmed(
+async def test_sift_files_no_more_of_its_own_picks_than_people_gave(
     store: Store, person: str
 ) -> None:
     await _reference(store, person, FaceOrigin.CONFIRMED, 1)
@@ -119,6 +119,24 @@ async def test_sift_files_no_more_of_its_own_picks_than_people_confirmed(
     made = await store.add_recognized_references(person, faces, recognizer="test-recognizer")
 
     assert list(made) == ["track 0"]
+
+
+async def test_the_pictures_a_person_gave_are_counted_whatever_way_they_came(
+    service: FaceService, store: Store, person: str
+) -> None:
+    for index, origin in enumerate(FaceOrigin):
+        await _reference(store, person, origin, index)
+    faces = [
+        (f"track {n}", f"file {n}", person_vector(0, 20 + n), 0.9, f"pick {n}".encode(), 120)
+        for n in range(4)
+    ]
+
+    assert await store.given_reference_counts(recognizer="test-recognizer") == {person: 3}
+    assert await store.given_reference_counts(recognizer="another") == {}
+    # One pick is held already.
+    made = await store.add_recognized_references(person, faces, recognizer="test-recognizer")
+    assert list(made) == ["track 0", "track 1"]
+    assert await store.picks_over_cap() == []
 
 
 async def test_picks_past_the_cap_go_oldest_first_with_a_history_line(

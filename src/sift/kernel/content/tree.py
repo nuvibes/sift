@@ -5,7 +5,7 @@ The chain of folder names is built by one recursive query rather than a walk per
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.db import Connection, Database, in_clause
@@ -62,29 +62,6 @@ SELECT DISTINCT an.ancestor_id AS folder, l.asset_id AS id
 """
 
 _FOLDERS_PER_ASK = 500
-
-# Who each file's folders were answered as, up the ancestry, present copies only.
-_PEOPLE_ANSWERED_FOR = """
-SELECT DISTINCT l.asset_id AS asset_id, fp.person_id AS person_id
-  FROM asset_locations AS l
-  JOIN folder_ancestry AS an ON an.folder_id = l.folder_id
-  JOIN folder_people AS fp ON fp.folder_id = an.ancestor_id
- WHERE l.asset_id IN (?*) AND l.status = 'present'
-"""
-
-_FILES_PER_ASK = 500
-
-
-async def people_answered_for(db: Database, asset_ids: Iterable[str]) -> dict[str, frozenset[str]]:
-    """The people each file's folders were answered as, by file; a file under none is absent."""
-    wanted = list(dict.fromkeys(asset_ids))
-    found: dict[str, set[str]] = {}
-    for start in range(0, len(wanted), _FILES_PER_ASK):
-        sql, params = in_clause(_PEOPLE_ANSWERED_FOR, wanted[start : start + _FILES_PER_ASK])
-        for row in await db.fetch_all(sql, tuple(params)):
-            found.setdefault(str(row["asset_id"]), set()).add(str(row["person_id"]))
-    return {asset_id: frozenset(people) for asset_id, people in found.items()}
-
 
 # Names of the files directly in one folder, apart from those below it.
 _FILENAMES_IN = """

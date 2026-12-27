@@ -17,6 +17,9 @@ from sift.slices.faces import tuning
 from sift.slices.faces.clustering import agglomerate
 from sift.slices.faces.models import Attribution, Match, Origin, Reference, Vector
 
+#: Rows compared with everybody at a time, so the scores never fill memory.
+_BLOCK = 1024
+
 
 @dataclass(frozen=True, slots=True)
 class Gallery:
@@ -28,7 +31,9 @@ class Gallery:
     starters_only: frozenset[str] = frozenset()
     """Who is described by STARTER pictures alone (`Origin.SEED`): the people a match may only be
     asked about. Worked out from the same rows the vectors are, so the gallery and the rule about
-    it cannot come from two reads that disagree. See `FaceService._attach_bar`."""
+    it cannot come from two reads that disagree. See `service_matching._attach_bar`."""
+    look_alikes: frozenset[str] = frozenset()
+    """Who somebody else here looks like (`look_alikes`). Only `assembled` works it out."""
 
     def __len__(self) -> int:
         return len(self.people)
@@ -147,16 +152,32 @@ def gallery_blocks(
     }
 
 
+def look_alikes(people: Sequence[str], vectors: np.ndarray) -> frozenset[str]:
+    """Everybody with a row `tuning.LOOK_ALIKE` or more alike to a row of somebody else's."""
+    if len(people) == 0:
+        return frozenset()
+    who = np.unique(np.asarray(people), return_inverse=True)[1]
+    found: set[str] = set()
+    for start in range(0, len(people), _BLOCK):
+        near = vectors[start : start + _BLOCK] @ vectors.T >= tuning.LOOK_ALIKE
+        near &= who[start : start + _BLOCK, None] != who[None, :]
+        found.update(people[start + int(row)] for row in np.flatnonzero(near.any(axis=1)))
+    return frozenset(found)
+
+
 def assembled(blocks: Mapping[str, PersonBlock]) -> tuple[Gallery, dict[str, int]]:
     """The gallery a whole build makes from these people's parts, in its order, and each
     person's count of her own references this model measured (absent rather than zero)."""
     order = sorted(blocks)
     if not order:
         return Gallery(people=(), vectors=np.zeros((0, 0), dtype=np.float32)), {}
+    people = tuple(person for person in order for _ in range(len(blocks[person].vectors)))
+    vectors = np.concatenate([blocks[person].vectors for person in order])
     gallery = Gallery(
-        people=tuple(person for person in order for _ in range(len(blocks[person].vectors))),
-        vectors=np.concatenate([blocks[person].vectors for person in order]),
+        people=people,
+        vectors=vectors,
         starters_only=frozenset(person for person in order if blocks[person].starters_only),
+        look_alikes=look_alikes(people, vectors),
     )
     return gallery, {person: blocks[person].own for person in order if blocks[person].own}
 
@@ -208,11 +229,12 @@ def verdict(
     match: Match | None,
     *,
     attach_above: float = tuning.AUTO_APPLY_CONFIDENCE,
+    ask_above: float = tuning.SUGGEST_CONFIDENCE,
 ) -> Attribution | None:
-    """What to do about a match: attach it, offer it, or nothing, against the bar handed in."""
+    """What to do about a match: attach it, offer it, or nothing, against the bars handed in."""
     if match is None:
         return None
     # The top of the scale is never: single precision can put a match a hair over one.
-    if attach_above >= tuning.ALWAYS_ASK:
-        return Attribution.SUGGESTED
-    return Attribution.MATCHED if match.confidence >= attach_above else Attribution.SUGGESTED
+    if attach_above < tuning.ALWAYS_ASK and match.confidence >= attach_above:
+        return Attribution.MATCHED
+    return Attribution.SUGGESTED if match.confidence >= ask_above else None

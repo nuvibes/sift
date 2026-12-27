@@ -91,6 +91,7 @@ def test_rejecting_everybody_leaves_nobody_to_match() -> None:
 def test_a_confident_match_is_attached_and_a_doubtful_one_is_only_offered() -> None:
     assert matching.verdict(Match("ada", 0.95)) is Attribution.MATCHED
     assert matching.verdict(Match("ada", 0.5)) is Attribution.SUGGESTED
+    assert matching.verdict(Match("ada", 0.4)) is None
     assert matching.verdict(None) is None
 
 
@@ -100,13 +101,15 @@ def test_the_bar_drops_only_once_sift_knows_somebody_well() -> None:
     assert tuning.bar_for(0) == tuning.AUTO_APPLY_CONFIDENCE
     assert tuning.bar_for(tuning.STRONG_REFERENCES - 1) == tuning.AUTO_APPLY_CONFIDENCE
     assert tuning.bar_for(tuning.STRONG_REFERENCES) == tuning.STRONG_APPLY_CONFIDENCE
-    assert tuning.bar_for(200) == tuning.STRONG_APPLY_CONFIDENCE
+    assert tuning.bar_for(200) == tuning.STRONG_APPLY_CONFIDENCE == 0.5
+    assert tuning.bar_for(200, look_alike=True) == tuning.AUTO_APPLY_CONFIDENCE == 0.6
+    assert tuning.LEARNING_CONFIDENCE == 0.6
 
 
 def test_what_a_strong_gallery_earns_is_a_relaxation_of_whatever_bar_is_in_force() -> None:
     """The setting is moved, not replaced, so an admin's raised bar is kept."""
     assert tuning.bar_for(0, bar=0.8) == 0.8
-    assert tuning.bar_for(20, bar=0.8) == pytest.approx(0.75)
+    assert tuning.bar_for(20, bar=0.8) == pytest.approx(0.7)
     # Never below the suggest line, or suggestions would become attachments.
     assert tuning.bar_for(20, bar=tuning.SUGGEST_CONFIDENCE) == tuning.SUGGEST_CONFIDENCE
 
@@ -444,3 +447,30 @@ def test_a_gallery_from_rows_is_the_gallery_from_references() -> None:
         assert np.allclose(from_rows.vectors, whole.vectors, atol=1e-6)
         assert from_rows.starters_only == whole.starters_only == frozenset({"cy"})
     assert len(matching.build_gallery_rows([])) == 0
+
+
+def test_two_people_whose_blends_are_alike_are_look_alikes_and_nobody_is_their_own() -> None:
+    alike = blend(tuning.LOOK_ALIKE + 0.01, (1 - (tuning.LOOK_ALIKE + 0.01) ** 2) ** 0.5)
+    apart = blend(tuning.LOOK_ALIKE - 0.01, (1 - (tuning.LOOK_ALIKE - 0.01) ** 2) ** 0.5)
+    ada, cy = person_vector(0), person_vector(4)
+
+    def found(*rows: tuple[str, Vector]) -> frozenset[str]:
+        return matching.look_alikes(
+            [who for who, _ in rows], np.asarray([row for _, row in rows], dtype=np.float32)
+        )
+
+    assert found(("ada", ada), ("bea", alike), ("cy", cy)) == {"ada", "bea"}
+    assert found(("ada", ada), ("bea", apart), ("cy", cy)) == frozenset()
+    assert found(("ada", ada), ("ada", alike), ("cy", cy)) == frozenset()
+
+
+def test_the_look_alikes_are_worked_out_with_the_gallery() -> None:
+    alike = blend(0.5, 0.75**0.5)
+    rows = [
+        (who, Origin.ADDED.value, recognize.pack(vector))
+        for who, vector in (("ada", person_vector(0)), ("bea", alike), ("cy", person_vector(4)))
+    ]
+
+    gallery, _counts = matching.assembled(matching.gallery_blocks(rows))
+
+    assert gallery.look_alikes == {"ada", "bea"}

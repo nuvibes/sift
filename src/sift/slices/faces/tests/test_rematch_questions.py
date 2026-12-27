@@ -859,7 +859,7 @@ async def test_with_nothing_recording_the_questions_still_go_back(
 
 
 async def _confirmed(store: Store, person_id: str, vector: Vector, pictures: int = 2) -> None:
-    """Pictures of her people confirmed (`Origin.CONFIRMED`), the only ones the two rules count."""
+    """Pictures of her people confirmed (`Origin.CONFIRMED`)."""
     for index in range(pictures):
         await store.add_reference(
             person_id,
@@ -927,7 +927,7 @@ async def test_a_groups_questions_about_somebody_well_known_are_named_in_one_lin
         assert await _asked_by(temp_db, track_id) == "undone"
 
 
-async def test_a_groups_question_stays_one_while_too_few_faces_of_her_were_confirmed(
+async def test_a_groups_question_stays_one_while_people_gave_too_few_pictures_of_her(
     service: FaceService,
     store: Store,
     person: str,
@@ -936,11 +936,19 @@ async def test_a_groups_question_stays_one_while_too_few_faces_of_her_were_confi
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Only CONFIRMED pictures count: a folder's pictures, however many, do not name a group."""
-    monkeypatch.setattr(tuning, "GROUP_NAMING_REFERENCES", 2)
+    """Sift's own picks do not count towards the pictures a group's name needs."""
+    monkeypatch.setattr(tuning, "GROUP_NAMING_REFERENCES", 3)
+    monkeypatch.setattr(tuning, "LEARNING_REFERENCES", 1000)
     monkeypatch.setattr(tuning, "AUTO_APPLY_CONFIDENCE", 0.55)
-    await _described(store, person, person_vector(0), pictures=3)
-    await _confirmed(store, person, person_vector(0), pictures=1)
+    await _confirmed(store, person, person_vector(0))
+    await store.add_reference(
+        person,
+        vector=person_vector(0),
+        quality=1.0,
+        crop=b"a pick",
+        origin=FaceOrigin.RECOGNIZED,
+        recognizer="test-recognizer",
+    )
     track_id = await _one_face(store, picture.asset.id, AT_57)
     await _group_questions(store, person, [track_id])
 

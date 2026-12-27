@@ -16,7 +16,6 @@ from sift.kernel.access import (
 from sift.kernel.access.merging import staying
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing
-from sift.kernel.content.tree import people_answered_for
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
@@ -25,6 +24,7 @@ from sift.slices.faces.models import (
     Attribution,
     Reference,
 )
+from sift.slices.faces.schema_kept import FILED_BY_A_PASS
 from sift.slices.faces.store_pictures import (
     PicturesStore,
 )
@@ -58,8 +58,14 @@ SELECT c.person_id AS person_id, p.name AS name, c.faces AS faces, c.starters AS
     STAYS=staying("'person'", "p.id"),
 )
 
-#: How many files `answered_by_folders` reads in one turn of the event loop.
+#: How many files `filed_by_a_pass` reads in one turn of the event loop.
 _FILES_A_TURN = 2000
+
+_FILED_UNDER = (
+    "SELECT ap.asset_id, ap.person_id FROM json_each(?) AS f "
+    "CROSS JOIN asset_people AS ap ON ap.asset_id = f.value "
+    "WHERE ap.source IN (SELECT value FROM json_each(?))"
+)
 
 #: The references a comparison may be made against: all of somebody's own, and her starters only
 #: while in use AND she has no own reference under the same model (a merge or a model change can
@@ -315,12 +321,14 @@ class PeopleStore(PicturesStore):
                 found[alias] = next(iter(people))
         return found
 
-    async def answered_by_folders(self, asset_ids: Iterable[str]) -> dict[str, frozenset[str]]:
-        """Who the folders each file sits in were answered as, by file; a file under none is
-        absent. Read a bounded number of files a turn: a rematch asks for every unnamed face's
-        file, and the rows are gathered on the event loop."""
+    async def filed_by_a_pass(self, asset_ids: Iterable[str]) -> dict[str, frozenset[str]]:
+        """Whom a pass filed each file under (`FILED_BY_A_PASS`); a file under nobody is absent.
+        Read a bounded number of files a turn: the rows are gathered on the event loop."""
         wanted = await asyncio.to_thread(lambda: list(dict.fromkeys(asset_ids)))
-        found: dict[str, frozenset[str]] = {}
+        found: dict[str, set[str]] = {}
         for start in range(0, len(wanted), _FILES_A_TURN):
-            found.update(await people_answered_for(self._db, wanted[start : start + _FILES_A_TURN]))
-        return found
+            page = json.dumps(wanted[start : start + _FILES_A_TURN])
+            rows = await self._db.fetch_all(_FILED_UNDER, (page, json.dumps(FILED_BY_A_PASS)))
+            for row in rows:
+                found.setdefault(str(row["asset_id"]), set()).add(str(row["person_id"]))
+        return {asset_id: frozenset(people) for asset_id, people in found.items()}

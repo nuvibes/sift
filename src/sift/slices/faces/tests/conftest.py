@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-import sift.slices.suggestions.schema  # matching reads the folders' answers
+import sift.slices.suggestions.schema  # a test answers a file's folder
 import sift.slices.workbench.schema  # noqa: F401  (a scan records a ledger event; the table must exist)
 from sift.kernel.access import Repository
 from sift.kernel.config import Settings

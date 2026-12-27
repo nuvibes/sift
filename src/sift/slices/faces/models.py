@@ -77,6 +77,10 @@ class Origin(StrEnum):
     RECOGNIZED = "recognized"
 
 
+#: The references a person gave: never a starter, and never one Sift filed itself.
+GIVEN_BY_A_PERSON = (Origin.ADDED, Origin.PACK, Origin.CONFIRMED)
+
+
 class PileStatus(StrEnum):
     """A group of unidentified faces, waiting to be named or set aside (still listed)."""
 

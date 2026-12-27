@@ -87,31 +87,55 @@ def _attach_bar(
     gallery: matching.Gallery,
     counts: Mapping[str, int],
     setting: float,
-    answered: Collection[str] = (),
+    filed: Collection[str] = (),
 ) -> float:
     """How sure a match to this person has to be before Sift names the face without asking.
 
     `tuning.bar_for` over her own references at the install's setting, but `ALWAYS_ASK` for
-    somebody known by STARTER pictures alone (`Gallery.starters_only`, linked on a name), and for
-    a face in a file whose folders were answered as other people (`answered`): a likeness does not
-    overrule the folder's standing answer on its own, so the face is asked about. A face
+    somebody known by STARTER pictures alone (`Gallery.starters_only`, linked on a name), and
+    `tuning.CORROBORATED_CONFIDENCE` where a pass filed the file under her (`filed`). A face
     turned past the quality bar's angle (`quality.asked_only`) meets the same bar as any other: the
     bar is a likeness to her pictures, and a turned face that clears it is as much her as a
-    square-on one. One function for the three places a match is judged.
+    square-on one.
     """
-    if person_id in gallery.starters_only or (answered and person_id not in answered):
-        return tuning.bar_for(counts.get(person_id, 0), bar=tuning.ALWAYS_ASK)
-    return tuning.bar_for(counts.get(person_id, 0), bar=setting)
+    if person_id in gallery.starters_only or setting >= tuning.ALWAYS_ASK:
+        return tuning.ALWAYS_ASK
+    if person_id in filed:
+        return tuning.CORROBORATED_CONFIDENCE
+    return tuning.bar_for(
+        counts.get(person_id, 0), bar=setting, look_alike=person_id in gallery.look_alikes
+    )
 
 
-def names_groups(confirmed: Mapping[str, int], gallery: matching.Gallery) -> frozenset[str]:
+def _floor(configured: Configured) -> float:
+    """The least likeness worth judging: what a name on the file can still back."""
+    return min(configured.suggest_above, tuning.CORROBORATED_CONFIDENCE)
+
+
+def _judged(
+    match: Match,
+    gallery: matching.Gallery,
+    counts: Mapping[str, int],
+    configured: Configured,
+    filed: Collection[str],
+) -> Attribution | None:
+    """What a face's best match makes of it: a name, a question or nothing. One function for the
+    three places a match is judged."""
+    return matching.verdict(
+        match,
+        attach_above=_attach_bar(match.person_id, gallery, counts, configured.attach_above, filed),
+        ask_above=configured.suggest_above,
+    )
+
+
+def names_groups(given: Mapping[str, int], gallery: matching.Gallery) -> frozenset[str]:
     """Who a re-match may name a group's question for: somebody with at least
-    `tuning.GROUP_NAMING_REFERENCES` faces people confirmed, never somebody known by starters
+    `tuning.GROUP_NAMING_REFERENCES` pictures people gave, never somebody known by starters
     alone. Everybody else's group questions stay questions however they score."""
     return frozenset(
         person_id
-        for person_id, faces in confirmed.items()
-        if faces >= tuning.GROUP_NAMING_REFERENCES and person_id not in gallery.starters_only
+        for person_id, pictures in given.items()
+        if pictures >= tuning.GROUP_NAMING_REFERENCES and person_id not in gallery.starters_only
     )
 
 
@@ -194,14 +218,15 @@ def _judge_questions(
     counts: Mapping[str, int],
     named_from_groups: Collection[str],
     configured: Configured,
-    answered: Mapping[str, frozenset[str]],
+    filed: Mapping[str, frozenset[str]],
 ) -> list[Ruling]:
     """Step 1 of a re-match: each standing question judged again by the bar a face arriving
     today meets, so a change of either line re-judges it.
 
     A question may become RECOGNIZED BY SIFT (`_may_be_named`, only while the closest person is
     still the one proposed and the match clears her bar; never moved to somebody else), GONE (now
-    under the line for asking; step 2 compares it with everybody), or RE-SCORED and kept.
+    under the line for asking; step 2 compares it with everybody), or RE-SCORED and kept, as one
+    clearing her bar that may not be named is.
     """
     rows = matching.rows_by_person(gallery)
     rulings: list[Ruling] = []
@@ -212,7 +237,7 @@ def _judge_questions(
             question.vector,
             gallery,
             rejected=rejections.get(question.track_id, ()),
-            floor=configured.suggest_above,
+            floor=_floor(configured),
         )
         closest = match is not None and match.person_id == question.person_id
         own = (
@@ -224,20 +249,11 @@ def _judge_questions(
             # The person proposed has no pictures this model described: no evidence is not
             # evidence against, so it stands.
             continue
-        now: Attribution | None = Attribution.SUGGESTED
-        if own < configured.suggest_above:
-            now = None
-        elif closest and match is not None and _may_be_named(question, named_from_groups):
-            now = matching.verdict(
-                match,
-                attach_above=_attach_bar(
-                    match.person_id,
-                    gallery,
-                    counts,
-                    configured.attach_above,
-                    answered.get(question.asset_id, ()),
-                ),
-            )
+        now = Attribution.SUGGESTED if own >= configured.suggest_above else None
+        if closest and match is not None:
+            now = _judged(match, gallery, counts, configured, filed.get(question.asset_id, ()))
+            if now is Attribution.MATCHED and not _may_be_named(question, named_from_groups):
+                now = Attribution.SUGGESTED
         if (
             now is Attribution.SUGGESTED
             and question.confidence is not None
@@ -356,8 +372,8 @@ class MatchingMixin(TakingBackMixin):
         # How well Sift knows each person decides the bar (`tuning.bar_for`), over the pictures
         # THIS model measured: counted from the very rows the gallery was built from.
         counts = held.counts
-        answered = (
-            (await self._store.answered_by_folders([asset_id])).get(asset_id, frozenset())
+        filed = (
+            (await self._store.filed_by_a_pass([asset_id])).get(asset_id, frozenset())
             if asset_id is not None
             else frozenset()
         )
@@ -374,19 +390,16 @@ class MatchingMixin(TakingBackMixin):
                 best.vector,
                 gallery,
                 rejected=rejections.get(track_id, ()),
-                floor=configured.suggest_above,
+                floor=_floor(configured),
             )
             if match is None:
                 continue
             # The bar belongs to whoever the face landed on, so it is settled after the match and
             # never before it. A lower bar does not make a worse match win: the best match is still
             # the best match, and what moves is only whether Sift acts on it alone.
-            outcome = matching.verdict(
-                match,
-                attach_above=_attach_bar(
-                    match.person_id, gallery, counts, configured.attach_above, answered
-                ),
-            )
+            outcome = _judged(match, gallery, counts, configured, filed)
+            if outcome is None:
+                continue
             await self._store.attribute(
                 track_id,
                 match.person_id,
@@ -424,14 +437,14 @@ class MatchingMixin(TakingBackMixin):
         # The bar belongs to the person a match lands on, counted over this model's pictures, as
         # `_attribute` reads it; once for the whole pass.
         counts = held.counts
-        # Who Sift knows from enough confirmed faces to name a group's question and to learn from
-        # its own names, read once for the pass.
-        confirmed = await self._store.confirmed_reference_counts(recognizer=configured.recognizer)
+        # Who Sift knows from enough pictures people gave to name a group's question and to learn
+        # from its own names, read once for the pass.
+        given = await self._store.given_reference_counts(recognizer=configured.recognizer)
         tally = _Rematched()
 
         # 1. The questions standing, judged again.
         questions = {one.track_id: one for one in await self._store.asked(configured.recognizer)}
-        answered = await self._store.answered_by_folders(one.asset_id for one in questions.values())
+        filed = await self._store.filed_by_a_pass(one.asset_id for one in questions.values())
         # Every question against everybody, so in a thread: requests are answered meanwhile.
         rulings = await asyncio.to_thread(
             partial(
@@ -441,9 +454,9 @@ class MatchingMixin(TakingBackMixin):
                 gallery=gallery,
                 rejections=rejections,
                 counts=counts,
-                named_from_groups=names_groups(confirmed, gallery),
+                named_from_groups=names_groups(given, gallery),
                 configured=configured,
-                answered=answered,
+                filed=filed,
             )
         )
         tally.questions_landed(rulings, questions, await self._store.restate(rulings))
@@ -464,7 +477,7 @@ class MatchingMixin(TakingBackMixin):
         await self._record_matches(tally.from_groups, was_asked=tally.was_asked, from_groups=True)
         await self._record_stopped_asking(tally.stopped, line=configured.suggest_above)
         # 3. What Sift may learn from its own names, once they have landed and been recorded.
-        learned = await self.learn_from_recognitions(confirmed, configured)
+        learned = await self.learn_from_recognitions(given, configured)
         if tally.attached or tally.from_groups or learned:
             # Every screen drawing those faces is told once for the pass: `_settle_all` speaks only
             # when a file's People change, so a face named on a file already carrying her would
@@ -498,7 +511,7 @@ class MatchingMixin(TakingBackMixin):
         fresh: dict[str, tuple[str, float]] = {}
         rulings: list[Ruling] = []
         unnamed = await self._store.unattributed_block(configured.recognizer)
-        answered = await self._store.answered_by_folders(unnamed.asset_ids)
+        filed = await self._store.filed_by_a_pass(unnamed.asset_ids)
         rows = [at for at, track_id in enumerate(unnamed.track_ids) if track_id not in ignored]
         best: list[int] = []
         how_sure: list[float] = []
@@ -511,7 +524,7 @@ class MatchingMixin(TakingBackMixin):
                 {
                     "people": list(gallery.people),
                     "vectors": gallery.vectors,
-                    "floor": configured.suggest_above,
+                    "floor": _floor(configured),
                     "rejected": [
                         [position, sorted(rejections[unnamed.track_ids[at]])]
                         for position, at in enumerate(rows)
@@ -527,16 +540,9 @@ class MatchingMixin(TakingBackMixin):
             track_id, asset_id = unnamed.track_ids[at], unnamed.asset_ids[at]
             match = Match(person_id=gallery.people[best[position]], confidence=how_sure[position])
             # After the match, by the same function `_attribute` asks: the bar is the person's.
-            outcome = matching.verdict(
-                match,
-                attach_above=_attach_bar(
-                    match.person_id,
-                    gallery,
-                    counts,
-                    configured.attach_above,
-                    answered.get(asset_id, ()),
-                ),
-            )
+            outcome = _judged(match, gallery, counts, configured, filed.get(asset_id, ()))
+            if outcome is None:
+                continue
             fresh[track_id] = (asset_id, match.confidence)
             rulings.append(
                 Ruling(

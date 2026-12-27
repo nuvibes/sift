@@ -6,17 +6,26 @@ from __future__ import annotations
 # Similarity is the dot product of unit embeddings; a group's middle reads on a scale of its own.
 AUTO_APPLY_CONFIDENCE = 0.60
 
-STRONG_APPLY_CONFIDENCE = 0.55
+STRONG_APPLY_CONFIDENCE = 0.50
 
 SUGGEST_CONFIDENCE = 0.45
+
+#: Enough for the closest person when a pass already put her name on the file.
+CORROBORATED_CONFIDENCE = 0.40
+
+#: Two people whose blended reference pictures are this alike are told apart at the higher line.
+LOOK_ALIKE = 0.45
 
 #: The top of the setting's scale, which promises always being asked.
 ALWAYS_ASK = 1.0
 
 
-def bar_for(references: int, *, bar: float = AUTO_APPLY_CONFIDENCE) -> float:
-    """The bar a match must clear to be named without asking, lower for a well-described person."""
-    if bar >= ALWAYS_ASK or references < STRONG_REFERENCES:
+def bar_for(
+    references: int, *, bar: float = AUTO_APPLY_CONFIDENCE, look_alike: bool = False
+) -> float:
+    """The bar a match must clear to be named without asking, lower for a well-described person
+    nobody else looks like."""
+    if bar >= ALWAYS_ASK or look_alike or references < STRONG_REFERENCES:
         return bar
     return max(SUGGEST_CONFIDENCE, bar - (AUTO_APPLY_CONFIDENCE - STRONG_APPLY_CONFIDENCE))
 

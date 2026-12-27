@@ -18,6 +18,7 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
 from sift.slices.faces import recognize
 from sift.slices.faces.models import (
+    GIVEN_BY_A_PERSON,
     AskedBy,
     Attribution,
     Origin,
@@ -327,9 +328,9 @@ class ReferencesStore(StrengthStore):
             )
         return len(rows)
 
-    async def confirmed_reference_counts(self, *, recognizer: str) -> dict[str, int]:
-        """How many of each person's references are faces people confirmed (`Origin.CONFIRMED`),
-        among the pictures `recognizer` measured; absent rather than zero.
+    async def given_reference_counts(self, *, recognizer: str) -> dict[str, int]:
+        """How many of each person's references people gave (`GIVEN_BY_A_PERSON`), among the
+        pictures `recognizer` measured; absent rather than zero.
 
         What the two rules that let Sift act on its own names stand on (`tuning.GROUP_NAMING_
         REFERENCES`, `tuning.LEARNING_REFERENCES`): never Sift's own recognitions, which would let
@@ -337,8 +338,8 @@ class ReferencesStore(StrengthStore):
         """
         rows = await self._db.fetch_all(
             "SELECT person_id AS person_id, COUNT(*) AS faces FROM face_references "
-            "WHERE recognizer = ? AND origin = ? GROUP BY person_id",
-            (recognizer, Origin.CONFIRMED.value),
+            "WHERE recognizer = ? AND origin IN (?, ?, ?) GROUP BY person_id",
+            (recognizer, *GIVEN_BY_A_PERSON),
         )
         return {str(row["person_id"]): int(row["faces"]) for row in rows}
 
@@ -382,8 +383,8 @@ class ReferencesStore(StrengthStore):
 
         Each face is (appearance, file, vector, quality, picture, pixels). Returns the rows made,
         keyed by the appearance. A picture she already holds adds nothing (`add_reference`), and
-        never more than her confirmed pictures (`room_for_picks_on`). Her starters are not retired:
-        somebody known from enough confirmed faces to learn from has none in use.
+        never more than the pictures people gave of her (`room_for_picks_on`). Her starters are not
+        retired: somebody known from enough of those to learn from has none in use.
         """
         stamp = now_ms()
         written: list[tuple[Path, bytes]] = []

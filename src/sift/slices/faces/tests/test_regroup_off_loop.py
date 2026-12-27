@@ -15,7 +15,6 @@ from sift.slices.faces import (
     recognize,
     service_grouping,
     service_matching,
-    store_people,
     store_tracks,
 )
 from sift.slices.faces.service import FaceService
@@ -78,23 +77,3 @@ async def test_a_rebuild_and_a_rematch_walk_no_face_on_the_event_loop(
     assert sorted(threads) == sorted(name for _module, name in WALKS)
     on_the_loop = sorted(name for name, seen in threads.items() if loop in seen)
     assert on_the_loop == []
-
-
-async def test_who_the_folders_name_is_read_a_bounded_number_of_files_a_turn(
-    store: Store, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A rematch asks for every unnamed face's file in one go; the rows of each read are gathered
-    on the event loop, so each read is bounded."""
-    asked: list[int] = []
-
-    async def answered(_db: object, asset_ids: list[str]) -> dict[str, frozenset[str]]:
-        asked.append(len(asset_ids))
-        return {asset_id: frozenset({"p"}) for asset_id in asset_ids}
-
-    monkeypatch.setattr(store_people, "people_answered_for", answered)
-    monkeypatch.setattr(store_people, "_FILES_A_TURN", 3)
-
-    found = await store.answered_by_folders(f"a{at % 7}" for at in range(20))
-
-    assert asked == [3, 3, 1]
-    assert sorted(found) == [f"a{at}" for at in range(7)]

@@ -299,9 +299,9 @@ class FaceServiceBase:
             else:
                 rows = await self._store.reference_vectors(recognizer)
                 blocks = {}
-            # Off the loop: clustering a person's references is real arithmetic.
+            # Off the loop: clustering references and comparing everybody is real arithmetic.
             blocks.update(await asyncio.to_thread(matching.gallery_blocks, rows, groups=groups))
-            gallery, counts = matching.assembled(blocks)
+            gallery, counts = await asyncio.to_thread(matching.assembled, blocks)
             self._gallery = _HeldGallery(stamp, groups, recognizer, blocks, gallery, counts)
             return self._gallery
 

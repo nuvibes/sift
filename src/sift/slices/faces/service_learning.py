@@ -35,7 +35,7 @@ PICKS_RETIRED_QUEUE = "picks-retired"
 
 
 def _learned_words(
-    person_id: str, name: str, pairs: Sequence[tuple[str, str, float]], confirmed: int
+    person_id: str, name: str, pairs: Sequence[tuple[str, str, float]], given: int
 ) -> tuple[str, dict[str, str], str]:
     """The receipt for faces Sift named that it learned from: title, link and the line under it.
     One per person per run."""
@@ -52,8 +52,8 @@ def _learned_words(
     detail = (
         f"{'The' if one else 'Each'} face was recognized at "
         f"{round(tuning.LEARNING_CONFIDENCE * 100)}% or more, and "
-        f"{f'{confirmed:,} faces' if confirmed != 1 else '1 face'} of {name} "
-        f"{'was' if confirmed == 1 else 'were'} confirmed by people. Undo clears the name "
+        f"{'1 reference picture' if given == 1 else f'{given:,} reference pictures'} of {name} "
+        f"{'was' if given == 1 else 'were'} added or confirmed by people. Undo clears the name "
         f"from {faces}, removes {faces} from the reference pictures and asks "
         f"you about {faces} under Needs your input. No file is touched and nothing is deleted."
     )
@@ -101,11 +101,11 @@ class LearningMixin(GroupingMixin):
     """Sift's surest names of somebody, filed as references, with an Undo for each run."""
 
     async def learn_from_recognitions(
-        self, confirmed: Mapping[str, int], configured: Configured
+        self, given: Mapping[str, int], configured: Configured
     ) -> int:
         """Sift files its surest names of somebody well known as references. How many were filed.
 
-        For each person with at least `tuning.LEARNING_REFERENCES` faces people confirmed, every
+        For each person with at least `tuning.LEARNING_REFERENCES` pictures people gave, every
         face Sift named as her (`MATCHED`, never a question) at `tuning.LEARNING_CONFIDENCE` or
         above becomes a reference (`Origin.RECOGNIZED`), one per file (`recognitions_to_learn`), so
         her description follows the library rather than the few faces somebody pressed. Each run's
@@ -117,8 +117,8 @@ class LearningMixin(GroupingMixin):
         learned = 0
         line = configured.bar.min_frontality
         pacer = PagePacer(PRESS_FIRST_PAGE, most=_LEARNED_PER_WRITE)
-        for person_id, faces in sorted(confirmed.items()):
-            if faces < tuning.LEARNING_REFERENCES:
+        for person_id, pictures in sorted(given.items()):
+            if pictures < tuning.LEARNING_REFERENCES:
                 continue
             candidates = await self._store.recognitions_to_learn(
                 person_id, recognizer=configured.recognizer, at_least=tuning.LEARNING_CONFIDENCE
@@ -149,7 +149,7 @@ class LearningMixin(GroupingMixin):
             if not made:
                 continue
             filed = [one for one in candidates if one[0] in made]
-            await self._record_learned(person_id, filed, confirmed=faces, made=set(made.values()))
+            await self._record_learned(person_id, filed, given=pictures, made=set(made.values()))
             learned += len(made)
             log.info("faces.references_learned", person_id=person_id, faces=len(made))
         return learned
@@ -159,7 +159,7 @@ class LearningMixin(GroupingMixin):
         person_id: str,
         pairs: Sequence[tuple[str, str, float]],
         *,
-        confirmed: int,
+        given: int,
         made: Collection[str],
     ) -> None:
         """Write down the faces one run filed as her references, with the Undo of their names.
@@ -173,7 +173,7 @@ class LearningMixin(GroupingMixin):
         name = await self._store.person_name(person_id)
         if name is None:  # pragma: no cover (the person was read a moment ago to learn from)
             return
-        title, link, detail = _learned_words(person_id, name, pairs, confirmed)
+        title, link, detail = _learned_words(person_id, name, pairs, given)
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
         subjects += [
             Subject(kind="asset", id=asset_id)
@@ -219,8 +219,8 @@ class LearningMixin(GroupingMixin):
                         user_id=None,
                         via=VIA_FACES,
                         title=f"Sift removed {many} from the reference pictures of {name}",
-                        detail="Sift never learns from more recognized faces than faces you "
-                        "confirmed. The faces keep the name, and no file is touched.",
+                        detail="Sift never learns from more recognized faces than reference "
+                        "pictures you added or confirmed. The faces keep the name, and no file is touched.",
                         payload=json.dumps({"person_id": person_id, "references": list(taken)}),
                         subjects=[Subject(kind="person", id=person_id)],
                     )
