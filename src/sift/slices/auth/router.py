@@ -56,6 +56,7 @@ from sift.slices.auth.models import (
 from sift.slices.auth.passwords import PasswordPolicyError, is_breached, validate_password
 from sift.slices.auth.service import AuthService
 from sift.slices.auth.sessions import (
+    begin_session,
     can_save_to_device,
     csrf_protect,
     current_viewer,
@@ -67,7 +68,6 @@ from sift.slices.auth.sessions import (
     require_admin,
     service_of,
     session_seconds,
-    set_session_cookie,
     token_from,
     viewer_even_if_locked,
     viewer_response,
@@ -115,7 +115,7 @@ async def setup(
         raise HTTPException(status.HTTP_409_CONFLICT, "setup has already been completed") from exc
     except (UnusableUsername, PasswordPolicyError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    set_session_cookie(request, response, settings, result.session_token, seconds)
+    begin_session(request, response, settings, result, seconds)
     await service.signed_in_here(
         result.session_token,
         give_device(request, response, settings),
@@ -173,7 +173,7 @@ async def login(
         ) from exc
     # The session this browser arrived with, whoever's it was, ends with the new one begun.
     await service.logout(token_from(request))
-    set_session_cookie(request, response, settings, result.session_token, seconds)
+    begin_session(request, response, settings, result, seconds)
     await service.signed_in_here(
         result.session_token,
         give_device(request, response, settings),

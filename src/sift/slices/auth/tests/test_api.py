@@ -153,6 +153,20 @@ def test_a_sign_in_turned_away_while_another_is_checked_says_when_to_come_back(
     assert response.headers["retry-after"] == "7"
 
 
+def test_a_sign_in_says_its_new_csrf_token_in_the_header_a_page_asks_again_by(
+    client: TestClient,
+) -> None:
+    """A question the page sent before it signed in can be answered 401 after: the header is how
+    the page knows to ask it again rather than go back to the sign-in screen."""
+    body = {"username": "kate", "password": PASSWORD}
+    for path in ("/api/auth/setup", "/api/auth/login"):
+        begun = client.post(path, json=body)
+        assert begun.headers["sift-csrf"] == begun.json()["csrf_token"]
+    wrong = client.post("/api/auth/login", json={**body, "password": PASSWORD_TWO})
+    assert wrong.status_code == 401
+    assert "sift-csrf" not in wrong.headers
+
+
 def test_login_sets_an_httponly_samesite_cookie(client: TestClient) -> None:
     _setup(client)
     client.post("/api/auth/logout", headers=_csrf(client))

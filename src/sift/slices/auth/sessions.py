@@ -349,8 +349,17 @@ def forget_session_cookie(response: Response) -> None:
     response.delete_cookie(SECURE_SESSION_COOKIE_NAME, path="/", secure=True)
 
 
-#: Carries the CSRF token of a session that has just moved to a new token.
+#: Carries the CSRF token of a session that has just begun or moved to a new token. A page asks
+#: again whatever it sent before this answer and had refused, rather than going to sign in.
 CSRF_ANSWER_HEADER = "Sift-Csrf"
+
+
+def begin_session(
+    request: Request, response: Response, settings: Settings, begun: Authenticated, seconds: int
+) -> None:
+    """Hand this browser the session it has just begun, and the CSRF token that goes with it."""
+    set_session_cookie(request, response, settings, begun.session_token, seconds)
+    response.headers[CSRF_ANSWER_HEADER] = begun.csrf_token
 
 
 def move_session(request: Request, response: Response, settings: Settings, moved: Moved) -> None:

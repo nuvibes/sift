@@ -45,6 +45,7 @@ from sift.slices.auth.models import (
 from sift.slices.auth.passwords import PasswordPolicyError
 from sift.slices.auth.service import AuthService
 from sift.slices.auth.sessions import (
+    begin_session,
     csrf_protect,
     current_viewer,
     give_device,
@@ -53,7 +54,6 @@ from sift.slices.auth.sessions import (
     require_admin,
     service_of,
     session_seconds,
-    set_session_cookie,
     token_from,
     viewer_response,
 )
@@ -399,7 +399,7 @@ async def accept_invite(
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     await service.logout(token_from(request))
-    set_session_cookie(request, response, settings, result.session_token, seconds)
+    begin_session(request, response, settings, result, seconds)
     await service.signed_in_here(
         result.session_token,
         give_device(request, response, settings),

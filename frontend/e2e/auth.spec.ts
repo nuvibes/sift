@@ -35,6 +35,48 @@ test('signing in through the form lands on the grid', async ({ page }) => {
 	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
+test('an answer from before the sign-in does not send the page back to sign in', async ({
+	page
+}) => {
+	await signInAsAdmin(page);
+	await page.context().clearCookies();
+	await page.goto('/login');
+	await expect(page.getByLabel('Username')).toBeVisible();
+
+	// The window coming to the front asks who this is; the server's 401 is held until signed in.
+	let release = (): void => {};
+	const signedIn = new Promise<void>((done) => (release = done));
+	let held = false;
+	const refused = new Promise<number>((said) =>
+		// Never `times: 1`: Playwright stops intercepting as the answer goes out, and the page's next
+		// ask, sent at that moment, can be left unanswered.
+		page.route('**/api/auth/me', async (route) => {
+			if (held) return route.continue();
+			held = true;
+			const answer = await route.fetch();
+			said(answer.status());
+			await signedIn;
+			await route.fulfill({ response: answer });
+		})
+	);
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	expect(await refused).toBe(401);
+
+	await signInByForm(page, ADMIN, PASSWORD);
+	await expect(page).toHaveURL('/browse');
+	const wentTo: string[] = [];
+	page.on('framenavigated', (frame) => wentTo.push(new URL(frame.url()).pathname));
+	// Asked again with the new session, or the page leaves for the sign-in screen.
+	const next = Promise.race([
+		page.waitForResponse((answer) => answer.url().endsWith('/api/auth/me') && answer.ok()),
+		page.waitForURL('**/login')
+	]);
+	release();
+	await next;
+	expect(wentTo).toEqual([]);
+	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+});
+
 test('a wrong password says so without saying which half was wrong', async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.context().clearCookies();

@@ -447,7 +447,9 @@ def test_an_invite_sets_a_password_once(app: TestClient, admin: Person, guest_id
     weak = visitor.ask("POST", "/auth/invite", away=True, body={"token": link, "password": "short"})
     assert weak.status_code == 422
     body = {"token": link, "password": CHOSEN}
-    assert visitor.ask("POST", "/auth/invite", away=True, body=body).status_code == 200
+    begun = visitor.ask("POST", "/auth/invite", away=True, body=body)
+    assert begun.status_code == 200
+    assert begun.headers["sift-csrf"] == begun.json()["csrf_token"]
     assert visitor.ask("GET", "/auth/me", away=True).json()["username"] == "visitor"
 
     again = Person(app).ask("POST", "/auth/invite", away=True, body=body)
