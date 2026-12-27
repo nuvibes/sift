@@ -686,6 +686,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/suggestions/filenames/{username_id}/undo`: Take Back Username
 - `POST /api/suggestions/folder/{folder_id}`: Say Who A Folder Is
 - `POST /api/suggestions/{claim_id}/confirm`: Confirm Suggestion
+- `GET /api/suggestions/{claim_id}/odd`: Odd Files
 - `POST /api/suggestions/{claim_id}/reject`: Reject Suggestion
 
 ## Swap

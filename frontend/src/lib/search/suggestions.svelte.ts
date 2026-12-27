@@ -29,6 +29,14 @@ export async function confirmSuggestion(id: string, skip: string[] = []): Promis
 	return api.post<Confirmed>(`/suggestions/${encodeURIComponent(id)}/confirm`, { body: { skip } });
 }
 
+export type OddFiles = components['schemas']['OddFiles'];
+
+/** The files of a folder whose faces do not agree, from `offset` on: a row carries only the first. */
+export async function oddFiles(id: string, offset: number): Promise<OddFiles> {
+	const path = `/suggestions/${encodeURIComponent(id)}/odd` as ApiPath;
+	return api.get<OddFiles>(path, { query: { offset } });
+}
+
 export type SetAside = components['schemas']['FolderSetAside'];
 
 export async function rejectSuggestion(id: string): Promise<SetAside> {

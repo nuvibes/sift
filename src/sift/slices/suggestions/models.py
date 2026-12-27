@@ -66,8 +66,12 @@ class ProposalView(Wire):
     is_username: bool = False
     dissenting: list[str] = Field(
         default=[],
-        description="Files here whose faces do not agree, offered to be left out.",
+        description=(
+            "The first files here whose faces do not agree, offered to be left out; the rest "
+            "are read a page at a time."
+        ),
     )
+    dissenting_total: int = Field(default=0, description="How many such files there are.")
     per_file: list[str] = Field(
         default=[],
         description="For a Site folder, the names read out of the filenames.",
@@ -85,6 +89,14 @@ class ProposalView(Wire):
             "a slower card, never a broken one."
         ),
     )
+
+
+class OddFiles(Wire):
+    """One page of a folder's files whose faces do not agree."""
+
+    files: list[str]
+    art: dict[str, str] = Field(description="The token for each still, keyed by file id.")
+    total: int
 
 
 class ProposalList(Wire):

@@ -10584,6 +10584,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/suggestions/{claim_id}/odd": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Odd Files
+         * @description One page of a folder's files whose faces do not agree, past the ones its row carries.
+         */
+        get: operations["odd_files_api_suggestions__claim_id__odd_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/suggestions/{claim_id}/reject": {
         parameters: {
             query?: never;
@@ -20539,6 +20559,23 @@ export interface components {
          */
         ObjectType: "global" | "root" | "folder" | "item" | "tag" | "person" | "collection" | "site" | "photo_set" | "song";
         /**
+         * OddFiles
+         * @description One page of a folder's files whose faces do not agree.
+         */
+        OddFiles: {
+            /**
+             * Art
+             * @description The token for each still, keyed by file id.
+             */
+            art: {
+                [key: string]: string;
+            };
+            /** Files */
+            files: string[];
+            /** Total */
+            total: number;
+        };
+        /**
          * OfferScreen
          * @description What the guest's offer screen draws; the totals count each file once.
          */
@@ -21773,10 +21810,16 @@ export interface components {
             cover: string;
             /**
              * Dissenting
-             * @description Files here whose faces do not agree, offered to be left out.
+             * @description The first files here whose faces do not agree, offered to be left out; the rest are read a page at a time.
              * @default []
              */
             dissenting: string[];
+            /**
+             * Dissenting Total
+             * @description How many such files there are.
+             * @default 0
+             */
+            dissenting_total: number;
             /**
              * Evidence
              * @description Why this is being asked: face_group when a group of faces agrees, name_only when nothing here carries a face, filenames when the names of the files said it.
@@ -45227,6 +45270,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfirmedView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    odd_files_api_suggestions__claim_id__odd_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                claim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OddFiles"];
                 };
             };
             /** @description Validation Error */

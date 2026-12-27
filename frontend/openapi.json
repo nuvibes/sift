@@ -19057,6 +19057,37 @@
         "title": "ObjectType",
         "type": "string"
       },
+      "OddFiles": {
+        "description": "One page of a folder's files whose faces do not agree.",
+        "properties": {
+          "art": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The token for each still, keyed by file id.",
+            "title": "Art",
+            "type": "object"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "art",
+          "total"
+        ],
+        "title": "OddFiles",
+        "type": "object"
+      },
       "OfferScreen": {
         "description": "What the guest's offer screen draws; the totals count each file once.",
         "properties": {
@@ -21717,12 +21748,18 @@
           },
           "dissenting": {
             "default": [],
-            "description": "Files here whose faces do not agree, offered to be left out.",
+            "description": "The first files here whose faces do not agree, offered to be left out; the rest are read a page at a time.",
             "items": {
               "type": "string"
             },
             "title": "Dissenting",
             "type": "array"
+          },
+          "dissenting_total": {
+            "default": 0,
+            "description": "How many such files there are.",
+            "title": "Dissenting Total",
+            "type": "integer"
           },
           "evidence": {
             "description": "Why this is being asked: face_group when a group of faces agrees, name_only when nothing here carries a face, filenames when the names of the files said it.",
@@ -21849,6 +21886,7 @@
           "site",
           "is_username",
           "dissenting",
+          "dissenting_total",
           "per_file",
           "cover",
           "art"
@@ -65876,6 +65914,72 @@
           }
         },
         "summary": "Confirm Suggestion",
+        "tags": [
+          "suggestions"
+        ]
+      }
+    },
+    "/api/suggestions/{claim_id}/odd": {
+      "get": {
+        "description": "One page of a folder's files whose faces do not agree, past the ones its row carries.",
+        "operationId": "odd_files_api_suggestions__claim_id__odd_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "title": "Claim Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OddFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Odd Files",
         "tags": [
           "suggestions"
         ]

@@ -24,11 +24,13 @@ const suggestions = vi.fn();
 const confirmSuggestion = vi.fn();
 const rejectSuggestion = vi.fn();
 const sayWhoAFolderIs = vi.fn();
+const oddFiles = vi.fn();
 
 vi.mock('$lib/search/suggestions.svelte', () => ({
 	SUGGESTIONS_PER_PAGE: 50,
 	suggestions: (...a: unknown[]) => suggestions(...a),
 	confirmSuggestion: (...a: unknown[]) => confirmSuggestion(...a),
+	oddFiles: (...a: unknown[]) => oddFiles(...a),
 	rejectSuggestion: (...a: unknown[]) => rejectSuggestion(...a),
 	sayWhoAFolderIs: (...a: unknown[]) => sayWhoAFolderIs(...a)
 }));
@@ -92,6 +94,7 @@ function proposal(over: Partial<Proposal> = {}): Proposal {
 		site: null,
 		is_username: false,
 		dissenting: [],
+		dissenting_total: over.dissenting?.length ?? 0,
 		per_file: [],
 		cover: '',
 		...over
@@ -187,6 +190,39 @@ describe('answering a folder', () => {
 
 		expect(root.querySelector<HTMLButtonElement>('#claim-claim-1 button')?.disabled).toBe(true);
 		expect(yesOn('claim-2')?.disabled).toBe(false);
+	});
+
+	it('draws the first few odd files and reads the rest a page at a time', async () => {
+		const sent = Array.from({ length: 10 }, (_, n) => `asset-${n}`);
+		suggestions.mockResolvedValue({
+			proposals: [proposal({ dissenting: sent, dissenting_total: 13 })],
+			total: 1
+		});
+		oddFiles.mockResolvedValue({
+			files: Array.from({ length: 3 }, (_, n) => `asset-${n + 10}`),
+			art: { 'asset-12': 'token' },
+			total: 13
+		});
+		const root = await render();
+		button(root, "don't match")?.click();
+		flushSync();
+		const drawn = (): number => root.querySelectorAll('.ticked').length;
+
+		expect(drawn()).toBe(5);
+		expect(root.textContent).toContain('13 files');
+		// What the row carried covers the first press; nothing is asked.
+		button(root, 'Show 5 more')?.click();
+		for (let turn = 0; turn < 4; turn += 1) await tick();
+		flushSync();
+		expect(drawn()).toBe(10);
+		expect(oddFiles).not.toHaveBeenCalled();
+
+		button(root, 'Show 3 more')?.click();
+		for (let turn = 0; turn < 4; turn += 1) await tick();
+		flushSync();
+
+		expect(oddFiles).toHaveBeenCalledExactlyOnceWith('claim-1', 10);
+		expect(drawn()).toBe(13);
 	});
 
 	it('leaves out the files somebody unticked, and only those', async () => {

@@ -133,6 +133,15 @@ class ScreenMixin(SuggestionBase):
                 return index
         return None
 
+    async def odd_files(self, viewer: Viewer, claim_id: str) -> list[str] | None:
+        """One question's odd files out that this user may see, in the row's order, or None."""
+        for claim, _folder, _files in await self._scoped(viewer):
+            if claim.id == claim_id:
+                found = await self._faces.faces_in_many([claim.folder_id])
+                odd = found[claim.folder_id].dissenting
+                return sorted(await self._access.visible_of(viewer, sorted(set(odd))))
+        return None
+
     async def visible_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> set[str]:
         """Which of these files this user may be shown, for a caller outside this service."""
         return await self._access.visible_of(viewer, asset_ids)

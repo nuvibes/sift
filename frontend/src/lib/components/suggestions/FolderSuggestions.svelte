@@ -7,10 +7,12 @@
 		Field,
 		Pressable,
 		Problem,
+		ShowMore,
 		Skeleton,
 		SuggestInput,
 		Hint
 	} from '$lib/components/common';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	/*
 	 * The folders Sift thinks it can name, one question each, in `DecisionCard`'s shape: yes does
 	 * everything, no is remembered for good, or somebody else. Worded per kind (`asking`). Every
@@ -45,6 +47,7 @@
 	import {
 		SUGGESTIONS_PER_PAGE,
 		confirmSuggestion,
+		oddFiles,
 		rejectSuggestion,
 		sayWhoAFolderIs,
 		suggestions,
@@ -70,17 +73,50 @@
 	onDestroy(() => onpaging?.(null));
 	let total = $state(0);
 
-	/* A folder of eight hundred is one question; drawing them all would not scroll. */
+	/* Past this many drawn, the stills scroll inside the card. */
 	const SHEET = 24;
 
-	let expanded = $state<Set<string>>(new Set());
+	/* A row carries its first odd files; the rest are read as "Show more" reaches them. */
+	let further = $state<Record<string, { files: string[]; art: Record<string, string> }>>({});
+	const steps = new Map<string, FirstFew>();
 
-	function shown(row: Proposal): string[] {
-		return expanded.has(row.id) ? row.dissenting : row.dissenting.slice(0, SHEET);
+	function odd(row: Proposal): string[] {
+		return [...row.dissenting, ...(further[row.id]?.files ?? [])];
 	}
 
-	function expand(id: string): void {
-		expanded = new Set([...expanded, id]);
+	async function readOdd(id: string, from: number): Promise<void> {
+		const page = await oddFiles(id, from);
+		const held = further[id] ?? { files: [], art: {} };
+		further = {
+			...further,
+			[id]: { files: [...held.files, ...page.files], art: { ...held.art, ...page.art } }
+		};
+	}
+
+	/* By id, so a row read again keeps how far it was open. */
+	function stepping(id: string): FirstFew {
+		let held = steps.get(id);
+		if (!held) {
+			const row = (): Proposal | undefined => rows.find((one) => one.id === id);
+			const read = (): number => {
+				const now = row();
+				return now ? odd(now).length : 0;
+			};
+			held = new FirstFew(() => row()?.dissenting_total ?? 0, {
+				held: read,
+				fetch: () => readOdd(id, read())
+			});
+			steps.set(id, held);
+		}
+		return held;
+	}
+
+	function shown(row: Proposal): string[] {
+		return stepping(row.id).of(odd(row));
+	}
+
+	function artOf(row: Proposal, assetId: string): string | null {
+		return row.art?.[assetId] ?? further[row.id]?.art[assetId] ?? null;
 	}
 
 	/* Absent means everything is in. */
@@ -98,7 +134,7 @@
 
 	function detailWords(row: Proposal): string | null {
 		const names = row.per_file.length;
-		const odd = row.dissenting.length;
+		const odd = row.dissenting_total;
 		if (names === 0 && odd === 0) return null;
 		const parts: string[] = [];
 		if (names > 0)
@@ -132,6 +168,8 @@
 			);
 			if (page === null) return;
 			rows = page.rows;
+			// Made here: a count made while a row is drawn is not followed by that drawing.
+			for (const row of rows) stepping(row.id);
 			total = page.total;
 			settle(page.offset, rows[0]?.id);
 		} catch {
@@ -401,8 +439,8 @@
 									{/each}
 								</fieldset>
 							{/if}
-							{#if row.dissenting.length > 0}
-								<fieldset class="odd" class:sheet={expanded.has(row.id)}>
+							{#if row.dissenting_total > 0}
+								<fieldset class="odd" class:sheet={stepping(row.id).shown > SHEET}>
 									<legend>
 										These files don't match the rest. Deselect any you want to leave out.
 									</legend>
@@ -426,7 +464,7 @@
 													<img
 														{@attach picture(() =>
 															near.has(`${row.id}:${assetId}`)
-																? thumbUrl({ id: assetId, art: row.art?.[assetId] ?? null })
+																? thumbUrl({ id: assetId, art: artOf(row, assetId) })
 																: undefined
 														)}
 														alt=""
@@ -437,12 +475,7 @@
 											{/each}
 										</div>
 									</Scroller>
-									<!-- A couple of dozen, the rest a press away. -->
-									{#if row.dissenting.length > SHEET && !expanded.has(row.id)}
-										<Button onclick={() => expand(row.id)}>
-											Show {counted(row.dissenting.length - SHEET)} more
-										</Button>
-									{/if}
+									<ShowMore of={stepping(row.id)} noun="files" />
 								</fieldset>
 							{/if}
 						{/if}

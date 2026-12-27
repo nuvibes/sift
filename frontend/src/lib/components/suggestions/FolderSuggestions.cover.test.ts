@@ -1,4 +1,4 @@
-/* A folder whose answer is refused, the files that do not match past the first sheet of them, and
+/* A folder whose answer is refused, the files that do not match past the first few of them, and
  * a name given with Enter. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -51,6 +51,7 @@ function proposal(over: Partial<Proposal> = {}): Proposal {
 		site: null,
 		is_username: false,
 		dissenting: [],
+		dissenting_total: over.dissenting?.length ?? 0,
 		per_file: [],
 		cover: '',
 		...over
@@ -171,32 +172,32 @@ describe('the files that do not match', () => {
 	const files = (count: number) => Array.from({ length: count }, (_, at) => `file-${at}`);
 	const tiles = () => host.querySelectorAll('button[aria-label="Include this file"]');
 
-	it('are two dozen, with the rest one press away', async () => {
+	it('are the first few, with as many again one press away', async () => {
 		mocks.suggestions.mockResolvedValue({
-			proposals: [proposal({ dissenting: files(30) })],
+			proposals: [proposal({ dissenting: files(8) })],
 			total: 1,
 			offset: 0
 		});
 		await render();
-		await press("30 files don't match");
-		expect(tiles()).toHaveLength(24);
+		await press("8 files don't match");
+		expect(tiles()).toHaveLength(5);
 
-		await press('Show 6 more');
+		await press('Show 3 more');
 
-		expect(tiles()).toHaveLength(30);
-		expect(button('Show 6 more')).toBeUndefined();
+		expect(tiles()).toHaveLength(8);
+		expect(button('Show 3 more')).toBeUndefined();
 	});
 
 	it('are all there at once where they fit', async () => {
 		mocks.suggestions.mockResolvedValue({
-			proposals: [proposal({ dissenting: files(24) })],
+			proposals: [proposal({ dissenting: files(5) })],
 			total: 1,
 			offset: 0
 		});
 		await render();
-		await press("24 files don't match");
+		await press("5 files don't match");
 
-		expect(tiles()).toHaveLength(24);
+		expect(tiles()).toHaveLength(5);
 		expect(words(host)).not.toContain('more');
 	});
 });

@@ -57,6 +57,7 @@ FILENAMES_QUEUE = "filenames"
 
 #: How many claims one page of the review screen carries: a short list somebody works through.
 PAGE = 50
+ODD_FIRST = 24
 
 
 #: How many of a username's files the filings page draws under it.

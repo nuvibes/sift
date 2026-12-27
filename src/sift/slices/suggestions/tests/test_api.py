@@ -26,7 +26,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
 from sift.kernel.wiring import part_of_app
 from sift.main import create_app
-from sift.slices.suggestions.service import SERVICE
+from sift.slices.suggestions.service import ODD_FIRST, SERVICE
 from sift.testing.auth import establish_session
 from sift.testing.writes import most_bound_values
 
@@ -212,6 +212,63 @@ def seed_more_files(client: TestClient, claim_id: str, how_many: int) -> list[st
     return ids
 
 
+def odd_files_out(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, claim_id: str, how_many: int
+) -> list[str]:
+    """That many more files in the claim's folder, every one a face that disagrees."""
+    odd = seed_more_files(client, claim_id, how_many)
+    seen = FolderFaces(looked_at=len(odd), with_faces=len(odd), dissenting=tuple(odd))
+
+    async def every_file_disagrees(folder_ids: Sequence[str]) -> dict[str, FolderFaces]:
+        return dict.fromkeys(folder_ids, seen)
+
+    faces = part_of_app(cast(FastAPI, client.app), SERVICE)._faces
+    monkeypatch.setattr(faces, "faces_in_many", every_file_disagrees)
+    return odd
+
+
+class TestTheOddFilesOut:
+    def test_the_rest_are_read_a_page_at_a_time(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        sign_in(client, "admin")
+        claim_id, _ = seed_folder_with_a_claim(client)
+        odd = sorted(odd_files_out(client, monkeypatch, claim_id, ODD_FIRST + 7))
+        write(
+            db_path(client),
+            [
+                (
+                    "INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, content_hash,"
+                    " created_at) VALUES (?, ?, 'thumb', 'thumb/one', 'aaa', ?)",
+                    (new_id(), odd[-1], _EPOCH),
+                )
+            ],
+        )
+
+        page = client.get(
+            f"/api/suggestions/{claim_id}/odd", params={"offset": ODD_FIRST, "limit": 5}
+        ).json()
+        last = client.get(
+            f"/api/suggestions/{claim_id}/odd", params={"offset": ODD_FIRST + 5}
+        ).json()
+
+        assert page == {"files": odd[ODD_FIRST : ODD_FIRST + 5], "art": {}, "total": len(odd)}
+        assert last["files"] == odd[ODD_FIRST + 5 :]
+        assert list(last["art"]) == [odd[-1]]
+
+    def test_a_question_that_is_not_there_has_none(self, client: TestClient) -> None:
+        sign_in(client, "admin")
+
+        assert client.get(f"/api/suggestions/{NEVER_EXISTED}/odd").status_code == 404
+
+    def test_a_guest_may_not_read_them(self, client: TestClient) -> None:
+        sign_in(client, "admin")
+        claim_id, _ = seed_folder_with_a_claim(client)
+        sign_in(client, "guest")
+
+        assert client.get(f"/api/suggestions/{claim_id}/odd").status_code == 403
+
+
 class TestWhoIsRefused:
     def test_a_guest_may_not_read_the_list(self, client: TestClient) -> None:
         sign_in(client, "guest")
@@ -243,21 +300,28 @@ class TestTheList:
         """The page asks about its covers and every odd file out, and a folder holds any number."""
         sign_in(client, "admin")
         claim_id, _ = seed_folder_with_a_claim(client)
-        odd = seed_more_files(client, claim_id, most_bound_values())
-        seen = FolderFaces(looked_at=len(odd), with_faces=len(odd), dissenting=tuple(odd))
-
-        async def every_file_disagrees(folder_ids: Sequence[str]) -> dict[str, FolderFaces]:
-            return dict.fromkeys(folder_ids, seen)
-
-        faces = part_of_app(cast(FastAPI, client.app), SERVICE)._faces
-        monkeypatch.setattr(faces, "faces_in_many", every_file_disagrees)
+        odd = odd_files_out(client, monkeypatch, claim_id, most_bound_values())
 
         response = client.get("/api/suggestions")
 
         assert response.status_code == 200
         (row,) = response.json()["proposals"]
         assert row["id"] == claim_id
-        assert len(row["dissenting"]) == len(odd)
+        assert row["dissenting_total"] == len(odd)
+
+    def test_a_row_carries_the_first_odd_files_out_and_how_many_there_are(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A card draws a few stills, so a row is not sent every file of its folder."""
+        sign_in(client, "admin")
+        claim_id, _ = seed_folder_with_a_claim(client)
+        odd = sorted(odd_files_out(client, monkeypatch, claim_id, ODD_FIRST + 7))
+
+        (row,) = client.get("/api/suggestions").json()["proposals"]
+
+        assert row["dissenting"] == odd[:ODD_FIRST]
+        assert row["dissenting_total"] == len(odd)
+        assert not set(row["art"]) & set(odd[ODD_FIRST:])
 
     def test_a_pending_claim_comes_back_with_its_folder_and_its_count(
         self, client: TestClient
