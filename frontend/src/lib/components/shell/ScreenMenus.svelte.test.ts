@@ -180,6 +180,35 @@ describe('the order chooser, which is a menu rather than a panel', () => {
 		expect(screenBar.open, 'pinned, so leaving does not shut it').toBe(SORT_MENU);
 	});
 
+	it("keeps a screen's own menu open the same way when a pause opened it", () => {
+		screenBar.publish(SCREEN, {
+			menus: [
+				{
+					id: 'layout',
+					icon: 'view_array',
+					label: 'Choose layout',
+					options: [{ value: 'single', label: 'Grid 1x1' }],
+					value: 'single',
+					onChoose: () => {}
+				}
+			]
+		});
+		flushSync();
+		moveTo(trigger('Choose layout'), 150, 118);
+		pastTheDwell();
+		expect(screenBar.open).toBe('layout');
+
+		trigger('Choose layout').dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
+		);
+		flushSync();
+		expect(screenBar.open, 'the press shut the list the pause opened').toBe('layout');
+
+		screenBar.leaving();
+		pastTheDwell();
+		expect(screenBar.open, 'pinned, so leaving does not shut it').toBe('layout');
+	});
+
 	it('is what is open, so pointing at a panel beside it takes its place', () => {
 		// One row, one open thing: moving along the row swaps them.
 		moveTo(trigger('Sort by'), 150, 118);

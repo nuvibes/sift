@@ -136,9 +136,9 @@
 
 	/* The list toggles on a mouse's press, so a press on a list the dwell opened is kept from it
 	   and pins the list instead, as a press on a panel does. */
-	function pinTheOrders(event: PointerEvent) {
+	function pinTheList(event: PointerEvent, id: string) {
 		if (event.button !== 0 || event.ctrlKey || event.pointerType === 'touch') return;
-		if (!screenBar.pin(SORT_MENU)) return;
+		if (!screenBar.pin(id)) return;
 		cancel();
 		event.preventDefault();
 		event.stopPropagation();
@@ -202,7 +202,7 @@
 			onmousemove={() => sortable && openAfterDwell(SORT_MENU)}
 			onmouseleave={() => cancel()}
 			onpointerdown={() => cancel()}
-			onpointerdowncapture={pinTheOrders}
+			onpointerdowncapture={(event) => pinTheList(event, SORT_MENU)}
 			role="none"
 		>
 			<Select
@@ -243,6 +243,7 @@
 				onmousemove={() => openAfterDwell(menu.id)}
 				onmouseleave={() => cancel()}
 				onpointerdown={() => cancel()}
+				onpointerdowncapture={(event) => pinTheList(event, menu.id)}
 				role="none"
 			>
 				<Select

@@ -683,6 +683,20 @@ test('every layout mounts only the cells of its grid, and no more videos than th
 	}
 });
 
+test('a press on the layouts a pause opened keeps them open', async ({ page }) => {
+	// The list toggles on a press, so resting first and then pressing used to shut it again.
+	await page.goto('/theater');
+	await expect(cells(page)).toHaveCount(2);
+	const layout = page.getByRole('combobox', { name: /^Choose layout( |$)/ });
+	await layout.hover();
+	await expect(layout).toHaveAttribute('aria-expanded', 'true');
+	await layout.click();
+	await expect(layout).toHaveAttribute('aria-expanded', 'true');
+
+	await page.getByRole('option', { name: 'Grid 2x2', exact: true }).click();
+	await expect(cells(page)).toHaveCount(4);
+});
+
 /* Pointing at a facet washes the cell the panel is editing, and no other. */
 test('pointing at a facet value washes the cell it will narrow, and only that one', async ({
 	page
