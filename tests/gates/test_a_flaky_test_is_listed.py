@@ -154,6 +154,66 @@ def test_a_run_names_each_flaky_test_with_the_jobs_it_was_flaky_in(
     )
 
 
+_FIRST = """== t.py::slow
+tmp = 1
+
+    def test_slow():
+>       assert gone() is None
+E       AssertionError: assert <Database object> is None
+E        +  where <Database object> = gone()
+
+src\\t.py:58: AssertionError
+
+"""
+
+
+def test_a_run_says_where_each_flaky_test_first_failed_and_its_first_line(
+    outcomes: ModuleType, tmp_path: Path
+) -> None:
+    lists(tmp_path, "outcomes-coverage-9", flaky="t.py::slow\nu.py::late\n")
+    (tmp_path / "outcomes-coverage-9" / "x.why").write_text(_FIRST, encoding="utf-8")
+
+    said = outcomes.run(tmp_path)
+
+    assert (
+        "- `t.py::slow  (coverage-9)`\n"
+        "  - `src\\t.py:58 AssertionError: assert <Database object> is None`\n"
+    ) in said
+    assert "- `u.py::late  (coverage-9)`\n\n" in said, "a test that said nothing has its name alone"
+    assert (tmp_path / "flaky-tests.txt").read_text(encoding="utf-8") == (
+        "t.py::slow  (coverage-9)\nu.py::late  (coverage-9)\n"
+    ), "the kept list is names and jobs, as before"
+
+
+def test_a_browser_report_keeps_what_a_flaky_test_first_said(
+    outcomes: ModuleType, tmp_path: Path
+) -> None:
+    tries = [
+        {
+            "status": "failed",
+            "error": {
+                "message": "\x1b[31mError: expect(locator).toHaveCount(expected) failed\x1b[39m\nmore",
+                "location": {"file": "D:\\a\\e2e\\a.spec.ts", "line": 405, "column": 3},
+            },
+        },
+        {"status": "passed"},
+    ]
+    spec = {
+        "title": "hovers",
+        "file": "a.spec.ts",
+        "tests": [{"status": "flaky", "results": tries}],
+    }
+    report = {"suites": [{"title": "a.spec.ts", "file": "a.spec.ts", "specs": [spec]}]}
+    (tmp_path / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+    outcomes.browser(tmp_path / "report.json", tmp_path / "outcomes-e2e-1")
+
+    assert outcomes.why(tmp_path / "outcomes-e2e-1") == {
+        "a.spec.ts > hovers": "a.spec.ts:405 Error: expect(locator).toHaveCount(expected) failed"
+    }
+    assert "a.spec.ts:405 Error: expect(locator)" in outcomes.run(tmp_path)
+
+
 def test_a_hunt_counts_the_copies_a_test_failed_in(outcomes: ModuleType, tmp_path: Path) -> None:
     lists(tmp_path, "outcomes-1-tests-3", failed="t.py::often\nt.py::once\n")
     lists(tmp_path, "outcomes-2-tests-3", failed="t.py::often\n")
