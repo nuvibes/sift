@@ -123,6 +123,7 @@ const served = vi.hoisted(() => ({
 	historyFails: false,
 	/** The `limit` each history read asked with, in order. */
 	historyLimits: [] as (number | undefined)[],
+	historyOffsets: [] as (number | undefined)[],
 	/** Who is on the file, and the collections holding it: the rows the chips are drawn from. */
 	people: [] as Record<string, unknown>[],
 	collections: [] as Record<string, unknown>[],
@@ -154,7 +155,7 @@ const RUN_NOW_GROUPS = vi.hoisted(() => [
 
 vi.mock('$lib/api/client', () => ({
 	api: {
-		get: vi.fn(async (path: string, options?: { query?: { limit?: number } }) => {
+		get: vi.fn(async (path: string, options?: { query?: { limit?: number; offset?: number } }) => {
 			if (path === '/records/fields') return served.fields;
 			if (path === '/settings/interface') return { state: served.interface };
 			if (path.startsWith('/stash-boxes/disagreements/')) {
@@ -164,10 +165,16 @@ vi.mock('$lib/api/client', () => ({
 			if (path.endsWith('/history')) {
 				served.historyAsks += 1;
 				served.historyLimits.push(options?.query?.limit);
+				served.historyOffsets.push(options?.query?.offset);
 				if (served.historyFails) throw new Error('no');
-				// The route's answer: the newest `limit` lines (fifty unasked) and the total.
+				// The route's answer: the `limit` lines (fifty unasked) that end `offset` before
+				// the newest, and the total.
 				const limit = options?.query?.limit ?? 50;
-				return { items: served.history.slice(-limit), total: served.history.length };
+				const end = served.history.length - (options?.query?.offset ?? 0);
+				return {
+					items: served.history.slice(Math.max(0, end - limit), end),
+					total: served.history.length
+				};
 			}
 			if (path.endsWith('/people')) return served.people;
 			if (path.endsWith('/filings')) return served.filings;
@@ -256,6 +263,7 @@ beforeEach(() => {
 	served.historyAsks = 0;
 	served.historyFails = false;
 	served.historyLimits = [];
+	served.historyOffsets = [];
 	served.people = [];
 	served.collections = [];
 	served.songs = [];
@@ -838,7 +846,9 @@ describe('Show earlier, at the cut end of a long history', () => {
 			flushSync();
 			if (served.historyAsks < 2) throw new Error('not asked');
 		});
-		expect(served.historyLimits).toEqual([50, 100]);
+		// The page before the fifty held, never the same fifty again.
+		expect(served.historyLimits).toEqual([50, 50]);
+		expect(served.historyOffsets).toEqual([undefined, 50]);
 		// Sixty came back of sixty: that is the whole of it, and the word goes.
 		await vi.waitFor(() => {
 			flushSync();

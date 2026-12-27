@@ -134,7 +134,7 @@ export async function undoHistoryEvent(event: HistoryEvent): Promise<string | nu
 }
 
 /** What a run's Undo answers: how many matches went back, and how many could not. */
-export function undoneOfRun(undone: number, of: number): string {
+function undoneOfRun(undone: number, of: number): string {
 	const back = `${undone.toLocaleString()} of ${of.toLocaleString()} undone`;
 	return undone === of ? back : `${back}. ${(of - undone).toLocaleString()} couldn't be undone`;
 }

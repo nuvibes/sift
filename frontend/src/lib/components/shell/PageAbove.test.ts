@@ -36,8 +36,13 @@ describe('the band above an entity page heading row', () => {
 		const text = page(route);
 		// The strip in the frame's tools row would be the 4px-higher shape.
 		expect(text).not.toMatch(/tools=\{tabStrip\}/);
-		expect(text).toMatch(
-			/<PageAbove>\{@render identity\(\)\}<\/PageAbove>\s*<PageHeader[^>]*beside=\{tabStrip\}/
+		// The page hands History its identity and its strip, and draws neither there itself.
+		expect(text).toMatch(/<EntityHistory\s[^>]*\{identity\}\s[^>]*tabs=\{tabStrip\}/);
+	});
+
+	it('draws the History tab once, the band and then the strip as the heading row', () => {
+		expect(read('src/lib/components/entity/EntityHistory.svelte')).toMatch(
+			/<PageAbove>\{@render identity\(\)\}<\/PageAbove>[^<]*\s*<PageHeader[^>]*beside=\{tabs\}/
 		);
 	});
 
