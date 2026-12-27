@@ -29,10 +29,9 @@ from sift.kernel.access import (
     gone_from_hidden,
     people_named,
     people_named_on,
-    person_is_bare_on,
     remove_alias_on,
-    remove_person_on,
 )
+from sift.kernel.access.made_person import let_go_of_made_on
 from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
@@ -627,17 +626,19 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
             taken, _ = await self.take_back_recognitions(person_id, references, since=receipt_id)
         await self._store.remove_references_by_id(person_id, references)
         await self._store.decline_entry(entry_id)
-        removed = False
+        removed, said = False, None
+        name = await self._store.person_name(person_id)
         async with self._store.database.write() as connection:
             for alias in aliases:
                 await remove_alias_on(connection, person_id=person_id, alias=alias)
             announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
-            if payload.get("act") == MADE and await person_is_bare_on(connection, person_id):
-                removed = await remove_person_on(connection, person_id)
+            if payload.get("act") == MADE and name is not None:
+                # The one rule for a person a press made (`made_person`).
+                removed, said = await let_go_of_made_on(connection, person_id, name)
         if removed and await self.enabled():
             await self.release_deleted()
         log.info("faces.fingerprints.undone", removed=removed, references=len(references))
-        return Reversal(put_back=1, of=1, along=tuple(taken))
+        return Reversal(put_back=1, of=1, said=None if removed else said, along=tuple(taken))
 
 
 def _refuse_a_namesake(name: str, found: Sequence[str], beside: Collection[str]) -> None:

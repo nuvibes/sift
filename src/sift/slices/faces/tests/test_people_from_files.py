@@ -816,3 +816,31 @@ async def test_a_folder_of_three_people_is_held_then_claimed_made_and_left_held_
     # The person it made says the folder too, under her name on the known list.
     (liora,) = await _people_called(temp_db, "Liora Fenwick")
     assert await service.created_from([str(liora["id"])]) == {str(liora["id"]): "references"}
+
+
+async def test_undo_leaves_a_person_the_file_made_who_was_rated_since_and_says_so(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+) -> None:
+    """Everything the library keeps for her holds her, not only files and names."""
+    written = WorkbenchStore(temp_db)
+    service._recorder = written
+    await service.import_pack(a_pack(people=["Liora Fenwick"]))
+    await _faces(store, clip.asset.id, [person_vector(0), person_vector(0, 1)])
+    await service.recognize_from_fingerprints()
+    (made,) = await _people_called(temp_db, "Liora Fenwick")
+    receipts, _total = await written.recent(limit=10, offset=0)
+    (receipt,) = [one for one in receipts if one.queue == FINGERPRINTS_QUEUE]
+    admin = await create_user(temp_db, Role.ADMIN)
+    await temp_db.execute(
+        "INSERT INTO person_user_state (person_id, user_id, rating, updated_at) VALUES (?, ?, 8, 0)",
+        (made["id"], admin.id),
+    )
+
+    undone = await FingerprintRecords(service).reverse(admin, receipt.id, receipt.payload)
+
+    assert not isinstance(undone, bool)
+    assert undone.said == "Liora Fenwick stays, because Liora Fenwick has a rating or is a favorite"
+    assert await _people_called(temp_db, "Liora Fenwick"), "a rated person went with the Undo"
