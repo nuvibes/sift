@@ -24,6 +24,7 @@
 		"motion.spec.ts",
 		"move-and-relocate.spec.ts",
 		"native-chrome.spec.ts",
+		"never-blank.spec.ts",
 		"organize.spec.ts",
 		"pager-and-marks.spec.ts",
 		"phone-bar.spec.ts",

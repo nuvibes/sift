@@ -40,6 +40,7 @@
 	import { api } from '$lib/api/client';
 	import { bridge } from '$lib/bridge';
 	import { askSetupAhead, session } from '$lib/shell/session.svelte';
+	import { DRAW_WAIT_MS } from '$lib/shell/unreachable';
 	import { beatWhileInUse } from '$lib/shell/in-use';
 	import { theme } from '$lib/theme/theme.svelte';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
@@ -109,15 +110,16 @@
 	/* The player's own window in the Sift app: the session's, the player alone, none of the frame. */
 	const onPopout = $derived(page.url.pathname === '/popout');
 
-	// Not a 401, which the session handles: the server down or broken. Without this nothing renders.
-	let unreachable = $state(false);
+	// Not a 401, which the session handles: the server down, broken or silent. Without this nothing
+	// renders. Only ever said in place of nothing: an answer that comes late draws the screen.
+	let gaveUp = $state(false);
 
 	$effect(() => {
 		/* Not on a shell screen, which exists to choose which Sift to ask. */
 		if (onShellScreen) return;
 		/* The sign-in and setup screens' own question, sent beside this one rather than after it. */
 		if (untrack(() => SETUP_ASKERS.includes(page.url.pathname))) askSetupAhead();
-		session.load().catch(() => (unreachable = true));
+		session.begin().catch(() => (gaveUp = !drawn));
 	});
 
 	/* THE LAUNCH LOCK LANDS BEFORE THE SCREEN IS DRAWN. */
@@ -447,7 +449,6 @@
 	const framed = $derived(
 		!onShellScreen &&
 			!onPopout &&
-			!unreachable &&
 			!(ready && onAuthScreen) &&
 			ready &&
 			session.isSignedIn &&
@@ -455,10 +456,26 @@
 			launched
 	);
 
+	/* Whether some screen is drawn, in any branch below but the one for a server that does not
+	 * answer: until one is, the window is empty. */
+	const drawn = $derived(onShellScreen || (ready && (onAuthScreen || onPopout)) || framed);
+	const unreachable = $derived(gaveUp && !drawn);
+
+	/* Whatever the wait is for (who this is, the settings, the launch lock), it ends. The lock is
+	 * never drawn around: the screen comes only once it has settled. */
+	$effect(() => {
+		if (drawn) {
+			gaveUp = false;
+			return;
+		}
+		const waited = setTimeout(() => (gaveUp = true), DRAW_WAIT_MS);
+		return () => clearTimeout(waited);
+	});
+
 	/* The desktop window's opening frame (the shell's own) goes once this page has drawn a
 	 * screen of its own, a frame after it is on the page; the sign-in form, a question or a
 	 * message is ready to use as drawn, and a framed screen once its first picture has loaded. */
-	const drawnScreen = $derived(onShellScreen || unreachable || (ready && onAuthScreen) || framed);
+	const drawnScreen = $derived(unreachable || (drawn && !onPopout));
 	let toldDrawn = false;
 	$effect(() => {
 		if (framed && !screenAsked) whenOnPage(null, () => (screenAsked = true));
@@ -639,6 +656,8 @@
 	}
 
 	.broken {
+		/* Its own rows: `main` below gives the shell's region one that fills. */
+		grid-template-rows: none;
 		display: grid;
 		place-items: center;
 		align-content: center;

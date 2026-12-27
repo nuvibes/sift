@@ -1,4 +1,5 @@
-import { api, setCsrfToken, ApiError } from '$lib/api/client';
+import { api, setCsrfToken, ApiError, Unreachable } from '$lib/api/client';
+import { DRAW_WAIT_MS } from '$lib/shell/unreachable';
 import type { components } from '$lib/api/schema';
 
 /* LIVE: followed by routes/+layout.svelte (whether the saved keys are locked, read again when the live connection comes up and on the jobs bell while they are; who is signed in moves nothing here: the live connection is keyed on it, and a session ended elsewhere closes the connection) */
@@ -6,6 +7,15 @@ import type { components } from '$lib/api/schema';
 /* Who is signed in. Nothing here is a permission: every endpoint checks for itself. */
 
 export type Viewer = components['schemas']['ViewerResponse'];
+
+/** The waits before a page's first question is asked again: a dropped connection is back at once,
+ * and the last is the live connection's wait before it dials back in. */
+const ASK_AGAIN_MS = [500, 2000] as const;
+
+/** Whether the server never answered, or answered that it is not well: neither is about who asked. */
+function mayPass(error: unknown): boolean {
+	return error instanceof Unreachable || (error instanceof ApiError && error.status >= 500);
+}
 
 class Session {
 	/** null means nobody is signed in; undefined means not asked yet. */
@@ -33,6 +43,21 @@ class Session {
 			}
 			throw error;
 		}
+	}
+
+	/** The first ask of a page, which draws nothing until it is answered: asked again by itself. */
+	async begin(): Promise<void> {
+		for (const wait of ASK_AGAIN_MS) {
+			try {
+				return await this.load();
+			} catch (error) {
+				if (!mayPass(error)) throw error;
+			}
+			await new Promise((done) => setTimeout(done, wait));
+			// Answered meanwhile: the window coming to the front asks too.
+			if (this.viewer !== undefined) return;
+		}
+		await this.load();
 	}
 
 	/** Only the locked flag and `boot` are taken, so nothing keyed on who is signed in restarts. */
@@ -79,11 +104,18 @@ class Session {
 	}
 }
 
-/** Public: there is nobody signed in to ask on behalf of. */
+/**
+ * Public: there is nobody signed in to ask on behalf of. Never answered counts as not reached: the
+ * screens that ask draw nothing until this settles, and draw their form when it fails.
+ */
 export async function needsSetup(): Promise<boolean> {
-	const ahead = early;
+	const asked = early ?? askSetup();
 	early = null;
-	return ahead ?? askSetup();
+	let waited: ReturnType<typeof setTimeout> | undefined;
+	const tooLong = new Promise<never>((_, fail) => {
+		waited = setTimeout(() => fail(new Unreachable()), DRAW_WAIT_MS);
+	});
+	return Promise.race([asked, tooLong]).finally(() => clearTimeout(waited));
 }
 
 async function askSetup(): Promise<boolean> {
