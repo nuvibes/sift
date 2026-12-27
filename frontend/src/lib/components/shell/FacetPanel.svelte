@@ -452,7 +452,7 @@
 		return stance(facet, value);
 	}
 
-	/* How many of a column's own values are chosen, said over its list so it reads as multi-select. */
+	/* How many of a column's own values are chosen, said over its heading so it reads as multi-select. */
 	function pickedCount(facet: string): number {
 		return chosen(facet).length;
 	}
@@ -535,6 +535,11 @@
 			{@const isSpan = isASpan(facet)}
 			<section class="column">
 				<div class="asks">
+					<!-- How many this column is filtered by, over its heading. The line is there in every
+					     column before it says anything, so the first pick moves nothing. -->
+					<p class="picked">
+						{pickedCount(facet) > 0 ? `${pickedCount(facet)} chosen` : ''}
+					</p>
 					<!-- The header is a dropdown, so every filter is one click from any column. -->
 					<Select
 						value={facet}
@@ -586,14 +591,6 @@
 				</div>
 
 				<div class="listed">
-					<!-- How many this column is filtered by: the invitation to pick more than one. Its line is
-				     there in every column before it says anything, so the first pick moves no row and no
-				     column's rows stand lower than its neighbour's. -->
-					<p class="picked">
-						<!-- How many, not how they combine, which the bar's chip says. -->
-						{pickedCount(facet) > 0 ? `${pickedCount(facet)} chosen` : ''}
-					</p>
-
 					<!-- The column scrolls like every region; its ceiling is on this file's own box. -->
 					<div class="column-box">
 						<Scroller>
@@ -725,7 +722,7 @@
 		}
 	}
 
-	/* One line, whether it says something or not, over the middle of its rows. */
+	/* One line, whether it says something or not, over the middle of its column's heading. */
 	.picked {
 		margin: 0;
 		min-block-size: 1lh;

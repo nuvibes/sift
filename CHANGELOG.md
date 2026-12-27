@@ -259,7 +259,7 @@ is published.
   be read and copied whole.
 - `1d2b00e69` **A menu keeps its regular width when a row has a long note.** The note wraps.
 - `c521c599f` **Every filter column opens on five rows before Show 5 more.** How many you chose is
-  said above the rows, centred.
+  said above the column's heading, centred.
 - `f523174f9` **A sidebar row you drag now always lands when you let go over the sidebar.** The
   outline also goes out when the pointer leaves the sidebar.
 - `1667cfad6` **Other minor UI improvements.**

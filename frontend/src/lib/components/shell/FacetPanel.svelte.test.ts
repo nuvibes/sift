@@ -1421,7 +1421,7 @@ describe('a named-thing column of files', () => {
 });
 
 describe('how many of a column are chosen', () => {
-	it('is said over the rows, on a line every column keeps', async () => {
+	it('is said over the heading, on a line every column keeps', async () => {
 		draw({ chosen: (facet: string) => (facet === 'media' ? ['video', 'gif'] : []) });
 		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
@@ -1430,8 +1430,8 @@ describe('how many of a column are chosen', () => {
 		const lines = columns.map((one) => one.querySelector('.picked'));
 		expect(lines.map((one) => one?.textContent?.trim()).filter(Boolean)).toEqual(['2 chosen']);
 		for (const [at, line] of lines.entries()) {
-			expect(line, 'a column keeps no line, so its rows stand higher').not.toBeNull();
-			expect(line!.nextElementSibling).toBe(columns[at].querySelector('.column-box'));
+			expect(line, 'a column keeps no line, so its heading stands higher').not.toBeNull();
+			expect(line).toBe(columns[at].querySelector('.asks')!.firstElementChild);
 		}
 	});
 });

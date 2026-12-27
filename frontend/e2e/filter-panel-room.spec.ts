@@ -61,7 +61,7 @@ for (const [width, height] of [
 	});
 }
 
-test('how many are chosen is centred over the rows, and saying it moves none of them', async ({
+test('how many are chosen is centred over the heading, and saying it moves nothing', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -90,7 +90,10 @@ test('how many are chosen is centred over the rows, and saying it moves none of 
 		return [middle(range.getBoundingClientRect()), middle(one.getBoundingClientRect())];
 	});
 	expect(Math.abs(words - column)).toBeLessThanOrEqual(1);
-	expect((await said.boundingBox())!.y).toBeLessThan(before[0]);
+	/* Over the column's heading, not between the box and the rows. */
+	const heading = (await first.getByLabel('What this column shows').boundingBox())!;
+	const line = (await said.boundingBox())!;
+	expect(line.y + line.height).toBeLessThanOrEqual(heading.y);
 });
 
 test('every column starts its rows on one line, with a box over them or without', async ({
