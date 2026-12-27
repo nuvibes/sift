@@ -29,7 +29,7 @@
 	/* What the empty board says after its first words: what would put something here. */
 	const EMPTY_NEXT =
 		'New questions appear here as files are imported, like a folder named after a person or a ' +
-		'group of faces that may be one person.';
+		'face that may be one of your people.';
 	const EMPTY_SENTENCE = `Sift has done everything it can for you. ${EMPTY_NEXT}`;
 	/* Whether anything is asking: only once every question is counted, and counted at nought. */
 	const nothingWaiting = $derived(

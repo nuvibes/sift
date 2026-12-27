@@ -130,7 +130,7 @@ class SuggestionsQueue(_FaceQueue):
     group = FACES_GROUP
     #: The whole page's name: the queue heading the group names the card.
     group_title = "Faces"
-    purpose = "Confirm who is in your files, and name the faces Sift doesn't know."
+    purpose = "Confirm who is in your files where Sift isn't sure."
     reversible = True
 
     async def survey(self, viewer: Viewer) -> Summary:
@@ -145,7 +145,6 @@ class SuggestionsQueue(_FaceQueue):
         return Summary(
             name=SUGGESTIONS,
             title=self.title,
-            # The board's Faces card counts every pending tab of the group.
             verb="questions about faces",
             verb_one="question about faces",
             decision=(
@@ -193,10 +192,11 @@ class ToNameQueue(_FaceQueue):
 
     name = TO_NAME
     title = "Unnamed faces"
-    band = Band.DECISION
+    #: A list to name from, never work: most of these faces are nobody's concern.
+    band = Band.RECORD
     group = FACES_GROUP
     group_title = None
-    purpose = "Groups of look-alike faces that Sift can't name yet."
+    purpose = None
     reversible = True
 
     async def survey(self, viewer: Viewer) -> Summary:

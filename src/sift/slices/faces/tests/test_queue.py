@@ -23,7 +23,7 @@ from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.vocabulary import Subject
-from sift.kernel.workbench import FACE, Band, Recorded
+from sift.kernel.workbench import FACE, Band, Recorded, Workbench
 from sift.slices.faces import recognize
 from sift.slices.faces import settings as face_settings
 from sift.slices.faces.models import PileStatus, ToCheckKind, ToCheckShow
@@ -171,9 +171,25 @@ def test_only_the_list_of_work_is_work(service: FaceService) -> None:
     way out, so there is one answer and it lives here. See `kernel.workbench.Summary.band`.
     """
     assert SuggestionsQueue(service).band is Band.DECISION
-    assert ToNameQueue(service).band is Band.DECISION
-    # And the one that can never be worked down to nothing is a record, not work.
+    # And the two that can never be worked down to nothing are records, not work.
+    assert ToNameQueue(service).band is Band.RECORD
     assert PeopleKnownQueue(service).band is Band.RECORD
+
+
+async def test_the_board_counts_questions_and_never_a_group_nobody_has_named(
+    service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
+) -> None:
+    """The tab still says how many groups it holds; the board has nothing waiting."""
+    await seed_group(temp_db, "2", 6)
+    board = Workbench()
+    for build in EVERY_TAB:
+        board.register(build(service))
+
+    found = {one.name: one for one in await board.board(admin)}
+
+    assert found["faces-to-name"].count == 1
+    assert [one.name for one in found.values() if one.pending] == ["faces"]
+    assert sum(one.count for one in found.values() if one.pending) == 0
 
 
 def test_the_three_share_one_page(service: FaceService) -> None:

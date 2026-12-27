@@ -395,8 +395,8 @@ describe('the piles that are a record rather than a question', () => {
 				queues: [
 					queue({ count: 0 }),
 					queue({
-						name: 'ignored',
-						title: 'Faces you set aside',
+						name: 'faces-to-name',
+						title: 'Unnamed faces',
 						count: 90,
 						band: 'record',
 						group: 'faces',
@@ -411,6 +411,8 @@ describe('the piles that are a record rather than a question', () => {
 		const empty = host.querySelector('.empty') as HTMLElement;
 		expect(empty.classList.contains('block')).toBe(true);
 		expect(words(empty)).toContain('Nothing needs you right now.');
+		// What would ask next is a question, and never a group of faces to name.
+		expect(words(empty)).toContain('or a face that may be one of your people.');
 		expect(cards()).toHaveLength(1);
 	});
 });

@@ -33,7 +33,7 @@ Faces holds the questions about who is in your files. Sift groups the faces that
 
 **Needs your input** holds the questions: faces that look like people you already named, the surest first. Click **Yes**, or use the arrow for **No**, **No, one at a time** or **Show these faces**. Type a name in **Search people** to see only that person's questions, by name or alias.
 
-**Unnamed faces** holds groups of look-alike faces Sift can't name yet, the largest first. **Add as person** names every face in the group. Under the arrow, **Discard** stops Sift asking about the group, and **Delete** deletes the faces Sift found in it. Your files aren't touched, and you can't bring a deleted face back.
+**Unnamed faces** holds groups of look-alike faces Sift can't name yet, the largest first. The board counts only questions, never these groups. **Add as person** names every face in the group. Under the arrow, **Discard** stops Sift asking about the group, and **Delete** deletes the faces Sift found in it. Your files aren't touched, and you can't bring a deleted face back.
 
 A group can look like someone from a facial fingerprints file you added in [Settings > Faces](/settings/faces). The group then offers **Create a person**, while [Settings > Faces > Create people from these fingerprints as their faces are recognized](/settings/faces#faces.people_from_files) is off.
 
