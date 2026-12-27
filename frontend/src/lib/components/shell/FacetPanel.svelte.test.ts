@@ -893,7 +893,7 @@ describe('the columns an EDIT opens on', () => {
 	/* The trigger's text carries the chevron's own ligature, which is not a space and does not trim.
 	   Anything outside plain ASCII is dropped before comparing. */
 	function headings(): string[] {
-		return [...(host?.querySelectorAll('.column > button') ?? [])].map((one) =>
+		return [...(host?.querySelectorAll('.column > .asks > button') ?? [])].map((one) =>
 			(one.textContent ?? '').replace(/[^\x20-\x7E]/g, '').trim()
 		);
 	}
@@ -1201,7 +1201,7 @@ describe('a column of numbers, and a column the wall is made of', () => {
 	}
 
 	function headingsNow(): string[] {
-		return [...(host?.querySelectorAll('.column > button') ?? [])].map((one) =>
+		return [...(host?.querySelectorAll('.column > .asks > button') ?? [])].map((one) =>
 			(one.textContent ?? '').replace(/[^\x20-\x7E]/g, '').trim()
 		);
 	}
@@ -1417,6 +1417,22 @@ describe('a named-thing column of files', () => {
 			'5 to 15 minutes',
 			'60 minutes or more'
 		]);
+	});
+});
+
+describe('how many of a column are chosen', () => {
+	it('is said over the rows, on a line every column keeps', async () => {
+		draw({ chosen: (facet: string) => (facet === 'media' ? ['video', 'gif'] : []) });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+
+		const columns = [...(host?.querySelectorAll('.column') ?? [])];
+		const lines = columns.map((one) => one.querySelector('.picked'));
+		expect(lines.map((one) => one?.textContent?.trim()).filter(Boolean)).toEqual(['2 chosen']);
+		for (const [at, line] of lines.entries()) {
+			expect(line, 'a column keeps no line, so its rows stand higher').not.toBeNull();
+			expect(line!.nextElementSibling).toBe(columns[at].querySelector('.column-box'));
+		}
 	});
 });
 

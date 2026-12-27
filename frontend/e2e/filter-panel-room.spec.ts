@@ -60,6 +60,81 @@ for (const [width, height] of [
 	});
 }
 
+test('how many are chosen is centred over the rows, and saying it moves none of them', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await counts(page);
+	await page.goto('/browse');
+	await openPanel(page);
+	const columns = page.locator('.panel-slot .column');
+	const tops = () =>
+		columns.evaluateAll((all) =>
+			all.map((one) => one.querySelector('.value')!.getBoundingClientRect().top)
+		);
+	const before = await tops();
+	expect(before).toHaveLength(5);
+
+	const first = columns.first();
+	await first.locator('.value').first().click();
+	const said = first.locator('.picked');
+	await expect(said).toHaveText('1 chosen');
+	expect(await tops()).toEqual(before);
+
+	/* The words, not their box: a box as wide as the column is centred whatever its text does. */
+	const [words, column] = await first.evaluate((one) => {
+		const range = document.createRange();
+		range.selectNodeContents(one.querySelector('.picked')!);
+		const middle = (box: DOMRect) => box.left + box.width / 2;
+		return [middle(range.getBoundingClientRect()), middle(one.getBoundingClientRect())];
+	});
+	expect(Math.abs(words - column)).toBeLessThanOrEqual(1);
+	expect((await said.boundingBox())!.y).toBeLessThan(before[0]);
+});
+
+test('every column starts its rows on one line, with a box over them or without', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.route('**/api/assets/facets/columns*', (route) => {
+		const asked = new URL(route.request().url()).searchParams.getAll('facet');
+		const columns = asked.map((facet) => ({
+			facet,
+			// Too short a list to be given a box, beside the long ones that are.
+			values: facet === 'media' ? [{ value: 'video', count: 4 }] : DOWN,
+			problems: []
+		}));
+		return route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ columns })
+		});
+	});
+	await page.goto('/browse?media=video');
+	await openPanel(page);
+	const columns = page.locator('.panel-slot .column');
+	const drawn = () =>
+		columns.evaluateAll((all) =>
+			all.map((one) => ({
+				top: Math.round(one.querySelector('li')!.getBoundingClientRect().top),
+				box:
+					one.querySelector('input[type="search"], input[type="text"], input:not([type])') !== null
+			}))
+		);
+	const further = page.getByRole('button', { name: 'Show further filters' });
+	const boxes: boolean[] = [];
+	for (;;) {
+		await stillFor(page.locator('.panel-slot'), 400);
+		const now = await drawn();
+		expect(new Set(now.map((one) => one.top)).size, JSON.stringify(now)).toBe(1);
+		boxes.push(...now.map((one) => one.box));
+		if (await further.isDisabled()) break;
+		await further.click();
+	}
+	expect(boxes, 'no column without a box was measured').toContain(false);
+	expect(boxes).toContain(true);
+});
+
 test('many chips on a phone leave the wall most of the screen', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await counts(page);

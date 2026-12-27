@@ -452,7 +452,7 @@
 		return stance(facet, value);
 	}
 
-	/* How many of a column's own values are chosen, said under its list so it reads as multi-select. */
+	/* How many of a column's own values are chosen, said over its list so it reads as multi-select. */
 	function pickedCount(facet: string): number {
 		return chosen(facet).length;
 	}
@@ -534,86 +534,92 @@
 		{#each showing as facet, at (at)}
 			{@const isSpan = isASpan(facet)}
 			<section class="column">
-				<!-- The header is a dropdown, so every filter is one click from any column. -->
-				<Select
-					value={facet}
-					{options}
-					label="What this column shows"
-					{pins}
-					portalTo={stage.whatFillsTheWindow}
-					onValueChange={(next) => swap(at, next)}
-				>
-					<!-- The dimension's mark, in the chooser and the heading, taking no width. -->
-					{#snippet preview(option)}
-						{@const mark = markOf(option.value)}
-						<!-- Every heading's mark in the ordinary ink: a heading found nothing on its own. -->
-						{#if mark}
-							<Icon name={mark} size={16} />
-						{/if}
-					{/snippet}
-				</Select>
-
-				<!-- A date is a span: the field takes the column, and its calendar opens over the panel. -->
-				{#if isSpan}
-					<div class="when">
-						<Hint heading="Added between" sentence={noSpan ? full : ''} onlyWhy stretch>
-							<DateRange value={span} onchange={setSpan} label="Added between" disabled={noSpan}>
-								{#snippet beside()}
-									{#if span.from || span.to}
-										<Button tone="quiet" onclick={() => onset('added', '')}>Clear</Button>
-									{/if}
-								{/snippet}
-							</DateRange>
-						</Hint>
-					</div>
-				{:else if needsABox(facet)}
-					<NarrowBox
-						value={narrowing[facet] ?? ''}
-						oninput={(event) => (narrowing[facet] = event.currentTarget.value)}
-						label="Filter the {facetLabel(facet, subject)} list"
-					/>
-				{/if}
-
-				{#if couldNotRead(facet)}
-					<Problem
-						message="{facetLabel(facet, subject)} couldn't be loaded. Reload the page to try again."
-					/>
-				{/if}
-
-				<!-- The column scrolls like every region; its ceiling is on this file's own box. -->
-				<div class="column-box">
-					<Scroller>
-						<ul>
-							{#each shown(facet) as row (row.value)}
-								{@render valueRow(facet, row)}
-							{/each}
-							{#if shown(facet).length === 0 && !couldNotRead(facet) && !over}
-								<!-- An empty column stays, so the panel never reshuffles. -->
-								<li class="none">
-									{asking
-										? 'Counting\u2026'
-										: isSpan
-											? matching(total)
-											: (narrowing[facet] ?? '').trim()
-												? 'Nothing matches what you typed.'
-												: emptyColumnSaid(subject, facet)}
-								</li>
+				<div class="asks">
+					<!-- The header is a dropdown, so every filter is one click from any column. -->
+					<Select
+						value={facet}
+						{options}
+						label="What this column shows"
+						{pins}
+						portalTo={stage.whatFillsTheWindow}
+						onValueChange={(next) => swap(at, next)}
+					>
+						<!-- The dimension's mark, in the chooser and the heading, taking no width. -->
+						{#snippet preview(option)}
+							{@const mark = markOf(option.value)}
+							<!-- Every heading's mark in the ordinary ink: a heading found nothing on its own. -->
+							{#if mark}
+								<Icon name={mark} size={16} />
 							{/if}
-						</ul>
-					</Scroller>
+						{/snippet}
+					</Select>
+
+					<!-- A date is a span: the field takes the column, and its calendar opens over the panel. -->
+					{#if isSpan}
+						<div class="when">
+							<Hint heading="Added between" sentence={noSpan ? full : ''} onlyWhy stretch>
+								<DateRange value={span} onchange={setSpan} label="Added between" disabled={noSpan}>
+									{#snippet beside()}
+										{#if span.from || span.to}
+											<Button tone="quiet" onclick={() => onset('added', '')}>Clear</Button>
+										{/if}
+									{/snippet}
+								</DateRange>
+							</Hint>
+						</div>
+					{:else if needsABox(facet)}
+						<NarrowBox
+							value={narrowing[facet] ?? ''}
+							oninput={(event) => (narrowing[facet] = event.currentTarget.value)}
+							label="Filter the {facetLabel(facet, subject)} list"
+						/>
+					{/if}
+
+					{#if couldNotRead(facet)}
+						<Problem
+							message="{facetLabel(
+								facet,
+								subject
+							)} couldn't be loaded. Reload the page to try again."
+						/>
+					{/if}
 				</div>
 
-				<!-- Expands IN PLACE and in steps, never a sheet over the results. -->
-				<ShowMore of={stepsOf(facet)} count={false} />
-
-				<!-- How many this column is filtered by: the invitation to pick more than one.
-				     Under the list, so the first pick never moves the rows beneath the pointer. -->
-				{#if pickedCount(facet) > 0}
+				<div class="listed">
+					<!-- How many this column is filtered by: the invitation to pick more than one. Its line is
+				     there in every column before it says anything, so the first pick moves no row and no
+				     column's rows stand lower than its neighbour's. -->
 					<p class="picked">
 						<!-- How many, not how they combine, which the bar's chip says. -->
-						{pickedCount(facet) === 1 ? '1 chosen' : `${pickedCount(facet)} chosen`}
+						{pickedCount(facet) > 0 ? `${pickedCount(facet)} chosen` : ''}
 					</p>
-				{/if}
+
+					<!-- The column scrolls like every region; its ceiling is on this file's own box. -->
+					<div class="column-box">
+						<Scroller>
+							<ul>
+								{#each shown(facet) as row (row.value)}
+									{@render valueRow(facet, row)}
+								{/each}
+								{#if shown(facet).length === 0 && !couldNotRead(facet) && !over}
+									<!-- An empty column stays, so the panel never reshuffles. -->
+									<li class="none">
+										{asking
+											? 'Counting\u2026'
+											: isSpan
+												? matching(total)
+												: (narrowing[facet] ?? '').trim()
+													? 'Nothing matches what you typed.'
+													: emptyColumnSaid(subject, facet)}
+									</li>
+								{/if}
+							</ul>
+						</Scroller>
+					</div>
+
+					<!-- Expands IN PLACE and in steps, never a sheet over the results. -->
+					<ShowMore of={stepsOf(facet)} count={false} />
+				</div>
 			</section>
 		{/each}
 	</div>
@@ -718,18 +724,32 @@
 		}
 	}
 
+	/* One line, whether it says something or not, over the middle of its rows. */
 	.picked {
 		margin: 0;
-		padding-inline: var(--space-2);
+		min-block-size: 1lh;
 		color: var(--sift-accent-text);
 		font: var(--text-micro);
+		text-align: center;
 	}
 
+	/* Two rows every column shares: what is asked over the list, as tall as the tallest of them, then
+	   the list. So a column with no box starts its rows level with the ones that have one. */
 	.column {
+		display: grid;
+		grid-row: span 2;
+		grid-template-rows: subgrid;
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: var(--space-2);
+		min-width: 0;
+	}
+
+	.asks,
+	.listed {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		min-width: 0;
+		min-inline-size: 0;
 	}
 
 	.column ul {
