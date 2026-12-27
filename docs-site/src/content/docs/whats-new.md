@@ -33,6 +33,10 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `8a95f7fa1` **Scanning a file again keeps the names on its faces.** A name you gave stays. Where
   Sift is no longer sure of a name it gave, the face becomes a question and History says so,
   with Undo.
+- `b555e4c8a` **`Organize > Folders` has a new list, Filed, but showing other people.** It
+  holds the files Sift added to a person from a folder where every face is named as someone
+  else. One Yes takes the person off all of them, or answer a folder at a time, and No keeps
+  the person on the files.
 - `ea705fd8e` **A person's History is whole, a page at a time, with a search box.** It reads
   newest first and stopped at 50 lines before. A run over many files is one line that opens to
   its files, and a file's own History has no limit either.
@@ -210,6 +214,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **Faces**
 
+- `77be4979f` **Switching the face model keeps the names you gave.** A name given through a
+  group was cleared with the names Sift gave.
 - `395d99ea6` **A person's faces screen reaches every face.** It stopped at 5,000, so a person
   with more had faces no page could show. Its first page is also 41% quicker on a person with
   8,388 faces (157 ms to 92 ms).
