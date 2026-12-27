@@ -54,8 +54,9 @@ _REJECTIONS_OF = (
 
 async def forget_rejection_on(connection: Connection, track_id: str, person_id: str) -> None:
     """`RemovalsStore.forget_rejection`, inside the caller's write."""
+    # `+person_id`: found by the file. By the person, each face of a long run read all her rows.
     await connection.execute(
-        "DELETE FROM face_rejected WHERE person_id = ? "
+        "DELETE FROM face_rejected WHERE +person_id = ? "
         "AND asset_id = (SELECT asset_id FROM face_tracks WHERE id = ?) "
         "AND embedding IN (SELECT embedding FROM face_detections WHERE track_id = ?)",
         (person_id, track_id, track_id),
