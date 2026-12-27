@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { settled } from './settled';
 
 /*
  * A column that both includes and excludes (`?media=image&media=-video`) draws two chips, both
@@ -164,7 +165,7 @@ test('the tick that fills the search leaves its row under the pointer', async ({
 		.last();
 	await expect(row).toHaveAttribute('aria-pressed', 'false');
 	/* The panel slides in: the row is measured once it stands still. */
-	await page.waitForFunction(() => document.getAnimations().length === 0);
+	await settled(page.locator('body'));
 	const before = await row.boundingBox();
 
 	await row.click();
