@@ -11,6 +11,7 @@ alive only by its own test is the shape hunted. Private methods are out of scope
 from __future__ import annotations
 
 import ast
+import functools
 import re
 import textwrap
 from pathlib import Path
@@ -119,14 +120,16 @@ def could_hold(service: str, source: str, *, method: str | None = None) -> bool:
     """Whether this module could hold that service: it names the class, uses its conventional
     binding (`request.app.state.library_service`), or names a seam declaring the method. A module
     that never heard of the service in any form does not count."""
-    if re.search(rf"\b{re.escape(service)}\b", source) is not None:
+    if _names(service, source) or _names(held_as(service), source):
         return True
-    if re.search(rf"\b{re.escape(held_as(service))}\b", source) is not None:
-        return True
-    return any(
-        re.search(rf"\b{re.escape(seam)}\b", source) is not None
-        for seam in (seams_declaring(method) if method else frozenset())
-    )
+    return any(_names(seam, source) for seam in (seams_declaring(method) if method else ()))
+
+
+@functools.cache
+def _names(word: str, source: str) -> bool:
+    """Whether a module's text holds this word whole. Asked once a word and module: every method
+    of a service asks the same of every module."""
+    return re.search(rf"\b{re.escape(word)}\b", source) is not None
 
 
 #: The composition root, whose steps hand each other services through `wiring/built.py`, read as one
@@ -146,18 +149,23 @@ def _mentioned(
     on_line: int,
     files: dict[Path, list[str]],
     parts: frozenset[Path] = frozenset(),
+    texts: dict[Path, str] | None = None,
 ) -> bool:
     """Whether anything that could reach this method refers to it besides its definition: `.name`
     to a word boundary (`.resolve_session_state` is not `.resolve_session`), in a module that could
     hold the service."""
     needle = re.compile(rf"\.{re.escape(name)}\b")
-    root = "\n".join("\n".join(lines) for path, lines in files.items() if in_composition_root(path))
+    # The caller's joined text where it holds one: the same string each time is the same question.
+    texts = (
+        texts if texts is not None else {path: "\n".join(lines) for path, lines in files.items()}
+    )
+    root = "\n".join(text for path, text in texts.items() if in_composition_root(path))
     root_holds = could_hold(service, root, method=name)
     for path, lines in files.items():
         if in_composition_root(path):
             holds = root_holds
         else:
-            holds = could_hold(service, "\n".join(lines), method=name)
+            holds = could_hold(service, texts[path], method=name)
         # A part reaches the rest through `self`.
         if path not in parts and not holds:
             continue
@@ -191,6 +199,7 @@ def _tree_without_tests(root: Path) -> dict[Path, list[str]]:
 def test_every_public_service_method_can_be_reached() -> None:
     root = _source_root()
     files = _tree_without_tests(root)
+    texts = {path: "\n".join(lines) for path, lines in files.items()}
 
     unreachable: list[str] = []
     for module in service_modules(root):
@@ -214,6 +223,7 @@ def test_every_public_service_method_can_be_reached() -> None:
                         on_line=line,
                         files=files,
                         parts=parts,
+                        texts=texts,
                     ):
                         unreachable.append(f"{where.relative_to(root)}::{owner}.{name}")
 
