@@ -39,6 +39,7 @@ from sift.slices.faces.service import (
     MADE_FOR_THIS,
     NAMED_FROM_GROUPS,
     NAMED_GROUPS,
+    NO_LONGER_SURE,
     ONE_FACE,
     REFUSED_FACES,
     REFUSED_GROUPS,
@@ -439,6 +440,8 @@ class IdentifiedRecords(_FaceQueue):
             where = None
         elif act in (AGREED_WITH_MATCHES, AGREED_WITH_PROPOSALS, NAMED_GROUPS):
             where = _person_href(person_id, show=FACES_CONFIRMED)
+        elif act == NO_LONGER_SURE:
+            where = _person_href(person_id)
         else:
             where = _person_href(person_id, show=FACES_MATCHED)
         # Scoped as every picture of a decision is.
@@ -555,14 +558,16 @@ class IdentifiedRecords(_FaceQueue):
         if act == REFUSED_GROUPS:
             reopen = not recorded.get(ONE_FACE)
             return int(await self._service.unrefuse_groups(person_id, track_ids, reopen=reopen) > 0)
-        if act == STOPPED_ASKING:
-            # Withdrawn questions are asked again at their old confidence, or none.
+        if act in (STOPPED_ASKING, NO_LONGER_SURE):
+            # Each at its old confidence, or none: asked again, or named again.
             kept = recorded.get("confidence")
             asked: dict[str, float | None] = (
                 {str(one): value for one, value in kept.items()}
                 if isinstance(kept, dict) and kept
                 else dict.fromkeys(track_ids)
             )
+            if act == NO_LONGER_SURE:
+                return int(await self._service.name_as_before(person_id, asked) > 0)
             return int(await self._service.ask_again(person_id, asked) > 0)
         # A run Sift matched on its own: a face that was a question goes back to being one.
         states = recorded.get("attribution")

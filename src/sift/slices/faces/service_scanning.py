@@ -35,6 +35,7 @@ from sift.slices.faces.service_box import BOX_QUESTIONS_PAGE, BoxQuestionsMixin
 from sift.slices.faces.service_matching import MatchingMixin
 from sift.slices.faces.service_weights import WeightsMixin
 from sift.slices.faces.store import PassRecord, Ruling, Standing, clearest
+from sift.slices.faces.store_records import StoredTrack
 
 log = get_logger(__name__)
 
@@ -42,6 +43,29 @@ log = get_logger(__name__)
 def _named_before(old: Standing | None, person_id: str) -> bool:
     """Whether the face a rescan found carried this very name, given by Sift, before it."""
     return old is not None and old.person_id == person_id and old.attribution is Attribution.MATCHED
+
+
+def _kept_name(track: StoredTrack, old: Standing) -> Ruling | None:
+    """What a recognized face found again becomes (`_keep_names`), or None to leave it: a name
+    Sift gives again, or somebody else's now."""
+    theirs = old.named_by is NamedBy.PERSON
+    if track.person_id not in (None, old.person_id):
+        return None
+    if track.attribution is Attribution.CONFIRMED:
+        return None
+    if track.attribution is Attribution.MATCHED and not theirs:
+        return None
+    return Ruling(
+        track_id=track.id,
+        was_person=track.person_id,
+        was=track.attribution,
+        person_id=old.person_id,
+        attribution=Attribution.MATCHED if theirs else Attribution.SUGGESTED,
+        # A question about a face nobody was found for carries no score, as a group's does.
+        confidence=old.confidence if theirs and track.person_id is None else track.confidence,
+        asked_by=AskedBy.MATCH,
+        named_by=NamedBy.PERSON if theirs else None,
+    )
 
 
 def _with_depth(configured: Configured, depth: Depth) -> Configured:
@@ -171,7 +195,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         track_ids, before, carried = await self._keep_the_pass(
             asset_id, appearances, pictures, record, resume_from=resume_from
         )
-        matched, boxed = await self._decide_the_faces(
+        matched, boxed, unsure = await self._decide_the_faces(
             asset_id, configured, track_ids, before, carried
         )
         status = await self._settle(asset_id)
@@ -188,6 +212,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             {person_id: pairs for person_id, pairs in new.items() if pairs}, during_a_scan=True
         )
         await self._record_box_questions(boxed)
+        await self._record_no_longer_sure(unsure)
         return status
 
     async def _read_faces(
@@ -254,9 +279,14 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         track_ids: list[str],
         before: Sequence[Standing],
         carried: dict[str, Standing],
-    ) -> tuple[dict[str, list[tuple[str, float]]], list[tuple[str, str, str]]]:
+    ) -> tuple[
+        dict[str, list[tuple[str, float]]],
+        list[tuple[str, str, str]],
+        dict[str, list[tuple[str, str, float | None]]],
+    ]:
         """Put back what was decided about a file's faces, then attribute the rest, in the order
-        each step needs. Grows `carried`; answers what was attached and the box questions asked."""
+        each step needs. Grows `carried`; answers what was attached, the box questions asked and
+        the names Sift is no longer sure of."""
         # Before attribution: a decision is not overwritten by a guess.
         decided = await self._set_aside_again(asset_id, track_ids)
         decided |= await self._name_again(asset_id, track_ids)
@@ -271,7 +301,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         )
         # Then by the name Sift had given it, now the arithmetic has spoken (`_carry_by_name`).
         carried |= await self._carry_by_name(asset_id, before, carried, track_ids)
-        await self._keep_who_named(carried)
+        unsure = await self._keep_names(asset_id, carried, decided)
         # A face whose name somebody took back is asked about again, never named (`unmatch`).
         await self._still_asked(carried, matched)
         # After attribution: a hand-made pile holds only unnamed faces.
@@ -282,7 +312,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
                 configured.recognizer, most=BOX_QUESTIONS_PAGE, asset_ids=[asset_id]
             )
         )
-        return matched, boxed
+        return matched, boxed, unsure
 
     async def _carry_across(
         self, asset_id: str, before: Sequence[Standing], track_ids: Sequence[str]
@@ -394,30 +424,39 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         )
         return out
 
-    async def _keep_who_named(self, carried: Mapping[str, Standing]) -> None:
-        """A face found again and still recognized as the person somebody named it keeps that
-        somebody as the name's giver."""
-        theirs = {
-            new: old.person_id
+    async def _keep_names(
+        self, asset_id: str, carried: Mapping[str, Standing], decided: Collection[str]
+    ) -> dict[str, list[tuple[str, str, float | None]]]:
+        """Keep the names of recognized faces found again. Where the arithmetic is no longer sure
+        of one, a name somebody gave stays and one Sift gave becomes a question. Answers those
+        questions per person: face, file and how sure Sift was.
+
+        Another recognizer model is not covered: `_remeasure_file` has cleared these names by then.
+        """
+        named = {
+            new: old
             for new, old in carried.items()
-            if old.attribution is Attribution.MATCHED and old.named_by is NamedBy.PERSON
+            if old.attribution is Attribution.MATCHED and new not in decided
         }
-        now = await self._store.tracks(list(theirs))
-        await self._store.restate(
-            [
-                Ruling(
-                    track_id=track.id,
-                    was_person=track.person_id,
-                    was=Attribution.MATCHED,
-                    person_id=track.person_id,
-                    attribution=Attribution.MATCHED,
-                    confidence=track.confidence,
-                    named_by=NamedBy.PERSON,
+        if not named:
+            return {}
+        now = await self._store.tracks(list(named))
+        refused = await self._store.rejections_of(list(named))
+        rulings = [
+            ruling
+            for track in now.values()
+            if named[track.id].person_id not in refused.get(track.id, ())
+            and (ruling := _kept_name(track, named[track.id])) is not None
+        ]
+        landed = await self._store.restate(rulings)
+        unsure: dict[str, list[tuple[str, str, float | None]]] = {}
+        for ruling in rulings:
+            if ruling.track_id in landed and ruling.attribution is Attribution.SUGGESTED:
+                old = named[ruling.track_id]
+                unsure.setdefault(str(old.person_id), []).append(
+                    (ruling.track_id, asset_id, old.confidence)
                 )
-                for track in now.values()
-                if track.person_id == theirs[track.id] and track.attribution is Attribution.MATCHED
-            ]
-        )
+        return unsure
 
     async def _still_asked(
         self, carried: Mapping[str, Standing], matched: dict[str, list[tuple[str, float]]]
@@ -426,7 +465,9 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         held = {
             new: old.person_id
             for new, old in carried.items()
-            if old.asked_by is AskedBy.UNDONE and old.person_id is not None
+            if old.asked_by is AskedBy.UNDONE
+            and old.attribution is Attribution.SUGGESTED
+            and old.person_id is not None
         }
         if not held:
             return

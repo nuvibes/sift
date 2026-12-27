@@ -61,6 +61,10 @@ _BY_TITLE: tuple[tuple[re.Pattern[str], tuple[object, ...]], ...] = tuple(
             ),
         ),
         (
+            r"Sift is no longer sure about (?P<n>[\d,]+) faces? of .+",
+            (" is no longer sure about {faces} of ", _PERSON),
+        ),
+        (
             r"Sift named (?P<n>[\d,]+) faces? as .+ from (?:the )?groups that looked like .+",
             (" named {faces} as ", _PERSON, " from groups that looked like ", _PERSON),
         ),

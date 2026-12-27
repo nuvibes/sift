@@ -278,7 +278,7 @@ class TracksStore(PicturesStore):
         """Every appearance this file has now, with its standing and clearest description, read
         by a rescan before it replaces them. One with no faces left is left out."""
         rows = await self._db.fetch_all(
-            "SELECT id, person_id, attribution, asked_by, named_by FROM face_tracks "
+            "SELECT id, person_id, attribution, asked_by, named_by, confidence FROM face_tracks "
             "WHERE asset_id = ?",
             (asset_id,),
         )
@@ -298,6 +298,7 @@ class TracksStore(PicturesStore):
                     asked_by=None if row["asked_by"] is None else AskedBy(row["asked_by"]),
                     vector=clearest(found).vector,
                     named_by=named_by_of(row["named_by"]),
+                    confidence=None if row["confidence"] is None else float(row["confidence"]),
                 )
             )
         return out

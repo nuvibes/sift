@@ -7,14 +7,19 @@ from __future__ import annotations
 import json
 from collections.abc import Collection, Mapping, Sequence
 
-from sift.kernel.access.sentences import the_faces
+from sift.kernel.access.sentences import counted_faces, the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACES, Subject
 from sift.kernel.workbench import payload_held
-from sift.slices.faces.models import AskedBy, Attribution
-from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_FROM_GROUPS, STOPPED_ASKING
+from sift.slices.faces.models import AskedBy, Attribution, NamedBy
+from sift.slices.faces.receipts import (
+    IDENTIFIED_QUEUE,
+    NAMED_FROM_GROUPS,
+    NO_LONGER_SURE,
+    STOPPED_ASKING,
+)
 from sift.slices.faces.service_learning import LearningMixin
 from sift.slices.faces.store import Ruling
 
@@ -242,15 +247,62 @@ class TakingBackMixin(LearningMixin):
         asks each question again at the confidence it had been put at; its own words, because the
         reason is not a line that moved but a picture that went.
         """
-        if self._recorder is None:
-            return
         name = await self._store.person_name(person_id) or "a deleted person"
         many = "1 question" if len(went) == 1 else f"{len(went):,} questions"
-        subjects: list[Subject] = [Subject(kind="person", id=person_id)]
-        subjects += [
-            Subject(kind="asset", id=asset_id)
-            for asset_id in dict.fromkeys(asset_id for _track, asset_id, _sure in went)
-        ]
+        await self._record_moved(
+            person_id,
+            went,
+            act=STOPPED_ASKING,
+            was=Attribution.SUGGESTED,
+            title=(
+                f"Sift stopped asking {many} about {name}, because Undo removed the last "
+                f"reference picture of {name}"
+            ),
+            detail=(
+                f"The questions come back once {name} has a reference picture. Undo moves "
+                f"{the_faces(len(went))} back to Needs your input now. No file is touched and "
+                "nothing is deleted."
+            ),
+        )
+
+    async def _record_no_longer_sure(
+        self, unsure: Mapping[str, Sequence[tuple[str, str, float | None]]]
+    ) -> None:
+        """The line for the names of Sift's own that a rescan turned into questions, one a person.
+        What Sift had learned from those faces goes with their names."""
+        for person_id, faces in sorted(unsure.items()):
+            files = [asset_id for _track, asset_id, _sure in faces]
+            await self._store.unlearn_recognitions(person_id, files)
+            name = await self._store.person_name(person_id) or "a deleted person"
+            one = len(faces) == 1
+            await self._record_moved(
+                person_id,
+                faces,
+                act=NO_LONGER_SURE,
+                was=Attribution.MATCHED,
+                title=f"Sift is no longer sure about {counted_faces(len(faces))} of {name}",
+                detail=(
+                    f"A new scan found {the_faces(len(faces))} again, not enough like {name} for "
+                    f"Sift to be sure. The {'face is' if one else 'faces are'} now under "
+                    f"Needs your input. Undo names {the_faces(len(faces))} as {name} again. "
+                    "No file is touched and nothing is deleted."
+                ),
+            )
+
+    async def _record_moved(
+        self,
+        person_id: str,
+        faces: Sequence[tuple[str, str, float | None]],
+        *,
+        act: str,
+        was: Attribution,
+        title: str,
+        detail: str,
+    ) -> None:
+        """One receipt of faces Sift moved by itself: what each was and how sure, for its Undo."""
+        if self._recorder is None:
+            return
+        files = dict.fromkeys(asset_id for _track, asset_id, _sure in faces)
         async with self._store.database.write() as connection:
             # Inside the write that records it: every screen drawing them reads again once it lands.
             announce(EVERY_ADMIN, About.LIBRARY)
@@ -259,28 +311,52 @@ class TakingBackMixin(LearningMixin):
                 queue=IDENTIFIED_QUEUE,
                 user_id=None,
                 via=VIA_FACES,
-                title=(
-                    f"Sift stopped asking {many} about {name}, because Undo removed the last "
-                    f"reference picture of {name}"
-                ),
-                detail=(
-                    f"The questions come back once {name} has a reference picture. Undo moves "
-                    f"{the_faces(len(went))} back to Needs your input now. No file is touched and "
-                    "nothing is deleted."
-                ),
+                title=title,
+                detail=detail,
                 payload=json.dumps(
                     {
-                        "act": STOPPED_ASKING,
+                        "act": act,
                         "person_id": person_id,
-                        "track_ids": [track for track, _asset, _sure in went],
-                        "confidence": {track: sure for track, _asset, sure in went},
-                        "attribution": {
-                            track: Attribution.SUGGESTED.value for track, _asset, _sure in went
-                        },
+                        "track_ids": [track for track, _asset, _sure in faces],
+                        "confidence": {track: sure for track, _asset, sure in faces},
+                        "attribution": {track: was.value for track, _asset, _sure in faces},
                     }
                 ),
-                subjects=subjects,
+                subjects=[
+                    Subject(kind="person", id=person_id),
+                    *(Subject(kind="asset", id=asset_id) for asset_id in files),
+                ],
             )
+
+    async def name_as_before(self, person_id: str, confidence: Mapping[str, float | None]) -> int:
+        """The Undo of `_record_no_longer_sure`: the name back on each face, as somebody's own
+        word, so that no later rescan asks again. How many went back.
+
+        Only a face still asked about as her, or nobody's since: any other answer is newer.
+        """
+        await self._require_enabled()
+        found = await self._store.tracks(list(confidence))
+        refused = await self._store.rejections_of(list(confidence))
+        landed = await self._store.restate(
+            [
+                Ruling(
+                    track_id=track.id,
+                    was_person=track.person_id,
+                    was=track.attribution,
+                    person_id=person_id,
+                    attribution=Attribution.MATCHED,
+                    confidence=confidence[track.id],
+                    named_by=NamedBy.PERSON,
+                )
+                for track in found.values()
+                if track.person_id in (None, person_id)
+                and track.attribution in (None, Attribution.SUGGESTED)
+                and person_id not in refused.get(track.id, ())
+            ]
+        )
+        await self._settle_all([found[one].asset_id for one in sorted(landed)])
+        log.info("faces.named_as_before", person_id=person_id, faces=len(landed))
+        return len(landed)
 
     async def ask_again(self, person_id: str, confidence: Mapping[str, float | None]) -> int:
         """Put questions a re-match stopped asking back under Needs your input. Returns how many.

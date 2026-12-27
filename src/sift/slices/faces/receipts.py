@@ -12,18 +12,16 @@ from sift.kernel.access.made_person import MADE_FOR_THIS as MADE_FOR_THIS
 #: What the set-aside pile is called wherever a decision about it is recorded.
 FACE_QUEUE = "ignored"
 
-#: The act of a receipt under `IDENTIFIED_QUEUE` where somebody agreed with a run of matches; it is
-#: undone back to matches, while a receipt with no act (Sift's own run) comes off the file. See
-#: `IdentifiedQueue.reverse`.
+#: Somebody agreeing with a run of matches: undone back to matches, while a receipt with no act
+#: (Sift's own run) comes off the file.
 AGREED_WITH_MATCHES = "agreed-with-matches"
 
 #: Somebody agreeing with every proposal for one person in one press: undone back to waiting to be
 #: answered, since a proposal was Sift asking.
 AGREED_WITH_PROPOSALS = "agreed-with-proposals"
 
-#: Somebody refusing a run of faces for one person in one press. One act for proposals and matches
-#: alike; the state each face goes back to is in the payload per face, because one press can refuse
-#: a mixture.
+#: Somebody refusing a run of faces for one person in one press, proposals and matches alike: the
+#: state each goes back to is in the payload per face.
 REFUSED_FACES = "refused-faces"
 
 #: A re-match withdrawing questions whose likeness fell under the asking line, the one act nobody
@@ -65,3 +63,6 @@ FINGERPRINTS_QUEUE = "fingerprints"
 #: A waiting entry of facial fingerprints somebody removed (`WaitingMixin.remove_waiting`). Final:
 #: what it held came from a file or a folder, which can be imported again.
 FINGERPRINTS_REMOVED_QUEUE = "fingerprints-removed"
+
+#: A rescan's less sure look at faces Sift had named, now questions; undone back to matches.
+NO_LONGER_SURE = "no-longer-sure"
