@@ -483,7 +483,7 @@
 		}
 	}
 
-	/** The main half: what is picked, or the whole page when nothing is. */
+	/** The Yes's main half: what is picked, or the whole page when nothing is. */
 	const leadScope = $derived<RunScope>(picked.length > 0 ? 'picked' : 'page');
 	const leadCount = $derived(picked.length > 0 ? picked.length : onPage.length);
 
@@ -757,15 +757,24 @@
 	</SplitButton>
 {/snippet}
 
+<!-- Never the page unasked: the No is about the faces picked, and the page is behind the arrow. -->
 {#snippet tabNo()}
 	<SplitButton
 		icon="close"
-		disabled={bulking || leadCount === 0}
-		why={{ heading: `Not ${first}`, sentence: onThisTab === 0 ? GREYED.noFaces : '' }}
+		disabled={bulking}
+		leadDisabled={picked.length === 0}
+		why={{
+			heading: `Not ${first}`,
+			sentence: picked.length === 0 && !bulking ? GREYED.nothingSelected : ''
+		}}
 		trailingLabel="More choices for these faces"
-		onclick={() => press(false, leadScope)}
+		onclick={() => press(false, 'picked')}
 	>
-		{bulking ? 'Answering\u2026' : `Not ${first} (${leadCount.toLocaleString()})`}
+		{bulking
+			? 'Answering\u2026'
+			: picked.length > 0
+				? `Not ${first} (${picked.length.toLocaleString()})`
+				: `Not ${first}`}
 		{#snippet menu()}
 			<VerbMenuItems verbs={noRows} ids={picked} />
 		{/snippet}

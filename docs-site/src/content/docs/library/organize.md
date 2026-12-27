@@ -39,7 +39,7 @@ A group can look like someone from a facial fingerprints file you added in [Sett
 
 Two buttons at the end of the tabs open the groups the list leaves out. **Small groups** holds the groups of fewer than five faces. **Discarded groups** holds the ones you discarded, and **Restore** puts one back in the list.
 
-**People** lists everyone Sift has faces for, with how many faces are recognized as them and how many still need you. Open someone to see those faces. The button that starts with **Not** and their name takes the name off the faces that are wrong. **Starter pictures only** and **Everyone else** split the list.
+**People** lists everyone Sift has faces for, with how many faces are recognized as them and how many still need you. Open someone to see those faces. Select the faces that are wrong, and the button that starts with **Not** and their name takes the name off them. **Starter pictures only** and **Everyone else** split the list.
 
 ## Duplicates
 

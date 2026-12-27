@@ -489,12 +489,58 @@ describe('the tab line', () => {
 		]);
 	});
 
-	it('offers a No alone over the named faces, which asks first and has a way back', async () => {
-		server.post = () => ({ changed: 2, skipped: 0, decision_id: 'd1' });
+	it('greys its No over the named faces until some are picked, and says what to do first', async () => {
 		await open('named');
 		expect(buttons().some((one) => words(one).startsWith('Yes ('))).toBe(false);
 
-		button('Not Wren (2)').click();
+		const no = button('Not Wren');
+		expect(no.disabled).toBe(true);
+		no.closest('.wrap')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+				'Select at least one first.'
+			);
+		});
+		no.click();
+		await settle();
+
+		expect(dialogTitle()).toBeUndefined();
+		expect(server.posted).toEqual([]);
+	});
+
+	it('takes the name off the named faces picked, and only those, after asking', async () => {
+		server.post = () => ({ changed: 1, skipped: 0, decision_id: 'd1' });
+		await open('named');
+		await pick('f2');
+
+		button('Not Wren (1)').click();
+		await settle();
+		expect(dialogTitle()).toBe('Clear the name from this face?');
+		expect(server.posted).toEqual([]);
+		dialogButton('Clear the name Wren Halloway').click();
+		await settle();
+
+		expect(server.posted).toEqual([
+			{
+				path: '/faces/people/person-1/reject-named',
+				body: { scope: 'picked', track_ids: ['f2'] }
+			}
+		]);
+		expect(offered).toBeDefined();
+		expect(button('Not Wren').disabled).toBe(true);
+	});
+
+	it('still offers the page behind the arrow with nothing picked, asking first', async () => {
+		server.post = () => ({ changed: 2, skipped: 0, decision_id: 'd1' });
+		await open('named');
+
+		const door = buttons().find(
+			(one) => one.getAttribute('aria-label') === 'More choices for these faces'
+		)!;
+		door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+		await vi.waitFor(() => expect(menuRows()).toHaveLength(3), { timeout: 5000 });
+		menuRows()[0].click();
 		await settle();
 		expect(dialogTitle()).toBe('Clear the name from 2 faces?');
 		expect(server.posted).toEqual([]);
