@@ -77,6 +77,18 @@ test('an answer from before the sign-in does not send the page back to sign in',
 	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
+test('the shared sign-in leaves a browser that is already signed in alone', async ({ page }) => {
+	/* A new sign-in ends the session before it, and a page still open on that one goes to /login
+	   over whatever the test opens next. */
+	const session = async () =>
+		(await page.context().cookies()).find((cookie) => cookie.name === 'sift_session')?.value;
+	await signInAsAdmin(page);
+	const first = await session();
+	expect(first).toBeTruthy();
+	await signInAsAdmin(page);
+	expect((await session()) === first, 'the session was replaced').toBe(true);
+});
+
 test('a wrong password says so without saying which half was wrong', async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.context().clearCookies();

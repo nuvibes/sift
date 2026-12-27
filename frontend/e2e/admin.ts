@@ -34,6 +34,9 @@ const POOL_LIMIT = 4;
 /** Sign in as the one admin through the API (`auth.spec.ts` drives the form). */
 export async function signInAsAdmin(page: Page): Promise<void> {
 	const context = page.context();
+	/* A browser already signed in is left as it is: a new sign-in ends the session it came with, and
+	 * a page still open on that one goes to /login over whatever the test opens next. */
+	if ((await context.cookies()).length > 0 && (await signedInAfresh(page))) return;
 	while (pool.length > 0) {
 		const session = pool.pop()!;
 		if (await resumed(page, session)) {
@@ -85,16 +88,19 @@ function lend(context: BrowserContext, session: Cookie[]): void {
 async function resumed(page: Page, session: Cookie[]): Promise<boolean> {
 	const context = page.context();
 	await context.addCookies(session);
-	const me = await page.request.get('/api/auth/me');
-	if (me.ok()) {
-		const viewer = (await me.json()) as { username: string; role: string; locked: boolean };
-		if (viewer.username === ADMIN && viewer.role === 'admin' && !viewer.locked) {
-			const vault = await page.request.get('/api/vault');
-			if (vault.ok() && !((await vault.json()) as { unlocked: boolean }).unlocked) return true;
-		}
-	}
+	if (await signedInAfresh(page)) return true;
 	await context.clearCookies();
 	return false;
+}
+
+/** Whether this browser is signed in as the admin, with neither Sift locked nor Hidden open. */
+async function signedInAfresh(page: Page): Promise<boolean> {
+	const me = await page.request.get('/api/auth/me');
+	if (!me.ok()) return false;
+	const viewer = (await me.json()) as { username: string; role: string; locked: boolean };
+	if (viewer.username !== ADMIN || viewer.role !== 'admin' || viewer.locked) return false;
+	const vault = await page.request.get('/api/vault');
+	return vault.ok() && !((await vault.json()) as { unlocked: boolean }).unlocked;
 }
 
 /** Sign in, waiting out a 429 for its `Retry-After` plus a spread; any other answer fails named. */
