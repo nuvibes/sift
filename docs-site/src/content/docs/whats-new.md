@@ -57,6 +57,14 @@ What's new lists what each release of Sift changes for you, newest first. To see
   in, clear one to remove them from it, or type a name to create a group.
 - `d945b62ef` **The sharing dialog lists Groups and Guests under their own headings.**
 
+**Filters**
+
+- `a9840ec05` **The Filter button's outline lights up while any filter is on, and the filters bar can
+  be pinned.** Unpinned, the bar shows while the panel is open. The saved filter in force is marked
+  in the saved filters list.
+- `3089d6d29` **Renaming a saved filter opens a dialog.** A name you already use is refused with
+  the reason.
+
 **Files**
 
 - `071dbb97b` **Play on a selection has an arrow that holds Open in Theater.** Right-clicking a
@@ -194,6 +202,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `fd10fb916` **The selection bar stays whole at every width.** It no longer scrolls or cuts
   Remove off, and Play and Add to look alike.
 - `1d2b00e69` **A menu keeps its regular width when a row has a long note.** The note wraps.
+- `c521c599f` **Every filter column opens on five rows before Show 5 more.** How many you chose is
+  said above the rows, centred.
 - `f523174f9` **A sidebar row you drag now always lands when you let go over the sidebar.** The
   outline also goes out when the pointer leaves the sidebar.
 - `1667cfad6` **Other minor UI improvements.**
