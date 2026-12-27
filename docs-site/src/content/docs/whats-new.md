@@ -57,6 +57,16 @@ What's new lists what each release of Sift changes for you, newest first. To see
   in, clear one to remove them from it, or type a name to create a group.
 - `d945b62ef` **The sharing dialog lists Groups and Guests under their own headings.**
 
+**Files**
+
+- `071dbb97b` **Play on a selection has an arrow that holds Open in Theater.** Right-clicking a
+  selection shows Open in Theater directly below Play.
+
+**Errors**
+
+- `bab3d8345` **When something goes wrong inside Sift, many screens now show a reference.** An
+  admin can press Open the log to go straight to its line.
+
 **Merging and deleting**
 
 - `1667cfad6` **A merge can show each file it moves.** Press Show each beside the count to read
@@ -181,6 +191,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 **Other**
 
 - `1667cfad6` **The first tour waits until you've answered the models' offer.**
+- `fd10fb916` **The selection bar stays whole at every width.** It no longer scrolls or cuts
+  Remove off, and Play and Add to look alike.
+- `1d2b00e69` **A menu keeps its regular width when a row has a long note.** The note wraps.
 - `f523174f9` **A sidebar row you drag now always lands when you let go over the sidebar.** The
   outline also goes out when the pointer leaves the sidebar.
 - `1667cfad6` **Other minor UI improvements.**
