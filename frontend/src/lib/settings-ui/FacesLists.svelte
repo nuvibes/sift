@@ -58,7 +58,7 @@
 	/* The people list's columns: each count right-aligned under a heading naming what it counts. */
 	const KNOWN_COLUMNS: readonly Column[] = [
 		{ id: 'who', width: 'minmax(0, 1fr)' },
-		{ id: 'faces', label: 'Confirmed faces', width: '9rem', align: 'end' },
+		{ id: 'faces', label: 'Faces learned from', width: '9rem', align: 'end' },
 		{ id: 'starters', label: 'Starters', width: '6rem', align: 'end' }
 	];
 	/* Where a person has none of a count: quieter than a figure, so a zero is not read as data. */
@@ -295,12 +295,12 @@
 	</div>
 {/snippet}
 
-<!-- What the Confirmed faces column counts is under the group's line rather than the table. -->
+<!-- What the Faces learned from column counts is under the group's line rather than the table. -->
 <SettingGroup
 	id="faces.people"
 	heading={COPY.lists.people.name}
 	help={COPY.lists.people.help}
-	more={COPY.lists.confirmed}
+	more={COPY.lists.learnedFrom}
 >
 	<!-- A first few, so the pane opens short; the search box finds anybody past them. -->
 	{@render known()}

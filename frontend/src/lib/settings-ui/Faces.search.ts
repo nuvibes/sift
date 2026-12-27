@@ -24,13 +24,13 @@ export const DELETE_FACE_DATA = {
 /** Who Sift can recognize, and the two ways to teach it many people in one go. */
 const PEOPLE_KNOWN = {
 	name: 'People Sift can recognize',
-	help: 'See everyone with confirmed faces or starter pictures, so you can check before adding someone.'
+	help: 'See everyone Sift can recognize from faces or starter pictures, so you can check before adding someone.'
 };
 
-/* What the table's Confirmed faces column counts, folded under the table: the three facts that
-   change what anybody does, said once where the numbers are rather than as a group of its own. */
-const CONFIRMED_FACES =
-	"A confirmed face is a face you confirmed as a person's. Sift compares every new face with the confirmed faces, and bases the colored bar on the person's page on them too. Faces Recognized by Sift aren't counted here. Once someone has 20 confirmed faces, Sift also learns from the faces it recognizes most surely. Point at a face on the person's Recognized tab in Organize to see whether Sift uses it. A face too small or blurred to learn from still gets the name, but Sift doesn't learn from it.";
+/* What the table's Faces learned from column counts, folded under the table: every reference but a
+   starter, which has its own column. */
+const FACES_LEARNED_FROM =
+	"Faces learned from is how many faces teach Sift to recognize someone, including faces you named, faces you imported and faces Sift recognized most surely. Once someone has 20 faces you named or imported, Sift also learns from the faces it recognizes most surely. Point at a face on the person's Recognized tab in Organize to see whether Sift uses it. A face too small or blurred to learn from still gets the name, but Sift doesn't learn from it.";
 
 /* The official word for what Sift learns from a face. */
 const FACIAL_FINGERPRINTS = {
@@ -119,7 +119,7 @@ export const COPY = {
 	},
 	lists: {
 		people: PEOPLE_KNOWN,
-		confirmed: CONFIRMED_FACES,
+		learnedFrom: FACES_LEARNED_FROM,
 		packs: FACIAL_FINGERPRINTS,
 		folder: CREATING_FINGERPRINTS,
 		waiting: WAITING_FOR_A_FACE,
@@ -411,7 +411,8 @@ export const SEARCHABLE: Searchable[] = [
 		...PEOPLE_KNOWN,
 		key: 'faces.people',
 		section: 'faces',
-		keywords: 'import people references who recognize confirmed faces list'
+		keywords:
+			'import people references who recognize confirmed faces learned from starters count list'
 	},
 	{
 		...FACIAL_FINGERPRINTS,

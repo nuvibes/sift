@@ -545,7 +545,7 @@ it('draws the people it knows as a table: each count in its own column, a zero a
 	const list = host.querySelector(KNOWN)!;
 	expect(list).not.toBeNull();
 	const heads = [...list.querySelectorAll('.heads .head')].map((one) => one.textContent?.trim());
-	expect(heads).toEqual(['', 'Confirmed faces', 'Starters']);
+	expect(heads).toEqual(['', 'Faces learned from', 'Starters']);
 	expect([...list.querySelectorAll('.heads .head.end')]).toHaveLength(2);
 
 	const rows = [...list.querySelectorAll('.row.columned')];
