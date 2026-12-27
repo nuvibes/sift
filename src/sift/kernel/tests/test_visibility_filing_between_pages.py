@@ -44,7 +44,6 @@ _GRANT = (
 _FILE = "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"
 _UNFILE = "DELETE FROM asset_tags WHERE asset_id = ? AND tag_id = ?"
 #: What `differences` says of a file's answer, beside what it says of a count.
-_OF_AN_ANSWER = {"missing", "extra"}
 
 
 @pytest.fixture
@@ -94,7 +93,8 @@ async def _differences(database: Database) -> list[tuple[str, str, str | None, i
 
 async def _answers_are_true(database: Database, said: str) -> None:
     """For every file, the answer each User has is the one the rules give it, whatever a count says."""
-    wrong = [one for one in await _differences(database) if one[0] in _OF_AN_ANSWER]
+    async with database.write() as connection:
+        wrong = await visibility.row_differences(connection)
     assert wrong == [], f"{said}: {wrong[:6]}"
 
 

@@ -521,9 +521,12 @@ _EXPECTED_ROWS = _filled(
 )
 
 
-async def differences(connection: Connection) -> list[tuple[str, str, str | None, int | None]]:
-    """Every way the stored answers disagree with the facts; a whole-library check."""
-    found: list[tuple[str, str, str | None, int | None]] = []
+Difference = tuple[str, str, str | None, int | None]
+
+
+async def _compared(connection: Connection, statements: Sequence[str]) -> list[Difference]:
+    """What each comparison finds against the rows the facts give, worked out here once."""
+    found: list[Difference] = []
     await connection.execute(_DROP_EXPECTED_ROWS)
     await connection.execute(_CLEAR_PLACES)
     await connection.execute(_FILL_EVERY_PLACE)
@@ -532,16 +535,7 @@ async def differences(connection: Connection) -> list[tuple[str, str, str | None
     finally:
         await connection.execute(_CLEAR_PLACES)
     try:
-        for statement in (
-            _ANCESTRY_DIFFERENCES,
-            _DIFFERENCES,
-            _STATS_DIFFERENCES,
-            _built().entity_count_differences,
-            _built().pair_count_differences,
-            _PARTNER_COUNT_DIFFERENCES,
-            visibility_walls.DIFFERENCES,
-            visibility_newest.DIFFERENCES,
-        ):
+        for statement in statements:
             rows = await connection.execute_fetchall(statement)
             found.extend(
                 (str(row[0]), str(row[1]), None if row[2] is None else str(row[2]), row[3])
@@ -550,6 +544,29 @@ async def differences(connection: Connection) -> list[tuple[str, str, str | None
     finally:
         await connection.execute(_DROP_EXPECTED_ROWS)
     return found
+
+
+async def row_differences(connection: Connection) -> list[Difference]:
+    """The stored rows that disagree with the facts, each `missing` or `extra`. No count is read:
+    a caller that must know the counts are true asks `differences`."""
+    return await _compared(connection, (_DIFFERENCES,))
+
+
+async def differences(connection: Connection) -> list[Difference]:
+    """Every way the stored answers disagree with the facts; a whole-library check."""
+    return await _compared(
+        connection,
+        (
+            _ANCESTRY_DIFFERENCES,
+            _DIFFERENCES,
+            _STATS_DIFFERENCES,
+            _built().entity_count_differences,
+            _built().pair_count_differences,
+            _PARTNER_COUNT_DIFFERENCES,
+            visibility_walls.DIFFERENCES,
+            visibility_newest.DIFFERENCES,
+        ),
+    )
 
 
 # --- the component -------------------------------------------------------------------------------

@@ -73,8 +73,7 @@ async def _seen(database: Database, guest: str, root: str) -> int:
 async def _rows_wrong(database: Database) -> set[str]:
     """How the stored rows stand against the facts: rows missing, rows extra, or neither."""
     async with database.write() as connection:
-        found = await visibility.differences(connection)
-    return {what for what, *_ in found if what in {"missing", "extra"}}
+        return {what for what, *_ in await visibility.row_differences(connection)}
 
 
 async def _filing(database: Database) -> int:

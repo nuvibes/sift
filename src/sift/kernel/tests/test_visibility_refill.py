@@ -121,6 +121,12 @@ async def _wrong(database: Database) -> list[tuple[str, str, str | None, int | N
         return await visibility.differences(connection)
 
 
+async def _rows_wrong(database: Database) -> set[str]:
+    """Of the stored rows alone: `missing`, `extra`, or neither. No count is read."""
+    async with database.write() as connection:
+        return {what for what, *_ in await visibility.row_differences(connection)}
+
+
 async def _paged(database: Database, user: str) -> int:
     """Every page owed, one write each, the User's counts checked after every one."""
     pages = 0
@@ -164,7 +170,7 @@ async def test_a_large_hide_holds_back_at_once_and_keeps_the_counts(
     rows = await _rows(database, lib.admin)
     assert {rows[one] for one in files if one in rows} == {1}
     assert not await database.fetch_all("SELECT 1 FROM visibility_refill")
-    assert not {"missing", "extra"} & {what for what, *_ in await _wrong(database)}
+    assert not {"missing", "extra"} & await _rows_wrong(database)
     assert await _paged(database, lib.admin) >= 2
     assert await _wrong(database) == []
     # Shown again: filed after the press, held back until each page decides it.

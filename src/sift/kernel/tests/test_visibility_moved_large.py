@@ -57,6 +57,12 @@ async def _differences(database: Database) -> list[tuple[str, str, str | None, i
         return await visibility.differences(connection)
 
 
+async def _rows_wrong(database: Database) -> set[str]:
+    """Of the stored rows alone: `missing`, `extra`, or neither. No count is read."""
+    async with database.write() as connection:
+        return {what for what, *_ in await visibility.row_differences(connection)}
+
+
 async def _owed(database: Database) -> int:
     """The pairs owed past a write and the files waiting on a move: what the pages have left."""
     row = await database.fetch_one(
@@ -106,7 +112,7 @@ async def _paged(database: Database, guest: str, lost: set[str], *, told: bool =
     while True:
         # A guest a move took files from has them filed again by the pages: fewer rows meanwhile.
         wrong = {"extra"} if guest or told else _ROWS
-        assert not {what for what, *_ in await _differences(database)} & wrong
+        assert not await _rows_wrong(database) & wrong
         assert await _shown(database, guest, lost) == set()
         if not await visibility_refill.next_page(database, paced):
             break

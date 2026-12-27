@@ -91,6 +91,12 @@ async def _wrong(database: Database) -> set[str]:
         return {what for what, *_ in await visibility.differences(connection)}
 
 
+async def _rows_wrong(database: Database) -> set[str]:
+    """Of the stored rows alone: `missing`, `extra`, or neither. No count is read."""
+    async with database.write() as connection:
+        return {what for what, *_ in await visibility.row_differences(connection)}
+
+
 async def _listed(repository: Repository, viewer: Viewer) -> set[str]:
     """Every file the guest's browse list pages through."""
     seen: set[str] = set()
@@ -147,7 +153,7 @@ async def test_a_large_unshare_hides_at_once_and_files_back_what_another_grant_s
     assert no_file_served
     no_list_holds_one = not await _listed(repository, viewer) & shown
     assert no_list_holds_one
-    assert "extra" not in await _wrong(database), "less than granted, never more"
+    assert "extra" not in await _rows_wrong(database), "less than granted, never more"
 
     pages = await _paged(database)
     assert pages >= 2, "filed after the press, a page at a time"
@@ -163,7 +169,7 @@ async def test_a_large_restrict_hides_at_once_and_ends_exact(library: Library) -
     assert len(await _seen_under(database, guest, root)) >= visibility_deferred.DEFER_FROM
     await _pressed(database, _GRANT, (new_id(), "root", root, guest, "restrict"))
     assert await _seen_under(database, guest, root) == set()
-    assert "extra" not in await _wrong(database)
+    assert "extra" not in await _rows_wrong(database)
     await _paged(database)
     assert await _seen_under(database, guest, root) == set()
     assert await _wrong(database) == set()
@@ -178,7 +184,7 @@ async def test_a_narrowing_by_any_other_writer_is_decided_in_its_write(library: 
     await database.execute("DELETE FROM acl_grants WHERE id = ?", (grant,))
     assert await database.fetch_one(visibility_deferred.NEXT_FILING) is None
     assert await _seen_under(database, guest, root) == before
-    assert not {"missing", "extra"} & await _wrong(database)
+    assert not {"missing", "extra"} & await _rows_wrong(database)
     await _paged(database)
     assert await _wrong(database) == set()
 

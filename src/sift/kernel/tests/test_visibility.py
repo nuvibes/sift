@@ -287,6 +287,35 @@ async def test_the_repair_rebuilds_what_a_missing_trigger_would_have_missed(
     await _nothing_differs(temp_db)
 
 
+async def test_the_rows_check_reads_rows_and_never_a_count(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """`row_differences` is the row part of `differences` and nothing else: a count gone wrong
+    is found by the whole check alone, a row gone wrong by both, as the same entries."""
+    rows = {"missing", "extra"}
+    async with temp_db.write() as connection:
+        assert await visibility.row_differences(connection) == []
+        await connection.execute(
+            "UPDATE viewer_entity_counts SET permitted = permitted + 1"
+            " WHERE (user_id, kind, object_id) = (SELECT user_id, kind, object_id"
+            " FROM viewer_entity_counts ORDER BY user_id, kind, object_id LIMIT 1)"
+        )
+        assert await visibility.row_differences(connection) == [], "a count is not a row"
+        counted = await visibility.differences(connection)
+        assert counted and not {what for what, *_ in counted} & rows
+
+        # One stored row held back where the facts show it: the true row missing, this one extra.
+        await connection.execute(
+            "UPDATE viewer_assets SET concealed = 1 - concealed WHERE user_id = ? AND asset_id = ?",
+            (actors.admin.id, world.solo),
+        )
+        found = await visibility.row_differences(connection)
+        whole = await visibility.differences(connection)
+    assert {what for what, *_ in found} == rows
+    assert [one for one in whole if one[0] in rows] == found
+    assert {what for what, *_ in whole} > rows, "the whole check still says the count"
+
+
 async def test_a_pair_counts_the_files_two_things_share_and_the_vault_takes_its_part(
     temp_db: Database, world: World, actors: Actors
 ) -> None:

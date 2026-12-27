@@ -60,6 +60,12 @@ async def _differences(database: Database) -> list[tuple[str, str, str | None, i
         return await visibility.differences(connection)
 
 
+async def _rows_wrong(database: Database) -> set[str]:
+    """Of the stored rows alone: `missing`, `extra`, or neither. No count is read."""
+    async with database.write() as connection:
+        return {what for what, *_ in await visibility.row_differences(connection)}
+
+
 async def _number(database: Database, sql: str, *values: str) -> int:
     row = await database.fetch_one(sql, values)
     assert row is not None
@@ -112,7 +118,7 @@ async def _paged(database: Database, shown: _Shown) -> int:
     whole after the last. The pages taken."""
     paced, pages = _small(), 0
     while True:
-        assert not {what for what, *_ in await _differences(database)} & _ROWS
+        assert not await _rows_wrong(database) & _ROWS
         assert await _shown(database) == shown
         if not await visibility_refill.next_page(database, paced):
             break
@@ -337,7 +343,7 @@ async def test_a_loop_put_on_a_waiting_file_is_read_by_its_write_s_fold(library:
     )
     assert await _waiting(database) == files - {looped}
     await _nothing_left(database)
-    assert not {what for what, *_ in await _differences(database)} & _ROWS
+    assert not await _rows_wrong(database) & _ROWS
     await _to_the_end(database)
     assert await _differences(database) == []
 
@@ -560,7 +566,7 @@ async def test_a_folder_given_a_parent_in_another_library_folder_is_decided_in_i
     assert await _waiting(database) == set()
     assert not await database.fetch_all("SELECT 1 FROM visibility_move")
     await _nothing_left(database)
-    assert not {what for what, *_ in await _differences(database)} & _ROWS
+    assert not await _rows_wrong(database) & _ROWS
 
 
 async def test_two_moves_in_one_statement_leave_one_waiting_and_end_exact(
@@ -708,7 +714,7 @@ async def test_a_move_a_guest_is_told_of_takes_their_rows_and_files_them_again(
     assert owed
     await _recorded(database, files, owed=owed)
     assert not files & {asset for user, asset, _held in await _shown(database) if user == guest}
-    assert "extra" not in {what for what, *_ in await _differences(database)}
+    assert "extra" not in await _rows_wrong(database)
     await _to_the_end(database)
     assert await _differences(database) == []
     moved = {asset for user, asset, _held in before ^ await _shown(database) if user == guest}
