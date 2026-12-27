@@ -745,6 +745,9 @@ class _Live(AddedFacts, _Figures):
             if self.landing_now():
                 # This side's own landing is work, under the same ceiling as the other's.
                 self.watchdog.busy()
+            # Cut off, nothing can move: that wait is the token's (`wait_out_the_token`).
+            if self.cut_at is not None:
+                continue
             if self.waiting_on_them() and self.watchdog.idle(self.owner.idle_seconds):
                 log.info("swap.idle", swap=self.short_id)
                 await self.end(LOST, tell=False)

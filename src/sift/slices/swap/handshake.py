@@ -61,6 +61,7 @@ WATCHDOG_SECONDS = 10.0
 #: How long a session waits on the other side when all it hears is pings: a Sift that keeps the
 #: line open and does nothing else holds this side's listener and tunnel, and is let go. Time
 #: this side's own person takes (comparing the code, choosing what to take) is never counted.
+#: Nor is time cut off: a session cut off waits for its token to run out.
 IDLE_SECONDS = 60 * 60
 
 #: How long past the last frame that moved something a side still landing what it received keeps

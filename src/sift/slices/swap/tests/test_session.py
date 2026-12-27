@@ -277,6 +277,7 @@ async def test_this_sides_own_landing_is_work_and_never_its_idle() -> None:
 
     side = SimpleNamespace(
         armed=False,
+        cut_at=None,
         watchdog=Watchdog(seconds=0.4, clock=lambda: now[0]),
         landing_now=lambda: landing[0],
         waiting_on_them=lambda: True,
@@ -291,6 +292,45 @@ async def test_this_sides_own_landing_is_work_and_never_its_idle() -> None:
     assert ended == [], "twelve seconds of landing, idle limit five"
     landing[0] = False
     now[0] += 6.0
+    await asyncio.wait_for(task, EVENTUALLY_SECONDS)
+    assert ended == [swap.LOST]
+
+
+@pytest.mark.unit
+async def test_a_cut_off_swap_waits_for_its_token_and_never_for_the_idle_limit() -> None:
+    """Nothing moves while a swap is cut off, so the idle limit would end it an hour in, while the
+    screen says the other person can rejoin until the token runs out."""
+    from sift.slices.swap.live import _Live
+
+    now = [0.0]
+    ended: list[str] = []
+
+    async def end(reason: str, **_kwargs: object) -> None:
+        ended.append(reason)
+
+    dog = Watchdog(seconds=0.4, clock=lambda: now[0])
+    side = SimpleNamespace(
+        armed=False,
+        cut_at=100,
+        watchdog=dog,
+        landing_now=lambda: False,
+        waiting_on_them=lambda: True,
+        owner=SimpleNamespace(idle_seconds=5.0),
+        short_id="S",
+        end=end,
+    )
+    task = asyncio.create_task(_Live.watch(side))  # type: ignore[arg-type]
+    for _ in range(4):
+        now[0] += 30.0
+        await asyncio.sleep(0.12)
+    assert ended == [], "two minutes cut off, idle limit five seconds"
+    # Joined again: the limit counts from there, as `resume` hears the other side.
+    dog.heard()
+    side.cut_at = None
+    now[0] += 4.0
+    await asyncio.sleep(0.25)
+    assert ended == []
+    now[0] += 2.0
     await asyncio.wait_for(task, EVENTUALLY_SECONDS)
     assert ended == [swap.LOST]
 

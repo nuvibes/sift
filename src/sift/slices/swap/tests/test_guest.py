@@ -1320,6 +1320,25 @@ async def test_a_host_that_only_pings_is_let_go_but_never_while_this_side_decide
 
 @pytest.mark.integration
 @_needs_psk
+async def test_a_guest_cut_off_is_not_let_go_by_the_idle_limit(tmp_path: Path) -> None:
+    """Cut off, it waits for its token to run out: the idle limit is for a line that is open."""
+    async with _guest_rig(tmp_path, idle_seconds=0.6) as rig:
+        control = await rig.connected()
+        await rig.matched()
+        assert rig.pinger is not None
+        rig.pinger.cancel()
+        control.close()
+        cut = await _cut_row(rig.sessions, rig.id)
+        assert cut.live
+
+        await asyncio.sleep(1.5)
+        row = await rig.sessions.row(rig.id)
+        assert row is not None and row.live and row.cut_off_at is not None
+        assert rig.live.reason is None
+
+
+@pytest.mark.integration
+@_needs_psk
 async def test_a_guest_a_swap_was_not_for_hears_only_that_its_token_was_not_taken(
     tmp_path: Path,
 ) -> None:
