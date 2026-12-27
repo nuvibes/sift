@@ -23,3 +23,5 @@ class FilesAnswered:
 
     changed: int
     decision_id: str = ""
+    #: A long answer goes on as a task, which writes the receipt.
+    running: bool = False

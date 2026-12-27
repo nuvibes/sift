@@ -13,6 +13,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.kernel.filed_showing_others import FiledShowingOthers
 from sift.kernel.ids import new_id
+from sift.slices.suggestions import service_showing_others
 from sift.slices.suggestions.service import SuggestionService
 from sift.slices.suggestions.tests.conftest import FakeFaces, Library
 
@@ -169,3 +170,19 @@ async def test_nothing_is_listed_where_the_faces_list_nothing(
     assert await service.showing_others(admin) == []
     done = await service.answer_showing_others(admin, "nobody", folder_id=None, keep=False)
     assert done.changed == 0 and faces.answered == []
+
+
+async def test_an_answer_over_many_files_is_started_as_a_task_and_says_so(
+    service: SuggestionService,
+    admin: Viewer,
+    scene: Scene,
+    faces: FakeFaces,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_showing_others, "IN_REQUEST_AT_MOST", 2)
+
+    done = await service.answer_showing_others(admin, scene.bryn, folder_id=None, keep=False)
+
+    wanted = sorted(scene.files[key] for key in ("trip_one", "trip_two", "lake"))
+    assert (done.changed, done.running, done.decision_id) == (3, True, "")
+    assert faces.started == [("yes", scene.bryn, tuple(wanted))] and faces.answered == []

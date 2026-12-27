@@ -87,10 +87,17 @@
 		answering = `${person.person_id}:${folder?.folder_id ?? ''}`;
 		try {
 			const done = await answerShowingOthers(person.person_id, said, folder?.folder_id ?? null);
-			if (!done.decision_id) {
+			const who = thing('person', person.person_id, person.person);
+			if (done.running) {
+				toasts.show(
+					said === 'yes'
+						? ['Removing ', who, ` from ${files(done.files)}`]
+						: ['Keeping ', who, ` on ${files(done.files)}`],
+					{ tone: 'success' }
+				);
+			} else if (!done.decision_id) {
 				toasts.show('There was nothing left to answer');
 			} else {
-				const who = thing('person', person.person_id, person.person);
 				decided(
 					said === 'yes'
 						? ['Removed ', who, ` from ${files(done.files)}`]

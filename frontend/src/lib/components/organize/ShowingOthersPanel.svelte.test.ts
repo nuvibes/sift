@@ -6,13 +6,19 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), answer: vi.fn(), decided: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	list: vi.fn(),
+	answer: vi.fn(),
+	decided: vi.fn(),
+	toast: vi.fn()
+}));
 
 vi.mock('$lib/search/suggestions.svelte', () => ({
 	showingOthers: mocks.list,
 	answerShowingOthers: mocks.answer
 }));
 vi.mock('$lib/organize/organize.svelte', () => ({ decided: mocks.decided }));
+vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.toast } }));
 
 import ShowingOthersPanel from './ShowingOthersPanel.svelte';
 
@@ -115,6 +121,21 @@ it('answers one folder from its row and the person from the card', async () => {
 	yesButtons()[0].click();
 	await settled();
 	expect(mocks.answer).toHaveBeenLastCalledWith('p-1', 'yes', null);
+});
+
+it('says an answer over many files has started, with no Undo yet', async () => {
+	mocks.list.mockResolvedValue([person()]);
+	mocks.answer.mockResolvedValue({ files: 2743, decision_id: '', running: true });
+	await draw();
+
+	yesButtons()[0].click();
+	await settled();
+
+	expect(mocks.decided).not.toHaveBeenCalled();
+	expect(mocks.toast).toHaveBeenLastCalledWith(
+		['Removing ', { text: 'Bryn Calloway', kind: 'person', id: 'p-1' }, ' from 2,743 files'],
+		{ tone: 'success' }
+	);
 });
 
 it('offers no answer over the person when every folder is named for them', async () => {

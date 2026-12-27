@@ -179,6 +179,9 @@ class FaceEvidenceSeam(Protocol):
     async def keep_showing_others(
         self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
     ) -> FilesAnswered: ...
+    async def start_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str], *, keep: bool
+    ) -> None: ...
 
 
 @runtime_checkable

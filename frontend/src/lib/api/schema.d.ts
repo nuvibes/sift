@@ -10611,7 +10611,8 @@ export interface paths {
          * @description Yes or No over one folder's such files, or over a person's where faces alone filed them.
          *
          *     Yes takes the person off the files and no pass files them there again; No keeps the person
-         *     on the files by the user's word. Each is one record, which its Undo takes back whole.
+         *     on the files by the user's word. Each is one record, which its Undo takes back whole. An
+         *     answer over many files is answered with the count and `running`, and goes on as a task.
          */
         post: operations["answer_showing_others_api_suggestions_showing_others__person_id__post"];
         delete?: never;
@@ -24961,9 +24962,15 @@ export interface components {
             decision_id: string;
             /**
              * Files
-             * @description How many files the answer reached.
+             * @description How many files the answer reached, or will as a task.
              */
             files: number;
+            /**
+             * Running
+             * @description The answer goes on as a task.
+             * @default false
+             */
+            running: boolean;
         };
         /** ShowingOthersList */
         ShowingOthersList: {

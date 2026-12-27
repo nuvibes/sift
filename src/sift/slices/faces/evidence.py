@@ -19,7 +19,7 @@ from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.paging import MAX_PAGE_SIZE
-from sift.slices.faces.jobs import ask_for_rematching
+from sift.slices.faces.jobs import FACE_FILED_ANSWER, ask_for_rematching
 from sift.slices.faces.models import Attribution, NamedBy
 from sift.slices.faces.service_decisions import RunAnswered
 from sift.slices.faces.settings import ENABLED_KEY
@@ -343,6 +343,16 @@ class FaceEvidence:
     ) -> FilesAnswered:
         done = await self._teacher.keep_showing_others(viewer, person_id, asset_ids)
         return FilesAnswered(changed=done.changed, decision_id=done.decision_id)
+
+    async def start_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str], *, keep: bool
+    ) -> None:
+        """The same answer over many files, as a task the Task Queue shows."""
+        await self._queue.enqueue(
+            FACE_FILED_ANSWER,
+            {"person_id": person_id, "keep": keep, "asset_ids": list(asset_ids)},
+            requested_by=viewer.id,
+        )
 
     async def withdraw_proposals(self, folder_id: str, person_id: str) -> int:
         """This folder no longer has a main group for this person: take back what is pending."""

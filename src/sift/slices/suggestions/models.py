@@ -322,7 +322,8 @@ class ShowingOthersWrite(Wire):
 
 
 class ShowingOthersAnswered(Wire):
-    files: int = Field(description="How many files the answer reached.")
+    files: int = Field(description="How many files the answer reached, or will as a task.")
+    running: bool = Field(default=False, description="The answer goes on as a task.")
     decision_id: str = Field(default="", description="The record to undo from the toast.")
 
 

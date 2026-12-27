@@ -164,12 +164,15 @@ async def answer_showing_others(
     """Yes or No over one folder's such files, or over a person's where faces alone filed them.
 
     Yes takes the person off the files and no pass files them there again; No keeps the person
-    on the files by the user's word. Each is one record, which its Undo takes back whole.
+    on the files by the user's word. Each is one record, which its Undo takes back whole. An
+    answer over many files is answered with the count and `running`, and goes on as a task.
     """
     done = await service.answer_showing_others(
         viewer, person_id, folder_id=body.folder_id, keep=body.answer == "no"
     )
-    return ShowingOthersAnswered(files=done.changed, decision_id=done.decision_id)
+    return ShowingOthersAnswered(
+        files=done.changed, decision_id=done.decision_id, running=done.running
+    )
 
 
 @router.get("/suggestions/filenames")

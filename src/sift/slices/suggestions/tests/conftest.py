@@ -75,6 +75,7 @@ class FakeFaces:
     others: list[FiledShowingOthers] = field(default_factory=list)
     #: (answer, person, files) per Yes or No over them.
     answered: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
+    started: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
 
     async def looking(self) -> bool:
         return self.on
@@ -150,6 +151,11 @@ class FakeFaces:
     ) -> FilesAnswered:
         self.answered.append(("no", person_id, tuple(sorted(asset_ids))))
         return FilesAnswered(changed=len(asset_ids), decision_id="receipt")
+
+    async def start_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str], *, keep: bool
+    ) -> None:
+        self.started.append(("no" if keep else "yes", person_id, tuple(sorted(asset_ids))))
 
 
 @pytest.fixture

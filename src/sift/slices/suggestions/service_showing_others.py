@@ -21,6 +21,10 @@ from sift.slices.suggestions.service_folders import FolderRuleMixin
 _Placed = dict[tuple[str, str], set[str]]
 
 
+#: The most files one answer reaches inside the request; more is a task.
+IN_REQUEST_AT_MOST = 200
+
+
 @dataclass(frozen=True, slots=True)
 class OthersFolder:
     """One folder's files filed for one person that show only other people."""
@@ -181,6 +185,9 @@ class ShowingOthersMixin(FolderRuleMixin):
             )
         if not files:
             return FilesAnswered(changed=0)
+        if len(files) > IN_REQUEST_AT_MOST:
+            await self._faces.start_showing_others(viewer, person_id, files, keep=keep)
+            return FilesAnswered(changed=len(files), running=True)
         if keep:
             return await self._faces.keep_showing_others(viewer, person_id, files)
         return await self._faces.take_off_showing_others(viewer, person_id, files)

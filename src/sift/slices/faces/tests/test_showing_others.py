@@ -6,6 +6,7 @@ whole."""
 from __future__ import annotations
 
 import json
+from typing import cast
 
 import pytest
 
@@ -15,7 +16,9 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Root
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.jobs import JobContext
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
+from sift.slices.faces import jobs_refuse
 from sift.slices.faces.evidence import FaceEvidence
 from sift.slices.faces.queue import DisagreementsRecords
 from sift.slices.faces.schema_kept import DISAGREEMENTS_NOW
@@ -237,3 +240,35 @@ async def test_a_hidden_file_is_neither_listed_nor_reached(
         "SELECT 1 FROM asset_people WHERE person_id = ? AND asset_id = ?",
         (filed.bryn, filed.files["other"]),
     )
+
+
+class _Pressed:
+    """A task as its handler sees it."""
+
+    def __init__(self, user_id: str, payload: dict[str, object]) -> None:
+        self.pressed_by = user_id
+        self.payload = payload
+        self.note = ""
+
+    async def set_progress(self, _done: float) -> None:
+        return None
+
+    async def set_note(self, said: str) -> None:
+        self.note = said
+
+
+async def test_a_long_answer_run_as_a_task_is_the_same_yes_with_its_receipt(
+    temp_db: Database, service: FaceService, filed: Filed, admin: Viewer, written: WorkbenchStore
+) -> None:
+    task = _Pressed(
+        admin.id,
+        {"person_id": filed.bryn, "keep": False, "asset_ids": list(filed.files.values())},
+    )
+
+    await jobs_refuse.answer_filed(cast(JobContext, task), service=service)
+
+    assert task.note == "Removed the person from 2 files."
+    (receipt,) = await _receipts(written)
+    assert receipt.title == "You removed Bryn Calloway from 2 files"
+    assert await DisagreementsRecords(service).reverse(admin, receipt.id, receipt.payload)
+    assert len(await _kept(temp_db)) == 4

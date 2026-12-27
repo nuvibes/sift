@@ -62,6 +62,8 @@ FACE_REMEASURE = "face_remeasure"
 FACE_FLOOR = "face_floor"
 #: The tile pass: every HEIF still whose faces were read from one tile of it.
 FACE_WHOLE_PICTURE = "face_whole_picture"
+#: A long answer over files showing other people (`jobs_refuse`).
+FACE_FILED_ANSWER = "face_filed_answer"
 #: The pass over facial fingerprints (`FaceService.recognize_from_fingerprints`); the stored word
 #: is older than the pass and kept, since a job row on disk names it.
 FACE_PEOPLE_FROM_FILES = "face_people_from_files"
