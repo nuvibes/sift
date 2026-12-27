@@ -6,6 +6,7 @@ import {
 	confirmSuggestion,
 	filedWithoutAsking,
 	filingsFromFilenames,
+	oddFiles,
 	rejectSuggestion,
 	sayWhoAFolderIs,
 	suggestions,
@@ -32,6 +33,13 @@ describe('an answer to a suggestion', () => {
 		await confirmSuggestion('s1', ['f1', 'f2']);
 		expect(post).toHaveBeenLastCalledWith('/suggestions/s1/confirm', {
 			body: { skip: ['f1', 'f2'] }
+		});
+	});
+
+	it("asks for the rest of a folder's files whose faces do not agree, from where the row stopped", async () => {
+		expect(await oddFiles('s/1', 12)).toBe(ANSWER);
+		expect(get).toHaveBeenCalledExactlyOnceWith('/suggestions/s%2F1/odd', {
+			query: { offset: 12 }
 		});
 	});
 

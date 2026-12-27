@@ -132,6 +132,16 @@ describe('taking an event back', () => {
 		expect(mocked.post).toHaveBeenCalledWith('/ledger/r3/undo-run', {});
 	});
 
+	it("says how many of a run's matches went back, and how many could not", async () => {
+		mocked.post.mockResolvedValueOnce({ undone: 1200, of: 1200 });
+		expect(await undoAt({ kind: 'recognized_run', id: 'r3' })).toBe('1,200 of 1,200 undone');
+
+		mocked.post.mockResolvedValueOnce({ undone: 2, of: 5 });
+		expect(await undoAt({ kind: 'recognized_run', id: 'r3' })).toBe(
+			"2 of 5 undone. 3 couldn't be undone"
+		);
+	});
+
 	it("hands on a Photo Set's words for what it could not put back", async () => {
 		const said =
 			'Put 1 of the 2 files back. The others were deleted since, or are already in the Photo Set.';

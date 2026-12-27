@@ -114,7 +114,13 @@ function takeItAway() {
 
 type Subject = 'person' | 'site' | 'tag' | 'collection' | 'photo_set';
 
-function draw(props: { subject: Subject; id: string; name?: string; waiting?: Snippet }) {
+function draw(props: {
+	subject: Subject;
+	id: string;
+	name?: string;
+	waiting?: Snippet;
+	identity?: Snippet;
+}) {
 	host = document.createElement('div');
 	document.body.append(host);
 	instance = mount(EntityHistory, { target: host, props });
@@ -172,6 +178,26 @@ describe('a thread longer than a page', () => {
 		expect(words(rows()[19])).toContain('line 1');
 	});
 
+	it('turns back to the newer lines, to a page by its number, and to the first', async () => {
+		asked.history.mockResolvedValue(thread(120));
+		draw({ subject: 'person', id: 'p1' });
+		await settle();
+
+		press('Go to the last page')!.click();
+		await settle();
+		press('Previous page')!.click();
+		await settle();
+		expect(words(rows()[0])).toContain('line 70');
+
+		press('Show page 3')!.click();
+		await settle();
+		expect(words(rows()[19])).toContain('line 1');
+
+		press('Go to the first page')!.click();
+		await settle();
+		expect(words(rows()[0])).toContain('line 120');
+	});
+
 	it('has no pager where the whole thread is on its first page', async () => {
 		asked.history.mockResolvedValue(thread(30));
 
@@ -225,6 +251,31 @@ describe('asking', () => {
 		draw({ subject: 'person', id: 'p1' });
 
 		expect(words(host.querySelector('.empty'))).toBe('Reading what happened');
+	});
+});
+
+describe('whose history it is', () => {
+	it('draws what the page hands it above the heading, so the thing stays named on this tab', async () => {
+		asked.history.mockResolvedValue([event()]);
+		const identity = createRawSnippet(() => ({
+			render: () => '<p data-identity>Elina Sorrel</p>'
+		}));
+
+		draw({ subject: 'person', id: 'p1', identity });
+		await settle();
+
+		const named = host.querySelector('[data-identity]');
+		expect(named?.closest('.above')).not.toBeNull();
+		expect(named?.closest('.thread')).toBeNull();
+	});
+
+	it('draws nothing above the heading where the page hands it nothing', async () => {
+		asked.history.mockResolvedValue([event()]);
+
+		draw({ subject: 'person', id: 'p1' });
+		await settle();
+
+		expect(host.querySelector('.above')).toBeNull();
 	});
 });
 

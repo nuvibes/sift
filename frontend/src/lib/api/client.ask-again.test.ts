@@ -50,6 +50,17 @@ describe('the password asked again', () => {
 		expect((refused as ApiError).detail).toBe('Enter your password to do this.');
 	});
 
+	it('refuses as before when the dialog itself fails', async () => {
+		answers(() => json(403, { detail: 'Enter your password to do this.' }, ASKS));
+		onPasswordAsked(async () => {
+			throw new Error('the dialog could not open');
+		});
+
+		const refused = await api.post('/auth/users/generate').catch((error: unknown) => error);
+		expect(refused).toBeInstanceOf(ApiError);
+		expect((refused as ApiError).detail).toBe('Enter your password to do this.');
+	});
+
 	it('asks only once, and never twice for one request', async () => {
 		const fetch = answers(() => json(403, {}, ASKS));
 		const ask = vi.fn(async () => true);

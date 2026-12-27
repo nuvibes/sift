@@ -186,23 +186,6 @@ export class Library {
 		}
 	}
 
-	private async change(root: Root, body: Record<string, unknown>, said: string): Promise<void> {
-		this.busy = true;
-		try {
-			// The client exposes no PATCH verb, and it is not this screen's file to add one to.
-			await request<Root>('PATCH', `/library/roots/${root.id}`, { body });
-			await this.load();
-			toasts.show(said, { tone: 'success' });
-		} catch (error) {
-			// Reloaded on failure too, so the switch goes back to what the server actually thinks
-			// rather than staying where the click left it and lying about it.
-			await this.load();
-			toasts.show(messageOf(error), { tone: 'error', failure: error });
-		} finally {
-			this.busy = false;
-		}
-	}
-
 	async removeRoot(root: Root): Promise<void> {
 		this.busy = true;
 		try {
