@@ -109,7 +109,7 @@ afterEach(() => {
 });
 
 it('asks each question in the one card shape, naming the person once', async () => {
-	/* The question names her; the line under it says why each face is asked about. A card of one
+	/* The question names her; a line under it says why, where there is more to say. A card of one
 	   face holds the room of two rows of six, so every question card is one height. */
 	await render();
 
@@ -117,7 +117,8 @@ it('asks each question in the one card shape, naming the person once', async () 
 	expect(card?.querySelector('.section-heading')?.textContent?.trim()).toBe(
 		'Does this one face look like Ada Lovelace?'
 	);
-	expect(card?.querySelector('.detail')?.textContent).toBe('1 looks like Ada Lovelace.');
+	/* The likeness is this card's only reason and its heading asks it: no line repeats it. */
+	expect(card?.querySelector('.detail')?.textContent ?? '').toBe('');
 	expect(card?.querySelector('.facts')?.textContent).toBe('Up to 70% sure');
 	expect(card?.querySelectorAll('.faces > *')).toHaveLength(12);
 	expect(words(card?.querySelector('.foot .lead button'))).toBe('Yes');

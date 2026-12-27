@@ -16,9 +16,22 @@ it('says every reason with its count, in the order the server lists them', () =>
 	);
 });
 
+it('says nothing where the likeness is the only reason, which the heading already asks', () => {
+	expect(whyAsked('Wren', [{ by: 'match', faces: 97 }])).toBe('');
+	expect(whyAsked('Wren', [{ by: 'match', faces: 1 }])).toBe('');
+});
+
+it('keeps the likeness in the line as soon as there is another reason', () => {
+	expect(
+		whyAsked('Wren', [
+			{ by: 'match', faces: 1 },
+			{ by: 'undone', faces: 2 }
+		])
+	).toBe('1 looks like Wren and 2 had a match undone.');
+});
+
 it('says one face in the singular, for each reason', () => {
 	const alone = (by: 'match' | 'group' | 'undone' | 'box') => whyAsked('Wren', [{ by, faces: 1 }]);
-	expect(alone('match')).toBe('1 looks like Wren.');
 	expect(alone('group')).toBe('1 is from a group named Wren.');
 	expect(alone('undone')).toBe('1 had a match undone.');
 	expect(alone('box')).toBe('1 is in a file a stash-box filed as Wren.');
