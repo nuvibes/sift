@@ -536,7 +536,7 @@ class SwapSessions(GuestTunnelMixin):
         await self.store.create(
             session_id,
             role="host",
-            started_at=self.now(),
+            started_at=live.started_at,
             started_by=viewer.id,
             tunnel_id=tunnel_id,
             token_expires=token.expires,
@@ -603,7 +603,7 @@ class SwapSessions(GuestTunnelMixin):
             await self.store.create(
                 session_id,
                 role="guest",
-                started_at=self.now(),
+                started_at=live.started_at,
                 started_by=viewer_id,
                 tunnel_id=route,
                 peer_device=token.host_device,

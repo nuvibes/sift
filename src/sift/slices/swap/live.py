@@ -60,6 +60,7 @@ from sift.slices.swap.handshake import (
     TREND_RISES,
     TREND_WINDOWS,
     WATCHDOG_SECONDS,
+    rejoin_until,
 )
 from sift.slices.swap.last_words import PARTING_REASONS, LastWords
 from sift.slices.swap.models import Diff, Offer
@@ -343,6 +344,8 @@ class _Live(AddedFacts, _Figures):
         self.owner = owner
         self.id = session_id
         self.short_id = session_id[-8:]
+        #: The row's `started_at`: the ceiling on its rejoin window counts from it.
+        self.started_at = owner.now()
         self.secret = secret
         self.job_id: str | None = None
         self.device: Device | None = None
@@ -418,8 +421,20 @@ class _Live(AddedFacts, _Figures):
 
     @property
     def expires(self) -> int:
-        """When the token runs out: how long a cut-off session waits to be joined again."""
+        """When the token runs out."""
         raise NotImplementedError  # pragma: no cover (each side has its own)
+
+    @property
+    def waits_until(self) -> int:
+        """When this session, cut off, stops waiting to be joined again (`rejoin_until`)."""
+        if self.cut_at is None:
+            return self.expires
+        return rejoin_until(
+            joined=self.connected.done(),
+            started_at=self.started_at,
+            cut_at=self.cut_at,
+            token_expires=self.expires,
+        )
 
     def flows(self) -> list[_Figures]:
         """Every direction this session carries: one, or two in a swap that sends and receives."""
@@ -524,12 +539,12 @@ class _Live(AddedFacts, _Figures):
         return []  # pragma: no cover (each side has its own)
 
     async def wait_out_the_token(self) -> None:
-        """A session still cut off when its token runs out ends as lost: nobody can join it now."""
+        """A session still cut off when its wait runs out ends as lost: nobody can join it now."""
         while True:
             await asyncio.sleep(
-                max(0.0, min(self.owner.retry_seconds, self.expires - self.owner.now()))
+                max(0.0, min(self.owner.retry_seconds, self.waits_until - self.owner.now()))
             )
-            if self.cut_at is not None and self.owner.now() >= self.expires:
+            if self.cut_at is not None and self.owner.now() >= self.waits_until:
                 log.info("swap.token_ran_out", swap=self.short_id)
                 await self.end(LOST, tell=False)
                 return

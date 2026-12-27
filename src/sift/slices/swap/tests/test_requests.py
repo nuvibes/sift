@@ -927,7 +927,8 @@ async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> Non
         "cut_off",
         device,
         "Attic",
-        99,
+        # Joined: a day from the cut at 22, not the token's end.
+        22 + 24 * 60 * 60,
     )
     assert joined["guest_name"] is None
     facts = rig.sessions.facts(from_request)

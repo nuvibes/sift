@@ -438,7 +438,8 @@ class HostSession(_Sending, _Live):
 
     async def hosting_moved(self, hosting: Hosting) -> None:
         """The provider gave another public port, at a renewal or a hosting again. The token is
-        made again for it (same secret, same expiry), which the screen shows before anybody joins
+        made again for it (same secret; same expiry, or the rejoin window's end once somebody
+        has joined and the secret opens nothing), which the screen shows before anybody joins
         and while cut off; a guest joined is told where to dial its next stream. A move that comes
         with the path down never reaches the guest, so the remade token is how it joins again."""
         token = self.token
@@ -463,7 +464,12 @@ class HostSession(_Sending, _Live):
             return
         # The same server: a renewal moves the port, never the tunnel.
         self.token = Token(
-            moved.address, moved.port, self.secret, token.expires, token.host_device, token.server
+            moved.address,
+            moved.port,
+            self.secret,
+            max(token.expires, self.waits_until),
+            token.host_device,
+            token.server,
         )
         self._remade_for = self.cut_at
         log.info("swap.token_remade", swap=self.short_id, joined=self.control is not None)

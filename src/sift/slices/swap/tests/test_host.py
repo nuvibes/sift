@@ -1084,6 +1084,29 @@ async def test_a_joining_locked_before_the_token_was_used_is_refused_once_it_spe
         await _dropped(early)
         row = await rig.sessions.row(rig.id)
         assert row is not None and row.state == "connected"
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_token_that_leaks_after_the_joining_opens_nothing_while_the_swap_is_cut_off(
+    tmp_path: Path,
+) -> None:
+    """Cut off, the host waits for the device that joined, by the session's key. The token's
+    secret was spent at the joining: another device holding the token cannot lock a connection."""
+    async with _host_rig(tmp_path) as rig:
+        control = await rig.join()
+        assert rig.pinger is not None
+        rig.pinger.cancel()
+        control.close()
+        await _until(lambda: rig.live.cut_at)
+
+        with pytest.raises((lock.LockFailed, OSError, asyncio.IncompleteReadError, TimeoutError)):
+            late = await rig.dial_joining()
+            await late.send(GuestJoining(_device(), rig.started.token.secret, {}).opening())
+            await late.read(WITHIN)
+        row = await rig.sessions.row(rig.id)
+        assert row is not None and row.live and row.cut_off_at is not None
+        assert rig.live.joined is not None and rig.live.joinings == 1
         assert rig.live.joinings == 1
 
 

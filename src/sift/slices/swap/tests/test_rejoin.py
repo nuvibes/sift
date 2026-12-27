@@ -33,6 +33,7 @@ from sift.slices.swap.handshake import (
     CUT_STREAMS_LOST,
     PAUSED,
     REJOIN_DIALS,
+    REJOIN_SECONDS,
     SWAP_SESSION,
     TUNNEL_DOWN,
 )
@@ -334,6 +335,59 @@ async def test_a_host_still_cut_off_after_the_guests_dials_hosts_again_and_shows
     events = [one["event"] for one in written]
     assert events.count("swap.hosting_anew") == 1
     assert [one["joined"] for one in written if one["event"] == "swap.token_remade"] == [False]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_token_remade_for_a_joined_swap_cut_off_late_can_still_be_pasted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cut in its twenty-third hour and its port moved: the remade token names the new port and
+    lasts as long as the swap waits. Its secret opened the joining once and opens nothing now."""
+    _quiet(monkeypatch)
+    clock = [1_800_000_000.0]
+    hoster = _Moving()
+    async with _host_rig(tmp_path, retry_seconds=0.05, hoster=hoster, now=lambda: clock[0]) as rig:
+        control = await rig.join()
+        live = rig.live
+        first = rig.started.token
+        clock[0] += 23 * 3600
+        assert rig.pinger is not None
+        rig.pinger.cancel()
+        control.close()
+        await _until(lambda: live.cut_at)
+
+        await hoster.on_moved(_Hosted(_ADDRESS, _PORT + 7))
+        remade = live.token
+        assert remade is not None and remade.port == _PORT + 7
+        assert live.cut_at is not None
+        assert remade.expires == live.cut_at + REJOIN_SECONDS > first.expires
+        clock[0] = first.expires + 60
+        read = token_module.parse(remade.text, int(clock[0]))
+        assert (read.port, read.secret) == (_PORT + 7, first.secret)
+        assert live.hello_used, "that secret is spent"
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_token_remade_before_anybody_joined_ends_when_the_first_one_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its secret still opens the joining, so no loss of its port and no later hour moves its end."""
+    _quiet(monkeypatch)
+    clock = [1_800_000_000.0]
+    hoster = _Moving()
+    async with _host_rig(tmp_path, retry_seconds=0.05, hoster=hoster, now=lambda: clock[0]) as rig:
+        live = rig.live
+        first = rig.started.token
+        clock[0] += 23 * 3600
+
+        await hoster.on_lost(TunnelError("the renewal was refused"))
+        await _until(lambda: live.token is not None and live.token.port != first.port)
+        remade = live.token
+        assert remade is not None and live.cut_at is not None and not live.hello_used
+        assert remade.expires == first.expires == live.waits_until
+        assert remade.secret == first.secret
 
 
 @pytest.mark.integration

@@ -120,6 +120,19 @@ REDIAL_PAUSE_MOST = 8.0
 #: How often a side that was cut off tries again: the host to host on its tunnel, the guest to dial.
 RETRY_SECONDS = 10.0
 
+#: How long a session somebody joined waits to be joined again, from the cut.
+REJOIN_SECONDS = 24 * 60 * 60
+#: No cut moves this end, counted from the start; as long as a swap's own list is kept.
+REJOIN_CEILING_SECONDS = 7 * 24 * 60 * 60
+
+
+def rejoin_until(*, joined: bool, started_at: int, cut_at: int, token_expires: int) -> int:
+    """When a session cut off stops waiting; its token's own end until somebody has joined."""
+    if not joined:
+        return token_expires
+    return min(cut_at + REJOIN_SECONDS, started_at + REJOIN_CEILING_SECONDS)
+
+
 #: Failed dials in a row before a cut-off guest asks for a new token.
 REJOIN_DIALS = 8
 #: How many of the guest's dials a cut-off host waits before it hosts anew: fewer, so the new token

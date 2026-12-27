@@ -49,7 +49,7 @@ from sift.slices.swap import (
     undo_plan,
     undo_task,
 )
-from sift.slices.swap.handshake import PASTED_FIELD
+from sift.slices.swap.handshake import PASTED_FIELD, rejoin_until
 from sift.slices.swap.models import (
     CodeAnswer,
     GroupFiles,
@@ -176,6 +176,20 @@ def _rate(
     return sum(rate for rate in moving if rate) or None
 
 
+def _rejoin_until(
+    state: str, started_at: int, cut_off_at: int | None, token_expires: int | None
+) -> int | None:
+    """Until when a row cut off can be joined again, as its session waits (`waits_until`)."""
+    if cut_off_at is None or token_expires is None:
+        return None
+    return rejoin_until(
+        joined=state != "waiting",
+        started_at=started_at,
+        cut_at=cut_off_at,
+        token_expires=token_expires,
+    )
+
+
 async def _tunnel_name(request: Request | None, tunnel_id: str | None) -> str | None:
     """A tunnel's name as Sites and Tunnels says it, or None for one that is gone."""
     if tunnel_id is None or request is None:
@@ -249,7 +263,9 @@ async def _session_view(
         ended_at=row.ended_at,
         end_reason=row.end_reason,
         offer=None if facts is None else facts.screen,
-        rejoin_until=row.token_expires if row.live and row.cut_off_at is not None else None,
+        rejoin_until=_rejoin_until(row.state, row.started_at, row.cut_off_at, row.token_expires)
+        if row.live
+        else None,
         two_way=row.two_way,
         only="send" if row.only == "send" else "receive" if row.only == "receive" else None,
         answered=facts is not None and facts.answered,
@@ -876,7 +892,9 @@ async def running_swaps(
                 device=devices[session_id],
                 device_name=names.get(str(devices[session_id])),
                 guest_name=None if guest is None else guest.name,
-                rejoin_until=row["token_expires"] if cut_off else None,
+                rejoin_until=_rejoin_until(
+                    row["state"], int(row["started_at"]), row["cut_off_at"], row["token_expires"]
+                ),
                 retry_at=getattr(sessions.live(session_id), "retry_at", None) if cut_off else None,
             )
         )

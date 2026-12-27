@@ -31,7 +31,7 @@ import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.secret_store import SecretStore
-from sift.slices.swap import frames, lock, transfer
+from sift.slices.swap import frames, handshake, lock, transfer
 from sift.slices.swap import session as swap
 from sift.slices.swap import token as token_module
 from sift.slices.swap.device import Device, device_id_of, public_bytes
@@ -294,6 +294,36 @@ async def test_this_sides_own_landing_is_work_and_never_its_idle() -> None:
     now[0] += 6.0
     await asyncio.wait_for(task, EVENTUALLY_SECONDS)
     assert ended == [swap.LOST]
+
+
+@pytest.mark.unit
+def test_a_swap_cut_off_waits_a_day_from_the_cut_under_a_ceiling_from_its_start() -> None:
+    day, start = handshake.REJOIN_SECONDS, 1_800_000_000
+    until = handshake.rejoin_until
+    token_end = start + token_module.LIFETIME_SECONDS
+    # Nobody joined yet: the token still opens the joining, and its end is never moved.
+    assert (
+        until(joined=False, started_at=start, cut_at=start + 9, token_expires=token_end)
+        == token_end
+    )
+    # Joined and cut in its twenty-third hour: a day from the cut, not an hour.
+    late = start + 23 * 3600
+    assert until(joined=True, started_at=start, cut_at=late, token_expires=token_end) == late + day
+    # Cut on its seventh day: the ceiling, which no cut moves.
+    last = start + 7 * day - 60
+    assert (
+        until(joined=True, started_at=start, cut_at=last, token_expires=token_end)
+        == start + 7 * day
+    )
+    assert day == token_module.LIFETIME_SECONDS
+    # The Swaps page reads the same from a row: nobody joined while it is `waiting`.
+    from sift.slices.swap.router import _rejoin_until
+
+    assert _rejoin_until("waiting", start, start + 9, token_end) == token_end
+    assert _rejoin_until("transferring", start, late, token_end) == late + day
+    assert _rejoin_until("transferring", start, None, token_end) is None
+    assert _rejoin_until("transferring", start, late, None) is None
+    assert handshake.REJOIN_CEILING_SECONDS == swap.MANIFEST_KEPT_SECONDS
 
 
 @pytest.mark.unit
@@ -623,11 +653,11 @@ async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) ->
 
 @pytest.mark.integration
 @pytest.mark.skipif(not lock.PSK_AVAILABLE, reason="TLS with a key needs CPython 3.13")
-async def test_a_silent_guest_cuts_the_session_off_until_the_token_runs_out(
+async def test_a_silent_guest_cuts_the_session_off_for_a_day_from_the_cut(
     tmp_path: Path,
 ) -> None:
     """Silence is a tunnel dropping, not anybody's End: the session is cut off, keeps its step,
-    its listener and its hosting, and ends as lost only when its token runs out."""
+    its listener and its hosting, and ends as lost only a day after the cut."""
     database = await _database(tmp_path / "host.sqlite3")
     hoster = _Hoster()
     clock = [time.time()]
@@ -648,6 +678,8 @@ async def test_a_silent_guest_cuts_the_session_off_until_the_token_runs_out(
         assert hoster.target is not None
         secret = started.token.secret
         conn, _joined = await _join_host(hoster.target, secret)
+        # Its twenty-third hour, so a day from the cut is well past the token.
+        clock[0] += 23 * 3600
         loop = asyncio.get_running_loop()
         began = loop.time()
         # And now nothing: no ping, no answer, the connection left open.
@@ -664,7 +696,11 @@ async def test_a_silent_guest_cuts_the_session_off_until_the_token_runs_out(
         assert hoster.stopped == [], "the listener and the hosting stay for them to come back"
         assert context.notes[-1] == swap.CUT_OFF_NOTE
 
+        # Joined, it waits a day from the cut, whatever is left of the token.
         clock[0] = started.token.expires + 1
+        await asyncio.sleep(0.4)
+        assert not task.done()
+        clock[0] = row.cut_off_at + handshake.REJOIN_SECONDS + 1
         await asyncio.wait_for(task, EVENTUALLY_SECONDS)
         row = await host.row(started.session_id)
         assert row is not None and (row.state, row.end_reason) == ("failed", "lost")
