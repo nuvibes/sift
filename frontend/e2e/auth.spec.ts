@@ -1,6 +1,8 @@
+import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { ADMIN, PASSWORD, signInAsAdmin, signInByForm } from './admin';
 import { reread } from './routes';
+import { csrfOf, removeCollections } from './seed';
 
 /* Signing in through the real form. The specs share a server, so the fresh-instance branch is not
  * tested; a second setup being refused is. */
@@ -123,3 +125,80 @@ test('signing in is what makes the grid reachable', async ({ page }) => {
 	await expect(page).toHaveURL('/browse');
 	await expect(page.getByRole('heading', { name: 'Browse' })).toBeVisible();
 });
+
+/* Two tabs of one browser share its session, and what one does to it refuses what the other sent
+ * before or sends after. The write is one that shows if it happened twice. */
+
+/** What another tab does to the session, and how the next write from the first tab is refused. */
+const FROM_THE_OTHER_TAB = [
+	{
+		does: 'gives the password again',
+		act: async (tab: Page) =>
+			tab.request.post('/api/auth/again', {
+				data: { password: PASSWORD },
+				headers: { 'x-csrf-token': await csrfOf(tab) }
+			}),
+		next: 401
+	},
+	{
+		does: 'signs in again',
+		act: (tab: Page) =>
+			tab.request.post('/api/auth/login', { data: { username: ADMIN, password: PASSWORD } }),
+		next: 403
+	}
+] as const;
+
+for (const { does, act, next } of FROM_THE_OTHER_TAB) {
+	for (const held of [true, false]) {
+		const when = held ? 'on its way as' : 'sent after';
+		test(`a write ${when} another tab ${does} happens once, and the page stays`, async ({
+			page
+		}) => {
+			await signInAsAdmin(page);
+			const other = await page.context().newPage();
+			await other.goto('/browse');
+			await page.goto('/collections/new');
+
+			const answers: number[] = [];
+			const moved = Promise.withResolvers<void>();
+			const sent = Promise.withResolvers<void>();
+			await page.route('**/api/collections', async (route) => {
+				if (route.request().method() !== 'POST') return route.fallback();
+				const first = answers.length === 0;
+				// As it left the page: its cookie and its token are those of that moment.
+				const headers = await route.request().allHeaders();
+				sent.resolve();
+				if (first && held) await moved.promise;
+				const answer = await route.fetch({ headers });
+				answers.push(answer.status());
+				await route.fulfill({ response: answer });
+			});
+			const leftFor: string[] = [];
+			page.on('framenavigated', (frame) => leftFor.push(new URL(frame.url()).pathname));
+
+			const name = `Two tabs ${does} ${held}`;
+			await page.getByLabel('Name').fill(name);
+			const save = page.getByRole('button', { name: 'Save' }).first();
+			if (held) {
+				await save.click();
+				await sent.promise;
+			}
+			expect((await act(other)).ok()).toBe(true);
+			moved.resolve();
+			if (!held) await save.click();
+
+			await expect(page).toHaveURL(/\/collections\/(?!new)|\/login|\/browse/);
+			expect(leftFor).not.toContain('/login');
+			expect(answers).toEqual([held ? 401 : next, 201]);
+			const listed = await page.request.get('/api/collections?limit=200');
+			const made = ((await listed.json()).items as { id: string; name: string }[]).filter(
+				(one) => one.name === name
+			);
+			await removeCollections(
+				page,
+				made.map((one) => one.id)
+			);
+			expect(made).toHaveLength(1);
+		});
+	}
+}

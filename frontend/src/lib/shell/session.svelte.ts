@@ -33,7 +33,7 @@ class Session {
 		try {
 			const viewer = await api.get<Viewer>('/auth/me');
 			this.#take(viewer);
-			setCsrfToken(viewer.csrf_token);
+			setCsrfToken(viewer.csrf_token, viewer);
 		} catch (error) {
 			// A 401 is the ordinary answer before signing in.
 			if (error instanceof ApiError && error.status === 401) {
@@ -78,7 +78,7 @@ class Session {
 
 	adopt(viewer: Viewer): void {
 		this.#take(viewer);
-		setCsrfToken(viewer.csrf_token);
+		setCsrfToken(viewer.csrf_token, viewer);
 	}
 
 	/**

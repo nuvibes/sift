@@ -123,8 +123,18 @@ export function isMissing(error: unknown): boolean {
  * second secret to look after: the server recomputes it per request and compares. */
 let csrfToken: string | null = null;
 
-export function setCsrfToken(token: string | null): void {
+/** As much of whoever is signed in as says whether two answers are about the same person. */
+interface Person {
+	id: string;
+	role: string;
+}
+
+/* Whose token it is, for a request refused after another tab moved the session. */
+let person: Person | null = null;
+
+export function setCsrfToken(token: string | null, whose: Person | null = null): void {
 	csrfToken = token;
+	person = whose && { id: whose.id, role: whose.role };
 }
 
 /** Carries the CSRF token of a session the server has just moved to a new token. */
@@ -167,15 +177,53 @@ function mayMoveTheSession(method: string, path: ApiPath): () => void {
 	return settle;
 }
 
-/* A 401 to a request sent with the cookie the session has since moved away from, not already
- * asked again. False straight away for any other answer, so an ordinary answer is not held back by even
- * one tick. */
-function sentBeforeAMove(
-	response: Response,
-	sentAt: number,
-	afterMove: boolean
-): false | Promise<boolean> {
-	return !afterMove && response.status === UNAUTHORIZED && movedSince(sentAt);
+/* One question in the air for everything refused together. */
+let askingWho: Promise<(Person & { csrf_token: string }) | null> | null = null;
+
+/* Who the browser's cookie signs in now, or null where it signs in nobody. Asked past `send`, so a
+ * refusal of this question is never itself a reason to ask it. */
+function whoNow(): Promise<(Person & { csrf_token: string }) | null> {
+	askingWho ??= fetch(new URL(`${API_PREFIX}/auth/me`, window.location.origin), {
+		headers: { [CLIENT_HEADER]: clientKind() },
+		credentials: 'same-origin'
+	})
+		.then((response) => (response.ok ? response.json() : null))
+		.catch(() => null)
+		.finally(() => (askingWho = null));
+	return askingWho;
+}
+
+/*
+ * Whether a request refused for its session may be sent once more. The session is the browser's and
+ * not this tab's: another tab gives the password again or signs in, and what this tab sent on the
+ * old cookie, or under the old token, is refused. The server is asked who the cookie signs in now,
+ * and only the person who sent the request has it sent again, under the token that came with it.
+ */
+async function stillTheirs(sender: Person | null, sentAt: number): Promise<boolean> {
+	// First, or a move this tab made is asked about before its new cookie has arrived.
+	const moved = await movedSince(sentAt);
+	// Sent by nobody, from the sign-in screen: this tab signing in is what answers it.
+	if (sender === null) return moved;
+	const now = await whoNow();
+	if (now === null || now.id !== sender.id || now.role !== sender.role) return false;
+	setCsrfToken(now.csrf_token, now);
+	return true;
+}
+
+/* The server's words for a write whose token is not the session's: what a tab holding the token of
+ * a session that another tab's sign-in replaced is told. Refused before the write is looked at. */
+const NOT_ITS_TOKEN = 'missing or invalid CSRF token';
+
+function refusedItsToken(refused: ApiError, sender: Person | null): boolean {
+	return sender !== null && refused.status === 403 && refused.detail === NOT_ITS_TOKEN;
+}
+
+/* Whether this refusal has the request sent once more: never one that already was. */
+async function goesOnceMore(
+	forItsSession: boolean,
+	sent: { sender: Person | null; sentAt: number; afterMove: boolean }
+): Promise<boolean> {
+	return forItsSession && !sent.afterMove && stillTheirs(sent.sender, sent.sentAt);
 }
 
 /** Told of each answer while a diagnostics recording listens: the address, when it was asked
@@ -191,15 +239,16 @@ export function onAnswered(listener: AnswerListener | null): void {
 
 /**
  * `fetch` for a request that does not go through `api` (a HEAD before a download, a file's bytes):
- * a 401 that met a session moved to a new token after it was sent is asked once more. Never a
+ * a 401 that met a session this tab or another moved after it was sent is asked once more. Never a
  * write: only a request that changes nothing may be repeated here.
  */
 export async function fetchInSession(input: string, init?: RequestInit): Promise<Response> {
 	const sentAt = moves;
+	const sender = person;
 	const askedAt = performance.now();
 	const answer = await fetch(input, init);
 	answered?.(input, askedAt, answer);
-	if (answer.status !== UNAUTHORIZED || !(await movedSince(sentAt))) return answer;
+	if (answer.status !== UNAUTHORIZED || !(await stillTheirs(sender, sentAt))) return answer;
 	return fetch(input, init);
 }
 
@@ -366,6 +415,7 @@ async function send<T>(
 				: JSON.stringify(options.body);
 
 	const sentAt = moves;
+	const sender = person;
 	const settle = mayMoveTheSession(method, path);
 
 	let response: Response;
@@ -393,18 +443,21 @@ async function send<T>(
 	settle();
 	answered?.(url.toString(), askedAt, response);
 
-	/* Sent with the cookie the session has just moved away from: asked once more with the new
-	 * token rather than read as signed out. Safe for a write: a 401 means the server did nothing. */
-	const moved = sentBeforeAMove(response, sentAt, afterMove);
-	if (moved && (await moved)) {
-		return send<T>(method, path, options, again, true);
-	}
-
 	if (!response.ok) {
+		/* Sent on a cookie the session has since moved away from: sent once more with the new token
+		 * rather than read as signed out. Safe for a write: this 401 is given before a route runs. */
+		const sent = { sender, sentAt, afterMove };
+		if (await goesOnceMore(endsTheSession(response), sent)) {
+			return send<T>(method, path, options, again, true);
+		}
 		const refused = await refusalOf(response);
+		// The same, where another tab's sign-in began a session this tab has no token of.
+		if (await goesOnceMore(refusedItsToken(refused, sender), sent)) {
+			return send<T>(method, path, options, again, true);
+		}
 		// Sent once more, body and all (a FormData is read afresh), after the password is given.
 		if (!again && path !== AGAIN_PATH && asksPassword(response) && (await passwordGiven())) {
-			return send<T>(method, path, options, true);
+			return send<T>(method, path, options, true, afterMove);
 		}
 		throw refused;
 	}
