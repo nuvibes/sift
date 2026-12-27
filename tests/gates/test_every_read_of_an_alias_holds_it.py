@@ -136,6 +136,11 @@ READS_WITHIN: tuple[tuple[str, str, str], ...] = (
         "SELECT person_id, alias FROM people_aliases",
         "compared with the names of folders on the disk",
     ),
+    (
+        "slices/suggestions/store.py",
+        "UNION SELECT alias FROM people_aliases WHERE person_id = :person",
+        "compared with a folder's own name by a pass that runs for nobody; the names are not said",
+    ),
 )
 
 

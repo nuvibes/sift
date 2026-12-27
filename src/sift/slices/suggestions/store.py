@@ -139,6 +139,17 @@ _FOLDER_PERSON_STANDS = "SELECT 1 FROM folder_people WHERE folder_id = ? AND per
 _FILED_BY_A_FOLDER = (
     "SELECT asset_id FROM asset_people WHERE person_id = ? AND source = ? AND asset_id IN (?*)"
 )
+#: Files carrying somebody else and not this person, whoever or whatever put them there.
+_CARRYING_OTHERS = (
+    "SELECT DISTINCT o.asset_id AS asset_id FROM asset_people o "
+    "WHERE o.person_id <> ? AND o.asset_id IN (?*) "
+    "AND NOT EXISTS (SELECT 1 FROM asset_people h "
+    "WHERE h.asset_id = o.asset_id AND h.person_id = ?)"
+)
+_SPELLINGS_OF_PERSON = (
+    "SELECT name FROM people WHERE id = :person "
+    "UNION SELECT alias FROM people_aliases WHERE person_id = :person"
+)
 _PERSON_NAME = "SELECT rtrim(name) AS name FROM people WHERE id = ?"
 
 # Site-answered folders have no `folder_people` row, so this carries them forward.
@@ -393,6 +404,24 @@ class Store:
             rows = await self._db.fetch_all(query, [person_id, source, *bound])
             found += [str(row["asset_id"]) for row in rows]
         return found
+
+    async def carrying_others(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
+        """Of these files, the ones with somebody else on them and not this person."""
+        wanted = list(asset_ids)
+        found: set[str] = set()
+        for at in range(0, len(wanted), _UNFILE_AT_A_TIME):
+            query, bound = in_clause(_CARRYING_OTHERS, wanted[at : at + _UNFILE_AT_A_TIME])
+            rows = await self._db.fetch_all(query, [person_id, *bound, person_id])
+            found.update(str(row["asset_id"]) for row in rows)
+        return found
+
+    async def spellings_of(self, person_id: str) -> list[str]:
+        """This person's name and aliases."""
+        rows = await self._db.fetch_all(_SPELLINGS_OF_PERSON, {"person": person_id})
+        return [str(row["name"]) for row in rows]
+
+    async def names_on_the_path(self, folder_id: str) -> list[str]:
+        return await self._tree.names_on_the_path(folder_id)
 
     async def folder_refusals(self) -> set[tuple[str, str]]:
         rows = await self._db.fetch_all(_FOLDER_REFUSALS)

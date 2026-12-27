@@ -507,8 +507,12 @@ class FolderRuleMixin(SuggestionBase):
         log.info("suggestions.attributed", folder_id=folder_id, files=len(written))
         return len(written)
 
-    async def _held_back(self, folder_id: str, person_id: str, assets: Sequence[str]) -> set[str]:
-        """The files of a folder the pass may not file under this person without asking."""
+    async def _held_back(
+        self, folder_id: str, person_id: str, assets: Sequence[str], *, answering: bool = False
+    ) -> set[str]:
+        """The files of a folder the pass may not file under this person without asking.
+
+        `answering` is a Yes being given to this folder now, not yet recorded."""
         keep = list(assets)
         # Two vetoes, and they are different in kind. The faces say the evidence disagrees; a
         # refusal says a person disagreed, and that one is not overridden by anything a pass works
@@ -525,6 +529,12 @@ class FolderRuleMixin(SuggestionBase):
             if refused_person == person_id:
                 taken_back |= set(await self._store.assets_under(refused_folder)) & set(keep)
         held = refused | contradicting | named_elsewhere | taken_back
+        # And a fifth: a file that says who is in it, where only faces led the folder to this person.
+        with_others: set[str] = set()
+        if not answering:
+            left = [asset for asset in keep if asset not in held]
+            with_others = await self._with_others_in_a_face_led_folder(folder_id, person_id, left)
+            held |= with_others
         if held:
             log.info(
                 "suggestions.attribute.held_back",
@@ -532,8 +542,32 @@ class FolderRuleMixin(SuggestionBase):
                 files=len(held),
                 refused=len(refused),
                 named_elsewhere=len(named_elsewhere),
+                with_others=len(with_others),
             )
         return held
+
+    async def _with_others_in_a_face_led_folder(
+        self, folder_id: str, person_id: str, assets: Sequence[str]
+    ) -> set[str]:
+        """The files with other people and no face of hers, where only her faces filed the folder.
+
+        A folder full of her says little about a file that already says who is in it."""
+        others = await self._store.carrying_others(person_id, assets)
+        if not others or not await self._led_by_faces(folder_id, person_id):
+            return set()
+        return others - await self._faces.named_as(person_id, sorted(others))
+
+    async def _led_by_faces(self, folder_id: str, person_id: str) -> bool:
+        """Whether nobody answered this folder and no folder on its path is named for her."""
+        claims = await self._store.claims_for(folder_id)
+        if any(one.kind == "person" and one.state == "confirmed" for one in claims):
+            return False
+        hers = fold_known((person_id, name) for name in await self._store.spellings_of(person_id))
+        exact = {one.folded for one in hers if one.folded}
+        return not any(
+            fold(strip_noise(name)) in exact or known_names_in(name, hers)
+            for name in await self._store.names_on_the_path(folder_id)
+        )
 
     async def _record_silent(
         self,

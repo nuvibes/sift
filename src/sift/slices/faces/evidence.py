@@ -24,10 +24,10 @@ from sift.slices.faces.store import NAMES_THE_FILE, Store, now_ms
 
 log = get_logger(__name__)
 
-#: `store.NAMES_THE_FILE` as `_CONTRADICTS` and `_NAMED_OVER` bind it.
+#: `store.NAMES_THE_FILE` as the statements below bind it.
 _NAMES_THE_FILE = tuple(one.value for one in NAMES_THE_FILE)
 if len(_NAMES_THE_FILE) != 2:  # pragma: no cover (an edit to the rule without this statement)
-    raise RuntimeError("two statements bind one placeholder per attribution that names a file")
+    raise RuntimeError("statements here bind one placeholder per attribution that names a file")
 
 #: Why a group is proposed as somebody, as `face_pile_proposals.reason` spells it.
 FOLDER_REASON = "folder"
@@ -61,6 +61,13 @@ SELECT DISTINCT t.asset_id AS asset_id
                     WHERE r.track_id = t.id AND r.person_id = ?))
    AND NOT EXISTS (SELECT 1 FROM face_tracks o
                     WHERE o.asset_id = t.asset_id AND o.person_id IS ?)
+"""
+
+# Files with a face that names them as one person.
+_NAMED_AS = """
+SELECT DISTINCT asset_id
+  FROM face_tracks
+ WHERE person_id = ? AND attribution IN (?, ?) AND asset_id IN (?*)
 """
 
 
@@ -215,6 +222,15 @@ class FaceEvidence:
             rows = await self._db.fetch_all(
                 query, [*bound, person_id, *_NAMES_THE_FILE, person_id, person_id]
             )
+            found.update(str(row["asset_id"]) for row in rows)
+        return found
+
+    async def named_as(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
+        """Of these files, the ones with a face named as this person; an asked face names nobody."""
+        found: set[str] = set()
+        for batch in _batched(asset_ids):
+            query, bound = in_clause(_NAMED_AS, batch)
+            rows = await self._db.fetch_all(query, [person_id, *_NAMES_THE_FILE, *bound])
             found.update(str(row["asset_id"]) for row in rows)
         return found
 

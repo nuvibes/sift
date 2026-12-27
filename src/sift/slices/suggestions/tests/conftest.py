@@ -61,6 +61,8 @@ class FakeFaces:
     names_by: Callable[[str], str] | None = None
     #: Files whose faces are somebody else's, per person id. What the silent path is vetoed by.
     contradicts: dict[str, set[str]] = field(default_factory=dict)
+    #: Files with a face named as somebody, per person id.
+    shows: dict[str, set[str]] = field(default_factory=dict)
     #: What a folder answer taught from and took back: (faces, person) per call.
     taught: list[tuple[tuple[str, ...], str]] = field(default_factory=list)
     untaught: list[tuple[tuple[str, ...], str]] = field(default_factory=list)
@@ -107,6 +109,9 @@ class FakeFaces:
     async def contradicting(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
         held = self.contradicts.get(person_id, set())
         return {asset for asset in asset_ids if asset in held}
+
+    async def named_as(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
+        return self.shows.get(person_id, set()) & set(asset_ids)
 
     async def teach(self, track_ids: Sequence[str], person_id: str) -> int:
         self.taught.append((tuple(track_ids), person_id))

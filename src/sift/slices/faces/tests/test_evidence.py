@@ -371,6 +371,18 @@ async def test_a_file_with_no_face_in_it_contradicts_nothing(
     assert await evidence.contradicting(HER, ["looked-at", "never-read"]) == set()
 
 
+async def test_only_a_face_that_names_the_file_as_her_counts_as_named(
+    evidence: FaceEvidence, temp_db: Database
+) -> None:
+    for index, (person, how) in enumerate(
+        ((HER, "matched"), (HER, "confirmed"), (HER, "suggested"), (SOMEBODY_ELSE, "matched"))
+    ):
+        await _file(temp_db, f"a{index}", f"Her/{index}.mp4", HERS)
+        await _track(temp_db, f"t{index}", f"a{index}", person_id=person, attribution=how)
+
+    assert await evidence.named_as(HER, ["a0", "a1", "a2", "a3"]) == {"a0", "a1"}
+
+
 async def test_asking_about_no_files_asks_the_database_nothing(evidence: FaceEvidence) -> None:
     assert await evidence.contradicting(HER, []) == set()
 

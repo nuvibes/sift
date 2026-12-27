@@ -260,3 +260,8 @@ async def test_a_copy_that_is_gone_from_a_folder_is_not_among_its_present_files(
         )
     assert set(await tree.assets_under("f-cuts")) == {"a3", "a4"}
     assert await tree.assets_present_under("f-cuts") == ["a3"]
+
+
+async def test_the_names_on_a_folders_path_are_its_own_and_every_one_above(tree: TreeReads) -> None:
+    assert set(await tree.names_on_the_path("f-cuts")) == {"one", "shoot", "outtakes"}
+    assert await tree.names_on_the_path("f-gone") == []

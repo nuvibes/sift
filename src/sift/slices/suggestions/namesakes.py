@@ -49,7 +49,7 @@ async def namesakes_of(service: FolderRuleMixin, answered: Claim, person_id: str
         if one.kind != "person" or one.name_key != answered.name_key or one.id == answered.id:
             continue
         assets = await service._store.assets_under(one.folder_id)
-        held = await service._held_back(one.folder_id, person_id, assets)
+        held = await service._held_back(one.folder_id, person_id, assets, answering=True)
         kept = tuple(asset for asset in assets if asset not in held)
         found.append(Namesake(claim_id=one.id, folder_id=one.folder_id, assets=kept))
     return found
