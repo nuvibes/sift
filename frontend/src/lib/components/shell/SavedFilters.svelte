@@ -34,6 +34,8 @@
 		fields?: readonly string[];
 		/** What filters the screen now, for "update from current filters". */
 		current: string;
+		/** The one the screen is filtered by now, by id, or null. */
+		inForce?: string | null;
 		/** Put this query on whatever is being filtered; only pressing a kept filter does. */
 		onapply: (query: string) => void;
 		/** Whether the Edit row is offered; off where there are no columns to edit with. */
@@ -46,6 +48,7 @@
 
 	let {
 		current,
+		inForce = null,
 		onapply,
 		kind = ASSET_WALL,
 		wall = null,
@@ -211,6 +214,7 @@
 					{:else}
 						<SavedFilterButton
 							{kept}
+							applied={kept.id === inForce}
 							busy={updating === kept.id}
 							onapply={apply}
 							onupdate={updateFromCurrent}

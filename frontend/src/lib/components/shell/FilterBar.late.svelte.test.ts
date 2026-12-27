@@ -60,6 +60,7 @@ const parsed = (value: string) => ({
 });
 
 it('draws the chips of the words in the address, whichever answer comes last', async () => {
+	localStorage.setItem('sift.filters.bar.pinned', 'yes');
 	vi.spyOn(api, 'get').mockResolvedValue({ items: [] } as never);
 	screenBar.publish(Symbol('a screen'), { filterable: true });
 	drawn = mount(FilterBar, { target: document.body }) as Record<string, unknown>;

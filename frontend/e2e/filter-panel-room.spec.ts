@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
+import { filterButton, pinTheBar } from './filters-bar';
 
 /* The Filter panel and the bar's chips at small sizes, and what the panel says over the wall it
  * covers, measured from the drawn boxes. Every count is a made-up one. */
@@ -28,7 +29,7 @@ async function counts(page: Page, problems: (asked: URL) => Problem[] = () => []
 }
 
 async function openPanel(page: Page): Promise<void> {
-	const press = page.getByRole('button', { name: 'Filter', exact: true });
+	const press = filterButton(page);
 	await expect(press).toBeVisible();
 	// A second page of one test finds the panel as the first left it: a press would shut it.
 	await page.waitForTimeout(500);
@@ -135,8 +136,57 @@ test('every column starts its rows on one line, with a box over them or without'
 	expect(boxes).toContain(true);
 });
 
+test('the chips show with the panel or the pin, and the lit control stands for them otherwise', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await counts(page);
+	const control = filterButton(page);
+	const chips = page.locator('.filters .chip');
+	const ink = () => control.evaluate((one) => getComputedStyle(one).color);
+
+	await page.goto('/browse');
+	await expect(control).toHaveAccessibleName('Filter');
+	const resting = await ink();
+
+	await page.goto('/browse?tags=beach%7Csunset');
+	await expect(control).toHaveAccessibleName('Filter, 2 filters on');
+	/* The token's own colour, since the ink fades to it and a reading on the way is neither. */
+	const lit = await page.evaluate(() => {
+		const probe = document.body.appendChild(document.createElement('i'));
+		probe.style.color = 'var(--sift-accent-text)';
+		const color = getComputedStyle(probe).color;
+		probe.remove();
+		return color;
+	});
+	expect(lit).not.toBe(resting);
+	await expect.poll(ink).toBe(lit);
+	await expect(chips).toHaveCount(0);
+	await control.hover();
+	await expect(page.getByRole('tooltip')).toContainText('2 filters are on.');
+	await expect.poll(ink, 'the accent goes under the pointer').toBe(lit);
+
+	await openPanel(page);
+	await expect(chips).toHaveCount(2);
+	const pin = page.getByRole('button', { name: 'Pin the filters bar' });
+	const add = page.getByRole('button', { name: 'Add to saved filters' });
+	const [above, below] = [(await pin.boundingBox())!, (await add.boundingBox())!];
+	expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+	expect(above.x).toBe(below.x);
+
+	await pin.click();
+	await page.keyboard.press('Escape');
+	await expect(control).toHaveAttribute('aria-expanded', 'false');
+	await expect(chips).toHaveCount(2);
+	await page.reload();
+	await expect(chips).toHaveCount(2);
+	await page.getByRole('button', { name: 'Unpin the filters bar' }).click();
+	await expect(chips).toHaveCount(0);
+});
+
 test('many chips on a phone leave the wall most of the screen', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
+	await pinTheBar(page);
 	await counts(page);
 	const many = Array.from({ length: 30 }, (_, at) => `summer evening ${at + 1}`);
 	await page.goto(`/browse?tags=${encodeURIComponent(many.join('|'))}`);
@@ -145,6 +195,24 @@ test('many chips on a phone leave the wall most of the screen', async ({ page })
 	expect(Math.min(844, wall.y + wall.height) - wall.y).toBeGreaterThan(844 / 3);
 	await page.locator('.filters .chip').last().scrollIntoViewIfNeeded();
 	await expect(page.locator('.filters .chip').last()).toBeInViewport();
+});
+
+test('the phone sheet leads with the chips, a long one inside its width', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await counts(page);
+	await page.goto(`/browse?tags=${encodeURIComponent('summer evening by the water '.repeat(4))}`);
+	await expect(page.locator('.filters .chip')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Filter and sort, 1 filter on' }).click();
+	const sheet = page.locator('aside.drawer[aria-label="Filter and sort"]');
+	await expect(sheet.locator('.chip')).toHaveCount(1);
+	await stillFor(sheet, 400);
+	for (const part of [sheet.locator('.bar-panel'), sheet.locator('.in-sheet button').last()]) {
+		const box = (await part.boundingBox())!;
+		expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
+	}
+	await sheet.getByRole('button', { name: 'Clear all' }).click();
+	await expect(page).not.toHaveURL(/tags=/);
+	await expect(sheet.getByText('No filters yet.')).toBeVisible();
 });
 
 test('the open panel says that nothing matches, and which value could not be read', async ({

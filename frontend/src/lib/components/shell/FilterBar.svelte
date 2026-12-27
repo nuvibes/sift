@@ -1,13 +1,15 @@
 <script lang="ts">
 	/*
-	 * What is filtering this screen, always on screen and always removable: a filter somebody cannot
-	 * see is how a person comes to believe their library has lost files. It belongs to the grid,
+	 * What is filtering this screen, always removable: a filter somebody cannot see is how a person
+	 * comes to believe their library has lost files. The chips show while the panel is open or the
+	 * bar is pinned; the rest of the time the lit Filter button says how many are on
+	 * (`screenBar.filtersOn`). It belongs to the grid,
 	 * since every wall of files can be filtered. Nothing here understands the query language: a clause
 	 * is drawn from what the server made of the query, in the server's spelling, and written back with
 	 * the one function that spells a rule.
 	 */
 	import { goto } from '$app/navigation';
-	import { readStored, writeStored } from '$lib/shell/remembered.svelte';
+	import { readStored, rememberedFlag, writeStored } from '$lib/shell/remembered.svelte';
 	import { page } from '$app/state';
 	import type { CheckState } from '$lib/components/common/Checkbox.svelte';
 	import { Button, Chip, Panel, Select, TextInput } from '$lib/components/common';
@@ -15,6 +17,7 @@
 	import SavedFilters from './SavedFilters.svelte';
 	import { OpeningFilter, wallOf } from './opening-filter.svelte';
 	import KeepFilter from '$lib/components/shell/KeepFilter.svelte';
+	import KeepTheBar from './KeepTheBar.svelte';
 	import BarDrawers from '$lib/components/shell/BarDrawers.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
@@ -56,6 +59,7 @@
 		asCounted,
 		asQuery,
 		flip,
+		keptOnNow,
 		keptOnThisScreen,
 		opposite,
 		PendingPicks,
@@ -63,7 +67,7 @@
 		sides
 	} from './filter-bar.svelte';
 	import { countsAhead } from './facet-counts.svelte';
-	import { partsOf, sameFilters, taken, written } from '$lib/search/query-parts';
+	import { partsOf, taken, written } from '$lib/search/query-parts';
 	import { filtersIn } from './filter-limit';
 	import FilterChip from './FilterChip.svelte';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
@@ -381,16 +385,16 @@
 		describing.write(placed(next, parameter, kept));
 	}
 
-	/* Whether anything on this row can be taken off, the username and History lines included, which
-	   are also kept with a saved filter. The screen's own constraint does not count: it is not drawn. */
-	const anything = $derived(
-		named.length > 0 ||
-			parsed.clauses.length > 0 ||
-			Boolean(barWords) ||
-			Boolean(ownWords) ||
-			narrowedToUsername !== null ||
-			names.filings.length > 0
+	/* How many filters are on, one for each chip that can be taken off: the username and History lines
+	   included, which are also kept with a saved filter, and the saved filter's own name left out. The
+	   screen's own constraint does not count: it is not drawn. */
+	const howMany = $derived(
+		chips.length +
+			parsed.clauses.length +
+			names.filingChips.length +
+			[barWords, ownWords, narrowedToUsername].filter(Boolean).length
 	);
+	const anything = $derived(howMany > 0);
 
 	/* What the wall says when nothing matches, said in the panel too, which covers it. */
 	const emptySaid = $derived.by(() => {
@@ -421,15 +425,11 @@
 	/* Whether the panel was left open: a fact about this window, so the browser keeps it. */
 	const PANEL_KEY = 'sift.filters.panel';
 
-	function remembered(): boolean {
-		return readStored(PANEL_KEY) === 'open';
-	}
-
 	/* The facets are one of the bar's panels; only they are reopened on arrival. */
 	const panelOpen = $derived(screenBar.open === FILTERS_PANEL);
 
 	$effect(() => {
-		if (untrack(() => screenBar.open) === null && ableTo(tools.filterable) && remembered()) {
+		if (untrack(() => screenBar.open) === null && reachable && readStored(PANEL_KEY) === 'open') {
 			screenBar.show(FILTERS_PANEL);
 		}
 	});
@@ -440,6 +440,15 @@
 		const open = panelOpen;
 		writeStored(PANEL_KEY, open ? 'open' : 'shut');
 	});
+
+	/* Kept beside the panel's own answer, in this browser, so the bar never arrives after the wall. */
+	const PIN_KEY = 'sift.filters.bar.pinned';
+	const pin = rememberedFlag(PIN_KEY, false);
+
+	/* Whether the chips are drawn: pinned, or with the panel, which is what brings them back. Where
+	   the panel cannot open (a tab of cards), nothing could, so there they always are. */
+	const reachable = $derived(ableTo(tools.filterable));
+	const drawn = $derived(anything && (pin.on || panelOpen || !reachable));
 
 	/* The screen's own panels, and the one open, checked against the list so a stale id draws none. */
 	const panels = $derived(tools.panels ?? []);
@@ -493,7 +502,7 @@
 	   what the screen offers, or Browse would draw an empty slab. An empty row keeps its height, so
 	   every title stays on one line. Held while the facets are open, so their first pick moves
 	   nothing, and then it says why it is empty (`unfiltered`). */
-	const holds = $derived(anything || trailing.length > 0 || !!tools.extra || menusHere);
+	const holds = $derived(drawn || trailing.length > 0 || !!tools.extra || menusHere);
 	const nothing = $derived(!holds && !panelOpen);
 	const unfiltered = $derived(!holds && panelOpen && !tools.narrowingName && !tools.besideTheName);
 
@@ -549,30 +558,33 @@
 		return kept ? partsOf(kept.query, filterNames).map((part) => part.field) : [];
 	});
 
+	/* The wall on screen by its word, where a saved filter may open it. */
+	const wall = $derived(wallOf(page.url.pathname, tools));
+
 	/*
 	 * Which kept filter this screen is, by comparing rather than remembering the press, so the name
 	 * goes the instant the screen stops being that filter. Only once the list is loaded: it is loaded
 	 * by the panel, and asking here would cost every page load.
 	 */
-	const appliedKept = $derived.by(() => {
-		if (!savedSearches.loaded) return null;
-		/* What is being filtered, a Theater cell included. */
-		const here = partsOf(describing.read().toString(), keptNames);
-		if (here.length === 0) return null;
-		/* This wall's own kept filters only: two walls may hold one name. */
-		return (
-			savedSearches.on(subject).find((kept) => sameFilters(partsOf(kept.query, keptNames), here)) ??
-			null
-		);
-	});
+	const appliedKept = $derived(
+		savedSearches.loaded
+			? keptOnNow(savedSearches.on(subject), describing.read(), {
+					names: keptNames,
+					words: fieldHoldsWords ? [] : [WORDS, tools.words ?? WORDS],
+					wall
+				})
+			: null
+	);
 
 	/* And said to whoever else needs it: a sitting opened over this screen records which kept
 	   filter it was showing. See `screenBar.keptInForce`. Taken back when the bar goes, so a screen
-	   drawn without one never inherits the last one's answer. */
+	   drawn without one never inherits the last one's answer; as is what the Filter control is lit by. */
 	$effect(() => {
 		screenBar.keptInForce = appliedKept?.id ?? null;
+		screenBar.filtersOn = anything ? { count: howMany, saved: appliedKept?.name ?? null } : null;
 		return () => {
 			screenBar.keptInForce = null;
+			screenBar.filtersOn = null;
 		};
 	});
 
@@ -594,7 +606,6 @@
 
 	/* The filter a wall opens with, put on as it is arrived at unfiltered. */
 	const opening = new OpeningFilter(applyKept);
-	const wall = $derived(wallOf(page.url.pathname, tools));
 	$effect(() => {
 		opening.seen({
 			path: page.url.pathname,
@@ -636,6 +647,7 @@
 	{#snippet savedFoot()}
 		<SavedFilters
 			current={describing.read().toString()}
+			inForce={appliedKept?.id ?? null}
 			kind={subject}
 			{wall}
 			fields={filterNames}
@@ -648,9 +660,23 @@
 			editable
 		/>
 	{/snippet}
+	<!-- The phone's sheet covers the bar, so there the chips and what acts on them lead the sheet. -->
+	{#snippet sheetHead()}
+		{@render tools.narrowingLead?.()}
+		<div class="in-sheet">
+			<div class="filters">
+				<Scroller>
+					<div class="narrowed">
+						{@render chipsOrNone()}
+					</div>
+				</Scroller>
+			</div>
+			{@render keeping()}
+		</div>
+	{/snippet}
 	<FacetPanel
 		{subject}
-		head={tools.narrowingLead}
+		head={phoneWidth.yes && !panelOpen ? sheetHead : tools.narrowingLead}
 		query={panelQuery}
 		onpick={pick}
 		onset={setWhole}
@@ -826,6 +852,26 @@
 	{/if}
 {/snippet}
 
+<!-- Every chip that filters, in one box that lays nothing out (`display: contents`), so pointing at
+     any of them lights what they narrow. The name chip before it is left outside: it filters nothing. -->
+{#snippet chipsOrNone()}
+	{#if anything}
+		<span {...chipsPoint} class="narrows">
+			{@render inForce(true)}
+
+			<!-- A word at the end of the chips rather than a slab among them: this acts on the row it
+			     sits in and it is not one of the things ON that row. See the button's `quiet` tone. -->
+			<Button tone="quiet" onclick={clearAll}>Clear all</Button>
+		</span>
+	{:else}
+		<span class="unfiltered">No filters yet. The filters you choose show here.</span>
+	{/if}
+{/snippet}
+
+{#snippet keeping()}
+	<KeepTheBar pin={reachable ? pin : null} onsave={anything ? () => (naming = true) : undefined} />
+{/snippet}
+
 <div
 	class="bar-row"
 	bind:this={row}
@@ -854,44 +900,18 @@
 									<Chip icon="filter_alt">{tools.narrowingName}</Chip>
 								{/if}
 
-								{#if unfiltered}
-									<span class="unfiltered">No filters yet. The filters you choose show here.</span>
-								{/if}
-
 								<!-- Whatever the screen wants BESIDE that chip. The one caller is Theater, whose two controls
 				     about the whole wall have nowhere else to be while the screen is filled: the top bar they
 				     live on is not drawn then. See `besideTheName`. -->
 								{@render tools.besideTheName?.()}
 
-								<!-- Every chip that filters, in one box that lays nothing out (`display: contents`), so
-				     pointing at any of them lights what they narrow. The name chip before it and the
-				     wall's two verbs are left outside: neither filters anything. -->
-								<span {...chipsPoint} class="narrows">
-									{@render inForce(true)}
-
-									<!-- A word at the end of the chips rather than a slab among them: this acts on the row it
-				     sits in and it is not one of the things ON that row. See the button's `quiet` tone. -->
-									{#if anything}
-										<Button tone="quiet" onclick={clearAll}>Clear all</Button>
-									{/if}
-								</span>
+								{#if drawn || unfiltered}{@render chipsOrNone()}{/if}
 							</div>
 						</Scroller>
 					</div>
 				{/if}
 
 				<div class="tools">
-					{#if anything}
-						<Tooltip label="Add to saved filters">
-							<Button
-								tone="ghost"
-								icon="filter_plus"
-								aria-label="Add to saved filters"
-								onclick={() => (naming = true)}
-							/>
-						</Tooltip>
-					{/if}
-
 					<!-- The panels this screen drops open, one at a time. -->
 					{#each trailing as one (one.id)}
 						<Tooltip label={one.label}>
@@ -909,6 +929,8 @@
 			     styled where it is RENDERED, so a bare element carrying the screen's own class would
 			     arrive here undressed. -->
 					{@render tools.extra?.()}
+
+					{#if drawn || panelOpen}{@render keeping()}{/if}
 				</div>
 			</div>
 		</div>
@@ -1065,10 +1087,14 @@
 		font: var(--text-body-sm);
 	}
 
-	.tools {
+	.tools,
+	.in-sheet {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+
+	.tools {
 		margin-inline-start: auto;
 	}
 

@@ -48,6 +48,19 @@ it('offers its verbs on a right-click anywhere on the pill, over the one kept th
 	expect(onapply).not.toHaveBeenCalled();
 });
 
+it('wears the accent and a filled glyph while it is in force, and says so', () => {
+	const seen = (applied: boolean) => {
+		const host = draw({ icon: 'filter_alt', applied });
+		return [
+			host.querySelector('.kept')!.classList.contains('applied'),
+			host.querySelector('.name .icon')!.classList.contains('filled'),
+			host.querySelector('.name')!.getAttribute('aria-current')
+		];
+	};
+	expect(seen(false)).toEqual([false, false, null]);
+	expect(seen(true)).toEqual([true, true, 'true']);
+});
+
 it('cannot be put on again while it is being saved', () => {
 	const onapply = vi.fn();
 	const host = draw({ busy: true, icon: 'filter_alt', onapply });

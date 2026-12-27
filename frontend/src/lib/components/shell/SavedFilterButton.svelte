@@ -29,6 +29,8 @@
 		onopenwith?: (kept: SavedSearch) => void;
 		/** Whether the page on screen opens with it now. */
 		opens?: boolean;
+		/** Whether it is what filters the screen now. */
+		applied?: boolean;
 		/** A write against this one is in flight. See `KeptPill.busy`, which is what draws it. */
 		busy?: boolean;
 	}
@@ -42,6 +44,7 @@
 		onremove,
 		onopenwith,
 		opens = false,
+		applied = false,
 		busy = false
 	}: Props = $props();
 
@@ -121,6 +124,7 @@
 	name={kept.name}
 	icon="filter_alt"
 	{verbs}
+	{applied}
 	{busy}
 	onapply={() => onapply(kept)}
 	holds={parts.length > 0 || onAUsername ? chips : undefined}

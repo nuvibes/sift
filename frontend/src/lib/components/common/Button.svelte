@@ -17,7 +17,8 @@
 			'small',
 			'icon',
 			'disabled',
-			'pressed'
+			'pressed',
+			'in use'
 		]
 	} satisfies DesignEntry;
 
@@ -58,6 +59,8 @@
 		busy?: boolean;
 		/** A toggle that is on: the accent and `aria-pressed` together. */
 		pressed?: boolean;
+		/** What this opens is in use: the glyph's outline in the accent, at rest and under the pointer. */
+		inUse?: boolean;
 		/** Draw the glyph filled whatever the pressed state, for a glyph filled by what it is. */
 		iconFilled?: boolean;
 		/** Fill the space it is given. */
@@ -101,6 +104,7 @@
 		full = false,
 		busy = false,
 		pressed,
+		inUse = false,
 		iconFilled = false,
 		trailing,
 		type = 'button',
@@ -123,6 +127,7 @@
 	class:circle={shape === 'circle'}
 	class:icon-only={!children}
 	class:tall
+	class:in-use={inUse}
 	disabled={disabled || busy}
 	aria-busy={busy ? 'true' : undefined}
 	aria-pressed={pressed === undefined ? undefined : pressed}
@@ -310,6 +315,16 @@
 	.ghost:hover:not(:disabled) {
 		background-color: color-mix(in srgb, currentColor var(--layer-hover), var(--btn-ground));
 		color: var(--sift-ink);
+	}
+
+	/* The colour alone: a filled glyph on a ground is the pressed state, which is something open. */
+	.ghost.in-use:not(:disabled) {
+		color: var(--sift-accent-text);
+	}
+
+	.ghost.in-use:hover:not(:disabled) {
+		background-color: color-mix(in srgb, currentColor var(--layer-hover), var(--btn-ground));
+		color: var(--sift-accent-text);
 	}
 
 	/* Outlined: a filled red button drags the eye to the danger. */

@@ -43,6 +43,8 @@
 		verbs?: Verb[];
 		/** A glyph for the kind before the name: filters wear the funnel, walls nothing. */
 		icon?: IconName;
+		/** In force on the screen now: the accent, with the glyph filled. */
+		applied?: boolean;
 		/** A write against it is in flight: the spinner in the glyph's place, no second press. */
 		busy?: boolean;
 	}
@@ -56,6 +58,7 @@
 		verbs = [],
 		wide = false,
 		icon,
+		applied = false,
 		busy = false
 	}: Props = $props();
 </script>
@@ -69,7 +72,7 @@ draws either menu while the screen is filled. -->
 	triggerClass="kept-trigger"
 	portalTo={stage.whatFillsTheWindow}
 >
-	<div class="kept">
+	<div class="kept" class:applied>
 		<!-- No heading in the bubble: the chips are what it keeps. -->
 		<Tooltip label={holds ? '' : nothing} placement="top" {wide}>
 			{#snippet detail()}
@@ -82,13 +85,14 @@ draws either menu while the screen is filled. -->
 				radius="sm"
 				disabled={busy}
 				aria-busy={busy ? 'true' : undefined}
+				aria-current={applied ? 'true' : undefined}
 				onclick={onapply}
 			>
 				<!-- The spinner stands where the glyph stands, so the pill keeps its width. -->
 				{#if busy}
 					<Spinner size={16} label="Saving {name}" />
 				{:else if icon}
-					<Icon name={icon} size={16} />
+					<Icon name={icon} size={16} filled={applied} />
 				{/if}
 				{name}
 			</Pressable>
@@ -118,6 +122,8 @@ draws either menu while the screen is filled. -->
 		gap: var(--space-half);
 		min-block-size: var(--control-height);
 		padding-inline: var(--space-1);
+		--kept-ink: var(--sift-ink);
+		--kept-mark: var(--sift-ink-3);
 		border: 1px solid var(--sift-line);
 		border-radius: var(--radius-md);
 		background: var(--sift-surface-3);
@@ -128,6 +134,14 @@ draws either menu while the screen is filled. -->
 		border-color: var(--sift-line-strong);
 	}
 
+	/* The accent a pressed button wears, ground and edge. */
+	.kept.applied {
+		--kept-ink: var(--sift-accent-text);
+		--kept-mark: var(--sift-accent-text);
+		border-color: var(--sift-accent);
+		background: var(--sift-accent-bg);
+	}
+
 	/* Global: Pressable compiles the class. Padded to the text only. */
 
 	.kept :global(.name) {
@@ -136,14 +150,14 @@ draws either menu while the screen is filled. -->
 		gap: var(--space-1);
 		padding: var(--space-1) var(--space-2);
 		border-radius: var(--radius-sm);
-		color: var(--sift-ink);
+		color: var(--kept-ink);
 		font: var(--text-body-sm);
 		white-space: nowrap;
 	}
 
 	/* The kind mark one step quieter than the name. */
 	.kept :global(.name .icon) {
-		color: var(--sift-ink-3);
+		color: var(--kept-mark);
 	}
 
 	/* The dots a size down, so the box matches the column headers' height. */

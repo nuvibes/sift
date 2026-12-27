@@ -155,6 +155,8 @@ function columnRow(word: string): HTMLElement | undefined {
 }
 
 beforeEach(() => {
+	/* The chips and what acts on them are what this file reads, so the bar is pinned. */
+	localStorage.setItem('sift.filters.bar.pinned', 'yes');
 	savedSearches.items = [
 		{ id: 'kept', name: 'Runway clips', query: 'tags=runway&people=Anna', kind: 'asset' },
 		{ id: 'other', name: 'PMV', query: 'tags=PMV', kind: 'asset' },
@@ -231,6 +233,153 @@ describe('what the row says', () => {
 		draw('?people=Anna&tags=runway&rating=8');
 
 		expect(barChips().some((one) => one.includes('Runway clips'))).toBe(false);
+	});
+});
+
+describe('the bar while it is not pinned', () => {
+	beforeEach(() => localStorage.removeItem('sift.filters.bar.pinned'));
+
+	const named = (name: string) =>
+		host?.querySelector<HTMLButtonElement>(`.bar [aria-label="${name}"]`) ?? null;
+	const folded = () => host?.querySelector('.bar-fold')?.classList.contains('folded');
+	const shut = () => {
+		screenBar.close();
+		flushSync();
+	};
+
+	it('draws no chips, and the Filter control is told how many filters are on', () => {
+		draw('?tags=beach&media=video|gif');
+
+		expect([barChips(), folded()]).toEqual([[], true]);
+		expect(screenBar.filtersOn).toEqual({ count: 3, saved: null });
+	});
+
+	it('tells the control nothing is on where nothing is, and once the bar has gone', () => {
+		draw();
+		expect(screenBar.filtersOn).toBeNull();
+		unmount(drawn!);
+		host?.remove();
+
+		draw('?tags=beach');
+		expect(screenBar.filtersOn).not.toBeNull();
+		unmount(drawn!);
+		drawn = undefined;
+		flushSync();
+		expect(screenBar.filtersOn).toBeNull();
+	});
+
+	it('draws the chips and everything that acts on them while the panel is open', async () => {
+		draw('?tags=beach&username=ac1');
+		await openPanel();
+
+		expect(barChips()).toEqual(['username: a username', 'tags: beach']);
+		expect(named('Add to saved filters')).not.toBeNull();
+		const clear = [...(host?.querySelectorAll<HTMLElement>('.bar button') ?? [])].find(
+			(one) => one.textContent?.trim() === 'Clear all'
+		);
+		clear?.click();
+		flushSync();
+		expect(held.gone).toEqual(['/browse?']);
+
+		shut();
+		expect([barChips(), folded()]).toEqual([[], true]);
+	});
+
+	it('stays once it is pinned, on the next visit too, until it is unpinned', async () => {
+		draw('?tags=beach');
+		await openPanel();
+		const pin = named('Pin the filters bar')!;
+		expect(pin.getAttribute('aria-pressed')).toBe('false');
+		// Over the press that saves, in the one column the two share.
+		expect(
+			[...pin.closest('.keeping')!.querySelectorAll('button')].map((one) =>
+				one.getAttribute('aria-label')
+			)
+		).toEqual(['Pin the filters bar', 'Add to saved filters']);
+		pin.click();
+		flushSync();
+		shut();
+		expect(barChips()).toEqual(['tags: beach']);
+		unmount(drawn!);
+		host?.remove();
+
+		draw('?tags=beach');
+		expect(barChips()).toEqual(['tags: beach']);
+		const off = named('Unpin the filters bar')!;
+		expect(off.getAttribute('aria-pressed')).toBe('true');
+		off.click();
+		flushSync();
+		expect([barChips(), folded()]).toEqual([[], true]);
+	});
+
+	it('goes on drawing them where the panel that would bring them back cannot open', () => {
+		drawOverACardTab('?tags=beach');
+
+		expect(barChips()).toEqual(['tags: beach']);
+		expect(named('Pin the filters bar'), 'a pin that would do nothing').toBeNull();
+	});
+
+	it('leads the phone sheet with the chips, since the sheet covers the bar', () => {
+		phoneWidth.yes = true;
+		try {
+			draw('?tags=beach');
+			screenBar.show(PHONE_SHEET);
+			flushSync();
+			const sheet = document.querySelector('.phone-sheet')!;
+			expect(sheet.querySelector('.in-sheet .chip')?.textContent).toContain('beach');
+			expect(sheet.querySelector('[aria-label="Pin the filters bar"]')).not.toBeNull();
+			expect(sheet.querySelector('.in-sheet')?.textContent).toContain('Clear all');
+		} finally {
+			phoneWidth.yes = false;
+		}
+	});
+
+	it('says there are none yet at the head of the phone sheet', () => {
+		phoneWidth.yes = true;
+		try {
+			draw();
+			screenBar.show(PHONE_SHEET);
+			flushSync();
+			expect(document.querySelector('.in-sheet')?.textContent).toContain('No filters yet.');
+		} finally {
+			phoneWidth.yes = false;
+		}
+	});
+});
+
+describe('the saved filter in force', () => {
+	const lit = () =>
+		[...(host?.querySelectorAll('.kept.applied .name') ?? [])].map((one) =>
+			(one.textContent ?? '').replace(/[^\x20-\x7E]/g, '').trim()
+		);
+
+	it('is named to the Filter control and lit in the list, until a filter changes', async () => {
+		draw('?people=Anna&tags=runway');
+		expect(screenBar.filtersOn).toEqual({ count: 2, saved: 'Runway clips' });
+		await openPanel();
+		expect(lit()).toEqual(['Runway clips']);
+		unmount(drawn!);
+		host?.remove();
+
+		draw('?people=Anna&tags=runway&rating=8');
+		expect(screenBar.filtersOn).toEqual({ count: 3, saved: null });
+		await openPanel();
+		expect(lit()).toEqual([]);
+	});
+
+	it('is not in force under words it was not saved with', () => {
+		draw('?people=Anna&tags=runway&q=dusk');
+		expect(screenBar.filtersOn?.saved).toBeNull();
+	});
+
+	it('is the one the wall opens with, of two that hold the same filters', async () => {
+		savedSearches.items = [
+			{ id: 'a', name: 'First kept', query: 'tags=beach', kind: 'asset' },
+			{ id: 'b', name: 'Opens here', query: 'tags=beach', kind: 'asset', opens_wall: 'browse' }
+		];
+		draw('?tags=beach');
+		await openPanel();
+		expect(lit()).toEqual(['Opens here']);
 	});
 });
 

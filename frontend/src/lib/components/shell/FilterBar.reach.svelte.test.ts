@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import source from './FilterBar.svelte?raw';
@@ -43,6 +43,9 @@ const { keepClear } = await import('./kept-clear.svelte');
 
 let drawn: Record<string, unknown> | undefined;
 const owner = Symbol('a screen');
+
+// Pinned, so a chip is there to be reached whatever the panel was left as.
+beforeEach(() => localStorage.setItem('sift.filters.bar.pinned', 'yes'));
 
 afterEach(() => {
 	if (drawn) unmount(drawn);

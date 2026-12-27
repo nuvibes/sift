@@ -20,6 +20,8 @@
 		NOT_HERE,
 		SORT_MENU,
 		ableTo,
+		filterNamed,
+		filtersSaid,
 		ordersOffered,
 		screenBar,
 		whyNot
@@ -41,6 +43,8 @@
 	const leading = $derived((tools.panels ?? []).filter((one) => one.lead && !one.atTheTop));
 
 	const filterable = $derived(ableTo(tools.filterable));
+	/* Lit while anything filters the screen: the bar that says what is often out of sight. */
+	const filtersOn = $derived(filterable ? screenBar.filtersOn : null);
 	/* A screen that cannot order says why instead of listing any. */
 	const sorts = $derived(ordersOffered(tools.sorts));
 	const sortable = $derived(sorts.length > 0);
@@ -175,17 +179,20 @@
 	role="group"
 	aria-label="What is on screen"
 >
-	<!-- The heading is the name (WCAG 2.5.3); the sentence only when off. -->
+	<!-- The name starts with the heading (WCAG 2.5.3); the sentence says what is on, or why it is off. -->
 	<Hint
 		heading="Filter"
-		sentence={filterable ? '' : sentenceOf(whyNot(tools.filterable, NOT_HERE.filter))}
+		sentence={filterable
+			? filtersSaid(filtersOn)
+			: sentenceOf(whyNot(tools.filterable, NOT_HERE.filter))}
 		placement={labelSide}
 	>
 		<Button
 			tone="ghost"
 			icon="filter_alt"
 			data-tip="filter"
-			aria-label="Filter"
+			aria-label={filterNamed('Filter', filtersOn)}
+			inUse={filtersOn !== null}
 			disabled={!filterable}
 			pressed={filterable && screenBar.open === FILTERS_PANEL}
 			aria-expanded={filterable ? screenBar.open === FILTERS_PANEL : undefined}

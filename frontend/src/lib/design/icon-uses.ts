@@ -444,7 +444,7 @@ const FIRST_ICON_USES = {
 	keep: {
 		what: 'Pinned to the top',
 		where:
-			'The pin on a person, a Site, a Collection, a tag or a Photo Set: the row is pinned to the top of its wall. On the mini player in the Sift app, the Keep on top press. The heart beside a row is for what you think of it.'
+			'The pin on a person, a Site, a Collection, a tag or a Photo Set: the row is pinned to the top of its wall. At the end of the filters bar, whether its chips stay on screen. On the mini player in the Sift app, the Keep on top press. The heart beside a row is for what you think of it.'
 	},
 	keep_off: {
 		what: 'Unpin',

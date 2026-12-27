@@ -237,6 +237,8 @@
 	.phone-sheet {
 		--bar-panel-inset: 0px;
 		display: grid;
+		/* As wide as the sheet, whatever a long chip in it asks for. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
 	}
 </style>

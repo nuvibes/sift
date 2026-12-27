@@ -1,6 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { pinTheBar } from './filters-bar';
 
 /*
  * A chip's three controls (body, any-or-all mark, cross) answer the pointer separately: `Chip`
@@ -11,6 +12,7 @@ import { signInAsAdmin } from './admin';
 
 /** Two values on one dimension: the only filter that draws all three controls. */
 async function chipWithEveryControl(page: Page): Promise<Locator> {
+	await pinTheBar(page);
 	await page.goto('/browse?tags=beach%7Csunset');
 	const chip = page.locator('.filters .chip').first();
 	await expect(chip).toBeVisible();

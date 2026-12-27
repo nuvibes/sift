@@ -9,9 +9,9 @@ import type { components } from '$lib/api/schema';
 import type { CheckState } from '$lib/components/common/Checkbox.svelte';
 import { SAME_MUSIC_FIELD } from '$lib/player/music';
 import { LIKE_FIELD, fileNameOf } from '$lib/search/like';
-import { taken, written, type Named } from '$lib/search/query-parts';
+import { partsOf, sameFilters, taken, written, type Named } from '$lib/search/query-parts';
 import { parameterValue } from '$lib/search/quoting';
-import { goneLabel } from '$lib/search/saved-searches.svelte';
+import { goneLabel, type SavedSearch } from '$lib/search/saved-searches.svelte';
 import type { ParsedClause } from '$lib/search/search.svelte';
 import {
 	FILING_PARAMETERS,
@@ -303,6 +303,30 @@ export function keptOnThisScreen(
 		if (question.has(name) || ORDER.includes(name)) next.append(name, value);
 	}
 	return next;
+}
+
+/**
+ * Which kept filter a screen is showing exactly, its words included, or null. `kept` is this wall's
+ * own (two walls may hold one name); of two alike, the one the wall opens with.
+ */
+export function keptOnNow(
+	kept: readonly SavedSearch[],
+	screen: URLSearchParams,
+	reads: { names: readonly string[]; words: readonly string[]; wall: string | null }
+): SavedSearch | null {
+	const wordsIn = (asked: URLSearchParams) =>
+		reads.words.map((name) => (asked.get(name) ?? '').trim());
+	const here = partsOf(screen.toString(), reads.names);
+	const words = wordsIn(screen);
+	if (here.length === 0 && words.every((one) => one === '')) return null;
+	const same = kept.filter(
+		(one) =>
+			sameFilters(partsOf(one.query, reads.names), here) &&
+			wordsIn(new URLSearchParams(one.query)).every((said, at) => said === words[at])
+	);
+	return (
+		same.find((one) => reads.wall !== null && one.opens_wall === reads.wall) ?? same[0] ?? null
+	);
 }
 
 /** An id as the server mints them, which is what a chip asks a name for. */

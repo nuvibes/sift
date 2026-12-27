@@ -2,6 +2,7 @@ import { type Locator, type Page, type Response } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
+import { filterButton, pinTheBar } from './filters-bar';
 
 /* Saving a set of filters under a name, against the real server: a saved search is per account
  * only if the server says so. */
@@ -42,7 +43,7 @@ async function keptList(page: Page) {
 		/* The bookmark's sheet first, or its veil swallows the press. */
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		/* Enabled first: straight after a `goto` the trigger is dimmed and a press does nothing. */
-		const filter = page.getByRole('button', { name: 'Filter', exact: true });
+		const filter = filterButton(page);
 		await expect(filter).toBeEnabled();
 		/* The trigger toggles, and the panel may already be open from the last call. */
 		if ((await filter.getAttribute('aria-expanded')) !== 'true') await filter.click();
@@ -60,6 +61,7 @@ async function menuFor(page: Page, name: string) {
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
+	await pinTheBar(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await page.request.get('/api/search/saved').then(async (answer) => {
 		const csrf = await page.request
@@ -332,7 +334,7 @@ const SHUTS_AFTER_MS = 600;
 
 /** Opened by hover, so not pinned. */
 async function hoverOpen(page: Page) {
-	await page.getByRole('button', { name: 'Filter', exact: true }).hover();
+	await filterButton(page).hover();
 	await page.waitForTimeout(OPENS_AFTER_MS);
 	const list = page.getByRole('region', { name: 'Saved filters' });
 	await expect(list).toBeVisible();
@@ -418,7 +420,7 @@ test('an edit reorders the columns and does not overwrite the arrangement somebo
 	).toBe(byHand);
 
 	await editing.getByRole('button', { name: 'Cancel' }).click();
-	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	await filterButton(page).click();
 	await expect(page.getByRole('region', { name: 'Saved filters' })).toHaveCount(0);
 	await keptList(page);
 
@@ -451,8 +453,16 @@ test('a wall opens with the saved filter chosen for it, and no other wall does',
 	await keptList(page);
 	await expect(page).not.toHaveURL(/[?&]tags=beach/);
 
+	/* Unpinned, the bar is out of sight and the lit control says which filter is on. */
+	await page.getByRole('button', { name: 'Unpin the filters bar' }).click();
 	await page.goto('/browse');
 	await expect(page).toHaveURL(/[?&]tags=beach/);
+	await expect(filterButton(page)).toHaveAccessibleName('Filter, saved filter "Beach clips" on');
+	const kept = await keptList(page);
+	await expect(kept.getByRole('button', { name: 'Beach clips', exact: true })).toHaveAttribute(
+		'aria-current',
+		'true'
+	);
 
 	taken = chosen();
 	await (

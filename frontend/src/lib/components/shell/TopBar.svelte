@@ -30,6 +30,8 @@
 	import { rail } from './rail-state.svelte';
 	import {
 		NOT_HERE,
+		filterNamed,
+		filtersSaid,
 		PHONE_SHEET,
 		ableTo,
 		ordersOffered,
@@ -73,6 +75,9 @@
 	const narrowable = $derived(
 		ableTo(screenBar.tools.filterable) || ordersOffered(screenBar.tools.sorts).length > 0
 	);
+
+	/* Lit while anything filters the screen, as the desktop's Filter is. */
+	const filtersOn = $derived(ableTo(screenBar.tools.filterable) ? screenBar.filtersOn : null);
 
 	/* Watched again across a phone's width, where the field it reads comes and goes. */
 	$effect(() => {
@@ -139,14 +144,17 @@
 			<!-- Filter and Sort as one control, opening a sheet with both (`PHONE_SHEET`). -->
 			<Hint
 				heading="Filter and sort"
-				sentence={narrowable ? '' : sentenceOf(whyNot(screenBar.tools.filterable, NOT_HERE.filter))}
+				sentence={narrowable
+					? filtersSaid(filtersOn)
+					: sentenceOf(whyNot(screenBar.tools.filterable, NOT_HERE.filter))}
 				placement="bottom"
 			>
 				<Button
 					tone="ghost"
 					icon="filter_alt"
 					data-tip="filter"
-					aria-label="Filter and sort"
+					aria-label={filterNamed('Filter and sort', filtersOn)}
+					inUse={filtersOn !== null}
 					aria-haspopup="dialog"
 					disabled={!narrowable}
 					pressed={narrowable && screenBar.open === PHONE_SHEET}

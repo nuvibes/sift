@@ -101,6 +101,26 @@ interface BarMenu {
 	preview?: Snippet<[SortChoice]>;
 }
 
+/** What filters the screen: how many chips say it, and the saved filter they are exactly. */
+interface FiltersOn {
+	count: number;
+	saved: string | null;
+}
+
+/** The Filter control's name with what is on: the chips may be out of sight, so it says so. */
+export function filterNamed(name: string, on: FiltersOn | null): string {
+	if (on === null) return name;
+	if (on.saved !== null) return `${name}, saved filter "${on.saved}" on`;
+	return `${name}, ${on.count === 1 ? '1 filter' : `${on.count} filters`} on`;
+}
+
+/** The same as the sentence under the control's heading; empty when nothing is on. */
+export function filtersSaid(on: FiltersOn | null): string {
+	if (on === null) return '';
+	if (on.saved !== null) return `The saved filter "${on.saved}" is on.`;
+	return on.count === 1 ? '1 filter is on.' : `${on.count} filters are on.`;
+}
+
 /** The built-in panel: the facets, which belong to the query language rather than to any screen. */
 export const FILTERS_PANEL = 'filters';
 
@@ -244,6 +264,9 @@ class ScreenBar {
 
 	/** The kept filter this screen is, by id, worked out once by the bar (`appliedKept`). */
 	keptInForce = $state<string | null>(null);
+
+	/** What filters the screen now, or null: the Filter control is lit by it. */
+	filtersOn = $state.raw<FiltersOn | null>(null);
 
 	/** The bar's Clear all, for a wall that offers it where its files would be. */
 	clearAll = $state.raw<(() => void) | null>(null);

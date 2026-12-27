@@ -23,7 +23,7 @@ To select several files, hold the pointer down on a tile, then click the others.
 
 Type in **Search** and the wall shows the files that match your words. As you type, the list under the box offers matching filters, things in your library and your recent searches. **Clear** beside **Recent** forgets them all, and the cross on one row forgets that one.
 
-A search can name a field, so `tags:Beach media:image` finds the photos tagged Beach. The chips under the bar show each part of the search. Click a chip to change it.
+A search can name a field, so `tags:Beach media:image` finds the photos tagged Beach. Open the filter panel and the chips under the bar show each part of the search. Click a chip to change it.
 
 Click the sparkle beside the box, **Smart Search**, to find files by what's in them. Then `a red car at night` finds files that look like that, whatever their names say. Click **Search for the words** to go back to a plain search.
 
@@ -52,6 +52,8 @@ Most columns are what their names say, such as Media type, Tags, People, Folder,
 
 Each value you choose appears as a chip on the bar. Click a chip to choose how it matches: **any of**, **all of**, **none of**, **has any** or **has none**. Click its cross to remove it, or **Clear all** to remove every chip.
 
+The bar shows while the filter panel is open. To keep it on screen, click **Pin the filters bar** at its end. While any filter is on, the **Filter** button is in your accent color, and pointing at it tells you how many are on.
+
 The **Tags**, **People**, **Sites**, **Collections**, **Photo Sets** and **Music** columns each start with two rows, such as **Has tags** and **No tags**. They find the files that have any, or none. Click the chip to swap one for the other. On the People, Sites, Collections and Photo Sets pages, the **Tags** column starts the same way.
 
 ## Save a filter
@@ -62,7 +64,7 @@ A saved filter keeps what is filtering the wall under a name, so one click bring
 2. Click **Add to saved filters** at the end of the filters bar.
 3. Enter a name and click **Save**.
 
-Your saved filters are at the foot of the filter panel. Click one to apply it. Its menu has **Edit**, **Rename**, **Update from current filters**, **Open this page with this filter** and **Delete**. **Update from current filters** keeps what is filtering the wall now under the same name. **Open this page with this filter** applies the filter each time you open the page with nothing filtered. Clear its chips to see everything. Each page opens with one at most, and a person's or a Site's own page never does.
+Your saved filters are at the foot of the filter panel. Click one to apply it. The one in use is in your accent color. Its menu has **Edit**, **Rename**, **Update from current filters**, **Open this page with this filter** and **Delete**. **Update from current filters** keeps what is filtering the wall now under the same name. **Open this page with this filter** applies the filter each time you open the page with nothing filtered. To see everything, open the filter panel and click **Clear all**. Each page opens with one at most, and a person's or a Site's own page never does.
 
 A saved filter can name a tag, person, Site, Collection, Photo Set, song or folder. When you delete the last thing it names, Sift deletes the saved filter too, and App History records it. A saved filter that holds something else keeps the deleted one, and its chip shows that it doesn't exist.
 

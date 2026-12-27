@@ -1,6 +1,7 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { settled } from './settled';
+import { filterButton, pinTheBar } from './filters-bar';
 
 /*
  * A column that both includes and excludes (`?media=image&media=-video`) draws two chips, both
@@ -10,6 +11,7 @@ import { settled } from './settled';
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
+	await pinTheBar(page);
 	await page.setViewportSize({ width: 1500, height: 900 });
 });
 
@@ -125,7 +127,7 @@ test('the panel stops at the most filters a search holds, and says so above its 
 	await page.setViewportSize({ width: 2286, height: 1200 });
 	const held = (count: number) => Array.from({ length: count }, (_, at) => `t${at}`).join('|');
 	await page.goto(`/browse?tags=${held(32)}`);
-	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	await filterButton(page).click();
 	const line = page.locator('.limit');
 	await expect(line).toContainText(
 		"You've reached the 32 filters a search can hold, so remove a filter to add another."
@@ -158,7 +160,7 @@ test('the tick that fills the search leaves its row under the pointer', async ({
 	});
 	const held = Array.from({ length: 31 }, (_, at) => `t${at}`).join('|');
 	await page.goto(`/browse?tags=${held}`);
-	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	await filterButton(page).click();
 	const row = page
 		.locator('section.column', { hasText: 'Folder' })
 		.locator('li [aria-pressed]')

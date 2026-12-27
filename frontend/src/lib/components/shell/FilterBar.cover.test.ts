@@ -141,6 +141,8 @@ async function apply(): Promise<void> {
 }
 
 beforeEach(() => {
+	// The chips and what acts on them are what this file reads, so the bar is pinned.
+	localStorage.setItem('sift.filters.bar.pinned', 'yes');
 	held.gone.length = 0;
 	answer([]);
 	savedSearches.items = [];

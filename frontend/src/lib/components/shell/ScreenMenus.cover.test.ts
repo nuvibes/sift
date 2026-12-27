@@ -6,7 +6,13 @@ import { pressWithMouse } from '../../../test-setup';
 import { words } from '$lib/design/testing.svelte';
 import { LEAVE_MS } from '$lib/components/common/popover-leave.svelte';
 import ScreenMenus from './ScreenMenus.svelte';
-import { FILTERS_PANEL, SORT_MENU, screenBar, type SortChoice } from './screen-bar.svelte';
+import {
+	FILTERS_PANEL,
+	SORT_MENU,
+	filtersSaid,
+	screenBar,
+	type SortChoice
+} from './screen-bar.svelte';
 
 /* jsdom has no pointer capture, and the primitives release it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
@@ -69,7 +75,40 @@ beforeEach(() => {
 	flushSync();
 });
 
+it('lights Filter while anything filters the screen, and says what', () => {
+	const filter = () => host.querySelector<HTMLButtonElement>('[data-tip="filter"]')!;
+	const now = () => [filter().getAttribute('aria-label'), filter().classList.contains('in-use')];
+	expect(now()).toEqual(['Filter', false]);
+
+	screenBar.filtersOn = { count: 7, saved: null };
+	flushSync();
+	expect(now()).toEqual(['Filter, 7 filters on', true]);
+	// Its outline alone: a filled glyph is the panel being open.
+	expect(filter().querySelector('.icon')?.classList.contains('filled')).toBe(false);
+
+	screenBar.filtersOn = { count: 1, saved: null };
+	flushSync();
+	expect(now()).toEqual(['Filter, 1 filter on', true]);
+
+	screenBar.filtersOn = { count: 2, saved: 'Beach clips' };
+	flushSync();
+	expect(now()).toEqual(['Filter, saved filter "Beach clips" on', true]);
+
+	screenBar.publish(SCREEN, { filterable: 'Nothing here can be filtered' });
+	flushSync();
+	expect(now(), 'a greyed control says nothing is on').toEqual(['Filter', false]);
+});
+
+it('says the same under its heading', () => {
+	expect(
+		[null, { count: 1, saved: null }, { count: 4, saved: null }, { count: 4, saved: 'Dusk' }].map(
+			filtersSaid
+		)
+	).toEqual(['', '1 filter is on.', '4 filters are on.', 'The saved filter "Dusk" is on.']);
+});
+
 afterEach(async () => {
+	screenBar.filtersOn = null;
 	screenBar.close();
 	flushSync();
 	await unmount(mounted, { outro: false });

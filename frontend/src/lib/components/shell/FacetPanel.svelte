@@ -649,6 +649,7 @@
 	/* The foot and head take their own lines, inset by the paging arrows' width. */
 	.head {
 		flex-basis: 100%;
+		min-inline-size: 0;
 		padding-inline: calc(var(--space-8) + var(--space-2));
 	}
 
