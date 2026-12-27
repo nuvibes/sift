@@ -20,6 +20,7 @@ from sift.kernel.content import FolderRow, LibraryStore, Root, still_there
 from sift.kernel.content.mounts import Storage
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue
+from sift.kernel.tests.silent_disk import Patience, Released
 from sift.slices.library_roots import (
     catch_up,
     jobs,
@@ -42,23 +43,22 @@ Hang = Callable[..., None]
 
 
 @pytest.fixture
-def released(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[threading.Event]:
-    """The share is its own storage; whatever a test makes block, blocks until this is set."""
+def released(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Released]:
+    """The share is its own storage; whatever a test makes block, blocks until this is set. The
+    waits are short from the moment a test plants a hang until the share answers again."""
     share = tmp_path / "share"
     monkeypatch.setattr(
         lanes,
         "storage_for",
         lambda path: Storage(key="share" if share in path.parents else "local", remote=False),
     )
-    monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", 0.3)
-    monkeypatch.setattr(lanes, "NO_PROGRESS_SECONDS", 0.3)
-    event = threading.Event()
+    event = Released(Patience(monkeypatch))
     yield event
     event.set()
 
 
 @pytest.fixture
-def hangs(released: threading.Event, monkeypatch: pytest.MonkeyPatch) -> Hang:
+def hangs(released: Released, monkeypatch: pytest.MonkeyPatch) -> Hang:
     """Make one blocking function wait for the share before it answers."""
 
     def hang(module: Any, name: str) -> None:
@@ -69,16 +69,18 @@ def hangs(released: threading.Event, monkeypatch: pytest.MonkeyPatch) -> Hang:
             return real(*args, **kwargs)
 
         monkeypatch.setattr(module, name, waits)
+        released.patience.short()
 
     return hang
 
 
-async def _answers_again(released: threading.Event) -> None:
+async def _answers_again(released: Released) -> None:
     released.set()
     give_up = time.monotonic() + EVENTUALLY_SECONDS
     while lanes.stuck():
         assert time.monotonic() < give_up
         await asyncio.sleep(0.01)
+    released.patience.own()
 
 
 @pytest.fixture
@@ -109,7 +111,7 @@ def scan(
 
 
 async def test_a_sweep_that_cannot_ask_marks_nothing_missing(
-    released: threading.Event, hangs: Hang, scan: Scan, tmp_path: Path, temp_db: Database
+    released: Released, hangs: Hang, scan: Scan, tmp_path: Path, temp_db: Database
 ) -> None:
     await scan()
     (tmp_path / "share" / "day" / "p0.png").unlink()
@@ -126,7 +128,7 @@ async def test_a_sweep_that_cannot_ask_marks_nothing_missing(
 
 @pytest.mark.parametrize("question", ["_folders_that_moved", "_differences"])
 async def test_a_catch_up_that_cannot_ask_waits_and_records_nothing(
-    released: threading.Event,
+    released: Released,
     hangs: Hang,
     scan: Scan,
     question: str,
@@ -149,7 +151,7 @@ async def test_a_catch_up_that_cannot_ask_waits_and_records_nothing(
 
 
 async def test_a_refusal_and_a_folder_that_cannot_be_asked_about_are_kept(
-    released: threading.Event, hangs: Hang, tmp_path: Path, on_share: Root
+    released: Released, hangs: Hang, tmp_path: Path, on_share: Root
 ) -> None:
     hangs(sweeping, "_definitely_gone")
     hangs(moved_folders, "_there_now")
@@ -199,7 +201,7 @@ def test_each_loop_over_a_share_asks_nothing_more_once_given_up(tmp_path: Path) 
 
 
 async def test_a_new_place_that_stops_answering_cannot_be_read(
-    released: threading.Event,
+    released: Released,
     hangs: Hang,
     scan: Scan,
     on_share: Root,
@@ -226,7 +228,7 @@ async def test_a_new_place_that_stops_answering_cannot_be_read(
 
 
 async def test_a_plan_that_cannot_open_an_archive_says_the_folder_did_not_answer(
-    released: threading.Event,
+    released: Released,
     hangs: Hang,
     on_share: Root,
     tmp_path: Path,
@@ -243,7 +245,7 @@ async def test_a_plan_that_cannot_open_an_archive_says_the_folder_did_not_answer
 
 
 async def test_a_burst_that_cannot_be_asked_about_is_kept_and_scanned_once_it_answers(
-    released: threading.Event,
+    released: Released,
     hangs: Hang,
     on_share: Root,
     tmp_path: Path,

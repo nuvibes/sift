@@ -6,7 +6,6 @@ neither refused nor remembered as unreadable."""
 from __future__ import annotations
 
 import asyncio
-import threading
 import time
 import zipfile
 from collections.abc import Awaitable, Callable, Iterator
@@ -20,6 +19,7 @@ from sift.kernel.content import LibraryStore, Root, hashing
 from sift.kernel.content.mounts import Storage
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities
+from sift.kernel.tests.silent_disk import Patience, Released
 from sift.slices.library_roots import jobs, scan_plan, taking_in, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer
@@ -38,17 +38,16 @@ def _pictures(directory: Path, count: int) -> None:
 
 
 @pytest.fixture
-def released(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[threading.Event]:
-    """The share is its own storage; whatever a test makes block, blocks until this is set."""
+def released(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Released]:
+    """The share is its own storage; whatever a test makes block, blocks until this is set. A test
+    shortens the waits as it plants its hang."""
     share = tmp_path / "share"
 
     def storage(path: Path) -> Storage:
         return Storage(key="share" if share in path.parents else "local", remote=False)
 
     monkeypatch.setattr(lanes, "storage_for", storage)
-    monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", 0.3)
-    monkeypatch.setattr(lanes, "NO_PROGRESS_SECONDS", 0.3)
-    event = threading.Event()
+    event = Released(Patience(monkeypatch))
     yield event
     event.set()
 
@@ -61,7 +60,7 @@ async def _answers_again() -> None:
 
 
 async def test_a_walk_given_up_names_its_folder_and_sweeps_nothing_missing(
-    released: threading.Event,
+    released: Released,
     tmp_path: Path,
     context_for: Context,
     library_store: LibraryStore,
@@ -85,6 +84,7 @@ async def test_a_walk_given_up_names_its_folder_and_sweeps_nothing_missing(
         return real(directory)
 
     monkeypatch.setattr(walking, "_list", hangs)
+    released.patience.short()
     second = await context_for(jobs.SCAN, {"root_id": on_share.id})
     with pytest.raises(lanes.StoppedAnswering) as stopped:
         await jobs.scan(second, settings=settings, service=service, reindexer=reindexer)
@@ -99,7 +99,7 @@ async def test_a_walk_given_up_names_its_folder_and_sweeps_nothing_missing(
 
 
 async def test_a_file_whose_read_stopped_answering_is_not_remembered_as_refused(
-    released: threading.Event,
+    released: Released,
     tmp_path: Path,
     context_for: Context,
     library_store: LibraryStore,
@@ -120,6 +120,7 @@ async def test_a_file_whose_read_stopped_answering_is_not_remembered_as_refused(
         return real(path, expected_size)
 
     monkeypatch.setattr(hashing, "_identity_settled", hangs)
+    released.patience.short()
     context = await context_for(jobs.SCAN, {"root_id": on_share.id})
     await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
@@ -134,7 +135,7 @@ async def test_a_file_whose_read_stopped_answering_is_not_remembered_as_refused(
 
 
 async def test_a_plan_of_a_library_that_stops_answering_says_it_did_not_answer(
-    released: threading.Event,
+    released: Released,
     tmp_path: Path,
     library_store: LibraryStore,
     capabilities: SystemCapabilities,
@@ -152,6 +153,7 @@ async def test_a_plan_of_a_library_that_stops_answering_says_it_did_not_answer(
         return real(directory)
 
     monkeypatch.setattr(walking, "_list", hangs)
+    released.patience.short()
     planned = await scan_plan.plan_scan(capabilities, service, on_share)
     assert not planned.answered
     released.set()
@@ -170,7 +172,7 @@ def test_a_walk_given_up_lists_nothing_more(tmp_path: Path, width: int) -> None:
 
 
 async def test_an_archive_whose_read_stopped_answering_is_not_remembered_as_refused(
-    released: threading.Event,
+    released: Released,
     tmp_path: Path,
     context_for: Context,
     library_store: LibraryStore,
@@ -191,6 +193,7 @@ async def test_an_archive_whose_read_stopped_answering_is_not_remembered_as_refu
         raise AssertionError("read after its storage was given up on")
 
     monkeypatch.setattr(taking_in, "inspect_archive", hangs)
+    released.patience.short()
     on_share = await library_store.create_root(name="Share", abs_path=share)
     context = await context_for(jobs.SCAN, {"root_id": on_share.id})
     await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)

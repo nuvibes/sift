@@ -23,6 +23,44 @@ ALLOWED = 0.3
 _AT_MOST = 6.0
 
 
+class Patience:
+    """The two waits a storage is given: the product's own, and `allowed` while a hang is planted.
+
+    An honest call that is slow on a busy disk is not a storage that stopped answering, so a test
+    shortens the waits when it plants its hang and not before.
+    """
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, allowed: float = ALLOWED) -> None:
+        self._patch = monkeypatch
+        self._allowed = allowed
+        self._own = (lanes.FIRST_ANSWER_SECONDS, lanes.NO_PROGRESS_SECONDS)
+
+    def _wait_for(self, first: float, later: float) -> None:
+        self._patch.setattr(lanes, "FIRST_ANSWER_SECONDS", first)
+        self._patch.setattr(lanes, "NO_PROGRESS_SECONDS", later)
+
+    def short(self) -> None:
+        """A hang is planted: an unanswered question is given up quickly."""
+        self._wait_for(self._allowed, self._allowed)
+
+    def own(self) -> None:
+        """Every planted call has come back: the product's own waits again."""
+        self._wait_for(*self._own)
+
+
+class Released(threading.Event):
+    """Set when what a test made block may answer; it carries the waits that go with the hang."""
+
+    def __init__(self, patience: Patience) -> None:
+        super().__init__()
+        self.patience = patience
+
+    def clear(self) -> None:
+        """What a test planted blocks again."""
+        super().clear()
+        self.patience.short()
+
+
 class SilentDisk:
     """Each named folder is its own storage; `hangs` makes one call about one folder wait until
     `answers` is called.
@@ -43,11 +81,7 @@ class SilentDisk:
             return Storage(key="else", remote=False)
 
         monkeypatch.setattr(lanes, "storage_for", storage_for)
-        self._own = (lanes.FIRST_ANSWER_SECONDS, lanes.NO_PROGRESS_SECONDS)
-
-    def _wait_for(self, first: float, later: float) -> None:
-        self._patch.setattr(lanes, "FIRST_ANSWER_SECONDS", first)
-        self._patch.setattr(lanes, "NO_PROGRESS_SECONDS", later)
+        self._patience = Patience(monkeypatch)
 
     def hangs(self, module: Any, name: str, *, about: Path, after: bool = False) -> None:
         """`module.name` waits when its first argument is in `about`; `after`, once it is done."""
@@ -65,7 +99,7 @@ class SilentDisk:
             return answer
 
         self._patch.setattr(module, name, waits, raising=False)
-        self._wait_for(ALLOWED, ALLOWED)
+        self._patience.short()
 
     def release(self) -> None:
         self._released.set()
@@ -77,4 +111,4 @@ class SilentDisk:
         while lanes.stuck():
             assert time.monotonic() < give_up
             await asyncio.sleep(0.01)
-        self._wait_for(*self._own)
+        self._patience.own()
