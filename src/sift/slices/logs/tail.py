@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 #: How many lines one request may ask for. A screenful is tens; this is generous and is a bound.
 MOST_LINES = 500
@@ -16,6 +18,34 @@ LINE_CAP = 4000
 
 #: Sixty-four kilobytes holds a few hundred ordinary lines, so most requests are one read.
 _BLOCK = 64 * 1024
+
+#: How much of one line is held while it is read: a failure with its traceback is a whole record.
+_HELD_MOST = 4 * _BLOCK
+
+
+def capped(text: str) -> str:
+    """`text` within `LINE_CAP`. A record gives up the end of its longest values and stays a
+    record, so its level and event are still read; any other line is cut at the cap."""
+    if len(text) <= LINE_CAP:
+        return text
+    try:
+        held: Any = json.loads(text)
+    except ValueError:
+        return text[:LINE_CAP]
+    if not isinstance(held, dict):
+        return text[:LINE_CAP]
+    while len(shown := json.dumps(held)) > LINE_CAP:
+        longest = max(
+            (key for key in held if isinstance(held[key], str)),
+            key=lambda k: len(held[k]),
+            default=None,
+        )
+        if longest is None or not held[longest]:
+            return text[:LINE_CAP]
+        # An escaped character is longer written out than held, so the cut is never the whole way.
+        size = len(held[longest])
+        held[longest] = held[longest][: max(size - (len(shown) - LINE_CAP), size // 2)]
+    return shown
 
 
 def tail_of(path: Path, lines: int) -> list[str]:
@@ -97,9 +127,9 @@ class _Reading:
         text = piece.decode("utf-8", errors="replace").rstrip("\r")
         if not text.strip():
             return False
-        text = text[:LINE_CAP]
+        # Judged whole: a record cut short is no record, and a level filter would drop it.
         if self.keep is None or self.keep(text):
-            self.kept.append(text)
+            self.kept.append(capped(text))
         return len(self.kept) >= self.wanted
 
     def done(self, whole: bool) -> Tail:
@@ -123,7 +153,7 @@ class _Reading:
                     if self._passed_over(joined):
                         # No whole line here can match; only the front, still partial, goes on.
                         cut = joined.find(b"\n")
-                        carry = (joined if cut < 0 else joined[:cut])[: LINE_CAP * 4]
+                        carry = (joined if cut < 0 else joined[:cut])[:_HELD_MOST]
                         continue
                     pieces = joined.split(b"\n")
                     # The first piece is only whole if this read reached the start of the file.
@@ -131,9 +161,9 @@ class _Reading:
                     for piece in reversed(pieces[1:]):
                         if self.take(piece):
                             return self.done(whole=False)
-                    if len(carry) > LINE_CAP * 4:
+                    if len(carry) > _HELD_MOST:
                         # Reading backwards prepends to a line, so its front is kept and shown.
-                        carry = carry[: LINE_CAP * 4]
+                        carry = carry[:_HELD_MOST]
         except OSError:
             return Tail(lines=[], read_bytes=self.spent, whole=False)
         if self.take(carry):

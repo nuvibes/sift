@@ -18,6 +18,7 @@ from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.log import LOG_FILENAME
 from sift.main import create_app
+from sift.slices.logs import LINE_CAP
 from sift.testing.auth import establish_session
 
 pytestmark = pytest.mark.integration
@@ -133,6 +134,41 @@ def test_a_line_that_is_not_one_of_sifts_keeps_its_text(client: TestClient, data
     kept = [one for one in lines if one["raw"] in planted]
     assert [one["raw"] for one in kept] == planted
     assert all(one["event"] is None for one in kept)
+
+
+def test_an_error_with_a_long_traceback_is_found_at_its_level_and_still_reads(
+    client: TestClient, data_dir: Path
+) -> None:
+    """The longest line is the failure with its traceback: the one a filter is set to find."""
+    sign_in(client, "admin")
+    failure = {
+        "timestamp": "2026-09-04T10:00:02Z",
+        "level": "error",
+        "event": "http.error",
+        "exception": "Traceback (most recent call last):\n" + "  a frame\n" * (LINE_CAP * 5),
+        "path": "/api/somewhere",
+    }
+    write_log(
+        data_dir,
+        [
+            json.dumps({"timestamp": "2026-09-04T10:00:00Z", "level": "info", "event": "first"}),
+            json.dumps(failure),
+        ],
+    )
+
+    for asked in ({"level": "error"}, {"search": "somewhere"}, {}):
+        found = [
+            one
+            for one in client.get("/api/logs", params=asked).json()["lines"]
+            if one["event"] == "http.error"
+        ]
+
+        assert [one["level"] for one in found] == ["error"], asked
+        (line,) = found
+        assert len(line["raw"]) <= LINE_CAP
+        shown = json.loads(line["raw"])
+        assert shown["path"] == "/api/somewhere"
+        assert shown["exception"].startswith("Traceback (most recent call last):")
 
 
 def test_asking_for_more_lines_than_allowed_is_refused_rather_than_capped(

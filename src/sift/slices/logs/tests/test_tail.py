@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import pytest
+
 from sift.slices.logs.tail import LINE_CAP, MOST_LINES, newest_matching, tail_of
 
 
@@ -106,7 +108,7 @@ def test_a_line_longer_than_a_block_comes_back_whole(tmp_path: Path) -> None:
     blocks is reassembled rather than returned in pieces.
     """
     held = tmp_path / "sift.log"
-    held.write_text("x" * 200_000 + "\nlast\n", encoding="utf-8")
+    held.write_text("x" * 600_000 + "\nlast\n", encoding="utf-8")
 
     found = tail_of(held, 5)
 
@@ -395,3 +397,18 @@ def test_a_job_s_id_finds_its_lines_anywhere_in_the_log_with_its_summary_first(
     assert [one.event for one in page.lines] == ["job.summary", "job.claimed", "content.probed"]
     assert page.whole is True
     assert other.lines == [] and other.whole is False, "any other search keeps its budget"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        json.dumps(list(range(LINE_CAP))),
+        json.dumps({"level": "error", "counts": list(range(LINE_CAP))}),
+    ],
+    ids=["no record", "a record with no text to give up"],
+)
+def test_a_long_line_with_nothing_to_shorten_is_cut_at_the_cap(tmp_path: Path, line: str) -> None:
+    held = tmp_path / "sift.log"
+    held.write_text(line + "\n", encoding="utf-8")
+
+    assert tail_of(held, 5) == [line[:LINE_CAP]]
