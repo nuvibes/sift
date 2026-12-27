@@ -1,10 +1,19 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Request } from '@playwright/test';
 import { ORIGIN } from './own';
 
 export { expect };
 
-/** The page's own word on a failure: console errors, uncaught errors, requests that failed or
-    were refused. Attached beside the photograph only when the test did not end as expected, so
+/** A request still waiting as the test ended: what it asked, by the names in its query and never
+    their values, and for how long. */
+function unanswered(request: Request, since: number): string {
+	const { pathname, searchParams } = new URL(request.url());
+	const names = [...new Set(searchParams.keys())].join('&');
+	const waited = ((Date.now() - since) / 1000).toFixed(1);
+	return `unanswered: ${request.method()} ${pathname}${names && `?${names}`} after ${waited} s`;
+}
+
+/** The page's own word on a failure: console errors, uncaught errors, requests that failed, were
+    refused or were never answered. Attached beside the photograph only when the test did not end as expected, so
     a blank page on a runner says why. */
 export const test = base.extend<{ page: Page }>({
 	/* This worker's own Sift, in place of the one address the configuration names. */
@@ -17,17 +26,22 @@ export const test = base.extend<{ page: Page }>({
 			}
 		});
 		page.on('pageerror', (error) => said.push(`pageerror: ${error.message}`));
-		page.on('requestfailed', (request) =>
+		const waiting = new Map<Request, number>();
+		page.on('request', (request) => waiting.set(request, Date.now()));
+		page.on('requestfinished', (request) => waiting.delete(request));
+		page.on('requestfailed', (request) => {
+			waiting.delete(request);
 			said.push(
 				`requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`
-			)
-		);
+			);
+		});
 		page.on('response', (response) => {
 			if (response.status() >= 400) {
 				said.push(`http ${response.status()}: ${response.request().method()} ${response.url()}`);
 			}
 		});
 		await use(page);
+		for (const [request, since] of waiting) said.push(unanswered(request, since));
 		if (testInfo.status !== testInfo.expectedStatus && said.length > 0) {
 			await testInfo.attach('page-said.txt', {
 				body: said.join('\n'),
