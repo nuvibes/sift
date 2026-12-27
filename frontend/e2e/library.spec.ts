@@ -132,13 +132,28 @@ async function addFolder(page: Page, path: string): Promise<void> {
 	await skipTheFirstFolderBenchmark(page);
 }
 
+/** Take this file's folders out of the library: a retry starts the file again on the same Sift. */
+async function forgetOwnFolders(page: Page): Promise<void> {
+	const own = new Set(OWN.map((name) => join(MEDIA, name).toLowerCase()));
+	const { roots } = (await (await page.request.get('/api/library/roots')).json()) as {
+		roots: { id: string; path: string }[];
+	};
+	for (const root of roots.filter((root) => own.has(root.path.toLowerCase()))) {
+		const gone = await page.request.delete(`/api/library/roots/${root.id}`, {
+			headers: { 'x-csrf-token': await csrfOf(page) }
+		});
+		expect(gone.ok(), `could not remove ${root.path}: ${await gone.text()}`).toBeTruthy();
+	}
+}
+
 test('a fresh install, with nothing handed to Sift yet, explains what to do', async ({ page }) => {
-	// First, and it has to be: it clears this file's leftovers, as a local run reuses the server.
+	// First, and it has to be: it clears this file's leftovers, from the library and from disk.
+	await signInAsAdmin(page);
+	await forgetOwnFolders(page);
 	for (const leftover of OWN) {
 		await removeFolder(join(MEDIA, leftover));
 	}
 
-	await signInAsAdmin(page);
 	// A fresh install's roots, answered here: other files seed the shared server meanwhile.
 	await page.route('**/api/library/roots', (route) =>
 		route.request().method() === 'GET'
@@ -280,26 +295,31 @@ test('a folder inside a folder Sift already reads is refused, in words', async (
 test('the jobs dashboard updates live while a folder is being read', async ({ page }) => {
 	// Only a scan enqueues a probe, so this is where the dashboard is watched doing real work.
 	await signInAsAdmin(page);
-	// Enough files that some are still being read once the dashboard is open: a finished step no
-	// longer says what it did.
 	const clips = Array.from({ length: 24 }, (_, at) => `clips/${at}.mp4`);
 	const directory = aFolderWith(clips, 'Scanned');
+
+	// Opened before the folder is added: what it shows of the scan it was told, whatever the
+	// scan's speed. A running step is not looked for: it may be finished before it is drawn.
+	const watcher = await page.context().newPage();
+	await watcher.goto('/settings/tasks?show=now');
+	await expect(watcher.getByRole('heading', { name: 'Tasks and Activity' })).toBeVisible();
+	const opener = watcher.getByRole('button', { name: 'Show more: the steps of Scanned' }).first();
+	await expect(opener).toHaveCount(0);
 
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
 
-	// Adding scans, so the dashboard is opened on work already under way.
-	await page.goto('/settings/tasks?show=now');
-	await expect(page.getByRole('heading', { name: 'Tasks and Activity' })).toBeVisible();
-
-	// A probe is a step inside the scan's row; read on the list of everything, not the Done tab.
-	const opener = page.getByRole('button', { name: 'Show more: the steps of Scanned' }).first();
 	await expect(opener).toBeVisible({ timeout: 20_000 });
-	await opener.click();
-	await expect(page.getByText('Reading file details').first()).toBeVisible({ timeout: 20_000 });
+	// The row counts its steps as they finish; it is the nearest thing around the opener to say so.
+	const done = async (): Promise<number> => {
+		const line = await opener.locator('xpath=ancestor::*[contains(., "steps:")][1]').textContent();
+		return Number(/([\d,]+) done/.exec(line ?? '')?.[1]?.replace(/,/g, '') ?? 0);
+	};
+	await expect.poll(done, { timeout: 30_000 }).toBeGreaterThan(0);
 
-	const rows = page.getByRole('listitem');
-	await expect(rows.filter({ hasText: 'Reading file details' }).first()).toBeVisible();
+	// A file's steps are inside the row, each under the file's name.
+	await opener.click();
+	await expect(watcher.getByText(/^\d+\.mp4$/).first()).toBeVisible();
 });
 
 test('a guest is not shown the folders, and cannot ask for them either', async ({ page }) => {
