@@ -461,8 +461,12 @@ test('pointing at a link does not change the page you are on', async ({ page }) 
 	const body = page.locator('.frame-body');
 	await expect(body).toBeVisible();
 
-	const bottom = async () =>
-		Math.round((await body.boundingBox())!.y + (await body.boundingBox())!.height);
+	// One read of the box: the models notice arrives on its own and moves the top down, and a
+	// top read before it added to a height read after it is a bottom the page never had.
+	const bottom = async () => {
+		const box = (await body.boundingBox())!;
+		return Math.round(box.y + box.height);
+	};
 	const before = await bottom();
 
 	for (const name of ['Theater', 'Organize', 'People', 'Collections', 'Downloads', 'Hidden']) {
