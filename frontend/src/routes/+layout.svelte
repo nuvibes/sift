@@ -14,6 +14,7 @@
 	import DropOverlay from '$lib/components/shell/DropOverlay.svelte';
 	import { loadMotionPreference } from '$lib/shell/motion.svelte';
 	import { keyboard } from '$lib/shell/keyboard.svelte';
+	import { refuseHoldsOnPictures } from '$lib/components/common/menu-touch';
 	import MobileTabs from '$lib/components/shell/MobileTabs.svelte';
 	import Rail from '$lib/components/shell/Rail.svelte';
 	import TopBar from '$lib/components/shell/TopBar.svelte';
@@ -198,6 +199,9 @@
 
 	/* Before anything animates; per machine, so it needs no request (`motion.svelte.ts`). */
 	onMount(loadMotionPreference);
+	/* A finger's hold on a picture, on every screen and in the player's own window too. */
+	onMount(refuseHoldsOnPictures);
+
 	/* The on-screen keyboard: the tab bar stands down under it (`keyboard.svelte.ts`). */
 	onMount(() => keyboard.watch());
 

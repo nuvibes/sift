@@ -17,7 +17,7 @@ import menuButtonSource from './MenuButton.svelte?raw';
 import TallProbe from './ContextMenuTallProbe.test.svelte';
 import ItemProbe from './ContextMenuItemProbe.test.svelte';
 import { phoneWidth } from './phone-width.svelte';
-import { keepFocusOnPress, refusesTheHold, touchPress } from './menu-touch';
+import { keepFocusOnPress, refuseHoldsOnPictures, refusesTheHold, touchPress } from './menu-touch';
 
 /* jsdom has no pointer capture and the primitives release it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
@@ -164,6 +164,80 @@ describe('a mouse and the keyboard', () => {
 		press.down(pointer('pointerdown', 'pen'));
 
 		expect(refusesTheHold(pointer('contextmenu', 'pen'), press.kind)).toBe(true);
+	});
+});
+
+/* Most pictures wear no menu of Sift's own (the viewer's, a cover, the mini player's), and there a
+   hold would raise the browser's, with its Download and Share. */
+describe('a hold on a picture with no menu', () => {
+	const add = (tag: string, ground = 'transparent') => {
+		const made = document.body.appendChild(document.createElement(tag));
+		made.style.backgroundColor = ground;
+		return made;
+	};
+	/* jsdom lays nothing out: what stands at the point, topmost first, is handed over. */
+	const stands = (...layers: Element[]) => {
+		document.elementsFromPoint = () => layers;
+	};
+	let stop: () => void;
+
+	beforeEach(() => {
+		stands();
+		stop = refuseHoldsOnPictures();
+	});
+
+	afterEach(() => {
+		stop();
+		Reflect.deleteProperty(document, 'elementsFromPoint');
+		document.body.replaceChildren();
+	});
+
+	const raise = (on: Element, kind: string): boolean => {
+		const raised = pointer('contextmenu', kind);
+		on.dispatchEvent(raised);
+		return raised.defaultPrevented;
+	};
+
+	it.each(['img', 'video', 'canvas'])(
+		'is refused on a bare %s, and a right-click is not',
+		(tag) => {
+			const picture = add(tag);
+			expect(raise(picture, 'touch')).toBe(true);
+			expect(raise(picture, 'mouse')).toBe(false);
+		}
+	);
+
+	it('is refused through a clear layer, and not through one that hides the picture', () => {
+		const picture = add('img');
+		const over = add('div');
+		stands(over, picture);
+		expect(raise(over, 'touch')).toBe(true);
+		over.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
+		expect(raise(over, 'touch')).toBe(true);
+		over.style.backgroundColor = 'rgb(0, 0, 0)';
+		expect(raise(over, 'touch')).toBe(false);
+	});
+
+	it('leaves words with no picture under them, and a field over one, to the browser', () => {
+		const words = add('p');
+		stands(words);
+		expect(raise(words, 'touch')).toBe(false);
+		const field = add('input');
+		stands(field, add('img'));
+		expect(raise(field, 'touch')).toBe(false);
+	});
+
+	it('knows a finger by the press in progress where the event names none', () => {
+		const picture = add('img');
+		picture.dispatchEvent(pointer('pointerdown', 'touch'));
+		const raised = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+		picture.dispatchEvent(raised);
+		expect(raised.defaultPrevented).toBe(true);
+	});
+
+	it("is the browser's again once stopped", () => {
+		stop();
+		expect(raise(add('img'), 'touch')).toBe(false);
 	});
 });
 

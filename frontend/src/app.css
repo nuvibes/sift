@@ -2050,6 +2050,18 @@ h3 {
 	background: transparent;
 }
 
+/* A finger holding a picture gets no callout (an iPhone raises no `contextmenu` to refuse) and
+   drags no copy of the file out of the page. A mouse's drag, and a picture armed for one, stay. */
+:where(img, video, canvas) {
+	-webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+	:where(img, video, canvas):not([draggable='true']) {
+		-webkit-user-drag: none;
+	}
+}
+
 /* A picture still waiting for its address: a browser outlines an image that has none. */
 img:not([src]) {
 	visibility: hidden;

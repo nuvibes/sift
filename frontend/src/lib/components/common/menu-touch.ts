@@ -2,6 +2,8 @@
  * is always a hold; a pen's is judged by the press in progress (the tip is button 0), so its
  * barrel button still right-clicks. The menu key and Shift+F10 are handed on. */
 
+import { takesTyping } from '$lib/shell/keyboard.svelte';
+
 /** A handler the library put on its trigger, called only if it is one. */
 export function handOn(handler: unknown, event: Event): void {
 	if (typeof handler === 'function') handler(event);
@@ -55,6 +57,41 @@ export function refusesTheHold(event: MouseEvent, pressKind: string | null): boo
 		said === 'touch' || (pressKind !== null && (pressKind === 'touch' || pressKind === 'pen'));
 	if (hold) event.preventDefault();
 	return hold;
+}
+
+/** What the browser's own menu offers to download, share or copy. */
+const PICTURES = 'img, video, canvas';
+
+/** Whether a colour hides what is behind it: no alpha written, in any of the forms computed. */
+const solid = (colour: string): boolean => !/^transparent$|^rgba\(|\//.test(colour);
+
+/** Whether a picture is what this point shows, looking through the clear layers over it as the
+ * browser does. A sheet or a menu standing over a picture hides it. */
+function showsAPicture(event: MouseEvent): boolean {
+	const { target } = event;
+	if (!(target instanceof Element) || takesTyping(target)) return false;
+	if (target.matches(PICTURES)) return true;
+	for (const layer of document.elementsFromPoint(event.clientX, event.clientY)) {
+		if (layer.matches(PICTURES)) return true;
+		if (solid(getComputedStyle(layer).backgroundColor)) return false;
+	}
+	return false;
+}
+
+/** Refuse a hold on any picture on the page, with or without a menu of Sift's own on it, until the
+ * returned stop. Heard last, so a trigger that opens on a hold has answered. */
+export function refuseHoldsOnPictures(): () => void {
+	const press = touchPress();
+	const down = (event: PointerEvent) => press.down(event);
+	const raised = (event: MouseEvent) => {
+		if (showsAPicture(event)) refusesTheHold(event, press.kind);
+	};
+	window.addEventListener('pointerdown', down, true);
+	window.addEventListener('contextmenu', raised);
+	return () => {
+		window.removeEventListener('pointerdown', down, true);
+		window.removeEventListener('contextmenu', raised);
+	};
 }
 
 /** A sheet's guard against the tap that opened it, whose click lands on the row drawn under
