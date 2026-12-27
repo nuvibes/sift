@@ -44,7 +44,10 @@
 		oneOf?: boolean;
 		/** Its flyout as wide as its own rows, free of the menu's width floor. */
 		fit?: boolean;
-		/** A second line about the row's subject ("Last: ..."); absent draws nothing. */
+		/**
+		 * A second line about the row's subject ("Last: ..."), wrapped inside the menu's width;
+		 * absent draws nothing.
+		 */
 		note?: string;
 	}
 
@@ -267,14 +270,18 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The label and its note as one column. */
+	/* The label and its note as one column, the width the row has. */
 	.said {
 		display: flex;
+		flex: 1 1 auto;
+		min-inline-size: 0;
 		flex-direction: column;
 	}
 
-	/* Quiet ink-3, not ink-4: a date is read from it. */
+	/* Quiet ink-3, not ink-4: a date is read from it. The labels alone say how wide the menu is:
+	   a note is a sentence of any length, so it asks for no width and wraps in what they made. */
 	.note {
+		contain: inline-size;
 		font: var(--text-label);
 		color: var(--sift-ink-3);
 	}

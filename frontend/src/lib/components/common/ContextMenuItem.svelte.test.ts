@@ -182,6 +182,25 @@ describe('a row whose label names a thing rather than an act', () => {
 	});
 });
 
+/*
+ * A menu is as wide as its rows' labels. A second line is a sentence of any length, so it takes the
+ * width the labels made and wraps. Asserted against the stylesheet, as jsdom lays nothing out; the
+ * width itself is measured in a real engine (`e2e/selection.spec.ts`).
+ */
+describe('the second line under a row', () => {
+	const styles = source.slice(source.lastIndexOf('<style>'));
+
+	it('takes no part in how wide the menu is', () => {
+		const note = styles.slice(styles.indexOf('\t.note {'));
+		expect(note.slice(0, note.indexOf('}'))).toContain('contain: inline-size;');
+	});
+
+	it('wraps at the width of the row, not of the label over it', () => {
+		const said = styles.slice(styles.indexOf('\t.said {'));
+		expect(said.slice(0, said.indexOf('}'))).toMatch(/flex: 1 1 auto;\s*min-inline-size: 0;/);
+	});
+});
+
 describe('the row itself', () => {
 	afterEach(removeStyles);
 

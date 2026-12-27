@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
@@ -337,6 +337,38 @@ test('the bar reads: what is picked, the rest of the question, then what can be 
 	expect(text.indexOf('3 files selected')).toBeLessThan(text.indexOf('Select all'));
 	expect(text.indexOf('Select all')).toBeLessThan(text.indexOf('Add to'));
 	expect(text, 'the rating is the mark alone in the bar').not.toContain('Rating');
+});
+
+test('a menu is as wide with a long second line as without one', async ({ page }) => {
+	/* The files' menu over four videos, then over the same and two pictures, whose Theater row says
+	 * why they are left out. The sentence wraps inside the width the labels made. */
+	await openGrid(page);
+	const menuOver = async (tiles: number[]) => {
+		for (const index of tiles) {
+			await page
+				.locator('.tile')
+				.nth(index)
+				.click({ modifiers: ['ControlOrMeta'] });
+		}
+		await page.locator('.tile').first().click({ button: 'right' });
+		const menu = page.getByRole('menu');
+		await expect(menu.getByRole('menuitem', { name: /in Theater/ })).toBeVisible();
+		return menu;
+	};
+	const widthOf = (menu: Locator) => menu.evaluate((node) => (node as HTMLElement).offsetWidth);
+
+	const plain = await widthOf(await menuOver([0, 1, 3, 4]));
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+
+	const menu = await menuOver([2, 5]);
+	const why = menu.getByText('2 pictures are left out', { exact: false });
+	await expect(why).toBeVisible();
+	expect(await widthOf(menu)).toBe(plain);
+	expect(
+		await why.evaluate((node) => node.scrollWidth <= node.clientWidth),
+		'the sentence is cut rather than wrapped'
+	).toBe(true);
 });
 
 /* Every other verb on the bar, each asserted on the request it sends. */
