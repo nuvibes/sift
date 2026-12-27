@@ -108,6 +108,8 @@ export class MusicLookup {
 	/** The switch's and the route's declarations, by key. */
 	entries = $state<Record<string, SettingEntry>>({});
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	/** The last write that was refused, in the server's words. */
 	problem = $state<string | null>(null);
 	/** What the last test of the key came back with. Cleared whenever the key changes. */
@@ -129,9 +131,9 @@ export class MusicLookup {
 			this.state = state;
 			this.entries = Object.fromEntries(declared.map((entry) => [entry.key, entry]));
 			this.failed = false;
-		} catch {
+		} catch (error) {
 			if (mine !== this.#reads) return;
-			this.failed = true;
+			[this.failed, this.failure] = [true, error];
 		}
 	}
 

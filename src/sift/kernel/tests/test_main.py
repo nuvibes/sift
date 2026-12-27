@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import threading
 from collections.abc import Coroutine, Iterator
 from pathlib import Path
@@ -507,7 +508,8 @@ def test_a_handler_that_raises_is_answered_generically_and_still_dressed(
     assert plain.status_code == 500
     assert HSTS_HEADER_NAME not in plain.headers
     assert answer.status_code == 500
-    assert answer.json() == {"detail": "Something went wrong in Sift. Try again in a moment."}
+    # No "Try again": a bug is there the next time too.
+    assert answer.json() == {"detail": "Something went wrong in Sift."}
     assert "holiday.mp4" not in answer.text
     assert "RuntimeError" not in answer.text
     for name in security_headers():
@@ -515,6 +517,43 @@ def test_a_handler_that_raises_is_answered_generically_and_still_dressed(
     assert answer.headers[HSTS_HEADER_NAME] == HSTS_HEADER_VALUE
     # The correlation id ties the generic sentence to the log line with the detail.
     assert answer.headers["x-correlation-id"]
+
+
+def test_any_500_leaves_one_error_line_under_the_reference_it_answered_with(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Whether a route answers 500 itself or a bug does it: the screen offers that reference, and
+    the log is searched for it at Error. Any other refusal is an ordinary line."""
+    app = client.app
+    assert isinstance(app, FastAPI)
+
+    @app.get("/api/answers/{status}")
+    async def answers(status: int) -> None:
+        raise HTTPException(status, "Sift couldn't do that.") if status else RuntimeError("a bug")
+
+    # Ahead of the catch-all, which is registered last and would answer its own 404.
+    app.router.routes.insert(0, app.router.routes.pop())
+    asking = TestClient(app, raise_server_exceptions=False)
+
+    for status, event, level in (
+        (500, "http.request", "ERROR"),
+        (0, "http.error", "ERROR"),
+        (503, "http.request", "INFO"),
+        (404, "http.request", "INFO"),
+    ):
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="sift"):
+            answer = asking.get(f"/api/answers/{status}")
+        assert answer.status_code == (status or 500)
+        reference = answer.headers["x-correlation-id"]
+        about = [
+            (one.msg["event"], one.levelname)
+            for one in caplog.records
+            if isinstance(one.msg, dict) and one.msg.get("correlation_id") == reference
+        ]
+        assert about == [(event, level)], status
+        louder = [one for one in caplog.records if one.name == "sift.main" and one.levelno > 20]
+        assert len(louder) == (level == "ERROR"), "one fault is one line"
 
 
 def test_a_machine_that_cannot_load_the_vector_add_on_still_boots_and_says_so(

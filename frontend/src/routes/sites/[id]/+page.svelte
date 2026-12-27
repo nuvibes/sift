@@ -487,7 +487,10 @@
 {#if subject.settling}
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
-	<Problem message="That Site couldn't be loaded, but nothing is deleted. Try again in a moment." />
+	<Problem
+		failure={subject.failure}
+		message="That Site couldn't be loaded, but nothing is deleted. Try again in a moment."
+	/>
 {:else if !site}
 	<Empty scope="page" icon="public" title="That Site isn't here">
 		It may have been deleted, or merged into another Site.

@@ -101,7 +101,7 @@
 	{/snippet}
 
 	{#if failed}
-		<Problem message={INSIGHTS_WORDS.failed} />
+		<Problem failure={read.failure} message={INSIGHTS_WORDS.failed} />
 	{:else if answer}
 		<div class="stats" class:stale={loading} aria-busy={loading}>
 			<SectionIndex

@@ -107,7 +107,7 @@
 {#if panel.loading}
 	<Skeleton lines={3} />
 {:else if panel.failed}
-	<Problem message={COPY.cannotLoad} />
+	<Problem failure={panel.failure} message={COPY.cannotLoad} />
 {:else}
 	<SettingsList {panel} blocks={BLOCKS} />
 

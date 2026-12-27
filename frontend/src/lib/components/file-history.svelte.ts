@@ -25,6 +25,8 @@ export class FileHistory {
 	/** Every line the server could draw, which the tab wears; null until the thread is read. */
 	total = $state<number | null>(null);
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	limit = $state(HISTORY_PAGE);
 	widening = $state(false);
 	/** The undo in flight, by its own id, so one row spins rather than the whole thread. */
@@ -73,9 +75,9 @@ export class FileHistory {
 			const what = await historyOfAsset(wanted, this.limit);
 			// A slower answer for a file already moved on from must not land on the new one.
 			if (wanted === current()) this.landed(what.items, what.total);
-		} catch {
+		} catch (error) {
 			if (wanted === current()) {
-				this.failed = true;
+				[this.failed, this.failure] = [true, error];
 				// Asked again on the next press: opening the pane again is how somebody retries.
 				this.asked = '';
 			}

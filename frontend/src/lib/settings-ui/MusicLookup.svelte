@@ -85,7 +85,7 @@
 
 {#if lookup.failed}
 	<SettingGroup id="music.acoustid" heading={COPY.heading}>
-		<Problem message={COPY.loadFailed} />
+		<Problem failure={lookup.failure} message={COPY.loadFailed} />
 	</SettingGroup>
 {:else if !current || !switchEntry}
 	<Skeleton lines={3} />

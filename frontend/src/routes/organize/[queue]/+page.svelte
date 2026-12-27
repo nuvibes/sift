@@ -20,6 +20,7 @@
 	   and replaces it when the fresh answer lands: the same shape as the board's own screen. */
 	let found = $state<Board | null>(heldBoard.found);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 
 	const ready = $derived(found !== null || failed);
 	/* Whether the board has answered and says this install has no queue of this name. */
@@ -49,8 +50,8 @@
 		try {
 			found = found ? await heldBoard.refreshOnly(drawn()) : await heldBoard.refresh();
 			failed = false;
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		}
 	}
 
@@ -60,8 +61,8 @@
 		try {
 			found = await heldBoard.refreshOnly(drawn());
 			failed = false;
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		}
 	}
 
@@ -108,7 +109,7 @@
 		{#if !ready}
 			<Skeleton lines={3} />
 		{:else if failed}
-			<Problem message="Sift couldn't load this page. Try again in a moment." />
+			<Problem {failure} message="Sift couldn't load this page. Try again in a moment." />
 		{:else if here === undefined}
 			<!-- A queue this install does not have. Not an error page: the feature behind it is
 			     switched off, or it belongs to a version this one is not. -->

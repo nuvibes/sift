@@ -112,6 +112,7 @@
 	let folders = $state<Folder[]>([]);
 	let loaded = $state(false);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	/* One cover per folder, for the picture view, fetched as a folder is drawn. */
 	const covers = new SvelteMap<string, string | null>();
 	const asked = new Set<string>();
@@ -166,11 +167,11 @@
 			if (!loaded || failed || JSON.stringify(answer.folders) !== JSON.stringify(folders))
 				folders = answer.folders;
 			failed = false;
-		} catch {
+		} catch (error) {
 			if (ticket !== reading) return;
 			/* A re-read that fails leaves the list it has; only a first read says it could not. */
 			if (!loaded) {
-				failed = true;
+				[failed, failure] = [true, error];
 				folders = [];
 			}
 		} finally {
@@ -555,7 +556,7 @@
 >
 	<div class="band" class:whole>
 		{#if failed}
-			<Problem message="Sift couldn't read your folders." />
+			<Problem {failure} message="Sift couldn't read your folders." />
 		{:else if !loaded}
 			<Skeleton lines={3} />
 		{:else if children.length === 0 && here === null}

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -370,3 +371,27 @@ def test_an_admin_is_never_charged_for_a_name_that_is_taken(client: TestClient) 
         assert rename(client, admin_id, "names-guest-visitor").status_code == 409
     assert rename(client, guest_id, "Five").status_code == 200
     assert rename(client, admin_id, "Boss").status_code == 200
+
+
+def test_a_password_change_a_damaged_key_stops_leaves_an_error_line(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The route answers 500 itself, and the reference it answers with finds the line at Error."""
+    user_id = sign_in(client, "admin")
+    with sqlite3.connect(db_path(client)) as db:
+        db.execute("UPDATE users SET mk_wrapped = ? WHERE id = ?", (b"not-a-key", user_id))
+
+    with caplog.at_level(logging.INFO, logger="sift"):
+        answer = client.post(
+            "/api/auth/password",
+            json={"old_password": PASSWORD, "new_password": "An0ther-Horse!staple"},
+        )
+
+    assert answer.status_code == 500, answer.text
+    reference = answer.headers["x-correlation-id"]
+    said = [
+        (one.levelname, one.msg["route"])
+        for one in caplog.records
+        if isinstance(one.msg, dict) and one.msg.get("correlation_id") == reference
+    ]
+    assert said == [("ERROR", "/auth/password")]

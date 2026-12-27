@@ -30,6 +30,7 @@
 
 	let answer = $state<PathAnswer | null>(null);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 
 	onMount(() => {
 		let here = true;
@@ -39,8 +40,8 @@
 				answer = found;
 				celebrate(found);
 			})
-			.catch(() => {
-				if (here) failed = true;
+			.catch((error: unknown) => {
+				if (here) [failed, failure] = [true, error];
 			});
 		return () => {
 			here = false;
@@ -64,7 +65,7 @@
 		{/each}
 	</div>
 {:else if failed}
-	<Problem message="Get to know Sift couldn't be loaded. Try again in a moment." />
+	<Problem {failure} message="Get to know Sift couldn't be loaded. Try again in a moment." />
 {:else}
 	<Skeleton lines={3} />
 {/if}

@@ -174,7 +174,7 @@ def _add_error_handlers(app: FastAPI) -> None:
         )
         response = JSONResponse(
             status_code=500,
-            content={"detail": "Something went wrong in Sift. Try again in a moment."},
+            content={"detail": "Something went wrong in Sift."},
         )
         for name, value in security_headers().items():
             response.headers[name] = value
@@ -204,7 +204,10 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
             foreground.request_ended()
 
         route = request.scope.get("route")
-        log.info(
+        # A route's own 500 is a fault too, found at Error by the reference its answer carries. A
+        # bug's never comes here: it is raised past this, and `_unhandled_error` writes its line.
+        say = log.error if response.status_code == 500 else log.info
+        say(
             "http.request",
             method=request.method,
             route=getattr(route, "path", "unmatched"),

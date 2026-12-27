@@ -41,6 +41,10 @@ export class ApiError extends Error {
 	/** The refusal as the server sent it, for a screen that reads more than its sentence. */
 	readonly body?: unknown;
 
+	/** What the server's log calls this fault in Sift itself (`x-correlation-id`, on a 500 only):
+	 * a search of the log for it finds that fault's line. See `Problem`. */
+	readonly reference?: string;
+
 	constructor(
 		status: number,
 		message: string,
@@ -48,7 +52,8 @@ export class ApiError extends Error {
 		field?: string,
 		codeAsked = false,
 		said = false,
-		body?: unknown
+		body?: unknown,
+		reference?: string
 	) {
 		super(message);
 		this.name = 'ApiError';
@@ -58,11 +63,18 @@ export class ApiError extends Error {
 		this.codeAsked = codeAsked;
 		this.said = said;
 		this.body = body;
+		this.reference = reference;
 	}
 }
 
 /** The header a refusal names its field in. See `ApiError.field`. */
 const FIELD_HEADER = 'Sift-Field';
+
+/** What the server wrote its line about a request under. Every answer carries one. */
+const REFERENCE_HEADER = 'x-correlation-id';
+
+/** The shape Sift gives a reference, so one a proxy in front of it wrote is not taken for it. */
+const REFERENCE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /** Says a sign-in needs a code from an authenticator app. */
 const CODE_HEADER = 'Sift-Code';
@@ -214,6 +226,13 @@ function messageFor(status: number): string {
 				? 'Something went wrong in Sift. Try again in a moment.'
 				: "Sift couldn't do that. Try again in a moment.";
 	}
+}
+
+/* Only a fault in Sift itself has one: a refusal is explained by its own words. */
+function referenceOf(response: Response): string | undefined {
+	if (response.status !== 500) return undefined;
+	const id = response.headers?.get(REFERENCE_HEADER) ?? '';
+	return REFERENCE.test(id) ? id : undefined;
 }
 
 /** What a refusal carried, or undefined where it was not JSON. */
@@ -407,14 +426,21 @@ async function refusalOf(response: Response): Promise<ApiError> {
 		(response.headers?.get(SAID_HEADER) === 'words' && response.status !== 404) ||
 		(response.status === 429 && SENTENCE.test(detail ?? ''));
 	const inWords = said && detail ? detail : undefined;
+	const reference = inWords === undefined ? referenceOf(response) : undefined;
+	// No "Try again" with a reference: a fault in Sift is there the next time too.
+	const ours =
+		reference === undefined
+			? messageFor(response.status)
+			: `Something went wrong in Sift. Reference: ${reference}`;
 	return new ApiError(
 		response.status,
-		inWords ?? messageFor(response.status),
+		inWords ?? ours,
 		detail,
 		response.headers?.get(FIELD_HEADER) ?? undefined,
 		response.headers?.get(CODE_HEADER) === 'asked',
 		inWords !== undefined,
-		body
+		body,
+		reference
 	);
 }
 

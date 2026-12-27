@@ -33,6 +33,8 @@ export class EntitySubject<T extends { id: string }> {
 	/** A failure that is NOT the thing being gone. Kept apart because they are different
 	 * sentences and only one of them is about the library. */
 	unreadable = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 
 	/** Rising, so a slow answer for the subject somebody has navigated AWAY from cannot land
 	 * under the name of the one they are now on. */
@@ -82,7 +84,7 @@ export class EntitySubject<T extends { id: string }> {
 			if (mine !== this.#wanted) return;
 			this.#value = null;
 			this.#shown = null;
-			this.unreadable = !isMissing(error);
+			[this.unreadable, this.failure] = [!isMissing(error), error];
 		} finally {
 			if (mine === this.#wanted) this.settling = false;
 		}

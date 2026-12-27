@@ -116,6 +116,25 @@ it('asks the server for exactly the level chosen', async () => {
 	expect(askedFor()).toBeUndefined();
 });
 
+it('arrives already narrowed to what its address asks to find', async () => {
+	const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
+	await unmount(shown!);
+	get.mockClear();
+	history.replaceState(null, '', `/settings/tasks?show=log&find=${REFERENCE}`);
+	try {
+		shown = mount(ApplicationLog, { target: host });
+		flushSync();
+		await vi.waitFor(() => expect(get).toHaveBeenCalled());
+	} finally {
+		history.replaceState(null, '', '/');
+	}
+
+	expect(host.querySelector<HTMLInputElement>('.words input')?.value).toBe(REFERENCE);
+	const [path, { query }] = get.mock.calls[0] as unknown as [string, { query: object }];
+	expect(path).toBe('/logs');
+	expect(query).toMatchObject({ search: REFERENCE, level: 'error' });
+});
+
 it("draws a day's heading as a band inside the log, never as a group heading with its hairline", () => {
 	// Read from the source: the heading is pinned as the lines scroll, and a group heading there
 	// would draw its hairline with a band of empty ground above it, inside a box that is not a page.

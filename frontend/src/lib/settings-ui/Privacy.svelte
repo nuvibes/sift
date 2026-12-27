@@ -83,13 +83,14 @@
 
 	let prefs = $state<VaultPreferences | null>(null);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 
 	async function load() {
 		try {
 			prefs = await readVaultPreferences();
 			loadFailed = false;
-		} catch {
-			loadFailed = true;
+		} catch (error) {
+			[loadFailed, failure] = [true, error];
 		}
 	}
 
@@ -158,7 +159,7 @@
 	</header>
 
 	{#if loadFailed}
-		<Problem message="These settings couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
 	{:else if prefs}
 		<!--
 			Not about Hidden at all: it is how long the BROWSER stays signed in, which is the outer

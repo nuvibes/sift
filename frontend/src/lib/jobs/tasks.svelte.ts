@@ -63,6 +63,8 @@ class TaskList {
 	view = $state<TasksView | null>(null);
 	/** True when the list could not be read at all. Each door draws its own line about it. */
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	/** Which half of which task's press is in flight, so one button is busy and the rest are not. */
 	pressing = $state<Record<string, At>>({});
 
@@ -113,10 +115,10 @@ class TaskList {
 					try {
 						this.view = await api.get<TasksView>(TASKS);
 						this.failed = false;
-					} catch {
+					} catch (error) {
 						/* The last answer stays on screen. A dropped request says nothing about the
 						   tasks, and blanking every row over it would hide the controls themselves. */
-						this.failed = this.view === null;
+						[this.failed, this.failure] = [this.view === null, error];
 					}
 				} while (this.#again);
 			} finally {

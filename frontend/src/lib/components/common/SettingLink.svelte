@@ -26,17 +26,24 @@
 		section: string;
 		/** The setting's key: the address's fragment, which scrolls to the row and rings it. */
 		setting?: string;
+		/** What the Logs tab is filtered to on arrival. */
+		find?: string;
 		/** The words. Say what is there, not "click here". */
 		children: Snippet;
 	}
 
-	let { section, setting, children }: Props = $props();
+	let { section, setting, find, children }: Props = $props();
 
 	/* The current address, so a link to a moved section still works. */
-	const href = $derived(settingsPath(resolveAddress(section, setting)));
+	const to = $derived({ ...resolveAddress(section, setting), find });
+	const href = $derived(settingsPath(to));
 </script>
 
-<a class="setting-link" {href} onclick={(event) => openSettingsInstead(event, section, setting)}>
+<a
+	class="setting-link"
+	{href}
+	onclick={(event) => openSettingsInstead(event, section, setting, undefined, find)}
+>
 	{@render children()}
 </a>
 

@@ -119,6 +119,7 @@
 	let recap = $state<Recap | null>(null);
 	let missing = $state(false);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 
 	/** How far a card slides in from as it is turned to, in px: a card's width would be a lurch. */
 	const TURN = 32;
@@ -410,7 +411,7 @@
 				recap = null;
 				missing = true;
 			} else {
-				failed = true;
+				[failed, failure] = [true, error];
 			}
 		}
 	}
@@ -476,7 +477,7 @@
 		<Empty scope="page">Sift couldn't find this recap. Your recaps are listed on Insights.</Empty>
 		<BackButton to="/insights" label="Insights" />
 	{:else if failed}
-		<Problem message="This recap couldn't be opened." />
+		<Problem {failure} message="This recap couldn't be opened." />
 	{:else if !recap}
 		<Skeleton shape="block" />
 	{:else}

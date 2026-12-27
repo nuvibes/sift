@@ -86,6 +86,28 @@ def test_an_admin_reads_the_end_of_the_log_oldest_first(client: TestClient, data
     assert found["size_bytes"] > 0
 
 
+def test_a_fault_is_found_by_the_reference_its_answer_carried(
+    client: TestClient, data_dir: Path
+) -> None:
+    """The reference on somebody's screen finds the line, even where its traceback is cut short."""
+    sign_in(client, "admin")
+    reference = "01MAVCFH6DKY83WD2J2A4WV2YS"
+    fault = {
+        "method": "GET",
+        "route": "/api/library/folders",
+        "correlation_id": reference,
+        "event": "http.error",
+        "level": "error",
+        "exception": "Traceback (most recent call last):\n" + "  a frame\n" * 1000,
+    }
+    write_log(data_dir, [json.dumps(fault), json.dumps({"event": "after", "level": "info"})])
+
+    found = client.get("/api/logs", params={"search": reference}).json()["lines"]
+
+    assert len(found) == 1
+    assert "http.error" in found[0]["raw"]
+
+
 def test_a_guest_is_refused(client: TestClient, data_dir: Path) -> None:
     """The control, not a courtesy. A log line carries whatever the line that wrote it passed
     (a library path, a file name) and a guest has no business reading the installation's own

@@ -32,6 +32,7 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	/** The card whose answer is on its way, so nothing else on it can be pressed. */
 	let busy = $state<string | null>(null);
 
@@ -41,8 +42,8 @@
 			const page = await api.get<StudioQuestions>('/stash-boxes/creator-sites');
 			items = page.items;
 			total = page.total;
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		} finally {
 			loading = false;
 		}
@@ -95,7 +96,7 @@
 
 <section>
 	{#if failed}
-		<Problem message="These Sites couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="These Sites couldn't be loaded. Reload the page to try again." />
 	{:else if loading && items.length === 0}
 		<Skeleton lines={3} />
 	{:else if total === 0}

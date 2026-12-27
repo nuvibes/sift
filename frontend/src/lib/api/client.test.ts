@@ -204,6 +204,55 @@ describe('what a failure says', () => {
 	});
 });
 
+describe('a fault in Sift itself', () => {
+	const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
+
+	it('carries the reference its log line has, and says it instead of "Try again"', async () => {
+		respondWith(
+			500,
+			{ detail: 'Something went wrong in Sift.' },
+			{ 'x-correlation-id': REFERENCE }
+		);
+
+		const error = await failure(api.get(ANY_PATH));
+
+		expect(error.reference).toBe(REFERENCE);
+		expect(error.message).toBe(`Something went wrong in Sift. Reference: ${REFERENCE}`);
+	});
+
+	it('has none where the header is missing, or is not one Sift wrote', async () => {
+		for (const id of [undefined, 'from-a-proxy']) {
+			respondWith(500, {}, id === undefined ? {} : { 'x-correlation-id': id });
+
+			const error = await failure(api.get(ANY_PATH));
+
+			expect(error.reference).toBeUndefined();
+			expect(error.message).toBe('Something went wrong in Sift. Try again in a moment.');
+		}
+	});
+
+	it('is the only answer that has one, though every answer carries the header', async () => {
+		for (const status of [404, 409, 503]) {
+			respondWith(status, {}, { 'x-correlation-id': REFERENCE });
+
+			expect((await failure(api.get(ANY_PATH))).reference, String(status)).toBeUndefined();
+		}
+	});
+
+	it("leaves the server's own sentence for the person alone", async () => {
+		respondWith(
+			500,
+			{ detail: "That key couldn't be read." },
+			{ 'x-correlation-id': REFERENCE, 'Sift-Said': 'words' }
+		);
+
+		const error = await failure(api.get(ANY_PATH));
+
+		expect(error.message).toBe("That key couldn't be read.");
+		expect(error.reference).toBeUndefined();
+	});
+});
+
 /** A 401 the server marked as "there is no session", which is the only kind that redirects. */
 function noSession() {
 	return respondWith(401, {}, { 'www-authenticate': 'Session' });

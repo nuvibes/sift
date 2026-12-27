@@ -45,6 +45,7 @@
 	let enabled = $state(false);
 	let status = $state<WatermarkStatus | null>(null);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 	let forgetting = $state(false);
 
 	/* A read already in flight must not undo a press made while it was in flight. */
@@ -72,8 +73,8 @@
 			enabled = Boolean(entries.get(ENABLED_KEY)?.value);
 			status = state;
 			loadFailed = false;
-		} catch {
-			if (mine === generation) loadFailed = true;
+		} catch (error) {
+			if (mine === generation) [loadFailed, failure] = [true, error];
 		}
 	}
 
@@ -190,7 +191,7 @@
 <PaneLede text={COPY.lede} />
 
 {#if loadFailed}
-	<Problem message="These settings couldn't be loaded. Reload the page to try again." />
+	<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
 {:else}
 	<RecognitionPane
 		id="watermarks.status"

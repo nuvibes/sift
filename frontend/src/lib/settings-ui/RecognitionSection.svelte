@@ -73,6 +73,7 @@
 	let semantic = $state<SemanticStatus | null>(null);
 	let watermarks = $state<WatermarkStatus | null>(null);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 
 	const on = (key: string): boolean => Boolean(entries.get(key)?.value);
 
@@ -168,8 +169,8 @@
 			semantic = meaning;
 			watermarks = marks;
 			loadFailed = false;
-		} catch {
-			loadFailed = true;
+		} catch (error) {
+			[loadFailed, failure] = [true, error];
 		}
 	}
 </script>
@@ -210,7 +211,7 @@
 {/snippet}
 
 {#if loadFailed}
-	<Problem message={COPY.failed} />
+	<Problem {failure} message={COPY.failed} />
 {:else}
 	<SettingGroup id="importing.recognition" {heading} help={COPY.help}>
 		{#each said as one (one.key)}

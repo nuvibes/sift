@@ -49,6 +49,7 @@
 	let values = $state<Record<string, unknown>>({});
 	let loading = $state(true);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 
 	/* The switches behind More settings, in the order somebody reads them rather than the order
 	 * they sort in. */
@@ -141,11 +142,11 @@
 			const section = sections.find((one) => one.name === SECTION);
 			// A section that is absent is different from one that is present and empty: absent means
 			// the request did not answer for it, and silence must not read as "there is nothing here".
-			loadFailed = section === undefined;
+			[loadFailed, failure] = [section === undefined, null];
 			entries = section?.settings ?? [];
 			values = Object.fromEntries(entries.map((one) => [one.key, one.value]));
-		} catch {
-			if (mine === asked && first) loadFailed = true;
+		} catch (error) {
+			if (mine === asked && first) [loadFailed, failure] = [true, error];
 		} finally {
 			if (mine === asked) loading = false;
 		}
@@ -215,7 +216,7 @@
 	{#if loading}
 		<Skeleton lines={3} />
 	{:else if loadFailed}
-		<Problem message="These settings couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
 	{:else}
 		<RecognitionPane
 			id="stash-boxes.status"

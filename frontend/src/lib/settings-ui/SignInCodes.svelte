@@ -29,6 +29,7 @@
 
 	let codes = $state<CodesState | null>(null);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 
 	/* Setting up: the password, what the app scans, the first code, then the backup codes. */
 	let password = $state('');
@@ -48,8 +49,8 @@
 		try {
 			codes = await api.get<CodesState>('/auth/codes');
 			loadFailed = false;
-		} catch {
-			loadFailed = true;
+		} catch (error) {
+			[loadFailed, failure] = [true, error];
 		}
 	}
 
@@ -153,7 +154,7 @@
 
 <SettingGroup id="profile.codes" heading={CODES.name} help={backup ? CODES.backup : lede}>
 	{#if loadFailed}
-		<Problem message="Sign-in codes couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="Sign-in codes couldn't be loaded. Reload the page to try again." />
 	{:else if backup}
 		<ol class="backup" aria-label="Backup codes">
 			{#each backup as one (one)}<li>{one}</li>{/each}

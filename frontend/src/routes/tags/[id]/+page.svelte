@@ -369,7 +369,10 @@
 {#if subject.settling}
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
-	<Problem message="That tag couldn't be loaded, but nothing is deleted. Try again in a moment." />
+	<Problem
+		failure={subject.failure}
+		message="That tag couldn't be loaded, but nothing is deleted. Try again in a moment."
+	/>
 {:else if !tag}
 	<Empty scope="page" icon="shoppingmode" title="That tag isn't here">
 		It may have been deleted, or merged into another tag.

@@ -62,8 +62,10 @@
 		app: LogPage | null;
 	}
 
-	let level = $state<Level>('debug');
-	let words = $state('');
+	/* A problem line's link names the line it is about in the address, and that line is an error. */
+	const find = new URLSearchParams(location.search).get('find') ?? '';
+	let level = $state<Level>(find === '' ? 'debug' : 'error');
+	let words = $state(find);
 	let shown = $state<Shown | null>(null);
 	let loading = $state(false);
 	let refused = $state<string | null>(null);
@@ -248,7 +250,7 @@
 	const days = $derived(dayStarts(lines.map(({ line }) => momentOf(line))));
 </script>
 
-<div class="log">
+<div class="log" id="activity.log.lines">
 	<!-- Said only where there are two logs: what each mark stands for, which machine's file it is.
 	     A browser has the library's alone, and its lines wear no mark. -->
 	{#if canReadApp}

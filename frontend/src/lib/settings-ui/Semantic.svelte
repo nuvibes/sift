@@ -79,6 +79,7 @@
 	let enabled = $state(false);
 	let status = $state<SemanticStatus | null>(null);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 	let removing = $state(false);
 	let switchingNow = $state(false);
 	let stoppingSwitch = $state(false);
@@ -116,8 +117,8 @@
 			enabled = Boolean(entries.get(ENABLED_KEY)?.value);
 			status = state;
 			loadFailed = false;
-		} catch {
-			if (mine === generation) loadFailed = true;
+		} catch (error) {
+			if (mine === generation) [loadFailed, failure] = [true, error];
 		}
 	}
 
@@ -280,7 +281,7 @@
 <PaneLede text={COPY.lede} />
 
 {#if loadFailed}
-	<Problem message="These settings couldn't be loaded. Reload the page to try again." />
+	<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
 {:else}
 	<!-- A device that cannot hold the index gets no switch: not a switch that is off, but a
 	     sentence saying no setting will change it. A control that cannot work is worse than an

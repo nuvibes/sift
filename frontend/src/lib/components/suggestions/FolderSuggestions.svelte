@@ -58,6 +58,7 @@
 	let rows = $state<Proposal[]>([]);
 	let loading = $state(true);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	let busy = $state<ReadonlySet<string>>(new Set());
 	const paging = new CardPaging(SUGGESTIONS_PER_PAGE, 'organize.folders');
 
@@ -172,8 +173,8 @@
 			for (const row of rows) stepping(row.id);
 			total = page.total;
 			settle(page.offset, rows[0]?.id);
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		} finally {
 			loading = false;
 		}
@@ -351,7 +352,7 @@
 	{#if loading && rows.length === 0}
 		<Skeleton lines={3} />
 	{:else if failed}
-		<Problem message="Folders couldn't be loaded. Try again in a moment." />
+		<Problem {failure} message="Folders couldn't be loaded. Try again in a moment." />
 	{:else if rows.length === 0}
 		<!-- Empty often because it works: a known person's folder is filed without asking. -->
 		<div class="absence">

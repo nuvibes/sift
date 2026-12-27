@@ -35,7 +35,7 @@
 {#if panel.loading}
 	<Skeleton lines={3} />
 {:else if panel.failed}
-	<Problem message={COPY.cannotLoad} />
+	<Problem failure={panel.failure} message={COPY.cannotLoad} />
 {:else}
 	<SettingGroup heading={COPY.gifs}>
 		{#each gifs as entry (entry.key)}

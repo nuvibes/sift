@@ -28,8 +28,8 @@ interface SettingsModalState {
 }
 
 /** Open settings over the current page, at one section, or at one SETTING. */
-export function openSettings(section: string, key?: string, show?: string): void {
-	const to = resolveAddress(section, key, show);
+export function openSettings(section: string, key?: string, show?: string, find?: string): void {
+	const to = { ...resolveAddress(section, key, show), find };
 	// Changes the address without running the settings route's load, so the page underneath stays
 	// mounted and keeps its scroll.
 	pushState(settingsPath(to), {
@@ -74,11 +74,12 @@ export function openSettingsInstead(
 	event: MouseEvent,
 	section = firstSectionFor(session.isAdmin),
 	key?: string,
-	show?: string
+	show?: string,
+	find?: string
 ): void {
 	if (event.defaultPrevented) return;
 	if (event.button !== 0) return;
 	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	event.preventDefault();
-	openSettings(section, key, show);
+	openSettings(section, key, show, find);
 }

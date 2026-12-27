@@ -55,6 +55,7 @@
 	/* null is not asked yet; an empty list is asked with nothing recorded. */
 	let events = $state<HistoryEvent[] | null>(null);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	/** The event whose undo is in flight, so only its row spins. */
 	let undoing = $state<string | null>(null);
 
@@ -77,9 +78,9 @@
 				events = what;
 				failed = false;
 			}
-		} catch {
+		} catch (error) {
 			// Only a failure for the subject on screen is shown.
-			if (whose(subject, id) === wanted) failed = true;
+			if (whose(subject, id) === wanted) [failed, failure] = [true, error];
 		}
 	}
 
@@ -118,7 +119,7 @@
 <div class="entity-history">
 	<div class="thread">
 		{#if failed}
-			<Problem message="That history couldn't be read." />
+			<Problem {failure} message="That history couldn't be read." />
 		{:else if events === null}
 			<Empty scope="block" busy>Reading what happened{name ? ` to ${name}` : ''}</Empty>
 		{:else}

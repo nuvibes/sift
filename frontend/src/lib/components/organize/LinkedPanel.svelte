@@ -60,6 +60,7 @@
 	let files = $state(0);
 	let loading = $state(true);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 
 	async function load() {
 		failed = false;
@@ -86,8 +87,8 @@
 			paging.land(page.offset);
 			const first = items[0];
 			rememberAnchor(address.url, path, first ? key(first) : null, page.offset);
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		} finally {
 			loading = false;
 		}
@@ -169,7 +170,10 @@
 
 <section>
 	{#if failed}
-		<Problem message="Enriched records couldn't be loaded. Reload the page to try again." />
+		<Problem
+			{failure}
+			message="Enriched records couldn't be loaded. Reload the page to try again."
+		/>
 	{:else if !loading && total === 0 && subject === ''}
 		<Empty scope="page" icon="inventory_2" title="Nothing enriched by a stash-box yet">
 			Every person, Site and tag linked to a stash-box appears here, with the stash-box and the

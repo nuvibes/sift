@@ -114,6 +114,8 @@ export interface SettingsAddress {
 	show?: string;
 	/** The row to ring: a registry key, or the id a hand-written control carries. */
 	key?: string;
+	/** What the Logs tab is filtered to on arrival. */
+	find?: string;
 }
 
 /** Addresses that do not name a section any more, and what answers their question now. */
@@ -267,11 +269,15 @@ export function resolveAddress(section: string, key?: string, show?: string): Se
 	return landed;
 }
 
-/** The path an address is written as: `/settings/{section}?show={tab}#{key}`. */
+/** The path an address is written as: `/settings/{section}?show={tab}&find={words}#{key}`. */
 export function settingsPath(address: SettingsAddress): string {
-	const tab = address.show ? `?show=${encodeURIComponent(address.show)}` : '';
+	const asked = (['show', 'find'] as const).flatMap((name) => {
+		const value = address[name];
+		return value ? [`${name}=${encodeURIComponent(value)}`] : [];
+	});
+	const query = asked.length > 0 ? `?${asked.join('&')}` : '';
 	const row = address.key ? `#${address.key}` : '';
-	return `/settings/${address.section}${tab}${row}`;
+	return `/settings/${address.section}${query}${row}`;
 }
 
 /** Which section draws the settings the SERVER files under each of its section names. */

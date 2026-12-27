@@ -54,6 +54,7 @@
 	let items = $state<ListedOne[] | null>(null);
 	let total = $state(0);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	const few = new FirstFew(() => total, { held: () => items?.length ?? 0, fetch: () => read() });
 
 	async function open(): Promise<void> {
@@ -72,8 +73,8 @@
 			const known = new Set(held.map((one) => one.key));
 			items = [...held, ...answer.items.filter((one) => !known.has(one.key))];
 			total = answer.items.length > 0 ? answer.total : items.length;
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		}
 	}
 </script>
@@ -82,7 +83,7 @@
 
 {#snippet page()}
 	{#if failed}
-		<Problem message="Couldn't load the list. Go back and open the list again." />
+		<Problem {failure} message="Couldn't load the list. Go back and open the list again." />
 	{:else if items === null}
 		<Skeleton lines={3} />
 	{:else if items.length === 0}

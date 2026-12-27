@@ -16,6 +16,7 @@
 	/* Held in a store, so coming back to this screen draws the last board immediately. */
 	const found = $derived<Board | null>(heldBoard.found);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	/* Refused, apart from failed: a guest's 403 is not worth trying again. */
 	let refused = $state(false);
 
@@ -57,7 +58,7 @@
 			if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
 				refused = true;
 			} else {
-				failed = true;
+				[failed, failure] = [true, error];
 			}
 		}
 	}
@@ -96,7 +97,7 @@
 	{:else if refused}
 		<p class="quiet">Only an admin of this library can use Organize.</p>
 	{:else if failed}
-		<Problem message="Sift couldn't load this page. Try again in a moment." />
+		<Problem {failure} message="Sift couldn't load this page. Try again in a moment." />
 	{:else}
 		{#if nothingWaiting}
 			<!--

@@ -32,6 +32,7 @@
 	let files = $state<File[] | null>(null);
 	let more = $state<{ key: string; total: number }[]>([]);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 
 	async function open(): Promise<void> {
 		drilldown.open(COPY.leftOutPage(title), page, COPY.leftOutDoor);
@@ -53,8 +54,8 @@
 			more = pages
 				.map((answer, at) => ({ key: products[at].key, total: answer.total }))
 				.filter((one) => one.total > SHOWN);
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		}
 	}
 
@@ -68,7 +69,7 @@
 
 {#snippet page()}
 	{#if failed}
-		<Problem message={COPY.leftOutCannotLoad} />
+		<Problem {failure} message={COPY.leftOutCannotLoad} />
 	{:else if files === null}
 		<Skeleton lines={3} />
 	{:else}

@@ -233,7 +233,10 @@
 										/>
 									{/if}
 									{#if thread.failed}
-										<Problem message="Sift couldn't read this file's history." />
+										<Problem
+											failure={thread.failure}
+											message="Sift couldn't read this file's history."
+										/>
 									{:else if thread.events === null}
 										<Empty scope="block" busy>Reading the history of {name}</Empty>
 									{:else}

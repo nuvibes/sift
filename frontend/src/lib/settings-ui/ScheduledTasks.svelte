@@ -179,7 +179,7 @@
 	{:else if taskList.failed}
 		<!-- Deliberately not "nothing is scheduled". A request that failed says nothing about what
 		     runs, and the reassuring reading of silence here is the wrong one. -->
-		<Problem message={COPY.cannotLoad} />
+		<Problem failure={taskList.failure} message={COPY.cannotLoad} />
 	{:else}
 		<Importing rows={settingRows} after={otherTasks} />
 	{/if}

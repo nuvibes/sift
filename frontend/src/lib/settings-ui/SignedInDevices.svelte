@@ -17,6 +17,7 @@
 
 	let devices = $state<SignedIn[]>([]);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 	let ending = $state<string | null>(null);
 	const ordered = $derived(
 		[...devices].sort((a, b) => Number(b.current) - Number(a.current) || b.last_seen - a.last_seen)
@@ -32,8 +33,8 @@
 			const answer = await api.get<SignedIn[]>('/auth/sessions');
 			devices = Array.isArray(answer) ? answer : [];
 			loadFailed = false;
-		} catch {
-			loadFailed = true;
+		} catch (error) {
+			[loadFailed, failure] = [true, error];
 		}
 	}
 
@@ -87,7 +88,7 @@
 
 <SettingGroup id="profile.devices" heading={DEVICES.name} help={DEVICES.help}>
 	{#if loadFailed}
-		<Problem message="These devices couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="These devices couldn't be loaded. Reload the page to try again." />
 	{:else}
 		{#each steps.of(ordered) as device (device.id)}
 			{@render row(device)}

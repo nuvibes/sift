@@ -11,6 +11,7 @@
 
 	let found = $state<FailedSignIns | null>(null);
 	let loadFailed = $state(false);
+	let failure: unknown = $state(null);
 
 	const HOUR_SECONDS = 3600;
 	const hours = $derived(found?.outside_hours ?? []);
@@ -19,8 +20,8 @@
 	onMount(async () => {
 		try {
 			found = await api.get<FailedSignIns>('/auth/failed');
-		} catch {
-			loadFailed = true;
+		} catch (error) {
+			[loadFailed, failure] = [true, error];
 		}
 	});
 </script>
@@ -50,7 +51,7 @@
 {/snippet}
 
 {#if loadFailed}
-	<Problem message={FAILED.unread} />
+	<Problem {failure} message={FAILED.unread} />
 {:else if found}
 	<FactRow
 		label={FAILED.name}

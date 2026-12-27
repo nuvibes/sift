@@ -41,14 +41,15 @@
 	let taking = $state<string | null>(null);
 	let loading = $state(true);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 
 	async function load() {
 		loading = true;
 		failed = false;
 		try {
 			filed = (await filedWithoutAsking()) as Filed[];
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		} finally {
 			loading = false;
 		}
@@ -148,6 +149,7 @@
 		<Skeleton lines={3} />
 	{:else if failed}
 		<Problem
+			{failure}
 			message="Folders added without asking couldn't be loaded. Reload the page to try again."
 		/>
 	{:else if filed.length === 0}

@@ -17,6 +17,8 @@ export class PeriodAnswer {
 	/** Bumped when a period's answer lands, never by a re-read: a screen's arrival keys on it. */
 	arrival = $state(0);
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 	loading = $state(true);
 
 	#place: () => Place;
@@ -40,9 +42,9 @@ export class PeriodAnswer {
 					this.arrival += 1;
 					this.loading = false;
 				})
-				.catch(() => {
+				.catch((error: unknown) => {
 					if (!current) return;
-					this.failed = true;
+					[this.failed, this.failure] = [true, error];
 					this.loading = false;
 				});
 			return () => {

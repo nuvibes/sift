@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount } from 'svelte';
-import { reactiveProps } from '$lib/design/testing.svelte';
+import { ApiError } from '$lib/api/client';
+import { reactiveProps, words } from '$lib/design/testing.svelte';
+import { session, type Viewer } from '$lib/shell/session.svelte';
 import Problem from './Problem.svelte';
 
 /*
@@ -20,12 +22,13 @@ let host: HTMLElement;
 
 afterEach(() => {
 	host?.remove();
+	session.viewer = undefined;
 });
 
-function render(message: string | null | undefined) {
+function render(message: string | null | undefined, failure?: unknown) {
 	host = document.createElement('div');
 	document.body.append(host);
-	mount(Problem, { target: host, props: reactiveProps({ message }) as never });
+	mount(Problem, { target: host, props: reactiveProps({ message, failure }) as never });
 	flushSync();
 	return host.querySelector('p');
 }
@@ -47,6 +50,49 @@ describe('what it says and how it says it', () => {
 		expect(render(null)).toBeNull();
 		expect(render(undefined)).toBeNull();
 		expect(render('')).toBeNull();
+	});
+});
+
+describe('a fault in Sift itself, which its log can explain', () => {
+	const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
+	const OWN = "Folders couldn't be loaded. Try again in a moment.";
+	const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}`;
+	const fault = () =>
+		new ApiError(500, SAID, undefined, undefined, false, false, undefined, REFERENCE);
+	const signedInAs = (role: Viewer['role']) => (session.viewer = { id: 'u1', role } as Viewer);
+
+	it('gives an admin the reference and a way to its line in the log', () => {
+		signedInAs('admin');
+		const line = render(OWN, fault());
+
+		expect(words(line)).toBe(`${SAID} Open the log`);
+		expect(line?.getAttribute('role')).toBe('alert');
+		expect(line?.querySelector('a')?.getAttribute('href')).toBe(
+			`/settings/tasks?show=log&find=${REFERENCE}#activity.log.lines`
+		);
+	});
+
+	it('gives a guest the reference and no door they cannot open', () => {
+		signedInAs('guest');
+		const line = render(OWN, fault());
+
+		expect(words(line)).toBe(SAID);
+		expect(line?.querySelector('a')).toBeNull();
+	});
+
+	it("keeps the screen's own sentence for every other failure", () => {
+		signedInAs('admin');
+		for (const other of [undefined, null, new Error('no'), new ApiError(503, 'Busy.')]) {
+			const line = render(OWN, other);
+			expect(words(line)).toBe(OWN);
+			expect(line?.querySelector('a')).toBeNull();
+			host.remove();
+		}
+	});
+
+	it('draws nothing for a failure the screen no longer shows', () => {
+		signedInAs('admin');
+		expect(render(null, fault())).toBeNull();
 	});
 });
 

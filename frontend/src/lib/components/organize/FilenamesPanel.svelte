@@ -62,6 +62,7 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	/* Paged as every Organize list, the page in the address (`from`, `near`). */
 	const paging = new CardPaging(PER_PAGE);
 	const path = address.url.pathname;
@@ -93,8 +94,8 @@
 			// In the same synchronous turn as the rows. See `CardPaging.land`.
 			paging.land(page.offset);
 			rememberAnchor(address.url, path, groups[0]?.username_id, page.offset);
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		} finally {
 			loading = false;
 		}
@@ -207,6 +208,7 @@
 		<Skeleton lines={3} />
 	{:else if failed}
 		<Problem
+			{failure}
 			message="Files enriched from filenames couldn't be loaded. Reload the page to try again."
 		/>
 	{:else if groups.length === 0}

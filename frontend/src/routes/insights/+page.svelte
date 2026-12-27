@@ -105,7 +105,7 @@
 		<RecapAnnouncement />
 
 		{#if failed}
-			<Problem message={INSIGHTS_WORDS.failed} />
+			<Problem failure={read.failure} message={INSIGHTS_WORDS.failed} />
 		{:else}
 			<Board {tiles} {statsAt} {ground} stale={loading && answer !== null} />
 		{/if}

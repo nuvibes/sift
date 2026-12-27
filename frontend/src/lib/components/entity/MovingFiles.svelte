@@ -27,6 +27,7 @@
 	let open = $state(false);
 	let files = $state<{ id: string; name: string }[]>([]);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 	/** Which thing going is read next, and from where; past the last, all is read. */
 	let at = $state(0);
 	let offset = 0;
@@ -60,8 +61,8 @@
 					offset = 0;
 				}
 			}
-		} catch {
-			failed = true;
+		} catch (error) {
+			[failed, failure] = [true, error];
 		}
 	}
 
@@ -89,7 +90,7 @@
 					{ids.length > 1 ? "are counted twice or can't be listed here" : "can't be listed here"}
 				</p>
 			{/if}
-			<Problem message={failed ? "The files couldn't be loaded. Try again." : null} />
+			<Problem {failure} message={failed ? "The files couldn't be loaded. Try again." : null} />
 		{/if}
 	</div>
 </div>

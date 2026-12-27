@@ -64,6 +64,7 @@
 	let loading = $state(true);
 	let missing = $state(false);
 	let failed = $state(false);
+	let failure: unknown = $state(null);
 
 	/* Raised by each read, so a slower one for a chain since left is dropped. */
 	let asked = 0;
@@ -80,7 +81,7 @@
 		} catch (error) {
 			if (ask !== asked) return;
 			missing = isMissing(error);
-			failed = !missing;
+			[failed, failure] = [!missing, error];
 			group = null;
 		} finally {
 			if (ask === asked) loading = false;
@@ -150,7 +151,7 @@
 			to decide are in Duplicates.
 		</Empty>
 	{:else if failed}
-		<Problem message="That chain couldn't be loaded. Try again in a moment." />
+		<Problem {failure} message="That chain couldn't be loaded. Try again in a moment." />
 	{:else if group}
 		{@const chain = group}
 		<p class="closeness">{describeCloseness(chain)}</p>

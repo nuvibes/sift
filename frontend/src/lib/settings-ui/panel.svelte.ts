@@ -14,6 +14,8 @@ export class SettingsPanel {
 	loading = $state(true);
 	/** True when the settings could not be read at all. A pane draws its own line about it. */
 	failed = $state(false);
+	/** What was caught, for the problem line. */
+	failure = $state<unknown>(null);
 
 	/** Live values by key, so a row can be given one and a rollback can put one back. */
 	#values = $state<Record<string, unknown>>({});
@@ -52,9 +54,9 @@ export class SettingsPanel {
 				else this.#written.delete(key);
 			}
 			this.#values = values;
-		} catch {
+		} catch (error) {
 			// A re-read that fails leaves the pane as drawn.
-			if (first) this.failed = true;
+			if (first) [this.failed, this.failure] = [true, error];
 		} finally {
 			if (!this.failed) this.#drawn = true;
 			this.loading = false;

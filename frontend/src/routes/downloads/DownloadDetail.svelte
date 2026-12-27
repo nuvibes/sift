@@ -73,6 +73,7 @@
 	const keptWhich = $derived(lost > 0 && Boolean(item.left_out_name));
 	let leftOut = $state<LeftOut[]>([]);
 	let unread = $state(false);
+	let failure: unknown = $state(null);
 	const steps = new FirstFew(() => leftOut.length);
 	const id = $derived(item.id);
 	$effect(() => {
@@ -83,9 +84,9 @@
 				leftOut = page.left_out;
 				unread = false;
 			},
-			() => {
+			(error: unknown) => {
 				files = [];
-				unread = true;
+				[unread, failure] = [true, error];
 			}
 		);
 	});
@@ -286,7 +287,10 @@
 						? "1 file. Sift didn't keep the file's name when the download finished."
 						: `${counted(lost)} files. Sift didn't keep the files' names when the download finished.`}
 				{:else if unread}
-					<Problem message="The files left out couldn't be loaded. Reload the page to try again." />
+					<Problem
+						{failure}
+						message="The files left out couldn't be loaded. Reload the page to try again."
+					/>
 				{:else}
 					<ul class="losses">
 						{#each steps.of(leftOut) as one, at (at)}

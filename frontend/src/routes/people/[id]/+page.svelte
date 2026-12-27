@@ -622,6 +622,7 @@
 	<Skeleton lines={3} />
 {:else if subject.unreadable}
 	<Problem
+		failure={subject.failure}
 		message="That person couldn't be loaded, but nothing is deleted. Try again in a moment."
 	/>
 {:else if !person}
