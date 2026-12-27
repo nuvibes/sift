@@ -305,7 +305,7 @@ def _a_twin(client: TestClient, scene: Scene) -> str:
     vector = pack(person_vector(0))
     write(
         db_path(client),
-        [("INSERT INTO people (id, name, created_at) VALUES (?, 'Ada Bright', 0)", (twin,))]
+        [("INSERT INTO people (id, name, created_at) VALUES (?, 'Ada Lumen', 0)", (twin,))]
         + [
             (
                 "INSERT INTO face_references (id, person_id, crop_digest, embedding, quality,"
@@ -329,7 +329,7 @@ def test_the_card_the_no_and_the_undo_over_the_wire(client: TestClient, scene: S
     assert (card["kind"], round(card["best"], 2)) == ("pair", 1.0)
     assert {one["id"]: one["name"] for one in card["pair"]} == {
         scene.person: "Ada Lovelace",
-        twin: "Ada Bright",
+        twin: "Ada Lumen",
     }
     body = {"person_id": scene.person, "other_person_id": twin}
     done = client.post("/api/faces/different-people", json=body)

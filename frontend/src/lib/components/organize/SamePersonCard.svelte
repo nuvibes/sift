@@ -26,7 +26,7 @@
 
 	const told = $derived(
 		`Their pictures are ${Math.round((card.best ?? 0) * 100)}% alike. ` +
-			'If they are the same person, you can merge them into one.'
+			"If they're the same person, you can merge them into one."
 	);
 
 	/** The faces named as one of them, to look through. */
@@ -77,11 +77,11 @@
 </DecisionCard>
 
 <style>
-	/* The strip's six columns shared by two, as on a card of two groups. */
+	/* The strip's six columns shared by two, apart enough that one's faces never read as the other's. */
 	.two {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-1);
+		gap: var(--space-4);
 	}
 
 	/* As tall as two rows of crops: two of the block's three columns, and square. */
@@ -112,7 +112,9 @@
 
 	.face {
 		flex: none;
+		overflow: hidden;
 		inline-size: var(--space-6);
+		border-radius: var(--radius-full);
 	}
 
 	.name {

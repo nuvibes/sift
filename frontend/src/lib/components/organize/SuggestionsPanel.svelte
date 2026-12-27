@@ -122,8 +122,8 @@
 	reloadOnLibraryChange(() => load());
 
 	$effect(() => {
-		/* A noun, as `PagerProps.noun` asks: an empty tab reads "No faces to confirm". */
-		onpaging?.(paging.asPager(people.length, total, 'faces to confirm'));
+		/* A noun, as `PagerProps.noun` asks: an empty tab reads "No questions". */
+		onpaging?.(paging.asPager(people.length, total, 'questions'));
 	});
 	onDestroy(() => {
 		onpaging?.(null);
@@ -147,6 +147,10 @@
 	/** Where one person's proposals are looked at; `from` names this tab for the way back. */
 	function reviewHref(person: ToCheckItem): string {
 		return `/organize/known-people/${encodeURIComponent(person.id)}?show=suggested&via=faces`;
+	}
+
+	function personHref(id: string): string {
+		return `/people/${encodeURIComponent(id)}`;
 	}
 
 	/* Refuse every proposal for one person in one press; nothing goes up but the person. */
@@ -267,6 +271,14 @@
 	/>
 {/snippet}
 
+<!-- Whom else they look like, the most alike: said even where the reasons before it say nothing. -->
+{#snippet alsoLike(person: ToCheckItem)}
+	{#if person.also_like}
+		{@const { id, name } = person.also_like}
+		{' '}Also looks like <a href={personHref(id)}>{name}</a>.
+	{/if}
+{/snippet}
+
 <section class="panel">
 	<!-- Only while nothing is on screen yet, so a reload does not blink. -->
 	{#if loading && people.length === 0}
@@ -315,7 +327,9 @@
 							<!-- How close the best came, on the line a group card ticks on. -->
 							<p class="facts">{surest(person) ?? ''}</p>
 							{#snippet question()}{asked(person)}{/snippet}
-							{#snippet detail()}{whyAsked(person.person_name ?? '', person.asked)}{/snippet}
+							{#snippet detail()}
+								{whyAsked(person.person_name ?? '', person.asked)}{@render alsoLike(person)}
+							{/snippet}
 							<!--
 							Yes leads; the whole refusal and a door to look first sit behind the
 							chevron.

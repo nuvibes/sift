@@ -139,7 +139,7 @@ it('comes back to the page it was left on, asking once, with the pager saying wh
 		offset: 24,
 		shown: 24,
 		total: LISTED,
-		noun: 'faces to confirm'
+		noun: 'questions'
 	});
 });
 

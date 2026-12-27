@@ -157,6 +157,27 @@ describe('a person', () => {
 	);
 });
 
+describe('whom else a person looks like', () => {
+	const like = { ...PERSON, also_like: { id: 'p2', name: 'Bryn Calloway' } };
+	const detail = () => host.querySelector<HTMLElement>('.detail');
+
+	it('is said and linked where the likeness is the only reason, which says nothing itself', async () => {
+		await render({ ...like, asked: [{ by: 'match', faces: 4 }] });
+		expect(words(detail()!)).toBe('Also looks like Bryn Calloway.');
+		expect(detail()!.querySelector('a')?.getAttribute('href')).toBe('/people/p2');
+	});
+
+	it('follows the other reasons, and is left out where there is nobody', async () => {
+		const asked = [{ by: 'undone', faces: 4 }];
+		await render({ ...like, asked }, { ...PERSON, id: 'p3', asked, also_like: null });
+		const said = [...host.querySelectorAll<HTMLElement>('.detail')].map((one) => words(one));
+		expect(said).toEqual([
+			'4 had a match undone. Also looks like Bryn Calloway.',
+			'4 had a match undone.'
+		]);
+	});
+});
+
 describe('a card of groups', () => {
 	it('sends the ticked groups and the faces it showed', async () => {
 		mocks.confirmGroups.mockResolvedValue({ changed: 1, offered: 0, decision_id: 'r2' });
