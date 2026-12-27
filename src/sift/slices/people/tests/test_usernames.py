@@ -911,3 +911,20 @@ def test_undoing_it_leaves_a_person_somebody_rated(client: TestClient) -> None:
         "Newcomer stays, because something else in your library is kept for Newcomer"
     )
     assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1
+
+
+def test_undoing_it_removes_a_person_the_join_had_given_another_name(client: TestClient) -> None:
+    """The username was written on them as another name, and the Undo takes that off again: its
+    own acts never hold the person."""
+    sign_in(client)
+    username = make_username(client, "SomeSite", "nell_online")
+    person = _new_from(client, username)
+    assert client.get(f"/api/people/{person}/aliases").json() != []
+
+    undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert (
+        undone.json()["said"]
+        == "Newcomer is removed too, because nothing else was filed for Newcomer"
+    )
+    assert read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,)) == []

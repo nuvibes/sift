@@ -13,9 +13,10 @@ from sift.kernel.db import Connection
 #: On a press's record: it made the person it is about, so its Undo lets them go.
 MADE_FOR_THIS = "made_person"
 
-#: The acts that are the press itself and its Undo: a naming's record, a join's, the join taken
-#: off. What any of them left standing is a row, and a row holds.
-_THE_PRESS = ("decided", "linked", "unlinked")
+#: The acts that are the press itself and its Undo: a naming's record, a join's, the join and the
+#: name it wrote taken off. What any of them left standing is a row, and a row holds; a removal
+#: leaves none.
+_THE_PRESS = ("decided", "linked", "unlinked", "removed")
 
 _FILED = "SELECT COUNT(*) AS total FROM asset_people WHERE person_id = ?"
 
