@@ -173,14 +173,12 @@ describe('naming a face', () => {
 	});
 
 	it('says how many more were grouped with it, with a way to their page', async () => {
-		faces.named = { changed: 1, skipped: 0, offered: 4 };
+		faces.named = { changed: 5, skipped: 0, offered: 0 };
 		await strip();
 
 		await nameAs('Fenn Marchetti');
 
-		expect(said.map(text)[0]).toContain(
-			'4 more faces from the same group need your input on their page.'
-		);
+		expect(said.map(text)[0]).toContain('4 more faces from the same group are named too.');
 	});
 
 	it('says when the face already had a name', async () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* "These groups may be her": the unnamed groups that may be one person, closest first. Yes takes
-	 * the ticked groups (the shown faces confirmed, the rest asked), No refuses every group as her;
+	 * the ticked groups (the shown faces confirmed, the rest named), No refuses every group as her;
 	 * the ticks are held here only. A group's crops open its face-by-face review. */
 	import { goto } from '$app/navigation';
 

@@ -564,7 +564,7 @@ async def test_a_confirmed_face_becomes_one_of_that_persons_references(
     assert (await store.track(track.id)).attribution is Attribution.CONFIRMED  # type: ignore[union-attr]
 
 
-async def test_a_face_refused_as_her_is_not_offered_as_her_groups_question(
+async def test_a_face_refused_as_her_is_not_named_with_her_group(
     service: FaceService,
     store: Store,
     temp_db: Database,
@@ -573,8 +573,8 @@ async def test_a_face_refused_as_her_is_not_offered_as_her_groups_question(
     clip: Ingested,
     other_clip: Ingested,
 ) -> None:
-    """Naming a group from its card offers the rest of the group as her questions, except a face
-    somebody already answered "not her" about: the No stands."""
+    """Naming a group from its card names the rest of the group, except a face somebody already
+    answered "not her" about: the No stands."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])

@@ -202,8 +202,8 @@
 	const personChoices = $derived(peopleStore.items.map(personRow));
 
 	/**
-	 * One face, one person; the rest of its group is offered on that person's wall, never confirmed
-	 * unseen. `changed` is read: the server skips a face that already carries somebody.
+	 * One face, one person; the rest of its group is named with it, which `changed` counts, and it is
+	 * read: the server skips a face that already carries somebody.
 	 */
 	async function nameIt(chosen: Choice[]) {
 		const face = aimed;
@@ -217,14 +217,14 @@
 				announceSkipped(done, 'face');
 			} else if (done.changed === 0) {
 				toasts.show('That face already has a name', { tone: 'info' });
-			} else if (done.offered > 0) {
+			} else if (done.changed > 1) {
 				toasts.show(
 					[
 						'That face is ',
 						thing('person', who.id, who.name),
-						done.offered === 1
-							? '. 1 more face from the same group needs your input on their page.'
-							: `. ${counted(done.offered)} more faces from the same group need your input on their page.`
+						done.changed === 2
+							? '. 1 more face from the same group is named too.'
+							: `. ${counted(done.changed - 1)} more faces from the same group are named too.`
 					],
 					{
 						tone: 'success',

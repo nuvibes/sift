@@ -358,7 +358,7 @@ class FacesDecided(BulkWriteDone):
     person_id: str | None = None
     #: The person's name as the viewer may read it.
     person_name: str | None = None
-    #: Other faces of the same group offered the name, not decided.
+    #: Other faces of the same group asked about as her, not decided.
     offered: int = 0
     #: The receipt this press wrote, so the screen can offer Undo.
     decision_id: str | None = None

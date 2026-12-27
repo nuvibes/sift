@@ -161,15 +161,14 @@ def test_naming_faces_as_somebody_this_account_cannot_see_is_a_404(
     assert answer.status_code == 404
 
 
-def test_naming_a_face_can_offer_the_rest_of_its_group_as_the_same_person(
+def test_naming_a_face_can_name_the_rest_of_its_group_as_the_same_person(
     client: TestClient, scene: Scene
 ) -> None:
     """The other half of the route, reached with `whole_group`.
 
     Naming one face out of twenty and leaving nineteen in the pile ignores work somebody has
-    already done, so the rest of the group is OFFERED as the same person, suggested rather than
-    confirmed, because nobody has looked at them. What is asserted here is the route reaching that
-    call at all; what the two halves mean is proved against the service next door.
+    already done, so the rest of the group is named as the same person. What is asserted here is the
+    route reaching that call at all; what the two halves mean is proved against the service.
     """
     turn_on(client)
     make_pile(client, scene)

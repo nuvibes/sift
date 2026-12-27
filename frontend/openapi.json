@@ -46615,7 +46615,7 @@
     },
     "/api/faces/may-be/{person_id}/confirm": {
       "post": {
-        "description": "Yes on a \"these groups may be her\" card: the faces shown are confirmed, the rest offered.\n\n`pile_ids` are the groups left ticked and `track_ids` the faces the card showed; both are\nnarrowed to what the card offers NOW (`FaceService.confirm_groups`). A Yes naming no faces is\nrefused. A re-match is asked for afterwards.\nA person this user may not be told about answers \"nothing changed\", never 404.",
+        "description": "Yes on a \"these groups may be her\" card: the faces shown are confirmed, the rest named.\n\n`pile_ids` are the groups left ticked and `track_ids` the faces the card showed; both are\nnarrowed to what the card offers NOW (`FaceService.confirm_groups`). A Yes naming no faces is\nrefused. A re-match is asked for afterwards.\nA person this user may not be told about answers \"nothing changed\", never 404.",
         "operationId": "confirm_groups_api_faces_may_be__person_id__confirm_post",
         "parameters": [
           {

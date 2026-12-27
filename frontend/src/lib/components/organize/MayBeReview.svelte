@@ -9,10 +9,8 @@
 	 *
 	 * The answers are the card's own doors, so nothing here is a second way to say the same thing:
 	 *
-	 *   Yes on a face, or on the page:  `confirmGroups` with those faces. They are confirmed (they
-	 *                                   are the ones somebody looked at) and the rest of the group
-	 *                                   is offered as questions about her, which is where the review
-	 *                                   carries on: her own Needs your input.
+	 *   Yes on a face, or on the page:  `confirmGroups` with those faces. They are confirmed, and
+	 *                                   the rest of the group is named with them.
 	 *   No on a face:                   `rejectFace`. That face is not her, remembered, and it stays
 	 *                                   in its group for somebody to name.
 	 *   No, none of this group:         `refuseGroups`, the card's own No for this one group.
@@ -86,11 +84,6 @@
 	   so each answer is one label that starts with its Yes or No. */
 	const who = $derived(name ?? 'them');
 
-	/* Where the rest of the review goes once a Yes has offered the others to her. */
-	const herReview = $derived(
-		`/organize/known-people/${encodeURIComponent(personId)}?show=suggested&via=${FROM}`
-	);
-
 	/* The newest read is the only one drawn. One asked for before a No would bring that face back. */
 	let asks = 0;
 
@@ -153,8 +146,7 @@
 		if (!loading && busy === null) void load();
 	});
 
-	/* A Yes on some of the faces: those are confirmed, and the rest of the group becomes questions
-	   about her, so the review carries on in her own list when anything was offered. */
+	/* A Yes on any of the faces names the whole group, less the faces already answered No. */
 	async function agree(ids: readonly string[], who: string) {
 		if (busy || ids.length === 0) return;
 		busy = who;
@@ -163,10 +155,8 @@
 			const answer = await confirmGroups(personId, [pileId], ids);
 			const named =
 				answer.changed === 1 ? 'One face is named' : `${counted(answer.changed)} faces are named`;
-			const more =
-				answer.offered > 0 ? `. ${counted(answer.offered)} more are waiting for your answer` : '';
-			decided(`${named}${more}`, answer.decision_id ?? null);
-			if (here(asked)) await goto(answer.offered > 0 ? herReview : `/organize/${FROM}`);
+			decided(named, answer.decision_id ?? null);
+			if (here(asked)) await goto(`/organize/${FROM}`);
 		} catch {
 			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
 		} finally {

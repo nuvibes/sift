@@ -361,25 +361,31 @@ class IgnoredRecords(_FaceQueue):
         return ignored_said(recorded)
 
 
+def _ids(held: object) -> list[str]:
+    """A receipt's list of faces; empty where it kept none."""
+    return [str(one) for one in held] if isinstance(held, list) else []
+
+
 async def _as_found_now(service: FaceService, recorded: dict[str, Any]) -> dict[str, Any]:
     """A receipt's payload with every face it names by the id that face goes by now.
 
     The `cover` is not read through: a cover keeps naming the face it was cut from.
     """
-    named = [str(one) for one in recorded.get("track_ids") or []]
-    offered = recorded.get("offered")
-    offered_ids = [str(one) for one in offered] if isinstance(offered, list) else []
+    lists = {
+        key: _ids(recorded[key])
+        for key in ("track_ids", "offered", "matched")
+        if isinstance(recorded.get(key), list)
+    }
     maps = [
         key
         for key in ("confidence", "attribution", "references", "named_before", "named_at")
         if isinstance(recorded.get(key), dict)
     ]
     keys = [str(one) for key in maps for one in recorded[key]]
-    live = await service.live_ids([*named, *offered_ids, *keys])
+    live = await service.live_ids([*(one for ids in lists.values() for one in ids), *keys])
     out = dict(recorded)
-    out["track_ids"] = [live.get(one, one) for one in named]
-    if isinstance(offered, list):
-        out["offered"] = [live.get(one, one) for one in offered_ids]
+    for key, ids in lists.items():
+        out[key] = [live.get(one, one) for one in ids]
     for key in maps:
         out[key] = {live.get(str(one), str(one)): value for one, value in recorded[key].items()}
     return out
@@ -487,10 +493,7 @@ class IdentifiedRecords(_FaceQueue):
             person_id, removed, since=receipt_id
         )
         # Where it took her last picture, the questions about her go back to nobody.
-        offered = recorded.get("offered")
-        own = (
-            [*track_ids, *(str(one) for one in offered)] if isinstance(offered, list) else track_ids
-        )
+        own = [*track_ids, *_ids(recorded.get("offered")), *_ids(recorded.get("matched"))]
         if removed and await self._service.return_questions(person_id, leaving=own):
             moved = True
         # A gallery that lost or gained pictures matches differently.
@@ -534,11 +537,12 @@ class IdentifiedRecords(_FaceQueue):
             return await self._reverse_agreement(recorded, act, person_id, track_ids, made)
         if act == NAMED_GROUPS:
             # A may-be Yes: back to nobody, and any name a disagreement's Yes took off goes back on.
-            offered = recorded.get("offered")
+            # An older one asked about the rest of the group (`offered`) instead of naming it.
             back = await self._service.unname_groups(
                 person_id,
                 track_ids,
-                [str(one) for one in offered] if isinstance(offered, list) else [],
+                _ids(recorded.get("offered")),
+                matched=_ids(recorded.get("matched")),
                 made=made,
             )
             before = recorded.get("named_before")

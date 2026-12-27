@@ -3,7 +3,7 @@
 
 The review list's one question about several GROUPS together (`ToCheckKind.MAY_BE`): each unnamed
 group whose middle comes within `tuning.GROUP_ASK` of somebody's pictures, or that her folder
-proposes, on one card per person, closest first. Yes confirms the faces the card showed and offers
+proposes, on one card per person, closest first. Yes confirms the faces the card showed and names
 the rest of each group; No refuses every face of the groups as her, which outlasts a regrouping.
 Both write one receipt, and both are taken back by it.
 """
@@ -319,7 +319,7 @@ async def test_her_folders_group_joins_her_card_ticked_with_its_reason(
 # --- the two answers -----------------------------------------------------------------------------
 
 
-async def test_yes_confirms_the_faces_shown_offers_the_rest_and_undo_groups_them_again(
+async def test_yes_confirms_the_faces_shown_names_the_rest_and_undo_groups_them_again(
     service: FaceService,
     store: Store,
     temp_db: Database,
@@ -337,18 +337,19 @@ async def test_yes_confirms_the_faces_shown_offers_the_rest_and_undo_groups_them
 
     run = await service.confirm_groups(admin, person, [pile], shown)
 
-    assert (run.changed, run.offered) == (2, 3)
+    assert (run.changed, run.offered) == (5, 0)
     after = await store.tracks(faces)
     assert all(after[one].attribution is Attribution.CONFIRMED for one in shown)
     assert all(
-        after[one].person_id == person and after[one].attribution is Attribution.SUGGESTED
+        after[one].person_id == person and after[one].attribution is Attribution.MATCHED
         for one in rest
-    ), "the faces nobody was shown are asked about, never confirmed"
+    ), "the faces nobody was shown are named, never confirmed"
     assert await store.reference_count(person) == references + 2
     receipts, _total = await written.recent(limit=5, offset=0)
     [receipt] = [one for one in receipts if one.id == run.decision_id]
     assert receipt.title == "You said 1 group is Ada Lovelace"
-    assert "waiting under Needs your input" in receipt.detail
+    assert "Needs your input" not in receipt.detail
+    assert "The other 3 faces in the group are named too" in receipt.detail
     # The state is one word on every screen and receipt; who said so is the title's "You said".
     assert "are now Confirmed, and Sift" in receipt.detail
     # What the re-match's grouping does next: the group, emptied by the press, goes.
@@ -384,11 +385,11 @@ async def test_naming_a_group_from_its_own_card_writes_the_receipt_a_yes_writes(
 
     run = await service.name_groups(admin, shown, person)
 
-    assert (run.changed, run.offered) == (2, 3)
+    assert (run.changed, run.offered) == (5, 0)
     receipts, _total = await written.recent(limit=5, offset=0)
     [receipt] = [one for one in receipts if one.id == run.decision_id]
     assert receipt.title == "You said 1 group is Ada Lovelace"
-    assert sorted(json.loads(receipt.payload)["offered"]) == sorted(rest)
+    assert sorted(json.loads(receipt.payload)["matched"]) == sorted(rest)
     await store.drop_empty_piles()
 
     assert await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload) is True
@@ -396,6 +397,37 @@ async def test_naming_a_group_from_its_own_card_writes_the_receipt_a_yes_writes(
     back = await store.tracks(faces)
     assert all(back[one].person_id is None for one in faces)
     assert await store.reference_count(person) == references
+
+
+async def test_undo_of_an_older_yes_takes_back_the_faces_it_only_asked_about(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+    settings: Settings,
+    admin: Viewer,
+) -> None:
+    """A receipt from when the rest of a group was asked about lists those faces as `offered`:
+    they go back to nobody, and one named since keeps its name."""
+    person = await make_person(temp_db, "Ada Lovelace")
+    _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.7), 4, settings)
+    await service.confirm_many(faces[:1], person)
+    for track_id in faces[1:3]:
+        await store.attribute(track_id, person, confidence=None, attribution=Attribution.SUGGESTED)
+    await store.attribute(faces[3], person, confidence=0.7, attribution=Attribution.MATCHED)
+    payload = json.dumps(
+        {
+            "act": "named-groups",
+            "person_id": person,
+            "track_ids": faces[:1],
+            "offered": faces[1:],
+        }
+    )
+
+    assert await IdentifiedRecords(service).reverse(admin, "older", payload) is True
+
+    back = await store.tracks(faces)
+    assert [back[one].person_id for one in faces] == [None, None, None, person]
 
 
 async def test_naming_faces_one_by_one_writes_a_record_for_the_user_and_undo_takes_it_back(
@@ -918,7 +950,7 @@ async def test_naming_faces_in_no_group_names_only_them_and_writes_no_group_rece
     assert [one.title for one in receipts if "group" in one.title] == []
 
 
-async def test_a_yes_with_no_history_wired_still_names_and_offers_no_undo(
+async def test_a_yes_with_no_history_wired_still_names_and_has_no_undo(
     service: FaceService,
     store: Store,
     temp_db: Database,
@@ -932,7 +964,7 @@ async def test_a_yes_with_no_history_wired_still_names_and_offers_no_undo(
 
     run = await service.confirm_groups(admin, person, [pile], faces[:1])
 
-    assert (run.changed, run.offered, run.decision_id) == (1, 2, "")
+    assert (run.changed, run.offered, run.decision_id) == (3, 0, "")
 
 
 async def test_undoing_a_yes_leaves_every_face_answered_since_as_it_now_stands(
@@ -950,12 +982,12 @@ async def test_undoing_a_yes_leaves_every_face_answered_since_as_it_now_stands(
     other = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, person, 0)
     pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.7), 3, settings)
-    assert (await service.confirm_groups(admin, person, [pile], faces[:1])).changed == 1
+    assert (await service.confirm_groups(admin, person, [pile], faces[:1])).changed == 3
     references = await store.reference_count(person)
     for track_id in faces:
         await store.attribute(track_id, other, confidence=1.0, attribution=Attribution.CONFIRMED)
 
-    assert await service.unname_groups(person, faces[:1], faces[1:]) == 0
+    assert await service.unname_groups(person, faces[:1], matched=faces[1:]) == 0
 
     assert all(one.person_id == other for one in (await store.tracks(faces)).values())
     assert await store.reference_count(person) == references
@@ -1275,12 +1307,13 @@ async def test_undoing_a_yes_puts_the_folder_proposal_it_accepted_back_to_asking
     pile, faces = await group(temp_db, store, service, filed.asset.id, toward(a0=0.2), 4, settings)
     folder = await _folder_of(temp_db, filed.asset.id)
     await store.propose_pile(pile, ada, reason="folder", folder_id=folder, files=1, of_files=1)
-    # One face she already said is not her is neither confirmed nor offered, so the group lives on.
+    # One face she already said is not her is neither confirmed nor named, so the group lives on.
     await store.reject(faces[3], ada)
 
     run = await service.confirm_groups(admin, ada, [pile], faces[:2])
 
-    assert run.changed == 2
+    assert run.changed == 3
+    assert (await store.tracks(faces))[faces[3]].person_id is None
     state = "SELECT state FROM face_pile_proposals WHERE pile_id = ? AND person_id = ?"
     row = await temp_db.fetch_one(state, (pile, ada))
     assert row is not None and row["state"] == "accepted"

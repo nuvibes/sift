@@ -299,46 +299,44 @@ async def test_a_question_a_group_asked_is_scored_and_stays_a_question(
     assert await _asked_by(temp_db, track_id) == "group"
 
 
-async def test_naming_a_face_asks_about_the_rest_of_its_group_as_the_group(
+async def test_naming_a_face_names_the_rest_of_its_group_and_a_rematch_leaves_them(
     service: FaceService,
     store: Store,
     person: str,
     picture: Ingested,
     preferences: FakePreferences,
-    temp_db: Database,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The real press: name one face, and the other face of its group is offered as the group's
-    question, scored by the re-match that follows, and still a question after the next one."""
+    """The real press: name one face, and the other face of its group is named with it, with no
+    score of its own, files no reference, and stands through the re-matches that follow."""
     await _described(store, person, person_vector(0))
-    named, offered = await _faces(store, picture.asset.id, [person_vector(0), AT_57])
-    await store.add_piles([(person_vector(0), [named, offered])])
-    monkeypatch.setattr(tuning, "AUTO_APPLY_CONFIDENCE", 0.55)
+    named, other = await _faces(store, picture.asset.id, [person_vector(0), AT_57])
+    await store.add_piles([(person_vector(0), [named, other])])
 
     assert await service.name_with_their_group([named], person) == (1, 1)
-    assert await _asked_by(temp_db, offered) == "group"
+    references = await store.reference_count(person)
     await service.rematch()
     await service.rematch()
 
-    kept = await store.track(offered)
+    kept = await store.track(other)
     assert kept is not None
-    assert (kept.person_id, kept.attribution) == (person, Attribution.SUGGESTED)
-    assert kept.confidence is not None
+    assert (kept.person_id, kept.attribution) == (person, Attribution.MATCHED)
+    assert kept.confidence is None
+    assert await store.reference_count(person) == references
 
 
-async def test_offering_a_group_is_one_write_however_large_the_group(
+async def test_naming_a_group_is_one_write_however_large_the_group(
     service: FaceService,
     store: Store,
     person: str,
     picture: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The whole offer is one guarded write, so no face of the group goes through the one-face
+    """The rest of the group is one guarded write, so no face of the group goes through the one-face
     write: a turn at the single writer per face would take over a minute for a group of hundreds
     while other work is writing."""
     await _described(store, person, person_vector(0))
-    named, *offered = await _faces(store, picture.asset.id, [person_vector(0), AT_57, AT_57, AT_57])
-    await store.add_piles([(person_vector(0), [named, *offered])])
+    named, *others = await _faces(store, picture.asset.id, [person_vector(0), AT_57, AT_57, AT_57])
+    await store.add_piles([(person_vector(0), [named, *others])])
     one_by_one: list[str] = []
     original = store.attribute
 
@@ -349,7 +347,7 @@ async def test_offering_a_group_is_one_write_however_large_the_group(
     monkeypatch.setattr(store, "attribute", counted)
 
     assert await service.name_with_their_group([named], person) == (1, 3)
-    assert not set(one_by_one) & set(offered), "an offered face was written on its own"
+    assert not set(one_by_one) & set(others), "a face of the group was written on its own"
 
 
 async def test_a_question_a_group_asked_goes_under_the_line_and_undo_asks_it_as_the_group(

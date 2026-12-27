@@ -3818,7 +3818,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm Groups
-         * @description Yes on a "these groups may be her" card: the faces shown are confirmed, the rest offered.
+         * @description Yes on a "these groups may be her" card: the faces shown are confirmed, the rest named.
          *
          *     `pile_ids` are the groups left ticked and `track_ids` the faces the card showed; both are
          *     narrowed to what the card offers NOW (`FaceService.confirm_groups`). A Yes naming no faces is

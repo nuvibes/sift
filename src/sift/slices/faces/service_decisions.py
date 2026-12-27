@@ -439,10 +439,10 @@ class DecisionsMixin(PicturesMixin):
     async def name_with_their_group(
         self, track_ids: Sequence[str], person_id: str, *, taught: Taught | None = None
     ) -> tuple[int, int]:
-        """Name these faces and OFFER the rest of their groups as the same person.
+        """Name these faces and the rest of their groups as the same person.
 
-        Returns `(named, offered)`. The rest are only suggested, with no confidence, since nobody
-        looked at them. The piles are read before confirming empties them.
+        Returns `(confirmed, others)`. The others are `MATCHED`, with no confidence, and file no
+        picture, since nobody looked at them. The piles are read before confirming empties them.
         """
         await self._require_enabled()
         piles = {
@@ -456,23 +456,29 @@ class DecisionsMixin(PicturesMixin):
             # Nothing was named, so there is nothing to extend.
             return 0, 0
 
-        offered = len(await self._offer_their_groups(piles, person_id))
-        log.info("faces.named_with_group", named=named, offered=offered, piles=len(piles))
-        return named, offered
+        others = len(await self._extend_to_groups(piles, person_id, Attribution.MATCHED))
+        log.info("faces.named_with_group", named=named, others=others, piles=len(piles))
+        return named, others
 
     async def _offer_their_groups(self, piles: set[str], person_id: str) -> list[str]:
         """Offer the rest of these groups as the same person. Returns the faces offered.
 
         Each is asked as the group's question (`AskedBy.GROUP`): a re-match may not just name it.
         """
-        # A face somebody already refused as her is not asked about her again.
+        return await self._extend_to_groups(piles, person_id, Attribution.SUGGESTED)
+
+    async def _extend_to_groups(
+        self, piles: set[str], person_id: str, attribution: Attribution
+    ) -> list[str]:
+        """Give every unnamed face of these groups to this person as `attribution`, and return
+        the faces it landed on. A face somebody already refused as her is left alone."""
         refused = await self._store.refused_tracks(sorted(piles), person_id)
         waiting: dict[str, str] = {}
         for pile_id in sorted(piles):
             for track in await self._store.pile_tracks(pile_id):
                 if track.id not in refused:
                     waiting[track.id] = track.asset_id
-        # One turn at the writer for the whole offer; a face named meanwhile keeps that name.
+        # One turn at the writer for them all; a face named meanwhile keeps that name.
         landed = await self._store.restate(
             [
                 Ruling(
@@ -480,7 +486,7 @@ class DecisionsMixin(PicturesMixin):
                     was_person=None,
                     was=None,
                     person_id=person_id,
-                    attribution=Attribution.SUGGESTED,
+                    attribution=attribution,
                     confidence=None,
                     asked_by=AskedBy.GROUP,
                 )

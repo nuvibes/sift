@@ -428,7 +428,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def confirm_groups(
         self, viewer: Viewer, person_id: str, pile_ids: Sequence[str], track_ids: Sequence[str]
     ) -> RunAnswered:
-        """Yes, these groups are her: the faces shown are confirmed, the rest are offered.
+        """Yes, these groups are her: the faces shown are confirmed, the rest are named.
 
         Only faces in a group the card still offers are confirmed; a folder proposal answered here
         is accepted. One receipt, undone by `unname_groups`.
@@ -457,7 +457,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def name_groups(
         self, viewer: Viewer, track_ids: Sequence[str], person_id: str
     ) -> RunAnswered:
-        """Name these faces and offer the rest of their groups, with a group Yes's receipt."""
+        """Name these faces and the rest of their groups, with a group Yes's receipt."""
         await self._require_enabled()
         piles = sorted(
             {
@@ -467,8 +467,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             }
         )
         if not piles:
-            named, offered = await self.name_with_their_group(track_ids, person_id)
-            return RunAnswered(changed=named, offered=offered)
+            named, others = await self.name_with_their_group(track_ids, person_id)
+            return RunAnswered(changed=named + others)
         return await self._name_groups_recorded(
             viewer, person_id, list(track_ids), piles, groups=len(piles)
         )
@@ -484,12 +484,12 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         proposals: Sequence[str] = (),
     ) -> RunAnswered:
         """Both halves of naming groups and their one receipt; `proposals` settle as accepted."""
-        # Read before any write, so the receipt can say which faces this press offered.
+        # Read before any write, so the receipt can say which faces this press named.
         before = await self._store.tracks_in_piles(list(piles))
         every = [track.id for tracks in before.values() for track in tracks]
         pictures = await self._store.reference_count(person_id)
         taught = Taught()
-        named, _offered = await self.name_with_their_group(naming, person_id, taught=taught)
+        named, _others = await self.name_with_their_group(naming, person_id, taught=taught)
         if not named:
             return RunAnswered(changed=0)
         after = await self._store.tracks([*naming, *every])
@@ -501,13 +501,13 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             and now.person_id == person_id
             and now.attribution is Attribution.CONFIRMED
         ]
-        offered = [
+        matched = [
             track_id
             for track_id in every
             if track_id not in naming_set
             and (now := after.get(track_id)) is not None
             and now.person_id == person_id
-            and now.attribution is Attribution.SUGGESTED
+            and now.attribution is Attribution.MATCHED
         ]
         # Only a proposal still asking moves (`settle_pile_proposal`).
         accepted = [
@@ -519,10 +519,10 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             viewer,
             person_id,
             confirmed=confirmed,
-            offered=offered,
+            matched=matched,
             groups=groups,
             pictures=await self._store.reference_count(person_id) - pictures,
-            assets=[after[track_id].asset_id for track_id in [*confirmed, *offered]],
+            assets=[after[track_id].asset_id for track_id in [*confirmed, *matched]],
             taught=taught,
             accepted=accepted,
         )
@@ -531,9 +531,9 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             person_id=person_id,
             groups=groups,
             confirmed=len(confirmed),
-            offered=len(offered),
+            matched=len(matched),
         )
-        return RunAnswered(changed=len(confirmed), offered=len(offered), decision_id=receipt)
+        return RunAnswered(changed=len(confirmed) + len(matched), decision_id=receipt)
 
     async def refuse_groups(
         self, viewer: Viewer, person_id: str, pile_ids: Sequence[str]
@@ -571,27 +571,33 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         self,
         person_id: str,
         confirmed: Sequence[str],
-        offered: Sequence[str],
+        offered: Sequence[str] = (),
         *,
+        matched: Sequence[str] = (),
         made: Mapping[str, Sequence[str]] | None = None,
     ) -> int:
-        """Take back a Yes on a may-be card. Returns how many faces came back.
+        """Take a name off the faces of groups. Returns how many faces came back.
 
-        Only faces still as the press left them go back to nobody, with what they filed; the loose
+        `matched` are the faces named with their group; `offered`, the ones only asked about. Only
+        faces still as the press left them go back to nobody, with what they filed; the loose
         faces are then grouped again.
         """
         await self._require_enabled()
-        took = set(confirmed)
+        was = {
+            **dict.fromkeys(offered, Attribution.SUGGESTED),
+            **dict.fromkeys(matched, Attribution.MATCHED),
+            **dict.fromkeys(confirmed, Attribution.CONFIRMED),
+        }
         rulings = [
             Ruling(
                 track_id=track_id,
                 was_person=person_id,
-                was=Attribution.CONFIRMED if track_id in took else Attribution.SUGGESTED,
+                was=state,
                 person_id=None,
                 attribution=None,
                 confidence=None,
             )
-            for track_id in dict.fromkeys([*confirmed, *offered])
+            for track_id, state in was.items()
         ]
         found = await self._store.tracks([ruling.track_id for ruling in rulings])
         landed = await self._store.restate(rulings)
@@ -636,7 +642,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         person_id: str,
         *,
         confirmed: Sequence[str],
-        offered: Sequence[str],
+        matched: Sequence[str],
         groups: int,
         pictures: int,
         assets: Sequence[str],
@@ -652,14 +658,14 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         grouped = "1 group" if groups == 1 else f"{groups} groups"
         answered = await self._faces_answered(confirmed, person_id, FACE_SAID_YES)
         learned = await self._taught_payload(person_id, taught, set(confirmed))
-        waiting = (
-            ""
-            if not offered
-            else (
-                f" The other {counted_faces(len(offered))} in the "
-                f"{'group' if groups == 1 else 'groups'} are waiting under Needs your input."
+        others = ""
+        if matched:
+            one = len(matched) == 1
+            others = (
+                f" The other {'face' if one else counted_faces(len(matched))} in the "
+                f"{'group' if groups == 1 else 'groups'} {'is' if one else 'are'} named too, "
+                "as Recognized by Sift."
             )
-        )
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
         subjects += [Subject(kind="asset", id=asset_id) for asset_id in dict.fromkeys(assets)]
         async with self._store.database.write() as connection:
@@ -673,7 +679,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                 detail=(
                     f"{counted_faces(len(confirmed))} "
                     f"{'is' if len(confirmed) == 1 else 'are'} now Confirmed, and Sift "
-                    f"learned from {counted_faces(pictures)}.{waiting} Undo clears "
+                    f"learned from {counted_faces(pictures)}.{others} Undo clears "
                     "the name from every face and removes the pictures. No file is touched and "
                     "nothing is deleted."
                 ),
@@ -682,8 +688,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                         "act": NAMED_GROUPS,
                         "person_id": person_id,
                         "track_ids": list(confirmed),
-                        "offered": list(offered),
-                        # The faces this press confirmed; the offered ones were only asked.
+                        "matched": list(matched),
+                        # The faces this press confirmed; the others were named by their group.
                         RECEIPT_FACES: answered,
                         **learned,
                         **({"proposals": list(accepted)} if accepted else {}),

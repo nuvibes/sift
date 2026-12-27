@@ -135,7 +135,7 @@ it('counts a No that lands late against nothing in the group now open', async ()
 });
 
 describe.each([
-	['a Yes on one face', 'confirmGroups', '/organize/known-people/ada?show=suggested&via=faces'],
+	['a Yes on one face', 'confirmGroups', '/organize/faces'],
 	['a No for the whole group', 'rejectGroups', '/organize/faces']
 ] as const)('%s', (_what, door, next) => {
 	async function press(): Promise<() => Promise<void>> {
@@ -160,7 +160,7 @@ describe.each([
 		await settle();
 		expect(mocks[door]).toHaveBeenCalled();
 		return async () => {
-			land({ changed: 1, offered: 2, decision_id: 'receipt-1' });
+			land({ changed: 3, offered: 0, decision_id: 'receipt-1' });
 			await settle();
 			expect(mocks.show).toHaveBeenCalledOnce();
 		};

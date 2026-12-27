@@ -75,7 +75,7 @@ beforeEach(() => {
 		offset: 0,
 		total: 3
 	});
-	mocks.confirmGroups.mockResolvedValue({ changed: 1, offered: 2, decision_id: 'receipt-1' });
+	mocks.confirmGroups.mockResolvedValue({ changed: 3, offered: 0, decision_id: 'receipt-1' });
 	mocks.rejectFace.mockResolvedValue({ changed: 1, decision_id: 'receipt-3' });
 	mocks.rejectGroups.mockResolvedValue({ changed: 3, decision_id: 'receipt-2' });
 });
@@ -136,20 +136,15 @@ it('says No about one face through the one-face door, and that face leaves the p
 	expect(host.querySelectorAll('.faces li')).toHaveLength(2);
 });
 
-it("says Yes about one face through the card's own door, then carries on in her review", async () => {
+it("says Yes about one face through the card's own door, which names the group", async () => {
 	await render();
 
 	button('Yes, this face is Wren Halloway').click();
 	await settle();
 
 	expect(mocks.confirmGroups).toHaveBeenCalledWith('person-1', ['pile-1'], ['f1']);
-	expect(mocks.decided).toHaveBeenCalledWith(
-		'One face is named. 2 more are waiting for your answer',
-		'receipt-1'
-	);
-	expect(mocks.goto).toHaveBeenCalledWith(
-		'/organize/known-people/person-1?show=suggested&via=faces'
-	);
+	expect(mocks.decided).toHaveBeenCalledWith('3 faces are named', 'receipt-1');
+	expect(mocks.goto).toHaveBeenCalledWith('/organize/faces');
 });
 
 it('says Yes about every face on the page in one press', async () => {

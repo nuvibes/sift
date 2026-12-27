@@ -251,7 +251,7 @@
 	}
 
 	/**
-	 * Naming a pile confirms every face in it as that person, in one write (`/faces/name`,
+	 * Naming a pile names every face in it as that person, in one write (`/faces/name`,
 	 * `whole_group`); a vaulted face is skipped and counted.
 	 */
 	async function name(group: FaceGroup, personId: string) {

@@ -306,7 +306,7 @@ export async function rejectMatches(
 export async function nameFaces(
 	trackIds: string[],
 	who: { personId: string } | { name: string },
-	/** Also offer this name for every other unnamed face GROUPED with these. */
+	/** Also give this name to every other unnamed face GROUPED with these. */
 	wholeGroup = false
 ): Promise<FacesDecided> {
 	return api.post<FacesDecided>('/faces/name', {

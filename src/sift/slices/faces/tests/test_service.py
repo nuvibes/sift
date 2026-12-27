@@ -830,11 +830,8 @@ async def test_naming_one_face_offers_the_name_to_the_rest_of_its_group(
     and it deliberately over-splits, so a group is high-precision rather than complete. Naming one
     face out of twenty and leaving nineteen in the pile ignores work that has already been done.
 
-    The two halves are deliberately not the same strength, and that is the whole design. What was
-    NAMED is confirmed: somebody looked at that crop and said who it was, which is the only evidence
-    in this feature that comes from a person. The rest are SUGGESTED, because nobody has looked at
-    them, so they land on that person's own wall to be agreed with, exactly as a match below the
-    attach line does.
+    The two halves are deliberately not the same strength. The face somebody looked at is
+    CONFIRMED and teaches Sift; the rest are MATCHED, named on the group's word, and teach nothing.
     """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
@@ -843,21 +840,21 @@ async def test_naming_one_face_offers_the_name_to_the_rest_of_its_group(
     assert len(tracks) == 2, "the fixture is meant to produce one group of two"
     person_id = await make_person(temp_db, "Ada")
 
-    named, offered = await service.name_with_their_group([tracks[0].id], person_id)
+    named, others = await service.name_with_their_group([tracks[0].id], person_id)
 
-    assert (named, offered) == (1, 1)
+    assert (named, others) == (1, 1)
     decided = await store.track(tracks[0].id)
     followed = await store.track(tracks[1].id)
     assert decided is not None and followed is not None
     assert decided.attribution is Attribution.CONFIRMED, "the one somebody named"
     assert followed.person_id == person_id
-    assert followed.attribution is Attribution.SUGGESTED, "the one nobody has looked at"
+    assert followed.attribution is Attribution.MATCHED, "the one nobody has looked at"
     assert followed.confidence is None, (
         "a confidence is a match score, and this did not come from a match"
     )
 
 
-async def test_a_naming_that_writes_nothing_offers_nothing(
+async def test_a_naming_that_writes_nothing_names_no_group(
     service: FaceService,
     store: Store,
     temp_db: Database,
@@ -868,7 +865,7 @@ async def test_a_naming_that_writes_nothing_offers_nothing(
 ) -> None:
     """A face that already carries somebody is skipped, and the group must not follow anyway.
 
-    Offering a name to twenty faces off the back of a call that wrote nothing would attach a person
+    Naming twenty faces off the back of a call that wrote nothing would attach a person
     to a whole group on the strength of a press that did nothing at all.
     """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
