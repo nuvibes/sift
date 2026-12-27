@@ -158,6 +158,7 @@ is published.
 - `1667cfad6` **Theater keeps its cells after a reload.** A cell you left empty stays empty, and a
   second reload keeps the place each video had reached.
 - `1667cfad6` **"Open in Theater" deals the videos in the order you picked.**
+- `367f1a299` **In Theater, resting on Choose layout and then clicking it no longer shuts the list.**
 
 **Organize**
 
@@ -173,6 +174,8 @@ is published.
 **Other**
 
 - `1667cfad6` **The first tour waits until you've answered the models' offer.**
+- `f523174f9` **A sidebar row you drag now always lands when you let go over the sidebar.** The
+  outline also goes out when the pointer leaves the sidebar.
 - `1667cfad6` **Other minor UI improvements.**
 
 ### Known limits
