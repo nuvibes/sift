@@ -243,6 +243,13 @@
 		flex: 1 1 auto;
 		block-size: 100%;
 		min-block-size: 0;
+		/* The outermost box keeps its overscroll: past it is the page, whose pull reloads the app. */
+		overscroll-behavior-y: contain;
+	}
+
+	/* A box inside another hands the rest of a turn to it, as a strip or a short list must. */
+	:global([data-scroll-area-viewport] [data-scroll-area-viewport]) {
+		overscroll-behavior-y: auto;
 	}
 
 	/* The arrow: a quiet full-width row, drawn only while there is somewhere to go. */

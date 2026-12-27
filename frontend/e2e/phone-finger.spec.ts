@@ -6,7 +6,8 @@ import { signInAsAdmin } from './admin';
 import { removePeople, seedPeople } from './seed';
 
 /*
- * What a finger meets on a phone: a hold on a picture never raises the browser's own menu. The library is intercepted, so the files are the same each run.
+ * What a finger meets on a phone: a hold on a picture never raises the browser's own menu, and a
+ * pull at the top of a list stays in the list. The library is intercepted, so the files are the same each run.
  */
 
 const PHONES = [
@@ -168,4 +169,19 @@ test('a hold still raises the menu of a field, where pasting is', async ({ page 
 	const field = page.getByRole('combobox').first();
 	await expect(field).toBeVisible();
 	expect(await refused(field, 'touch')).toBe(false);
+});
+
+test('a pull past the top of a list stays in the app', async ({ page }) => {
+	// The browser's own pull to refresh is a phone's; what turns it off is read here.
+	await serve(page, PHOTO);
+	await page.goto('/browse');
+	await expect(page.locator('.tile').first()).toBeVisible();
+	const kept = (selector: string) =>
+		page
+			.locator(selector)
+			.first()
+			.evaluate((element) => getComputedStyle(element).overscrollBehaviorY);
+	expect(await kept('html')).toBe('contain');
+	expect(await kept('body')).toBe('contain');
+	expect(await kept('.frame-body')).toBe('contain');
 });

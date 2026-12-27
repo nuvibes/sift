@@ -1883,9 +1883,11 @@
 	box-sizing: border-box;
 }
 
+/* Contained, or a pull down at the top of a list is the phone browser's own reload of the app. */
 html,
 body {
 	height: 100%;
+	overscroll-behavior-y: contain;
 }
 
 body {
