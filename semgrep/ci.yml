@@ -1,0 +1,55 @@
+# Rules for the scripts the hosted checks run on their own data.
+
+rules:
+  # These scripts run on Linux and on Windows, and read what jobs on the other system wrote: a
+  # browser report's file names, a kept traceback. The host's path rules read only the host's
+  # separator, so a name taken from such text with them is right on one system and the whole
+  # path on the other. `PureWindowsPath` reads both separators wherever it runs.
+  #
+  # Taint from anything drawn out of a container, which is how read data arrives; a path the
+  # script was started with is a plain name and is the host's own.
+  - id: sift-no-host-path-rules-on-read-text
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A path drawn from data is read with this system's path rules, and the data may have been
+      written on the other system. Read it with pathlib.PureWindowsPath, which takes both
+      separators on every system.
+    metadata:
+      category: correctness
+      confidence: MEDIUM
+    # The scripts a hosted job runs over what other jobs or the host wrote. Build and release
+    # scripts run where their files are, and read them by the host's rules on purpose. The
+    # fixture is named so `semgrep --test` reaches the rule.
+    paths:
+      include:
+        - .github/scripts/**
+        - scripts/chosen.py
+        - scripts/whole_runs.py
+        - semgrep/ci.py
+    # Exact: the drawn value is the source, not every name inside the expression it is drawn by.
+    pattern-sources:
+      - exact: true
+        patterns:
+          - pattern-either:
+              - pattern: $D[$K]
+              - pattern: $D.get(...)
+    # What the script was started with or under is the host's own.
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: sys.argv[...]
+          - pattern: os.environ[...]
+          - pattern: os.environ.get(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: pathlib.Path($X, ...)
+              - pattern: pathlib.PurePath($X, ...)
+              - pattern: pathlib.PurePosixPath($X, ...)
+              - pattern: os.path.basename($X)
+              - pattern: os.path.dirname($X)
+              - pattern: os.path.split($X)
+              - pattern: os.path.splitext($X)
+              - pattern: os.path.join(..., $X, ...)
+          - focus-metavariable: $X
