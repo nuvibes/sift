@@ -70,7 +70,33 @@ def test_an_entry_that_looks_like_another_keeps_the_higher_line() -> None:
     rows = [*described("a", person_vector(0)), *described("b", alike)]
     held = held_from([*rows, *described("c", person_vector(5))], bar=0.6)
 
-    assert held.bars.tolist() == pytest.approx([0.6, 0.6, 0.5])
+    assert held.bars.tolist() == pytest.approx([0.6, 0.6, 0.55])
+
+
+@pytest.mark.parametrize(
+    ("pictures", "likeness", "made"),
+    [
+        (tuning.STRONG_REFERENCES, 0.52, []),
+        (tuning.STRONG_REFERENCES, 0.56, [ORLA]),
+        (tuning.STRONG_REFERENCES - 1, 0.56, []),
+    ],
+)
+async def test_an_entry_makes_a_person_only_over_a_line_of_its_own(
+    service: FaceService,
+    store: Store,
+    clip: Ingested,
+    pictures: int,
+    likeness: float,
+    made: list[str],
+) -> None:
+    """Higher than the line one face is named at: a wrong person costs more than a wrong name."""
+    await service.import_pack(a_pack(people=[ORLA], faces_each=pictures))
+    middle = np.mean([person_vector(0, variant) for variant in range(pictures)], axis=0)
+    face = likeness * middle / np.linalg.norm(middle)
+    face[6] = (1 - likeness**2) ** 0.5
+    await _faces(store, clip.asset.id, [unit(face.tolist())])
+
+    assert (await service.recognize_from_fingerprints()).made == made
 
 
 def test_a_group_described_by_another_model_is_asked_nothing() -> None:

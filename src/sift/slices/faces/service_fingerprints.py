@@ -135,8 +135,8 @@ class FingerprintsRun:
 
 def held_from(rows: Sequence[tuple[str, bytes]], *, bar: float) -> Held:
     """One description per entry, the middle of its faces scaled back to unit length (as a person's
-    references are blended for matching), and its bar: `tuning.bar_for` over how many faces it
-    holds and whether another entry looks like it, as a person's is."""
+    references are blended for matching), and its bar: `bar`, or
+    `tuning.ENTRY_STRONG_CONFIDENCE` with enough faces and no other entry that looks like it."""
     grouped: dict[str, list[bytes]] = {}
     for entry_id, raw in rows:
         grouped.setdefault(entry_id, []).append(raw)
@@ -155,7 +155,9 @@ def held_from(rows: Sequence[tuple[str, bytes]], *, bar: float) -> Held:
     alike = matching.look_alikes(entries, vectors)
     bars = np.asarray(
         [
-            tuning.bar_for(len(grouped[entry_id]), bar=bar, look_alike=entry_id in alike)
+            bar
+            if entry_id in alike or len(grouped[entry_id]) < tuning.STRONG_REFERENCES
+            else min(bar, tuning.ENTRY_STRONG_CONFIDENCE)
             for entry_id in entries
         ],
         dtype=np.float32,

@@ -8,6 +8,9 @@ AUTO_APPLY_CONFIDENCE = 0.60
 
 STRONG_APPLY_CONFIDENCE = 0.50
 
+#: For an entry of facial fingerprints, which creates a person: costlier to get wrong than a name.
+ENTRY_STRONG_CONFIDENCE = 0.55
+
 SUGGEST_CONFIDENCE = 0.45
 
 #: Enough for the closest person when a pass already put her name on the file.
