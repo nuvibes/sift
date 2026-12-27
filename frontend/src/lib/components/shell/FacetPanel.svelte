@@ -360,12 +360,34 @@
 		return narrowedOf[facet] ?? narrowedFrom(facet);
 	}
 
+	/* Has and No are rows of the list like any other, so every column opens on the same number. */
 	function stepsOf(facet: string) {
-		return steps.of(facet, () => narrowed(facet).length);
+		return steps.of(facet, () => heads(facet).length + narrowed(facet).length);
 	}
 
+	/** The rows drawn: Has and No, then as many values as the cut leaves room for. */
 	function shown(facet: string): Value[] {
-		return narrowed(facet).slice(0, stepsOf(facet).shown);
+		const top = heads(facet);
+		return [...top, ...valuesFor(facet, Math.max(0, stepsOf(facet).shown - top.length))];
+	}
+
+	/**
+	 * The first `room` values. One picked past them is drawn first, in place of the last not picked:
+	 * always as many rows, and a tick on a row in sight moves none.
+	 */
+	function valuesFor(facet: string, room: number): Value[] {
+		const all = narrowed(facet);
+		const kept = all.slice(0, room);
+		const brought: Value[] = [];
+		for (const row of all.slice(room)) {
+			if (picked(facet, row.value) === 'off') continue;
+			const spare = kept.findLastIndex((one) => picked(facet, one.value) === 'off');
+			if (spare === -1) break;
+			kept.splice(spare, 1);
+			brought.push(row);
+		}
+		if (brought.length === 0) return kept;
+		return inBandOrder(facet, [...brought, ...kept]) ?? [...brought, ...kept];
 	}
 
 	/** A box past the cut, so a column offering "View N more" always has one. */
@@ -375,10 +397,10 @@
 		if (searchedOnTheServer(subject, facet))
 			return counts[facet]?.length !== 0 || (narrowing[facet] ?? '').trim() !== '';
 		// A ladder too: it is cut like the rest, so it gets the same way through.
-		return (counts[facet] ?? []).length - heads(facet).length > FIRST_FEW;
+		return (counts[facet] ?? []).length > FIRST_FEW;
 	}
 
-	/** "Has" and "No" on a named-thing column: above its values, outside the cut and the box. */
+	/** "Has" and "No" on a named-thing column: above its values, never filtered by the box. */
 	function headsFrom(facet: string): Value[] {
 		if (!(subject === 'asset' ? PRESENCE_COLUMNS.includes(facet) : facet === 'tags')) return [];
 		const rows = counts[facet] ?? [];
@@ -562,10 +584,10 @@
 				<div class="column-box">
 					<Scroller>
 						<ul>
-							{#each [...heads(facet), ...shown(facet)] as row (row.value)}
+							{#each shown(facet) as row (row.value)}
 								{@render valueRow(facet, row)}
 							{/each}
-							{#if shown(facet).length === 0 && heads(facet).length === 0 && !couldNotRead(facet) && !over}
+							{#if shown(facet).length === 0 && !couldNotRead(facet) && !over}
 								<!-- An empty column stays, so the panel never reshuffles. -->
 								<li class="none">
 									{asking

@@ -1279,7 +1279,7 @@ describe('a long column', () => {
 });
 
 describe('a named-thing column of files', () => {
-	it('leads with Has and No, outside the five it shows and the box', async () => {
+	it('leads with Has and No, counted among the five it shows', async () => {
 		const { api } = await import('$lib/api/client');
 		const values = [
 			{ value: 'any', count: 2 },
@@ -1301,8 +1301,122 @@ describe('a named-thing column of files', () => {
 		const said = [...(column?.querySelectorAll('.value .name') ?? [])].map(
 			(one) => one.textContent
 		);
-		expect(said).toEqual(['Has tags', 'No tags', 't0', 't1', 't2', 't3', 't4']);
-		expect(column?.querySelector('.show-more button')?.textContent).toContain('Show 1 more');
+		expect(said).toEqual(['Has tags', 'No tags', 't0', 't1', 't2']);
+		expect(column?.querySelector('.show-more button')?.textContent).toContain('Show 3 more');
+	});
+
+	it('opens as many rows as a column with no Has and No, and steps as it does', async () => {
+		const { api } = await import('$lib/api/client');
+		const values = Array.from({ length: 28 }, (_, at) => ({ value: `v${at}`, count: 28 - at }));
+		const heads = [
+			{ value: 'none', count: 9 },
+			{ value: 'any', count: 2 }
+		];
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+				const facet = String(options?.query?.facet ?? '');
+				if (facet === 'people') return { facet, values: [...heads, ...values] };
+				return { facet, values: facet === 'in' ? values : [] };
+			}) as never
+		);
+		draw({ lead: ['people', 'in'] });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+
+		const columns = () => [...(host?.querySelectorAll('.column') ?? [])].slice(0, 2);
+		const rows = () => columns().map((one) => one.querySelectorAll('.value .name').length);
+		const presses = () =>
+			columns().map((one) =>
+				[...one.querySelectorAll('.show-more button')].map((press) => press.textContent?.trim())
+			);
+		const more = () => {
+			for (const one of columns())
+				one.querySelector<HTMLButtonElement>('.show-more [data-step="more"]')?.click();
+			flushSync();
+		};
+
+		expect(rows()).toEqual([5, 5]);
+		expect(presses()).toEqual([['Show 5 more'], ['Show 5 more']]);
+		more();
+		expect(rows()).toEqual([10, 10]);
+		more();
+		expect(rows()).toEqual([20, 20]);
+		// What is left, the two above the values counted: 30 rows against 28.
+		expect(presses()).toEqual([
+			['Show 10 more', 'Show fewer'],
+			['Show 8 more', 'Show fewer']
+		]);
+		more();
+		expect(rows()).toEqual([30, 28]);
+	});
+
+	/** The first column, over nine values and whatever is picked, as its names are drawn. */
+	async function drawPicked(facet: string, picked: string[], values: unknown[]) {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+				const asked = String(options?.query?.facet ?? '');
+				return { facet: asked, values: asked === facet ? values : [] };
+			}) as never
+		);
+		draw({
+			lead: [facet],
+			stance: (column: string, value: string) =>
+				column === facet && picked.includes(value) ? 'on' : 'off'
+		});
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+		return () =>
+			[...(host?.querySelector('.column')?.querySelectorAll('.value .name') ?? [])].map(
+				(one) => one.textContent
+			);
+	}
+
+	const NINE = Array.from({ length: 9 }, (_, at) => ({ value: `t${at}`, count: 9 - at }));
+
+	it('draws a picked value from past the five first, in place of the last one not picked', async () => {
+		const rows = await drawPicked(
+			'tags',
+			['t2', 't7'],
+			[{ value: 'any', count: 2 }, { value: 'none', count: 9 }, ...NINE]
+		);
+		expect(rows()).toEqual(['Has tags', 'No tags', 't7', 't0', 't2']);
+
+		// Once the list is long enough to hold it, it stands where its count puts it.
+		host?.querySelector<HTMLButtonElement>('.column .show-more [data-step="more"]')?.click();
+		flushSync();
+		expect(rows()).toEqual(['Has tags', 'No tags', ...NINE.slice(0, 8).map((one) => one.value)]);
+	});
+
+	it('leaves a value picked within the five where it is, and never draws a sixth', async () => {
+		const within = await drawPicked('in', ['t0', 't4'], NINE);
+		expect(within()).toEqual(['t0', 't1', 't2', 't3', 't4']);
+		await unmount(drawn!);
+		host?.remove();
+		facetCounts.reset();
+
+		const all = await drawPicked(
+			'in',
+			NINE.map((one) => one.value),
+			NINE
+		);
+		expect(all()).toHaveLength(5);
+	});
+
+	it('keeps a ladder in its own order with a picked band brought in', async () => {
+		const bands = ['0s..<1m', '1m..<3m', '3m..<5m', '5m..<15m', '15m..<30m', '30m..<60m', '60m+'];
+		const rows = await drawPicked(
+			'duration',
+			['60m+'],
+			bands.map((value) => ({ value, count: 1 }))
+		);
+		expect(rows()).toEqual([
+			'Under 1 minute',
+			'1 to 3 minutes',
+			'3 to 5 minutes',
+			'5 to 15 minutes',
+			'60 minutes or more'
+		]);
 	});
 });
 
@@ -1328,7 +1442,7 @@ describe('the Tags column of a wall of things', () => {
 	}
 
 	it.each(['person', 'site', 'collection', 'photo_set'] as const)(
-		'leads with Has tags and No tags on the %s wall, outside the five',
+		'leads with Has tags and No tags on the %s wall, counted among the five',
 		async (subject) => {
 			const values = [
 				...Array.from({ length: 6 }, (_, at) => ({ value: `t${at}`, count: 20, label: `t${at}` })),
@@ -1340,9 +1454,7 @@ describe('the Tags column of a wall of things', () => {
 				'No tags',
 				't0',
 				't1',
-				't2',
-				't3',
-				't4'
+				't2'
 			]);
 		}
 	);
