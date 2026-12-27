@@ -102,8 +102,8 @@ async def _say(
     """Name a face as a confirmation or a match does, its picture hers under the face's digest."""
     await temp_db.execute(
         "UPDATE face_tracks SET person_id = ?, confidence = 0.7, attribution = ?,"
-        " attributed_at = 5, asked_by = NULL WHERE id = ?",
-        (person, word, track),
+        " named_by = ?, attributed_at = 5, asked_by = NULL WHERE id = ?",
+        (person, word, "person" if word == "confirmed" else "sift", track),
     )
     if word == "confirmed":
         await service._store.remember_confirmation(track, person)

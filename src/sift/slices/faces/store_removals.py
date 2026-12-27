@@ -413,8 +413,8 @@ class RemovalsStore(TracksStore):
                         ),
                     )
             await connection.execute(
-                "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL "
-                "WHERE id = ? AND person_id = ?",
+                "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL, "
+                "named_by = NULL WHERE id = ? AND person_id = ?",
                 (track_id, person_id),
             )
             # A "no" about somebody Sift knew only by STARTERS retires them in this transaction: the

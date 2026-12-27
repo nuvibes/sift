@@ -136,7 +136,8 @@ class ModelsStore(PicturesStore):
                 removed = len(emptied)
             await connection.execute(
                 "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL, "
-                "attributed_at = NULL WHERE asset_id = ? AND attribution IN (?, ?)",
+                "attributed_at = NULL, named_by = NULL "
+                "WHERE asset_id = ? AND attribution IN (?, ?)",
                 (asset_id, Attribution.MATCHED.value, Attribution.SUGGESTED.value),
             )
             await connection.execute(

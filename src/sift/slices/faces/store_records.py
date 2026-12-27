@@ -16,6 +16,7 @@ from sift.slices.faces.models import (
     AskedBy,
     Attribution,
     Box,
+    NamedBy,
     Origin,
     Reference,
     ScanStatus,
@@ -51,6 +52,9 @@ NAMES_THE_FILE: tuple[Attribution, ...] = (Attribution.CONFIRMED, Attribution.MA
 _NAMES_THE_FILE = tuple(one.value for one in NAMES_THE_FILE)
 
 
+_GIVERS = frozenset(one.value for one in NamedBy)
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -77,6 +81,7 @@ class StoredTrack:
     pile_id: str | None
     #: When the name was put on, which orders the person's faces.
     attributed_at: int | None = None
+    named_by: NamedBy | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +94,7 @@ class Standing:
     attribution: Attribution | None
     asked_by: AskedBy | None
     vector: Vector
+    named_by: NamedBy | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +119,8 @@ class Ruling:
 
     A re-match reads, does its arithmetic, then writes, and somebody may answer a face in between;
     each write names what it read so the guess never lands over that answer. `asked_by` is who
-    asks for a ruling that leaves the face a question, None for one an Undo puts back.
+    asks for a ruling that leaves the face a question, None for one an Undo puts back, and
+    `named_by` who gives the name one leaves on it (`_giver`).
     """
 
     track_id: str
@@ -123,6 +130,7 @@ class Ruling:
     attribution: Attribution | None
     confidence: float | None
     asked_by: AskedBy | None = None
+    named_by: NamedBy | None = None
 
 
 def _asker(
@@ -133,6 +141,23 @@ def _asker(
     if asked_by is None or person_id is None or attribution is not Attribution.SUGGESTED:
         return None
     return asked_by.value
+
+
+def _giver(
+    named_by: NamedBy | None, person_id: str | None, attribution: Attribution | None
+) -> str | None:
+    """The word a write puts in `face_tracks.named_by`: a confirmed name is a person's, a matched
+    one Sift's unless the writer says a person gave it, and a question or nobody has no giver."""
+    if person_id is None or attribution not in NAMES_THE_FILE:
+        return None
+    if attribution is Attribution.CONFIRMED:
+        return NamedBy.PERSON.value
+    return (named_by or NamedBy.SIFT).value
+
+
+def named_by_of(stored: object) -> NamedBy | None:
+    """A stored word for who gave a name, None where there is none."""
+    return NamedBy(stored) if isinstance(stored, str) and stored in _GIVERS else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -398,6 +423,7 @@ def _track(row: Row) -> StoredTrack:
         attribution=Attribution(str(attribution)) if attribution else None,
         pile_id=str(row["pile_id"]) if row["pile_id"] else None,
         attributed_at=_count(row["attributed_at"]),
+        named_by=named_by_of(row["named_by"]),
     )
 
 

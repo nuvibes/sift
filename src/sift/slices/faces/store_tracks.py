@@ -22,6 +22,7 @@ from sift.slices.faces import recognize
 from sift.slices.faces.models import (
     AskedBy,
     Attribution,
+    NamedBy,
     Unnamed,
     Vector,
 )
@@ -41,9 +42,11 @@ from sift.slices.faces.store_records import (
     StoredTrack,
     _asker,
     _face,
+    _giver,
     _Moment,
     _track,
     clearest,
+    named_by_of,
     now_ms,
 )
 
@@ -275,7 +278,8 @@ class TracksStore(PicturesStore):
         """Every appearance this file has now, with its standing and clearest description, read
         by a rescan before it replaces them. One with no faces left is left out."""
         rows = await self._db.fetch_all(
-            "SELECT id, person_id, attribution, asked_by FROM face_tracks WHERE asset_id = ?",
+            "SELECT id, person_id, attribution, asked_by, named_by FROM face_tracks "
+            "WHERE asset_id = ?",
             (asset_id,),
         )
         faces = await self.faces_of_many([str(row["id"]) for row in rows])
@@ -293,6 +297,7 @@ class TracksStore(PicturesStore):
                     ),
                     asked_by=None if row["asked_by"] is None else AskedBy(row["asked_by"]),
                     vector=clearest(found).vector,
+                    named_by=named_by_of(row["named_by"]),
                 )
             )
         return out
@@ -421,6 +426,7 @@ class TracksStore(PicturesStore):
         confidence: float | None,
         attribution: Attribution | None,
         asked_by: AskedBy | None = None,
+        named_by: NamedBy | None = None,
         named_at: int | Stamp | None = Stamp.NOW,
     ) -> None:
         """Attach a person to an appearance, or take one off, which clears the confidence too.
@@ -428,17 +434,18 @@ class TracksStore(PicturesStore):
         `asked_by` is who asks: `MATCH` for the arithmetic, `GROUP` for a group being named. A
         writer that PUTS a question back (an Undo) passes nothing and the face keeps its word,
         which taking the person off does not clear (`schema._ADD_ASKED_BY`). `named_at` is an
-        Undo's too: when the name it puts back was given.
+        Undo's too: when the name it puts back was given. `named_by` is who gives it (`_giver`).
         """
         when = now_ms() if named_at is Stamp.NOW else named_at
         await self._db.execute(
             "UPDATE face_tracks SET person_id = ?, confidence = ?, attribution = ?, "
-            "asked_by = COALESCE(?, asked_by), attributed_at = ? WHERE id = ?",
+            "asked_by = COALESCE(?, asked_by), named_by = ?, attributed_at = ? WHERE id = ?",
             (
                 person_id,
                 confidence if person_id else None,
                 attribution.value if attribution and person_id else None,
                 _asker(asked_by, person_id, attribution),
+                _giver(named_by, person_id, attribution),
                 # Cleared with the rest when the person comes off, so "recognized lately" cannot
                 # list an appearance nobody is attached to any more.
                 when if person_id else None,
@@ -456,7 +463,7 @@ class TracksStore(PicturesStore):
             rows = list(
                 await connection.execute_fetchall(
                     "UPDATE face_tracks SET attribution = NULL, confidence = NULL, "
-                    "attributed_at = NULL "
+                    "attributed_at = NULL, named_by = NULL "
                     "WHERE person_id IS NULL AND attribution IS NOT NULL RETURNING id",
                     (),
                 )
@@ -640,8 +647,9 @@ class TracksStore(PicturesStore):
         """Write a pass's rulings in ONE transaction, each only if its face is still where the pass
         read it. Returns the faces whose rows were written.
 
-        A ruling that keeps the person and the state is a re-score and moves only the confidence;
-        every other is `attribute`'s write. Both write who asked where the ruling says (`_asker`).
+        A ruling that keeps the person and the state is a re-score and moves only the confidence,
+        and who gave the name where it says; every other is `attribute`'s write. Both write who
+        asked where the ruling says (`_asker`).
         """
         if not rulings:
             return set()
@@ -657,12 +665,14 @@ class TracksStore(PicturesStore):
             guard = (ruling.track_id, ruling.was_person, was, was)
             if ruling.person_id == ruling.was_person and ruling.attribution == ruling.was:
                 rows = await connection.execute_fetchall(
-                    "UPDATE face_tracks SET confidence = ?, asked_by = COALESCE(?, asked_by) "
+                    "UPDATE face_tracks SET confidence = ?, asked_by = COALESCE(?, asked_by), "
+                    "named_by = COALESCE(?, named_by) "
                     "WHERE id = ? AND person_id IS ? AND (? IS NULL OR attribution = ?) "
                     "RETURNING id",
                     (
                         ruling.confidence,
                         _asker(ruling.asked_by, ruling.person_id, ruling.attribution),
+                        ruling.named_by.value if ruling.named_by is not None else None,
                         *guard,
                     ),
                 )
@@ -670,7 +680,7 @@ class TracksStore(PicturesStore):
                 held = ruling.person_id is not None
                 rows = await connection.execute_fetchall(
                     "UPDATE face_tracks SET person_id = ?, confidence = ?, attribution = ?, "
-                    "asked_by = COALESCE(?, asked_by), "
+                    "asked_by = COALESCE(?, asked_by), named_by = ?, "
                     "attributed_at = ? "
                     "WHERE id = ? AND person_id IS ? AND (? IS NULL OR attribution = ?) "
                     "RETURNING id",
@@ -679,6 +689,7 @@ class TracksStore(PicturesStore):
                         ruling.confidence if held else None,
                         ruling.attribution.value if held and ruling.attribution else None,
                         _asker(ruling.asked_by, ruling.person_id, ruling.attribution),
+                        _giver(ruling.named_by, ruling.person_id, ruling.attribution),
                         stamp if held else None,
                         *guard,
                     ),

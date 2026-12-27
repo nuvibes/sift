@@ -14,7 +14,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES, RECEIPT_FACES, Subject
-from sift.slices.faces.models import Attribution
+from sift.slices.faces.models import Attribution, NamedBy
 from sift.slices.faces.receipts import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,
@@ -54,6 +54,7 @@ class _Refused(NamedTuple):
     confidence: float | None
     attribution: Attribution | None
     named_at: int | None
+    named_by: NamedBy | None
 
 
 def _said_no(faces: int, name: str) -> str:
@@ -171,7 +172,12 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         if already and not hers:
             return RunAnswered(changed=0)
         face = _Refused(
-            track.id, track.asset_id, track.confidence, track.attribution, track.attributed_at
+            track.id,
+            track.asset_id,
+            track.confidence,
+            track.attribution,
+            track.attributed_at,
+            track.named_by,
         )
         if hers:
             stood = track.attribution or Attribution.SUGGESTED
@@ -231,6 +237,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 face.confidence,
                 face.attribution,
                 standing[face.track_id].attributed_at,
+                standing[face.track_id].named_by,
             )
             for face in theirs
             if face.track_id in standing
@@ -288,6 +295,11 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                     for face in refusing
                 },
                 "named_at": {face.track_id: face.named_at for face in refusing},
+                "named_by": {
+                    face.track_id: face.named_by.value
+                    for face in refusing
+                    if face.named_by is not None
+                },
             },
             taken=taken,
         )
@@ -401,6 +413,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         back_to: Attribution = Attribution.MATCHED,
         made: Mapping[str, Sequence[str]] | None = None,
         named_at: Mapping[str, int | None] | None = None,
+        named_by: Mapping[str, NamedBy] | None = None,
     ) -> int:
         """Put agreed-with faces back to what they were (`back_to`). Returns how many went back.
 
@@ -424,6 +437,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 confidence=confidence[track_id],
                 attribution=back_to,
                 named_at=(named_at or {}).get(track_id, Stamp.NOW),
+                named_by=(named_by or {}).get(track_id),
             )
             if gone:
                 log.info("faces.reference.withdrawn", person_id=person_id, pictures=gone)
@@ -438,10 +452,11 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         confidence: Mapping[str, float | None],
         attribution: Mapping[str, str | None],
         named_at: Mapping[str, int | None] | None = None,
+        named_by: Mapping[str, NamedBy] | None = None,
     ) -> int:
         """Put a refused run of faces back where it was. Returns how many went back.
 
-        Each to its recorded state, confidence and time (now, where the receipt kept none); the
+        Each to its recorded state, confidence, giver and time (now, where it kept none); the
         refusal is forgotten. The pictures it had filed are `put_back_what_a_no_took`'s.
         """
         await self._require_enabled()
@@ -462,6 +477,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 confidence=confidence[track_id],
                 attribution=back,
                 named_at=(named_at or {}).get(track_id, Stamp.NOW),
+                named_by=(named_by or {}).get(track_id),
             )
             taken.append(track.asset_id)
         await self._settle_all(taken)

@@ -29,7 +29,7 @@ from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
 from sift.slices.faces import recognize, service_identified, store_removals
-from sift.slices.faces.models import Attribution, StartersShow, ToCheckKind
+from sift.slices.faces.models import Attribution, NamedBy, StartersShow, ToCheckKind
 from sift.slices.faces.queue import DisagreementsRecords, IdentifiedRecords
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE
 from sift.slices.faces.service import FaceService
@@ -375,7 +375,7 @@ async def test_the_undo_of_a_yes_names_the_face_as_who_it_was_named_before(
     service._recorder = written
     asset, track = await _filed(library, service, WREN, None)
     async with library.write() as connection:
-        await connection.execute("UPDATE face_tracks SET attributed_at = 1000")
+        await connection.execute("UPDATE face_tracks SET attributed_at = 1000, named_by = 'person'")
     before = (await store.tracks([track]))[track]
     assert before.attributed_at == 1000
 
@@ -392,7 +392,7 @@ async def test_the_undo_of_a_yes_names_the_face_as_who_it_was_named_before(
     back = (await store.tracks([track]))[track]
     assert (back.person_id, back.attribution) == (RASHA, Attribution.MATCHED)
     assert back.confidence == 0.8
-    assert back.attributed_at == before.attributed_at
+    assert (back.attributed_at, back.named_by) == (before.attributed_at, NamedBy.PERSON)
     assert await store.rejections() == {}
 
 

@@ -39,7 +39,7 @@ from sift.kernel.vocabulary import VIA_FACIAL_FINGERPRINTS, Subject
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Reversal, Worded
 from sift.slices.faces import matching, tuning
 from sift.slices.faces import settings as face_settings
-from sift.slices.faces.models import Attribution
+from sift.slices.faces.models import Attribution, NamedBy
 from sift.slices.faces.receipts import FINGERPRINTS_QUEUE
 from sift.slices.faces.service_matching import MatchingMixin
 from sift.slices.faces.service_references import EntryTaken, ReferencesMixin
@@ -450,7 +450,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                     for word in offered
                     if await self._store.add_alias_on(connection, person_id, word)
                 ]
-                named = await self._name_on(connection, person_id, faces, standing)
+                named = await self._name_on(connection, person_id, faces, standing, by=by)
                 filed = await self._store.reconcile_people_on(
                     connection, [str(one["file"]) for one in named]
                 )
@@ -479,10 +479,13 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         person_id: str,
         faces: Sequence[tuple[str, str, float]],
         standing: Mapping[str, StoredTrack],
+        *,
+        by: str | None,
     ) -> list[dict[str, object]]:
         """Name each of these faces as her, MATCHED at its likeness, inside the caller's write.
         Only a face still nobody's own match: one named as anybody (her included) or answered by
-        somebody since the pass read it is left as it stands. Answers each face named with where
+        somebody since the pass read it is left as it stands. `by` pressed, None is the pass.
+        Answers each face named with where
         it stood before, which is what the Undo puts back."""
         rulings: list[Ruling] = []
         for track_id, _asset_id, likeness in faces:
@@ -497,6 +500,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                     person_id=person_id,
                     attribution=Attribution.MATCHED,
                     confidence=likeness,
+                    named_by=NamedBy.SIFT if by is None else NamedBy.PERSON,
                 )
             )
         landed = await self._store.restate_on(connection, rulings)

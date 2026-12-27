@@ -17,10 +17,11 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.slices.faces.jobs import ask_for_rematching
+from sift.slices.faces.models import Attribution
 from sift.slices.faces.service_base import _standing
 from sift.slices.faces.store import Store, now_ms
 from sift.slices.faces.store_pack_removal import _kept, _value, kept_reference
-from sift.slices.faces.store_records import _NAMES_THE_FILE
+from sift.slices.faces.store_records import _NAMES_THE_FILE, _giver, named_by_of
 
 log = get_logger(__name__)
 
@@ -29,11 +30,12 @@ _NAMED_IN = (
     " WHERE asset_id = ? AND person_id IS NOT NULL AND attribution IN (?, ?) GROUP BY person_id"
 )
 _HERS = (
-    "SELECT id, asset_id, person_id, confidence, attribution, attributed_at, asked_by"
+    "SELECT id, asset_id, person_id, confidence, attribution, attributed_at, asked_by,"
+    " named_by"
     " FROM face_tracks WHERE asset_id IN (SELECT value FROM json_each(?))"
     " AND person_id = ? AND attribution IN (?, ?) ORDER BY id"
 )
-_TRACK_COLUMNS = ("confidence", "attribution", "attributed_at", "asked_by")
+_TRACK_COLUMNS = ("confidence", "attribution", "attributed_at", "asked_by", "named_by")
 
 _REFUSE = (
     "INSERT INTO face_rejections (track_id, person_id, created_at)"
@@ -73,7 +75,8 @@ _DROP_PICTURES = (
     " AND crop_digest IN (SELECT value FROM json_each(?)) RETURNING *"
 )
 _UNNAME = (
-    "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL"
+    "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL,"
+    " named_by = NULL"
     " WHERE id IN (SELECT value FROM json_each(?))"
 )
 _UNCLAIM = (
@@ -88,7 +91,7 @@ _FOUND_AS = (
 #: Only a face nobody has named since: a newer answer stands.
 _NAME_AGAIN = (
     "UPDATE face_tracks SET person_id = ?, confidence = ?, attribution = ?, attributed_at = ?,"
-    " asked_by = ? WHERE id = ? AND person_id IS NULL RETURNING id"
+    " asked_by = ?, named_by = ? WHERE id = ? AND person_id IS NULL RETURNING id"
 )
 _FORGET_REFUSED = (
     "DELETE FROM face_rejected WHERE +person_id = ?1 AND asset_id IN"
@@ -196,6 +199,12 @@ class NamesOnFiles:
         back: dict[str, str] = {}
         for face, one in tracks.items():
             held = _row_of(one)
+            how = held.get("attribution")
+            held["named_by"] = _giver(
+                named_by_of(held.get("named_by")),
+                person_id,
+                None if how is None else Attribution(str(how)),
+            )
             landed = await connection.execute_fetchall(
                 _NAME_AGAIN,
                 (person_id, *(held.get(column) for column in _TRACK_COLUMNS), now_as[face]),

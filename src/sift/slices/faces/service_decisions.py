@@ -23,7 +23,7 @@ from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import FACE_SAID_YES, RECEIPT_FACES, Subject
 from sift.slices.faces import tuning
-from sift.slices.faces.models import AskedBy, Attribution, Origin, PileStatus
+from sift.slices.faces.models import AskedBy, Attribution, NamedBy, Origin, PileStatus
 from sift.slices.faces.receipts import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,
@@ -61,16 +61,23 @@ class Taught:
     """What one press taught Sift, gathered while `confirm` runs, so its Undo need not guess.
 
     `references` the rows the press created, `starters` those in use when it began,
-    `named_before` who each face was named as before and when, and `named_at` when a face that
-    keeps its name was given it.
+    `named_before` who each face was named as before, when and by whom, and `named_at` and
+    `named_by` when and by whom a face that keeps its name was given it.
     """
 
     references: dict[str, list[str]] = field(default_factory=dict)
     starters: dict[str, list[str]] = field(default_factory=dict)
-    named_before: dict[str, tuple[str, str | None, float | None, int | None]] = field(
+    named_before: dict[str, tuple[str, str | None, float | None, int | None, str | None]] = field(
         default_factory=dict
     )
     named_at: dict[str, int | None] = field(default_factory=dict)
+    named_by: dict[str, NamedBy] = field(default_factory=dict)
+
+    def note(self, track: StoredTrack) -> None:
+        """A face about to be agreed to, as its name stood."""
+        self.named_at[track.id] = track.attributed_at
+        if track.named_by is not None:
+            self.named_by[track.id] = track.named_by
 
 
 @dataclass(slots=True)
@@ -109,6 +116,9 @@ class DecisionsMixin(PicturesMixin):
         when = {one: at for one, at in taught.named_at.items() if one in track_ids}
         if when:
             out["named_at"] = when
+        givers = {one: by.value for one, by in taught.named_by.items() if one in track_ids}
+        if givers:
+            out["named_by"] = givers
         return {**out, **await self._starters_payload(person_id, taught.starters.get(person_id))}
 
     async def _starters_payload(
@@ -240,7 +250,7 @@ class DecisionsMixin(PicturesMixin):
         if gathered is not None and person_id not in gathered.starters:
             gathered.starters[person_id] = await self._store.starters_in_use(person_id)
         if gathered is not None and was.person_id == person_id:
-            gathered.named_at[track_id] = was.attributed_at
+            gathered.note(was)
         # Remembered against the face's description, so a rescan puts the decision back.
         await self._store.remember_confirmation(track_id, person_id)
         await self._file_confirmed(track_id, person_id, track, scan, gathered)
@@ -499,6 +509,7 @@ class DecisionsMixin(PicturesMixin):
                     attribution=attribution,
                     confidence=None,
                     asked_by=AskedBy.GROUP,
+                    named_by=NamedBy.PERSON,
                 )
                 for track_id in waiting
             ]
@@ -523,7 +534,8 @@ class DecisionsMixin(PicturesMixin):
             and track.attribution is not Attribution.CONFIRMED
         ]
         if taught is not None:
-            taught.named_at.update({track.id: track.attributed_at for track in agreeing})
+            for track in agreeing:
+                taught.note(track)
         landed = 0
         # A turn at the writer per batch, never per face, its files settled before the next.
         pacer = PagePacer(PRESS_FIRST_PAGE, most=_AGREED_PER_WRITE, target_ms=PRESS_HOLD_TARGET_MS)

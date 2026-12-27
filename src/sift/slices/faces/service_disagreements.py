@@ -305,6 +305,7 @@ class DisagreementsMixin(ReviewMixin):
                     None if was.attribution is None else was.attribution.value,
                     was.confidence,
                     was.attributed_at,
+                    None if was.named_by is None else was.named_by.value,
                 )
                 await self.reject(was.id, other)
             return await self.confirm_answered(

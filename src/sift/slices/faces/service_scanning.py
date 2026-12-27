@@ -18,7 +18,15 @@ from sift.kernel.ml.pictures import damaged
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import recognize, tuning, weights
 from sift.slices.faces.frames import Reader
-from sift.slices.faces.models import Appearance, AskedBy, Attribution, Depth, ScanStatus, Vector
+from sift.slices.faces.models import (
+    Appearance,
+    AskedBy,
+    Attribution,
+    Depth,
+    NamedBy,
+    ScanStatus,
+    Vector,
+)
 from sift.slices.faces.pipeline import Outcome, Pipeline
 from sift.slices.faces.recognize import Recognizer
 from sift.slices.faces.runner import IN_FLIGHT
@@ -263,6 +271,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
         )
         # Then by the name Sift had given it, now the arithmetic has spoken (`_carry_by_name`).
         carried |= await self._carry_by_name(asset_id, before, carried, track_ids)
+        await self._keep_who_named(carried)
         # A face whose name somebody took back is asked about again, never named (`unmatch`).
         await self._still_asked(carried, matched)
         # After attribution: a hand-made pile holds only unnamed faces.
@@ -384,6 +393,31 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             asset_id, [(old.track_id, new) for new, old in out.items()]
         )
         return out
+
+    async def _keep_who_named(self, carried: Mapping[str, Standing]) -> None:
+        """A face found again and still recognized as the person somebody named it keeps that
+        somebody as the name's giver."""
+        theirs = {
+            new: old.person_id
+            for new, old in carried.items()
+            if old.attribution is Attribution.MATCHED and old.named_by is NamedBy.PERSON
+        }
+        now = await self._store.tracks(list(theirs))
+        await self._store.restate(
+            [
+                Ruling(
+                    track_id=track.id,
+                    was_person=track.person_id,
+                    was=Attribution.MATCHED,
+                    person_id=track.person_id,
+                    attribution=Attribution.MATCHED,
+                    confidence=track.confidence,
+                    named_by=NamedBy.PERSON,
+                )
+                for track in now.values()
+                if track.person_id == theirs[track.id] and track.attribution is Attribution.MATCHED
+            ]
+        )
 
     async def _still_asked(
         self, carried: Mapping[str, Standing], matched: dict[str, list[tuple[str, float]]]

@@ -37,7 +37,7 @@ from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 53
+VERSION = 54
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -123,7 +123,8 @@ CREATE TABLE IF NOT EXISTS face_tracks (
   pile_id      TEXT REFERENCES face_piles(id) ON DELETE SET NULL,
   attributed_at INTEGER,
   created_at   INTEGER NOT NULL,
-  asked_by     TEXT CHECK(asked_by IN ('match','group','undone','box'))
+  asked_by     TEXT CHECK(asked_by IN ('match','group','undone','box')),
+  named_by     TEXT CHECK(named_by IN ('sift','person'))
 )
 """
 
@@ -636,6 +637,37 @@ _REFUSAL_REASONS = {
 }
 
 
+#: Version 54's step: who gave each name.
+_NAMED_BY = "ALTER TABLE face_tracks ADD COLUMN named_by TEXT CHECK(named_by IN ('sift','person'))"
+_NAMED_BY_FROM_STATE = (
+    "UPDATE face_tracks SET named_by = CASE attribution WHEN 'confirmed' THEN 'person'"
+    " ELSE 'sift' END WHERE person_id IS NOT NULL AND named_by IS NULL"
+    " AND attribution IN ('matched', 'confirmed')"
+)
+#: The faces a standing receipt says somebody named without pressing each: the rest of a group, and
+#: the faces of a fingerprint entry they placed. The subject says who, since a merge moves it.
+_NAMED_BY_FROM_RECEIPTS = """
+WITH held(id, queue, user_id, payload) AS (
+  SELECT id, queue, user_id, CASE WHEN json_valid(payload) THEN payload ELSE '{}' END
+    FROM workbench_decisions
+   WHERE queue IN ('identified', 'fingerprints') AND reversed_at IS NULL
+), named(decision_id, track_id) AS (
+  SELECT h.id, f.value FROM held AS h, json_each(h.payload, '$.matched') AS f
+   WHERE h.queue = 'identified' AND json_extract(h.payload, '$.act') = 'named-groups'
+  UNION ALL
+  SELECT h.id, json_extract(f.value, '$.track') FROM held AS h, json_each(h.payload, '$.named') AS f
+   WHERE h.queue = 'fingerprints' AND h.user_id IS NOT NULL AND f.type = 'object'
+), given(track_id, person_id) AS (
+  SELECT COALESCE(n.successor_id, g.track_id), s.subject_id
+    FROM named AS g
+    JOIN workbench_decision_subjects AS s ON s.decision_id = g.decision_id AND s.kind = 'person'
+    LEFT JOIN face_successors AS n ON n.track_id = g.track_id
+)
+UPDATE face_tracks SET named_by = 'person'
+ WHERE attribution = 'matched' AND (id, person_id) IN (SELECT track_id, person_id FROM given)
+"""
+
+
 # A foreign key's parent is resolved when a row is written, so the components' order is free.
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
@@ -700,6 +732,13 @@ async def _to_version_50(connection: Connection) -> None:
         await keep_seen_triggers(connection)
 
 
+async def _to_version_54(connection: Connection) -> None:
+    await _add_columns(connection, "face_tracks", {"named_by": _NAMED_BY})
+    await connection.execute(_NAMED_BY_FROM_STATE)
+    if await table_exists(connection, "workbench_decision_subjects"):
+        await connection.execute(_NAMED_BY_FROM_RECEIPTS)
+
+
 _MARKS = marks(
     "face_scans",
     watched=(
@@ -742,6 +781,7 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
     (52, _running(*POINTER_INDEXES), True),
     # The addresses asked for a newer facial fingerprints file (`schema_subscriptions`).
     (53, _running(*SUBSCRIPTIONS_53), True),
+    (54, _to_version_54, False),
 )
 
 

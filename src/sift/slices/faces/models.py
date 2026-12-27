@@ -66,6 +66,14 @@ class AskedBy(StrEnum):
     BOX = "box"
 
 
+class NamedBy(StrEnum):
+    """Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a
+    person, whose word covers the rest of a group they named."""
+
+    SIFT = "sift"
+    PERSON = "person"
+
+
 class Origin(StrEnum):
     """Where a reference face came from: a folder (stored as `added`), a pack, a confirmation, a
     stash-box starter (SEED, never trusted to name) or Sift's own recognition."""

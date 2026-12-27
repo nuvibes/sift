@@ -18,7 +18,7 @@ from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.slices.faces.jobs import ask_for_rematching
-from sift.slices.faces.models import Attribution
+from sift.slices.faces.models import Attribution, NamedBy
 from sift.slices.faces.settings import ENABLED_KEY
 from sift.slices.faces.store import NAMES_THE_FILE, Store, now_ms
 
@@ -87,7 +87,7 @@ _SCANNED_ASSETS = "SELECT asset_id FROM face_scans"
 # Naming every unclaimed face in a group, on a caller's connection.
 _NAME_GROUP = """
 UPDATE face_tracks
-   SET person_id = ?, confidence = 1.0, attribution = ?, attributed_at = ?
+   SET person_id = ?, confidence = 1.0, attribution = ?, named_by = ?, attributed_at = ?
  WHERE pile_id = ? AND person_id IS NULL
 """
 
@@ -97,7 +97,8 @@ _UNCLAIMED_IN_GROUP = "SELECT id FROM face_tracks WHERE pile_id = ? AND person_i
 # Putting one back by id; `attributed_at` goes with the name.
 _UNNAME_FACE = """
 UPDATE face_tracks
-   SET person_id = NULL, confidence = 0.0, attribution = NULL, attributed_at = NULL
+   SET person_id = NULL, confidence = 0.0, attribution = NULL, attributed_at = NULL,
+       named_by = NULL
  WHERE id = ?
 """
 
@@ -249,7 +250,13 @@ class FaceEvidence:
         await connection.execute(
             _NAME_GROUP,
             # Milliseconds, as every other writer of the column uses.
-            (person_id, Attribution.CONFIRMED.value, now_ms(), group_id),
+            (
+                person_id,
+                Attribution.CONFIRMED.value,
+                NamedBy.PERSON.value,
+                now_ms(),
+                group_id,
+            ),
         )
         log.info("faces.group.named", group_id=group_id, faces=len(named))
         return named

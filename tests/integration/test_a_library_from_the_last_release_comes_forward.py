@@ -148,6 +148,31 @@ _STEPS: dict[tuple[str, int], tuple[tuple[str, tuple[object, ...]], ...]] = {
             ),
         ),
     ),
+    # Names on faces, given before the word for who gave them was kept.
+    ("faces", 54): (
+        *(
+            (
+                "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality,"
+                " person_id, attribution, created_at) VALUES (?, 'f', 0, 0, 1, 1.0, 'p', ?, 0)",
+                (track, how),
+            )
+            for track, how in (
+                ("t-confirmed", "confirmed"),
+                ("t-grouped", "matched"),
+                ("t-matched", "matched"),
+            )
+        ),
+        (
+            "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at)"
+            " VALUES ('named', 'identified', 'You said 1 group is Wren Halloway', '', ?, 0)",
+            (json.dumps({"act": "named-groups", "person_id": "p", "matched": ["t-grouped"]}),),
+        ),
+        (
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)"
+            " VALUES ('named', 'person', 'p')",
+            (),
+        ),
+    ),
     # Rows whose parent went while foreign keys were off, beside rows that must stay as they are.
     ("catalog", 90): (
         ("INSERT INTO asset_usernames (asset_id, username_id) VALUES (?, ?)", ("gone", "u")),
@@ -233,6 +258,13 @@ async def test_a_library_from_the_last_release_comes_forward_in_one_boot(
                 (RECEIPTS,),
             )
             assert line is not None and json.loads(str(line["payload"]))["files"] == 1
+        if "faces" in fed:
+            givers = await database.fetch_all("SELECT id, named_by FROM face_tracks ORDER BY id")
+            assert [tuple(one) for one in givers] == [
+                ("t-confirmed", "person"),
+                ("t-grouped", "person"),
+                ("t-matched", "sift"),
+            ]
         if "music" in fed:
             # The artists AcoustID named are credited on the song of that recording.
             credited = await database.fetch_all(

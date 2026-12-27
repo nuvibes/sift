@@ -30,7 +30,7 @@ from sift.kernel.workbench import (
     Worded,
 )
 from sift.slices.faces.jobs import ask_for_rematching
-from sift.slices.faces.models import Attribution, ToCheckKind, ToCheckShow
+from sift.slices.faces.models import Attribution, NamedBy, ToCheckKind, ToCheckShow
 from sift.slices.faces.service import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,
@@ -48,6 +48,7 @@ from sift.slices.faces.service import (
     ToCheckView,
 )
 from sift.slices.faces.service_disagreements import filed_rows
+from sift.slices.faces.store_records import named_by_of
 from sift.slices.faces.worded import identified_said, ignored_said
 
 #: The people Sift is proposing, first in the group, so the board's Faces card opens its page.
@@ -350,7 +351,14 @@ async def _as_found_now(service: FaceService, recorded: dict[str, Any]) -> dict[
     }
     maps = [
         key
-        for key in ("confidence", "attribution", "references", "named_before", "named_at")
+        for key in (
+            "confidence",
+            "attribution",
+            "references",
+            "named_before",
+            "named_at",
+            "named_by",
+        )
         if isinstance(recorded.get(key), dict)
     ]
     keys = [str(one) for key in maps for one in recorded[key]]
@@ -370,25 +378,36 @@ def _times(held: object) -> dict[str, int | None]:
     return {str(one): at for one, at in held.items() if at is None or isinstance(at, int)}
 
 
-def _named_before(
-    held: object,
-) -> list[tuple[str, dict[str, float | None], dict[str, str | None], dict[str, int | None]]]:
+def _givers(held: object) -> dict[str, NamedBy]:
+    """Who gave each name of a receipt; a face it does not say is left to the store's rule."""
+    if not isinstance(held, dict):
+        return {}
+    said = {str(one): named_by_of(who) for one, who in held.items()}
+    return {one: who for one, who in said.items() if who is not None}
+
+
+#: One person's faces as `unreject` takes them: confidences, states, times and givers.
+_Was = tuple[
+    dict[str, float | None], dict[str, str | None], dict[str, int | None], dict[str, NamedBy]
+]
+
+
+def _named_before(held: object) -> list[tuple[str, *_Was]]:
     """A receipt's `named_before` as `unreject` takes it, per person; nothing if unreadable."""
     if not isinstance(held, dict):
         return []
-    by_person: dict[
-        str, tuple[dict[str, float | None], dict[str, str | None], dict[str, int | None]]
-    ] = {}
+    by_person: dict[str, _Was] = {}
     for track_id, was in held.items():
-        # Three long on a receipt written before the time was kept.
-        if not isinstance(was, list) or len(was) not in (3, 4) or not isinstance(was[0], str):
+        # Three long on a receipt from before the time was kept, four before who gave it was.
+        if not isinstance(was, list) or len(was) not in (3, 4, 5) or not isinstance(was[0], str):
             continue
         person_id, state, sure, *at = was
-        sures, states, times = by_person.setdefault(person_id, ({}, {}, {}))
+        sures, states, times, givers = by_person.setdefault(person_id, ({}, {}, {}, {}))
         sures[str(track_id)] = float(sure) if isinstance(sure, (int, float)) else None
         states[str(track_id)] = str(state) if isinstance(state, str) else None
         if at:
             times.update(_times({track_id: at[0]}))
+        givers.update(_givers({track_id: at[-1]} if len(at) > 1 else None))
     return [(person_id, *was) for person_id, was in sorted(by_person.items())]
 
 
@@ -513,7 +532,8 @@ class IdentifiedRecords(_FaceQueue):
                 else {}
             )
             when = _times(recorded.get("named_at"))
-            return int(await self._service.unreject(person_id, held, was, when) > 0)
+            givers = _givers(recorded.get("named_by"))
+            return int(await self._service.unreject(person_id, held, was, when, givers) > 0)
         if act in (AGREED_WITH_MATCHES, AGREED_WITH_PROPOSALS):
             return int(await self._reverse_agreement(recorded, act, person_id, track_ids, made))
         if act == NAMED_FROM_GROUPS:
@@ -529,8 +549,8 @@ class IdentifiedRecords(_FaceQueue):
                 made=made,
             )
             before = recorded.get("named_before")
-            for other, sure, was, when in _named_before(before):
-                back += await self._service.unreject(other, sure, was, when)
+            for other, sure, was, when, givers in _named_before(before):
+                back += await self._service.unreject(other, sure, was, when, givers)
             return int(back > 0)
         if act == REFUSED_GROUPS:
             reopen = not recorded.get(ONE_FACE)
@@ -583,6 +603,7 @@ class IdentifiedRecords(_FaceQueue):
             ),
             made=made,
             named_at=_times(recorded.get("named_at")),
+            named_by=_givers(recorded.get("named_by")),
         )
         # The rest of their groups, offered as her, go back to nobody (`unname_groups`).
         offered = recorded.get("offered")
