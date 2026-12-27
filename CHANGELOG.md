@@ -21,6 +21,17 @@ is published.
   the rest are recognized.
 - `fb98f246c` **The Disagreements tab is gone from Organize.** A folder no longer turns a face
   Sift recognizes into a question.
+- `89fcf1696` **A face has a name or it doesn't.** Recognized and Confirmed are one state on
+  screen, shown as N faces recognized as a person, and nothing asks you to confirm a name Sift
+  gave. Pick the faces that are wrong and press Not and the person's name.
+- `f5b6a5110` **Organize > Faces has three tabs: Needs your input, Unnamed faces and People.**
+  Discarded groups and small groups are buttons on Unnamed faces, and Organize counts only the
+  questions as waiting for you.
+- `68c6c0e2e` **A question about faces says why Sift asks.** For example, 12 look like the
+  person, 5 are from a named group and 3 had a match undone.
+- `8a95f7fa1` **Scanning a file again keeps the names on its faces.** A name you gave stays. Where
+  Sift is no longer sure of a name it gave, the face becomes a question and History says so,
+  with Undo.
 - `ea705fd8e` **A person's History is whole, a page at a time, with a search box.** It reads
   newest first and stopped at 50 lines before. A run over many files is one line that opens to
   its files, and a file's own History has no limit either.
@@ -198,6 +209,13 @@ is published.
 
 **Faces**
 
+- `395d99ea6` **A person's faces screen reaches every face.** It stopped at 5,000, so a person
+  with more had faces no page could show. Its first page is also 41% quicker on a person with
+  8,388 faces (157 ms to 92 ms).
+- `a56a49d44` **A named face that a new scan doesn't find again leaves a line in History.** The
+  name used to go without one.
+- `e808875bc` **The count beside a person in `Settings > Faces` is named Faces learned from.**
+  Its help says what the count holds.
 - `eb39b944b` **A folder Sift files by its faces no longer names a file that shows only other
   people.**
 - `efb8e270c` **A group is offered to someone from 45% alike, up from 35%.** Under that line
