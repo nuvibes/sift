@@ -456,12 +456,33 @@ def test_two_people_whose_blends_are_alike_are_look_alikes_and_nobody_is_their_o
 
     def found(*rows: tuple[str, Vector]) -> frozenset[str]:
         return matching.look_alikes(
-            [who for who, _ in rows], np.asarray([row for _, row in rows], dtype=np.float32)
+            matching.alike_pairs(
+                [who for who, _ in rows], np.asarray([row for _, row in rows], dtype=np.float32)
+            )
         )
 
     assert found(("ada", ada), ("bea", alike), ("cy", cy)) == {"ada", "bea"}
     assert found(("ada", ada), ("bea", apart), ("cy", cy)) == frozenset()
     assert found(("ada", ada), ("ada", alike), ("cy", cy)) == frozenset()
+
+
+def test_a_pair_is_given_once_by_its_closest_rows_and_the_most_alike_first() -> None:
+    ada, cy = person_vector(0), person_vector(4)
+    near, nearer = blend(0.5, 0.75**0.5), blend(0.8, 0.6)
+    also_cy = [0.0] * DIMENSION
+    also_cy[4], also_cy[5] = 0.6, 0.8
+    rows = [("bea", near), ("ada", ada), ("bea", nearer), ("cy", cy), ("dot", tuple(also_cy))]
+
+    pairs = matching.alike_pairs(
+        [who for who, _ in rows], np.asarray([row for _, row in rows], dtype=np.float32)
+    )
+
+    assert [(one.person_id, one.other_person_id) for one in pairs] == [
+        ("ada", "bea"),
+        ("cy", "dot"),
+    ]
+    assert [one.likeness for one in pairs] == pytest.approx([0.8, 0.6])
+    assert matching.look_alikes(pairs) == {"ada", "bea", "cy", "dot"}
 
 
 def test_the_look_alikes_are_worked_out_with_the_gallery() -> None:
@@ -474,3 +495,6 @@ def test_the_look_alikes_are_worked_out_with_the_gallery() -> None:
     gallery, _counts = matching.assembled(matching.gallery_blocks(rows))
 
     assert gallery.look_alikes == {"ada", "bea"}
+    (pair,) = gallery.alike_pairs
+    assert (pair.person_id, pair.other_person_id) == ("ada", "bea")
+    assert pair.likeness == pytest.approx(0.5)

@@ -151,7 +151,7 @@ def held_from(rows: Sequence[tuple[str, bytes]], *, bar: float) -> Held:
         length = float(np.linalg.norm(middle))
         middles.append(middle / length if length > 0 else middle)
     vectors = np.asarray(middles, dtype=np.float32)
-    alike = matching.look_alikes(entries, vectors)
+    alike = matching.look_alikes(matching.alike_pairs(entries, vectors))
     bars = np.asarray(
         [
             bar

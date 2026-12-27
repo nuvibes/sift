@@ -22,6 +22,15 @@ _BLOCK = 1024
 
 
 @dataclass(frozen=True, slots=True)
+class AlikePair:
+    """Two people whose pictures are alike, the lower id first, and the best of their likenesses."""
+
+    person_id: str
+    other_person_id: str
+    likeness: float
+
+
+@dataclass(frozen=True, slots=True)
 class Gallery:
     """Everybody Sift can recognize, arranged once per re-match for comparing many faces."""
 
@@ -33,7 +42,9 @@ class Gallery:
     asked about. Worked out from the same rows the vectors are, so the gallery and the rule about
     it cannot come from two reads that disagree. See `service_matching._attach_bar`."""
     look_alikes: frozenset[str] = frozenset()
-    """Who somebody else here looks like (`look_alikes`). Only `assembled` works it out."""
+    """Everybody in `alike_pairs`. Only `assembled` works the two out."""
+    alike_pairs: tuple[AlikePair, ...] = ()
+    """Every two people here who look alike, the most alike first (`alike_pairs`)."""
 
     def __len__(self) -> int:
         return len(self.people)
@@ -152,17 +163,32 @@ def gallery_blocks(
     }
 
 
-def look_alikes(people: Sequence[str], vectors: np.ndarray) -> frozenset[str]:
-    """Everybody with a row `tuning.LOOK_ALIKE` or more alike to a row of somebody else's."""
+def alike_pairs(people: Sequence[str], vectors: np.ndarray) -> tuple[AlikePair, ...]:
+    """Every two people with a row of one `tuning.LOOK_ALIKE` or more alike to a row of the other,
+    by the likeness of their closest rows, the most alike first."""
     if len(people) == 0:
-        return frozenset()
+        return ()
     who = np.unique(np.asarray(people), return_inverse=True)[1]
-    found: set[str] = set()
+    found: dict[tuple[str, str], float] = {}
     for start in range(0, len(people), _BLOCK):
-        near = vectors[start : start + _BLOCK] @ vectors.T >= tuning.LOOK_ALIKE
-        near &= who[start : start + _BLOCK, None] != who[None, :]
-        found.update(people[start + int(row)] for row in np.flatnonzero(near.any(axis=1)))
-    return frozenset(found)
+        scores = vectors[start : start + _BLOCK] @ vectors.T
+        # Each two people once: the lower id's row against the higher's.
+        near = scores >= tuning.LOOK_ALIKE
+        near &= who[start : start + _BLOCK, None] < who[None, :]
+        # `flatnonzero`: `argwhere` on a block costs as much as the likenesses themselves.
+        for place in np.flatnonzero(near):
+            row, column = divmod(int(place), len(people))
+            pair = (people[start + row], people[column])
+            found[pair] = max(found.get(pair, -1.0), float(scores[row, column]))
+    return tuple(
+        AlikePair(one, other, likeness)
+        for (one, other), likeness in sorted(found.items(), key=lambda pair: (-pair[1], pair[0]))
+    )
+
+
+def look_alikes(pairs: Sequence[AlikePair]) -> frozenset[str]:
+    """Everybody who looks like somebody else."""
+    return frozenset(one for pair in pairs for one in (pair.person_id, pair.other_person_id))
 
 
 def assembled(blocks: Mapping[str, PersonBlock]) -> tuple[Gallery, dict[str, int]]:
@@ -173,11 +199,13 @@ def assembled(blocks: Mapping[str, PersonBlock]) -> tuple[Gallery, dict[str, int
         return Gallery(people=(), vectors=np.zeros((0, 0), dtype=np.float32)), {}
     people = tuple(person for person in order for _ in range(len(blocks[person].vectors)))
     vectors = np.concatenate([blocks[person].vectors for person in order])
+    pairs = alike_pairs(people, vectors)
     gallery = Gallery(
         people=people,
         vectors=vectors,
         starters_only=frozenset(person for person in order if blocks[person].starters_only),
-        look_alikes=look_alikes(people, vectors),
+        look_alikes=look_alikes(pairs),
+        alike_pairs=pairs,
     )
     return gallery, {person: blocks[person].own for person in order if blocks[person].own}
 
