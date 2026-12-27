@@ -856,12 +856,18 @@ def test_an_exit_cut_short_runs_the_exit_work_then_ends_with_its_code(
     done: list[object] = []
     monkeypatch.setattr(main, "atexit", SimpleNamespace(_run_exitfuncs=lambda: done.append("exit")))
     monkeypatch.setattr(main, "stop_writing", lambda: done.append("log"))
-    monkeypatch.setattr(main, "os", SimpleNamespace(_exit=done.append))
+    ended = threading.Event()
+
+    def end(code: int) -> None:
+        done.append(code)
+        ended.set()
+
+    monkeypatch.setattr(main, "os", SimpleNamespace(_exit=end))
 
     main.exit_within(0, 86)
-    watch = next(one for one in threading.enumerate() if one.name == "exit-watch")
-    watch.join(timeout=EVENTUALLY_SECONDS)
 
+    # Waited for by what it does: with no wait asked, its thread can have ended before it is looked for.
+    assert ended.wait(EVENTUALLY_SECONDS)
     assert done == ["exit", "log", 86]
 
 
