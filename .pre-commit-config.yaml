@@ -183,6 +183,15 @@ repos:
         files: ^frontend/e2e/
         pass_filenames: false
 
+      # The gates that read the root documents and the docs site themselves, the quick ones: a
+      # place named by its breadcrumb, the changelog's shape, only invented names, the signing key.
+      - id: documents-read
+        name: gates over the documents
+        entry: python scripts/venv_tool.py python -m pytest tests/gates/test_paths_are_breadcrumbs.py tests/gates/test_changelog_says_this_version.py tests/gates/test_docs_name_nobody_real.py tests/gates/test_security_md_names_the_shipped_key.py -q -p no:cacheprovider
+        language: system
+        files: ^(docs-site/|(CHANGELOG|README|CONTRIBUTING|ARCHITECTURE|SECURITY)\.md$)
+        pass_filenames: false
+
       # The docs site: its generated pages against what they describe, Vale 3.24.0 (pinned in
       # scripts/check_docs.py; found on PATH or named in DOCS_VALE), every settings path a
       # deep link to a row the pane draws, every page linked by its heading, every rail destination
