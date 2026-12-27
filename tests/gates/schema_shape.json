@@ -10,7 +10,7 @@
     "dedup": 9,
     "jobs": 23,
     "download": 41,
-    "faces": 54,
+    "faces": 55,
     "file_moves": 5,
     "file_transfers": 1,
     "user_state": 9,
@@ -836,14 +836,13 @@
     },
     "face_disagreements": {
       "columns": {
-        "track_id": "text not null",
         "person_id": "text not null",
         "asset_id": "text not null",
-        "recognizer": "text not null",
-        "source": "text not null"
+        "source": "text not null",
+        "waits": "integer not null"
       },
       "constraints": [
-        "primary key ( track_id , person_id )"
+        "primary key ( asset_id , person_id )"
       ],
       "options": "without rowid"
     },
@@ -3877,8 +3876,7 @@
     "ix_face_confirmations_asset": "create index ix_face_confirmations_asset on face_confirmations ( asset_id )",
     "ix_face_confirmations_person": "create index ix_face_confirmations_person on face_confirmations ( person_id , created_at , asset_id )",
     "ix_face_detections_track": "create index ix_face_detections_track on face_detections ( track_id )",
-    "ix_face_disagreements_asset": "create index ix_face_disagreements_asset on face_disagreements ( asset_id )",
-    "ix_face_disagreements_person": "create index ix_face_disagreements_person on face_disagreements ( person_id , recognizer , track_id )",
+    "ix_face_disagreements_person": "create index ix_face_disagreements_person on face_disagreements ( person_id , asset_id )",
     "ix_face_grouping_asset": "create index ix_face_grouping_asset on face_grouping ( asset_id )",
     "ix_face_ignored_asset": "create index ix_face_ignored_asset on face_ignored ( asset_id )",
     "ix_face_packs_library": "create unique index ix_face_packs_library on face_packs ( library ) where library is not null",
@@ -4227,9 +4225,6 @@
     "face_disagree_filed_moved": "asset_people",
     "face_disagree_filed_removed": "asset_people",
     "face_disagree_refused": "face_rejections",
-    "face_disagree_scan_added": "face_scans",
-    "face_disagree_scan_moved": "face_scans",
-    "face_disagree_scan_removed": "face_scans",
     "face_disagree_unrefused": "face_rejections",
     "face_near_pile_added": "face_piles",
     "face_near_pile_moved": "face_piles",

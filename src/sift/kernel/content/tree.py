@@ -5,6 +5,7 @@ The chain of folder names is built by one recursive query rather than a walk per
 
 from __future__ import annotations
 
+import json
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -62,6 +63,14 @@ SELECT DISTINCT an.ancestor_id AS folder, l.asset_id AS id
 """
 
 _FOLDERS_PER_ASK = 500
+
+# The folder each copy of these files sits in. CROSS JOIN: the files asked for drive.
+_FOLDERS_HOLDING = """
+SELECT l.asset_id AS id, l.folder_id AS folder
+  FROM json_each(?) AS wanted
+  CROSS JOIN asset_locations AS l ON l.asset_id = wanted.value
+ WHERE l.folder_id IS NOT NULL
+"""
 
 # Names of the files directly in one folder, apart from those below it.
 _FILENAMES_IN = """
@@ -215,6 +224,17 @@ class TreeReads:
             for row in await self._db.fetch_all(sql, params):
                 under[str(row["folder"])].append(str(row["id"]))
         return under
+
+    async def folders_holding(self, asset_ids: Sequence[str]) -> dict[str, set[str]]:
+        """The folders each of these files sits in directly, one for each copy; a file in no
+        folder is absent."""
+        found: dict[str, set[str]] = {}
+        wanted = list(dict.fromkeys(asset_ids))
+        if not wanted:
+            return found
+        for row in await self._db.fetch_all(_FOLDERS_HOLDING, (json.dumps(wanted),)):
+            found.setdefault(str(row["id"]), set()).add(str(row["folder"]))
+        return found
 
     async def filenames_in(self, folder_id: str) -> list[str]:
         """What the files sitting directly in one folder are called."""

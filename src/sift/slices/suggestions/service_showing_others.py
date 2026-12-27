@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Files a pass filed for somebody that show only other people, gathered by person and by the
+folder each sits in, with the two answers over a folder's files or a person's.
+
+A folder nobody answered and no name on its path points at the person was filed by faces alone:
+those rows lead, and the person's own answer covers them. Under a folder named for the person the
+person may simply be out of the frame, so each such row is its own press."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from sift.kernel.access import Viewer
+from sift.kernel.cover_frame import CoverFrame
+from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
+from sift.kernel.serving import face_version
+from sift.slices.suggestions.service_folders import FolderRuleMixin
+
+
+@dataclass(frozen=True, slots=True)
+class OthersFolder:
+    """One folder's files filed for one person that show only other people."""
+
+    folder_id: str
+    folder: str
+    path: str
+    #: The files asked about: every face on them carries a name.
+    files: int
+    #: The files left out of the question until their last face is named.
+    waiting: int
+    #: A folder on the path is named for the person, or somebody answered the folder as them.
+    named_for: bool
+
+
+@dataclass(frozen=True, slots=True)
+class OthersPerson:
+    """One person's such files: the folders faces alone led to, then the ones named for them."""
+
+    person_id: str
+    person: str
+    #: What the person's own answer covers: the files under the folders not named for them, each
+    #: counted once, and how many folders that is.
+    files: int
+    folders: int
+    waiting: int
+    rows: tuple[OthersFolder, ...]
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+    cover_track_id: str | None = None
+    art: str | None = None
+
+
+class ShowingOthersMixin(FolderRuleMixin):
+    """The list, and a Yes or a No over one of its folders or over a person."""
+
+    async def showing_others(self, viewer: Viewer) -> list[OthersPerson]:
+        """Everybody with such files, the most files faces alone led to first."""
+        found = await self._faces.showing_others(viewer)
+        if not found:
+            return []
+        where = await self._store.folders_holding([one.asset_id for one in found])
+        asked: dict[tuple[str, str], set[str]] = {}
+        waiting: dict[tuple[str, str], set[str]] = {}
+        for one in found:
+            for folder_id in where.get(one.asset_id, ()):
+                kept = waiting if one.waits else asked
+                kept.setdefault((one.person_id, folder_id), set()).add(one.asset_id)
+        folders = await self._access.visible_folders_of(
+            viewer, sorted({folder_id for _person, folder_id in asked})
+        )
+        people = await self._access.visible_people(
+            viewer, sorted({person_id for person_id, _folder in asked})
+        )
+        named = await self._named_for(asked)
+        listed: list[OthersPerson] = []
+        for person_id, person in people.items():
+            rows = [
+                OthersFolder(
+                    folder_id=folder_id,
+                    folder=folders[folder_id].name,
+                    path=folders[folder_id].rel_path,
+                    files=len(files),
+                    waiting=len(waiting.get((person_id, folder_id), ())),
+                    named_for=named[person_id, folder_id],
+                )
+                for (who, folder_id), files in asked.items()
+                if who == person_id and folder_id in folders
+            ]
+            if not rows:
+                continue
+            rows.sort(key=lambda row: (row.named_for, -row.files, row.path, row.folder_id))
+            led = [row for row in rows if not row.named_for]
+            covered: set[str] = set()
+            for row in led:
+                covered |= asked[person_id, row.folder_id]
+            still: set[str] = set()
+            for (who, _folder), files in waiting.items():
+                if who == person_id:
+                    still |= files
+            listed.append(
+                OthersPerson(
+                    person_id=person_id,
+                    person=person.name,
+                    files=len(covered),
+                    folders=len(led),
+                    waiting=len(still),
+                    rows=tuple(rows),
+                    cover_asset_id=person.cover_asset_id,
+                    cover_upload_id=person.cover_upload_id,
+                    cover_at_ms=person.cover_at_ms,
+                    cover_frame=person.cover_frame,
+                    cover_track_id=person.cover_track_id,
+                    art=face_version(viewer.cache_stamp),
+                )
+            )
+        listed.sort(key=lambda one: (-one.files, one.person.casefold(), one.person_id))
+        return listed
+
+    async def showing_others_total(self, viewer: Viewer) -> int:
+        """How many rows the list holds for this viewer: each folder of each person."""
+        return sum(len(one.rows) for one in await self.showing_others(viewer))
+
+    async def _named_for(self, pairs: Iterable[tuple[str, str]]) -> dict[tuple[str, str], bool]:
+        """Whether each (person, folder) is a folder named or answered for the person, by the
+        pass's own reading (`_led_by_faces`)."""
+        return {
+            (person_id, folder_id): not await self._led_by_faces(folder_id, person_id)
+            for person_id, folder_id in pairs
+        }
+
+    async def answer_showing_others(
+        self, viewer: Viewer, person_id: str, *, folder_id: str | None, keep: bool
+    ) -> FilesAnswered:
+        """Yes (`keep` False) takes the person off the files and keeps them off; No keeps them
+        there by this viewer's word. Over one folder's files, or with no folder over every folder
+        faces alone led to. The files are read again here, never taken from the press."""
+        found = [
+            one
+            for one in await self._faces.showing_others(viewer)
+            if one.person_id == person_id and not one.waits
+        ]
+        files = await self._files_of(found, person_id, folder_id)
+        if not files:
+            return FilesAnswered(changed=0)
+        if keep:
+            return await self._faces.keep_showing_others(viewer, person_id, files)
+        return await self._faces.take_off_showing_others(viewer, person_id, files)
+
+    async def _files_of(
+        self, found: Sequence[FiledShowingOthers], person_id: str, folder_id: str | None
+    ) -> list[str]:
+        where = await self._store.folders_holding([one.asset_id for one in found])
+        if folder_id is not None:
+            return [one.asset_id for one in found if folder_id in where.get(one.asset_id, ())]
+        sat_in = sorted({folder for folders in where.values() for folder in folders})
+        named = await self._named_for([(person_id, folder) for folder in sat_in])
+        return [
+            one.asset_id
+            for one in found
+            if any(not named[person_id, folder] for folder in where.get(one.asset_id, ()))
+        ]

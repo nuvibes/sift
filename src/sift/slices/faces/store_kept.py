@@ -18,18 +18,6 @@ from sift.slices.faces.store_tracks import TracksStore
 
 
 @dataclass(frozen=True, slots=True)
-class Disagreeing:
-    """One kept disagreement as a viewer may be told it, before its face is read."""
-
-    track_id: str
-    person_id: str
-    asset_id: str
-    source: str
-    #: Whether the viewer's vault conceals the file (`viewer_assets.concealed`).
-    concealed: bool
-
-
-@dataclass(frozen=True, slots=True)
 class Refusals:
     """How many of a group's unnamed faces were refused as one person."""
 
@@ -60,41 +48,8 @@ class NearState:
     recognizer: str | None
 
 
-#: The kept disagreements on files this viewer may be shown, in the tab's order. `:reveal` is
-#: whether a concealed file comes back at all, as `standing_of` reads it. CROSS JOIN: the kept
-#: rows drive, never the viewer's row for every file in the library.
-_DISAGREEING_SHOWN = """
-SELECT d.track_id, d.person_id, d.asset_id, d.source, va.concealed
-  FROM face_disagreements AS d
-  CROSS JOIN viewer_assets AS va ON va.user_id = :viewer AND va.asset_id = d.asset_id
- WHERE d.recognizer = :recognizer AND (:reveal = 1 OR va.concealed = 0)
- ORDER BY d.track_id, d.person_id
-"""
-
-#: How many of those each person has.
-_DISAGREEING_COUNTS = """
-SELECT d.person_id AS person_id, COUNT(*) AS rows_of
-  FROM face_disagreements AS d
-  CROSS JOIN viewer_assets AS va ON va.user_id = :viewer AND va.asset_id = d.asset_id
- WHERE d.recognizer = :recognizer AND (:reveal = 1 OR va.concealed = 0)
- GROUP BY d.person_id
-"""
-
-#: One page of those about the people `:people` names, in the tab's order. The rows are walked in
-#: that order and the walk stops at the page's end; `+d.person_id` keeps the per-person index
-#: (`ix_face_disagreements_person`) from reading every row of those people and sorting them.
-_DISAGREEING_PAGE = """
-SELECT d.track_id, d.person_id, d.asset_id, d.source, va.concealed
-  FROM face_disagreements AS d
-  CROSS JOIN viewer_assets AS va ON va.user_id = :viewer AND va.asset_id = d.asset_id
- WHERE d.recognizer = :recognizer AND (:reveal = 1 OR va.concealed = 0)
-   AND +d.person_id IN (SELECT value FROM json_each(:people))
- ORDER BY d.track_id, d.person_id
- LIMIT :limit OFFSET :offset
-"""
-
 #: How many of each person's questions each asker put, on files this viewer may be shown
-#: (`:reveal` as above). The index is named, or every face of a person is read. A question from
+#: (`:reveal` is whether a concealed file is told of). The index is named, or every face of a person is read. A question from
 #: before the asker was written down is told by its number, as `Store.asked` tells it.
 _ASKED_BY = """
 SELECT t.person_id AS person_id,
@@ -178,16 +133,6 @@ def proposed_order(track: StoredTrack) -> tuple[bool, float, tuple[int, ...]]:
     return (sure is None, -(sure or 0.0), tuple(-ord(one) for one in track.id))
 
 
-def _disagreeing(row: Row) -> Disagreeing:
-    return Disagreeing(
-        track_id=str(row["track_id"]),
-        person_id=str(row["person_id"]),
-        asset_id=str(row["asset_id"]),
-        source=str(row["source"]),
-        concealed=bool(row["concealed"]),
-    )
-
-
 def _by_pair(rows: Sequence[Row]) -> list[tuple[int, StoredTrack]]:
     """Each face with its pair's place in the asked list, clearest first."""
     tracks = [(int(row["pair"]), _track(row)) for row in rows]
@@ -207,51 +152,7 @@ SELECT DISTINCT f.value AS track_id
 
 
 class KeptStore(TracksStore):
-    """The kept disagreements and likenesses, and a few faces of each group."""
-
-    async def disagreements_shown(
-        self, recognizer: str, viewer_id: str, *, reveal: bool
-    ) -> list[Disagreeing]:
-        """Every kept disagreement for `recognizer` on a file this viewer may be shown."""
-        rows = await self._db.fetch_all(
-            _DISAGREEING_SHOWN,
-            {"viewer": viewer_id, "recognizer": recognizer, "reveal": 1 if reveal else 0},
-        )
-        return [_disagreeing(row) for row in rows]
-
-    async def disagreement_counts(
-        self, recognizer: str, viewer_id: str, *, reveal: bool
-    ) -> dict[str, int]:
-        """`disagreements_shown`, counted per person."""
-        rows = await self._db.fetch_all(
-            _DISAGREEING_COUNTS,
-            {"viewer": viewer_id, "recognizer": recognizer, "reveal": 1 if reveal else 0},
-        )
-        return {str(row["person_id"]): int(row["rows_of"]) for row in rows}
-
-    async def disagreements_page(
-        self,
-        recognizer: str,
-        viewer_id: str,
-        *,
-        reveal: bool,
-        people: Sequence[str],
-        limit: int,
-        offset: int,
-    ) -> list[Disagreeing]:
-        """One page of `disagreements_shown` about these people."""
-        rows = await self._db.fetch_all(
-            _DISAGREEING_PAGE,
-            {
-                "viewer": viewer_id,
-                "recognizer": recognizer,
-                "reveal": 1 if reveal else 0,
-                "people": json.dumps(sorted(people)),
-                "limit": max(0, limit),
-                "offset": max(0, offset),
-            },
-        )
-        return [_disagreeing(row) for row in rows]
+    """The kept likenesses, and a few faces of each group."""
 
     async def pile_heads(
         self, pile_ids: Sequence[str], *, each: int

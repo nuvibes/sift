@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Disagreements gathered by person, one person's rows closest to her first, and the Yes
-and the No over a run of them, the No with the receipt that puts every file back as it was."""
+"""A No over files a pass filed for somebody, with the receipt that puts every file back as it was,
+the Undo of a naming that took another name off, and the People known from starter pictures alone."""
 
 from __future__ import annotations
 
@@ -18,25 +18,15 @@ import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
 import sift.slices.workbench.schema  # noqa: F401 (the receipts' table, for the No's receipt)
 from sift.kernel.access import Repository, Role, Viewer, refused_for
-from sift.kernel.access import sentences as say
-from sift.kernel.access.history_sources import (
-    _NAMING_FOLDER,
-    nearest_naming_folders,
-    nearest_naming_folders_of,
-)
 from sift.kernel.db import IN_MARKS_MOST, Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
 from sift.slices.faces import recognize, service_identified, store_removals
-from sift.slices.faces.models import Attribution, NamedBy, StartersShow, ToCheckKind
+from sift.slices.faces.models import Attribution, NamedBy, StartersShow
 from sift.slices.faces.queue import DisagreementsRecords, IdentifiedRecords
-from sift.slices.faces.receipts import IDENTIFIED_QUEUE
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.service_disagreements import (
-    NamingFolder,
-    _naming_folders,
-    filed_from,
     filed_rows,
 )
 from sift.slices.faces.store import FiledOff, Store
@@ -49,7 +39,6 @@ from sift.slices.faces.tests.test_routes import (
     turn_on,
     write,
 )
-from sift.slices.faces.tests.test_routes_answers import _a_file_filed_under
 from sift.slices.faces.weights import pairing
 from sift.slices.workbench.store import Store as WorkbenchStore
 from sift.testing.fixtures import create_user, hide
@@ -150,85 +139,21 @@ async def _filed(
     return asset, track
 
 
-def _between(near: float) -> tuple[float, ...]:
-    """A face `near` of the way towards Wren's picture and the rest towards nobody in particular."""
-    wren, elsewhere = person_vector(0), person_vector(7)
-    mixed = [near * a + (1.0 - near) * b for a, b in zip(wren, elsewhere, strict=True)]
-    length = sum(value * value for value in mixed) ** 0.5
-    return tuple(value / length for value in mixed)
-
-
-async def test_the_rows_are_gathered_by_person_most_first_and_add_up_to_the_tab(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    """One row per person, the most files first, each counting what the tab counts."""
-    for _ in range(2):
-        await _filed(library, service, RASHA, None)
-    await _filed(library, service, WREN, None, source="stash_box")
-
-    people = await service.disagreeing_people(admin)
-    _items, total, _small = await service.to_check(admin, kind=ToCheckKind.MISMATCH, limit=24)
-
-    assert [(one.person_id, one.count, one.source) for one in people] == [
-        (RASHA, 2, "folder"),
-        (WREN, 1, "stash_box"),
-    ]
-    assert sum(one.count for one in people) == total == 3
-
-
-async def test_the_faces_on_a_page_of_rows_are_named_in_one_read(
-    library: Database,
-    service: FaceService,
-    store: Store,
-    admin: Viewer,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Each row's face is named from one read for the page, never one read per row."""
-    for _ in range(2):
-        _asset, track = await _filed(library, service, RASHA, None)
-        await store.attribute(track, WREN, confidence=0.9, attribution=Attribution.MATCHED)
-    asked: list[str] = []
-    one_at_a_time = service._repository.visible_person
-
-    async def counted(viewer: Viewer, person_id: str) -> Any:
-        asked.append(person_id)
-        return await one_at_a_time(viewer, person_id)
-
-    monkeypatch.setattr(service._repository, "visible_person", counted)
-
-    items, total, _small = await service.to_check(admin, kind=ToCheckKind.MISMATCH, limit=24)
-
-    assert total == len(items) == 2
-    assert {face.person_id for item in items for face in item.faces} == {WREN}
-    assert asked == []
-
-
-async def test_a_person_filed_from_a_filename_is_said_so_with_no_folder_or_box_read(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    await _filed(library, service, RASHA, None, source="filename")
-
-    (person,) = await service.disagreeing_people(admin)
-
-    assert (person.source, say.text_of(person.filed)) == ("filename", "Added from the filename")
-
-
-async def test_her_rows_come_closest_to_her_first(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    """The faces that may be her after all lead, so a No over what is left is the safe press; a
-    face with no description has no number and goes last."""
-    far, _ = await _filed(library, service, WREN, _between(0.1))
-    unread, _ = await _filed(library, service, WREN, None)
-    near, _ = await _filed(library, service, WREN, _between(0.6))
-
-    items, total = await service.disagreements_of(admin, WREN, limit=10, offset=0)
-    page, _total = await service.disagreements_of(admin, WREN, limit=1, offset=1)
-
-    assert [item.id for item in items] == [near, far, unread]
-    assert total == 3
-    assert [item.id for item in page] == [far]
-    assert {item.person_id for item in items} == {WREN}
+async def _named_instead(
+    library: Database, service: FaceService, store: Store, viewer: Viewer, track: str
+) -> tuple[str, dict[str, Any]]:
+    """The face named Wren over the name it had, and the receipt that holds the name before."""
+    service._recorder = WorkbenchStore(library)
+    was = (await store.tracks([track]))[track]
+    assert was.person_id is not None and was.attribution is not None
+    await service.reject(track, was.person_id)
+    run = await service.confirm_answered([track], WREN, viewer=viewer)
+    receipt = await library.fetch_one(
+        "SELECT payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
+    )
+    assert receipt is not None
+    held = [was.person_id, was.attribution.value, was.confidence, was.attributed_at, was.named_by]
+    return run.decision_id, {**json.loads(receipt["payload"]), "named_before": {track: held}}
 
 
 async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
@@ -242,7 +167,7 @@ async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
     second, _ = await _filed(library, service, WREN, None)
     other, _ = await _filed(library, service, RASHA, None)
 
-    run = await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
+    run = await service.take_off_showing_others(admin, WREN, [first, second])
 
     assert run.changed == 2
     assert run.decision_id
@@ -252,8 +177,6 @@ async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
         "SELECT asset_id FROM asset_person_refusals WHERE person_id = ?", (WREN,)
     )
     assert {row["asset_id"] for row in refused} == {first, second}
-    assert await service.disagreeing_people(admin) != []
-    assert [one.person_id for one in await service.disagreeing_people(admin)] == [RASHA]
 
     receipt = await library.fetch_one(
         "SELECT queue, payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
@@ -282,8 +205,8 @@ async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
 async def test_a_no_and_its_undo_leave_the_stash_box_on_the_filing(
     library: Database, service: FaceService, admin: Viewer
 ) -> None:
-    """The box a filing names is part of the row the Undo puts back, so the file's History and
-    the Disagreements header still say which box added her once the No is taken back."""
+    """The box a filing names is part of the row the Undo puts back, so the file's History
+    still says which box added her once the No is taken back."""
     service._recorder = WorkbenchStore(library)
     asset, _ = await _filed(library, service, WREN, None, source="stash_box")
     await library.execute(
@@ -291,7 +214,7 @@ async def test_a_no_and_its_undo_leave_the_stash_box_on_the_filing(
         (asset, WREN),
     )
 
-    run = await service.answer_disagreements(admin, WREN, yes=False, asset_ids=[asset])
+    run = await service.take_off_showing_others(admin, WREN, [asset])
     receipt = await library.fetch_one(
         "SELECT payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
     )
@@ -306,88 +229,22 @@ async def test_a_no_and_its_undo_leave_the_stash_box_on_the_filing(
     assert (back["source"], back["decided_at"], back["box_id"]) == ("stash_box", 7, "box-north")
 
 
-async def test_a_page_or_a_pick_is_narrowed_to_her_rows(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    """A file answered since, or never hers, is not part of the press: a No over a page naming
-    somebody else's file takes nobody off it."""
-    hers, _ = await _filed(library, service, WREN, None)
-    not_hers, _ = await _filed(library, service, RASHA, None)
-
-    run = await service.answer_disagreements(admin, WREN, yes=False, asset_ids=[not_hers])
-    none = await service.answer_disagreements(admin, WREN, yes=False, asset_ids=[])
-
-    assert (run.changed, none.changed) == (0, 0)
-    kept = await library.fetch_all("SELECT asset_id FROM asset_people ORDER BY asset_id")
-    assert {row["asset_id"] for row in kept} == {hers, not_hers}
-
-    # With nothing to write a receipt into, the No still happens and offers no Undo.
-    mine = await service.answer_disagreements(admin, WREN, yes=False, asset_ids=[hers])
-    assert (mine.changed, mine.decision_id) == (1, "")
-
-
-async def test_a_no_that_found_nothing_left_to_take_off_writes_no_receipt(
-    library: Database, service: FaceService, admin: Viewer, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A row answered by somebody else between the read and the write leaves nothing to record."""
-    await _filed(library, service, WREN, None)
-
-    async def nothing(
-        _person: str, _files: list[str], _taken: list[FiledOff], **_receipt: object
-    ) -> list[FiledOff]:
-        return []
-
-    monkeypatch.setattr(service._store, "take_filed_off", nothing)
-    run = await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
-
-    assert (run.changed, run.decision_id) == (0, "")
-
-
-async def test_a_yes_names_the_face_as_her(
-    library: Database, service: FaceService, store: Store, admin: Viewer
-) -> None:
-    """Yes is the naming every faces screen writes, and the row leaves the tab."""
-    service._recorder = WorkbenchStore(library)
-    asset, track = await _filed(library, service, WREN, None)
-    alone, total = await service.disagreements_of(admin, WREN, limit=10, offset=0)
-    assert ([item.id for item in alone], total) == ([asset], 1)
-
-    run = await service.answer_disagreements(admin, WREN, yes=True, asset_ids=[asset])
-
-    assert run.changed == 1
-    assert (await store.tracks([track]))[track].person_id == WREN
-    assert await service.disagreeing_people(admin) == []
-    # With the naming's receipt, so the toast offers the Undo a No offers.
-    assert run.decision_id
-    written = await library.fetch_one(
-        "SELECT queue FROM workbench_decisions WHERE id = ?", (run.decision_id,)
-    )
-    assert written is not None
-    assert written["queue"] == IDENTIFIED_QUEUE
-
-
 async def test_the_undo_of_a_yes_names_the_face_as_who_it_was_named_before(
     library: Database, service: FaceService, store: Store, admin: Viewer
 ) -> None:
     """A Yes takes the other name off the face, refused, to give it hers; its Undo takes hers off
     and puts the other name back as it was, the refusal forgotten."""
-    written = WorkbenchStore(library)
-    service._recorder = written
-    asset, track = await _filed(library, service, WREN, None)
+    _asset, track = await _filed(library, service, WREN, None)
     async with library.write() as connection:
         await connection.execute("UPDATE face_tracks SET attributed_at = 1000, named_by = 'person'")
     before = (await store.tracks([track]))[track]
     assert before.attributed_at == 1000
 
-    run = await service.answer_disagreements(admin, WREN, yes=True, asset_ids=[asset])
+    decision, payload = await _named_instead(library, service, store, admin, track)
     named = (await store.tracks([track]))[track]
     assert (named.person_id, named.attribution) == (WREN, Attribution.CONFIRMED)
-    receipt = await library.fetch_one(
-        "SELECT payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
-    )
-    assert receipt is not None
 
-    assert await IdentifiedRecords(service).reverse(admin, run.decision_id, receipt["payload"])
+    assert await IdentifiedRecords(service).reverse(admin, decision, json.dumps(payload))
 
     back = (await store.tracks([track]))[track]
     assert (back.person_id, back.attribution) == (RASHA, Attribution.MATCHED)
@@ -401,17 +258,11 @@ async def test_an_undo_puts_back_the_names_it_can_read_and_passes_over_the_rest(
 ) -> None:
     """A receipt whose list of earlier names holds one this build cannot read still names the face
     it can as who it was."""
-    service._recorder = WorkbenchStore(library)
-    asset, track = await _filed(library, service, WREN, None)
-    run = await service.answer_disagreements(admin, WREN, yes=True, asset_ids=[asset])
-    receipt = await library.fetch_one(
-        "SELECT payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
-    )
-    assert receipt is not None
-    payload = json.loads(receipt["payload"])
+    _asset, track = await _filed(library, service, WREN, None)
+    decision, payload = await _named_instead(library, service, store, admin, track)
     payload["named_before"]["t-unread"] = [RASHA, "matched"]
 
-    assert await IdentifiedRecords(service).reverse(admin, run.decision_id, json.dumps(payload))
+    assert await IdentifiedRecords(service).reverse(admin, decision, json.dumps(payload))
 
     back = (await store.tracks([track]))[track]
     assert (back.person_id, back.attribution) == (RASHA, Attribution.MATCHED)
@@ -421,17 +272,11 @@ async def test_the_undo_of_a_receipt_from_before_times_were_kept_still_names_the
     library: Database, service: FaceService, store: Store, admin: Viewer
 ) -> None:
     """Such a receipt holds who, how and how surely, and no time."""
-    service._recorder = WorkbenchStore(library)
-    asset, track = await _filed(library, service, WREN, None)
-    run = await service.answer_disagreements(admin, WREN, yes=True, asset_ids=[asset])
-    receipt = await library.fetch_one(
-        "SELECT payload FROM workbench_decisions WHERE id = ?", (run.decision_id,)
-    )
-    assert receipt is not None
-    payload = json.loads(receipt["payload"])
+    _asset, track = await _filed(library, service, WREN, None)
+    decision, payload = await _named_instead(library, service, store, admin, track)
     payload["named_before"] = {one: was[:3] for one, was in payload["named_before"].items()}
 
-    assert await IdentifiedRecords(service).reverse(admin, run.decision_id, json.dumps(payload))
+    assert await IdentifiedRecords(service).reverse(admin, decision, json.dumps(payload))
 
     back = (await store.tracks([track]))[track]
     assert (back.person_id, back.attribution) == (RASHA, Attribution.MATCHED)
@@ -522,14 +367,13 @@ async def test_a_no_cut_short_keeps_a_receipt_for_the_files_it_reached(
     """A No that stops between two pages has still taken her off the first: those files get
     their receipt, so its Undo is there, and the search index is told of them."""
     service._recorder = WorkbenchStore(library)
-    for _ in range(3):
-        await _filed(library, service, WREN, None)
+    files = [(await _filed(library, service, WREN, None))[0] for _ in range(3)]
     monkeypatch.setattr(store_removals, "FILED_FIRST", 1)
     writes = Writes(library, monkeypatch)
     writes.fail_at = 2
 
     with pytest.raises(RuntimeError):
-        await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
+        await service.take_off_showing_others(admin, WREN, files)
 
     refused = await library.fetch_all(
         "SELECT asset_id FROM asset_person_refusals WHERE person_id = ?", (WREN,)
@@ -563,8 +407,7 @@ async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
     as the library stands, written in the very write that took it off, and a later page adds to
     the same receipt."""
     service._recorder = WorkbenchStore(library)
-    for _ in range(3):
-        await _filed(library, service, WREN, None)
+    files = [(await _filed(library, service, WREN, None))[0] for _ in range(3)]
     monkeypatch.setattr(store_removals, "FILED_FIRST", 1)
     real = library.write
 
@@ -582,7 +425,7 @@ async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
 
     monkeypatch.setattr(library, "write", once)
     with pytest.raises(RuntimeError):
-        await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
+        await service.take_off_showing_others(admin, WREN, files)
     monkeypatch.setattr(library, "write", real)
 
     refused = await library.fetch_all(
@@ -597,7 +440,7 @@ async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
     assert [row.asset_id for row in said[1]] == [refused[0]["asset_id"]]
 
     # Answered again whole: the two left are a receipt of their own, grown a page at a time.
-    await service.answer_disagreements(admin, WREN, yes=False, asset_ids=None)
+    await service.take_off_showing_others(admin, WREN, files)
     receipts = await library.fetch_all(
         "SELECT title, payload FROM workbench_decisions WHERE queue = ? ORDER BY id",
         (DISAGREEMENTS_QUEUE,),
@@ -627,202 +470,6 @@ def test_a_receipt_this_build_cannot_read_is_not_put_back() -> None:
         [FiledOff("a", "stash_box", 7, "box-north")],
     )
     assert filed_rows('{"person_id": "p", "files": [["a"]]}') is None
-
-
-# --- where the name came from, the folder named ---------------------------------------------------
-
-
-async def _answered_as(library: Database, person_id: str, folder_id: str, path: str) -> None:
-    """A folder under the library's top, answered as her: the standing rule a folder read keeps."""
-    await library.execute(
-        "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
-        (folder_id, ROOT, FOLDER, path, path.rsplit("/", 1)[-1]),
-    )
-    await library.execute(
-        "INSERT INTO folder_people (folder_id, person_id, created_at) VALUES (?, ?, 0)",
-        (folder_id, person_id),
-    )
-
-
-async def _in(library: Database, asset: str, path: str) -> None:
-    """The file moved into that folder."""
-    await library.execute(
-        "UPDATE asset_locations SET rel_path = ? WHERE asset_id = ?", (f"{path}/{asset}.jpg", asset)
-    )
-
-
-async def test_a_box_filing_names_the_box_and_a_filing_naming_none_says_a_stash_box(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    """ "1 file, added by Northlight", from the box the filing names; one naming no box still
-    reads "Added by a stash-box", never a box picked for it."""
-    await library.execute(
-        "INSERT INTO stash_boxes (id, name, endpoint, created_at)"
-        " VALUES ('box-north', 'Northlight', 'https://northlight.invalid/graphql', 0)"
-    )
-    asset, _track = await _filed(library, service, WREN, None, source="stash_box")
-
-    [person] = await service.disagreeing_people(admin)
-    assert say.text_of(person.filed) == "Added by a stash-box"
-
-    await library.execute(
-        "UPDATE asset_people SET box_id = 'box-north' WHERE asset_id = ? AND person_id = ?",
-        (asset, WREN),
-    )
-    [person] = await service.disagreeing_people(admin)
-    assert say.text_of(person.filed) == "Added by Northlight"
-    assert say.text_of(filed_from("stash_box", [], ["Northlight", "Southwind"])) == (
-        "Added by Northlight and Southwind"
-    )
-
-
-async def test_the_nearest_folder_answered_as_her_is_named_and_leads_to_the_folder_view(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    """Her folder, not the library's top that was also answered as her, as the words and as a way
-    to that folder; the words are the server's, whole."""
-    await library.execute(
-        "INSERT INTO folder_people (folder_id, person_id, created_at) VALUES (?, ?, 0)",
-        (FOLDER, WREN),
-    )
-    await _answered_as(library, WREN, "01HX0000000000000000WRENF", "Wren Halloway")
-    for _ in range(2):
-        asset, _track = await _filed(library, service, WREN, None)
-        await _in(library, asset, "Wren Halloway")
-
-    [person] = await service.disagreeing_people(admin)
-
-    assert say.text_of(person.filed) == "Added from the name of the folder Wren Halloway"
-    [folder] = say.things_in(person.filed)
-    assert (folder.kind, folder.id, folder.href) == (
-        "folder",
-        "Wren Halloway",
-        "/browse?folders=01HX0000000000000000WRENF",
-    )
-
-
-async def test_each_person_filed_from_a_folder_names_her_own_and_the_folders_are_read_once(
-    library: Database, service: FaceService, admin: Viewer, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Which folders this viewer may see is one answer for the whole wall, read for the first
-    person a folder filed and kept for the rest."""
-    for person_id, folder_id, path in (
-        (WREN, "01HX0000000000000000WRENF", "Wren Halloway"),
-        (RASHA, "01HX000000000000000RASHAF", "Rasha Emberlin"),
-    ):
-        await _answered_as(library, person_id, folder_id, path)
-        asset, _track = await _filed(library, service, person_id, None)
-        await _in(library, asset, path)
-    reads: list[Viewer] = []
-    visible_folders = service._repository.visible_folders
-
-    async def counted(viewer: Viewer) -> object:
-        reads.append(viewer)
-        return await visible_folders(viewer)
-
-    monkeypatch.setattr(service._repository, "visible_folders", counted)
-
-    people = await service.disagreeing_people(admin)
-
-    assert sorted(say.text_of(one.filed) for one in people) == [
-        "Added from the name of the folder Rasha Emberlin",
-        "Added from the name of the folder Wren Halloway",
-    ]
-    assert reads == [admin]
-
-
-async def test_the_folder_named_here_is_the_one_a_file_s_own_history_names(
-    library: Database, service: FaceService
-) -> None:
-    """One rule read two ways: this wall reads the nearest folder answered as her for a page of
-    files in one go, and a file's history reads it for one file. Both must answer the same folder
-    for every file: at the library's top, in her folder, in a folder answered inside it, in one
-    not answered inside it, and beside a folder whose name only starts the same."""
-    await library.execute(
-        "INSERT INTO folder_people (folder_id, person_id, created_at) VALUES (?, ?, 0)",
-        (FOLDER, WREN),
-    )
-    await _answered_as(library, WREN, "01HX0000000000000000WRENF", "Wren Halloway")
-    await _answered_as(library, WREN, "01HX0000000000000000WRENB", "Wren Halloway/Beach")
-    places = (
-        None,
-        "Wren Halloway",
-        "Wren Halloway/Beach",
-        "Wren Halloway/Studio",
-        "Wren Halloway 2",
-    )
-    expected = ("", "Wren Halloway", "Wren Halloway/Beach", "Wren Halloway", "")
-    for place, path in zip(places, expected, strict=True):
-        asset, _track = await _filed(library, service, WREN, None)
-        if place is not None:
-            await _in(library, asset, place)
-
-        one = await library.fetch_one(_NAMING_FOLDER, (asset, WREN))
-        assert one is not None
-        nearest = await nearest_naming_folders_of(library, {WREN: [asset], new_id(): [asset]})
-        assert nearest == {WREN: await nearest_naming_folders(library, WREN, [asset])}
-        [batch] = _naming_folders(nearest[WREN], {})
-        named = await library.fetch_one(
-            "SELECT rel_path FROM folders WHERE id = ?", (batch.folder_id,)
-        )
-        assert named is not None
-        assert str(one["path"]) == str(named["rel_path"]) == path
-
-
-async def test_several_folders_are_counted_the_most_first_and_the_first_few_named(
-    library: Database, service: FaceService, admin: Viewer
-) -> None:
-    """How many, then the first three by how many of her files each holds, then the rest counted."""
-    for index, (path, files) in enumerate(
-        (("Studio", 1), ("Summer", 3), ("Archive", 1), ("Beach", 2))
-    ):
-        folder_id = f"01HX0000000000000000FOLD{index}"
-        await _answered_as(library, WREN, folder_id, path)
-        for _ in range(files):
-            asset, _track = await _filed(library, service, WREN, None)
-            await _in(library, asset, path)
-
-    [person] = await service.disagreeing_people(admin)
-
-    assert say.text_of(person.filed) == (
-        "Added from the names of 4 folders: Summer, Beach, Archive and 1 more"
-    )
-    assert [one.text for one in say.things_in(person.filed)] == ["Summer", "Beach", "Archive"]
-
-
-async def test_a_folder_the_viewer_may_not_see_is_counted_and_never_named(
-    library: Database, service: FaceService
-) -> None:
-    """Read against folders seen as none: the folder is there and has no name to give."""
-    await _answered_as(library, WREN, "01HX0000000000000000HIDDN", "Kept")
-    asset, _track = await _filed(library, service, WREN, None)
-    await _in(library, asset, "Kept")
-
-    nearest = await nearest_naming_folders_of(library, {WREN: [asset]})
-    [hidden] = _naming_folders(nearest[WREN], {})
-
-    assert (hidden.files, hidden.piece) == (1, None)
-    assert say.text_of(filed_from("folder", [hidden])) == "Added from a folder name"
-    assert say.text_of(filed_from("folder", [hidden, hidden])) == (
-        "Added from the names of 2 folders"
-    )
-
-
-def test_the_words_for_every_other_way_a_name_came() -> None:
-    shown = say.thing("folder", "Beach", "Beach", href="/browse?folders=b")
-    two = [
-        NamingFolder("a", 2, say.thing("folder", "Summer", "Summer")),
-        NamingFolder("b", 1, shown),
-    ]
-
-    assert (
-        say.text_of(filed_from("folder", two))
-        == "Added from the names of 2 folders: Summer and Beach"
-    )
-    assert say.text_of(filed_from("folder", [])) == "Added from a folder name"
-    assert say.text_of(filed_from("stash_box", two)) == "Added by a stash-box"
-    assert say.text_of(filed_from("filename", [])) == "Added from the filename"
-    assert say.text_of(filed_from("something newer", [])) == "Added by Sift"
 
 
 # --- People Sift can recognize from starter pictures alone, set apart --------------------------------
@@ -909,153 +556,44 @@ async def test_a_cards_best_reads_on_past_a_first_page_kept_from_this_viewer(
 # --- the routes ----------------------------------------------------------------------------------
 
 
-def _one(path: Path, sql: str, params: tuple[object, ...]) -> list[dict[str, object]]:
-    """Rows read straight off the running application's database."""
-
-    async def run() -> list[dict[str, object]]:
-        database = Database(path, readers=1)
-        await database.connect()
-        try:
-            return [dict(row) for row in await database.fetch_all(sql, params)]
-        finally:
-            await database.close()
-
-    return asyncio.run(run())
+async def _filed_as(path: Path) -> list[tuple[str, str, str | None]]:
+    """Who is on which file and by what word, off the running application's database."""
+    database = Database(path, readers=1)
+    await database.connect()
+    try:
+        rows = await database.fetch_all("SELECT asset_id, person_id, source FROM asset_people")
+        return [(row["asset_id"], row["person_id"], row["source"]) for row in rows]
+    finally:
+        await database.close()
 
 
-def _a_picture_of(client: TestClient, scene: Scene) -> str:
-    revision = pairing("accurate")[1].revision
-    write(
-        db_path(client),
-        [
-            (
-                "INSERT INTO face_references "
-                "(id, person_id, crop_path, crop_digest, embedding, quality, origin, recognizer, "
-                "created_at) VALUES (?, ?, 'crop.jpg', 'digest', x'00000000', 1.0, 'confirmed', ?, 0)",
-                (new_id(), scene.person, revision),
-            )
-        ],
-    )
-    return revision
-
-
-def test_each_person_carries_her_cover_and_the_walls_token(
+def test_a_receipt_of_a_no_is_undone_on_history_and_its_queue_is_no_card(
     client: TestClient, scene: Scene
 ) -> None:
-    """Her cover's address names its picture and carries the People wall's token, so it is kept."""
     turn_on(client)
     sign_in(client, "admin")
-    revision = _a_picture_of(client, scene)
-    filed, _ = _a_file_filed_under(client, scene, revision)
     write(
         db_path(client),
         [
             (
-                "UPDATE people SET cover_asset_id = ?, cover_at_ms = 1000 WHERE id = ?",
-                (filed, scene.person),
+                "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at) "
+                "VALUES ('d1', ?, 'You removed Ada Lovelace from 1 file', '', ?, 0)",
+                (
+                    DISAGREEMENTS_QUEUE,
+                    json.dumps(
+                        {"person_id": scene.person, "files": [[scene.asset, "folder", 7, None]]}
+                    ),
+                ),
             )
         ],
     )
 
-    people = client.get("/api/faces/disagreements").json()["people"]
-    card = client.get(f"/api/people/{scene.person}").json()
-
-    assert len(people) == 1
-    one = people[0]
-    assert (one["cover_asset_id"], one["cover_at_ms"], one["cover_upload_id"]) == (
-        card["cover_asset_id"],
-        card["cover_at_ms"],
-        card["cover_upload_id"],
-    )
-    assert one["cover_asset_id"] == filed
-    assert one["art"]
-    assert one["art"] == card["art"]
-    # Where her name came from travels as pieces, each folder placed where the sentence says it.
-    assert one["filed"]
-    assert "".join(piece["text"] for piece in one["filed_pieces"]) == one["filed"]
-
-
-def test_the_routes_gather_page_and_answer_with_an_undo(client: TestClient, scene: Scene) -> None:
-    """The people, her page, a No over all of hers with its receipt, and History's Undo."""
-    turn_on(client)
-    sign_in(client, "admin")
-    revision = _a_picture_of(client, scene)
-    first, _ = _a_file_filed_under(client, scene, revision)
-    second, _ = _a_file_filed_under(client, scene, revision)
-
-    people = client.get("/api/faces/disagreements").json()
-    page = client.get(f"/api/faces/disagreements/{scene.person}", params={"limit": 1}).json()
-    refused = client.post(
-        f"/api/faces/disagreements/{scene.person}",
-        json={"yes": False, "scope": "all", "asset_ids": [first]},
-    )
-    # A page names its files: one that names none would otherwise read as all of hers.
-    unnamed = client.post(
-        f"/api/faces/disagreements/{scene.person}", json={"yes": False, "scope": "page"}
-    )
-    answered = client.post(f"/api/faces/disagreements/{scene.person}", json={"yes": False})
-
-    assert people["total"] == 2
-    assert [(one["person_id"], one["count"]) for one in people["people"]] == [(scene.person, 2)]
-    assert page["total"] == 2
-    assert [item["kind"] for item in page["items"]] == ["mismatch"]
-    assert refused.status_code == 422
-    assert unnamed.status_code == 422
-    assert "needs the files" in str(unnamed.json()["detail"])
-    assert answered.status_code == 200
-    assert answered.json()["changed"] == 2
-    decision = answered.json()["decision_id"]
-    assert client.get("/api/faces/disagreements").json() == {"people": [], "total": 0}
-
-    # No tab and no count on the board, and the receipt's Undo still answers.
     board = [one["name"] for one in client.get("/api/workbench").json()["queues"]]
+    undone = client.post("/api/workbench/decisions/d1/undo")
+
     assert "faces" in board and "disagreements" not in board
-    assert client.post(f"/api/workbench/decisions/{decision}/undo").status_code == 200
-    back = _one(
-        db_path(client),
-        "SELECT asset_id FROM asset_people WHERE person_id = ? ORDER BY asset_id",
-        (scene.person,),
-    )
-    assert {row["asset_id"] for row in back} >= {first, second}
-
-
-def test_a_yes_over_a_page_names_the_faces_and_asks_for_a_rematch(
-    client: TestClient, scene: Scene
-) -> None:
-    turn_on(client)
-    sign_in(client, "admin")
-    revision = _a_picture_of(client, scene)
-    asset, track = _a_file_filed_under(client, scene, revision)
-
-    answered = client.post(
-        f"/api/faces/disagreements/{scene.person}",
-        json={"yes": True, "scope": "page", "asset_ids": [asset]},
-    )
-
-    assert answered.json()["changed"] == 1
-    assert answered.json()["decision_id"]
-    named = _one(db_path(client), "SELECT person_id FROM face_tracks WHERE id = ?", (track,))
-    assert named == [{"person_id": scene.person}]
-
-
-def test_with_recognition_off_the_routes_say_nothing_and_refuse_a_write(
-    client: TestClient, scene: Scene
-) -> None:
-    sign_in(client, "admin")
-
-    assert client.get("/api/faces/disagreements").json() == {"people": [], "total": 0}
-    assert client.get(f"/api/faces/disagreements/{scene.person}").json()["items"] == []
-    assert (
-        client.post(f"/api/faces/disagreements/{scene.person}", json={"yes": False}).status_code
-        == 409
-    )
-
-
-def test_a_guest_is_refused(client: TestClient, scene: Scene) -> None:
-    turn_on(client)
-    sign_in(client, "guest", who="stranger")
-
-    assert client.get("/api/faces/disagreements").status_code == 403
+    assert undone.status_code == 200
+    assert asyncio.run(_filed_as(db_path(client))) == [(scene.asset, scene.person, "folder")]
 
 
 def test_the_wall_sets_the_starter_pictures_apart_and_counts_both(

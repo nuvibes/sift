@@ -51,6 +51,7 @@ from sift.slices.faces.service import (
     ToCheckView,
 )
 from sift.slices.faces.service_disagreements import filed_rows
+from sift.slices.faces.service_showing_others import KEPT_BY_WORD
 from sift.slices.faces.store_records import named_by_of
 from sift.slices.faces.worded import identified_said, ignored_said
 
@@ -271,6 +272,8 @@ class DisagreementsRecords(_FaceQueue):
         if read is None:
             return False
         person_id, rows = read
+        if payload_held(payload).get("act") == KEPT_BY_WORD:
+            return await self._service.give_filed_back(person_id, rows) > 0
         return await self._service.put_filed_back(person_id, rows) > 0
 
 

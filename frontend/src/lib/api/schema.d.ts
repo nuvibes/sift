@@ -3384,66 +3384,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/faces/disagreements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Disagreeing People
-         * @description Everybody whose files' faces disagree, the most files first, with how many of each.
-         *
-         *     The tab's rows gathered by person, which is the shape they arrive in: a pass files a whole
-         *     folder in one go, so its mistakes come by the hundred under one name. The counts are of the same
-         *     rows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,
-         *     and it gathers every row the tab counts.
-         *
-         *     Admin, like every list this feature offers. See `to_check`.
-         */
-        get: operations["disagreeing_people_api_faces_disagreements_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/faces/disagreements/{person_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Disagreements Of Person
-         * @description One page of one person's disagreements, the faces that look most like her first.
-         *
-         *     The rows are the tab's own (`ToCheckCard`, kind `mismatch`), so a file drawn here and a file
-         *     drawn on the tab are one thing. A person this viewer may not be told about has no rows, which
-         *     is the same answer as somebody with none, so an address cannot be used to ask who exists.
-         */
-        get: operations["disagreements_of_person_api_faces_disagreements__person_id__get"];
-        put?: never;
-        /**
-         * Answer Disagreements
-         * @description Yes or No over one person's disagreements: a page of them, a pick, or all of hers.
-         *
-         *     Yes names each face as her, which is what every other faces screen's Yes writes, and teaches
-         *     Sift what she looks like, so a re-match is asked for. No takes her off the files and remembers
-         *     it, so the folder that filed her does not put her back; its receipt (`decision_id`) puts every
-         *     file back as it was, which is what the toast's Undo presses.
-         */
-        post: operations["answer_disagreements_api_faces_disagreements__person_id__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/faces/fingerprints/offers": {
         parameters: {
             query?: never;
@@ -4407,7 +4347,7 @@ export interface paths {
          *     so one tab can draw two tiers (Needs your input asks `person` and `may_be`); none is the whole
          *     list. Admin-only.
          *
-         *     `from` names a ROW (a group, a person, a disagreement's file), resolved in this same list by
+         *     `from` names a ROW (a group, a person), resolved in this same list by
          *     `FaceService.position_in_to_check`; one that resolves to nothing serves its page (`near`, see
          *     `resume_at`) or the top, so a link cannot ask whether something is there. `q` is the tab's
          *     search box: only the rows naming a person whose name or an alias holds the words.
@@ -10607,6 +10547,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/suggestions/showing-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Showing Others
+         * @description Files Sift filed for a person that show only other people, by person and folder.
+         */
+        get: operations["showing_others_api_suggestions_showing_others_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/suggestions/showing-others/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Showing Others
+         * @description Yes or No over one folder's such files, or over a person's where faces alone filed them.
+         *
+         *     Yes takes the person off the files and no pass files them there again; No keeps the person
+         *     on the files by the user's word. Each is one record, which its Undo takes back whole.
+         */
+        post: operations["answer_showing_others_api_suggestions_showing_others__person_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/suggestions/{claim_id}/confirm": {
         parameters: {
             query?: never;
@@ -14757,61 +14740,6 @@ export interface components {
             /** Memory Gb */
             memory_gb?: number | null;
         };
-        /**
-         * DisagreeingPeople
-         * @description Everybody whose files' faces disagree, the most files first, and how many files in all.
-         */
-        DisagreeingPeople: {
-            /**
-             * People
-             * @default []
-             */
-            people: components["schemas"]["DisagreeingPersonView"][];
-            /**
-             * Total
-             * @default 0
-             */
-            total: number;
-        };
-        /**
-         * DisagreeingPersonView
-         * @description One person whose files' faces disagree, with the line saying where her name came from.
-         */
-        DisagreeingPersonView: {
-            /** Art */
-            art: string | null;
-            /**
-             * Count
-             * @default 0
-             */
-            count: number;
-            /** Cover Asset Id */
-            cover_asset_id: string | null;
-            /** Cover At Ms */
-            cover_at_ms: number | null;
-            cover_frame: components["schemas"]["CoverFrame"] | null;
-            /** Cover Upload Id */
-            cover_upload_id: string | null;
-            /**
-             * Filed
-             * @default
-             */
-            filed: string;
-            /**
-             * Filed Pieces
-             * @default []
-             */
-            filed_pieces: components["schemas"]["HistoryPiece"][];
-            /** Person Id */
-            person_id: string;
-            /** Person Name */
-            person_name: string;
-            /**
-             * Source
-             * @default
-             */
-            source: string;
-        };
         /** DisagreementList */
         DisagreementList: {
             /**
@@ -14841,18 +14769,6 @@ export interface components {
             theirs: unknown;
             /** Theirs Said */
             theirs_said: string | null;
-        };
-        /**
-         * DisagreementsWrite
-         * @description A Yes or a No over one person's disagreements, scoped as `RunWrite`, by file.
-         */
-        DisagreementsWrite: {
-            /** Asset Ids */
-            asset_ids?: string[];
-            /** @default all */
-            scope: components["schemas"]["RunScope"];
-            /** Yes */
-            yes: boolean;
         };
         /**
          * Dismissal
@@ -20870,6 +20786,68 @@ export interface components {
             undo_move_id: string | null;
         };
         /**
+         * OthersFolderView
+         * @description One folder's files filed for one person that show only other people.
+         */
+        OthersFolderView: {
+            /**
+             * Files
+             * @description The files asked about: every face on them has a name.
+             */
+            files: number;
+            /** Folder */
+            folder: string;
+            /** Folder Id */
+            folder_id: string;
+            /**
+             * Named For
+             * @description A folder on the path is named for the person, or was answered as them.
+             */
+            named_for: boolean;
+            /** Path */
+            path: string;
+            /**
+             * Waiting
+             * @description The files left out until their last face has a name.
+             */
+            waiting: number;
+        };
+        /**
+         * OthersPersonView
+         * @description One person's such files: the folders faces alone led to first, then those named for them.
+         */
+        OthersPersonView: {
+            /** Art */
+            art: string | null;
+            /** Cover Asset Id */
+            cover_asset_id: string | null;
+            /** Cover At Ms */
+            cover_at_ms: number | null;
+            cover_frame: components["schemas"]["CoverFrame"] | null;
+            /** Cover Track Id */
+            cover_track_id: string | null;
+            /** Cover Upload Id */
+            cover_upload_id: string | null;
+            /**
+             * Files
+             * @description What the person's own answer covers, each file once.
+             */
+            files: number;
+            /**
+             * Folders
+             * @description How many folders that is.
+             */
+            folders: number;
+            /** Person */
+            person: string;
+            /** Person Id */
+            person_id: string;
+            /** Rows */
+            rows: components["schemas"]["OthersFolderView"][];
+            /** Waiting */
+            waiting: number;
+        };
+        /**
          * PackExportRequest
          * @description Which People and waiting entries go in the file (both empty is everybody), and whether
          *     their pictures do, which is opt-in.
@@ -24891,6 +24869,41 @@ export interface components {
             /** Port */
             port: number;
         };
+        /** ShowingOthersAnswered */
+        ShowingOthersAnswered: {
+            /**
+             * Decision Id
+             * @description The record to undo from the toast.
+             * @default
+             */
+            decision_id: string;
+            /**
+             * Files
+             * @description How many files the answer reached.
+             */
+            files: number;
+        };
+        /** ShowingOthersList */
+        ShowingOthersList: {
+            /** People */
+            people: components["schemas"]["OthersPersonView"][];
+        };
+        /**
+         * ShowingOthersWrite
+         * @description One answer: `yes` takes the person off the files, `no` keeps them by the user's word.
+         */
+        ShowingOthersWrite: {
+            /**
+             * Answer
+             * @enum {string}
+             */
+            answer: "yes" | "no";
+            /**
+             * Folder Id
+             * @description One folder's files; null for every folder faces alone led to.
+             */
+            folder_id?: string | null;
+        };
         /**
          * SightingView
          * @description One appearance of one face; `person_id` and `person_name` are withheld together.
@@ -27096,8 +27109,6 @@ export interface components {
              * @default 0
              */
             size: number;
-            /** Source */
-            source: string | null;
             status: components["schemas"]["PileStatus"] | null;
         };
         /**
@@ -27105,7 +27116,7 @@ export interface components {
          * @description What one item of the review list is a question about; named, never inferred from fields.
          * @enum {string}
          */
-        ToCheckKind: "person" | "may_be" | "group" | "mismatch";
+        ToCheckKind: "person" | "may_be" | "group";
         /**
          * ToCheckPage
          * @description One page of the review list, its total, and on a list of groups the two it holds back: the
@@ -33623,95 +33634,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FacesWrite"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FacesDecided"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    disagreeing_people_api_faces_disagreements_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DisagreeingPeople"];
-                };
-            };
-        };
-    };
-    disagreements_of_person_api_faces_disagreements__person_id__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                person_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ToCheckPage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    answer_disagreements_api_faces_disagreements__person_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                person_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DisagreementsWrite"];
             };
         };
         responses: {
@@ -45425,6 +45347,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfirmedView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    showing_others_api_suggestions_showing_others_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowingOthersList"];
+                };
+            };
+        };
+    };
+    answer_showing_others_api_suggestions_showing_others__person_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowingOthersWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowingOthersAnswered"];
                 };
             };
             /** @description Validation Error */

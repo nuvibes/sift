@@ -17,6 +17,7 @@ from typing import Any, Protocol, runtime_checkable
 from sift.kernel.access import AssetFilter, Viewer
 from sift.kernel.attribution import FacesUnnamed, FolderFaces, FolderStamp
 from sift.kernel.db import Connection, Params, Row
+from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 from sift.kernel.forgetting import RemovedFile
 from sift.kernel.library_write import Placed, Room, Staged
 from sift.kernel.records import SourceAnswer, SourceLink, Subject
@@ -170,6 +171,13 @@ class FaceEvidenceSeam(Protocol):
         self, group_id: str, person_id: str, *, folder_id: str, files: int, of: int
     ) -> bool: ...
     async def withdraw_proposals(self, folder_id: str, person_id: str) -> int: ...
+    async def showing_others(self, viewer: Viewer) -> list[FiledShowingOthers]: ...
+    async def take_off_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> FilesAnswered: ...
+    async def keep_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> FilesAnswered: ...
 
 
 @runtime_checkable

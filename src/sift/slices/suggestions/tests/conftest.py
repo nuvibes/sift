@@ -17,6 +17,7 @@ from sift.kernel.attribution import FolderFaces, FolderStamp
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
 from sift.kernel.db import Connection, Database
+from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.slices.suggestions.service import SuggestionService
 from sift.slices.suggestions.store import Store
@@ -70,6 +71,10 @@ class FakeFaces:
     proposed: list[tuple[str, str, str, int, int]] = field(default_factory=list)
     #: (folder, person) per withdrawal.
     withdrawn: list[tuple[str, str]] = field(default_factory=list)
+    #: Files filed for somebody that show only other people, as the faces would list them.
+    others: list[FiledShowingOthers] = field(default_factory=list)
+    #: (answer, person, files) per Yes or No over them.
+    answered: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
 
     async def looking(self) -> bool:
         return self.on
@@ -130,6 +135,21 @@ class FakeFaces:
     async def withdraw_proposals(self, folder_id: str, person_id: str) -> int:
         self.withdrawn.append((folder_id, person_id))
         return 0
+
+    async def showing_others(self, viewer: Viewer) -> list[FiledShowingOthers]:
+        return list(self.others)
+
+    async def take_off_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> FilesAnswered:
+        self.answered.append(("yes", person_id, tuple(sorted(asset_ids))))
+        return FilesAnswered(changed=len(asset_ids), decision_id="receipt")
+
+    async def keep_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> FilesAnswered:
+        self.answered.append(("no", person_id, tuple(sorted(asset_ids))))
+        return FilesAnswered(changed=len(asset_ids), decision_id="receipt")
 
 
 @pytest.fixture

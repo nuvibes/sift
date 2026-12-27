@@ -194,9 +194,17 @@ DECISIONS: dict[str, Decision] = {
         within=("slices.dedup.service", "slices.dedup.service_carrying", *_CATALOG),
     ),
     "slices.faces.queue:DisagreementsRecords": Decision(
-        accept=("slices.faces.service_disagreements:DisagreementsMixin.answer_disagreements",),
+        accept=(
+            "slices.faces.service_showing_others:ShowingOthersMixin.take_off_showing_others",
+            "slices.faces.service_showing_others:ShowingOthersMixin.keep_showing_others",
+        ),
         reverse=("slices.faces.queue:DisagreementsRecords.reverse",),
-        within=(*_FACES, "slices.faces.service_disagreements"),
+        within=(
+            *_FACES,
+            "slices.faces.service_disagreements",
+            "slices.faces.service_showing_others",
+            "slices.faces.store_showing_others",
+        ),
     ),
     "slices.faces.queue:IgnoredRecords": Decision(
         accept=("slices.faces.service_decisions:DecisionsMixin.ignore",),

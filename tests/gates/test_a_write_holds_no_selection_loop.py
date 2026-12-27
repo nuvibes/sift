@@ -158,6 +158,15 @@ BOUNDED: dict[str, str] = {
     "slices/faces/store_removals.py::_take_page_off::rows": (
         "one paced page of a No, its receipt in it; 198 ms the longest write at 10,000 files"
     ),
+    "slices/faces/store_showing_others.py::_keep_page::range(0, len(page), _PILES_PER_READ)": (
+        "one paced page of a No over files showing other people"
+    ),
+    "slices/faces/store_showing_others.py::_keep_page::await connection.execute_fetchall(sql, (person_id, *listed))": (
+        "one paced page of that No, its receipt in it"
+    ),
+    "slices/faces/store_showing_others.py::give_filed_back::page": (
+        "one paced page of that No's Undo"
+    ),
     "slices/faces/store_tracks.py::write_successors::pairs": "one file's appearance pairs",
     "slices/faces/store_found.py::set_statuses::counted.items()": (
         "one settling page, 200 files (`service_base._SETTLED_PER_WRITE`); 15 ms at 200"

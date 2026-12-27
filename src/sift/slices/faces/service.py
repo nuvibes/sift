@@ -46,7 +46,6 @@ from sift.slices.faces.service_base import (
     status_of,
 )
 from sift.slices.faces.service_decisions import ONE_FACE, RunAnswered
-from sift.slices.faces.service_disagreements import DisagreeingPerson, DisagreementsMixin
 from sift.slices.faces.service_fingerprints import FingerprintsMixin
 from sift.slices.faces.service_identified import AppearancesView, IdentifiedView, _attention_first
 from sift.slices.faces.service_matching import _how_sure, _undo_asks
@@ -65,6 +64,7 @@ from sift.slices.faces.service_references import ReferencesMixin, Strength, Stre
 from sift.slices.faces.service_review import GroupView, ReviewMixin
 from sift.slices.faces.service_runs import RunsMixin
 from sift.slices.faces.service_scanning import ScanningMixin, _with_depth
+from sift.slices.faces.service_showing_others import ShowingOthersMixin
 from sift.slices.faces.service_starters import STARTERS_PER_PERSON, StartersMixin
 from sift.slices.faces.service_sweep import SweepMixin
 from sift.slices.faces.service_upkeep import UpkeepMixin
@@ -117,7 +117,6 @@ __all__ = [
     "AliasClash",
     "AppearancesView",
     "Configured",
-    "DisagreeingPerson",
     "FaceService",
     "FaceVisibility",
     "FacesDisabled",
@@ -157,7 +156,7 @@ LINKED_SINCE_STARTERS = {"linked": True}
 
 
 class FaceService(
-    DisagreementsMixin,
+    ShowingOthersMixin,
     ReviewMixin,
     RunsMixin,
     ScanningMixin,

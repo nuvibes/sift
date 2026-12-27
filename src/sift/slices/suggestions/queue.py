@@ -38,6 +38,9 @@ FILED = FILED_QUEUE
 
 FOLDERS_GROUP = "folders"
 
+#: The list between the questions and the record: its own address under Organize.
+SHOWING_OTHERS = "showing-others"
+
 PREVIEW = 24
 
 
@@ -191,6 +194,51 @@ class FiledQueue:
             linked=found.linked,
             refused=found.refused,
         )
+
+
+class ShowingOthersQueue:
+    """Files a pass filed for somebody that show only other people: a question per folder."""
+
+    name = SHOWING_OTHERS
+    title = "Filed, but showing other people"
+    band = Band.DECISION
+    group = FOLDERS_GROUP
+    group_title = None
+    purpose = "Files added to a person where every face is named as another person."
+    #: No receipt carries this name: an answer here is recorded, and undone, as the faces' own.
+    reversible = False
+
+    def __init__(self, service: SuggestionService) -> None:
+        self._service = service
+
+    async def available(self) -> bool:
+        """Wherever the questions are."""
+        return True
+
+    async def survey(self, viewer: Viewer) -> Summary:
+        return Summary(
+            name=SHOWING_OTHERS,
+            title=self.title,
+            verb="folders to check",
+            verb_one="folder to check",
+            decision=(
+                "Sift added these files to a person, and every face on them is named as "
+                "another person. Yes removes the person from the files, and No keeps the "
+                "person on them."
+            ),
+            icon="person_alert",
+            count=await self._service.showing_others_total(viewer),
+        )
+
+    def worded(self, recorded: Recorded) -> Worded | None:
+        return None
+
+    async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
+        return ()
+
+    async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
+        """Never asked: see `reversible`."""
+        return False
 
 
 class FiledFromFilenamesQueue:

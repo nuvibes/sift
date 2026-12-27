@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One person's faces: files whose face disagrees, Identified for a person, starter pictures, and
-how well Sift knows somebody."""
+"""One person's faces: Identified for a person, starter pictures, and how well Sift knows
+somebody."""
 
 from __future__ import annotations
 
@@ -18,38 +18,26 @@ from fastapi import (
 
 from sift.kernel import wiring
 from sift.kernel.access import AssetFilter, Repository, Viewer, Where
-from sift.kernel.access import sentences as say
 from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.serving import face_version
-from sift.kernel.wire import HistoryLink, pieces_of
+from sift.kernel.wire import HistoryLink
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
-from sift.slices.faces.jobs import (
-    ask_for_rematching,
-)
 from sift.slices.faces.models import (
     Attribution,
 )
 from sift.slices.faces.models_http import (
-    PILES_PER_PAGE,
     AppearancePage,
-    DisagreeingPeople,
-    DisagreeingPersonView,
-    DisagreementsWrite,
-    FacesDecided,
     NamingAsk,
     NamingFaces,
     RecognitionStrength,
     ReferenceStrengths,
-    RunScope,
     StarterPerson,
     StartersOffer,
     StartersQueued,
     StrengthBasis,
-    ToCheckCard,
-    ToCheckPage,
     WorkLeft,
 )
 from sift.slices.faces.router_common import (
@@ -65,116 +53,6 @@ from sift.slices.faces.service import (
 )
 
 router = APIRouter(tags=["faces"])
-
-
-@router.get("/faces/disagreements")
-async def disagreeing_people(
-    service: Annotated[FaceService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-) -> DisagreeingPeople:
-    """Everybody whose files' faces disagree, the most files first, with how many of each.
-
-    The tab's rows gathered by person, which is the shape they arrive in: a pass files a whole
-    folder in one go, so its mistakes come by the hundred under one name. The counts are of the same
-    rows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,
-    and it gathers every row the tab counts.
-
-    Admin, like every list this feature offers. See `to_check`.
-    """
-    if not await service.enabled():
-        return DisagreeingPeople()
-    people = await service.disagreeing_people(viewer)
-    # The token the People wall's cards carry, minted the same way, so a portrait is kept.
-    art = face_version(viewer.cache_stamp)
-    return DisagreeingPeople(
-        people=[
-            DisagreeingPersonView(
-                person_id=one.person_id,
-                person_name=one.name,
-                count=one.count,
-                source=one.source,
-                filed=say.text_of(one.filed),
-                filed_pieces=pieces_of(one.filed),
-                cover_asset_id=one.cover.asset_id,
-                cover_upload_id=one.cover.upload_id,
-                cover_at_ms=one.cover.at_ms,
-                cover_frame=one.cover.frame,
-                art=art,
-            )
-            for one in people
-        ],
-        total=sum(one.count for one in people),
-    )
-
-
-@router.get("/faces/disagreements/{person_id}")
-async def disagreements_of_person(
-    person_id: str,
-    service: Annotated[FaceService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = PILES_PER_PAGE,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> ToCheckPage:
-    """One page of one person's disagreements, the faces that look most like her first.
-
-    The rows are the tab's own (`ToCheckCard`, kind `mismatch`), so a file drawn here and a file
-    drawn on the tab are one thing. A person this viewer may not be told about has no rows, which
-    is the same answer as somebody with none, so an address cannot be used to ask who exists.
-    """
-    if not await service.enabled():
-        return ToCheckPage()
-    items, total = await service.disagreements_of(viewer, person_id, limit=limit, offset=offset)
-    art = face_version(viewer.cache_stamp)
-    return ToCheckPage(
-        items=[
-            ToCheckCard(
-                kind=item.kind,
-                id=item.id,
-                size=item.size,
-                person_name=item.person_name,
-                person_id=item.person_id,
-                source=item.source,
-                faces=[_card(sighting, art) for sighting in item.faces],
-            )
-            for item in items
-        ],
-        total=total,
-        offset=max(0, offset),
-    )
-
-
-@router.post("/faces/disagreements/{person_id}", dependencies=[Depends(csrf_protect)])
-async def answer_disagreements(
-    person_id: str,
-    body: DisagreementsWrite,
-    service: Annotated[FaceService, Depends(_service)],
-    queue: Annotated[JobQueue, Depends(wiring.queue)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-) -> FacesDecided:
-    """Yes or No over one person's disagreements: a page of them, a pick, or all of hers.
-
-    Yes names each face as her, which is what every other faces screen's Yes writes, and teaches
-    Sift what she looks like, so a re-match is asked for. No takes her off the files and remembers
-    it, so the folder that filed her does not put her back; its receipt (`decision_id`) puts every
-    file back as it was, which is what the toast's Undo presses.
-    """
-    if not await service.enabled():
-        raise _off()
-    run = await service.answer_disagreements(
-        viewer,
-        person_id,
-        yes=body.yes,
-        asset_ids=None if body.scope is RunScope.ALL else body.asset_ids,
-    )
-    if body.yes and run.changed:
-        await ask_for_rematching(queue)
-    log.info("faces.disagreements.answered", yes=body.yes, scope=body.scope, changed=run.changed)
-    return FacesDecided(
-        changed=run.changed,
-        person_id=person_id,
-        person_name=await service.name_of(viewer, person_id),
-        decision_id=run.decision_id or None,
-    )
 
 
 @router.get("/faces/identified/people/{person_id}")

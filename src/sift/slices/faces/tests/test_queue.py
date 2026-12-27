@@ -20,11 +20,9 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import Repository, Role, Viewer
-from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import FACE, Band, Recorded, Workbench
-from sift.slices.faces import recognize
 from sift.slices.faces import settings as face_settings
 from sift.slices.faces.models import PileStatus, ToCheckKind, ToCheckShow
 from sift.slices.faces.queue import (
@@ -43,11 +41,10 @@ from sift.slices.faces.service import (
     Sighting,
     ToCheckView,
 )
-from sift.slices.faces.tests.conftest import FakePreferences, person_vector
+from sift.slices.faces.tests.conftest import FakePreferences
 from sift.slices.faces.worded import identified_said, ignored_said
 from sift.slices.workbench.store import Store as WorkbenchStore
 from sift.testing.fixtures import create_user
-from sift.testing.library import hidden_row
 
 pytestmark = pytest.mark.integration
 
@@ -598,8 +595,8 @@ async def test_each_record_is_worded_by_the_line_its_decision_says(service: Face
     matched = Recorded(
         id="01S",
         queue="identified",
-        payload=json.dumps({"person_id": FILED_PERSON, "track_ids": [TRACK]}),
-        title="Sift named Rasha Emberlin here, 75% sure",
+        payload=json.dumps({"person_id": PERSON, "track_ids": [TRACK]}),
+        title="Sift named Wren Halloway here, 75% sure",
         detail="",
         decided_at=0,
         subjects=(Subject(kind="asset", id=ASSET, name="one.mp4"),),
@@ -857,266 +854,23 @@ async def test_taking_back_an_agreement_leaves_the_match_where_it_was(
     assert str(row["attribution"]) == "matched"
 
 
-# --- a name a pass filed that the one face in the file does not match -----------------------------
-
-#: The person a folder name filed these files under, and the one appearance in each.
-FILED_PERSON = "01HX00000000000000PERSON2"
-FILED_ASSET = "01HX0000000000000000ASSET2"
-LONE_FACE = "01HX00000000000000TRACK77"
-SECOND_FACE = "01HX00000000000000TRACK78"
-#: Who the lone face is named as: somebody other than the person the file was filed under.
-ELSEWHERE = "01HX00000000000000PERSON4"
-
-
-async def _file_filed_by_a_folder(
-    temp_db: Database, service: FaceService, *, source: str | None = "folder"
+async def test_a_page_the_proposals_fill_still_counts_the_groups_below_it(
+    service: FaceService, admin: Viewer, proposed: str, seeded: str
 ) -> None:
-    """A second file, filed under a person by a pass, with one face Sift named as somebody else.
-
-    Everything the condition needs and nothing it does not: the file has been scanned by this
-    model, and the one appearance in it is recognized as a different person.
-    """
-    recognizer = (await service.configuration()).recognizer
-    await temp_db.execute(
-        "INSERT INTO people (id, name, created_at) VALUES (?, 'Rasha Emberlin', 0)",
-        (FILED_PERSON,),
-    )
-    await temp_db.execute(
-        "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'video', 0)",
-        (FILED_ASSET, f"digest-{FILED_ASSET}"),
-    )
-    await temp_db.execute(
-        "INSERT INTO asset_locations "
-        "(id, asset_id, root_id, folder_id, rel_path, filename, first_seen_at, last_seen_at) "
-        "VALUES (?, ?, ?, ?, 'two.mp4', 'two.mp4', 0, 0)",
-        (f"loc-{FILED_ASSET}", FILED_ASSET, ROOT, FOLDER),
-    )
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id, source, decided_at) VALUES (?, ?, ?, 0)",
-        (FILED_ASSET, FILED_PERSON, source),
-    )
-    await temp_db.execute(
-        "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count, "
-        "identified_count, detector, recognizer, settings_digest, scanned_at) "
-        "VALUES (?, 'none_identified', 'fast', 1.0, 1, 1, 0, 'det', ?, 'digest', 0)",
-        (FILED_ASSET, recognizer),
-    )
-    await temp_db.execute(
-        "INSERT INTO people (id, name, created_at) VALUES (?, 'Wren Hale', 0)", (ELSEWHERE,)
-    )
-    await temp_db.execute(
-        "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, "
-        "pile_id, person_id, confidence, attribution, created_at) "
-        "VALUES (?, ?, 0, 0, 1, 1.0, NULL, ?, 0.8, 'matched', 0)",
-        (LONE_FACE, FILED_ASSET, ELSEWHERE),
-    )
-    await _give_a_reference(temp_db, service, FILED_PERSON)
-
-
-async def _give_a_reference(temp_db: Database, service: FaceService, person_id: str) -> None:
-    """One reference picture for that person, described by the model in force.
-
-    The comparison has to mean something before "Sift would not even offer this match" is a
-    statement about anybody: a person with nothing to be compared against is simply unknown.
-    """
-    recognizer = (await service.configuration()).recognizer
-    # A real description, packed as the store packs one: the list reads every reference back to
-    # compare groups with people, and a blob no description could be is a library Sift never wrote.
-    await temp_db.execute(
-        "INSERT INTO face_references "
-        "(id, person_id, crop_path, crop_digest, embedding, quality, origin, recognizer, "
-        "created_at) VALUES (?, ?, 'crop.jpg', 'digest', ?, 1.0, 'confirmed', ?, 0)",
-        ("01HX0000000000000000REF01", person_id, recognize.pack(person_vector(0)), recognizer),
-    )
-
-
-@pytest.fixture
-async def filed(temp_db: Database, service: FaceService, seeded_pile: str) -> str:
-    await _file_filed_by_a_folder(temp_db, service)
-    return FILED_ASSET
-
-
-async def test_a_face_named_as_somebody_else_is_asked_about(
-    service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """The question that runs the other way: is the name already on the file the person in it.
-
-    The pass that filed her read a folder name. The face in it is named as somebody else, which
-    is evidence against the filing.
-    """
-    items, total, _small = await service.to_check(admin)
-
-    mismatched = [one for one in items if one.kind is ToCheckKind.MISMATCH]
-    assert [one.id for one in mismatched] == [FILED_ASSET]
-    assert mismatched[0].person_id == FILED_PERSON
-    assert mismatched[0].person_name == "Rasha Emberlin"
-    assert mismatched[0].source == "folder"
-    assert mismatched[0].size == 1
-    # Ahead of every question on the list: a wrong answer already in the library comes before a
-    # missing one.
-    assert items[0].kind is ToCheckKind.MISMATCH
-    # And counted with the rest, because it is one press of the same work.
-    assert total == len(items)
-
-
-async def test_a_face_sift_did_place_with_them_is_not_asked_about(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """Within the bar, so Sift would attach or offer it, which is the opposite of this list."""
-    await temp_db.execute(
-        "UPDATE face_tracks SET person_id = ?, confidence = 0.7, attribution = 'matched' "
-        "WHERE id = ?",
-        (FILED_PERSON, LONE_FACE),
-    )
-
-    items, _total, _small = await service.to_check(admin)
-
-    assert [one for one in items if one.kind is ToCheckKind.MISMATCH] == []
-
-
-async def test_a_face_that_matches_nobody_or_is_only_asked_about_is_no_disagreement(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """Only a NAME is evidence against the filing: a face matching nobody (covered, poorly lit)
-    says nothing about who it is, and a question about somebody else is not a name. A face a
-    person confirmed as somebody else is evidence as much as one Sift recognized."""
-    for person_id, attribution in ((None, None), (ELSEWHERE, "suggested")):
-        await temp_db.execute(
-            "UPDATE face_tracks SET person_id = ?, attribution = ? WHERE id = ?",
-            (person_id, attribution, LONE_FACE),
-        )
-        items, _total, _small = await service.to_check(admin)
-        assert [one for one in items if one.kind is ToCheckKind.MISMATCH] == [], attribution
-
-    await temp_db.execute(
-        "UPDATE face_tracks SET person_id = ?, attribution = 'confirmed' WHERE id = ?",
-        (ELSEWHERE, LONE_FACE),
-    )
-    items, _total, _small = await service.to_check(admin)
-    assert [one.id for one in items if one.kind is ToCheckKind.MISMATCH] == [FILED_ASSET]
-
-
-async def test_a_file_with_two_faces_is_not_asked_about(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """Two faces say nothing about the name: the other one may well be her.
-
-    One face is the whole of what makes the claim safe to make, which is why this is a condition of
-    the read rather than a caution in the sentence it draws.
-    """
-    await temp_db.execute(
-        "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, "
-        "pile_id, person_id, created_at) VALUES (?, ?, 0, 0, 1, 1.0, NULL, NULL, 0)",
-        (SECOND_FACE, FILED_ASSET),
-    )
-
-    items, _total, _small = await service.to_check(admin)
-
-    assert [one for one in items if one.kind is ToCheckKind.MISMATCH] == []
-
-
-async def test_a_name_somebody_put_there_themselves_is_not_asked_about(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """A row with no source word was written by a person's own hand, or by this very slice.
-
-    Neither is a pass reading evidence off the file, and neither is something to ask them about
-    again, so the source words are a condition of the read.
-    """
-    await temp_db.execute(
-        "UPDATE asset_people SET source = NULL WHERE asset_id = ?", (FILED_ASSET,)
-    )
-
-    items, _total, _small = await service.to_check(admin)
-
-    assert [one for one in items if one.kind is ToCheckKind.MISMATCH] == []
-
-
-async def test_a_person_with_no_pictures_still_disagrees_with_a_face_named_somebody_else(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """The evidence is the name on the face, which her own pictures play no part in."""
-    await temp_db.execute("DELETE FROM face_references WHERE person_id = ?", (FILED_PERSON,))
-
-    items, _total, _small = await service.to_check(admin)
-
-    assert [one.id for one in items if one.kind is ToCheckKind.MISMATCH] == [FILED_ASSET]
-
-
-async def test_a_face_already_refused_as_that_person_is_not_asked_about(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """The question has been asked and answered. Asking again is how a review list is abandoned."""
-    await temp_db.execute(
-        "INSERT INTO face_rejections (track_id, person_id, created_at) VALUES (?, ?, 0)",
-        (LONE_FACE, FILED_PERSON),
-    )
-
-    items, _total, _small = await service.to_check(admin)
-
-    assert [one for one in items if one.kind is ToCheckKind.MISMATCH] == []
-
-
-async def test_a_disagreement_is_asked_only_of_somebody_shown_the_file_and_told_the_person(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """A card here is a sentence naming her about a file, so it needs both: nobody is asked about a
-    file hidden from them, nor about a person hidden from them (not even where "leave a locked
-    tile" draws that person's file as a padlock), and the row is absent rather than nameless."""
-    file_hidden = await create_user(temp_db, Role.ADMIN)
-    person_hidden = replace(
-        await create_user(temp_db, Role.ADMIN), concealment=Concealment.PLACEHOLDER
-    )
-    for kind, object_id, viewer in (
-        ("asset", FILED_ASSET, file_hidden),
-        ("person", FILED_PERSON, person_hidden),
-    ):
-        statement, parameters = hidden_row(kind, object_id, viewer.id)
-        # The statement is one of a fixed set chosen by kind in `testing.library.hidden_row`, and
-        # every value binds; nothing typed reaches the text.
-        await temp_db.execute(statement, parameters)  # nosemgrep: sift-no-string-built-sql
-
-    told, total = await service.filed_faces_that_do_not_match(admin, limit=10, offset=0)
-    assert ([one.id for one in told], total) == ([FILED_ASSET], 1)
-    assert FILED_ASSET in await service._shown_of(person_hidden, [FILED_ASSET]), (
-        "the locked tile is shown, so what keeps the card away below is the person"
-    )
-    for viewer in (file_hidden, person_hidden):
-        assert await service.filed_faces_that_do_not_match(viewer, limit=10, offset=0) == ([], 0)
-
-
-async def test_a_page_the_disagreements_fill_still_counts_the_questions_below_it(
-    temp_db: Database, service: FaceService, admin: Viewer, filed: str
-) -> None:
-    """Asked for one row, the one row is the disagreement (a wrong answer comes first), and the
-    total still counts the question about her that the next page starts with."""
-    await temp_db.execute(
-        "UPDATE face_tracks SET person_id = ?, confidence = 0.5, attribution = 'suggested' "
-        "WHERE id = ?",
-        (FILED_PERSON, TRACK),
-    )
     whole, whole_total, _small = await service.to_check(admin)
-    assert [one.kind for one in whole] == [ToCheckKind.MISMATCH, ToCheckKind.PERSON]
+    assert [one.kind for one in whole] == [ToCheckKind.PERSON, ToCheckKind.GROUP]
 
     page, total, _small = await service.to_check(admin, limit=1)
 
-    assert [(one.kind, one.id) for one in page] == [(ToCheckKind.MISMATCH, FILED_ASSET)]
+    assert [(one.kind, one.id) for one in page] == [(ToCheckKind.PERSON, PERSON)]
     assert total == whole_total == 2
 
 
-# ---------------------------------------------------------------------------------------------
-# The anchor on the other two tabs, so Suggestions and Disagreements do not come back at the top
-# after every look at a person. A person and a disagreement are ranked by reading the tier
-# (`look_alikes`, `filed_faces_that_do_not_match`), and each position is checked against the page
-# `to_check` serves at it, so the two cannot drift.
-# ---------------------------------------------------------------------------------------------
+# --- the anchor on Suggestions, checked against the page `to_check` serves at it --------------------
 
 #: A second person Sift proposes somebody for, surer than the fixture's, so they rank first.
 SURER_PERSON = "01HX00000000000000PERSON3"
 SURER_FACE = "01HX00000000000000TRACK98"
-#: A second file filed under the same person, whose face sits after the first in track order.
-LATER_FILED_ASSET = "01HX0000000000000000ASSET3"
-LATER_LONE_FACE = "01HX00000000000000TRACK79"
 
 
 async def _a_surer_proposal(temp_db: Database) -> None:
@@ -1129,37 +883,6 @@ async def _a_surer_proposal(temp_db: Database) -> None:
         "pile_id, person_id, confidence, attribution, attributed_at, created_at) "
         "VALUES (?, ?, 1, 1, 1, 1.0, NULL, ?, 0.91, 'suggested', 1000, 0)",
         (SURER_FACE, ASSET, SURER_PERSON),
-    )
-
-
-async def _a_later_filed_file(temp_db: Database, service: FaceService) -> None:
-    recognizer = (await service.configuration()).recognizer
-    await temp_db.execute(
-        "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'video', 0)",
-        (LATER_FILED_ASSET, f"digest-{LATER_FILED_ASSET}"),
-    )
-    await temp_db.execute(
-        "INSERT INTO asset_locations "
-        "(id, asset_id, root_id, folder_id, rel_path, filename, first_seen_at, last_seen_at) "
-        "VALUES (?, ?, ?, ?, 'three.mp4', 'three.mp4', 0, 0)",
-        (f"loc-{LATER_FILED_ASSET}", LATER_FILED_ASSET, ROOT, FOLDER),
-    )
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id, source, decided_at) "
-        "VALUES (?, ?, 'folder', 0)",
-        (LATER_FILED_ASSET, FILED_PERSON),
-    )
-    await temp_db.execute(
-        "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count, "
-        "identified_count, detector, recognizer, settings_digest, scanned_at) "
-        "VALUES (?, 'none_identified', 'fast', 1.0, 1, 1, 0, 'det', ?, 'digest', 0)",
-        (LATER_FILED_ASSET, recognizer),
-    )
-    await temp_db.execute(
-        "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, "
-        "pile_id, person_id, confidence, attribution, created_at) "
-        "VALUES (?, ?, 0, 0, 1, 1.0, NULL, ?, 0.8, 'matched', 0)",
-        (LATER_LONE_FACE, LATER_FILED_ASSET, ELSEWHERE),
     )
 
 
@@ -1205,37 +928,15 @@ async def test_the_first_question_is_the_surest_match_and_the_advice_says_so(
     assert "most faces" not in found.advice
 
 
-async def test_the_position_of_a_disagreement_is_where_its_tab_pages_it(
-    service: FaceService, temp_db: Database, admin: Viewer, filed: str
+async def test_the_position_of_a_group_on_the_whole_list_counts_the_people_above(
+    service: FaceService, admin: Viewer, proposed: str, seeded: str
 ) -> None:
-    """`from` on Disagreements names the FILE (the row's own id) in the tier's order."""
-    await _a_later_filed_file(temp_db, service)
-
-    first = await service.position_in_to_check(admin, FILED_ASSET, kind=ToCheckKind.MISMATCH)
-    at = await service.position_in_to_check(admin, LATER_FILED_ASSET, kind=ToCheckKind.MISMATCH)
-    page, total, _small = await service.to_check(
-        admin, kind=ToCheckKind.MISMATCH, limit=1, offset=at or 0
-    )
-
-    assert first == 0
-    assert at == 1
-    assert total == 2
-    assert [one.id for one in page] == [LATER_FILED_ASSET]
-
-
-async def test_the_position_of_a_person_on_the_whole_list_counts_the_disagreements_above(
-    service: FaceService, temp_db: Database, admin: Viewer, proposed: str, filed: str
-) -> None:
-    """On the whole list the disagreements lead, so a person's position is behind them, and a
-    row asked for on the wrong tab is nowhere, which the route turns into the top."""
-    at = await service.position_in_to_check(admin, PERSON)
+    at = await service.position_in_to_check(admin, BIG_PILE)
     page, _total, _small = await service.to_check(admin, limit=1, offset=at or 0)
 
     assert at == 1
-    assert [one.id for one in page] == [PERSON]
-    assert await service.position_in_to_check(admin, FILED_ASSET) == 0
-    assert await service.position_in_to_check(admin, PERSON, kind=ToCheckKind.MISMATCH) is None
-    assert await service.position_in_to_check(admin, FILED_ASSET, kind=ToCheckKind.PERSON) is None
+    assert [one.id for one in page] == [BIG_PILE]
+    assert await service.position_in_to_check(admin, PERSON) == 0
 
 
 async def test_the_faces_card_counts_questions_not_people(

@@ -33,9 +33,7 @@ from sift.slices.faces.store_records import (
     _NAMES_THE_FILE,
     _PILES_PER_READ,
     _RETIRE_STARTERS,
-    FiledFace,
     FiledOff,
-    _track,
     now_ms,
 )
 from sift.slices.faces.store_tracks import TracksStore
@@ -47,30 +45,11 @@ FILED_FIRST = 100
 #: Writes a No's receipt in the write of each page it takes off: every row so far, and the page's.
 OnPage = Callable[[Connection, Sequence[FiledOff], Sequence[FiledOff]], Awaitable[None]]
 
-#: The kept disagreements for one model with their faces, in the tab's order. `?` bounds them.
-_KEPT_FILED = """
-SELECT t.*, d.person_id AS filed_person_id, d.source AS filed_source
-  FROM face_disagreements AS d
-  JOIN face_tracks AS t ON t.id = d.track_id
- WHERE d.recognizer = ?
- ORDER BY d.track_id, d.person_id
- LIMIT ?
-"""
-
 #: Who each of some faces was refused as: one seek of the refusals' key a face.
 _REJECTIONS_OF = (
     "SELECT r.track_id AS track_id, r.person_id AS person_id FROM json_each(?) AS t"
     " CROSS JOIN face_rejections AS r ON r.track_id = t.value"
 )
-
-#: `_KEPT_FILED` about one person, by `ix_face_disagreements_person`, in the same order.
-_KEPT_FILED_OF = """
-SELECT t.*, d.person_id AS filed_person_id, d.source AS filed_source
-  FROM face_disagreements AS d
-  JOIN face_tracks AS t ON t.id = d.track_id
- WHERE d.person_id = ? AND d.recognizer = ?
- ORDER BY d.track_id
-"""
 
 
 class RemovalsStore(TracksStore):
@@ -80,34 +59,6 @@ class RemovalsStore(TracksStore):
     #: own tuple, since `vocabulary.MADE_VIAS` spells the stash-box `stash`. `handle` (somebody
     #: joined a username by hand) and NULL (a person's hand or this slice) are left out.
     FILED_BY_A_PASS = FILED_BY_A_PASS
-
-    async def filed_but_unrecognised(
-        self, recognizer: str, *, most: int | None = None, person_id: str | None = None
-    ) -> list[FiledFace]:
-        """Files a pass filed under somebody whose ONE face is named as somebody ELSE.
-
-        Named means Sift recognized it (`MATCHED`) or somebody confirmed it (`CONFIRMED`) as a
-        different person: that is evidence against the filing. A face that matches nobody is not,
-        since a covered or poorly lit face matches nobody whoever it is, and a question is not a
-        name. **Exactly one face**: with two, the other may be her. Narrowed on the RECOGNIZER,
-        since another model's names were made against other numbers. A face already refused for
-        her is left out. Every row unless `most` bounds it, so a count of them is the true one;
-        named a person, only the rows about her, whatever `most` says.
-        """
-        # Kept per file by the writers of every table the rule reads (`schema_kept`).
-        rows = await (
-            self._db.fetch_all(_KEPT_FILED, (recognizer, -1 if most is None else most))
-            if person_id is None
-            else self._db.fetch_all(_KEPT_FILED_OF, (person_id, recognizer))
-        )
-        return [
-            FiledFace(
-                track=_track(row),
-                person_id=str(row["filed_person_id"]),
-                source=str(row["filed_source"]),
-            )
-            for row in rows
-        ]
 
     async def take_filed_off(
         self,

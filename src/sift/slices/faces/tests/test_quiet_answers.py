@@ -83,18 +83,12 @@ async def test_the_packs_holding_somebody_s_faces_are_refused_by_the_service_whi
 # --- off -----------------------------------------------------------------------------------------
 
 
-async def test_with_recognition_off_the_backlog_and_the_disagreements_are_empty(
+async def test_with_recognition_off_the_backlog_is_empty(
     service: FaceService, preferences: FakePreferences, temp_db: Database
 ) -> None:
-    admin = await create_user(temp_db, Role.ADMIN)
-    person = await make_person(temp_db, "Ada Lovelace")
     preferences.set(face_settings.ENABLED_KEY, False)
 
     assert await service.backlog() == (0, 0)
-    assert await service.disagreeing_people(admin) == []
-    assert await service.disagreements_of(admin, person, limit=10, offset=0) == ([], 0)
-    # Read by the Needs your input position only after its own check; off, it tells nothing too.
-    assert await service._disagreeing_shown(admin) == ([], {})
 
 
 # --- not there -----------------------------------------------------------------------------------

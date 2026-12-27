@@ -49,8 +49,7 @@ log = get_logger(__name__)
 class ToCheckView:
     """One press's worth of work on the review list; `kind` says which card to draw.
 
-    `size` is what the press settles as this viewer may see it; `person_id` is set for a MISMATCH
-    alone, whose `id` is a file.
+    `size` is what the press settles as this viewer may see it.
     """
 
     kind: ToCheckKind
@@ -61,10 +60,6 @@ class ToCheckView:
     best: float | None = None
     status: PileStatus | None = None
     person_id: str | None = None
-    source: str | None = None
-    """Which pass filed that name, for a MISMATCH alone: the word `asset_people.source` carries.
-    "Filed from a folder name" and "filed by a stash-box" are different amounts of evidence, and
-    the row says which, for whoever decides which way to answer."""
     groups: tuple[GroupMayBe, ...] = ()
     """The groups a MAY_BE card asks about, closest first. See `GroupMayBe`. Empty on every other
     kind, whose question is about faces or a file rather than about several groups together."""

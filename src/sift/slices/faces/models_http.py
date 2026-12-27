@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.reach import BulkWriteDone
-from sift.kernel.wire import HistoryLink, HistoryPiece, Wire
+from sift.kernel.wire import HistoryLink, Wire
 from sift.slices.faces.models import AskedBy, Attribution, NamedBy, PileStatus, ToCheckKind
 
 MAX_PILE_FACES = 12
@@ -143,10 +143,7 @@ class ToCheckCard(Wire):
     person_name: str | None = None
     best: float | None = None
     status: PileStatus | None = None
-    #: The person on the file, for a `mismatch` alone, whose `id` is the file.
     person_id: str | None = None
-    #: Which pass filed that name, for a `mismatch` alone.
-    source: str | None = None
     #: Why a `person` card asks, in `AskedBy`'s order; the counts add up to `size`.
     asked: list[AskedCount] = Field(default=[])
     faces: list[SightingView] = Field(default=[])
@@ -221,48 +218,6 @@ class RunWrite(Wire):
             raise ValueError("the whole tab is named by the server; send no faces with it")
         if self.scope is not RunScope.ALL and not self.track_ids:
             raise ValueError(f"'{self.scope.value}' needs the faces it is about")
-        return self
-
-
-class DisagreeingPersonView(Wire):
-    """One person whose files' faces disagree, with the line saying where her name came from."""
-
-    person_id: str
-    person_name: str
-    count: int = 0
-    source: str = ""
-    filed: str = ""
-    #: `filed` as a History line's pieces, each folder placed where it sits.
-    filed_pieces: list[HistoryPiece] = Field(default=[])
-    #: Her cover and the token its address carries, so the picture is kept (`names_its_cover`).
-    cover_asset_id: str | None = None
-    cover_upload_id: str | None = None
-    cover_at_ms: int | None = None
-    cover_frame: CoverFrame | None = None
-    art: str | None = None
-
-
-class DisagreeingPeople(Wire):
-    """Everybody whose files' faces disagree, the most files first, and how many files in all."""
-
-    people: list[DisagreeingPersonView] = Field(default=[])
-    total: int = 0
-
-
-class DisagreementsWrite(Wire):
-    """A Yes or a No over one person's disagreements, scoped as `RunWrite`, by file."""
-
-    yes: bool
-    scope: RunScope = RunScope.ALL
-    asset_ids: list[str] = Field(default_factory=list, max_length=MAX_FACES_PER_DECISION)
-
-    @model_validator(mode="after")
-    def _the_files_are_what_the_scope_says(self) -> DisagreementsWrite:
-        """A page or a pick names its files; all of hers names none."""
-        if self.scope is RunScope.ALL and self.asset_ids:
-            raise ValueError("all of hers is named by the server; send no files with it")
-        if self.scope is not RunScope.ALL and not self.asset_ids:
-            raise ValueError(f"'{self.scope.value}' needs the files it is about")
         return self
 
 

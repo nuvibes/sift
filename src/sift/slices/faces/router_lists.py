@@ -183,7 +183,6 @@ def _to_check_card(item: ToCheckView, art: str) -> ToCheckCard:
         best=item.best,
         status=item.status,
         person_id=item.person_id,
-        source=item.source,
         asked=[AskedCount(by=by, faces=item.asked[by]) for by in AskedBy if by in item.asked],
         faces=[_card(sighting, art) for sighting in item.faces],
         # The groups a may-be card asks about, closest first, with the faces a Yes
@@ -231,7 +230,7 @@ async def to_check(
     so one tab can draw two tiers (Needs your input asks `person` and `may_be`); none is the whole
     list. Admin-only.
 
-    `from` names a ROW (a group, a person, a disagreement's file), resolved in this same list by
+    `from` names a ROW (a group, a person), resolved in this same list by
     `FaceService.position_in_to_check`; one that resolves to nothing serves its page (`near`, see
     `resume_at`) or the top, so a link cannot ask whether something is there. `q` is the tab's
     search box: only the rows naming a person whose name or an alias holds the words.

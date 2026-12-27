@@ -33,10 +33,6 @@ NOT_CALLED_FROM_THE_CLIENT: dict[tuple[str, str], str] = {
     ("GET", "/api/assets/{asset_id}/where"): (
         "the desktop window asks it for Open in Explorer: the page names a file, never a path"
     ),
-    ("GET", "/api/faces/disagreements"): (
-        "its screen is gone; the list goes with its two neighbours when files a folder filed for "
-        "somebody not shown are asked about a folder at a time"
-    ),
     ("POST", "/api/faces/people/{person_id}/confirm-matches"): (
         "no screen asks for a second yes over a name Sift gave; the route stays while a face's "
         "stored state still tells a confirmed name from a recognized one"

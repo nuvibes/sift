@@ -1,23 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The review list under Faces: disagreements, proposals and groups, ranked and paged as one."""
+"""The review list under Faces: proposals and groups, ranked and paged as one."""
 
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.repository import MAX_PAGE_SIZE
-from sift.kernel.covers import ChosenCover, chosen_of
 from sift.kernel.log import get_logger
 from sift.slices.faces import tuning
 from sift.slices.faces.models import AskedBy, Attribution, PileStatus, ToCheckKind, ToCheckShow
-from sift.slices.faces.search import kept, searched_page
+from sift.slices.faces.search import kept
 from sift.slices.faces.service_clear_groups import ClearGroupsMixin
 from sift.slices.faces.service_may_be import ToCheckView
 from sift.slices.faces.service_visibility import Sighting
-from sift.slices.faces.store import FiledFace, StoredTrack
-from sift.slices.faces.store_kept import Disagreeing, proposed_order
+from sift.slices.faces.store import StoredTrack
+from sift.slices.faces.store_kept import proposed_order
 
 log = get_logger(__name__)
 
@@ -44,17 +43,6 @@ class GroupView:
     status: PileStatus
     size: int
     faces: tuple[Sighting, ...] | list[Sighting]
-
-
-@dataclass(frozen=True, slots=True)
-class FiledInReach:
-    """The disagreements one viewer may be told about, before any is drawn."""
-
-    rows: list[FiledFace]
-    shown: dict[str, bool]
-    names: dict[str, str]
-    #: Each person's cover as the scoped read named it, for the address drawn beside her name.
-    covers: dict[str, ChosenCover] = field(default_factory=dict)
 
 
 def _tiers(kind: ToCheckKind | Collection[ToCheckKind] | None) -> frozenset[ToCheckKind] | None:
@@ -370,111 +358,6 @@ class ReviewMixin(ClearGroupsMixin):
         named = await self._repository.visible_people(viewer, sorted(counted))
         return {person_id: (person.name, counted[person_id]) for person_id, person in named.items()}
 
-    async def filed_faces_that_do_not_match(
-        self, viewer: Viewer, *, limit: int, offset: int, who: frozenset[str] | None = None
-    ) -> tuple[list[ToCheckView], int]:
-        """A page of files named for a person their one face does not match.
-
-        Counted per person and paged by the kept rows (`face_disagreements`); only the page's
-        faces are read."""
-        if not await self.enabled():
-            return [], 0
-        configured = await self.configuration()
-        reveal = self._reveals_existence(viewer)
-        counts = await self._store.disagreement_counts(
-            configured.recognizer, viewer.id, reveal=reveal
-        )
-        named = await self._repository.visible_people(viewer, sorted(counts))
-        people = [person_id for person_id in named if kept(who, person_id)]
-        page = await self._store.disagreements_page(
-            configured.recognizer,
-            viewer.id,
-            reveal=reveal,
-            people=people,
-            limit=limit,
-            offset=offset,
-        )
-        total = sum(counts[person_id] for person_id in people)
-        names = {person_id: person.name for person_id, person in named.items()}
-        tracks = await self._store.tracks([one.track_id for one in page])
-        locked = not self._repository.reveals_named_rows(viewer)
-        reach = FiledInReach(
-            rows=[
-                FiledFace(track=tracks[one.track_id], person_id=one.person_id, source=one.source)
-                for one in page
-                if one.track_id in tracks
-            ],
-            shown={one.asset_id: one.concealed and locked for one in page},
-            names=names,
-        )
-        return await self._as_disagreements(viewer, reach, reach.rows), total
-
-    async def _disagreeing_shown(self, viewer: Viewer) -> tuple[list[Disagreeing], dict[str, str]]:
-        """Every kept disagreement this viewer may be told about, in the tab's order, unread, and
-        the names of the people they are about."""
-        if not await self.enabled():
-            return [], {}
-        configured = await self.configuration()
-        kept = await self._store.disagreements_shown(
-            configured.recognizer, viewer.id, reveal=self._reveals_existence(viewer)
-        )
-        named = await self._repository.visible_people(
-            viewer, sorted({one.person_id for one in kept})
-        )
-        return (
-            [one for one in kept if one.person_id in named],
-            {person_id: person.name for person_id, person in named.items()},
-        )
-
-    async def _filed_in_reach(self, viewer: Viewer, person_id: str | None = None) -> FiledInReach:
-        """Every disagreement this viewer may be told about, in the store's order, undrawn; named
-        a person, only hers, read by her own rows."""
-        if not await self.enabled():
-            return FiledInReach(rows=[], shown={}, names={})
-        configured = await self.configuration()
-        # Unbounded: the tab's number is every disagreement, never a cap.
-        filed = await self._store.filed_but_unrecognised(configured.recognizer, person_id=person_id)
-        if not filed:
-            return FiledInReach(rows=[], shown={}, names={})
-        shown = await self._shown_of(viewer, [one.track.asset_id for one in filed])
-        named = await self._repository.visible_people(
-            viewer, sorted({one.person_id for one in filed})
-        )
-        return FiledInReach(
-            rows=[one for one in filed if one.track.asset_id in shown and one.person_id in named],
-            shown=shown,
-            names={person_id: person.name for person_id, person in named.items()},
-            covers={person_id: chosen_of(person) for person_id, person in named.items()},
-        )
-
-    async def _as_disagreements(
-        self, viewer: Viewer, reach: FiledInReach, rows: Sequence[FiledFace]
-    ) -> list[ToCheckView]:
-        """Some of the rows `_filed_in_reach` answered, drawn as the tab's rows."""
-        moments = await self._store.picture_moments([one.track.id for one in rows])
-        names = await self._names_of(viewer, [one.track for one in rows])
-        drawn: list[ToCheckView] = []
-        for one in rows:
-            sighting = await self._sighting(
-                viewer,
-                one.track,
-                moments=moments,
-                names=names,
-                locked=reach.shown[one.track.asset_id],
-            )
-            drawn.append(
-                ToCheckView(
-                    kind=ToCheckKind.MISMATCH,
-                    id=one.track.asset_id,
-                    size=1,
-                    faces=[sighting],
-                    person_name=reach.names[one.person_id],
-                    person_id=one.person_id,
-                    source=one.source,
-                )
-            )
-        return drawn
-
     async def to_check(
         self,
         viewer: Viewer,
@@ -499,47 +382,38 @@ class ReviewMixin(ClearGroupsMixin):
         # A tier not asked for is not read and its total stays zero, so the offsets still hold.
         wanted = _searched_tiers(kind, who)
         page: list[ToCheckView] = []
-        mismatch_total = 0
         people_total = 0
         may_be_total = 0
         group_total = 0
         small_groups = 0
-        if wanted is None or ToCheckKind.MISMATCH in wanted:
-            mismatched, mismatch_total = await self.filed_faces_that_do_not_match(
-                viewer, limit=limit, offset=begin, who=who
-            )
-            page.extend(mismatched)
-
-        # A page filled by the tier above still reads the next one: the total adds every tier.
-        room = max(0, limit - len(page))
         if wanted is None or ToCheckKind.PERSON in wanted:
             rows, people_total = await self.look_alikes(
                 viewer,
-                limit=max(1, room),
-                offset=max(0, begin - mismatch_total),
+                limit=limit,
+                offset=begin,
                 faces_per_card=faces_per_card,
                 who=who,
             )
-            if room > 0:
-                asked = await self._askers(viewer, rows[:room]) if reasons else {}
-                page.extend(
-                    ToCheckView(
-                        kind=ToCheckKind.PERSON,
-                        id=person_id,
-                        size=size,
-                        faces=faces,
-                        person_name=name,
-                        best=best,
-                        asked=asked.get(person_id, {}),
-                    )
-                    for person_id, name, size, best, faces in rows[:room]
+            asked = await self._askers(viewer, rows) if reasons else {}
+            page.extend(
+                ToCheckView(
+                    kind=ToCheckKind.PERSON,
+                    id=person_id,
+                    size=size,
+                    faces=faces,
+                    person_name=name,
+                    best=best,
+                    asked=asked.get(person_id, {}),
                 )
+                for person_id, name, size, best, faces in rows
+            )
+        # A page filled by the tier above still reads the next one: the total adds every tier.
         room = max(0, limit - len(page))
         if wanted is None or ToCheckKind.MAY_BE in wanted:
             cards, may_be_total = await self.groups_that_may_be(
                 viewer,
                 limit=max(1, room),
-                offset=max(0, begin - mismatch_total - people_total),
+                offset=max(0, begin - people_total),
                 faces_per_group=min(faces_per_card, tuning.FACES_PER_GROUP),
                 who=who,
             )
@@ -550,11 +424,11 @@ class ReviewMixin(ClearGroupsMixin):
             groups, group_total, small_groups = await self._group_tier(
                 viewer,
                 room=room,
-                offset=max(0, begin - mismatch_total - people_total - may_be_total),
+                offset=max(0, begin - people_total - may_be_total),
                 faces_per_card=faces_per_card,
             )
             page.extend(groups)
-        return page, mismatch_total + people_total + may_be_total + group_total, small_groups
+        return page, people_total + may_be_total + group_total, small_groups
 
     async def _askers(
         self, viewer: Viewer, rows: Sequence[tuple[str, str, int, float | None, list[Sighting]]]
@@ -679,23 +553,13 @@ class ReviewMixin(ClearGroupsMixin):
         """`position_in_to_check` above the groups tier: the position or None, and rows above."""
         # A PERSON and a MAY_BE card share the person's id; the first tier holding it wins.
         above = 0
-        if wanted is None or ToCheckKind.MISMATCH in wanted:
-            rows, _names = await self._disagreeing_shown(viewer)
-            listed, mismatch_total = searched_page(
-                rows, who, lambda one: one.person_id, offset=0, limit=len(rows)
-            )
-            # The first row naming the file: a file filed under two people is two rows.
-            for index, row in enumerate(listed):
-                if row.asset_id == item_id:
-                    return index, above
-            above += mismatch_total
         if wanted is None or ToCheckKind.PERSON in wanted:
             proposed, people_total = await self.look_alikes(
                 viewer, limit=tuning.SUGGESTIONS_AT_MOST, offset=0, faces_per_card=1, who=who
             )
             for index, (person_id, *_rest) in enumerate(proposed):
                 if person_id == item_id:
-                    return above + index, above
+                    return index, above
             above += people_total
         if wanted is None or ToCheckKind.MAY_BE in wanted:
             cards, may_be_total = await self.groups_that_may_be(

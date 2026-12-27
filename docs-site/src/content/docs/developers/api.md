@@ -209,9 +209,6 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 - `GET /api/assets/{asset_id}/faces`: Faces Of Asset
 - `POST /api/faces/accept`: Accept Faces
-- `GET /api/faces/disagreements`: Disagreeing People
-- `GET /api/faces/disagreements/{person_id}`: Disagreements Of Person
-- `POST /api/faces/disagreements/{person_id}`: Answer Disagreements
 - `GET /api/faces/fingerprints/offers`: Fingerprint Offers
 - `GET /api/faces/fingerprints/waiting`: Waiting Fingerprints
 - `DELETE /api/faces/fingerprints/waiting/{entry_id}`: Remove Waiting Fingerprints
@@ -687,6 +684,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/suggestions/filenames`: Filed From Filenames
 - `POST /api/suggestions/filenames/{username_id}/undo`: Take Back Username
 - `POST /api/suggestions/folder/{folder_id}`: Say Who A Folder Is
+- `GET /api/suggestions/showing-others`: Showing Others
+- `POST /api/suggestions/showing-others/{person_id}`: Answer Showing Others
 - `POST /api/suggestions/{claim_id}/confirm`: Confirm Suggestion
 - `GET /api/suggestions/{claim_id}/odd`: Odd Files
 - `POST /api/suggestions/{claim_id}/reject`: Reject Suggestion

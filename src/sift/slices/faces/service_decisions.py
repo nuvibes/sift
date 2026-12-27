@@ -60,16 +60,12 @@ class RunAnswered:
 class Taught:
     """What one press taught Sift, gathered while `confirm` runs, so its Undo need not guess.
 
-    `references` the rows the press created, `starters` those in use when it began,
-    `named_before` who each face was named as before, when and by whom, and `named_at` and
-    `named_by` when and by whom a face that keeps its name was given it.
+    `references` the rows the press created, `starters` those in use when it began, and `named_at`
+    and `named_by` when and by whom a face that keeps its name was given it.
     """
 
     references: dict[str, list[str]] = field(default_factory=dict)
     starters: dict[str, list[str]] = field(default_factory=dict)
-    named_before: dict[str, tuple[str, str | None, float | None, int | None, str | None]] = field(
-        default_factory=dict
-    )
     named_at: dict[str, int | None] = field(default_factory=dict)
     named_by: dict[str, NamedBy] = field(default_factory=dict)
 
@@ -106,13 +102,6 @@ class DecisionsMixin(PicturesMixin):
                 if track_id in track_ids
             }
         }
-        named = {
-            track_id: list(was)
-            for track_id, was in taught.named_before.items()
-            if track_id in track_ids
-        }
-        if named:
-            out["named_before"] = named
         when = {one: at for one, at in taught.named_at.items() if one in track_ids}
         if when:
             out["named_at"] = when

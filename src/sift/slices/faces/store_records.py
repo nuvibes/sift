@@ -174,16 +174,6 @@ def named_by_of(stored: object) -> NamedBy | None:
 
 
 @dataclass(frozen=True, slots=True)
-class FiledFace:
-    """One appearance nobody is on, beside the person a pass filed the FILE under, and the word
-    that pass wrote (`source`) so a sentence can say where the name came from."""
-
-    track: StoredTrack
-    person_id: str
-    source: str
-
-
-@dataclass(frozen=True, slots=True)
 class FiledOff:
     """A name a pass had put on a file, as it stood when somebody took it off: the whole row, so
     an Undo writes back the same source, moment and stash-box (`box_id`, None for a filing that

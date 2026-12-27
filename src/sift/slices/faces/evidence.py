@@ -11,16 +11,20 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import Protocol
 
+from sift.kernel.access import Viewer
 from sift.kernel.attribution import FolderFaces, FolderStamp
 from sift.kernel.content import TreeReads
 from sift.kernel.db import Connection, Database, in_clause
+from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.slices.faces.jobs import ask_for_rematching
 from sift.slices.faces.models import Attribution, NamedBy
+from sift.slices.faces.service_decisions import RunAnswered
 from sift.slices.faces.settings import ENABLED_KEY
 from sift.slices.faces.store import NAMES_THE_FILE, Store, now_ms
+from sift.slices.faces.store_showing_others import ShowingOthers
 
 log = get_logger(__name__)
 
@@ -122,6 +126,13 @@ class Teacher(Protocol):
 
     async def teach(self, track_ids: Sequence[str], person_id: str) -> int: ...
     async def unteach(self, track_ids: Sequence[str], person_id: str) -> int: ...
+    async def showing_others(self, viewer: Viewer) -> list[ShowingOthers]: ...
+    async def take_off_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> RunAnswered: ...
+    async def keep_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> RunAnswered: ...
 
 
 class FaceEvidence:
@@ -312,6 +323,26 @@ class FaceEvidence:
             files=files,
             of_files=of,
         )
+
+    async def showing_others(self, viewer: Viewer) -> list[FiledShowingOthers]:
+        """The files a pass filed for somebody while their faces say otherwise, as this viewer
+        may be told them."""
+        return [
+            FiledShowingOthers(asset_id=one.asset_id, person_id=one.person_id, waits=one.waits)
+            for one in await self._teacher.showing_others(viewer)
+        ]
+
+    async def take_off_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> FilesAnswered:
+        done = await self._teacher.take_off_showing_others(viewer, person_id, asset_ids)
+        return FilesAnswered(changed=done.changed, decision_id=done.decision_id)
+
+    async def keep_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> FilesAnswered:
+        done = await self._teacher.keep_showing_others(viewer, person_id, asset_ids)
+        return FilesAnswered(changed=done.changed, decision_id=done.decision_id)
 
     async def withdraw_proposals(self, folder_id: str, person_id: str) -> int:
         """This folder no longer has a main group for this person: take back what is pending."""

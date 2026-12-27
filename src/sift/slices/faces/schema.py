@@ -28,6 +28,7 @@ from sift.slices.faces.schema_kept import (
     KEPT_47,
     KEPT_48,
     KEPT_49,
+    KEPT_55,
     KEPT_REFILLS,
     KEPT_TRIGGERS,
 )
@@ -37,7 +38,7 @@ from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 54
+VERSION = 55
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -782,6 +783,8 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
     # The addresses asked for a newer facial fingerprints file (`schema_subscriptions`).
     (53, _running(*SUBSCRIPTIONS_53), True),
     (54, _to_version_54, False),
+    # A file filed for somebody while its faces say otherwise, over every face (`schema_kept`).
+    (55, _running(*KEPT_55), True),
 )
 
 

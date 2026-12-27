@@ -21,9 +21,6 @@ from sift.slices.faces.service import FACE_STARTERS, FaceService
 from sift.slices.faces.tests import test_routes
 from sift.slices.faces.tests.test_routes import (
     _ATTRIBUTE,
-    _EPOCH,
-    _INSERT_ASSET,
-    _INSERT_LOCATION,
     _INSERT_PERSON,
     NEVER_EXISTED,
     Scene,
@@ -36,7 +33,6 @@ from sift.slices.faces.tests.test_routes import (
     turn_on,
     write,
 )
-from sift.slices.faces.weights import pairing
 from sift.testing.eventually import until_here
 from sift.testing.library import seed_face
 from sift.testing.settings import set_app_setting
@@ -626,84 +622,6 @@ def test_the_suggestions_tab_opens_from_a_person_at_the_page_that_person_is_on(
     assert [item["id"] for item in answer["items"]] == [scene.person]
     assert answer["total"] == 2
     assert elsewhere["offset"] == 0
-
-
-def _a_file_filed_under(client: TestClient, scene: Scene, revision: str) -> tuple[str, str]:
-    """A file a folder filed under the scene's person, with one face Sift recognized as somebody
-    else: what makes a disagreement."""
-    asset, track, elsewhere = new_id(), new_id(), new_id()
-    write(
-        db_path(client),
-        [
-            (_INSERT_ASSET, (asset, f"digest-{asset}", 1, f"{asset}.mp4", _EPOCH)),
-            (
-                _INSERT_LOCATION,
-                (
-                    new_id(),
-                    asset,
-                    scene.root,
-                    scene.folder,
-                    f"clips/{asset}.mp4",
-                    f"{asset}.mp4",
-                    _EPOCH,
-                    _EPOCH,
-                ),
-            ),
-            (
-                "INSERT INTO asset_people (asset_id, person_id, source, decided_at) "
-                "VALUES (?, ?, 'folder', 0)",
-                (asset, scene.person),
-            ),
-        ],
-    )
-    seed_face(db_path(client), track, asset, data_dir=data_dir(client))
-    write(
-        db_path(client),
-        [
-            ("UPDATE face_scans SET recognizer = ? WHERE asset_id = ?", (revision, asset)),
-            (_INSERT_PERSON, (elsewhere, "Wren Hale")),
-            (
-                "UPDATE face_tracks SET person_id = ?, confidence = 0.8, attribution = 'matched' "
-                "WHERE id = ?",
-                (elsewhere, track),
-            ),
-        ],
-    )
-    return asset, track
-
-
-def test_the_disagreements_tab_opens_from_a_file_at_the_page_that_file_is_on(
-    client: TestClient, scene: Scene
-) -> None:
-    """`from` on Disagreements names the FILE (the row's own id) in the tier's order."""
-    turn_on(client)
-    sign_in(client, "admin")
-    revision = pairing("accurate")[1].revision
-    write(
-        db_path(client),
-        [
-            (
-                # The embedding is one float32, so the reference can be unpacked by the may-be
-                # cards' read as well (a lone byte cannot be). Kept above the literals: the
-                # statement gate joins ADJACENT string literals, and a comment between two of them
-                # splits this insert in its eyes.
-                "INSERT INTO face_references "
-                "(id, person_id, crop_path, crop_digest, embedding, quality, origin, recognizer, "
-                "created_at) VALUES (?, ?, 'crop.jpg', 'digest', x'00000000', 1.0, 'confirmed', ?, 0)",
-                (new_id(), scene.person, revision),
-            )
-        ],
-    )
-    _first, _face = _a_file_filed_under(client, scene, revision)
-    second, _later = _a_file_filed_under(client, scene, revision)
-
-    answer = client.get(
-        "/api/faces/to-check", params={"kind": "mismatch", "limit": 1, "from": second}
-    ).json()
-
-    assert answer["offset"] == 1
-    assert [item["id"] for item in answer["items"]] == [second]
-    assert answer["total"] == 2
 
 
 def test_what_was_set_aside_is_a_filter_on_the_review_list(
@@ -1367,67 +1285,6 @@ def test_a_pile_that_has_been_rebuilt_away_leaves_the_status_absent(
 
     assert face["pile_id"]
     assert face["pile_status"] is None
-
-
-def test_the_review_list_says_a_filed_name_does_not_match_the_face(
-    client: TestClient, scene: Scene
-) -> None:
-    """The row that runs backwards, over the wire: a name a pass filed, and the face named as
-    somebody else.
-
-    Everything the card is drawn from has to survive the trip: the FILE as the row's id, the
-    person the two answers are about, and which pass put the name there. The person is a second
-    field precisely because the id is the file; a client reading the person off `id` would press
-    both buttons against a file id.
-    """
-    turn_on(client)
-    sign_in(client, "admin")
-    revision = pairing("accurate")[1].revision
-    write(
-        db_path(client),
-        [
-            (
-                "INSERT INTO asset_people (asset_id, person_id, source, decided_at) "
-                "VALUES (?, ?, 'folder', 0)",
-                (scene.asset, scene.person),
-            ),
-            (
-                "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
-                ("p-orla", "Orla Tennant", "orla tennant"),
-            ),
-            (
-                "UPDATE face_tracks SET person_id = 'p-orla', attribution = 'matched',"
-                " confidence = 0.8 WHERE id = ?",
-                (scene.track,),
-            ),
-            # The scan and the reference both carry the model in force: a description measured by
-            # another model means nothing here, so the read leaves those out on purpose.
-            (
-                "UPDATE face_scans SET recognizer = ? WHERE asset_id = ?",
-                (revision, scene.asset),
-            ),
-            (
-                # The embedding is one float32, so the reference can be unpacked by the may-be
-                # cards' read as well (a lone byte cannot be). Kept above the literals: the
-                # statement gate joins ADJACENT string literals, and a comment between two of them
-                # splits this insert in its eyes.
-                "INSERT INTO face_references "
-                "(id, person_id, crop_path, crop_digest, embedding, quality, origin, recognizer, "
-                "created_at) VALUES (?, ?, 'crop.jpg', 'digest', x'00000000', 1.0, 'confirmed', ?, 0)",
-                (new_id(), scene.person, revision),
-            ),
-        ],
-    )
-
-    answer = client.get("/api/faces/to-check").json()
-
-    assert [item["kind"] for item in answer["items"]] == ["mismatch"]
-    row = answer["items"][0]
-    assert row["id"] == scene.asset
-    assert row["person_id"] == scene.person
-    assert row["person_name"] == "Ada Lovelace"
-    assert row["source"] == "folder"
-    assert [face["track_id"] for face in row["faces"]] == [scene.track]
 
 
 def test_the_answer_doors_are_shut_while_faces_is_off_and_each_does_its_one_job_once_on(

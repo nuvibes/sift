@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Files filed for somebody that show only other people, as the folders page lists them: by
+person, the folders faces alone led to first, and a Yes or a No over a folder or a person."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from sift.kernel.access import Viewer
+from sift.kernel.db import Database
+from sift.kernel.filed_showing_others import FiledShowingOthers
+from sift.kernel.ids import new_id
+from sift.slices.suggestions.service import SuggestionService
+from sift.slices.suggestions.tests.conftest import FakeFaces, Library
+
+pytestmark = pytest.mark.integration
+
+
+class Scene:
+    """Bryn Calloway filed on files in a folder of somebody else's, and in a folder of her own."""
+
+    def __init__(self) -> None:
+        self.bryn = self.elina = ""
+        self.files: dict[str, str] = {}
+        self.folders: dict[str, str] = {}
+
+
+@pytest.fixture
+async def scene(
+    temp_db: Database, library: Library, add_file: Callable[..., Any], faces: FakeFaces
+) -> Scene:
+    made = Scene()
+    for name in ("Bryn Calloway", "Elina Sorrel"):
+        person_id = new_id()
+        await temp_db.execute(
+            "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)", (person_id, name)
+        )
+        setattr(made, name.split()[0].lower(), person_id)
+    for key, rel_path in {
+        "trip_one": "Summer trip/one.jpg",
+        "trip_two": "Summer trip/two.jpg",
+        "trip_waits": "Summer trip/crowd.jpg",
+        "lake": "Lake/one.jpg",
+        "own": "Bryn Calloway/group.jpg",
+        "theirs": "Summer trip/other.jpg",
+    }.items():
+        made.files[key] = (await add_file(library, rel_path)).asset.id
+    for row in await temp_db.fetch_all("SELECT id, rel_path FROM folders"):
+        made.folders[str(row["rel_path"])] = str(row["id"])
+    faces.others = [
+        FiledShowingOthers(asset_id=made.files["trip_one"], person_id=made.bryn, waits=False),
+        FiledShowingOthers(asset_id=made.files["trip_two"], person_id=made.bryn, waits=False),
+        FiledShowingOthers(asset_id=made.files["trip_waits"], person_id=made.bryn, waits=True),
+        FiledShowingOthers(asset_id=made.files["lake"], person_id=made.bryn, waits=False),
+        FiledShowingOthers(asset_id=made.files["own"], person_id=made.bryn, waits=False),
+        FiledShowingOthers(asset_id=made.files["theirs"], person_id=made.elina, waits=False),
+    ]
+    return made
+
+
+async def test_a_person_leads_with_the_folders_faces_alone_filed(
+    service: SuggestionService, admin: Viewer, scene: Scene
+) -> None:
+    listed = await service.showing_others(admin)
+
+    assert [one.person for one in listed] == ["Bryn Calloway", "Elina Sorrel"]
+    bryn = listed[0]
+    assert [(row.folder, row.files, row.waiting, row.named_for) for row in bryn.rows] == [
+        ("Summer trip", 2, 1, False),
+        ("Lake", 1, 0, False),
+        ("Bryn Calloway", 1, 0, True),
+    ]
+    assert (bryn.files, bryn.folders, bryn.waiting) == (3, 2, 1)
+    assert await service.showing_others_total(admin) == 4
+
+
+async def test_a_yes_over_one_folder_reaches_its_asked_files_alone(
+    service: SuggestionService, admin: Viewer, scene: Scene, faces: FakeFaces
+) -> None:
+    done = await service.answer_showing_others(
+        admin, scene.bryn, folder_id=scene.folders["Summer trip"], keep=False
+    )
+
+    assert (done.changed, done.decision_id) == (2, "receipt")
+    assert faces.answered == [
+        ("yes", scene.bryn, tuple(sorted([scene.files["trip_one"], scene.files["trip_two"]])))
+    ]
+
+
+async def test_the_persons_answer_leaves_a_folder_named_for_them_alone(
+    service: SuggestionService, admin: Viewer, scene: Scene, faces: FakeFaces
+) -> None:
+    await service.answer_showing_others(admin, scene.bryn, folder_id=None, keep=True)
+
+    wanted = sorted(scene.files[key] for key in ("trip_one", "trip_two", "lake"))
+    assert faces.answered == [("no", scene.bryn, tuple(wanted))]
+
+
+async def test_a_folder_named_for_them_is_its_own_press(
+    service: SuggestionService, admin: Viewer, scene: Scene, faces: FakeFaces
+) -> None:
+    await service.answer_showing_others(
+        admin, scene.bryn, folder_id=scene.folders["Bryn Calloway"], keep=False
+    )
+
+    assert faces.answered == [("yes", scene.bryn, (scene.files["own"],))]
+
+
+async def test_nothing_is_listed_where_the_faces_list_nothing(
+    service: SuggestionService, admin: Viewer, faces: FakeFaces
+) -> None:
+    assert await service.showing_others(admin) == []
+    done = await service.answer_showing_others(admin, "nobody", folder_id=None, keep=False)
+    assert done.changed == 0 and faces.answered == []

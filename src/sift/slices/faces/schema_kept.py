@@ -21,33 +21,38 @@ FILED_BY_A_PASS = (VIA_FOLDER, VIA_FILENAME, SOURCE_STASH_BOX, VIA_METADATA, VIA
 _SOURCES = ", ".join(f"'{word}'" for word in FILED_BY_A_PASS)
 _NAMED = f"'{Attribution.MATCHED.value}', '{Attribution.CONFIRMED.value}'"
 
-# One row per file a pass filed under somebody whose ONE face is named as somebody else, with the
-# model the file was scanned by (`RemovalsStore.filed_but_unrecognised` states the rule).
+# One row per file a pass filed under somebody while its faces say otherwise: a face named as
+# somebody else, or refused as them, and no face of theirs on the file. `waits` is 1 while a face
+# of the file carries no name yet, which may still be theirs.
 _CREATE_DISAGREEMENTS = """
 CREATE TABLE IF NOT EXISTS face_disagreements (
-  track_id   TEXT NOT NULL,
-  person_id  TEXT NOT NULL,
   asset_id   TEXT NOT NULL,
-  recognizer TEXT NOT NULL,
+  person_id  TEXT NOT NULL,
   source     TEXT NOT NULL,
-  PRIMARY KEY (track_id, person_id)
+  waits      INTEGER NOT NULL,
+  PRIMARY KEY (asset_id, person_id)
 ) WITHOUT ROWID
 """
-_DISAGREEMENTS_ASSET = (
-    "CREATE INDEX IF NOT EXISTS ix_face_disagreements_asset ON face_disagreements(asset_id)"
+_DISAGREEMENTS_PERSON = (
+    "CREATE INDEX IF NOT EXISTS ix_face_disagreements_person"
+    " ON face_disagreements(person_id, asset_id)"
 )
 
+# The folder pass's own veto (`evidence.FaceEvidence.contradicting`), over every name a pass put
+# on a file: what the question offers to take off is what the pass would refuse to file today.
 _RULE = (
-    "SELECT t.id, ap.person_id, ap.asset_id, s.recognizer, ap.source"
+    "SELECT ap.asset_id, ap.person_id, ap.source,"
+    " EXISTS (SELECT 1 FROM face_tracks AS u WHERE u.asset_id = ap.asset_id"
+    " AND (u.person_id IS NULL OR u.attribution IS NULL OR u.attribution NOT IN ({{NAMED}})))"
     " FROM asset_people AS ap"
-    " JOIN face_scans AS s ON s.asset_id = ap.asset_id"
-    " JOIN face_tracks AS t ON t.asset_id = ap.asset_id"
     " WHERE {{WHERE}} ap.source IN ({{SOURCES}})"
-    " AND t.person_id IS NOT NULL AND t.person_id != ap.person_id"
-    " AND t.attribution IN ({{NAMED}})"
-    " AND (SELECT COUNT(*) FROM face_tracks AS o WHERE o.asset_id = ap.asset_id) = 1"
-    " AND NOT EXISTS (SELECT 1 FROM face_rejections AS x"
-    " WHERE x.track_id = t.id AND x.person_id = ap.person_id)"
+    " AND EXISTS (SELECT 1 FROM face_tracks AS t WHERE t.asset_id = ap.asset_id"
+    " AND ((t.person_id IS NOT NULL AND t.person_id != ap.person_id"
+    " AND t.attribution IN ({{NAMED}}))"
+    " OR EXISTS (SELECT 1 FROM face_rejections AS x"
+    " WHERE x.track_id = t.id AND x.person_id = ap.person_id)))"
+    " AND NOT EXISTS (SELECT 1 FROM face_tracks AS o"
+    " WHERE o.asset_id = ap.asset_id AND o.person_id = ap.person_id)"
 )
 
 
@@ -56,9 +61,7 @@ def _disagreeing(where: str) -> str:
     return splice(_RULE, WHERE=where, SOURCES=_SOURCES, NAMED=_NAMED)
 
 
-_COLUMNS = (
-    "INSERT OR IGNORE INTO face_disagreements (track_id, person_id, asset_id, recognizer, source) "
-)
+_COLUMNS = "INSERT OR IGNORE INTO face_disagreements (asset_id, person_id, source, waits) "
 
 
 #: One file's rows worked out again, the file `{{ASSET}}`; `{{ALSO}}` narrows when they are.
@@ -96,7 +99,6 @@ _REFUSAL_ASSET = "(SELECT asset_id FROM face_tracks WHERE id = {row}.track_id)"
 _DISAGREEMENT_TRIGGERS = (
     *_changed("asset_people", "asset_id, person_id, source", "filed"),
     *_changed("face_tracks", "asset_id, person_id, attribution", "face"),
-    *_changed("face_scans", "asset_id, recognizer", "scan"),
     "CREATE TRIGGER IF NOT EXISTS face_disagree_refused AFTER INSERT ON face_rejections"
     f" BEGIN {_redo(_REFUSAL_ASSET.format(row='NEW'))} END",
     "CREATE TRIGGER IF NOT EXISTS face_disagree_unrefused AFTER DELETE ON face_rejections"
@@ -111,6 +113,30 @@ _DISAGREEMENTS_FILL = (
 
 #: The kept rows a fresh reading of the rule gives, for a test comparing the two.
 DISAGREEMENTS_NOW = _disagreeing("")
+
+#: The triggers the rows were kept by while a row was one face, whatever a library still holds.
+_OLD_TRIGGERS = tuple(
+    f"DROP TRIGGER IF EXISTS face_disagree_{name}"
+    for name in (
+        *(
+            f"{table}_{moved}"
+            for table in ("filed", "face", "scan")
+            for moved in ("added", "removed", "moved")
+        ),
+        "refused",
+        "unrefused",
+    )
+)
+
+#: Version 55's step: the rows keyed by file and person, over every face of the file.
+KEPT_55 = (
+    *_OLD_TRIGGERS,
+    "DROP TABLE IF EXISTS face_disagreements",
+    _CREATE_DISAGREEMENTS,
+    _DISAGREEMENTS_PERSON,
+    *_DISAGREEMENT_TRIGGERS,
+    *_DISAGREEMENTS_FILL,
+)
 
 # The likeness of each (group, person) the review list may offer, for the open groups described by
 # the model of `face_near_state.recognizer` and holding at least `GROUP_AT_LEAST` unnamed faces:
@@ -186,7 +212,6 @@ _PILES_STATUS_BY_ID = "CREATE INDEX IF NOT EXISTS ix_face_piles_id_status ON fac
 #: Version 47's step: what the review list keeps, and the two indexes its reads take.
 KEPT_47 = (
     _CREATE_DISAGREEMENTS,
-    _DISAGREEMENTS_ASSET,
     *_DISAGREEMENT_TRIGGERS,
     *_DISAGREEMENTS_FILL,
     _CREATE_NEAR,
@@ -259,10 +284,6 @@ _REFERENCES_BY_DIGEST = (
 )
 
 # One person's disagreements, so her own page and her answers read only her rows.
-_DISAGREEMENTS_PERSON = (
-    "CREATE INDEX IF NOT EXISTS ix_face_disagreements_person"
-    " ON face_disagreements(person_id, recognizer, track_id)"
-)
 
 #: Version 48's step: the reference counts, and the indexes a person's pages read by.
 KEPT_48 = (

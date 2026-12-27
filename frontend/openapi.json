@@ -5404,135 +5404,6 @@
         "title": "DeviceSaid",
         "type": "object"
       },
-      "DisagreeingPeople": {
-        "description": "Everybody whose files' faces disagree, the most files first, and how many files in all.",
-        "properties": {
-          "people": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/DisagreeingPersonView"
-            },
-            "title": "People",
-            "type": "array"
-          },
-          "total": {
-            "default": 0,
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "people",
-          "total"
-        ],
-        "title": "DisagreeingPeople",
-        "type": "object"
-      },
-      "DisagreeingPersonView": {
-        "description": "One person whose files' faces disagree, with the line saying where her name came from.",
-        "properties": {
-          "art": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Art"
-          },
-          "count": {
-            "default": 0,
-            "title": "Count",
-            "type": "integer"
-          },
-          "cover_asset_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Asset Id"
-          },
-          "cover_at_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover At Ms"
-          },
-          "cover_frame": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CoverFrame"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "cover_upload_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cover Upload Id"
-          },
-          "filed": {
-            "default": "",
-            "title": "Filed",
-            "type": "string"
-          },
-          "filed_pieces": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/HistoryPiece"
-            },
-            "title": "Filed Pieces",
-            "type": "array"
-          },
-          "person_id": {
-            "title": "Person Id",
-            "type": "string"
-          },
-          "person_name": {
-            "title": "Person Name",
-            "type": "string"
-          },
-          "source": {
-            "default": "",
-            "title": "Source",
-            "type": "string"
-          }
-        },
-        "required": [
-          "person_id",
-          "person_name",
-          "count",
-          "source",
-          "filed",
-          "filed_pieces",
-          "cover_asset_id",
-          "cover_upload_id",
-          "cover_at_ms",
-          "cover_frame",
-          "art"
-        ],
-        "title": "DisagreeingPersonView",
-        "type": "object"
-      },
       "DisagreementList": {
         "properties": {
           "disagreements": {
@@ -5617,32 +5488,6 @@
           "theirs_said"
         ],
         "title": "DisagreementView",
-        "type": "object"
-      },
-      "DisagreementsWrite": {
-        "description": "A Yes or a No over one person's disagreements, scoped as `RunWrite`, by file.",
-        "properties": {
-          "asset_ids": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 500,
-            "title": "Asset Ids",
-            "type": "array"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/RunScope",
-            "default": "all"
-          },
-          "yes": {
-            "title": "Yes",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "yes"
-        ],
-        "title": "DisagreementsWrite",
         "type": "object"
       },
       "Dismissal": {
@@ -19547,6 +19392,163 @@
         "title": "OrganizeOptions",
         "type": "object"
       },
+      "OthersFolderView": {
+        "description": "One folder's files filed for one person that show only other people.",
+        "properties": {
+          "files": {
+            "description": "The files asked about: every face on them has a name.",
+            "title": "Files",
+            "type": "integer"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "folder_id": {
+            "title": "Folder Id",
+            "type": "string"
+          },
+          "named_for": {
+            "description": "A folder on the path is named for the person, or was answered as them.",
+            "title": "Named For",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "waiting": {
+            "description": "The files left out until their last face has a name.",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "folder_id",
+          "folder",
+          "path",
+          "files",
+          "waiting",
+          "named_for"
+        ],
+        "title": "OthersFolderView",
+        "type": "object"
+      },
+      "OthersPersonView": {
+        "description": "One person's such files: the folders faces alone led to first, then those named for them.",
+        "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "cover_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover At Ms"
+          },
+          "cover_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover_track_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Track Id"
+          },
+          "cover_upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Upload Id"
+          },
+          "files": {
+            "description": "What the person's own answer covers, each file once.",
+            "title": "Files",
+            "type": "integer"
+          },
+          "folders": {
+            "description": "How many folders that is.",
+            "title": "Folders",
+            "type": "integer"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "person_id": {
+            "title": "Person Id",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OthersFolderView"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "files",
+          "folders",
+          "waiting",
+          "rows",
+          "cover_asset_id",
+          "cover_upload_id",
+          "cover_at_ms",
+          "cover_frame",
+          "cover_track_id",
+          "art"
+        ],
+        "title": "OthersPersonView",
+        "type": "object"
+      },
       "PackExportRequest": {
         "description": "Which People and waiting entries go in the file (both empty is everybody), and whether\ntheir pictures do, which is opt-in.",
         "properties": {
@@ -28986,6 +28988,73 @@
         "title": "ShellSharing",
         "type": "object"
       },
+      "ShowingOthersAnswered": {
+        "properties": {
+          "decision_id": {
+            "default": "",
+            "description": "The record to undo from the toast.",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "files": {
+            "description": "How many files the answer reached.",
+            "title": "Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "decision_id"
+        ],
+        "title": "ShowingOthersAnswered",
+        "type": "object"
+      },
+      "ShowingOthersList": {
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/OthersPersonView"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "title": "ShowingOthersList",
+        "type": "object"
+      },
+      "ShowingOthersWrite": {
+        "description": "One answer: `yes` takes the person off the files, `no` keeps them by the user's word.",
+        "properties": {
+          "answer": {
+            "enum": [
+              "yes",
+              "no"
+            ],
+            "title": "Answer",
+            "type": "string"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One folder's files; null for every folder faces alone led to.",
+            "title": "Folder Id"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "ShowingOthersWrite",
+        "type": "object"
+      },
       "SightingView": {
         "description": "One appearance of one face; `person_id` and `person_name` are withheld together.",
         "properties": {
@@ -34190,17 +34259,6 @@
             "title": "Size",
             "type": "integer"
           },
-          "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source"
-          },
           "status": {
             "anyOf": [
               {
@@ -34220,7 +34278,6 @@
           "best",
           "status",
           "person_id",
-          "source",
           "asked",
           "faces",
           "groups"
@@ -34233,8 +34290,7 @@
         "enum": [
           "person",
           "may_be",
-          "group",
-          "mismatch"
+          "group"
         ],
         "title": "ToCheckKind",
         "type": "string"
@@ -45665,145 +45721,6 @@
         ]
       }
     },
-    "/api/faces/disagreements": {
-      "get": {
-        "description": "Everybody whose files' faces disagree, the most files first, with how many of each.\n\nThe tab's rows gathered by person, which is the shape they arrive in: a pass files a whole\nfolder in one go, so its mistakes come by the hundred under one name. The counts are of the same\nrows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,\nand it gathers every row the tab counts.\n\nAdmin, like every list this feature offers. See `to_check`.",
-        "operationId": "disagreeing_people_api_faces_disagreements_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DisagreeingPeople"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Disagreeing People",
-        "tags": [
-          "faces"
-        ]
-      }
-    },
-    "/api/faces/disagreements/{person_id}": {
-      "get": {
-        "description": "One page of one person's disagreements, the faces that look most like her first.\n\nThe rows are the tab's own (`ToCheckCard`, kind `mismatch`), so a file drawn here and a file\ndrawn on the tab are one thing. A person this viewer may not be told about has no rows, which\nis the same answer as somebody with none, so an address cannot be used to ask who exists.",
-        "operationId": "disagreements_of_person_api_faces_disagreements__person_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "person_id",
-            "required": true,
-            "schema": {
-              "title": "Person Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 24,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ToCheckPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Disagreements Of Person",
-        "tags": [
-          "faces"
-        ]
-      },
-      "post": {
-        "description": "Yes or No over one person's disagreements: a page of them, a pick, or all of hers.\n\nYes names each face as her, which is what every other faces screen's Yes writes, and teaches\nSift what she looks like, so a re-match is asked for. No takes her off the files and remembers\nit, so the folder that filed her does not put her back; its receipt (`decision_id`) puts every\nfile back as it was, which is what the toast's Undo presses.",
-        "operationId": "answer_disagreements_api_faces_disagreements__person_id__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "person_id",
-            "required": true,
-            "schema": {
-              "title": "Person Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DisagreementsWrite"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FacesDecided"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Answer Disagreements",
-        "tags": [
-          "faces"
-        ]
-      }
-    },
     "/api/faces/fingerprints/offers": {
       "get": {
         "description": "The groups that look like somebody a facial fingerprints file holds, while making people\nfrom fingerprints is off: one group per person, closest first. Keyed by the group, so a screen\nputs the question only on a group it already draws for this viewer; nothing here counts or\nnames a file.",
@@ -47835,7 +47752,7 @@
     },
     "/api/faces/to-check": {
       "get": {
-        "description": "What is left to check: one list, the proposals first and the groups by size after them.\n\nThe read behind the review screen and its card (`FaceService.to_check`). `show` is the list,\nthe groups the floor holds back, or what was set aside. `kind` is which questions, repeatable\nso one tab can draw two tiers (Needs your input asks `person` and `may_be`); none is the whole\nlist. Admin-only.\n\n`from` names a ROW (a group, a person, a disagreement's file), resolved in this same list by\n`FaceService.position_in_to_check`; one that resolves to nothing serves its page (`near`, see\n`resume_at`) or the top, so a link cannot ask whether something is there. `q` is the tab's\nsearch box: only the rows naming a person whose name or an alias holds the words.",
+        "description": "What is left to check: one list, the proposals first and the groups by size after them.\n\nThe read behind the review screen and its card (`FaceService.to_check`). `show` is the list,\nthe groups the floor holds back, or what was set aside. `kind` is which questions, repeatable\nso one tab can draw two tiers (Needs your input asks `person` and `may_be`); none is the whole\nlist. Admin-only.\n\n`from` names a ROW (a group, a person), resolved in this same list by\n`FaceService.position_in_to_check`; one that resolves to nothing serves its page (`near`, see\n`resume_at`) or the top, so a link cannot ask whether something is there. `q` is the tab's\nsearch box: only the rows naming a person whose name or an alias holds the words.",
         "operationId": "to_check_api_faces_to_check_get",
         "parameters": [
           {
@@ -66188,6 +66105,81 @@
           }
         },
         "summary": "Say Who A Folder Is",
+        "tags": [
+          "suggestions"
+        ]
+      }
+    },
+    "/api/suggestions/showing-others": {
+      "get": {
+        "description": "Files Sift filed for a person that show only other people, by person and folder.",
+        "operationId": "showing_others_api_suggestions_showing_others_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowingOthersList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Showing Others",
+        "tags": [
+          "suggestions"
+        ]
+      }
+    },
+    "/api/suggestions/showing-others/{person_id}": {
+      "post": {
+        "description": "Yes or No over one folder's such files, or over a person's where faces alone filed them.\n\nYes takes the person off the files and no pass files them there again; No keeps the person\non the files by the user's word. Each is one record, which its Undo takes back whole.",
+        "operationId": "answer_showing_others_api_suggestions_showing_others__person_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowingOthersWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowingOthersAnswered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Showing Others",
         "tags": [
           "suggestions"
         ]

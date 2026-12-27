@@ -38,10 +38,11 @@ from sift.slices.suggestions.service_base import (
 from sift.slices.suggestions.service_confirm import ConfirmMixin
 from sift.slices.suggestions.service_pass import PassMixin, _signature
 from sift.slices.suggestions.service_screen import ScreenMixin, _a_face_to_show
+from sift.slices.suggestions.service_showing_others import ShowingOthersMixin
 from sift.slices.suggestions.service_undo import UndoMixin
 
 
-class SuggestionService(PassMixin, ConfirmMixin, UndoMixin, ScreenMixin):
+class SuggestionService(PassMixin, ConfirmMixin, UndoMixin, ScreenMixin, ShowingOthersMixin):
     """Reads folders for names, and turns one answer into every write it implies."""
 
 

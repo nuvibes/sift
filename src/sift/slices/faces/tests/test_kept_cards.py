@@ -14,7 +14,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.faces.models import PileStatus, ToCheckKind
+from sift.slices.faces.models import PileStatus
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.store_kept import Near
@@ -263,56 +263,6 @@ async def test_a_person_s_place_is_her_surest_face_this_viewer_is_shown(
 
     assert [(one[0], one[2]) for one in rows] == await _fresh_people(service, admin)
     assert [one[0] for one in rows] == [bryn, ada]
-
-
-async def test_the_disagreements_card_counts_what_the_tab_lists_for_each_viewer(
-    service: FaceService,
-    temp_db: Database,
-    clip: Ingested,  # noqa: F811
-    admin: Viewer,  # noqa: F811
-) -> None:
-    ada = await make_person(temp_db, "Ada Lovelace")
-    bryn = await make_person(temp_db, "Bryn Calloway")
-    recognizer = await recognizer_of(service)
-    await temp_db.execute(
-        "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count,"
-        " identified_count, detector, recognizer, settings_digest, scanned_at)"
-        " VALUES (?, 'some_identified', 'fast', 1.0, 1, 1, 1, 'd', ?, 's', 0)",
-        (clip.asset.id, recognizer),
-    )
-    await temp_db.execute(
-        "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, person_id,"
-        " confidence, attribution, created_at) VALUES (?, ?, 0, 0, 1, 0.8, ?, 0.9, 'matched', 0)",
-        (new_id(), clip.asset.id, bryn),
-    )
-
-    async def agree(viewer: Viewer) -> int:
-        rows, total = await service.filed_faces_that_do_not_match(viewer, limit=50, offset=0)
-        listed = (await service._filed_in_reach(viewer)).rows
-        assert [row.id for row in rows] == [one.track.asset_id for one in listed]
-        # One person's rows, read by her own: the same rows as every row narrowed to her.
-        for person in (ada, bryn):
-            hers = (await service._filed_in_reach(viewer, person)).rows
-            assert hers == [one for one in listed if one.person_id == person]
-        assert total == len(listed)
-        _page, total_too, _small = await service.to_check(viewer, kind=ToCheckKind.MISMATCH)
-        assert total_too == total
-        return total
-
-    assert await agree(admin) == 0
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id, source, decided_at)"
-        " VALUES (?, ?, 'folder', 0)",
-        (clip.asset.id, ada),
-    )
-    assert await agree(admin) == 1
-    assert await service.position_in_to_check(admin, clip.asset.id) == 0
-    guest = await create_user(temp_db, Role.GUEST)
-    assert await agree(guest) == 0
-    statement, parameters = hidden_row("asset", clip.asset.id, admin.id)
-    await temp_db.execute(statement, parameters)
-    assert await agree(admin) == 0
-    assert await service.position_in_to_check(admin, clip.asset.id) is None
 
 
 async def test_the_groups_sizes_are_the_two_counts_they_replace(

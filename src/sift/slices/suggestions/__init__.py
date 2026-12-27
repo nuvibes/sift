@@ -46,7 +46,12 @@ from sift.slices.suggestions.ladder import (
 from sift.slices.suggestions.metadata import Fields as PictureMetadata
 from sift.slices.suggestions.metadata import read_fields as read_picture_fields
 from sift.slices.suggestions.queue import NAME as FOLDER_QUEUE
-from sift.slices.suggestions.queue import FiledFromFilenamesQueue, FiledQueue, FolderQueue
+from sift.slices.suggestions.queue import (
+    FiledFromFilenamesQueue,
+    FiledQueue,
+    FolderQueue,
+    ShowingOthersQueue,
+)
 from sift.slices.suggestions.router import router
 from sift.slices.suggestions.service import (
     PAGE,
@@ -102,6 +107,7 @@ __all__ = [
     "PictureMetadata",
     "PostSets",
     "Proposal",
+    "ShowingOthersQueue",
     "Store",
     "SuggestionError",
     "SuggestionService",

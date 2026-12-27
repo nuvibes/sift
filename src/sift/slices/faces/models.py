@@ -103,8 +103,6 @@ class ToCheckKind(StrEnum):
     #: "These groups may be her": one card per person; its `id` is the person, as PERSON's.
     MAY_BE = "may_be"
     GROUP = "group"
-    #: A face that is not the person whose name is already on the file.
-    MISMATCH = "mismatch"
 
 
 class ToCheckShow(StrEnum):

@@ -9,13 +9,12 @@ import pytest
 from sift.kernel.content import backlog
 from sift.kernel.db import Connection, Database
 from sift.slices.faces import schema as faces_schema
-from sift.slices.faces import schema_kept, store_kept, tuning
+from sift.slices.faces import schema_kept, store_kept, store_showing_others, tuning
 
 pytestmark = pytest.mark.anyio
 
 _KEPT = (
-    "SELECT track_id, person_id, asset_id, recognizer, source FROM face_disagreements"
-    " ORDER BY track_id, person_id"
+    "SELECT asset_id, person_id, source, waits FROM face_disagreements ORDER BY asset_id, person_id"
 )
 _MOVED = "SELECT moved FROM face_near_state WHERE id = 1"
 
@@ -35,15 +34,6 @@ async def _library(connection: Connection) -> None:
     await connection.execute("INSERT INTO assets (id) VALUES ('a1'), ('a2'), ('a3')")
     await connection.execute("INSERT INTO people (id) VALUES ('her'), ('him')")
     await connection.execute("INSERT INTO folders (id) VALUES ('f1')")
-
-
-async def _scan(connection: Connection, asset: str, recognizer: str = "r1") -> None:
-    await connection.execute(
-        "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count,"
-        " identified_count, detector, recognizer, settings_digest, scanned_at)"
-        " VALUES (?, 'some_identified', 'fast', 1.0, 1, 1, 1, 'd', ?, 's', 0)",
-        (asset, recognizer),
-    )
 
 
 async def _face(
@@ -70,21 +60,19 @@ async def _agree(connection: Connection) -> list[tuple[str, ...]]:
 async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> None:
     async with temp_db.write() as connection:
         await _library(connection)
-        await _scan(connection, "a1")
-        await _scan(connection, "a2")
         await _face(connection, "t1", "a1", "him", "matched")
         await _face(connection, "t2", "a2", None, None)
         assert await _agree(connection) == []
 
-        # A pass files her on the file whose one face Sift named him: one disagreement.
+        # A pass files her on a file whose face Sift named him.
         await connection.execute(
             "INSERT INTO asset_people (asset_id, person_id, source) VALUES ('a1', 'her', 'folder')"
         )
-        assert await _agree(connection) == [("t1", "her", "a1", "r1", "folder")]
+        assert await _agree(connection) == [("a1", "her", "folder", "0")]
         # The same values written again move nothing; the word the pass wrote moves the row.
         await connection.execute("UPDATE asset_people SET source = 'folder'")
         await connection.execute("UPDATE asset_people SET source = 'filename'")
-        assert await _agree(connection) == [("t1", "her", "a1", "r1", "filename")]
+        assert await _agree(connection) == [("a1", "her", "filename", "0")]
         # Filed by a person's hand: not a pass's evidence.
         await connection.execute("UPDATE asset_people SET source = NULL")
         assert await _agree(connection) == []
@@ -101,8 +89,12 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
         await connection.execute("UPDATE face_tracks SET person_id = 'him' WHERE id = 't1'")
         assert len(await _agree(connection)) == 1
 
-        # A second face in the file: the other may be her. Taken away again.
+        # A second face: with no name it waits, asked about as her it may be her. Taken away again.
         await _face(connection, "t3", "a1", None, None)
+        assert await _agree(connection) == [("a1", "her", "folder", "1")]
+        await connection.execute(
+            "UPDATE face_tracks SET person_id = 'her', attribution = 'suggested' WHERE id = 't3'"
+        )
         assert await _agree(connection) == []
         await connection.execute("DELETE FROM face_tracks WHERE id = 't3'")
         assert len(await _agree(connection)) == 1
@@ -113,20 +105,20 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
         await connection.execute("UPDATE face_tracks SET asset_id = 'a1' WHERE id = 't1'")
         assert len(await _agree(connection)) == 1
 
-        # Scanned by another model, the scan gone, scanned again.
-        await connection.execute("UPDATE face_scans SET recognizer = 'r2' WHERE asset_id = 'a1'")
-        assert await _agree(connection) == [("t1", "her", "a1", "r2", "folder")]
-        await connection.execute("DELETE FROM face_scans WHERE asset_id = 'a1'")
+        # A face with no name says nothing, until it is refused as her; the refusal taken back.
+        await connection.execute(
+            "UPDATE face_tracks SET person_id = NULL, attribution = NULL WHERE id = 't1'"
+        )
         assert await _agree(connection) == []
-        await _scan(connection, "a1")
-        assert len(await _agree(connection)) == 1
-
-        # The face refused as her, and the refusal taken back.
         await connection.execute(
             "INSERT INTO face_rejections (track_id, person_id, created_at) VALUES ('t1', 'her', 0)"
         )
-        assert await _agree(connection) == []
+        assert await _agree(connection) == [("a1", "her", "folder", "1")]
         await connection.execute("DELETE FROM face_rejections")
+        assert await _agree(connection) == []
+        await connection.execute(
+            "UPDATE face_tracks SET person_id = 'him', attribution = 'matched' WHERE id = 't1'"
+        )
         assert len(await _agree(connection)) == 1
 
         # The filing moved to another file, taken off, put back, and the file removed.
@@ -151,7 +143,6 @@ async def test_a_library_at_version_46_gets_the_disagreements_worked_out(
     """The step fills the rows from what is there, and a second boot changes nothing."""
     async with temp_db.write() as connection:
         await _library(connection)
-        await _scan(connection, "a1")
         await _face(connection, "t1", "a1", "him", "matched")
         await connection.execute(
             "INSERT INTO asset_people (asset_id, person_id, source) VALUES ('a1', 'her', 'folder')"
@@ -274,8 +265,7 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
         await connection.execute("ANALYZE")
         await connection.execute(
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 40)"
-            " INSERT INTO face_disagreements SELECT 't' || i, 'her', 'x' || i, 'r1', 'folder'"
-            " FROM n"
+            " INSERT INTO face_disagreements SELECT 'x' || i, 'her', 'folder', 0 FROM n"
         )
         await connection.execute(
             "INSERT INTO face_rejections (track_id, person_id, created_at) VALUES ('f1', 'her', 0)"
@@ -287,11 +277,7 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
             " WHERE id IN (SELECT 'f' || (i + 100) FROM n)"
         )
 
-        disagreeing = await _plan(
-            connection,
-            store_kept._DISAGREEING_COUNTS,
-            {"viewer": "u", "recognizer": "r1", "reveal": 0},
-        )
+        disagreeing = await _plan(connection, store_showing_others._SHOWN, {"viewer": "u"})
         refusals = await _plan(
             connection,
             store_kept._REFUSALS_BY_PILE,

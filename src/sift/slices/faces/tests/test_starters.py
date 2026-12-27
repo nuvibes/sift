@@ -261,35 +261,6 @@ async def test_starters_are_never_counted_as_what_sift_knows_her_by(
     assert (faces, starters) == (0, 1)
 
 
-async def test_a_file_whose_face_matches_nobody_is_no_disagreement_whatever_her_pictures(
-    store: Store, person: str, picture: Ingested, temp_db: Database
-) -> None:
-    """Filed under her by a folder, one face nobody is on: no evidence against the filing, from
-    starters or her own pictures alike. Named as somebody else, it is one."""
-    track = await _face(store, picture.asset.id, person_vector(5))
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id, source, decided_at) VALUES (?, ?, ?, 0)",
-        (picture.asset.id, person, Store.FILED_BY_A_PASS[0]),
-    )
-    await _reference(store, person, person_vector(0), FaceOrigin.SEED, "a")
-    assert await store.filed_but_unrecognised(RECOGNIZER, most=10) == []
-    await _reference(store, person, person_vector(0, 1), FaceOrigin.ADDED, "b")
-    assert await store.filed_but_unrecognised(RECOGNIZER, most=10) == []
-
-    elsewhere = await make_person(temp_db, "Wren Hale")
-    await store.attribute(track, elsewhere, confidence=0.8, attribution=Attribution.MATCHED)
-    assert len(await store.filed_but_unrecognised(RECOGNIZER, most=10)) == 1
-
-    # Filed under a second somebody too: every row unless a bound is asked for.
-    other = await make_person(temp_db, "Orla Tennant")
-    await temp_db.execute(
-        "INSERT INTO asset_people (asset_id, person_id, source, decided_at) VALUES (?, ?, ?, 0)",
-        (picture.asset.id, other, Store.FILED_BY_A_PASS[0]),
-    )
-    assert len(await store.filed_but_unrecognised(RECOGNIZER)) == 2
-    assert len(await store.filed_but_unrecognised(RECOGNIZER, most=1)) == 1
-
-
 async def test_a_pack_never_carries_a_starter_out(
     service: FaceService, store: Store, person: str
 ) -> None:

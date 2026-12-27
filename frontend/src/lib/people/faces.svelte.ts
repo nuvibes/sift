@@ -165,7 +165,7 @@ export type ToCheckItem = components['schemas']['ToCheckCard'];
 export type ToCheckShow = 'waiting' | 'small' | 'ignored';
 
 /** Which of the questions the list holds. See the server's own `ToCheckKind`. */
-export type ToCheckKind = 'person' | 'may_be' | 'group' | 'mismatch';
+export type ToCheckKind = 'person' | 'may_be' | 'group';
 
 /** One group on a `may_be` card: its faces, whether it starts ticked, and why it may be her. */
 export type MayBeGroup = ToCheckItem['groups'][number];

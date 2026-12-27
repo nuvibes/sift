@@ -95,3 +95,27 @@ export async function takeBackUsername(
 		{}
 	);
 }
+
+export type OthersPerson = components['schemas']['OthersPersonView'];
+
+export type OthersFolder = components['schemas']['OthersFolderView'];
+
+/** Files added to a person that show only other people, by person and folder. */
+export async function showingOthers(): Promise<OthersPerson[]> {
+	const answer = await api.get<components['schemas']['ShowingOthersList']>(
+		'/suggestions/showing-others'
+	);
+	return answer.people;
+}
+
+/* Yes or No over one folder's files, or with no folder over the person's; one decision, one Undo. */
+export async function answerShowingOthers(
+	personId: string,
+	answer: 'yes' | 'no',
+	folderId: string | null
+): Promise<components['schemas']['ShowingOthersAnswered']> {
+	const path = `/suggestions/showing-others/${encodeURIComponent(personId)}` as ApiPath;
+	return api.post<components['schemas']['ShowingOthersAnswered']>(path, {
+		body: { answer, folder_id: folderId }
+	});
+}

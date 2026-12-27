@@ -316,6 +316,13 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/suggestions"): Case(Policy.ADMIN),
     ("GET", "/api/suggestions/filed"): Case(Policy.ADMIN),
     ("GET", "/api/suggestions/filenames"): Case(Policy.ADMIN),
+    ("GET", "/api/suggestions/showing-others"): Case(Policy.ADMIN),
+    # It WRITES: it takes a person off files, or keeps them there by the user's word.
+    ("POST", "/api/suggestions/showing-others/{person_id}"): Case(
+        Policy.ADMIN,
+        params={"person_id": "01ZZZZZZZZZZZZZZZZZZZZZZZY"},
+        body={"answer": "yes"},
+    ),
     ("POST", "/api/suggestions/filenames/{username_id}/undo"): Case(
         Policy.ADMIN, params={"username_id": "01ZZZZZZZZZZZZZZZZZZZZZZZZ"}
     ),

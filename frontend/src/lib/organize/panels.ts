@@ -8,6 +8,7 @@ import FaceGroupsPanel from '$lib/components/organize/FaceGroupsPanel.svelte';
 import ChainDetail from '$lib/components/organize/ChainDetail.svelte';
 import IdentifiedForPerson from '$lib/components/organize/IdentifiedForPerson.svelte';
 import FiledPanel from '$lib/components/organize/FiledPanel.svelte';
+import ShowingOthersPanel from '$lib/components/organize/ShowingOthersPanel.svelte';
 import FilenamesPanel from '$lib/components/organize/FilenamesPanel.svelte';
 import FolderPanel from '$lib/components/organize/FolderPanel.svelte';
 import IdentifiedPanel from '$lib/components/organize/IdentifiedPanel.svelte';
@@ -29,6 +30,8 @@ import { WIDER_WINDOW_TITLE } from '$lib/shell/wider-window';
 export const FOLDERS = 'folders';
 /* The record beside the folder questions: what a pass filed without asking. */
 const FILED = 'filed';
+/* Files added to a person that show only other people, a question a folder. */
+const SHOWING_OTHERS = 'showing-others';
 /* Not exported: the one thing outside this file that would name them is `addresses.ts`. */
 /* What a file's OWN NAME said about where it came from, grouped by the username it named. */
 const FILENAMES = 'filenames';
@@ -65,6 +68,7 @@ const SKIPPED = 'skipped';
 
 const PANELS: Record<string, Component> = {
 	[FOLDERS]: FolderPanel,
+	[SHOWING_OTHERS]: ShowingOthersPanel,
 	[FILED]: FiledPanel,
 	[FILENAMES]: FilenamesPanel,
 	[FACES]: SuggestionsPanel,

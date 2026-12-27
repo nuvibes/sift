@@ -43,14 +43,6 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/faces/identified/people"): Case(Policy.ADMIN),
     # Lists of people a guest may have no business knowing exist.
     ("GET", "/api/faces/to-check"): Case(Policy.ADMIN),
-    # A person this user may not be told about has no rows and answers "nothing changed".
-    ("GET", "/api/faces/disagreements"): Case(Policy.ADMIN),
-    ("GET", "/api/faces/disagreements/{person_id}"): Case(
-        Policy.ADMIN, params={"person_id": A_PERSON}
-    ),
-    ("POST", "/api/faces/disagreements/{person_id}"): Case(
-        Policy.ADMIN, params={"person_id": A_PERSON}, body={"yes": False}
-    ),
     ("GET", "/api/faces/identified/people/{person_id}"): Case(
         Policy.ADMIN, params={"person_id": A_PERSON}
     ),

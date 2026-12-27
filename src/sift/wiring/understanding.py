@@ -206,6 +206,7 @@ def _register_piles(
     reindexer = wiring.part_of_app(app, wiring.REINDEXER)
     # Each area says what it has waiting, so a new panel is one line here.
     board.register(suggestions.FolderQueue(folder_suggestions))
+    board.register(suggestions.ShowingOthersQueue(folder_suggestions))
     board.register(suggestions.FiledQueue(folder_suggestions))
     # What a file's own name said about where it came from: a report on its own page.
     board.register(suggestions.FiledFromFilenamesQueue(folder_suggestions))

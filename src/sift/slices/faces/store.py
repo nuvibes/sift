@@ -21,7 +21,6 @@ from sift.slices.faces.store_piles import PilesStore
 from sift.slices.faces.store_records import (
     NAMES_THE_FILE,
     PRODUCT,
-    FiledFace,
     FiledOff,
     PassRecord,
     PersonFace,
@@ -36,12 +35,12 @@ from sift.slices.faces.store_records import (
 )
 from sift.slices.faces.store_references import ReferencesStore
 from sift.slices.faces.store_removals import RemovalsStore
+from sift.slices.faces.store_showing_others import ShowingOthersStore
 
 #: The names callers import from here, wherever in the store they are defined.
 __all__ = [
     "NAMES_THE_FILE",
     "PRODUCT",
-    "FiledFace",
     "FiledOff",
     "PassRecord",
     "PersonFace",
@@ -60,6 +59,7 @@ __all__ = [
 class Store(
     FoundStore,
     RemovalsStore,
+    ShowingOthersStore,
     KeptStore,
     PilesStore,
     ByHandStore,

@@ -115,8 +115,8 @@ CLEARED_BY_TRIGGERS: dict[str, str] = {
         "The title index's row for a file, deleted with the file (`asset_titles_removed`)."
     ),
     "face_disagreements": (
-        "A file's face named as somebody else, worked out again when its scan, faces or filing "
-        "rows go, which go with the file (`face_disagree_*_removed`)."
+        "A file filed for somebody while its faces say otherwise, worked out again when its faces "
+        "or filing rows go, which go with the file (`face_disagree_*_removed`)."
     ),
     "stored_twice": (
         "A file stored more than once, worked out again as each of its copies goes, and the copies "

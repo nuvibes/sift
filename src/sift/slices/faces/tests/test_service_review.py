@@ -1718,7 +1718,6 @@ async def test_with_the_feature_off_every_list_of_work_is_empty_and_nothing_is_t
     preferences.set(face_settings.ENABLED_KEY, False)
 
     assert await service.look_alikes(admin) == ([], 0)
-    assert await service.filed_faces_that_do_not_match(admin, limit=10, offset=0) == ([], 0)
     assert await service.groups_that_may_be(admin, limit=10, offset=0) == ([], 0)
     assert await service.to_check(admin) == ([], 0, 0)
     assert await service.position_in_to_check(admin, new_id()) is None

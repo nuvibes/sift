@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Mapping, Sequence
 
 from sift.kernel.access import sentences as say
@@ -24,7 +23,7 @@ from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import SIFT, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.content import ROOT_REL_PATH
-from sift.kernel.db import Database, Row, in_clause, point_read
+from sift.kernel.db import Database, Row, point_read
 from sift.kernel.sql_splice import splice
 from sift.kernel.where import folder_said, folder_told, whereabouts_from
 
@@ -58,8 +57,6 @@ __all__ = [
     "by_pressed",
     "folders_on",
     "naming_folders",
-    "nearest_naming_folders",
-    "nearest_naming_folders_of",
     "press_lines",
     "pressers_of",
 ]
@@ -286,79 +283,6 @@ SELECT f.id AS folder_id, f.root_id AS root_id, f.rel_path AS path, f.name AS na
  LIMIT 1
 """,
 )
-
-#: The same for a page of files; `CROSS JOIN` leads with the locations so each file is a seek.
-_NAMING_FOLDERS = (
-    "SELECT loc.asset_id AS asset_id, f.id AS folder_id, f.root_id AS root_id, "
-    "f.rel_path AS path, f.name AS name "
-    "FROM asset_locations AS loc "
-    "CROSS JOIN folder_people AS fp "
-    "JOIN folders AS f ON f.id = fp.folder_id AND f.root_id = loc.root_id "
-    "WHERE loc.asset_id IN (?*) AND fp.person_id = ? "
-    "  AND (f.rel_path = '' OR substr(loc.rel_path, 1, length(f.rel_path) + 1) = f.rel_path || '/')"
-)
-
-_FILES_PER_READ = 500
-
-
-async def nearest_naming_folders(
-    database: Database, person_id: str, asset_ids: Sequence[str]
-) -> dict[str, tuple[str, str, str, str]]:
-    """The folder that named this person on each of these files, by file id."""
-    nearest: dict[str, tuple[int, str]] = {}
-    about: dict[str, tuple[str, str, str, str]] = {}
-    wanted = list(dict.fromkeys(asset_ids))
-    for begin in range(0, len(wanted), _FILES_PER_READ):
-        query, params = in_clause(_NAMING_FOLDERS, wanted[begin : begin + _FILES_PER_READ])
-        for row in await database.fetch_all(query, [*params, person_id]):
-            path, folder_id = str(row["path"]), str(row["folder_id"])
-            about[folder_id] = (folder_id, str(row["root_id"]), path, str(row["name"]))
-            depth = (len(path), folder_id)
-            held = nearest.get(str(row["asset_id"]))
-            if held is None or depth > held:
-                nearest[str(row["asset_id"])] = depth
-    return {asset_id: about[folder_id] for asset_id, (_depth, folder_id) in nearest.items()}
-
-
-#: `_NAMING_FOLDERS` for many people together: each `[file, person]` pair of `?` against the
-#: folders named for that person on that file's root. One read however many people there are.
-_NAMING_FOLDERS_OF = (
-    "SELECT p.value ->> 0 AS asset_id, p.value ->> 1 AS person_id, f.id AS folder_id, "
-    "f.root_id AS root_id, f.rel_path AS path, f.name AS name "
-    "FROM json_each(?) AS p "
-    "CROSS JOIN asset_locations AS loc ON loc.asset_id = p.value ->> 0 "
-    "CROSS JOIN folder_people AS fp ON fp.person_id = p.value ->> 1 "
-    "JOIN folders AS f ON f.id = fp.folder_id AND f.root_id = loc.root_id "
-    "WHERE f.rel_path = '' OR substr(loc.rel_path, 1, length(f.rel_path) + 1) = f.rel_path || '/'"
-)
-
-
-async def nearest_naming_folders_of(
-    database: Database, files: Mapping[str, Sequence[str]]
-) -> dict[str, dict[str, tuple[str, str, str, str]]]:
-    """`nearest_naming_folders` for each person of `files` (person -> her files), in one read:
-    by person, then by file, the folder that named her there."""
-    pairs = [
-        [asset_id, person_id]
-        for person_id, asset_ids in files.items()
-        for asset_id in dict.fromkeys(asset_ids)
-    ]
-    if not pairs:
-        return {}
-    nearest: dict[tuple[str, str], tuple[int, str]] = {}
-    about: dict[str, tuple[str, str, str, str]] = {}
-    for row in await database.fetch_all(_NAMING_FOLDERS_OF, (json.dumps(pairs),)):
-        path, folder_id = str(row["path"]), str(row["folder_id"])
-        about[folder_id] = (folder_id, str(row["root_id"]), path, str(row["name"]))
-        depth = (len(path), folder_id)
-        key = (str(row["person_id"]), str(row["asset_id"]))
-        held = nearest.get(key)
-        if held is None or depth > held:
-            nearest[key] = depth
-    found: dict[str, dict[str, tuple[str, str, str, str]]] = {}
-    for (person_id, asset_id), (_depth, folder_id) in nearest.items():
-        found.setdefault(person_id, {})[asset_id] = about[folder_id]
-    return found
 
 
 async def naming_folders(

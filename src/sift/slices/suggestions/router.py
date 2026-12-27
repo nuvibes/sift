@@ -24,8 +24,13 @@ from sift.slices.suggestions.models import (
     FolderTakenBack,
     NameAFolder,
     OddFiles,
+    OthersFolderView,
+    OthersPersonView,
     ProposalList,
     ProposalView,
+    ShowingOthersAnswered,
+    ShowingOthersList,
+    ShowingOthersWrite,
     UsernameTakenBack,
 )
 from sift.slices.suggestions.service import (
@@ -131,6 +136,40 @@ async def filed(
     """What was filed under somebody without anybody being asked."""
     # `asdict`, not `vars`: these dataclasses have slots and no `__dict__`.
     return FiledList(filed=[FiledView(**asdict(one)) for one in await service.filed(viewer)])
+
+
+@router.get("/suggestions/showing-others")
+async def showing_others(
+    service: Annotated[SuggestionService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> ShowingOthersList:
+    """Files Sift filed for a person that show only other people, by person and folder."""
+    return ShowingOthersList(
+        people=[
+            OthersPersonView(
+                **{**asdict(one), "rows": [OthersFolderView(**asdict(row)) for row in one.rows]}
+            )
+            for one in await service.showing_others(viewer)
+        ]
+    )
+
+
+@router.post("/suggestions/showing-others/{person_id}", dependencies=[Depends(csrf_protect)])
+async def answer_showing_others(
+    person_id: str,
+    body: ShowingOthersWrite,
+    service: Annotated[SuggestionService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> ShowingOthersAnswered:
+    """Yes or No over one folder's such files, or over a person's where faces alone filed them.
+
+    Yes takes the person off the files and no pass files them there again; No keeps the person
+    on the files by the user's word. Each is one record, which its Undo takes back whole.
+    """
+    done = await service.answer_showing_others(
+        viewer, person_id, folder_id=body.folder_id, keep=body.answer == "no"
+    )
+    return ShowingOthersAnswered(files=done.changed, decision_id=done.decision_id)
 
 
 @router.get("/suggestions/filenames")

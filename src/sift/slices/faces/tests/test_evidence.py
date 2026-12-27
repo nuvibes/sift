@@ -23,13 +23,16 @@ from typing import Any
 import pytest
 
 from sift.kernel import db as db_module
+from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.db import Database, statement_name
 from sift.slices.faces import settings as face_settings
 from sift.slices.faces.evidence import FaceEvidence
 from sift.slices.faces.jobs import FACE_REMATCH
 from sift.slices.faces.models import Attribution
+from sift.slices.faces.service_decisions import RunAnswered
 from sift.slices.faces.store import Store
+from sift.slices.faces.store_showing_others import ShowingOthers
 from sift.slices.faces.tests.conftest import FakePreferences
 
 pytestmark = pytest.mark.integration
@@ -126,6 +129,19 @@ class FakeTeacher:
     async def unteach(self, track_ids: Sequence[str], person_id: str) -> int:
         self.untaught.append((tuple(track_ids), person_id))
         return self.answer
+
+    async def showing_others(self, viewer: Viewer) -> list[ShowingOthers]:
+        return []
+
+    async def take_off_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> RunAnswered:
+        return RunAnswered(changed=0)
+
+    async def keep_showing_others(
+        self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
+    ) -> RunAnswered:
+        return RunAnswered(changed=0)
 
 
 class FakeQueue:

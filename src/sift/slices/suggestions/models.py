@@ -277,6 +277,55 @@ class UsernameTakenBack(Wire):
     )
 
 
+class OthersFolderView(Wire):
+    """One folder's files filed for one person that show only other people."""
+
+    folder_id: str
+    folder: str
+    path: str
+    files: int = Field(description="The files asked about: every face on them has a name.")
+    waiting: int = Field(description="The files left out until their last face has a name.")
+    named_for: bool = Field(
+        description="A folder on the path is named for the person, or was answered as them."
+    )
+
+
+class OthersPersonView(Wire):
+    """One person's such files: the folders faces alone led to first, then those named for them."""
+
+    person_id: str
+    person: str
+    files: int = Field(description="What the person's own answer covers, each file once.")
+    folders: int = Field(description="How many folders that is.")
+    waiting: int
+    rows: list[OthersFolderView]
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+    cover_track_id: str | None = None
+    art: str | None = None
+
+
+class ShowingOthersList(Wire):
+    people: list[OthersPersonView]
+
+
+class ShowingOthersWrite(Wire):
+    """One answer: `yes` takes the person off the files, `no` keeps them by the user's word."""
+
+    answer: Literal["yes", "no"]
+    folder_id: str | None = Field(
+        default=None,
+        description="One folder's files; null for every folder faces alone led to.",
+    )
+
+
+class ShowingOthersAnswered(Wire):
+    files: int = Field(description="How many files the answer reached.")
+    decision_id: str = Field(default="", description="The record to undo from the toast.")
+
+
 class FolderTakenBack(Wire):
     """What taking one folder back from the person it was added to did, and the record it wrote."""
 

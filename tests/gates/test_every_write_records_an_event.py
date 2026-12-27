@@ -106,6 +106,8 @@ NOT_AN_ACT: dict[str, str] = {
     # `_on` helpers: the caller opened the transaction and knows who acted, so the event is theirs.
     "kernel.access.default_covers.faces_back_to_the_rule": "a one-time step of catalog 79 run by the schema: it restates the cover rule over covers the faces store had taken, and the ledger keeps the covers' own acts",
     "slices.faces.store_removals._take_page_off": "one page of a No; the disagreements' No writes the receipt in the first page's write and extends it in each later one",
+    "slices.faces.store_showing_others._keep_page": "one page of a No over files showing other people; its caller writes the receipt in the first page's write and extends it in each later one",
+    "slices.faces.store_showing_others.give_filed_back": "the Undo of that No, run by the workbench, which marks the receipt reversed and records the Undo itself",
     "slices.people.off_files._people_off_on": "one page of taking a person off files; its caller writes the receipt, or extends it, in the same write",
     "slices.songs.service.fold": "a helper on the caller's connection; the merge records itself once (`record_merged`), in the same write or at the task's press",
     "kernel.access.catalog.people.give_person_a_cover_on": "a helper on the caller's connection; the act and its record are the caller's",
