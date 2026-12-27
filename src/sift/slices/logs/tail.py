@@ -23,9 +23,13 @@ _BLOCK = 64 * 1024
 _HELD_MOST = 4 * _BLOCK
 
 
+#: Where the middle of a long value was.
+_CUT = " ... "
+
+
 def capped(text: str) -> str:
-    """`text` within `LINE_CAP`. A record gives up the end of its longest values and stays a
-    record, so its level and event are still read; any other line is cut at the cap."""
+    """`text` within `LINE_CAP`. A record gives up the middle of its longest values and stays a
+    record: a traceback's last line names the failure. Any other line is cut at the cap."""
     if len(text) <= LINE_CAP:
         return text
     try:
@@ -40,11 +44,13 @@ def capped(text: str) -> str:
             key=lambda k: len(held[k]),
             default=None,
         )
-        if longest is None or not held[longest]:
+        whole = "" if longest is None else held[longest].replace(_CUT, "")
+        if len(whole) <= len(_CUT):
             return text[:LINE_CAP]
         # An escaped character is longer written out than held, so the cut is never the whole way.
-        size = len(held[longest])
-        held[longest] = held[longest][: max(size - (len(shown) - LINE_CAP), size // 2)]
+        over = len(shown) - LINE_CAP + len(_CUT)
+        kept = max(len(whole) - over, len(whole) // 2)
+        held[longest] = whole[: kept // 2] + _CUT + whole[len(whole) - (kept - kept // 2) :]
     return shown
 
 

@@ -145,7 +145,9 @@ def test_an_error_with_a_long_traceback_is_found_at_its_level_and_still_reads(
         "timestamp": "2026-09-04T10:00:02Z",
         "level": "error",
         "event": "http.error",
-        "exception": "Traceback (most recent call last):\n" + "  a frame\n" * (LINE_CAP * 5),
+        "exception": "Traceback (most recent call last):\n"
+        + "  a frame\n" * (LINE_CAP * 5)
+        + "ValueError: what went wrong",
         "path": "/api/somewhere",
     }
     write_log(
@@ -169,6 +171,7 @@ def test_an_error_with_a_long_traceback_is_found_at_its_level_and_still_reads(
         shown = json.loads(line["raw"])
         assert shown["path"] == "/api/somewhere"
         assert shown["exception"].startswith("Traceback (most recent call last):")
+        assert shown["exception"].endswith("ValueError: what went wrong")
 
 
 def test_asking_for_more_lines_than_allowed_is_refused_rather_than_capped(
