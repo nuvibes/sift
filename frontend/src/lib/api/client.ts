@@ -131,8 +131,25 @@ interface Person {
 let person: Person | null = null;
 
 export function setCsrfToken(token: string | null, whose: Person | null = null): void {
-	csrfToken = token;
 	person = whose && { id: whose.id, role: whose.role };
+	holdToken(token);
+}
+
+/* Told each time this page's session turns out to be another than it was. */
+let sessionMoved: (() => void) | null = null;
+
+/** Hear that the session under this page was replaced, here or in another tab, or stop with null:
+ * what the page holds of the session itself is then another session's. */
+export function onSessionMoved(listener: (() => void) | null): void {
+	sessionMoved = listener;
+}
+
+/* The one place the token changes. It is made from the session's cookie, so another token is
+ * another session; the first one, and none, are a sign-in and a sign-out. */
+function holdToken(token: string | null): void {
+	const moved = csrfToken !== null && token !== null && token !== csrfToken;
+	csrfToken = token;
+	if (moved) sessionMoved?.();
 }
 
 /** Carries the CSRF token of a session the server has just moved to a new token. */
@@ -150,8 +167,8 @@ const mayMove = new Set<Promise<void>>();
 function takeNewToken(response: Response): void {
 	const token = response.headers?.get(CSRF_ANSWER_HEADER);
 	if (!token) return;
-	csrfToken = token;
 	moves += 1;
+	holdToken(token);
 }
 
 /* Whether the session moved after a request carrying the old cookie was sent, waiting first for

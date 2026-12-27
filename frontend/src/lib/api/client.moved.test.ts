@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, fetchInSession, setCsrfToken } from './client';
+import { api, fetchInSession, onSessionMoved, setCsrfToken } from './client';
 
 /*
  * GIVING THE PASSWORD AGAIN MOVES THE SESSION TO A NEW TOKEN. The cookie changes, the old one is
@@ -320,5 +320,54 @@ describe('a request refused because another tab moved the session', () => {
 			'utf8'
 		);
 		expect(server).toContain('HTTP_403_FORBIDDEN, "missing or invalid CSRF token"');
+	});
+});
+
+describe('hearing that the session moved', () => {
+	const ADA = { id: 'u1', role: 'admin' };
+	const heard = vi.fn();
+
+	beforeEach(() => {
+		setCsrfToken('old-token', ADA);
+		heard.mockClear();
+		onSessionMoved(heard);
+	});
+	afterEach(() => {
+		onSessionMoved(null);
+		setCsrfToken(null);
+	});
+
+	it('is told once when a request is sent again after another tab moved it', async () => {
+		const held = heldFetch();
+		const read = api.get('/tags');
+		await asked(held, 1);
+		held[0].answer(answer(401, SIGNED_OUT));
+		await asked(held, 2);
+		held[1].answer(new Response(JSON.stringify({ ...ADA, csrf_token: 'new-token' })));
+		await asked(held, 3);
+		held[2].answer(answer(200));
+		await read;
+		expect(heard).toHaveBeenCalledTimes(1);
+	});
+
+	it('is told by an answer that carries the new token', async () => {
+		const held = heldFetch();
+		const again = api.post('/auth/again', { body: { password: 'right' } });
+		await asked(held, 1);
+		held[0].answer(answer(204, { 'Sift-Csrf': 'new-token' }));
+		await again;
+		expect(heard).toHaveBeenCalledTimes(1);
+	});
+
+	it('is told when who is signed in is read under another token', () => {
+		setCsrfToken('new-token', ADA);
+		expect(heard).toHaveBeenCalledTimes(1);
+	});
+
+	it('is not told of the same token, a sign-out or a sign-in', () => {
+		setCsrfToken('old-token', ADA);
+		setCsrfToken(null);
+		setCsrfToken('new-token', ADA);
+		expect(heard).not.toHaveBeenCalled();
 	});
 });

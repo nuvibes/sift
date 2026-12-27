@@ -37,7 +37,7 @@
 	import { drawnWhileFilled, stage } from '$lib/components/shell/stage.svelte';
 	import { matches } from '$lib/shell/shortcuts';
 	import Icon from '$lib/components/Icon.svelte';
-	import { api } from '$lib/api/client';
+	import { api, onSessionMoved } from '$lib/api/client';
 	import { bridge } from '$lib/bridge';
 	import { askSetupAhead, session } from '$lib/shell/session.svelte';
 	import { DRAW_WAIT_MS } from '$lib/shell/unreachable';
@@ -214,6 +214,12 @@
 			window.removeEventListener('focus', recheck);
 			document.removeEventListener('visibilitychange', recheck);
 		};
+	});
+
+	/* Another tab signing in again leaves this one on a session where Hidden is shut. */
+	onMount(() => {
+		onSessionMoved(() => void vault.loadAgain());
+		return () => onSessionMoved(null);
 	});
 
 	/* The box that fills the window, and the key that sends its bar away. */

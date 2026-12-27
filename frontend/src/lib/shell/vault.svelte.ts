@@ -76,6 +76,16 @@ export class Vault {
 		return reached;
 	}
 
+	/** The session under this page was replaced, and Hidden is open or shut on a session: read
+	 * again, and shut here where it cannot be read. */
+	async loadAgain(): Promise<void> {
+		try {
+			await this.load();
+		} catch {
+			this.shutElsewhere();
+		}
+	}
+
 	shutElsewhere(): void {
 		this.#adopt({ unlocked: false, pin_set: this.pinSet });
 	}

@@ -337,3 +337,37 @@ describe('another tab of this browser', () => {
 		other.close();
 	});
 });
+
+describe('the session replaced under the page', () => {
+	async function open(): Promise<Vault> {
+		mocked.get.mockResolvedValueOnce({ unlocked: true, pin_set: true });
+		const vault = new Vault();
+		await vault.load();
+		return vault;
+	}
+
+	it('shuts here where the new session has it shut, and the screens read again', async () => {
+		const vault = await open();
+		const before = vault.generation;
+		mocked.get.mockResolvedValue({ unlocked: false, pin_set: true });
+		await vault.loadAgain();
+		expect(vault.unlocked).toBe(false);
+		expect(vault.generation).toBe(before + 1);
+	});
+
+	it('stays open, with nothing read again, where the session took it along', async () => {
+		const vault = await open();
+		const before = vault.generation;
+		mocked.get.mockResolvedValue({ unlocked: true, pin_set: true });
+		await vault.loadAgain();
+		expect(vault.unlocked).toBe(true);
+		expect(vault.generation).toBe(before);
+	});
+
+	it('shuts here where the state cannot be read', async () => {
+		const vault = await open();
+		mocked.get.mockRejectedValue(await apiError(500));
+		await vault.loadAgain();
+		expect(vault.unlocked).toBe(false);
+	});
+});

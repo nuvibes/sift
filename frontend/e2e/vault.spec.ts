@@ -1,6 +1,7 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { ADMIN, PASSWORD, signInAsAdmin, signInByForm } from './admin';
+import { removePhotos, seedPhotos } from './seed';
 
 /* The vault in a browser: only what the API tests cannot see. Hiding itself is checked at the
  * server; here, the control, the PIN prompt, and the refetch after opening. The grid is
@@ -255,3 +256,64 @@ test('hiding a file with the vault OPEN leaves it on the grid, marked', async ({
 		'the file vanished from a screen that can see it'
 	).toHaveCount(1);
 });
+
+/* What tells the first tab that the session is another: a write refused and sent again, or being
+ * asked who is signed in as the window comes to the front. */
+const FINDS_OUT = [
+	{
+		by: 'sending a write again',
+		refused: true,
+		act: async (page: Page, tile: Locator) => {
+			await tile.hover();
+			await tile.locator('.controls-row button').first().click();
+		}
+	},
+	{
+		by: 'coming to the front',
+		refused: false,
+		act: (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event('focus')))
+	}
+];
+
+for (const { by, refused, act } of FINDS_OUT) {
+	test(`Hidden shuts here after another tab signs in again, on ${by}`, async ({ page }) => {
+		const seeded = await seedPhotos(page, `two-tabs-${Date.now()}`, 2);
+		try {
+			// The second of the wall, so the first keeps its place under the pointer as this one goes.
+			const [plain, hidden] = seeded.assetIds;
+			const put = await page.request.post('/api/assets/vault', {
+				data: { asset_ids: [hidden], vault: true },
+				headers: { 'x-csrf-token': await csrfToken(page) }
+			});
+			expect(put.ok(), await put.text()).toBeTruthy();
+
+			// First, since opening Sift shuts Hidden in every tab.
+			const other = await page.context().newPage();
+			await other.goto('/browse');
+			await expect(vaultButton(other)).toBeVisible();
+			await page.goto('/browse');
+			await openWithPin(page);
+			const tile = (id: string) => page.locator(`.frame-body [data-tile-id="${id}"]`);
+			await expect(tile(hidden)).toBeVisible();
+
+			// The first write after it, whichever that is: the page says it is in use on its own too.
+			const write = refused
+				? page.waitForResponse(
+						(answer) => answer.request().method() !== 'GET' && answer.status() === 403
+					)
+				: null;
+			const again = await other.request.post('/api/auth/login', {
+				data: { username: ADMIN, password: PASSWORD }
+			});
+			expect(again.ok()).toBeTruthy();
+			await act(page, tile(plain));
+			await write;
+
+			await expect(vaultButton(page)).toHaveAttribute('aria-pressed', 'false');
+			await expect(tile(hidden)).toHaveCount(0);
+			await expect(tile(plain)).toBeVisible();
+		} finally {
+			await removePhotos(page, seeded);
+		}
+	});
+}
