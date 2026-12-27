@@ -164,6 +164,19 @@ def test_a_data_file_already_chosen_is_the_one_a_gate_measures_into() -> None:
     assert after == "after=chosen/data.cov"
 
 
+def _asked_of_pytest(inner: int) -> str:
+    """The line a gate hands the test runner, with this many workers inside it."""
+    (line,) = _bash(f'uvstub() {{ echo "$*"; }}; export UV=uvstub COV_INNER={inner}; _cov a')
+    return line
+
+
+def test_a_gates_workers_are_handed_one_test_at_a_time() -> None:
+    """A run of neighbouring long tests handed to one worker left the other three idle for half
+    of the access gate's first part."""
+    assert " -n 4 --maxschedchunk 1 " in _asked_of_pytest(4)
+    assert " -n " not in _asked_of_pytest(1) and "maxschedchunk" not in _asked_of_pytest(1)
+
+
 # ------------------------------------------------------------------------------ a gate in parts
 
 

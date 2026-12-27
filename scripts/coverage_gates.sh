@@ -279,8 +279,10 @@ cov_measured() {  # cov_measured <percent the run is held to> <test-path>... <--
   local under="$1"
   shift
   _find_uv || return 2
+  # One test handed out at a time. xdist otherwise hands each worker a run of neighbouring tests
+  # and takes none back, so a file of long tests lands on one worker while the others stand idle.
   local split=()
-  [ "$COV_INNER" -gt 1 ] && split=(-n "$COV_INNER")
+  [ "$COV_INNER" -gt 1 ] && split=(-n "$COV_INNER" --maxschedchunk 1)
   # A gate sourced on its own (someone running `_cov_<name>` by hand, beside another doing the same)
   # would otherwise write the working directory's one data file, and two together overwrite each
   # other's numbers into a green, meaningless figure (point 1 above). The whole run sets
