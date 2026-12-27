@@ -9,7 +9,11 @@ from collections.abc import Sequence
 from sift.kernel.access import (
     UsernameNumber,
 )
-from sift.kernel.access.made_person import MADE_FOR_THIS, let_go_of_made_on
+from sift.kernel.access.made_person import (
+    MADE_FOR_THIS,
+    about_to_undo_made_on,
+    let_go_of_made,
+)
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, in_clause
@@ -135,8 +139,7 @@ class UsernamesMixin(PeopleBase):
         name = await self._person_name(person_id)
         if not name:
             return None
-        async with self._db.write() as connection:
-            _went, said = await let_go_of_made_on(connection, person_id, name)
+        _went, said = await let_go_of_made(self._db, person_id, name)
         return said
 
     async def _new_person_named(self, new_person_name: str | None, by_user: str | None) -> str:
@@ -202,9 +205,15 @@ class UsernamesMixin(PeopleBase):
             )
 
     async def detach_username(
-        self, username_id: str, *, actor: Actor, alias: tuple[str, str] | None = None
+        self,
+        username_id: str,
+        *,
+        actor: Actor,
+        alias: tuple[str, str] | None = None,
+        made: bool = False,
     ) -> bool:
-        """Take a username off whoever it was joined to, and unfile what the join filed."""
+        """Take a username off whoever it was joined to, and unfile what the join filed. `made`
+        says the join made the person, whom its Undo is about to let go."""
         row = await self._db.fetch_one(_USERNAME_NAME, (username_id,))
         if row is None:
             return False
@@ -219,6 +228,8 @@ class UsernamesMixin(PeopleBase):
             )
             if not rows:  # pragma: no cover (the username was read a few lines above)
                 return False
+            if held and made:
+                await about_to_undo_made_on(connection, str(held))
             if held:
                 await connection.execute_fetchall(_UNFILE_FROM_PERSON, (held, username_id))
             if alias is not None:

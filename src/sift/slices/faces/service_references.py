@@ -14,7 +14,7 @@ from sift.kernel.access import (
     Viewer,
     by_user,
 )
-from sift.kernel.access.made_person import let_go_of_made_on
+from sift.kernel.access.made_person import about_to_undo_made, let_go_of_made
 from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
 from sift.slices.faces import crop as cropping
@@ -355,14 +355,17 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
             return found, False
         return await self._store.create_person(wanted, by_user(by)), True
 
+    async def about_to_undo_made(self, person_id: str) -> None:
+        """Before the Undo of a naming that made this person takes their faces off."""
+        await about_to_undo_made(self._store.database, person_id)
+
     async def let_go_of_made(self, person_id: str) -> str | None:
         """After an Undo of the naming that made this person: remove them where nothing else is
         kept for them. What to tell whoever pressed, or None where they were gone already."""
         name = await self._store.person_name(person_id)
         if name is None:
             return None
-        async with self._store.database.write() as connection:
-            went, said = await let_go_of_made_on(connection, person_id, name)
+        went, said = await let_go_of_made(self._store.database, person_id, name)
         if not went:
             return said
         await self.release_deleted()

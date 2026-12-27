@@ -8,7 +8,7 @@ from sift.kernel.access.catalog.holding import BY_AN_ACT, first_holding
 from sift.kernel.access.catalog.people import person_is_bare_on, remove_person_on
 from sift.kernel.access.sentences import many
 from sift.kernel.changes import About, announce, who_may_see_this_thing
-from sift.kernel.db import Connection
+from sift.kernel.db import Connection, Database
 
 #: On a press's record: it made the person it is about, so its Undo lets them go.
 MADE_FOR_THIS = "made_person"
@@ -70,15 +70,38 @@ def _held(name: str, by: str, count: int) -> str:
 
 
 async def let_go_of_made_on(connection: Connection, person_id: str, name: str) -> tuple[bool, str]:
-    """Whether the person went, and what to tell whoever pressed Undo."""
+    """Whether the person went, and what to tell whoever pressed Undo. The caller announces."""
     if not await person_is_bare_on(connection, person_id):
+        await gone_from_hidden.forget(connection, "person", person_id)
         row = await (await connection.execute(_FILED, (person_id,))).fetchone()
         return False, _stays(name, int(row["total"]) if row is not None else 0)
     # Everything else that holds a person: a face, a rating, a share, what a pack gave.
     held = await first_holding(connection, "person", person_id, first=_ORDER, not_acts=_THE_PRESS)
     if held is not None:
+        await gone_from_hidden.forget(connection, "person", person_id)
         return False, _held(name, *held)
-    announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
     await gone_from_hidden.keep(connection, "person", person_id)
     await remove_person_on(connection, person_id)
     return True, f"{name} is removed too, because nothing else was filed for {name}"
+
+
+async def let_go_of_made(database: Database, person_id: str, name: str) -> tuple[bool, str]:
+    """`let_go_of_made_on` in a write of its own, telling whoever saw the person."""
+    async with database.write() as connection:
+        told = await who_may_see_this_thing(connection, "person", person_id)
+        went, said = await let_go_of_made_on(connection, person_id, name)
+        if went:
+            announce(told, About.LIBRARY)
+    return went, said
+
+
+async def about_to_undo_made_on(connection: Connection, person_id: str) -> None:
+    """Before an Undo takes the files off a person its press made: whose Hidden holds them now,
+    which the files say only while they are on."""
+    await gone_from_hidden.keep(connection, "person", person_id)
+
+
+async def about_to_undo_made(database: Database, person_id: str) -> None:
+    """`about_to_undo_made_on` in a write of its own."""
+    async with database.write() as connection:
+        await about_to_undo_made_on(connection, person_id)

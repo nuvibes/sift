@@ -73,8 +73,15 @@ ASKED_FIRST: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
 
 #: The callers of `remove_person_on`, which take the files off her first.
 CALLERS = (
-    ("slices/faces/service_fingerprints.py", "undo_fingerprints"),
+    ("kernel/access/made_person.py", "let_go_of_made_on"),
     ("slices/suggestions/service_undo.py", "take_back"),
+)
+
+#: An Undo that lets a person its press made go through `made_person`: what asks before the Undo
+#: takes the first file off them.
+BEFORE_AN_UNDO = (
+    ("kernel/access/made_person.py", "about_to_undo_made_on"),
+    ("slices/faces/service_fingerprints.py", "undo_fingerprints"),
 )
 
 
@@ -109,7 +116,7 @@ def test_every_delete_of_a_thing_is_placed() -> None:
 
 
 def test_every_write_that_takes_the_files_off_first_asks_before_it_does() -> None:
-    wanted = {*CALLERS, *(one for each in ASKED_FIRST.values() for one in each)}
+    wanted = {*CALLERS, *BEFORE_AN_UNDO, *(one for each in ASKED_FIRST.values() for one in each)}
     assert not sorted(one for one in wanted if not asks(*one))
 
 

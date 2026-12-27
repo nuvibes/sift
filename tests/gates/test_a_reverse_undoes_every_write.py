@@ -239,6 +239,7 @@ DECISIONS: dict[str, Decision] = {
             "slices.faces.store_references",
             "slices.faces.store_pack_entries",
             "slices.faces.store_people",
+            "kernel.access.made_person",
             *_CATALOG,
         ),
     ),
@@ -284,7 +285,8 @@ DECISIONS: dict[str, Decision] = {
     "slices.people.queue:UsernameQueue": Decision(
         accept=("slices.people.service_usernames:UsernamesMixin.attach_username",),
         reverse=("slices.people.queue:UsernameQueue.reverse",),
-        within=_PEOPLE,
+        # A person the join made goes with its Undo, by the one rule.
+        within=(*_PEOPLE, "kernel.access.made_person", "kernel.access.catalog.people"),
     ),
     # Sets a person created from folders; the Undo deletes the ones nobody has changed since.
     "slices.photo_sets.by_hand:SetsByHand": Decision(
@@ -388,12 +390,6 @@ LEFT_ON_PURPOSE: dict[str, dict[str, str]] = {
             "the last pass's list of copies it did NOT remove, with why: a report the next pass"
             " replaces, not something the pass did to the library; the places it removed are in"
             " the receipt, and the reverse hands them to a scan that reads them back"
-        ),
-    },
-    "slices.people.queue:UsernameQueue": {
-        "people": (
-            "a person the join CREATED stays: somebody may have edited them since, and an undo"
-            " that deletes a row somebody has worked on is worse than a person with no files"
         ),
     },
     "slices.stash_boxes.queue:TaggerQueue": {

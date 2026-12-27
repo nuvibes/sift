@@ -97,6 +97,7 @@ class UsernameQueue:
             username_id,
             actor=Actor.user(viewer.id),
             alias=(person_id, alias_id) if person_id and alias_id else None,
+            made=recorded.get(MADE_FOR_THIS) is True,
         )
         if not undone:  # pragma: no cover (the username was resolved a few lines above)
             return False

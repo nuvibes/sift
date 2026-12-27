@@ -123,6 +123,7 @@ SILENT: dict[str, str] = {
     "semantic.prints.fill": "copies the hashes already in `assets` into the Similar mirror; every answer reads the same",
     "semantic.kept_prints._read_as": "takes out the Similar mirror's rows of gone files the copy has seen; no screen draws them",
     "dedup.copies_pass.move_since": "the moment after which a copy counts as new, read only by the task that removes extra copies; no screen draws it",
+    "kernel.access.made_person.about_to_undo_made": "whose Hidden holds a person an Undo is about to let go, kept before their files come off; no screen draws it, and the write that removes them announces",
     "kernel.messages.tell": "a message posted in a write of its own; post_message, which it calls, announces to that user",
     "photo_sets.filling._page": "a page of a set being filled; add_on, which it calls on the same connection, announces to whoever may see the set",
     "photo_sets.service._add_page": "a page of files added to a set; add_on, which it calls on the same connection, announces to whoever may see the set",

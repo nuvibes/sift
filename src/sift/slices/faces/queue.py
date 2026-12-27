@@ -442,6 +442,8 @@ class IdentifiedRecords(_FaceQueue):
         recorded = await _as_found_now(self._service, recorded)
         track_ids = [str(one) for one in recorded["track_ids"]]
         pictures = set(await self._service.own_reference_ids(person_id))
+        if recorded.get(MADE_FOR_THIS) is True:
+            await self._service.about_to_undo_made(person_id)
         back = await self._reverse_act(recorded, person_id, track_ids)
         moved = back > 0
         # A group's name taken off says how many faces it left with nobody.
