@@ -571,6 +571,9 @@ async def test_a_hosting_the_tunnel_lost_cuts_the_session_off_and_hosts_again(
         await _until(lambda: rig.hoster.target is not None)
         assert rig.hoster.target == listening and rig.live.hosting
         assert rig.live.cut_at is not None, "hosting again is not the guest joining again"
+        # Any port at the start; the token's own when hosting again, so the token stays good.
+        assert rig.hoster.preferred == [0, _PORT]
+        assert rig.live.token is not None and rig.live.token.text == rig.started.token.text
 
 
 @pytest.mark.integration

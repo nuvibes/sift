@@ -327,6 +327,7 @@ async def test_a_host_still_cut_off_after_the_guests_dials_hosts_again_and_shows
             facts = rig.sessions.facts(rig.id)
             assert facts is not None and facts.token not in (None, old), "the new one is shown"
             assert hoster.stopped == ["tunnel-host"], "the old hosting let go first"
+            assert hoster.preferred == [0, 0], "a port that reaches nothing is not asked for"
             assert live.token is not None and live.token.secret == rig.started.token.secret
             await asyncio.sleep(0.5)
             assert hoster.calls == 2, "once for the cut"

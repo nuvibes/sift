@@ -363,8 +363,10 @@ class TunnelStore:
         master_key: bytes,
         on_moved: HostingMoved | None = None,
         on_lost: HostingLost | None = None,
+        prefer_port: int = 0,
     ) -> Hosting:
-        """Restart the tunnel with a listener to `target_port` and ask the provider for a port.
+        """Restart the tunnel with a listener to `target_port` and ask the provider for a port:
+        `prefer_port` if it will give that one, which only its answer says.
 
         Renewed every 30 seconds; refused or lost, the tunnel is put back as it was found."""
         async with self._lock_for(tunnel_id):
@@ -387,7 +389,7 @@ class TunnelStore:
                 raise
             client = NatPmp(listener.natpmp_port, tunnel=spec.name)
             try:
-                mapped = await client.map_tcp(listener.internal_port)
+                mapped = await client.map_tcp(listener.internal_port, prefer_port)
             except NatPmpError as exc:
                 # The words on screen stay the provider's; the line says where the question died.
                 log.warning("tunnel.hosting_refused", tunnel=spec.name, hop=exc.hop, kind=exc.kind)

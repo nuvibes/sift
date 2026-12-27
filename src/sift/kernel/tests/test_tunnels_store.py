@@ -676,6 +676,26 @@ async def test_a_tunnel_whose_provider_gives_no_port_says_so_and_is_put_back(
     assert store.hosting(running) is None
 
 
+async def test_hosting_asks_the_provider_for_the_port_it_is_told_to_prefer(
+    store: TunnelStore, master_key: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A swap hosting again asks for the port its token names; what comes back is the provider's."""
+    starts = _Starts(monkeypatch)
+    provider = _Provider(Mapped(_PUBLIC, 62000, 60))
+    monkeypatch.setattr(store_module, "NatPmp", provider)
+    tunnel_id = await store.add(name="Sweden", config=_CONFIG, master_key=master_key)
+
+    hosting = await store.host_on(
+        tunnel_id, target_port=53002, master_key=master_key, prefer_port=61000
+    )
+    await store.stop_hosting(tunnel_id)
+
+    (listener,) = starts.listeners
+    assert listener is not None
+    assert provider.asked == [(listener.internal_port, 61000)]
+    assert hosting.external_port == 62000
+
+
 async def test_a_tunnel_that_was_off_is_off_again_after_hosting(
     store: TunnelStore, master_key: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:

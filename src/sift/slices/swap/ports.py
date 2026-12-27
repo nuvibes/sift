@@ -39,6 +39,7 @@ class Hoster(Protocol):
         master_key: bytes,
         on_moved: Callable[[Any], Awaitable[None]] | None = None,
         on_lost: Callable[[TunnelError], Awaitable[None]] | None = None,
+        prefer_port: int = 0,
     ) -> Hosting: ...
 
     async def stop_hosting(self, tunnel_id: str) -> None: ...

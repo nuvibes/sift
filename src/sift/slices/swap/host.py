@@ -527,11 +527,12 @@ class HostSession(_Sending, _Live):
                     "swap.stop_hosting_failed", swap=self.short_id, error=type(error).__name__
                 )
         log.info("swap.hosting_anew", swap=self.short_id)
-        await self.host_again(wait=False)
+        await self.host_again(wait=False, fresh=True)
 
-    async def host_again(self, *, wait: bool = True) -> None:
+    async def host_again(self, *, wait: bool = True, fresh: bool = False) -> None:
         """Host on the same tunnel again, every `RETRY_SECONDS` until it takes or the token runs
-        out. The listener never closed; a port the provider moved remakes the token. It waits
+        out, asking for the token's port unless a `fresh` one is wanted. The listener never closed;
+        a port the provider moved remakes the token. It waits
         first unless told not to: the provider has just refused, and the tunnel is being put back
         as it was. A loss heard while cut off starts another of these; whichever hosts first, the
         other then stops rather than ask the tunnel for a second hosting."""
@@ -553,6 +554,7 @@ class HostSession(_Sending, _Live):
                         master_key=key,
                         on_moved=self.hosting_moved,
                         on_lost=self.hosting_lost,
+                        prefer_port=0 if fresh or self.token is None else self.token.port,
                     )
                 except TunnelError as error:
                     log.info(

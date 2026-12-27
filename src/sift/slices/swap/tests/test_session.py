@@ -369,6 +369,8 @@ class _Hoster:
         self.stopped: list[str] = []
         self.on_moved: Any = None
         self.on_lost: Any = None
+        #: The public port each hosting asked the provider for; 0 is any.
+        self.preferred: list[int] = []
 
     async def host_on(
         self,
@@ -378,8 +380,10 @@ class _Hoster:
         master_key: bytes,
         on_moved: Any = None,
         on_lost: Any = None,
+        prefer_port: int = 0,
     ) -> _Hosted:
         self.target = target_port
+        self.preferred.append(prefer_port)
         self.on_moved = on_moved
         self.on_lost = on_lost
         return _Hosted(_ADDRESS, _PORT)
