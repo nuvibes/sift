@@ -309,6 +309,34 @@ describe('the page', () => {
 		expect(words(lead())).toBe('Yes, these 10');
 	});
 
+	it('steps back a page, goes to the page a place is on, and back to the first', async () => {
+		mocks.faceGroup.mockImplementation(async (_id: string, page: { offset: number }) =>
+			group(10, 200, page.offset)
+		);
+		await render();
+		const turn = async (label: string) => {
+			named(label)!.click();
+			await settle();
+		};
+		const asked = () => mocks.faceGroup.mock.calls.at(-1)![1].offset;
+
+		await turn('Go to the last page');
+		expect(asked()).toBe(180);
+		await turn('Previous page');
+		expect(asked()).toBe(120);
+
+		await turn('Go to a position');
+		const box = host.querySelector<HTMLInputElement>('input[aria-label="Go to position"]')!;
+		box.value = '75';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await settle();
+		expect(asked()).toBe(60);
+
+		await turn('Go to the first page');
+		expect(asked()).toBe(0);
+	});
+
 	it('follows a change made elsewhere, and says when the group went', async () => {
 		vi.useFakeTimers();
 		try {
