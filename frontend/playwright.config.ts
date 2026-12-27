@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { PRESSED_VIEWPORTS } from './e2e/widths';
-import { HOST, portOf } from './e2e/own';
+import { HOST, mediaOf, portOf } from './e2e/own';
 import shards from './e2e/shards.json' with { type: 'json' };
 
 /* The server the visual comparison photographs, when one is named. See `e2e/visual.spec.ts`. */
@@ -158,6 +158,8 @@ export default defineConfig({
 						? 'npm run build:ifstale && node e2e/serve.mjs 0'
 						: `node e2e/serve.mjs ${slot}`,
 				url: `http://${HOST}:${portOf(slot)}/health`,
+				// The server empties the media area the tests of its worker write into.
+				env: { E2E_MEDIA: mediaOf(slot) },
 				reuseExistingServer: false,
 				timeout: 180_000,
 				/*

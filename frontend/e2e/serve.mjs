@@ -69,12 +69,15 @@ function fresh(named) {
 }
 const made = [fresh(process.env.SIFT_DATA_DIR), fresh(process.env.SIFT_CACHE_DIR)];
 
-/* Where the tests put the folders they add to the library. A FIXED path rather than a temporary
- * one, because there is no way to tell the tests a directory named after they started. The tests
- * know this path: it is `MEDIA` in own.ts, by the same slot, and the two have to agree. Emptied
- * each run so a previous run's folders are not still there. It is not a setting of the
- * server's: the picker browses wherever the library's roots are. */
-const browseRoot = join(tmpdir(), 'sift-e2e-media', `media-${slot}`);
+/* Where the tests put the folders they add to the library: `MEDIA` in own.ts, handed over by
+ * `playwright.config.ts` so the two cannot name it differently. Emptied each run so a previous
+ * run's folders are not still there. It is not a setting of the server's: the picker browses
+ * wherever the library's roots are. */
+const browseRoot = process.env.E2E_MEDIA;
+if (!browseRoot) {
+	console.error('e2e/serve.mjs: E2E_MEDIA names no media area. Playwright sets it.');
+	process.exit(1);
+}
 rmSync(browseRoot, { recursive: true, force: true });
 mkdirSync(browseRoot, { recursive: true });
 

@@ -217,6 +217,17 @@ test('a folder is added by clicking, and there is nothing left to type a path in
 	await reachRoot(page, folder);
 });
 
+test('the media area is named as Sift names it', async ({ page }) => {
+	// A temporary folder handed out by its short name would be shown by its long one.
+	await signInAsAdmin(page);
+	await handOverTheMediaArea(page);
+
+	const { grants } = (await (await page.request.get('/api/library/grants')).json()) as {
+		grants: { path: string }[];
+	};
+	expect(grants.map((grant) => grant.path)).toContain(MEDIA);
+});
+
 test('a folder the picker will not show cannot be reached by asking for it', async ({ page }) => {
 	// The endpoint refuses anywhere outside the media area, however it is asked.
 	await signInAsAdmin(page);

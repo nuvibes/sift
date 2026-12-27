@@ -77,7 +77,10 @@ def test_each_worker_has_a_server_and_a_library_of_its_own() -> None:
     # A server also listens where `outside_listener_port` says, so a worker's ports span both.
     listens = Settings.model_construct(port=5399, outside_port=0)
     each = listens.outside_listener_port - listens.port + 1
-    assert f"SIFT_PORT: String(5399 + {each} * slot)" in server and "`media-${slot}`" in server
+    assert f"SIFT_PORT: String(5399 + {each} * slot)" in server
+    # The media area is named in one place and handed to the server, by its long name.
+    assert "const browseRoot = process.env.E2E_MEDIA;" in server and "sift-e2e-media" not in server
+    assert "env: { E2E_MEDIA: mediaOf(slot) }," in config
     assert (
         "`sift-e2e-${slot}-`" in server and "join(ROOT, 'frontend', 'e2e', '.media'" not in server
     )
@@ -85,4 +88,5 @@ def test_each_worker_has_a_server_and_a_library_of_its_own() -> None:
     assert "export const FIRST_PORT = 5399;" in own and "process.env.TEST_PARALLEL_INDEX" in own
     assert f"export const PORTS_EACH = {each};" in own
     assert "FIRST_PORT + slot * PORTS_EACH" in own
+    assert "join(realpathSync.native(base), 'sift-e2e-media')" in own
     assert "baseURL: ORIGIN," in (frontend / "e2e" / "test.ts").read_text(encoding="utf-8")
