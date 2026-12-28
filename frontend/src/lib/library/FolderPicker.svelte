@@ -338,8 +338,6 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		/* Focused only between two folders, never a stop of its own. */
-		outline: none;
 	}
 
 	/* An empty folder still has to hold the space open, or the one case with nothing in it puts
