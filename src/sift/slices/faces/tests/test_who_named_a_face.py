@@ -89,7 +89,7 @@ async def test_a_scan_a_rematch_and_a_clear_group_are_sifts(
     await known(store, service, ada, on=3)
     _pile, clear = await group(temp_db, store, service, clip.asset.id, toward(a3=0.8), 3, settings)
     assert await service.name_clear_groups() == 3
-    assert [await _stands(store, one) for one in clear] == [(MATCHED, SIFT)] * 3
+    assert [await _stands(store, one) for one in clear] == [(MATCHED, NamedBy.GROUP)] * 3
 
     _pile, [alone] = await group(
         temp_db, store, service, clip.asset.id, toward(a3=0.9), 1, settings

@@ -264,7 +264,7 @@ async def test_nobody_is_asked_where_a_match_may_only_ask(
     assert under_her_line(named, held.gallery, held.counts, tuning.ALWAYS_ASK) == []
 
 
-async def test_the_step_marks_the_names_given_with_a_group_and_runs_twice_as_once(
+async def test_the_step_marks_no_name_a_library_holds_and_runs_twice_as_once(
     store: Store,
     service: FaceService,
     temp_db: Database,
@@ -272,6 +272,7 @@ async def test_the_step_marks_the_names_given_with_a_group_and_runs_twice_as_onc
     settings: Settings,
     ada: str,
 ) -> None:
+    """A name of Sift's with no confidence in an older library was not given with a group."""
     _pile, faces = await group(
         temp_db, store, service, clip.asset.id, toward(a0=NOTHING), 2, settings
     )
@@ -283,4 +284,4 @@ async def test_the_step_marks_the_names_given_with_a_group_and_runs_twice_as_onc
             await schema._to_version_57(connection)
 
     found = await store.tracks(faces)
-    assert [found[one].named_by for one in faces] == [NamedBy.GROUP, NamedBy.SIFT]
+    assert [found[one].named_by for one in faces] == [NamedBy.SIFT, NamedBy.SIFT]

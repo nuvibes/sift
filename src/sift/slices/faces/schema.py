@@ -735,21 +735,16 @@ async def _to_version_50(connection: Connection) -> None:
 
 
 #: Version 57's step: a name Sift took back asks as 'unsure', and a name given with a whole
-#: group says so. Until now only that naming wrote a name of Sift's own with no confidence.
+#: group says so from here on. No name is marked: no release before this one named a group whole.
 _ASKED_BY_UNSURE = "asked_by IN ('match','group','undone','box','unsure')"
 _NAMED_BY_WAS = "named_by IN ('sift','person')"
 _NAMED_BY_NOW = "named_by IN ('sift','person','group')"
-_NAMED_WITH_A_GROUP = (
-    "UPDATE face_tracks SET named_by = 'group' "
-    "WHERE named_by = 'sift' AND attribution = 'matched' AND confidence IS NULL"
-)
 
 
 async def _to_version_57(connection: Connection) -> None:
     if not await check_allows(connection, "face_tracks", "unsure"):
         await widen_a_check(connection, "face_tracks", was=_ASKED_BY_NOW, now=_ASKED_BY_UNSURE)
         await widen_a_check(connection, "face_tracks", was=_NAMED_BY_WAS, now=_NAMED_BY_NOW)
-    await connection.execute(_NAMED_WITH_A_GROUP)
 
 
 async def _to_version_54(connection: Connection) -> None:
