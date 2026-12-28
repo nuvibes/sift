@@ -146,6 +146,8 @@ class DeleteDone(BulkWriteDone):
     #: Why the rest of `skipped` stayed: the first such reason, for one file and for more than one.
     other_reason: str | None = None
     other_reason_many: str | None = None
+    #: Copies deleted from the disk beyond the first of each file of `changed`.
+    extra_copies: int = 0
     #: The files of `skipped` this admin may be shown, by name.
     left: list[FileKept] = Field(default_factory=list)
     #: The task carrying out a large selection, with nothing done yet; None when done here.
@@ -196,6 +198,7 @@ async def delete_several(
         in_use_by_sift=done.in_use_by_sift,
         other_reason=other,
         other_reason_many=other_many,
+        extra_copies=done.extra,
         left=[
             FileKept(asset_id=one.asset_id, name=one.name, why=done.why[one.asset_id])
             for one in left

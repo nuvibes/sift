@@ -31,6 +31,7 @@ it('asks for the PIN from what a delete kept', () => {
 		in_use_by_sift: false,
 		other_reason: 'It is in Hidden.',
 		other_reason_many: null,
+		extra_copies: 0,
 		left: [],
 		job_id: null
 	};

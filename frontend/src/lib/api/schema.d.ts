@@ -14676,6 +14676,11 @@ export interface components {
              */
             changed: number;
             /**
+             * Extra Copies
+             * @default 0
+             */
+            extra_copies: number;
+            /**
              * In Use
              * @default 0
              */

@@ -114,6 +114,7 @@ describe('naming what a write left out', () => {
 		in_use_by_sift: false,
 		other_reason: null,
 		other_reason_many: null,
+		extra_copies: 0,
 		left: [],
 		job_id: null,
 		...over

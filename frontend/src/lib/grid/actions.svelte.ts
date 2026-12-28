@@ -3,7 +3,7 @@
  * how to look one up, stop showing one and record a change; the dialogs are the screen's.
  */
 
-import { counted } from '$lib/entity/entity-counts';
+import { copiesSaid, counted, withCopies } from '$lib/entity/entity-counts';
 import { api, ApiError } from '$lib/api/client';
 import { copyText } from '$lib/shell/clipboard';
 import { saveAsset, saveEach } from '$lib/capture/copy-out';
@@ -87,6 +87,7 @@ const NOTHING_DONE: DeleteDone = {
 	in_use_by_sift: false,
 	other_reason: null,
 	other_reason_many: null,
+	extra_copies: 0,
 	left: [],
 	job_id: null
 };
@@ -106,6 +107,7 @@ function addedUp(one: DeleteDone, two: DeleteDone): DeleteDone {
 			[one, two].every((part) => part.in_use === 0 || part.in_use_by_sift),
 		other_reason: one.other_reason ?? two.other_reason,
 		other_reason_many: one.other_reason_many ?? two.other_reason_many,
+		extra_copies: (one.extra_copies ?? 0) + (two.extra_copies ?? 0),
 		left: [...(one.left ?? []), ...(two.left ?? [])],
 		// Each request's task is followed on its own, so the sum names none.
 		job_id: null
@@ -566,7 +568,8 @@ export class AssetActions<Item extends Actionable> {
 		announceKept(answer);
 	}
 
-	/** What a delete took, the one file by its name; a file that has left Sift has no page to link. */
+	/** What a delete took, the one file by its name and every copy counted, as the question and the
+	 * task's note count them; a file that has left Sift has no page to link. */
 	#sayGone(
 		wanted: readonly string[],
 		names: ReadonlyMap<string, string | null>,
@@ -577,11 +580,14 @@ export class AssetActions<Item extends Actionable> {
 		const kept = new Set((answer.left ?? []).map((one) => one.asset_id));
 		const went = wanted.filter((id) => !kept.has(id));
 		const only = went.length === 1 ? names.get(went[0]) : null;
-		const what = single ? (only ?? 'the file') : `${counted(answer.changed)} files`;
+		const file = only ?? 'the file';
+		const copies = answer.changed + (answer.extra_copies ?? 0);
+		const what = single ? file : `${counted(answer.changed)} files`;
+		const taken = single ? withCopies(file, 1, copies) : copiesSaid(answer.changed, copies);
 		toasts.show(
 			mode === 'sift'
 				? `Removed ${what} from Sift. The ${single ? 'file is' : 'files are'} still on disk.`
-				: `Deleted ${what} from disk`,
+				: `Deleted ${taken} from disk`,
 			{ tone: 'success' }
 		);
 	}

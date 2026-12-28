@@ -272,6 +272,27 @@ describe('a delete', () => {
 		]);
 	});
 
+	it('counts every copy a delete from disk took, as its question did', async () => {
+		const took = async (ids: string[], extra_copies: number, items?: Actionable[]) => {
+			post.mockResolvedValue({ ...WROTE, changed: ids.length, extra_copies } as never);
+			await wall(items).actions.remove(ids, 'disk');
+		};
+		await took(['a'], 1);
+		await took(['a'], 2);
+		await took(['a'], 1, [file('a', { concealed: true })]);
+		await took(['a', 'b'], 3);
+		await wall().actions.remove(['a', 'b'], 'sift');
+		await took(['a', 'b'], 0);
+		expect(said()).toEqual([
+			'Deleted both copies of a.mp4 from disk',
+			'Deleted all 3 copies of a.mp4 from disk',
+			'Deleted both copies of the file from disk',
+			'Deleted 5 copies of 2 files from disk',
+			'Removed 2 files from Sift. The files are still on disk.',
+			'Deleted 2 files from disk'
+		]);
+	});
+
 	it('says how far it got when it was stopped', async () => {
 		await handed('sift', { state: 'canceled', progress: 0.4 });
 		expect(ended()?.[1]).toBe('Canceled after removing 4 of 10 files from Sift');

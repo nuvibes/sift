@@ -228,7 +228,8 @@ def test_a_file_stored_twice_is_asked_about_and_said_with_both_copies(
     assert client.post("/api/assets/delete/check", json=ids).json()["extra_copies"] == 1
 
     if bulk:
-        client.post("/api/assets/delete", json={**ids, "mode": "disk"})
+        done = client.post("/api/assets/delete", json={**ids, "mode": "disk"}).json()
+        assert (done["changed"], done["extra_copies"]) == (1, 1)
     else:
         client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
 

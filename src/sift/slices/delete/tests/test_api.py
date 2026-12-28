@@ -236,6 +236,7 @@ def test_a_selection_is_ONE_request_and_the_answer_counts_what_went(
         "in_use_by_sift": False,
         "other_reason": None,
         "other_reason_many": None,
+        "extra_copies": 0,
         "left": [],
         "job_id": None,
     }
@@ -263,6 +264,7 @@ def test_the_same_id_twice_is_one_file_and_not_one_refusal(
         "in_use_by_sift": False,
         "other_reason": None,
         "other_reason_many": None,
+        "extra_copies": 0,
         "left": [],
         "job_id": None,
     }

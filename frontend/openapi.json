@@ -5061,6 +5061,11 @@
             "title": "Changed",
             "type": "integer"
           },
+          "extra_copies": {
+            "default": 0,
+            "title": "Extra Copies",
+            "type": "integer"
+          },
           "in_use": {
             "default": 0,
             "title": "In Use",
@@ -5160,6 +5165,7 @@
           "in_use_by_sift",
           "other_reason",
           "other_reason_many",
+          "extra_copies",
           "left",
           "job_id"
         ],
