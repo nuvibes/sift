@@ -168,8 +168,10 @@ it('lists each thing of a message about several, a first few at a time, and read
 	const each = many.querySelector('details') as HTMLDetailsElement;
 	expect(texts(each, 'summary')).toEqual(['Show each']);
 	expect(texts(each, 'li')).toEqual(['tag 1', 'tag 2', 'tag 3', 'tag 4', 'tag 5']);
-	each.open = true;
-	each.dispatchEvent(new Event('toggle'));
+	expect(inbox.press).not.toHaveBeenCalled();
+	each.querySelector('summary')?.click();
+	flushSync();
+	expect(each.open).toBe(true);
 	expect(inbox.press).toHaveBeenCalledWith(several);
 	expect(left).not.toHaveBeenCalled();
 

@@ -10,7 +10,7 @@
 	 * to each, a first few at a time; opening it reads the message.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button, ShowMore, Tooltip } from '$lib/components/common';
+	import { Button, Fold, ShowMore, Tooltip } from '$lib/components/common';
 	import { hrefOfPiece } from '$lib/components/common/history';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { exactly, sayAgo } from '$lib/shell/when';
@@ -78,22 +78,23 @@
 		<div class="open">{@render body()}</div>
 	{/if}
 	{#if message.things.length > 0}
-		<details
-			class="each"
-			ontoggle={(event) => {
-				if (event.currentTarget.open) onshow(message);
-			}}
-		>
-			<summary>{MESSAGES.showEach}</summary>
-			<ul aria-label={message.what}>
-				{#each steps.of(message.things) as thing, at (at)}
-					<li>
-						<a href={hrefOfPiece(thing)} onclick={() => onpress(message)}>{thing.text}</a>
-					</li>
-				{/each}
-			</ul>
-			<ShowMore of={steps} />
-		</details>
+		<div class="each">
+			<Fold
+				summary={MESSAGES.showEach}
+				ontoggle={(open) => {
+					if (open) onshow(message);
+				}}
+			>
+				<ul aria-label={message.what}>
+					{#each steps.of(message.things) as thing, at (at)}
+						<li>
+							<a href={hrefOfPiece(thing)} onclick={() => onpress(message)}>{thing.text}</a>
+						</li>
+					{/each}
+				</ul>
+				<ShowMore of={steps} />
+			</Fold>
+		</div>
 	{/if}
 	{#if message.actions.length > 0}
 		<span class="answers">
@@ -230,23 +231,15 @@
 		font: var(--text-label);
 	}
 
-	/* The face "Show each" wears under a History line. */
-	.each summary {
-		cursor: pointer;
-		border-radius: var(--radius-sm);
-		color: var(--sift-ink-2);
-	}
-
-	.each summary:hover {
-		color: var(--hover-ink);
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	/* Close under its message: the row's own padding is the space around it. */
+	.each :global(.fold) {
+		margin-block: 0;
 	}
 
 	.each ul {
 		display: grid;
 		gap: var(--space-1);
-		margin: var(--space-2) 0;
+		margin: 0 0 var(--space-2);
 		padding: 0;
 		list-style: none;
 	}
@@ -269,7 +262,11 @@
 	}
 
 	@media (pointer: coarse) {
-		.each summary,
+		.each :global(.fold > summary) {
+			min-block-size: var(--touch-target);
+			align-content: center;
+		}
+
 		.each a {
 			display: block;
 			min-block-size: var(--touch-target);
