@@ -24,6 +24,7 @@ from sift.kernel.content import (
     hashing,
 )
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.ingress import Reason
 from sift.kernel.jobs import (
     JobContext,
     JobFailedPermanently,
@@ -280,6 +281,34 @@ async def test_one_refusal_is_looked_at_again_before_the_file_is_written_off(
 
     assert len(looks) == 2
     assert await content_store.verdict_of(ingested_video.asset.id, product) is None
+
+
+@pytest.mark.parametrize(
+    ("reason", "transient"), [(Reason.PIXELS_EXCEEDED, False), (Reason.TIMED_OUT, True)]
+)
+async def test_a_refusal_no_short_read_is_given_is_believed_the_first_time(
+    ingested_video: Ingested,
+    context_for: Context,
+    content_store: ContentStore,
+    reason: Reason,
+    transient: bool,
+) -> None:
+    """A picture too large to open is as large at a second look, and a share that did not answer
+    is not asked twice in a row: the file is read once and its verdict says which it was."""
+    looks: list[None] = []
+
+    async def refused(_: JobContext) -> None:
+        looks.append(None)
+        raise jobs.Unusable("Sift left this file out.", reason=reason)
+
+    context = await context_for(jobs.THUMBNAIL, {"asset_id": ingested_video.asset.id})
+    with pytest.raises(jobs.Unusable):
+        await jobs.recording_verdicts(refused, VerdictProduct.THUMBNAILS)(context)
+
+    assert len(looks) == 1
+    verdict = await content_store.verdict_of(ingested_video.asset.id, VerdictProduct.THUMBNAILS)
+    assert verdict is not None
+    assert (verdict.code, verdict.transient) == (reason.value, transient)
 
 
 async def test_a_picture_is_read_to_its_end_before_its_second_look(
