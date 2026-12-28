@@ -237,17 +237,15 @@ it('writes a thousand as the selection bar does, never as a bare 1000', async ()
 	mocks.post.mockResolvedValue({
 		asked: 996,
 		skipped: 4,
-		reason: 'It is in your vault.',
-		reason_many: 'They are in your vault.',
+		reason: 'It is in Hidden.',
+		reason_many: 'They are in Hidden.',
 		vault_locked: true,
 		kept_local: false
 	});
 
 	await enrichFiles(thousand);
 
-	expect(said()[0]).toBe(
-		'Asking the stash-boxes about 996 of 1,000 files. They are in your vault.'
-	);
+	expect(said()[0]).toBe('Asking the stash-boxes about 996 of 1,000 files. They are in Hidden.');
 
 	mocks.post.mockResolvedValue({ asked: 1000, skipped: 0 });
 	await enrichFiles(thousand);
@@ -283,14 +281,12 @@ it('asks about a selection over a thousand in parts, and says the whole of it on
 it('counts a part refused whole as left out, and goes on with the rest', async () => {
 	const many = Array.from({ length: 1500 }, (_, index) => `a-${index}`);
 	mocks.post
-		.mockRejectedValueOnce(new ApiError(423, 'Locked', 'They are in your vault.'))
+		.mockRejectedValueOnce(new ApiError(423, 'Locked', 'They are in Hidden.'))
 		.mockResolvedValueOnce({ asked: 500, skipped: 0, vault_locked: false, kept_local: false });
 
 	await enrichFiles(many);
 
-	expect(said()[0]).toBe(
-		'Asking the stash-boxes about 500 of 1,500 files. They are in your vault.'
-	);
+	expect(said()[0]).toBe('Asking the stash-boxes about 500 of 1,500 files. They are in Hidden.');
 });
 
 it('passes the box a wall flyout row named on to the enrichment of people', async () => {

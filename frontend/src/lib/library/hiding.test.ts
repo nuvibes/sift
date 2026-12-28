@@ -297,7 +297,7 @@ describe('a kind that can be hidden a selection at a time', () => {
 		const restore = vi.fn();
 		const setMany = vi
 			.fn()
-			.mockResolvedValue({ ...answered, changed: 1, skipped: 1, reason: 'It is in your vault.' });
+			.mockResolvedValue({ ...answered, changed: 1, skipped: 1, reason: 'It is in Hidden.' });
 
 		const moved = await setHidden(['a', 'b'], true, {
 			noun: 'file',

@@ -88,7 +88,7 @@ describe('the heart and the stars', () => {
 	});
 
 	it('offers to unlock when the file is behind a locked vault', async () => {
-		put.mockRejectedValue(new ApiError(423, 'locked', "It's in your vault"));
+		put.mockRejectedValue(new ApiError(423, 'locked', "It's in Hidden"));
 		const judged = inside(() => judge(() => ({ id: 'f1', favorite: false, rating: null })));
 
 		judged.setFavorite(true);

@@ -29,7 +29,7 @@ it('asks for the PIN from what a delete kept', () => {
 		moved: 1,
 		in_use: 0,
 		in_use_by_sift: false,
-		other_reason: 'It is in your vault.',
+		other_reason: 'It is in Hidden.',
 		other_reason_many: null,
 		left: [],
 		job_id: null
@@ -41,7 +41,7 @@ it('asks for the PIN from what a delete kept', () => {
 it('asks for the PIN from one refused write, which is a lock and not a failure', () => {
 	announceRefusal(new ApiError(423, 'Locked'));
 	expect(mocks.show).toHaveBeenCalledWith(
-		'This item is in your vault. Unlock the vault to include it.',
+		'This item is in Hidden. Unlock Hidden to include it.',
 		expect.objectContaining({ tone: 'info', icon: 'lock' })
 	);
 	pressUnlock();

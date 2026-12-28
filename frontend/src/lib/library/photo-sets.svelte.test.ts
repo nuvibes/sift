@@ -143,7 +143,7 @@ describe('the two writes', () => {
 		mocked.post.mockResolvedValue({
 			changed: 2,
 			skipped: 1,
-			reason: 'This item is in your vault. Unlock the vault to include it.',
+			reason: 'This item is in Hidden. Unlock Hidden to include it.',
 			vault_locked: true
 		});
 

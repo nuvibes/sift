@@ -63,7 +63,7 @@ describe('a file that cannot be downloaded', () => {
 		await copyOut(VIDEO);
 
 		expect(said()).toEqual([
-			"Sift couldn't get quillmoss.mp4. The file is in your vault. Unlock the vault to save it."
+			"Sift couldn't get quillmoss.mp4. The file is in Hidden. Unlock Hidden to save it."
 		]);
 		const { action } = mocks.show.mock.calls[0][1];
 		expect(action.label).toBe('Unlock');

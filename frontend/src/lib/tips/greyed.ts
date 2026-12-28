@@ -96,7 +96,7 @@ export const GREYED = {
 	oneRefused: "One of these folders can't change to the new location.",
 	countFirst: 'Count thumbnails and previews on disk first.',
 	noRoom: "There isn't enough free space for these files.",
-	fileHidden: 'Unlock the vault to see this file.',
+	fileHidden: 'Unlock Hidden to see this file.',
 	secretsLocked: 'Unlock your saved keys, cookies and tunnels first.',
 	facesOff: 'Turn on face recognition first.',
 	acoustidOff: 'Turn on Name songs with AcoustID and save your AcoustID key first.',

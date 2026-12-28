@@ -12,7 +12,7 @@ from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database
 from sift.kernel.wire import Wire
 
-VAULT_LOCKED = "This item is in your vault. Unlock the vault to include it."
+VAULT_LOCKED = "This item is in Hidden. Unlock Hidden to include it."
 """Why an item was left out, when the reason is the viewer's own locked vault.
 
 One sentence, here, because seven routes and one screen have to say the same thing about the same
@@ -23,7 +23,7 @@ Singular. `VAULT_LOCKED_MANY` is the same sentence about more than one; see `Bul
 for why both are sent rather than the screen inflecting one.
 """
 
-VAULT_LOCKED_MANY = "These items are in your vault. Unlock the vault to include them."
+VAULT_LOCKED_MANY = "These items are in Hidden. Unlock Hidden to include them."
 """The same refusal, about more than one item."""
 
 OUT_OF_REACH = "Sift couldn't find the file."

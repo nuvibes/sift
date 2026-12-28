@@ -142,8 +142,7 @@ const FIRST_ICON_USES = {
 	},
 	shield_person: {
 		what: 'Privacy and Security',
-		where:
-			'The Settings section for the vault, hidden files and what leaves the computer running Sift.'
+		where: 'The Settings section for Hidden and what leaves the computer running Sift.'
 	},
 	supervised_user_circle: {
 		what: 'User Management',

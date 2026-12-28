@@ -228,7 +228,7 @@ function announceLeftBehind(
 	if (locked > 0) {
 		const many = locked === 1 ? 'One file is' : `${counted(locked)} files are`;
 		toasts.show(
-			`${lead}${many} in your vault. Unlock the vault to save ${locked === 1 ? 'it' : 'them'}.`,
+			`${lead}${many} in Hidden. Unlock Hidden to save ${locked === 1 ? 'it' : 'them'}.`,
 			{
 				tone: 'error',
 				icon: 'lock',
@@ -287,7 +287,7 @@ function announceUnreachable({ id, name }: Named, why: Reachable): void {
 	if (why === 'locked') {
 		/* This screen's words: a HEAD carries no body with the server's. */
 		toasts.show(
-			["Sift couldn't get ", named, '. The file is in your vault. Unlock the vault to save it.'],
+			["Sift couldn't get ", named, '. The file is in Hidden. Unlock Hidden to save it.'],
 			{
 				tone: 'error',
 				icon: 'lock',

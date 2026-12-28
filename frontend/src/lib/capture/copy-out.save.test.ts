@@ -108,7 +108,7 @@ describe('saving a whole selection', () => {
 		await saveEach([file('a1'), file('a2'), file('a3'), file('a4')]);
 
 		expect(said()).toEqual([
-			'1 of 4 files downloaded. 2 files are in your vault. Unlock the vault to save them.'
+			'1 of 4 files downloaded. 2 files are in Hidden. Unlock Hidden to save them.'
 		]);
 		const options = vi.mocked(toasts.show).mock.calls[0][1] as {
 			action: { label: string; run: () => void };
@@ -123,7 +123,7 @@ describe('saving a whole selection', () => {
 
 		await saveEach([file('a1')]);
 
-		expect(said()).toEqual(['One file is in your vault. Unlock the vault to save it.']);
+		expect(said()).toEqual(['One file is in Hidden. Unlock Hidden to save it.']);
 	});
 
 	it('says a location could not be taken out of the files, one or several', async () => {
@@ -180,7 +180,7 @@ describe('saving one file to this device', () => {
 
 		expect(clicks).not.toHaveBeenCalled();
 		expect(said()).toEqual([
-			"Sift couldn't get still.png. The file is in your vault. Unlock the vault to save it."
+			"Sift couldn't get still.png. The file is in Hidden. Unlock Hidden to save it."
 		]);
 	});
 
@@ -286,7 +286,7 @@ describe('a desktop drag fetching its file first', () => {
 
 		await vi.waitFor(() => expect(dismiss).toHaveBeenCalledWith(7));
 		expect(said().at(-1)).toBe(
-			"Sift couldn't get clip.mp4. The file is in your vault. Unlock the vault to save it."
+			"Sift couldn't get clip.mp4. The file is in Hidden. Unlock Hidden to save it."
 		);
 	});
 });

@@ -4,7 +4,7 @@
 	/*
 	 * NOT ON THE GALLERY: one of these exists, in the layout, for the whole application, for the
 	 * same reason as the app's one toast host and its settings panel. The layout owns it so any
-	 * screen can raise it (an Unlock button on a "some of these are in your vault" message,
+	 * screen can raise it (an Unlock button on a "some of these are in Hidden" message,
 	 * for one). A second instance on the gallery would be a second listener to `vaultPrompt`, and a
 	 * PIN box opening because somebody scrolled past a design page is the wrong kind of surprise.
 	 */

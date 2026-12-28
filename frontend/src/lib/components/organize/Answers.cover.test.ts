@@ -78,7 +78,7 @@ describe('a door with no other answer', () => {
 	});
 
 	it('opens nothing where it is greyed, and says why on the pointer', async () => {
-		draw({ yes: { ...DOOR, disabled: true, why: 'Unlock the vault first.' } });
+		draw({ yes: { ...DOOR, disabled: true, why: 'Unlock Hidden first.' } });
 
 		pressWithMouse(buttons()[0]);
 		flushSync();
@@ -88,7 +88,7 @@ describe('a door with no other answer', () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
-				'Unlock the vault first.'
+				'Unlock Hidden first.'
 			);
 		});
 	});

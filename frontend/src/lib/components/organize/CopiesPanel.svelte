@@ -187,7 +187,7 @@
 		const files = view.totalRedundant === 1 ? 'file' : 'files';
 		/* The pager says the position; no second readout. */
 		const shown = '';
-		const hidden = view.concealed > 0 ? ' Some of these files are hidden in the vault.' : '';
+		const hidden = view.concealed > 0 ? ' Some of these files are in Hidden.' : '';
 		return `${formatBytes(view.totalReclaimable)} could be freed across ${counted(view.totalRedundant)} ${files}.${shown}${hidden}`;
 	});
 </script>

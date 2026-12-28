@@ -380,7 +380,7 @@ describe('what an empty list means', () => {
 			one.summary.concealed = 3;
 		});
 
-		expect(shown.textContent).toContain('groups are hidden in the vault');
+		expect(shown.textContent).toContain('groups are in Hidden');
 	});
 
 	it('tells a clean library apart from a filtered one', () => {
@@ -521,7 +521,7 @@ describe('the mark, which is the whole inversion', () => {
 			];
 		});
 
-		expect(shown.textContent).toContain('Unlock the vault to see this file');
+		expect(shown.textContent).toContain('Unlock Hidden to see this file');
 		expect(shown.textContent).not.toContain('b.mp4');
 	});
 

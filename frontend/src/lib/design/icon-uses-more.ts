@@ -107,7 +107,7 @@ export const MORE_ICON_USES = {
 	undereye: {
 		what: 'Watched: you have opened it',
 		where:
-			'The Viewed row on the search dropdown. It has its own mark rather than the plain eye. The eye already has two uses, the vault reveal and the count of openings on a tile.'
+			'The Viewed row on the search dropdown. It has its own mark rather than the plain eye. The eye already has two uses, unlocking Hidden and the count of openings on a tile.'
 	},
 	mobile_rotate: {
 		what: 'Which way up the picture is: landscape, portrait or square',
@@ -148,7 +148,7 @@ export const MORE_ICON_USES = {
 	},
 	lock: {
 		what: 'Hidden',
-		where: 'The vault filter, and a tile you may not open.'
+		where: 'The Hidden filter, and a tile you may not open.'
 	},
 	match_case: {
 		what: 'Match capitals',

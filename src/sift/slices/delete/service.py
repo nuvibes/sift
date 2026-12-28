@@ -748,7 +748,7 @@ class Deleter:
                     continue
                 if await self._access.open_asset(actor, location.asset_id) is None:
                     raise DeleteRefused(
-                        "Something in that folder is hidden from you. Unlock the vault and try "
+                        "Something in that folder is in Hidden. Unlock Hidden and try "
                         "again, so nothing is deleted that you weren't shown."
                     )
                 wanted.append((location, await self._writable_path(location, checked)))

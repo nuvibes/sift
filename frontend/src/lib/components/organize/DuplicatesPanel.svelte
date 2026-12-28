@@ -501,10 +501,10 @@
 		{#if view.summary.concealed > 0}
 			<Note>
 				<strong class="data">{counted(view.summary.concealed)}</strong>
-				{view.summary.concealed === 1 ? 'group is' : 'groups are'} hidden in the vault and {view
-					.summary.concealed === 1
+				{view.summary.concealed === 1 ? 'group is' : 'groups are'} in Hidden and {view.summary
+					.concealed === 1
 					? 'is'
-					: 'are'} not shown on this page. Unlock the vault to decide.
+					: 'are'} not shown on this page. Unlock Hidden to decide.
 			</Note>
 		{/if}
 	</div>
@@ -598,7 +598,7 @@
 									</Hint>
 
 									{#if file.concealed}
-										<p class="unknown">Hidden. Unlock the vault to see this file.</p>
+										<p class="unknown">Hidden. Unlock Hidden to see this file.</p>
 									{:else}
 										<p class="name"><FileName name={nameOf(file)} /></p>
 										<!--

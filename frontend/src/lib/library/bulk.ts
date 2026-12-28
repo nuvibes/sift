@@ -161,7 +161,7 @@ export function announceRefusal(caught: unknown, fallback = "Sift couldn't save 
 		toasts.show(fallback, { tone: 'error', failure: caught });
 		return;
 	}
-	toasts.show(caught.detail ?? 'This item is in your vault. Unlock the vault to include it.', {
+	toasts.show(caught.detail ?? 'This item is in Hidden. Unlock Hidden to include it.', {
 		// Not an error. Nothing failed: the vault did exactly what it was asked to do, and the same
 		// reasoning `announceSkipped` gives for its own tone applies with more force here.
 		tone: 'info',

@@ -182,7 +182,7 @@
 						</Pressable>
 					</Hint>
 					{#if file.concealed}
-						<p class="unknown">Hidden. Unlock the vault to see this file.</p>
+						<p class="unknown">Hidden. Unlock Hidden to see this file.</p>
 					{:else}
 						<p class="name">{nameOf(file)}</p>
 						{#if file.where}

@@ -15,8 +15,8 @@ const two = (id: string, name: string) => [
 const REFUSED = {
 	changed: 0,
 	skipped: 1,
-	reason: 'It is in your vault.',
-	reason_many: 'They are in your vault.',
+	reason: 'It is in Hidden.',
+	reason_many: 'They are in Hidden.',
 	vault_locked: true,
 	decision_ids: [],
 	faces: 0
@@ -62,7 +62,7 @@ describe.each(CROSSES)('a refused cross on %s', (_name, press) => {
 		expect(all(band)).toEqual(EVERYTHING);
 		expect(toasts.show).toHaveBeenCalledTimes(1);
 		expect(toasts.show).toHaveBeenCalledWith(
-			"One file couldn't be included. It is in your vault.",
+			"One file couldn't be included. It is in Hidden.",
 			expect.objectContaining({ tone: 'error', icon: 'lock' })
 		);
 	});

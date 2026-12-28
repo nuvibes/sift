@@ -135,7 +135,7 @@ describe('a file of the chain', () => {
 		await draw();
 
 		const hidden = rows()[1];
-		expect(words(hidden)).toBe('Hidden. Unlock the vault to see this file.');
+		expect(words(hidden)).toBe('Hidden. Unlock Hidden to see this file.');
 		expect(hidden.querySelector<HTMLButtonElement>('button.preview')?.disabled).toBe(true);
 		expect(words(rows()[0])).not.toContain('Hidden');
 	});

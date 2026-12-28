@@ -53,11 +53,11 @@ describe('saying what a bulk write left out', () => {
 
 	it('offers to unlock, and a padlock, when the vault is what stopped it', () => {
 		announceSkipped(
-			done({ changed: 2, skipped: 1, reason: "It's in your vault.", vault_locked: true })
+			done({ changed: 2, skipped: 1, reason: "It's in Hidden.", vault_locked: true })
 		);
 
 		const toast = lastToast();
-		expect(toast.message).toBe("One file couldn't be included. It's in your vault.");
+		expect(toast.message).toBe("One file couldn't be included. It's in Hidden.");
 		expect(toast.icon).toBe('lock');
 		expect(toast.action?.label).toBe('Unlock');
 		toast.action?.run();
@@ -168,11 +168,11 @@ describe('naming what a write left out', () => {
 
 	it('offers Unlock where one of several reasons is the vault', () => {
 		announceKept(
-			deleted({ skipped: 2, moved: 1, vault_locked: true, other_reason: 'It is in your vault.' })
+			deleted({ skipped: 2, moved: 1, vault_locked: true, other_reason: 'It is in Hidden.' })
 		);
 		expect(words()).toBe(
 			"Sift couldn't find one file in its folder. The next scan looks for it again. " +
-				"One file couldn't be removed. It is in your vault."
+				"One file couldn't be removed. It is in Hidden."
 		);
 		expect(lastToast().action?.label).toBe('Unlock');
 	});
@@ -183,15 +183,15 @@ describe('folding several answers about one selection', () => {
 		/* Adding a selection to three collections is three calls about the SAME files, so all
 		   three skip the same one. */
 		const folded = mergeBulk([
-			done({ changed: 2, skipped: 1, reason: 'in your vault', vault_locked: true }),
-			done({ changed: 2, skipped: 1, reason: 'in your vault', vault_locked: true }),
-			done({ changed: 2, skipped: 1, reason: 'in your vault', vault_locked: true })
+			done({ changed: 2, skipped: 1, reason: 'in Hidden', vault_locked: true }),
+			done({ changed: 2, skipped: 1, reason: 'in Hidden', vault_locked: true }),
+			done({ changed: 2, skipped: 1, reason: 'in Hidden', vault_locked: true })
 		]);
 
 		expect(folded).toEqual({
 			changed: 6,
 			skipped: 1,
-			reason: 'in your vault',
+			reason: 'in Hidden',
 			reason_many: null,
 			vault_locked: true
 		});
@@ -257,8 +257,8 @@ describe('a write over more files than one request will take', () => {
 		const done = await overChunks(ids(1500), async (chunk) => ({
 			changed: chunk.length - 2,
 			skipped: 2,
-			reason: "It's in your vault.",
-			reason_many: 'They are in your vault.',
+			reason: "It's in Hidden.",
+			reason_many: 'They are in Hidden.',
 			vault_locked: true
 		}));
 
@@ -266,7 +266,7 @@ describe('a write over more files than one request will take', () => {
 		expect(done.changed).toBe(1494);
 		// One reason, not three copies of it: every chunk of one selection is refused for the same
 		// cause, and a screen showing the sentence three times is a screen nobody reads.
-		expect(done.reason).toBe("It's in your vault.");
+		expect(done.reason).toBe("It's in Hidden.");
 		expect(done.vault_locked).toBe(true);
 	});
 
@@ -332,14 +332,14 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 1,
-				reason: 'This item is in your vault. Unlock the vault to include it.',
-				reason_many: 'These items are in your vault. Unlock the vault to include them.',
+				reason: 'This item is in Hidden. Unlock Hidden to include it.',
+				reason_many: 'These items are in Hidden. Unlock Hidden to include them.',
 				vault_locked: true
 			})
 		);
 
 		expect(lastToast().message).toBe(
-			"One file couldn't be included. This item is in your vault. Unlock the vault to include it."
+			"One file couldn't be included. This item is in Hidden. Unlock Hidden to include it."
 		);
 	});
 
@@ -348,14 +348,14 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 3,
-				reason: 'This item is in your vault. Unlock the vault to include it.',
-				reason_many: 'These items are in your vault. Unlock the vault to include them.',
+				reason: 'This item is in Hidden. Unlock Hidden to include it.',
+				reason_many: 'These items are in Hidden. Unlock Hidden to include them.',
 				vault_locked: true
 			})
 		);
 
 		expect(lastToast().message).toBe(
-			"3 files couldn't be included. These items are in your vault. Unlock the vault to include them."
+			"3 files couldn't be included. These items are in Hidden. Unlock Hidden to include them."
 		);
 	});
 
