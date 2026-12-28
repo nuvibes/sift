@@ -2,7 +2,8 @@
 """The odd files out of a folder: the ones whose faces hold none of the folder's leading group.
 
 Counted and paged by the store, so a folder of any size hands back a page of ids and a number,
-never its whole list. Only files the viewer is shown are counted or named.
+never its whole list. Which files a folder holds is the kernel's answer, and only of those the
+viewer is shown: no other is counted, named, or lends its group or its face.
 """
 
 from __future__ import annotations
@@ -11,33 +12,25 @@ import json
 from collections.abc import Sequence
 
 from sift.kernel.access import Viewer
-from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
+from sift.kernel.access.files_under import FILES_UNDER_FOLDERS, under_folders
 from sift.kernel.attribution import OddFilesOut
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
 
-# Every file under each folder at any depth, once. MATERIALIZED: a file with two copies there is
-# one file, and the reads below drive from it.
-_HELD = """held AS MATERIALIZED (
-  SELECT DISTINCT an.ancestor_id AS folder, l.asset_id AS asset_id
-    FROM folder_ancestry an
-    JOIN asset_locations l ON l.folder_id = an.folder_id
-   WHERE an.ancestor_id IN (SELECT value FROM json_each(:folders))
-)"""
+# MATERIALIZED: the reads below drive from it.
+_HELD = splice("held AS MATERIALIZED ({{FILES}})", FILES=FILES_UNDER_FOLDERS)
 
 # How many of each folder's files a look for faces has finished with, found somebody or not: a row
-# in `face_scans` says so. Counted as the viewer is shown them, as the folder's own files are.
+# in `face_scans` says so.
 _LOOKED_AT = splice(
     """
 WITH {{HELD}}
-SELECT link.folder AS folder, COUNT(*) AS files
-  FROM held link
-  CROSS JOIN face_scans s ON s.asset_id = link.asset_id
- WHERE {{SEEN}}
- GROUP BY link.folder
+SELECT h.folder AS folder, COUNT(*) AS files
+  FROM held h
+  CROSS JOIN face_scans s ON s.asset_id = h.asset_id
+ GROUP BY h.folder
 """,
     HELD=_HELD,
-    SEEN=FILE_SEEN_BY_VIEWER,
 )
 
 # Each folder's open groups of faces nobody is named on, by how many of its files each is in, and
@@ -63,13 +56,12 @@ _ODD = splice(
 WITH {{HELD}},
 leading AS MATERIALIZED (SELECT key AS folder, value AS pile FROM json_each(:leading)),
 odd AS (
-  SELECT link.folder AS folder, link.asset_id AS id
+  SELECT h.folder AS folder, h.asset_id AS id
     FROM leading g
-    CROSS JOIN held link ON link.folder = g.folder
-   WHERE EXISTS (SELECT 1 FROM face_tracks t WHERE t.asset_id = link.asset_id)
+    CROSS JOIN held h ON h.folder = g.folder
+   WHERE EXISTS (SELECT 1 FROM face_tracks t WHERE t.asset_id = h.asset_id)
      AND NOT EXISTS (SELECT 1 FROM face_tracks t
-                      WHERE t.asset_id = link.asset_id AND t.pile_id = g.pile)
-     AND {{SEEN}}
+                      WHERE t.asset_id = h.asset_id AND t.pile_id = g.pile)
 )
 SELECT folder, id, place, total
   FROM (SELECT folder, id, ROW_NUMBER() OVER (PARTITION BY folder ORDER BY id) AS place,
@@ -79,7 +71,6 @@ SELECT folder, id, place, total
  ORDER BY folder, place
 """,
     HELD=_HELD,
-    SEEN=FILE_SEEN_BY_VIEWER,
 )
 
 
@@ -91,11 +82,11 @@ async def odd_files_out(
     found = {one: OddFilesOut() for one in folder_ids}
     if not found:
         return found
-    folders = json.dumps(list(found))
-    for row in await database.fetch_all(_LOOKED_AT, {"folders": folders} | seen_by(viewer)):
+    held = under_folders(viewer, found)
+    for row in await database.fetch_all(_LOOKED_AT, held):
         found[str(row["folder"])].looked_at = int(row["files"])
     leading: dict[str, tuple[int, str]] = {}
-    for row in await database.fetch_all(_GROUPS, {"folders": folders}):
+    for row in await database.fetch_all(_GROUPS, held):
         folder, pile = str(row["folder"]), str(row["pile"])
         found[folder].portraits[pile] = str(row["portrait"])
         leading[folder] = max(leading.get(folder, (0, "")), (int(row["files"]), pile))
@@ -105,13 +96,12 @@ async def odd_files_out(
         found[folder].leading = pile
     rows = await database.fetch_all(
         _ODD,
-        {
-            "folders": json.dumps(list(leading)),
+        under_folders(viewer, leading)
+        | {
             "leading": json.dumps({one: pile for one, (_files, pile) in leading.items()}),
             "limit": limit,
             "offset": offset,
-        }
-        | seen_by(viewer),
+        },
     )
     for row in rows:
         here = found[str(row["folder"])]

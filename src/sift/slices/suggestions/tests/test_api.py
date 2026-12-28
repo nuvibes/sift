@@ -341,6 +341,28 @@ class TestTheList:
         assert row["dissenting_total"] == len(odd)
         assert not set(row["art"]) & set(odd[ODD_FIRST:])
 
+    def test_a_row_draws_no_face_from_a_file_in_hidden(self, client: TestClient) -> None:
+        """Its id is a face of a file the page doesn't show, and says there is one."""
+        user_id = sign_in(client, "admin")
+        claim_id, asset_id = seed_folder_with_a_claim(client)
+        (odd,) = odd_files_out(client, claim_id, asset_id, 1)
+        (before,) = client.get("/api/suggestions").json()["proposals"]
+        write(
+            db_path(client),
+            [
+                (
+                    "INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)"
+                    " VALUES (?, ?, 1, 0, 0)",
+                    (asset_id, user_id),
+                )
+            ],
+        )
+
+        (row,) = client.get("/api/suggestions").json()["proposals"]
+
+        assert (before["face_id"], before["dissenting"]) == (f"face-{asset_id}", [odd])
+        assert (row["files"], row["face_id"], row["dissenting_total"]) == (1, None, 0)
+
     def test_a_pending_claim_comes_back_with_its_folder_and_its_count(
         self, client: TestClient
     ) -> None:

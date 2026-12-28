@@ -18,12 +18,13 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from sift.kernel import db as db_module
-from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.attribution import OddFilesOut
 from sift.kernel.config import Settings
 from sift.kernel.db import Database, statement_name
@@ -354,6 +355,51 @@ async def test_a_file_this_viewer_is_not_shown_is_neither_named_nor_counted(
     found = (await evidence.odd_files_out(admin, [HERS], limit=10))[HERS]
 
     assert (found.files, found.total) == (["a2"], 1)
+
+
+async def test_a_group_leads_and_is_drawn_only_by_files_this_viewer_is_shown(
+    evidence: FaceEvidence, temp_db: Database, access: Repository
+) -> None:
+    """The largest group sits mostly in Hidden, and the other group's first face does too: with
+    Hidden shut neither says so, and with it open both are counted."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    for index in range(4):
+        await _file(temp_db, f"a{index}", f"Her/{index}.mp4", HERS)
+    for track_id, asset_id, pile_id in (
+        ("t0", "a0", PILE),
+        ("t1", "a1", PILE),
+        ("t2", "a1", OTHER_PILE),
+        ("t3", "a2", OTHER_PILE),
+        ("t4", "a3", None),
+    ):
+        await _track(temp_db, track_id, asset_id, pile_id=pile_id)
+    for asset_id in ("a0", "a1"):
+        await access.set_asset_vault(admin, asset_id, vault=True)
+
+    shut = (await evidence.odd_files_out(admin, [HERS], limit=10))[HERS]
+    opened = await evidence.odd_files_out(replace(admin, show_hidden=True), [HERS], limit=10)
+
+    assert shut == OddFilesOut(
+        files=["a3"], total=1, leading=OTHER_PILE, portraits={OTHER_PILE: "t3"}
+    )
+    assert opened[HERS].portraits == {PILE: "t0", OTHER_PILE: "t2"}
+
+
+async def test_a_guest_is_told_of_no_group_in_a_file_not_shared_with_them(
+    evidence: FaceEvidence, temp_db: Database, access: Repository
+) -> None:
+    guest = await create_user(temp_db, Role.GUEST)
+    for asset_id, track_id, pile_id in (("a1", "t1", PILE), ("a2", "t2", OTHER_PILE)):
+        await _file(temp_db, asset_id, f"Her/{asset_id}.mp4", HERS)
+        await _looked(temp_db, asset_id, "none_identified")
+        await _track(temp_db, track_id, asset_id, pile_id=pile_id)
+
+    nothing = await evidence.odd_files_out(guest, [HERS], limit=10)
+    await access.grant(ObjectType.ITEM, "a1", guest.id, Effect.SHARE)
+    shared = await evidence.odd_files_out(guest, [HERS], limit=10)
+
+    assert nothing == {HERS: OddFilesOut()}
+    assert shared == {HERS: OddFilesOut(looked_at=1, leading=PILE, portraits={PILE: "t1"})}
 
 
 async def test_a_folder_says_how_many_of_its_files_were_looked_at(
