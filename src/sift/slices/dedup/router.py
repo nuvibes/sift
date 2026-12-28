@@ -28,6 +28,7 @@ from sift.slices.dedup.models import (
     CopyView,
     FileView,
     GroupList,
+    GroupMissing,
     GroupSettleRequest,
     GroupSettleResult,
     GroupView,
@@ -208,6 +209,27 @@ async def one_group(
     settings: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
 ) -> GroupView:
     """One group by method and smallest file; 404 when the dials moved or it was settled."""
+    return _group_view(*await _group_at(request, admin, settings, method, first))
+
+
+@router.get("/dedup/groups/{method}/{first}/missing", response_model=GroupMissing)
+async def missing_from_group(
+    method: str,
+    first: str,
+    request: Request,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    settings: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
+) -> GroupMissing:
+    """Which files of one group are not on the disk now. Says nothing of a hidden one."""
+    group, facts = await _group_at(request, admin, settings, method, first)
+    missing = await _service(request).missing_of(group)
+    return GroupMissing(missing=[one for one in missing if not facts[one].concealed])
+
+
+async def _group_at(
+    request: Request, admin: Viewer, settings: SettingsSeam, method: str, first: str
+) -> tuple[Group, dict[str, FileView]]:
+    """The group at this address with its files' facts, or a 404."""
     service = _service(request)
     dials = await read_dials(settings)
     for group in await service.groups(dials):
@@ -218,7 +240,7 @@ async def one_group(
             raise HTTPException(
                 status.HTTP_404_NOT_FOUND, "You don't have access to a file in that group."
             )
-        return _group_view(group, facts)
+        return group, facts
     raise HTTPException(
         status.HTTP_404_NOT_FOUND, "No group matches that address at the current settings."
     )

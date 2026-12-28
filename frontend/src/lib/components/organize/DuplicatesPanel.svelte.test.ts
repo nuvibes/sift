@@ -23,7 +23,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import duplicatesPanelSource from './DuplicatesPanel.svelte?raw';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import { BLANK_PICTURE } from '$lib/people/faces.svelte';
 import type { Group, GroupFile, Marked, Outcome } from '$lib/settings-ui/maintenance-state.svelte';
 
@@ -124,6 +124,7 @@ const shared = vi.hoisted(() => {
 		carryEverywhere = carryEverywhere;
 		confirmMarked = confirmMarked;
 		dismissGroup = dismissGroup;
+		missingFrom = async (): Promise<string[] | null> => [];
 		scanNow = scanNow;
 	}
 
@@ -724,12 +725,14 @@ describe('copying details to the duplicates', () => {
 });
 
 describe('saying these are different', () => {
-	it('asks before writing an answer that lasts for ever', () => {
+	it('asks before writing an answer that lasts for ever', async () => {
 		const shown = draw((one) => {
 			one.groups = [group({ files: [file('a'), file('b'), file('c')] })];
 		});
 
 		press(shown, 'Keep all');
+		await tick();
+		flushSync();
 
 		const said = document.body.textContent ?? '';
 		expect(said).toContain('All 3 files are kept');

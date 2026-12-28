@@ -65,6 +65,12 @@ class GroupView(Wire):
     )
 
 
+class GroupMissing(Wire):
+    """Which files of a group are not on the disk now, asked before the group is kept whole."""
+
+    missing: list[str]
+
+
 class ChoiceView(Wire):
     """One value a dial may be set to, and its on-screen label, both from the settings registry."""
 

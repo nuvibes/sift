@@ -58,6 +58,9 @@ let queue: Record<string, unknown>;
 let carry: { groups: number; files: number };
 let answer: object;
 
+/* What the server answers of a group's files that are not on the disk. */
+let gone: () => { missing: string[] };
+
 beforeEach(() => {
 	mocks.at.url = new URL('http://sift.test/organize/duplicates');
 	for (const one of [mocks.goto, mocks.changed, mocks.opened]) one.mockReset();
@@ -75,12 +78,15 @@ beforeEach(() => {
 	};
 	carry = { groups: 0, files: 0 };
 	answer = { settled: 2, removed: 2, refused: 0, unknown: 0 };
+	gone = () => ({ missing: [] });
 	vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
 		path === '/dedup/groups'
 			? queue
 			: path.startsWith('/dedup/carry')
 				? carry
-				: { items: [] }) as never);
+				: path.endsWith('/missing')
+					? gone()
+					: { items: [] }) as never);
 	vi.spyOn(api, 'post').mockImplementation((async () => answer) as never);
 	vi.spyOn(taskList, 'run').mockResolvedValue(undefined as never);
 	vi.spyOn(answered, 'changed').mockImplementation(mocks.changed);
@@ -477,6 +483,51 @@ describe('what Keep all says, and its Undo', () => {
 			'b-copy'
 		]);
 		expect(toast.action?.label).toBe('Undo');
+	});
+
+	const AGAIN = 'suggest them as duplicates again, even after another scan.';
+	it.each([
+		[[], 'Keep all 3 files?', `All 3 files are kept, and Sift won't ${AGAIN}`, 'Kept a.mp4 and 2'],
+		[
+			['b'],
+			'Keep all files?',
+			`b.mp4 isn't on your disk. The other 2 files are kept, and Sift won't ${AGAIN}`,
+			'Kept a.mp4 and c.mp4.'
+		],
+		[
+			['a', 'b'],
+			'Keep all files?',
+			`2 files aren't on your disk. The other file, c.mp4, is kept, and Sift won't ${AGAIN}`,
+			'Kept c.mp4.'
+		],
+		[
+			['a', 'b', 'c'],
+			'Keep all files?',
+			`3 files aren't on your disk. Sift won't ${AGAIN}`,
+			"Sift won't suggest those files as duplicates again"
+		]
+	])('says only the files on the disk are kept: %j gone', async (missing, title, says, toast) => {
+		queue.groups = [group('a', { files: ['a', 'b', 'c'].map((one) => file(one)) })];
+		gone = () => ({ missing });
+		await draw();
+		await press('Keep all');
+		expect(words(dialog())).toContain(title);
+		expect(words(dialog())).toContain(says);
+		await press('Keep all', dialog());
+		expect(toasts.items[0].message).toContain(toast);
+	});
+
+	it('claims nothing about the disk when Sift could not tell', async () => {
+		gone = () => {
+			throw new TypeError('Failed to fetch');
+		};
+		await draw();
+		await press('Keep all');
+		expect(words(dialog())).toContain('Keep all files?');
+		expect(words(dialog())).toContain(
+			"Sift won't suggest these 2 files as duplicates again, even after another scan."
+		);
+		expect(words(dialog())).not.toContain('kept');
 	});
 
 	it('opens the rest of a larger group in place', async () => {

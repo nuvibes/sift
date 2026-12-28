@@ -935,6 +935,41 @@ def test_keep_all_takes_a_group_off_the_list_when_its_file_to_keep_is_gone(
     assert client.get("/api/dedup/groups").json()["groups"] == []
 
 
+def test_a_group_says_which_of_its_files_are_not_on_the_disk(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Asked before Keep all, by the look a delete takes at its file to keep; it settles nothing."""
+    first, second = seed_near_duplicate(client)
+    on_disk = put_on_disk(client, tmp_path)
+    sign_in(client, "admin")
+    scan(client)
+    [group] = client.get("/api/dedup/groups").json()["groups"]
+    path = f"/api/dedup/groups/{group['method']}/{group['files'][0]['id']}/missing"
+    assert client.get(path).json() == {"missing": []}
+
+    (tmp_path / "Videos" / "first.jpg").unlink()
+
+    assert client.get(path).json() == {"missing": [first]}
+    assert "second" in on_disk() and second not in client.get(path).text
+    assert len(client.get("/api/dedup/groups").json()["groups"]) == 1
+
+
+def test_a_locked_placeholder_is_not_said_to_be_off_the_disk(
+    client: TestClient, tmp_path: Path
+) -> None:
+    first, _ = seed_near_duplicate(client)
+    put_on_disk(client, tmp_path)
+    sign_in(client, "admin")
+    scan(client)
+    [group] = client.get("/api/dedup/groups").json()["groups"]
+    set_setting(client, "vault.concealment", "placeholder")
+    hide_for_caller(client, "asset", first)
+    (tmp_path / "Videos" / "first.jpg").unlink()
+
+    path = f"/api/dedup/groups/{group['method']}/{group['files'][0]['id']}/missing"
+    assert client.get(path).json() == {"missing": []}
+
+
 def test_confirming_a_real_group_settles_it_and_says_what_went(
     client: TestClient, tmp_path: Path
 ) -> None:

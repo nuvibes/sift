@@ -11422,6 +11422,23 @@
         "title": "GroupMembersWrite",
         "type": "object"
       },
+      "GroupMissing": {
+        "description": "Which files of a group are not on the disk now, asked before the group is kept whole.",
+        "properties": {
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "missing"
+        ],
+        "title": "GroupMissing",
+        "type": "object"
+      },
       "GroupName": {
         "description": "A group of guests, as a grant names the one that gives it.",
         "properties": {
@@ -44306,6 +44323,58 @@
           }
         },
         "summary": "One Group",
+        "tags": [
+          "dedup"
+        ]
+      }
+    },
+    "/api/dedup/groups/{method}/{first}/missing": {
+      "get": {
+        "description": "Which files of one group are not on the disk now. Says nothing of a hidden one.",
+        "operationId": "missing_from_group_api_dedup_groups__method___first__missing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method",
+            "required": true,
+            "schema": {
+              "title": "Method",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "first",
+            "required": true,
+            "schema": {
+              "title": "First",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupMissing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Missing From Group",
         "tags": [
           "dedup"
         ]

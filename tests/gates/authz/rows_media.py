@@ -307,6 +307,11 @@ ROWS: dict[tuple[str, str], Case] = {
         params={"method": "phash", "first": A_DEDUP_CANDIDATE},
         answers_anyway=404,
     ),
+    ("GET", "/api/dedup/groups/{method}/{first}/missing"): Case(
+        Policy.ADMIN,
+        params={"method": "phash", "first": A_DEDUP_CANDIDATE},
+        answers_anyway=404,
+    ),
     ("POST", "/api/dedup/groups/confirm"): Case(Policy.ADMIN, body={"groups": []}),
     ("POST", "/api/dedup/groups/dismiss"): Case(Policy.ADMIN, body={"groups": []}),
     # The GET says how many files know less than a twin does, a statement about the library.

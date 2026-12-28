@@ -102,6 +102,8 @@
 	let deletingOne = $state(false);
 	let dismissing = $state<Group | null>(null);
 	let dismissOpen = $state(false);
+	/* Which of its files are not on the disk, as the question was asked; null where unknown. */
+	let dismissGone = $state.raw<string[] | null>([]);
 	let carryOpen = $state(false);
 
 	/* The panel's own element, so a page turn scrolls back to the top. */
@@ -291,9 +293,43 @@
 		answered.changed();
 	}
 
+	/** Ask about keeping all of a group, once it is known which of its files are on the disk. */
+	async function askToKeepAll(group: Group) {
+		const gone = await view.missingFrom(group);
+		if (left) return;
+		[dismissing, dismissGone] = [group, gone];
+		dismissOpen = true;
+	}
+
+	/** The files of the group being kept that are on the disk: only those are said to be kept. */
+	const keeping = $derived(
+		(dismissing?.files ?? []).filter((one) => dismissGone !== null && !dismissGone.includes(one.id))
+	);
+
+	const keepAllSays = $derived.by(() => {
+		if (!dismissing) return '';
+		const { files } = dismissing;
+		const never = 'suggest them as duplicates again, even after another scan.';
+		if (dismissGone === null)
+			return `Sift won't suggest these ${filesSaid(files.length)} as duplicates again, even after another scan.`;
+		const gone = files.filter((one) => !keeping.includes(one));
+		if (gone.length === 0)
+			return `All ${counted(files.length)} files are kept, and Sift won't ${never}`;
+		const missing =
+			gone.length === 1
+				? `${nameOf(gone[0])} isn't on your disk.`
+				: `${counted(gone.length)} files aren't on your disk.`;
+		if (keeping.length === 0) return `${missing} Sift won't ${never}`;
+		const kept =
+			keeping.length === 1
+				? `The other file, ${nameOf(keeping[0])}, is kept`
+				: `The other ${filesSaid(keeping.length)} are kept`;
+		return `${missing} ${kept}, and Sift won't ${never}`;
+	});
+
 	async function doDismiss() {
 		if (!dismissing) return;
-		const { files } = dismissing;
+		const files = keeping;
 		const was = paging.offset;
 		const alone = was > 0 && view.groups.length === 1;
 		const narrowed = needsYou;
@@ -301,7 +337,10 @@
 		stayed.forget();
 		problem = outcome.problem ?? movedMessage(outcome.unknown);
 		if (outcome.settled > 0) {
-			const said = ['Kept ', ...linked(files), ". Sift won't suggest them as duplicates again."];
+			const said =
+				files.length > 0
+					? ['Kept ', ...linked(files), ". Sift won't suggest them as duplicates again."]
+					: ["Sift won't suggest those files as duplicates again."];
 			decided(said, outcome.decision, {
 				after: async () => {
 					// Somebody who left, or moved the filter since, stays where they are.
@@ -702,10 +741,7 @@
 								<Button
 									tone="ghost"
 									disabled={momentary(view.busy)}
-									onclick={() => {
-										dismissing = group;
-										dismissOpen = true;
-									}}
+									onclick={() => void askToKeepAll(group)}
 								>
 									Keep all
 								</Button>
@@ -750,10 +786,10 @@
 
 <ConfirmDialog
 	bind:open={dismissOpen}
-	title={dismissing ? `Keep all ${counted(dismissing.files.length)} files?` : 'Keep all files?'}
-	consequence={dismissing
-		? `All ${counted(dismissing.files.length)} files are kept, and Sift won't suggest them as duplicates again, even after another scan.`
-		: ''}
+	title={dismissing && keeping.length === dismissing.files.length
+		? `Keep all ${counted(dismissing.files.length)} files?`
+		: 'Keep all files?'}
+	consequence={keepAllSays}
 	confirmLabel="Keep all"
 	onconfirm={doDismiss}
 />

@@ -591,6 +591,12 @@ class DedupService(CarryingMixin):
         )
         return settled
 
+    async def missing_of(self, group: Group) -> list[str]:
+        """The files of a group that are not on the disk now, by the look `settle_group` takes at
+        the file to keep. Writes nothing."""
+        there = await asyncio.gather(*(self._remover.is_there(one) for one in group.ids))
+        return [one for one, found in zip(group.ids, there, strict=True) if not found]
+
     async def dismiss_group(self, group: Group, *, actor: Viewer) -> str | None:
         """Say the files in a group are not the same thing; every pair is kept `dismissed` so it lasts.
 

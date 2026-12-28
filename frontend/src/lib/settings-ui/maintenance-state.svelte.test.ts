@@ -381,6 +381,25 @@ describe('marking a keeper, and pressing a page', () => {
 		expect(JSON.parse(options.body).groups[0].keep).toBeNull();
 	});
 
+	it('asks which files of a group are off the disk, and says so when it could not tell', async () => {
+		const view = new Maintenance();
+		const one = group({ keeper: null });
+		fetchMock.mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			json: async () => ({ missing: ['x'] })
+		});
+
+		expect(await view.missingFrom(one)).toEqual(['x']);
+		expect(String(fetchMock.mock.calls[0][0])).toContain(
+			`/dedup/groups/${one.method}/${one.files[0].id}/missing`
+		);
+
+		fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		expect(await view.missingFrom(one)).toBeNull();
+		expect(view.busy).toBe(false);
+	});
+
 	it('asks for nothing at all when nothing is marked', async () => {
 		const view = new Maintenance();
 

@@ -381,6 +381,22 @@ export class Maintenance {
 		return this.#pressing('/dedup/groups/confirm', marked);
 	}
 
+	/** The files of this group that are not on the disk now, by id; null where Sift couldn't say. */
+	async missingFrom(group: Group): Promise<string[] | null> {
+		this.busy = true;
+		try {
+			const [method, first] = [group.method, group.files[0].id].map(encodeURIComponent);
+			const answer = await api.get<components['schemas']['GroupMissing']>(
+				`/dedup/groups/${method}/${first}/missing`
+			);
+			return answer.missing ?? [];
+		} catch {
+			return null;
+		} finally {
+			this.busy = false;
+		}
+	}
+
 	/** Say this group's files are not duplicates. Deletes nothing, and the answer lasts. */
 	async dismissGroup(group: Group): Promise<Outcome> {
 		return this.#pressing('/dedup/groups/dismiss', [this.markedIn(group)]);

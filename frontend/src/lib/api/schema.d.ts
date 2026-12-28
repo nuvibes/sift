@@ -2576,6 +2576,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dedup/groups/{method}/{first}/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Missing From Group
+         * @description Which files of one group are not on the disk now. Says nothing of a hidden one.
+         */
+        get: operations["missing_from_group_api_dedup_groups__method___first__missing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desktop": {
         parameters: {
             query?: never;
@@ -17291,6 +17311,14 @@ export interface components {
         GroupMembersWrite: {
             /** User Ids */
             user_ids: string[];
+        };
+        /**
+         * GroupMissing
+         * @description Which files of a group are not on the disk now, asked before the group is kept whole.
+         */
+        GroupMissing: {
+            /** Missing */
+            missing: string[];
         };
         /**
          * GroupName
@@ -32598,6 +32626,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    missing_from_group_api_dedup_groups__method___first__missing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method: string;
+                first: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMissing"];
                 };
             };
             /** @description Validation Error */
