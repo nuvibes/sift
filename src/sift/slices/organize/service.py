@@ -137,20 +137,24 @@ def check_filename(name: str) -> str:
         raise OrganizeRefused(str(refused)) from refused
 
 
-def claim_and_move(source: Path, destination: Path) -> None:
+def _choose_another(name: str) -> str:
+    """Why a name somebody chose is refused."""
+    return f"A file or folder named '{name}' is already in that folder, so choose a different name."
+
+
+def claim_and_move(
+    source: Path, destination: Path, *, taken: Callable[[str], str] = _choose_another
+) -> None:
     """Move a file to a name nothing else holds, or refuse. Never overwrites.
 
     The name is claimed with an exclusive create first, so nothing arriving meanwhile is destroyed;
     a failed move clears the placeholder. Blocking, called from a thread; one filesystem, so a
-    rename.
+    rename. `taken` is what a name already there is told as.
     """
     try:
         handle = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exists:
-        raise NameTaken(
-            f"A file or folder named '{destination.name}' is already in that folder, so choose a "
-            "different name."
-        ) from exists
+        raise NameTaken(taken(destination.name)) from exists
     except OSError as failure:
         raise OrganizeRefused(
             f"Sift couldn't move the file to that folder ({failure.strerror}). Check that Sift is allowed "
@@ -376,7 +380,7 @@ class Organizer:
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
         if await self._same_disk(source, destination):
-            await rename_file(claim_and_move, source, destination)
+            await rename_file(partial(claim_and_move, taken=name_taken), source, destination)
             await self._content.relocate_archive(
                 from_root_id,
                 archive_rel_path,
@@ -692,10 +696,7 @@ class Organizer:
         await self._check_writable(destination.parent)
 
         if await ask(destination.parent, destination.exists):
-            raise NameTaken(
-                f"A file or folder named '{name}' is already in that folder, so choose a "
-                "different name."
-            )
+            raise NameTaken(_choose_another(name))
 
         working = await self._confined(root_path, destination.parent / working_name(name, new_id()))
         return Staged(
@@ -777,7 +778,9 @@ class Organizer:
         await self._check_writable(destination.parent)
 
         if await self._same_disk(source, destination):
-            await rename_file(claim_and_move, source, destination)
+            # A move keeps the name the file has, so there is no other name to choose.
+            taken = _choose_another if kind == "rename" else name_taken
+            await rename_file(partial(claim_and_move, taken=taken), source, destination)
             moved = await self._content.relocate(
                 location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
             )
@@ -820,10 +823,7 @@ class Organizer:
     ) -> Location:
         """A move a rename cannot make: copied, checked, named, repointed, then removed."""
         if await ask(destination.parent, partial(os.path.lexists, destination)):
-            raise OrganizeRefused(
-                f"A file or folder named '{destination.name}' is already in that folder, so choose a "
-                "different name."
-            )
+            raise OrganizeRefused(name_taken(destination.name))
         try:
             return await self._transfers.move(
                 location,
