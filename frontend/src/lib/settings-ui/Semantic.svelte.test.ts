@@ -630,6 +630,9 @@ function offer(over: Record<string, unknown> = {}) {
 		running_jobs: 0,
 		clearing: 0,
 		held_back: 0,
+		untried: 0,
+		gone: 0,
+		unreadable: 0,
 		on_hold: false,
 		...over
 	};
@@ -720,21 +723,60 @@ it('draws nothing of the switch for a library on the new models', async () => {
 	expect(host.textContent).not.toContain('new models');
 });
 
-it('says which files hold the switch back once the pass has walked its last, and offers Switch now', async () => {
+/** The pane part way through a switch-over none of whose tasks is queued or running. */
+async function atRest(over: Record<string, unknown>) {
+	const going = offer({ under_way: true, described: 1190, ...over });
 	await render(
-		status({
-			enabled: true,
-			ready: true,
-			indexed_frames: 40,
-			switch: offer({ under_way: true, described: 1190, waiting: 0, held_back: 10 })
-		} as never),
+		status({ enabled: true, ready: true, indexed_frames: 40, switch: going } as never),
 		true
 	);
+	return switchRow()?.textContent?.replace(/\s+/g, ' ') ?? '';
+}
 
-	expect(switchRow()?.textContent).toContain(
-		"10 files Smart Search finds now couldn't be described with the new models, and may be on a drive that isn't connected."
+it('says which files were tried and not described, and offers to try them again', async () => {
+	expect(await atRest({ waiting: 10, held_back: 10 })).toContain(
+		"10 files couldn't be described with the new models, and may be on a drive that isn't connected. Press Describe again to try them again, or Switch now to use the new models anyway."
 	);
+	expect(button('Switch now')).toBeUndefined();
+
+	button('Describe again')?.click();
+	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
+});
+
+it.each([
+	[12, "12 files aren't described with the new models yet, and nothing is queued for them."],
+	[1, "1 file isn't described with the new models yet, and nothing is queued for it."]
+])('never says of %i files nothing tried that they could not be described', async (n, words) => {
+	const said = await atRest({ waiting: n, untried: n });
+
+	expect(said).toContain(words);
+	expect(said).not.toContain("couldn't be described");
+	expect(button('Describe again')).toBeDefined();
+	switchRow()?.querySelector<HTMLButtonElement>('[aria-label="More for the new models"]')?.click();
+	flushSync();
+	const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+	expect(items.map(wordsOn)).toEqual(['Switch now']);
+});
+
+it.each([
+	[3, 0, '3 files that are no longer in your library folders.'],
+	[1, 0, '1 file that is no longer in your library folders.'],
+	[0, 1, "1 file that it can't read."],
+	[3, 1, "3 files that are no longer in your library folders or 1 file that it can't read."]
+])('counts apart the files Sift does not wait for: %i and %i', async (gone, unreadable, said) => {
+	const words = await atRest({ waiting: 0, gone, unreadable });
+
+	expect(words).toContain(`Sift doesn't wait for ${said}`);
+	expect(words).not.toContain("couldn't be described");
+	// Nothing is left to describe, so the one press is the switch itself.
 	expect(button('Switch now')).toBeDefined();
+});
+
+it('offers Switch now alone while files are being described', async () => {
+	await atRest({ waiting: 10, running_jobs: 4 });
+
+	expect(button('Switch now')).toBeDefined();
+	expect(button('Describe again')).toBeUndefined();
 });
 
 it('opens the files that hold the switch back from their count', async () => {
@@ -790,7 +832,7 @@ it('counts and names nothing where no file that holds the switch back may be sho
 	);
 
 	expect(switchRow()?.textContent).toContain(
-		"Sift couldn't describe every file with the new models."
+		"Some files aren't described with the new models yet."
 	);
 	expect(switchRow()?.textContent).not.toMatch(/\d+ files?/);
 });

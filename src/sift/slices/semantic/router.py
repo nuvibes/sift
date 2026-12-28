@@ -48,7 +48,7 @@ from sift.slices.semantic.models import (
     SimilarPage,
     SwitchStarted,
 )
-from sift.slices.semantic.service import SERVICE, SemanticService
+from sift.slices.semantic.service import SERVICE, HeldBack, SemanticService
 from sift.slices.semantic.similar import Tier
 
 log = get_logger(__name__)
@@ -148,10 +148,14 @@ async def _switch(
         workers = 1 if pool is None else pool.limits.get(SEMANTIC_DESCRIBE, 1)
         rate = ledger.realized(Family.SEMANTIC, prices, time_left.PACE_AT_LEAST)
         low, high = time_left.measured(work, rate, workers)
-    running = await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH)
+    # The check too: one queued walks or switches within minutes, so nothing waits for a press.
+    running = await queue.outstanding(
+        SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH, SEMANTIC_SWITCH_CHECK
+    )
     held_off = await on_hold(queue, service)
     stuck = state.held_back > 0 and not running and not held_off
-    held = await _held_back(service, viewer, limit=1) if stuck else HeldBackFiles(total=0, files=[])
+    held = await service.held_back_for(viewer) if stuck else HeldBack()
+    only = (await _held_back(service, viewer, limit=1)).files if held.tried == 1 else []
     return SemanticSwitch(
         reading=state.reading,
         target=state.target,
@@ -166,9 +170,12 @@ async def _switch(
         seconds_high=high,
         running_jobs=running,
         clearing=state.clearing,
-        held_back=held.total,
-        held_back_file=held.files[0] if held.total == 1 else None,
-        held_back_unseen=stuck and held.total == 0,
+        held_back=held.tried,
+        untried=held.untried,
+        gone=held.gone,
+        unreadable=held.refused,
+        held_back_file=only[0] if only else None,
+        held_back_unseen=held.unseen,
         on_hold=held_off,
     )
 
@@ -189,7 +196,7 @@ async def read_held_back(
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = HELD_BACK_PAGE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> HeldBackFiles:
-    """The files the switch to the new models waits for, a page at a time."""
+    """The files tried with the new models and not described, a page at a time."""
     return await _held_back(service, viewer, limit=limit, offset=offset)
 
 

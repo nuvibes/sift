@@ -39,7 +39,8 @@
 		startSemanticSwitch,
 		stopSemanticSwitch,
 		switchSemanticNow,
-		type SemanticStatus
+		type SemanticStatus,
+		type SemanticSwitch
 	} from '$lib/search/semantic.svelte';
 	// The two runs are followed OUTSIDE this component.
 	import { availability, describing, modelFetch } from '$lib/jobs/semantic-runs.svelte';
@@ -68,8 +69,11 @@
 		semanticStatusLine,
 		switchClearing,
 		switchHeldBack,
+		switchNotWaitedFor,
 		switchOffer,
-		switchProgress
+		switchProgress,
+		switchUntried,
+		switchWaits
 	} from './Semantic.search';
 
 	async function heldBackPage(limit: number, offset: number): Promise<ListedPage> {
@@ -207,6 +211,9 @@
 	}
 	const switchOver = $derived(enabled && status?.supported ? (status.switch ?? null) : null);
 	const switchGoing = $derived(switchOver?.under_way ? switchProgress(switchOver) : null);
+	const leftBehind = $derived(
+		switchOver ? switchNotWaitedFor(switchOver.gone, switchOver.unreadable) : null
+	);
 
 	/* Where Smart Search stands, in one line under the switch. */
 	const line = $derived(
@@ -255,7 +262,7 @@
 	void runsOn.read();
 </script>
 
-<!-- Beside Describe again while a cancel holds the switch-over. -->
+<!-- Beside Describe again while files wait with no task for them. -->
 {#snippet heldMenu()}
 	<ContextMenuGroup>
 		<ContextMenuItem
@@ -264,6 +271,32 @@
 			onselect={() => (switchingNow = true)}
 		/>
 	</ContextMenuGroup>
+{/snippet}
+
+<!-- The files the switch waits for with no task for them: never tried, and tried without success. -->
+{#snippet waitingFor(over: SemanticSwitch)}
+	{#if over.untried > 0}<p>{switchUntried(over.untried)}</p>{/if}
+	{#if over.held_back > 0}
+		{@const only = over.held_back_file}
+		<p>
+			{#if only}
+				{#if only.name}<AssetLink id={only.id}>{only.name}</AssetLink>
+				{:else}{HELD_BACK_PAGE.aFile}{/if}
+				{HELD_BACK_ONE}
+			{:else}
+				{switchHeldBack(over.held_back)}
+				<ListedOnes
+					title={HELD_BACK_PAGE.title}
+					door={HELD_BACK_PAGE.press}
+					kind="asset"
+					load={heldBackPage}
+				>
+					{HELD_BACK_PAGE.press}
+				</ListedOnes>
+			{/if}
+		</p>
+	{/if}
+	{#if over.held_back_unseen}<p>{HELD_BACK_UNSEEN}</p>{/if}
 {/snippet}
 
 <!-- More settings: what the models run on, and downloading them again. -->
@@ -388,8 +421,10 @@
 		{#snippet rows()}
 			{#if switchOver && switchOver.reading !== switchOver.target}
 				<!-- The offer, or the pass under way: one row, the same place either way. A pass a
-				     cancel holds is asked for again by the press that began it. -->
-				{@const going = switchOver.under_way && !switchOver.on_hold}
+				     cancel holds, or with files no task is queued for, is asked for again by the
+				     press that began it. -->
+				{@const waits = switchOver.under_way && switchWaits(switchOver)}
+				{@const going = switchOver.under_way && !waits}
 				<ActionRow
 					id="semantic.switch"
 					label={COPY.switchOver.label}
@@ -400,9 +435,9 @@
 						going
 							? (switchingNow = true)
 							: void pressSwitch(startSemanticSwitch, COPY.switchOver.couldNotStart)}
-					trailingIcon={switchOver.on_hold ? 'expand_more' : undefined}
-					trailingLabel={switchOver.on_hold ? COPY.switchOver.more : undefined}
-					trailingMenu={switchOver.on_hold ? heldMenu : undefined}
+					trailingIcon={waits ? 'expand_more' : undefined}
+					trailingLabel={waits ? COPY.switchOver.more : undefined}
+					trailingMenu={waits ? heldMenu : undefined}
 				>
 					{#if switchGoing}
 						{#if switchGoing.fraction !== null}
@@ -411,30 +446,12 @@
 						<p class="status">{switchGoing.line}</p>
 						{#if switchOver.on_hold}
 							<p>{COPY.switchOver.onHold}</p>
-						{:else if switchOver.running_jobs === 0 && switchOver.held_back > 0}
-							{@const only = switchOver.held_back_file}
-							<p>
-								{#if only}
-									{#if only.name}<AssetLink id={only.id}>{only.name}</AssetLink>
-									{:else}{HELD_BACK_PAGE.aFile}{/if}
-									{HELD_BACK_ONE}
-								{:else}
-									{switchHeldBack(switchOver.held_back)}
-									<ListedOnes
-										title={HELD_BACK_PAGE.title}
-										door={HELD_BACK_PAGE.press}
-										kind="asset"
-										load={heldBackPage}
-									>
-										{HELD_BACK_PAGE.press}
-									</ListedOnes>
-								{/if}
-							</p>
-						{:else if switchOver.held_back_unseen}
-							<p>{HELD_BACK_UNSEEN}</p>
-						{:else}
+						{:else if waits}
+							{@render waitingFor(switchOver)}
+						{:else if switchOver.running_jobs > 0 || !leftBehind}
 							<p>{COPY.leave}</p>
 						{/if}
+						{#if leftBehind}<p>{leftBehind}</p>{/if}
 						<Button tone="secondary" onclick={() => (stoppingSwitch = true)}>
 							{COPY.switchOver.stop}
 						</Button>

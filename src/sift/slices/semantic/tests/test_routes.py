@@ -670,8 +670,11 @@ def switch_figures(client: TestClient) -> dict[str, object]:
     return figures
 
 
-def _held_back(client: TestClient, tmp_path: Path, *names: str) -> list[str]:
-    """A switch-over whose tasks are done, and these files described by the old models only."""
+def _held_back(
+    client: TestClient, tmp_path: Path, *names: str, transient: int | None = 1
+) -> list[str]:
+    """A switch-over whose tasks are done, and these files described by the old models only:
+    tried with the new ones, or given up on (0), or never tried (None)."""
     from sift.slices.semantic import weights
     from sift.testing.library import write_rows
 
@@ -692,7 +695,10 @@ def _held_back(client: TestClient, tmp_path: Path, *names: str) -> list[str]:
     compact = weights.revision_of(weights.COMPACT)
     write_rows(
         db_path(client),
-        [("UPDATE semantic_set SET beside = ?", (weights.STANDARD,))]
+        [
+            ("UPDATE semantic_set SET beside = ?", (weights.STANDARD,)),
+            ("UPDATE assets SET probed_at = 1", ()),
+        ]
         + [
             (
                 "INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at)"
@@ -700,9 +706,50 @@ def _held_back(client: TestClient, tmp_path: Path, *names: str) -> list[str]:
                 (asset_id, compact),
             )
             for asset_id in ids
+        ]
+        + [
+            (
+                "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
+                " VALUES (?, 'meaning', 'no_copy', 'Away.', ?, 1)",
+                (asset_id, transient),
+            )
+            for asset_id in ids
+            if transient is not None
         ],
     )
     return ids
+
+
+def test_files_never_tried_are_counted_apart_from_the_ones_that_were(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Nothing is queued for them and nothing failed: no file is said to have been tried."""
+    sign_in(client, "admin")
+    switch_on(client)
+    _held_back(client, tmp_path, "a.mp4", "b.mp4", transient=None)
+
+    figures = switch_figures(client)
+    assert (figures["untried"], figures["held_back"], figures["held_back_file"]) == (2, 0, None)
+    assert (figures["gone"], figures["unreadable"], figures["held_back_unseen"]) == (0, 0, False)
+    assert client.get("/api/semantic/switch/held-back").json() == {"total": 0, "files": []}
+
+
+def test_files_the_switch_does_not_wait_for_are_counted_by_why(
+    client: TestClient, tmp_path: Path
+) -> None:
+    from sift.testing.library import write_rows
+
+    sign_in(client, "admin")
+    switch_on(client)
+    ids = _held_back(client, tmp_path, "a.mp4", "b.mp4", "c.mp4", transient=0)
+    write_rows(
+        db_path(client),
+        [("UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (ids[0],))],
+    )
+
+    figures = switch_figures(client)
+    assert (figures["gone"], figures["unreadable"]) == (1, 2)
+    assert (figures["untried"], figures["held_back"], figures["held_back_unseen"]) == (0, 0, False)
 
 
 def test_one_file_that_holds_the_switch_back_is_named(client: TestClient, tmp_path: Path) -> None:
@@ -775,7 +822,7 @@ def test_a_cancel_holds_the_switch_over_until_describe_again(client: TestClient)
     assert going["on_hold"] is False and going["running_jobs"] == 1
 
 
-def test_run_now_carries_on_a_switch_over_on_hold_and_only_that(client: TestClient) -> None:
+def test_run_now_carries_on_a_switch_over_no_task_is_queued_for(client: TestClient) -> None:
     from functools import partial
 
     from sift.kernel import wiring

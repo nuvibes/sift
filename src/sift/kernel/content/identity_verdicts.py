@@ -6,9 +6,11 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from sift.kernel.content.identity_models import Verdict, VerdictProduct, _verdict_from_row
+from sift.kernel.content.identity_models import Reach, Verdict, VerdictProduct, _verdict_from_row
 from sift.kernel.content.identity_store import StoreCore
-from sift.kernel.db import in_clause
+from sift.kernel.content.presence import HAS_A_PRESENT_COPY
+from sift.kernel.db import Row, in_clause
+from sift.kernel.sql_splice import splice
 
 # --- what a feature could not make for a file ------------------------------------------------
 #
@@ -37,6 +39,17 @@ SELECT * FROM file_verdicts
  ORDER BY asset_id, product
 """
 
+#: What stands between each of these files and one product. The ids bind as one JSON array.
+_REACH_OF = splice(
+    """
+SELECT a.id, {{PRESENT}} AS present, a.probed_at IS NOT NULL AS probed,
+       (SELECT v.transient FROM file_verdicts v WHERE v.asset_id = a.id AND v.product = ?)
+         AS transient
+  FROM assets a WHERE a.id IN (SELECT value FROM json_each(?))
+""",
+    PRESENT=HAS_A_PRESENT_COPY,
+)
+
 _COUNT_VERDICTS = "SELECT COUNT(*) AS total FROM file_verdicts WHERE product = ? AND transient = 0"
 
 _VERDICTED_IDS = "SELECT asset_id FROM file_verdicts WHERE product = ? AND transient = 0"
@@ -53,6 +66,16 @@ UPDATE assets
 """
 
 _CLEAR_TRANSIENT_VERDICTS = "DELETE FROM file_verdicts WHERE asset_id = ? AND transient = 1"
+
+
+def _reach(row: Row) -> Reach:
+    if not row["present"]:
+        return Reach.GONE
+    if row["transient"] == 0:
+        return Reach.REFUSED
+    if not row["probed"]:
+        return Reach.UNREAD
+    return Reach.OPEN if row["transient"] is None else Reach.TRIED
 
 
 class Verdicts(StoreCore):
@@ -101,6 +124,16 @@ class Verdicts(StoreCore):
         sql, params = in_clause(_VERDICTED_AMONG, list(asset_ids))
         rows = await self._db.fetch_all(sql, [*params, str(product)])
         return {str(row["asset_id"]) for row in rows}
+
+    async def reach_of(
+        self, asset_ids: Sequence[str], product: VerdictProduct | str
+    ) -> dict[str, Reach]:
+        """Whether a pass can make this product for each of these files now (`Reach`); a file no
+        longer on record is absent."""
+        if not asset_ids:
+            return {}
+        rows = await self._db.fetch_all(_REACH_OF, (str(product), json.dumps(list(asset_ids))))
+        return {str(row["id"]): _reach(row) for row in rows}
 
     async def standing_verdicts_among(
         self, asset_ids: Sequence[str], products: Sequence[str]

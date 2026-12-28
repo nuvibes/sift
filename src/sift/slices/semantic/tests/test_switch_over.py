@@ -418,6 +418,26 @@ async def test_the_new_set_waits_for_its_download_without_spending_an_attempt(
     assert await service.describe_beside(ids[0]) == 0
 
 
+async def test_a_file_waiting_for_the_download_is_not_one_that_was_tried(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    from sift.kernel.content import Reach, VerdictProduct
+    from sift.kernel.jobs import JobHeld
+    from sift.slices.semantic import jobs
+
+    service = wired.service
+    (only,) = await files(content_store, settings, tmp_path, 1)
+    await service.begin_switch()
+    wired.standard.present = False
+    queue = Queue()
+
+    with pytest.raises(JobHeld):
+        await jobs.describe_beside(Context(queue, {"asset_id": only}), service=service)  # type: ignore[arg-type]
+
+    assert await content_store.reach_of([only], VerdictProduct.MEANING) == {only: Reach.OPEN}
+    assert queue.settled == []
+
+
 async def test_what_the_pane_is_told(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
@@ -481,6 +501,13 @@ def test_a_sets_files_go_only_once_no_library_on_the_device_reads_it(
 # --- the pass, as jobs ---------------------------------------------------------------------------
 
 
+class Row:
+    """The walk a press asked for, on the queue's record."""
+
+    id = "01"
+    payload: ClassVar[dict[str, Any]] = {}
+
+
 class Queue:
     def __init__(self) -> None:
         self.busy = False
@@ -493,6 +520,9 @@ class Queue:
 
     async def canceled_since_newest(self, newest_of: str, job_types: Any) -> bool:
         return self.canceled
+
+    async def newest_of(self, job_type: str, *, limit: int) -> list[Row]:
+        return [Row()] if job_type == "semantic_switch" else []
 
     async def enqueue_when_settled(self, job_type: str, **_options: Any) -> None:
         self.settled.append(job_type)
@@ -624,11 +654,11 @@ async def test_a_walk_with_nothing_to_hand_out_does_not_count_itself_as_work_lef
     assert not await jobs.on_hold(queue, service)  # type: ignore[arg-type]
 
 
-async def test_past_the_last_walk_the_pass_leaves_it_to_switch_now(
+async def test_a_file_tried_and_not_described_is_waited_for_with_no_walk_after_it(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """A file the new set cannot describe would walk for ever; after three walks the pass says so
-    and the library reads on, with Switch now there for the person."""
+    """A walk after a walk would hand it out for ever; the check says what waits and the library
+    reads on, with Describe again and Switch now there for the person."""
     from sift.slices.semantic import jobs
 
     service = wired.service
@@ -636,20 +666,20 @@ async def test_past_the_last_walk_the_pass_leaves_it_to_switch_now(
     await service.describe_asset(ids[0])
     await service.begin_switch()
     queue = Queue()
-    for _ in range(jobs.SWITCH_WALKS):
-        await jobs.switch_walk(Context(queue), service=service)  # type: ignore[arg-type]
+    await service.not_described_beside(ids[0])
     checked = Context(queue)
 
     await jobs.switch_check(checked, service=service)  # type: ignore[arg-type]
 
     assert queue.queued == []
-    assert checked.note == "1 file" + HELD_BACK_WORDS
+    assert checked.note == "1 file" + TRIED.format(them="it")
     assert (await service.library_set()).beside == weights.STANDARD
 
 
-HELD_BACK_WORDS = (
-    " couldn't be described with the new models, and may be on a drive that isn't connected."
-    " Press Switch now in Settings > Smart Search to use the new models anyway."
+TRIED = (
+    " couldn't be described with the new models, and may be on a drive that isn't connected. Sift"
+    " tries {them} again the next time it starts. To try sooner, press Describe again in"
+    " Settings > Smart Search."
 )
 
 
@@ -673,7 +703,9 @@ async def test_what_the_switch_waits_for_is_named_or_listed_to_who_may_see_it(
     for asset_id in ids:
         await service.describe_asset(asset_id)
     await service.begin_switch()
-    service.walks = jobs.SWITCH_WALKS
+    for asset_id in ids:
+        await service.not_described_beside(asset_id)
+    words = TRIED.format(them="it" if count == 1 else "them")
     checked = Context(Queue())
     await jobs.switch_check(checked, service=service)  # type: ignore[arg-type]
     admin, guest = await create_user(temp_db, Role.ADMIN), await create_user(temp_db, Role.GUEST)
@@ -683,10 +715,10 @@ async def test_what_the_switch_waits_for_is_named_or_listed_to_who_may_see_it(
         return (await lines_for(temp_db, access, viewer, {"row": checked.payload}))["row"]
 
     said = await read(admin)
-    counted = f"{count} file{'' if count == 1 else 's'}" + HELD_BACK_WORDS
+    counted = f"{count} file{'' if count == 1 else 's'}" + words
     assert checked.note == counted
     if count == 1:
-        assert text_of(said.note) == "still.jpg" + HELD_BACK_WORDS
+        assert text_of(said.note) == "still.jpg" + words
         assert [one.id for one in said.note if one.id] == ids
         assert said.which == ()
     else:
@@ -778,8 +810,8 @@ async def test_the_bar_counts_as_moved_only_what_the_new_set_described(
 async def test_a_file_the_new_set_cannot_open_now_never_lets_the_switch_happen_by_itself(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """A file search finds now that the new set could not read (a share away, a file damaged
-    since) is left out of the walk but holds the switch: Sift says so and Switch now decides."""
+    """A file search finds now that the new set could not read (a share away) is left out of a
+    walk after a walk and still holds the switch, however often one asks."""
     from sift.kernel.content import VerdictProduct
     from sift.slices.semantic import jobs
 
@@ -789,10 +821,10 @@ async def test_a_file_the_new_set_cannot_open_now_never_lets_the_switch_happen_b
         await service.describe_asset(asset_id)
     await service.begin_switch()
     await content_store.record_verdict(
-        ids[1], VerdictProduct.MEANING, code="unreadable", reason="away", transient=False
+        ids[1], VerdictProduct.MEANING, code="no_copy", reason="away", transient=True
     )
     queue = Queue()
-    for _ in range(jobs.SWITCH_WALKS):
+    for _ in range(3):
         walk = Context(queue)
         await jobs.switch_walk(walk, service=service)  # type: ignore[arg-type]
         assert ids[1] not in walk.children

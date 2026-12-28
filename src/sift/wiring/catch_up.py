@@ -30,6 +30,9 @@ log = get_logger(__name__)
 #: The task whose When governs scan work: the walk, the watcher and reading what a scan left.
 SCAN_TASK = "scan"
 
+#: The task whose When governs describing for Smart Search, with the set read or the new one.
+SMART_SEARCH_TASK = "smart-search"
+
 
 async def _what_a_stop_left(fetches: download.DownloadService, data_dir: Path) -> None:
     # Downloads whose worker was killed mid-run: only this moment can settle their rows.
@@ -85,12 +88,17 @@ async def _recognition_owed(
         )
 
 
-async def _sets_owed(queue: JobQueue, meaning: semantic.SemanticService) -> None:
+async def _sets_owed(
+    queue: JobQueue, hub: settings_hub.SettingsService, meaning: semantic.SemanticService
+) -> None:
     # Which Smart Search sets this library reads, for the model files the device keeps; and the
     # descriptions of a set it no longer reads, cleared a batch a write.
     await meaning.note_needs()
     if await meaning.clearing_owed():
         await queue.enqueue_when_settled(semantic.SEMANTIC_CLEAR, priority=BACKGROUND_PRIORITY)
+    # Files a switch-over somebody began has still to describe with the new models.
+    if await starts_on_its_own(hub, SMART_SEARCH_TASK):
+        await semantic.resume(queue, meaning)
 
 
 async def _rows_owed(
@@ -145,7 +153,7 @@ async def catch_up(
     # And a Photo Set's delete a stop cut short, finished as it was asked.
     await photo_sets.deleting.resume(sets, queue)
     if meaning is not None:
-        await _sets_owed(queue, meaning)
+        await _sets_owed(queue, hub, meaning)
     await _what_a_stop_left(fetches, data_dir)
     # The defaults this release's update changed, said once on History for whoever never chose.
     await hub.tell_changed_defaults(app_version())

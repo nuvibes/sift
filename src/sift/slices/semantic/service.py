@@ -18,7 +18,7 @@ import numpy as np
 from sift.kernel import media
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore, Lack, VerdictProduct
+from sift.kernel.content import ContentStore, Lack, Reach, VerdictProduct
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobHeld
 from sift.kernel.jobs.work_ahead import Split
@@ -58,6 +58,9 @@ EVERY_READ_FILE = Lack("1")
 BESIDE_MODELS_MISSING = "Waiting for the new Smart Search models to download."
 BESIDE_MODELS_RETRY_SECONDS = 60.0
 
+#: Files looked at per read when asking what a switch-over still waits for.
+WAITING_PAGE = 500
+
 #: What a second set's descriptions take on disk while both are held, in bytes: a frame's numbers
 #: twice (the index and the plain copy) and a file's twice (its pooled row and the files' index),
 #: each with its keys, record and the index's own room. From 2,000 files of one and of four
@@ -80,9 +83,22 @@ class SwitchState:
     disk_bytes: int
     #: Files an older set described that are still to be cleared, once switched.
     clearing: int
-    #: Files the set read described that the new one has not, present or not: what holds the
-    #: switch back once the pass has walked its last.
+    #: Files the set read described that the new one has not, whatever keeps them from it.
     held_back: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class HeldBack:
+    """What a switch-over with no task left is short of, of the files one viewer may see."""
+
+    #: Not tried yet with the new set, or tried and not described: the switch waits for both.
+    untried: int = 0
+    tried: int = 0
+    #: Not waited for: no copy left in a library folder, and given up on for good.
+    gone: int = 0
+    refused: int = 0
+    #: Whether it waits, and for no file this viewer may see.
+    unseen: bool = False
 
 
 class SettingsReader(Protocol):
@@ -181,8 +197,6 @@ class SemanticService:
         #: The set the library reads and the one written beside it, read once and changed only
         #: here (`Records.library_set`).
         self._library_set: LibrarySet | None = None
-        #: How many walks a switch-over has made in this process (`jobs.SWITCH_WALKS`).
-        self.walks = 0
         #: The embedder whose word model a prepare has already asked for, loaded or not.
         self._prepared_for: Embedder | None = None
 
@@ -652,20 +666,21 @@ class SemanticService:
         return self._content
 
     async def switch_lack(self) -> Lack:
-        """What a switch-over describes: files the set read has described and the set every
-        device runs has not. A file neither could describe waits as it did and holds nothing up."""
+        """What a switch-over describes, and waits for: files the set read has described, also
+        before they were last read, and the set every device runs has not. A file neither could
+        describe waits as it did and holds nothing up."""
         chosen = await self.library_set()
         target = self._records.lack(weights.revision_of(chosen.beside or weights.STANDARD))
-        read = self._records.lack(weights.revision_of(chosen.reading))
+        read = self._records.ever(weights.revision_of(chosen.reading))
         return Lack(
-            f"({target.condition}) AND NOT ({read.condition})",
+            f"({target.condition}) AND ({read.condition})",
             (*target.params, *read.params),
             product=VerdictProduct.MEANING,
         )
 
     async def held_back(self) -> int:
-        """Files the set read has described and the set written beside has not, present or not:
-        what a switch nobody pressed waits for. Nought with no switch-over under way."""
+        """Files the set read has described and the set written beside has not, whatever keeps
+        them from it (`held_by_reach`). Nought with no switch-over under way."""
         chosen = await self.library_set()
         if chosen.beside is None:
             return 0
@@ -682,12 +697,37 @@ class SemanticService:
             weights.revision_of(chosen.reading), weights.revision_of(chosen.beside)
         )
 
+    async def held_by_reach(self) -> dict[Reach, list[str]]:
+        """The files `held_back` counts, by what keeps the new set from describing each."""
+        reach = await self._content.reach_of(await self.held_back_ids(), VerdictProduct.MEANING)
+        found: dict[Reach, list[str]] = {}
+        for asset_id in sorted(reach):
+            found.setdefault(reach[asset_id], []).append(asset_id)
+        return found
+
+    async def held_back_for(self, viewer: Viewer) -> HeldBack:
+        """The files the switch waits for and the ones it does not, counted among this viewer's."""
+        held = await self.held_by_reach()
+        seen = await self._repository.visible_of(
+            viewer, [one for ids in held.values() for one in ids]
+        )
+        counted = {reach: len(seen.intersection(ids)) for reach, ids in held.items()}
+        untried, tried = counted.get(Reach.OPEN, 0), counted.get(Reach.TRIED, 0)
+        waits = Reach.OPEN in held or Reach.TRIED in held
+        return HeldBack(
+            untried=untried,
+            tried=tried,
+            gone=counted.get(Reach.GONE, 0),
+            refused=counted.get(Reach.REFUSED, 0),
+            unseen=waits and not untried + tried,
+        )
+
     async def held_back_files(
         self, viewer: Viewer, *, limit: int, offset: int = 0
     ) -> tuple[int, list[tuple[str, str | None]]]:
-        """Of the files `held_back` counts, how many this viewer may see, and a page of them by id
-        and name. For once the pass has walked its last: during it they are most of the library."""
-        held = await self.held_back_ids()
+        """Of the files tried with the new set and not described, how many this viewer may see,
+        and a page of them by id and name."""
+        held = (await self.held_by_reach()).get(Reach.TRIED, [])
         seen = await self._repository.visible_of(viewer, held)
         shown = [one for one in held if one in seen]
         page = shown[offset : offset + limit]
@@ -701,20 +741,44 @@ class SemanticService:
             return None
         return await self.switch_lack()
 
-    def walked(self) -> int:
-        """Count one more walk of the switch-over; returns which one this is, from nought."""
-        self.walks += 1
-        return self.walks - 1
-
-    async def beside_page(self, *, after: str, limit: int) -> tuple[list[str], str, bool]:
+    async def beside_page(
+        self, *, after: str, limit: int, again: bool = True
+    ) -> tuple[list[str], str, bool]:
         """A page of the files the set written beside has still to describe, by id after `after`:
         the files, the key of the next page, and whether this was the last. Hidden files are
-        among them: the library is described whole."""
+        among them: the library is described whole. The ones tried before only `again`."""
         lack = await self.beside_lack()
         if lack is None:
             return [], after, True
         page = await self._content.lacking_page([lack], after=after or None, limit=limit)
-        return page.ids, page.last, page.done
+        if again:
+            return page.ids, page.last, page.done
+        reach = await self._content.reach_of(page.ids, VerdictProduct.MEANING)
+        untried = [one for one in page.ids if reach.get(one) is Reach.OPEN]
+        return untried, page.last, page.done
+
+    async def beside_waiting(self) -> tuple[bool, list[str]]:
+        """Whether a file the switch waits for has not been tried yet, and else the ones that were:
+        both empty once the new set has described every file it can."""
+        tried: list[str] = []
+        after, done = "", False
+        while not done:
+            page, after, done = await self.beside_page(after=after, limit=WAITING_PAGE)
+            reach = await self._content.reach_of(page, VerdictProduct.MEANING)
+            if Reach.OPEN in reach.values():
+                return True, []
+            tried += [one for one in page if reach.get(one) is Reach.TRIED]
+        return False, tried
+
+    async def not_described_beside(self, asset_id: str) -> None:
+        """Write down that a task could not describe this file with the new set: tried, so no
+        walk after a walk hands it out, until a scan sees the file again."""
+        await self._give_up(
+            asset_id,
+            code="not_described",
+            reason="Describing this file with the new Smart Search models failed.",
+            transient=True,
+        )
 
     async def beside_left(self, live: Sequence[str]) -> Split:
         """What the switch-over has still to describe, for the Activity row: the files, and of
@@ -780,7 +844,6 @@ class SemanticService:
             return False
         began = await self._records.begin_beside(weights.STANDARD)
         self._library_set = None
-        self.walks = 0
         await self.note_needs()
         log.info("semantic.switch.begun", began=began)
         return began

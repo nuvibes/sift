@@ -87,6 +87,11 @@ _LACKS_DESCRIPTION = (
     " AND i.indexed_at >= COALESCE(a.probed_at, 0) * 1000)"
 )
 
+#: Described by this model at any time, also before the file was last read.
+_EVER_DESCRIBED = (
+    "EXISTS (SELECT 1 FROM semantic_indexed e WHERE e.asset_id = a.id AND e.revision = ?)"
+)
+
 #: When as well as which model: "already done" holds only for a file not read again since.
 _DESCRIBED = (
     "SELECT revision, frames, indexed_at FROM semantic_indexed WHERE asset_id = ? AND revision = ?"
@@ -227,9 +232,8 @@ class Records:
         return bool(cursor.rowcount)
 
     async def held_back(self, reading: str, target: str) -> int:
-        """How many files `reading` described and `target` has not: what a switch waits for.
-        Every one, whether its copy is there to read now or not, and whatever was said about it:
-        a file on a share that is away must not leave search by a switch nobody pressed."""
+        """How many files `reading` described and `target` has not, whatever keeps them from it:
+        the ones a switch waits for and the ones it does not (`ContentStore.reach_of`)."""
         row = await self._database.fetch_one(_HELD_BACK, (reading, target))
         return int(row["total"]) if row is not None else 0
 
@@ -259,6 +263,10 @@ class Records:
     def lack(self, revision: str) -> Lack:
         """Not described by this model, as a condition for the content store's library count."""
         return Lack(_LACKS_DESCRIPTION, (revision,))
+
+    def ever(self, revision: str) -> Lack:
+        """Described by this model, however long ago, as a condition beside `lack`'s."""
+        return Lack(_EVER_DESCRIBED, (revision,))
 
     async def settled_ids(self, revision: str) -> set[str]:
         """The files this model already described, compared in memory, never joined to assets."""

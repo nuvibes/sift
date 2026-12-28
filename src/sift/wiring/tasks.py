@@ -198,6 +198,9 @@ def _governs(queue: JobQueue, hub: settings_hub.SettingsService) -> dict[str, tu
             media_jobs.REMUX,
         ),
         "enrichment": (stash_boxes.STASH_SCAN,),
+        # Moving a library to the new models: what no press of its own asked for keeps to the When
+        # of describing.
+        "smart-search": (semantic.SEMANTIC_SWITCH, semantic.SEMANTIC_DESCRIBE_BESIDE),
         # A subscribed address's check waits for quiet hours when looking for faces does.
         "faces": (faces.FACE_SUBSCRIPTION_CHECK,),
         # A file's lookup, queued where its pairing settles: held to quiet hours by the claim when
@@ -330,7 +333,7 @@ class _Builds:
 
 
 def _carrying_on(app: FastAPI, queue: JobQueue, build: tasks.Starter) -> tasks.Starter:
-    """Smart Search's press: its Build, and the walk of a switch-over a cancel holds."""
+    """Smart Search's press: its Build, and the walk of a switch-over no task is queued for."""
 
     async def start(at: str, viewer: Viewer, only: tasks.Selection = tasks.EVERYTHING) -> list[str]:
         meaning = wiring.part_of_app(app, semantic.SERVICE)

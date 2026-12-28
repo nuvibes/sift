@@ -40,8 +40,11 @@ class SemanticSwitch(Wire):
     seconds_high: int | None = None
     running_jobs: int = 0
     clearing: int = 0
-    #: Files the switch waits for once its tasks are done, of those this viewer may see; 0 before.
+    #: With no task of it left, of the files this viewer may see (`service.HeldBack`); 0 before.
     held_back: int = 0
+    untried: int = 0
+    gone: int = 0
+    unreadable: int = 0
     #: The file, where it is one.
     held_back_file: HeldBackFile | None = None
     #: Whether the switch waits, and for no file this viewer may see.

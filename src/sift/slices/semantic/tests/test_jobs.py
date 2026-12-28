@@ -25,6 +25,7 @@ import pytest
 from sift.kernel.jobs.queue import JobCanceled
 from sift.kernel.ledger import Actor
 from sift.slices.semantic import jobs as semantic_jobs
+from sift.slices.semantic.records import LibrarySet
 from sift.slices.semantic.service import Readiness
 
 pytestmark = pytest.mark.unit
@@ -103,6 +104,9 @@ class Recording:
     async def describe_asset(self, asset_id: str) -> int:
         self.described.append(asset_id)
         return self.frames
+
+    async def library_set(self) -> LibrarySet:
+        return LibrarySet(reading="standard")
 
     async def install_models(
         self, *, progress: Any = None, force: bool = False, on_file: Any = None

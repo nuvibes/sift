@@ -309,6 +309,20 @@ class Within:
     params: tuple[Any, ...] = ()
 
 
+class Reach(StrEnum):
+    """Whether a pass can make one product for a file now, and what is in the way when not."""
+
+    #: No copy of it is there: deleted, or moved out of every library folder.
+    GONE = "gone"
+    #: The pass gave up on it for good.
+    REFUSED = "refused"
+    #: Not read yet, or to be read again: the import that reads it does the rest.
+    UNREAD = "unread"
+    #: The pass tried it and could not: a share away, a task that failed. A scan clears it.
+    TRIED = "tried"
+    OPEN = "open"
+
+
 #: Where a walk of the library has reached: the last file handed out, as (added_at, id).
 PageKey = tuple[int, str]
 

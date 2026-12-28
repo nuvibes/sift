@@ -906,6 +906,36 @@ async def test_a_verdict_is_written_once_per_file_and_product_and_can_be_taken_b
     assert await store.verdict_of(one, VerdictProduct.FACES) is not None
 
 
+async def test_what_keeps_a_file_from_a_pass_is_one_answer_each(
+    content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    """A file that is gone is that first, whatever was said about it; a verdict of another product
+    is nobody else's."""
+    faces = VerdictProduct.FACES
+    made = {}
+    for name in ("gone", "refused", "unread", "tried", "open"):
+        made[name] = await _read_video(content_store, name)
+        if name != "gone":
+            await content_store.add_location(
+                asset_id=made[name], root_id=library_root.id, rel_path=f"{name}.mp4"
+            )
+    for name, transient in (("gone", False), ("refused", False), ("tried", True)):
+        await content_store.record_verdict(
+            made[name], faces, code="x", reason="y", transient=transient
+        )
+    await content_store.record_verdict(
+        made["open"], VerdictProduct.THUMBNAILS, code="x", reason="y"
+    )
+    await content_store._db.execute(
+        "UPDATE assets SET probed_at = NULL WHERE id = ?", (made["unread"],)
+    )
+
+    reach = await content_store.reach_of([*made.values(), "nobody"], faces)
+
+    assert reach == {asset_id: name for name, asset_id in made.items()}
+    assert await content_store.reach_of([], faces) == {}
+
+
 async def test_trying_fingerprints_again_offers_the_files_left_empty_and_no_other(
     content_store: ContentStore, library_root: LibraryRoot
 ) -> None:

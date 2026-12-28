@@ -8286,7 +8286,7 @@ export interface paths {
         };
         /**
          * Read Held Back
-         * @description The files the switch to the new models waits for, a page at a time.
+         * @description The files tried with the new models and not described, a page at a time.
          */
         get: operations["read_held_back_api_semantic_switch_held_back_get"];
         put?: never;
@@ -24660,6 +24660,11 @@ export interface components {
             /** Found First Now */
             found_first_now: number;
             /**
+             * Gone
+             * @default 0
+             */
+            gone: number;
+            /**
              * Held Back
              * @default 0
              */
@@ -24693,6 +24698,16 @@ export interface components {
              * @default false
              */
             under_way: boolean;
+            /**
+             * Unreadable
+             * @default 0
+             */
+            unreadable: number;
+            /**
+             * Untried
+             * @default 0
+             */
+            untried: number;
             /** Waiting */
             waiting: number | null;
         };

@@ -28402,6 +28402,11 @@
             "title": "Found First Now",
             "type": "number"
           },
+          "gone": {
+            "default": 0,
+            "title": "Gone",
+            "type": "integer"
+          },
           "held_back": {
             "default": 0,
             "title": "Held Back",
@@ -28467,6 +28472,16 @@
             "title": "Under Way",
             "type": "boolean"
           },
+          "unreadable": {
+            "default": 0,
+            "title": "Unreadable",
+            "type": "integer"
+          },
+          "untried": {
+            "default": 0,
+            "title": "Untried",
+            "type": "integer"
+          },
           "waiting": {
             "anyOf": [
               {
@@ -28494,6 +28509,9 @@
           "running_jobs",
           "clearing",
           "held_back",
+          "untried",
+          "gone",
+          "unreadable",
           "held_back_file",
           "held_back_unseen",
           "on_hold"
@@ -59131,7 +59149,7 @@
     },
     "/api/semantic/switch/held-back": {
       "get": {
-        "description": "The files the switch to the new models waits for, a page at a time.",
+        "description": "The files tried with the new models and not described, a page at a time.",
         "operationId": "read_held_back_api_semantic_switch_held_back_get",
         "parameters": [
           {

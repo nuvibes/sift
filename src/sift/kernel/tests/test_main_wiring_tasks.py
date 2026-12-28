@@ -232,7 +232,7 @@ async def test_run_now_builds_only_the_products_that_can_run_and_says_why_when_n
     assert started == [["thumbnails"], ["meaning"], []]
 
 
-async def test_run_now_for_smart_search_also_carries_on_a_switch_over_on_hold(
+async def test_run_now_for_smart_search_also_carries_on_a_switch_over_at_rest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from sift.kernel.jobs.quiet_hours import AT_QUIET
@@ -256,6 +256,16 @@ async def test_run_now_for_smart_search_also_carries_on_a_switch_over_on_hold(
 
     assert await handed["starters"]["smart-search"](AT_QUIET, _PRESSER) == ["run-meaning", "walk"]
     assert asked == [("meaning", "u1", AT_QUIET)]
+
+
+async def test_describing_with_the_new_models_keeps_to_the_when_of_describing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A start hands thousands of files out by itself: with quiet hours chosen, they wait."""
+    handed, _queue = await _built_tasks(monkeypatch, _Hub(), products=_Products())
+
+    governed = set(handed["governs"]["smart-search"])
+    assert governed == {"semantic_switch", "semantic_describe_beside"}
 
 
 async def test_run_now_for_enrichment_is_refused_while_off_or_with_nobody_to_ask(

@@ -14,9 +14,11 @@ from sift.slices.semantic.jobs import (
     SEMANTIC_CLEAR,
     SEMANTIC_DESCRIBE,
     SEMANTIC_DESCRIBE_BESIDE,
+    SEMANTIC_SWITCH,
     SEMANTIC_WHOLE_PICTURE,
     carry_on,
     register_handlers,
+    resume,
 )
 from sift.slices.semantic.jobs import (
     describe as describe_file,
@@ -62,6 +64,7 @@ __all__ = [
     "SEMANTIC_CLEAR",
     "SEMANTIC_DESCRIBE",
     "SEMANTIC_DESCRIBE_BESIDE",
+    "SEMANTIC_SWITCH",
     "SEMANTIC_WHOLE_PICTURE",
     "SERVICE",
     "STORE",
@@ -81,6 +84,7 @@ __all__ = [
     "describes_together",
     "frame_requests",
     "register_handlers",
+    "resume",
     "router",
 ]
 

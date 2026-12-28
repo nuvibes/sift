@@ -179,6 +179,9 @@ class _Meaning:
     async def clearing_owed(self) -> bool:
         return self.clearing
 
+    async def enabled(self) -> bool:
+        return False
+
 
 @pytest.mark.parametrize("clearing", [True, False])
 async def test_descriptions_of_a_set_no_longer_read_are_cleared_behind_a_press(
@@ -204,6 +207,28 @@ async def test_descriptions_of_a_set_no_longer_read_are_cleared_behind_a_press(
     assert meaning.noted == 1
     assert queue.asked == ([semantic.SEMANTIC_CLEAR] if clearing else [])
     assert queue.priorities == [BACKGROUND_PRIORITY] * len(queue.asked)
+
+
+@pytest.mark.parametrize(("when", "asked"), [("work", 1), ("quiet", 1), ("press", 0)])
+async def test_a_start_goes_on_with_the_new_models_unless_describing_runs_only_when_pressed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, when: str, asked: int
+) -> None:
+    resumed: list[object] = []
+
+    async def resume(_queue: object, service: object) -> bool:
+        resumed.append(service)
+        return True
+
+    monkeypatch.setattr(semantic, "resume", resume)
+    meaning = _Meaning(clearing=False)
+
+    await catch_up._sets_owed(
+        _SettledQueue(),  # type: ignore[arg-type]
+        _Hub(**{"tasks.smart-search.when": when}),  # type: ignore[arg-type]
+        meaning,  # type: ignore[arg-type]
+    )
+
+    assert resumed == [meaning] * asked
 
 
 # --- the public address and who a session belongs to

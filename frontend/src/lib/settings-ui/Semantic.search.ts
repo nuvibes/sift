@@ -144,18 +144,41 @@ export function switchProgress(going: SemanticSwitch): { fraction: number | null
 	};
 }
 
-/** The pass has walked its last and files Smart Search finds now are still not described with
- * the new models: Sift never switches past them by itself. One file is named in front of it. */
-export const HELD_BACK_ONE =
-	"couldn't be described with the new models, and may be on a drive that isn't connected. Switch now to use the new models anyway, and this file is described once Sift can open the file.";
+const OR_SWITCH = 'or Switch now to use the new models anyway.';
+
+/** Files tried with the new models and not described: Sift never switches past them by itself.
+ * One file is named in front of it. */
+export const HELD_BACK_ONE = `couldn't be described with the new models, and may be on a drive that isn't connected. Press Describe again to try the file again, ${OR_SWITCH}`;
 
 export function switchHeldBack(files: number): string {
-	return `${filesSaid(files)} Smart Search finds now couldn't be described with the new models, and may be on a drive that isn't connected. Switch now to use the new models anyway, and those files are described once Sift can open them.`;
+	return `${filesSaid(files)} couldn't be described with the new models, and may be on a drive that isn't connected. Press Describe again to try them again, ${OR_SWITCH}`;
 }
 
-/** The same where no file it waits for can be shown to this user: no count and no name. */
-export const HELD_BACK_UNSEEN =
-	"Sift couldn't describe every file with the new models. Switch now to use the new models anyway, and the rest are described once Sift can open them.";
+/** Files the new models have never tried, with no task queued for them. */
+export function switchUntried(files: number): string {
+	const [are, them] = files === 1 ? ["isn't", 'it'] : ["aren't", 'them'];
+	return `${filesSaid(files)} ${are} described with the new models yet, and nothing is queued for ${them}. Press Describe again to describe ${them}, ${OR_SWITCH}`;
+}
+
+/** Where no file it waits for can be shown to this user: no count and no name. */
+export const HELD_BACK_UNSEEN = `Some files aren't described with the new models yet. Press Describe again to describe them, ${OR_SWITCH}`;
+
+/** The files the switch leaves behind, by why, or null for none. */
+export function switchNotWaitedFor(gone: number, unreadable: number): string | null {
+	const said: string[] = [];
+	if (gone > 0)
+		said.push(
+			`${filesSaid(gone)} that ${gone === 1 ? 'is' : 'are'} no longer in your library folders`
+		);
+	if (unreadable > 0) said.push(`${filesSaid(unreadable)} that it can't read`);
+	return said.length > 0 ? `Sift doesn't wait for ${said.join(' or ')}.` : null;
+}
+
+/** Whether files wait with no task for them, so Describe again is the press to offer. */
+export function switchWaits(over: SemanticSwitch): boolean {
+	const waits = over.untried > 0 || over.held_back > 0 || over.held_back_unseen;
+	return over.on_hold || (over.running_jobs === 0 && waits);
+}
 
 export const HELD_BACK_PAGE = {
 	title: "Files the new models couldn't describe",
