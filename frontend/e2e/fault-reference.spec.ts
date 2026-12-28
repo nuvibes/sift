@@ -161,6 +161,10 @@ for (const viewport of [
 				.or(page.getByRole('button', { name: 'Tasks and Activity' }))
 				.first()
 				.click();
+			// A phone slides the section in from the side. A press made while its tabs are still off
+			// the screen is one no finger can make, and the scroll that brings them into reach is
+			// then the test's own, not the page's.
+			await expect(page.getByRole('tab', { name: 'Logs' })).toBeInViewport({ ratio: 1 });
 			await page.getByRole('tab', { name: 'Logs' }).click();
 
 			await expect(theLines(page).locator('.line')).toHaveCount(logs === 'one log' ? 120 : 121);
