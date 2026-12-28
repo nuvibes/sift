@@ -522,7 +522,7 @@ export function describeCloseness(candidate: { method: string; distance: number 
 }
 
 /** The four rungs, closest first. The only words this screen uses for likeness. */
-const HOW_ALIKE = ['Identical', 'Almost identical', 'Very similar', 'Similar'] as const;
+const HOW_ALIKE = ['Looks the same', 'Almost identical', 'Very similar', 'Similar'] as const;
 
 /* Where each rung turns over, and it is the CLOSENESS DIAL'S own table. */
 const TURNS_OVER = [0, 2, 4] as const;

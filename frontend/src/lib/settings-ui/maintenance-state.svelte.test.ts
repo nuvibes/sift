@@ -503,7 +503,7 @@ describe('saying how alike a group is', () => {
 		/* A phrase per scale (a photograph "Nearly identical", a video "Almost certainly the
 		   same", a GIF "26 of 30 frames match") has no order anybody can see between them, and
 		   some are a sentence about confidence rather than about likeness. */
-		const rungs = ['Identical', 'Almost identical', 'Very similar', 'Similar'];
+		const rungs = ['Looks the same', 'Almost identical', 'Very similar', 'Similar'];
 		for (const method of ['phash', 'video_phash', 'videohash']) {
 			for (let distance = 0; distance < 12; distance += 1) {
 				expect(rungs).toContain(describeCloseness(alike(method, distance)));
@@ -512,16 +512,16 @@ describe('saying how alike a group is', () => {
 	});
 
 	it('puts zero at the top rung on every scale', () => {
-		expect(describeCloseness(alike('phash', 0))).toBe('Identical');
-		expect(describeCloseness(alike('video_phash', 0))).toBe('Identical');
-		expect(describeCloseness(alike('videohash', 0))).toBe('Identical');
+		expect(describeCloseness(alike('phash', 0))).toBe('Looks the same');
+		expect(describeCloseness(alike('video_phash', 0))).toBe('Looks the same');
+		expect(describeCloseness(alike('videohash', 0))).toBe('Looks the same');
 	});
 
 	it('turns over exactly where the closeness dial does', () => {
 		/* The dial has four positions and the server gives each a figure per fingerprint: 0, 2,
 		   4 and the widest. */
 		for (const method of ['phash', 'video_phash', 'videohash']) {
-			expect(describeCloseness(alike(method, 0))).toBe('Identical');
+			expect(describeCloseness(alike(method, 0))).toBe('Looks the same');
 			expect(describeCloseness(alike(method, 2))).toBe('Almost identical');
 			expect(describeCloseness(alike(method, 3))).toBe('Very similar');
 			expect(describeCloseness(alike(method, 4))).toBe('Very similar');

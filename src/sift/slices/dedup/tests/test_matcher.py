@@ -13,6 +13,8 @@ from typing import Any
 import pytest
 
 from sift.kernel.content.duplicates import Fingerprint
+from sift.kernel.settings_registry import get_registered
+from sift.slices.dedup import LEVEL_KEY
 from sift.slices.dedup import matcher as matcher_module
 from sift.slices.dedup.matcher import (
     BATCH_PAIRS,
@@ -609,4 +611,15 @@ def test_two_loops_of_the_same_two_frames_in_other_measures_are_compared_and_tur
     assert (
         matcher._frames_apart("".join([one] * 15 + [two] * 15), "".join([one] * 25 + [two] * 5))
         == 10
+    )
+
+
+def test_the_dial_says_the_four_words_the_list_says() -> None:
+    """The top one is about looks: a fingerprint that matches is not the same bytes."""
+    declared = get_registered(LEVEL_KEY)
+    assert declared is not None and declared.choice_labels == (
+        "Exact: looks the same",
+        "High: almost identical",
+        "Medium: very similar",
+        "Low: similar",
     )

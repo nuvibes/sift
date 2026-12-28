@@ -71,11 +71,11 @@ Deletes quarantined files once they are older than the number of days you set.
 
 Choose how close two files must be before Sift shows them as duplicates.
 
-Choose Exact to see only files that look identical, and Low to see files that are merely similar. Lower levels find more duplicates and show more pairs that aren't. For a GIF, Low allows 6 of its 30 frames to differ.
+Choose Exact to see only files that look the same, and Low to see files that are merely similar. Lower levels find more duplicates and show more pairs that aren't. For a GIF, Low allows 6 of its 30 frames to differ.
 
 - **Path**: [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level)
 - **Default**: Medium: very similar
-- **Choices**: Exact: identical, High: almost identical, Medium: very similar, Low: similar
+- **Choices**: Exact: looks the same, High: almost identical, Medium: very similar, Low: similar
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="dedup.keep"></a>

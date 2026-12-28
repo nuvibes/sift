@@ -464,9 +464,9 @@ describe('the mark, which is the whole inversion', () => {
 		});
 
 		expect(shown.querySelectorAll('.groups > li')).toHaveLength(2);
-		/* Both say "Identical", which is the likeness vocabulary doing its job: the two are equally
-		   alike and the METHOD that measured them is not something a reader has to decode. What is
-		   under test here is that both cards are DRAWN, which the count above is. */
+		/* Both say "Looks the same", which is the likeness vocabulary doing its job: the two are
+		   equally alike and the METHOD that measured them is not something a reader has to decode.
+		   What is under test here is that both cards are DRAWN, which the count above is. */
 		expect(shown.querySelectorAll('.groups header .chip')).toHaveLength(2);
 	});
 
@@ -694,7 +694,7 @@ describe('copying details to the duplicates', () => {
 		});
 
 		expect(shown.querySelector('.standing')?.textContent).toContain(
-			'4 duplicates can take the details of an identical copy.'
+			'4 duplicates can take the details of a copy that looks the same.'
 		);
 		expect(shown.textContent).toContain('Copy details');
 	});
@@ -718,6 +718,7 @@ describe('copying details to the duplicates', () => {
 
 		const said = document.body.textContent ?? '';
 		expect(said).toContain('1 file in 1 group');
+		expect(said).toContain('gain the person or Site already on a copy that looks the same.');
 		expect(said).toContain('Nothing is deleted');
 		expect(said).toContain('Copy details to the duplicates?');
 		expect(shared.carryEverywhere).not.toHaveBeenCalled();

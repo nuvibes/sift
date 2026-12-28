@@ -356,7 +356,7 @@
 		await reread(false);
 	}
 
-	/** Copy details from each duplicate's identical copy; nothing deleted, each write undoable. */
+	/** Copy details from a copy that looks the same; nothing deleted, each write undoable. */
 	async function doCarry() {
 		const outcome = await view.carryEverywhere();
 		problem = typeof outcome === 'string' ? outcome : undefined;
@@ -413,7 +413,7 @@
 				: '';
 		const carry =
 			view.carry.files > 0
-				? ` ${counted(view.carry.files)} ${view.carry.files === 1 ? 'duplicate' : 'duplicates'} can take the details of an identical copy.`
+				? ` ${counted(view.carry.files)} ${view.carry.files === 1 ? 'duplicate' : 'duplicates'} can take the details of a copy that looks the same.`
 				: '';
 		return `${groups}. Sift chose the copy to keep in ${counted(chose)} of them.${needs}${carry}`;
 	});
@@ -501,7 +501,7 @@
 			{/if}
 			{#if view.carry.files > 0}
 				<!--
-				Identical copies where one carries a person or a Site; the count is the whole
+				Copies that look the same, where one carries a person or a Site; the count is the whole
 				library's.
 				-->
 				<Button
@@ -779,7 +779,7 @@
 <ConfirmDialog
 	bind:open={carryOpen}
 	title="Copy details to the duplicates?"
-	consequence={`${counted(view.carry.files)} ${view.carry.files === 1 ? 'file' : 'files'} in ${counted(view.carry.groups)} ${view.carry.groups === 1 ? 'group' : 'groups'} gain the person or Site their identical copy already has. Nothing is deleted, and you can undo each file separately in History, under Decisions.`}
+	consequence={`${counted(view.carry.files)} ${view.carry.files === 1 ? 'file' : 'files'} in ${counted(view.carry.groups)} ${view.carry.groups === 1 ? 'group' : 'groups'} gain the person or Site already on a copy that looks the same. Nothing is deleted, and you can undo each file separately in History, under Decisions.`}
 	confirmLabel="Copy details"
 	onconfirm={doCarry}
 />

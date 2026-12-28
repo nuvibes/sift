@@ -608,7 +608,9 @@ describe('Copy details', () => {
 	it('is asked first, then tells every duplicate and recounts', async () => {
 		carry = { groups: 1, files: 3 };
 		await draw();
-		expect(words(host)).toContain('3 duplicates can take the details of an identical copy.');
+		expect(words(host)).toContain(
+			'3 duplicates can take the details of a copy that looks the same.'
+		);
 		await press('Copy details');
 		expect(sent()).toEqual([]);
 		carry = { groups: 0, files: 0 };

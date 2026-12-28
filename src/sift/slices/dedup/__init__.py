@@ -113,7 +113,7 @@ register_setting(
     # same figures. So a queue read at High shows nothing worse than "Almost identical", and the
     # dial says so before it is moved.
     choice_labels=(
-        "Exact: identical",
+        "Exact: looks the same",
         "High: almost identical",
         "Medium: very similar",
         "Low: similar",
@@ -122,7 +122,7 @@ register_setting(
     label="How similar duplicates must be",
     help="Choose how close two files must be before Sift shows them as duplicates.",
     disclosure=(
-        "Choose Exact to see only files that look identical, and Low to see files that are merely "
+        "Choose Exact to see only files that look the same, and Low to see files that are merely "
         "similar. Lower levels find more duplicates and show more pairs that aren't. For a GIF, "
         "Low allows 6 of its 30 frames to differ."
     ),
