@@ -96,7 +96,7 @@ class DedupQueue:
             verb_one="group that looks alike",
             decision=(
                 "Files that look alike, in groups. Sift marks the copy to keep, and you confirm a "
-                "page at a time."
+                "group or a page at a time."
                 + (
                     f" {needs} {'group needs' if needs == 1 else 'groups need'} you to choose the "
                     "copy."

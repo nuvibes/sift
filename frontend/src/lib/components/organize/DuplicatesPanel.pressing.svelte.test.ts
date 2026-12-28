@@ -131,6 +131,75 @@ it('says on each group what goes and what that frees', async () => {
 	expect(words(host)).toContain(`2 files, 1 would be deleted, frees ${formatBytes(3000)}`);
 });
 
+describe('deleting the other copies of one group', () => {
+	it('asks by name, sends that group alone and leaves the rest of the page', async () => {
+		await draw();
+		await press('Keep b-copy.mp4 instead');
+		await press('Delete other copies and keep b-copy.mp4');
+		expect(words(dialog())).toContain('Delete the other copies in this group?');
+		expect(words(dialog())).toContain(
+			`Sift keeps b-copy.mp4 and permanently deletes b.mp4 from your disk, freeing ${formatBytes(1000)}.`
+		);
+		expect(sent()).toHaveLength(0);
+
+		answer = { settled: 1, removed: 1, refused: 0, unknown: 0 };
+		await press('Delete other copies', dialog());
+
+		expect(sent()).toEqual([
+			['/dedup/groups/confirm', { body: { groups: [{ ids: ['b', 'b-copy'], keep: 'b-copy' }] } }]
+		]);
+		expect(toasts.items[0].message).toBe(
+			'Kept b-copy.mp4, and permanently deleted b.mp4 from your disk'
+		);
+	});
+
+	it('counts the files that go where there are several', async () => {
+		queue.groups = [group('a', { files: [file('a'), file('a-2'), file('a-3')] })];
+		await draw();
+		await press('Delete other copies and keep a.mp4');
+		expect(words(dialog())).toContain('Sift keeps a.mp4 and permanently deletes the other 2 files');
+	});
+
+	it('asks about the whole page again after one group was asked about', async () => {
+		await draw();
+		await press('Delete other copies and keep a.mp4');
+		await press('Cancel', dialog());
+		await press('Delete other copies on this page');
+		expect(words(dialog())).toContain('Across 2 groups');
+	});
+
+	it('keeps the file the question named when the list is read again under it', async () => {
+		await draw();
+		await press('Keep b-copy.mp4 instead');
+		await press('Delete other copies and keep b-copy.mp4');
+		libraryChanges.changed();
+		await settle();
+		expect(words(dialog())).toContain('Sift keeps b-copy.mp4 and permanently deletes b.mp4');
+
+		await press('Delete other copies', dialog());
+		expect(sent()).toEqual([
+			['/dedup/groups/confirm', { body: { groups: [{ ids: ['b', 'b-copy'], keep: 'b-copy' }] } }]
+		]);
+	});
+
+	it('deletes nothing when the question is canceled', async () => {
+		await draw();
+		await press('Delete other copies and keep a.mp4');
+		await press('Cancel', dialog());
+		expect(sent()).toHaveLength(0);
+	});
+
+	it('is not offered where nothing is marked to keep, or a file is in Hidden', async () => {
+		queue.groups = [
+			group('a', { keeper: null }),
+			group('b', { files: [file('b'), file('b-copy', { concealed: true })] })
+		];
+		await draw();
+		const labels = [...host.querySelectorAll('button')].map((one) => words(one));
+		expect(labels.filter((one) => one === 'Delete other copies')).toEqual([]);
+	});
+});
+
 describe('confirming the page', () => {
 	it('asks about, and sends, the page as it was when it was pressed', async () => {
 		await draw();

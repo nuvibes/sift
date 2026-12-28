@@ -45,7 +45,7 @@ Two buttons at the end of the tabs open the groups the list leaves out. **Small 
 
 **Near duplicates** shows groups of files that look alike, with the copy Sift would keep marked. Three choices at the top decide the groups. **Which copy to keep** is the rule for the copy. **How similar duplicates must be** is how alike two files must look, and a looser setting shows more pairs immediately, without comparing again. **Largest difference in length** is how far apart two videos' lengths may be.
 
-Click **Keep this one instead** to keep a file in place of Sift's choice, or **Keep all** to keep every file in a group. **Delete other copies on this page** answers every group on the page. **Show groups that need your input** shows only the groups no rule could decide. **Copy details** gives each duplicate the details of its identical copy and deletes nothing.
+Click **Keep this one instead** to keep a file in place of Sift's choice, or **Keep all** to keep every file in a group. **Delete other copies** deletes the rest of one group, and **Delete other copies on this page** answers every group on the page. **Show groups that need your input** shows only the groups no rule could decide. **Copy details** gives each duplicate the details of its identical copy and deletes nothing.
 
 **Exact duplicates** shows the same file, byte for byte, in more than one location. Choose the copy to keep with **Keep this one instead**, then **Delete this copy**. The button at the top deletes every extra copy on the page together. Deleting frees the disk space permanently, and the copy you keep keeps everything recorded about it.
 

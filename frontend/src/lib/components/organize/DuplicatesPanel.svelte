@@ -97,6 +97,8 @@
 	/* What the delete being asked about is of, as it stood at the press: the list can be read again
 	 * under the question, which forgets the marks, and the answer is to what the question named. */
 	let deleting = $state.raw<Marked[]>([]);
+	/* Whether that is one group's own press, or the page's. */
+	let deletingOne = $state(false);
 	let dismissing = $state<Group | null>(null);
 	let dismissOpen = $state(false);
 	let carryOpen = $state(false);
@@ -236,13 +238,20 @@
 		...new Map(files.map((one) => [one.id, one] as const)).values()
 	];
 
-	/** Ask about deleting the other copies of every marked group on the page. */
-	function askToDelete() {
-		deleting = view.marked;
+	/** Ask about deleting the other copies: of this group, or of every marked one on the page. */
+	function askToDelete(group: Group | null) {
+		deletingOne = group !== null;
+		deleting = group ? [view.markedIn(group)] : view.marked;
 		confirmOpen = true;
 	}
 
-	/** What a page confirm did: the files by name only where every one of them went as asked. */
+	/** The file a group keeps, by name. */
+	function keptName({ group, keep }: Marked): string {
+		const kept = group.files.find((one) => one.id === keep);
+		return kept ? nameOf(kept) : '';
+	}
+
+	/** What a confirm did: the files by name only where every one of them went as asked. */
 	function deletedSaid(removed: number, kept: GroupFile[], going: GroupFile[]): ToastWords {
 		if (removed !== going.length)
 			return `Permanently deleted ${counted(removed)} of ${filesSaid(going.length)} from your disk`;
@@ -354,6 +363,10 @@
 		const going = view.goingFrom(deleting);
 		if (going.length === 0) return '';
 		const bytes = going.reduce((total, one) => total + (one.size_bytes ?? 0), 0);
+		if (deletingOne) {
+			const gone = going.length === 1 ? nameOf(going[0]) : `the other ${filesSaid(going.length)}`;
+			return `Sift keeps ${keptName(deleting[0])} and permanently deletes ${gone} from your disk, freeing ${formatBytes(bytes)}. This can't be undone.`;
+		}
 		return (
 			`Across ${counted(deleting.length)} ${deleting.length === 1 ? 'group' : 'groups'}, Sift keeps ` +
 			`the marked file and permanently deletes the other ${going.length} from your disk, ` +
@@ -441,7 +454,7 @@
 				<Button
 					icon="delete"
 					disabled={view.busy || view.marked.length === 0}
-					onclick={askToDelete}
+					onclick={() => askToDelete(null)}
 				>
 					Delete other copies on this page
 				</Button>
@@ -668,6 +681,17 @@
 								>
 									Keep all
 								</Button>
+								{#if keep !== null}
+									<Button
+										tone="ghost"
+										icon="delete"
+										disabled={momentary(view.busy)}
+										aria-label="Delete other copies and keep {keptName(view.markedIn(group))}"
+										onclick={() => askToDelete(group)}
+									>
+										Delete other copies
+									</Button>
+								{/if}
 							</footer>
 						{/if}
 					</DecisionCard>
@@ -679,7 +703,9 @@
 
 <ConfirmDialog
 	bind:open={confirmOpen}
-	title="Delete the other copies on this page?"
+	title={deletingOne
+		? 'Delete the other copies in this group?'
+		: 'Delete the other copies on this page?'}
 	{consequence}
 	confirmLabel="Delete other copies"
 	destructive
@@ -878,7 +904,9 @@
 
 	.groups footer {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: center;
+		gap: var(--space-2);
 	}
 
 	/* The presses of a group on one line at the tiles' foot. */
