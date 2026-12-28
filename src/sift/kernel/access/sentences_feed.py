@@ -205,6 +205,10 @@ _LINKED_USERNAME = (
     "{by} removed {the subjects} from {object}",
 )
 
+#: A folder the scan found under another name or in another place: somebody moved it on the disk,
+#: and Sift recognized it.
+_FOUND_MOVED = "{by} found {the subjects} moved or renamed outside Sift"
+
 #: The line for a verb this build has no template for: true, and says less.
 _SOMETHING = "{by} changed {subjects}"
 
@@ -262,6 +266,8 @@ def _with_task(
     if by != SIFT or task is None or verb in _TASK_SAID_BY_THE_ACT:
         return line
     if (task, object_kind) in NO_TAIL_INTO:
+        return line
+    if verb == "moved" and object_kind is None:
         return line
     box = from_answer_of((payload or {}).get(ANSWER_OF)) if task == VIA_STASH else None
     return said(line, box or TASK_TAIL.get(task, ""))
@@ -344,6 +350,8 @@ def _template(
         origin = " from {object}" if has_object else ""
         over = over_its_size(held.get("target_bytes"), held.get("size_bytes"))
         return f"{{by}} {copy_verb(held.get('operation'))} {{subjects}}{origin}{over}"
+    if verb == "moved" and by == SIFT and not has_object:
+        return _FOUND_MOVED
     if about_guests := _of_guests(verb, object_kind, first_kind, has_object):
         return about_guests
     # An alias taken off a person names the alias. Quoted as it came, and only where it cannot

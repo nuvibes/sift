@@ -589,6 +589,30 @@ def test_an_alias_taken_off_a_person_names_the_alias() -> None:
     )
 
 
+def test_a_folder_a_scan_finds_elsewhere_is_said_as_found_not_moved_by_sift() -> None:
+    """Somebody renamed it on the disk; Sift only recognized it. A move somebody made in Sift, and
+    a Site's move with its new home, keep the act's own words."""
+    folder = say.thing("folder", "f1", "clips/winter")
+    said_as = "Sift found the folder clips/winter moved or renamed outside Sift"
+    payload = {"before": "clips/summer"}
+    in_feed = say.feed_line(
+        "moved", by="Sift", task="folder", subjects=(("folder", folder),), payload=payload
+    )
+    assert in_feed.what == said_as
+    on_page = say.event_said(
+        "moved",
+        by="Sift",
+        task="folder",
+        here=say.VANTAGE_ENTITY,
+        own=folder,
+        about_kind="folder",
+        payload=payload,
+    )
+    assert on_page.what == said_as
+    by_hand = say.feed_line("moved", by="You", subjects=(("folder", folder),), payload=payload)
+    assert by_hand.what == "You moved the folder clips/winter"
+
+
 # --- what a stash-box filled in, named, value by value -----------------------------------------
 
 
