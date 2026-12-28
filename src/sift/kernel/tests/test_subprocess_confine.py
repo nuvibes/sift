@@ -13,6 +13,7 @@ import sys
 import threading
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
@@ -435,6 +436,34 @@ def test_no_tool_is_a_launcher_off_windows(monkeypatch: pytest.MonkeyPatch, fres
 def test_a_share_is_known_as_one() -> None:
     assert confine.is_remote(Path(r"\\server\share\a.mp4"))
     assert not confine.is_remote(Path("relative.mp4"))
+
+
+@pytest.mark.parametrize("real", [r"\\server\share\Films", "Z:\\Films"], ids=["share", "drive"])
+def test_a_local_folder_that_is_a_link_to_a_share_is_known_as_one(
+    monkeypatch: pytest.MonkeyPatch, real: str
+) -> None:
+    """Else the output is staged in a folder the share keeps for one account alone."""
+    calls = SimpleNamespace(GetDriveTypeW=lambda root: 4 if root.startswith("Z:") else 3)
+    monkeypatch.setattr(confine, "_api", lambda: (calls, calls))
+    linked = Path("C:/Library/Films")
+    monkeypatch.setattr(
+        Path, "resolve", lambda self, strict=False: Path(real) if self == linked else self
+    )
+    assert confine.is_remote(linked / "a.mp4")
+    assert not confine.is_remote(Path("C:/Library/Clips/a.mp4"))
+
+
+def test_a_folder_that_cannot_be_followed_is_taken_as_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = SimpleNamespace(GetDriveTypeW=lambda _root: 3)
+    monkeypatch.setattr(confine, "_api", lambda: (calls, calls))
+
+    def refuse(self: Path, strict: bool = False) -> Path:
+        raise OSError("the link leads round to itself")
+
+    monkeypatch.setattr(Path, "resolve", refuse)
+    assert not confine.is_remote(Path("C:/Library/a.mp4"))
 
 
 # --- the refusals, with Windows standing in -------------------------------------------------------

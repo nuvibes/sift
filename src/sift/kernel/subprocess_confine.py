@@ -650,8 +650,20 @@ def _stage(opened: Opened, path: Path) -> bool:
 
 
 def is_remote(path: Path) -> bool:
-    """Whether `path` is on another machine: a UNC path, or a drive letter mapped to a share."""
-    text = str(path)
+    """Whether `path` is on another machine: a UNC path, a drive letter mapped to a share, or a
+    path through a folder that is a link to either."""
+    if _names_a_share(str(path)):
+        return True
+    if _api() is None:
+        return False
+    try:
+        # The folder: the file itself may not be there yet.
+        return _names_a_share(str(path.parent.resolve()))
+    except (OSError, RuntimeError):
+        return False
+
+
+def _names_a_share(text: str) -> bool:
     if text.startswith(("\\\\", "//")):
         return True
     api = _api()
