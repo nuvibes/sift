@@ -275,3 +275,21 @@ async def test_the_undo_of_what_sift_learned_takes_the_pictures_out_and_leaves_t
     named = await store.track(track)
     assert named is not None
     assert (named.person_id, named.attribution) == (person, Attribution.MATCHED)
+
+
+async def test_the_undo_of_a_name_sift_learned_from_takes_the_picture_out_with_the_name(
+    service: FaceService,
+    store: Store,
+    person: str,
+    picture: Ingested,  # noqa: F811
+    temp_db: Database,
+) -> None:
+    (track,) = await _appearances(store, picture.asset.id, [[person_vector(0, 2)]])
+    await _named(store, track, person)
+    assert await _learn(service, person) == 1
+
+    assert await service.unmatch([track], person) == 1
+
+    assert await _learned(temp_db, person) == []
+    asked = await store.track(track)
+    assert asked is not None and asked.attribution is Attribution.SUGGESTED
