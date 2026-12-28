@@ -141,6 +141,23 @@ export class Picker {
 		clearTimeout(clock);
 		if (!this.loading) return;
 		// Not the folder it stood in last time, which the list on its way replaces.
+		this.#leave();
+	}
+
+	/** Stand in a folder chosen before, or on the list of folders for an empty path. One that won't
+	 * open leaves the list with nothing chosen, never the folder stood in until now, and what
+	 * stopped it is returned. */
+	async standIn(path: string): Promise<string | null> {
+		await this.open(path || undefined);
+		// Still loading means a later press moved it on.
+		if (this.loading || this.failed === null) return null;
+		const why = this.failed;
+		this.#leave();
+		await this.open();
+		return why;
+	}
+
+	#leave(): void {
 		this.entries = [];
 		this.files = [];
 		this.breadcrumb = [];

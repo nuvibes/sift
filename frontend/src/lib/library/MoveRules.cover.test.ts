@@ -81,12 +81,18 @@ async function pick(name: string): Promise<void> {
 	flushSync();
 }
 
-/** The sheet's own Back, not the list's, which goes up a folder. */
+/** The sheet's press back a step; the list's Back goes up a folder. */
 function backAStep(): void {
 	[...sheet()!.querySelectorAll<HTMLButtonElement>('.buttons button')]
 		.find((one) => words(one) === MOVE_COPY.back)!
 		.click();
 	flushSync();
+}
+
+/** The folder the sheet's picker stands in, once it has opened. */
+function standing(): string {
+	expect(sheet()!.querySelector('[aria-busy="true"]')).toBeNull();
+	return words(sheet()!.querySelector('.crumbs [aria-current]'));
 }
 
 /** To the second step, with the folder to move to picked. */
@@ -183,6 +189,59 @@ describe('setting a rule', () => {
 		expect(put).not.toHaveBeenCalled();
 	});
 
+	it('stands each step where it was left, and saves the source the sheet showed', async () => {
+		await draw();
+		await chooseBoth();
+		await until(() => expect(standing()).toBe('Shelf'));
+		backAStep();
+		await until(() => expect(standing()).toBe('Fast'));
+		await press(MOVE_COPY.next);
+		await until(() => expect(step()).toBe(MOVE_COPY.to));
+		await until(() => expect(standing()).toBe('Shelf'));
+		await press(MOVE_COPY.save);
+		expect(put).toHaveBeenCalledExactlyOnceWith('/organize/rules', {
+			body: { folder_path: FROM, target_path: TO, timing: 'finished', checked: true }
+		});
+	});
+
+	it('opens the second step afresh when its folder is now the source', async () => {
+		await draw();
+		await chooseBoth();
+		await until(() => expect(standing()).toBe('Shelf'));
+		backAStep();
+		await until(() => expect(standing()).toBe('Fast'));
+		sheet()!.querySelector<HTMLElement>('.entry.up')!.click();
+		await pick('Shelf');
+		await until(() => expect(standing()).toBe('Shelf'));
+		await press(MOVE_COPY.next);
+		await until(() => expect(step()).toBe(MOVE_COPY.to));
+		await until(() => expect(standing()).toBe(''));
+		expect(button(MOVE_COPY.save)!.disabled).toBe(true);
+	});
+
+	it('chooses nothing in place of a source that no longer opens, and says why', async () => {
+		await draw();
+		await chooseBoth();
+		await until(() => expect(standing()).toBe('Shelf'));
+		get.mockImplementation(async (path: string, init?: { query?: { path?: string } }) => {
+			if (path === '/organize/rules') return { rules };
+			if (init?.query?.path === FROM) throw new ApiError(404, 'x', "That folder isn't there.");
+			return listing(init?.query?.path);
+		});
+		backAStep();
+		await until(() => expect(words(sheet())).toContain("That folder isn't there."));
+		await until(() => expect(standing()).toBe(''));
+		expect(button(MOVE_COPY.next)!.disabled).toBe(true);
+	});
+
+	it('names the press back a step apart from the one up a folder', async () => {
+		await draw();
+		await chooseBoth();
+		expect(words(sheet()!.querySelector('.entry.up'))).toContain('Back');
+		const foot = [...sheet()!.querySelectorAll('.buttons button')].map((one) => words(one));
+		expect(foot).toEqual(['Back to the original folder', 'Save']);
+	});
+
 	it('takes both folders from the dialog of the desktop app', async () => {
 		vi.spyOn(bridge, 'canChooseFolder').mockReturnValue(true);
 		const choose = vi
@@ -248,6 +307,7 @@ describe('a folder to move to that is not in the library', () => {
 		await until(() => expect(button(MOVE_COPY.addTarget)).toBeDefined());
 		backAStep();
 		await until(() => expect(step()).toBe(MOVE_COPY.from));
+		await until(() => expect(standing()).toBe('Fast'));
 		sheet()!.querySelector<HTMLElement>('.entry.up')!.click();
 		await pick('Fast');
 		await press(MOVE_COPY.next);

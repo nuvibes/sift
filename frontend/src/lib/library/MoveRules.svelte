@@ -20,6 +20,9 @@
 	/* Two steps over one picker: the folder whose files move, then where they go. */
 	let step = $state<'from' | 'to'>('from');
 	let from = $state('');
+	/* Where the second step opened, and where it was left once walked on from there. */
+	let toOpenedAt = '';
+	let toLeftAt: string | null = null;
 	let timing = $state<Timing>('finished');
 	let checked = $state(true);
 	let problem = $state<string | null>(null);
@@ -30,6 +33,7 @@
 	async function begin() {
 		step = 'from';
 		from = '';
+		toLeftAt = null;
 		timing = 'finished';
 		checked = true;
 		problem = null;
@@ -38,7 +42,8 @@
 	}
 
 	/* The second step opens on the folder the first one's is in, so a target beside the source is
-	   one press away and the source is not offered as its own target. */
+	   one press away and the source is not offered as its own target; gone back from and come to
+	   again, it stands where it was left. */
 	async function next(chosen = picker.selected?.path) {
 		if (!chosen) return;
 		const stoodIn = chosen === picker.selected?.path;
@@ -46,8 +51,23 @@
 		problem = null;
 		rules.targetOutside = false;
 		step = 'to';
+		if (toLeftAt !== null && toLeftAt !== chosen) {
+			problem = await picker.standIn(toLeftAt);
+			return;
+		}
+		toLeftAt = null;
 		if (stoodIn) await picker.up();
 		else await picker.open(picker.path || undefined);
+		toOpenedAt = picker.path;
+	}
+
+	/* The two steps share one picker, and Next takes the folder it stands in: it goes back to the
+	   source, or the folder the second step was left in would be taken for it. */
+	async function back() {
+		if (!picker.loading) toLeftAt = picker.path === toOpenedAt ? null : picker.path;
+		step = 'from';
+		problem = null;
+		problem = await picker.standIn(from);
 	}
 
 	async function save(chosen = picker.selected?.path) {
@@ -153,7 +173,7 @@
 	{#snippet footer({ Cancel })}
 		<div class="buttons">
 			{#if step === 'to'}
-				<Button tone="quiet" onclick={() => (step = 'from')}>{MOVE_COPY.back}</Button>
+				<Button tone="quiet" onclick={() => void back()}>{MOVE_COPY.back}</Button>
 				{#if rules.targetOutside}
 					<Hint
 						onlyWhy

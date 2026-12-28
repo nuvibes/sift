@@ -24,7 +24,7 @@ export const MOVE_COPY = {
 	to: 'Move files to',
 	toHelp: 'Any folder in your library, on any drive. The folders below stay as they are.',
 	next: 'Next',
-	back: 'Back',
+	back: 'Back to the original folder',
 	save: 'Save',
 	addTarget: 'Add as a library folder',
 	when: 'When',
