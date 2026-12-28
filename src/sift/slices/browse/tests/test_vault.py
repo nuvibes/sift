@@ -64,7 +64,7 @@ def test_a_concealed_asset_serves_no_bytes_of_any_kind(
 
     saving = client.get(f"/api/assets/{library.shared}/save-to-device")
     assert saving.status_code == 423
-    assert "vault" in saving.json()["detail"].lower()
+    assert "unlock hidden" in saving.json()["detail"].lower()
 
 
 def test_somebody_elses_vault_is_a_plain_404_and_never_the_423(
@@ -80,6 +80,7 @@ def test_somebody_elses_vault_is_a_plain_404_and_never_the_423(
         answer = client.get(f"/api/assets/{library.shared}{suffix}")
         assert answer.status_code == 404, suffix
         assert "vault" not in answer.text.lower(), suffix
+        assert "hidden" not in answer.text.lower(), suffix
 
 
 def test_concealing_a_folder_conceals_what_is_in_it(client: TestClient, library: Library) -> None:

@@ -459,7 +459,7 @@ def test_locking_a_vault_that_was_never_open_is_not_an_error(client: TestClient)
 def test_a_write_to_a_hidden_file_says_so_and_never_ends_the_session(
     client: TestClient, library: Library
 ) -> None:
-    """Every write naming one hidden file answers 423 with the vault's sentence and without
+    """Every write naming one hidden file answers 423 with the sentence about Hidden and without
     `Sift-Locked`, which only the app lock carries and which sends the browser to the lock screen."""
     sign_in_with_pin(client)
     set_asset_vault(client, library.first, True)
@@ -473,7 +473,7 @@ def test_a_write_to_a_hidden_file_says_so_and_never_ends_the_session(
     for answer in writes:
         assert answer.status_code == 423, answer.request.url
         # Compared on content, so the wording can improve.
-        assert "vault" in answer.json()["detail"].lower()
+        assert "unlock hidden" in answer.json()["detail"].lower()
         assert "sift-locked" not in {name.lower() for name in answer.headers}, answer.request.url
 
 
@@ -488,21 +488,21 @@ def test_the_app_lock_is_the_only_423_that_carries_the_mark(client: TestClient) 
     assert shut.headers.get("sift-locked") == "session"
 
 
-def test_moving_or_renaming_a_hidden_file_says_the_vault_rather_than_no_such_file(
+def test_moving_or_renaming_a_hidden_file_says_hidden_rather_than_no_such_file(
     client: TestClient, library: Library
 ) -> None:
-    """Moving or renaming a hidden file says the vault, not "no such file"."""
+    """Moving or renaming a hidden file says it is in Hidden, not "no such file"."""
     sign_in_with_pin(client)
     set_asset_vault(client, library.first, True)
     _placeholder_mode(client)
 
     renamed = client.post(f"/api/assets/{library.first}/rename", json={"name": "new.mp4"})
     assert renamed.status_code == 423
-    assert "vault" in renamed.json()["detail"].lower()
+    assert "unlock hidden" in renamed.json()["detail"].lower()
 
     asked = client.get(f"/api/assets/{library.first}/organize")
     assert asked.status_code == 423
-    assert "vault" in asked.json()["detail"].lower()
+    assert "unlock hidden" in asked.json()["detail"].lower()
 
     # An id naming nothing keeps the plain 404, so this is no existence oracle.
     missing = client.post(f"/api/assets/{NEVER_EXISTED}/rename", json={"name": "new.mp4"})
@@ -519,14 +519,14 @@ def test_deleting_a_hidden_file_offers_the_unlock_rather_than_denying_it_exists(
 
     one = client.request("DELETE", f"/api/assets/{library.first}")
     assert one.status_code == 423
-    assert "vault" in one.json()["detail"].lower()
+    assert "unlock hidden" in one.json()["detail"].lower()
 
     many = client.post("/api/assets/delete", json={"asset_ids": [library.first], "mode": "sift"})
     assert many.status_code == 200
     body = many.json()
     assert body["changed"] == 0
     assert body["skipped"] == 1
-    assert "vault" in (body["reason"] or "").lower()
+    assert "unlock hidden" in (body["reason"] or "").lower()
     assert body["vault_locked"] is True
 
 
@@ -605,7 +605,7 @@ def test_a_file_already_in_the_locked_vault_is_skipped_with_the_unlock_offer(
     body = done.json()
     assert (body["changed"], body["skipped"]) == (1, 1)
     assert body["vault_locked"] is True
-    assert body["reason"] and "vault" in body["reason"].lower()
+    assert body["reason"] and "unlock hidden" in body["reason"].lower()
 
 
 def test_the_single_route_still_answers_with_no_body_at_all(

@@ -397,7 +397,7 @@ def test_a_file_in_the_callers_own_vault_is_skipped_with_the_unlock_offer(
     body = done.json()
     assert (body["changed"], body["skipped"]) == (1, 1)
     assert body["vault_locked"] is True
-    assert body["reason"] and "vault" in body["reason"].lower()
+    assert body["reason"] and "unlock hidden" in body["reason"].lower()
     assert _seen(client, library.shared)["rating"] == 3
 
 

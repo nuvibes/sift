@@ -304,7 +304,7 @@ def _hide_from(client: TestClient, asset_id: str, user_id: str) -> None:
     write(db_path(client), [hidden_row("asset", asset_id, user_id)])
 
 
-def test_the_owner_is_told_the_file_is_in_their_vault_rather_than_that_it_is_gone(
+def test_the_owner_is_told_the_file_is_in_hidden_rather_than_that_it_is_gone(
     client: TestClient, library: Library
 ) -> None:
     """The vault's own user is told 423, since the vault never kept a secret from its PIN holder."""
@@ -314,7 +314,7 @@ def test_the_owner_is_told_the_file_is_in_their_vault_rather_than_that_it_is_gon
     answer = client.get(f"/api/assets/{library.shared}/save-to-device")
 
     assert answer.status_code == 423
-    assert "vault" in answer.json()["detail"].lower()
+    assert "unlock hidden" in answer.json()["detail"].lower()
 
 
 def test_the_head_the_client_asks_first_gives_the_same_answer(

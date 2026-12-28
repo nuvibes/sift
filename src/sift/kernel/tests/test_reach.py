@@ -85,14 +85,14 @@ def test_the_two_reasons_are_different_sentences() -> None:
     assert VAULT_LOCKED != OUT_OF_REACH
 
 
-def test_the_single_item_refusal_is_a_423_that_says_vault() -> None:
-    """The single-item refusal is a 423 whose detail says vault; a HEAD has no body, so the client
+def test_the_single_item_refusal_is_a_423_that_says_hidden() -> None:
+    """The single-item refusal is a 423 whose detail says Hidden; a HEAD has no body, so the client
     reads the status too."""
     refusal = vault_locked()
 
     assert refusal.status_code == status.HTTP_423_LOCKED
     assert refusal.detail == VAULT_LOCKED
-    assert "vault" in str(refusal.detail).lower()
+    assert "unlock hidden" in str(refusal.detail).lower()
 
 
 def test_the_count_of_skipped_items_comes_from_both_piles() -> None:
