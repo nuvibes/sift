@@ -14659,6 +14659,11 @@ export interface components {
              * @default 0
              */
             in_use: number;
+            /**
+             * In Use By Sift
+             * @default false
+             */
+            in_use_by_sift: boolean;
             /** Job Id */
             job_id: string | null;
             /** Left */

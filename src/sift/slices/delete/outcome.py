@@ -9,6 +9,7 @@ from typing import Literal
 
 from sift.kernel.access.job_lines import MOST_KEPT
 from sift.kernel.content import Location
+from sift.slices.delete.unlinking import heard_by_sift
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +40,8 @@ class Removal:
     vault_locked: bool
     #: Files left because another process had one open (by id in `held`); counted in `skipped` too.
     in_use: int = 0
+    #: Whether Sift itself, or a tool it started, is what has them open, as far as is known.
+    in_use_by_sift: bool = False
     #: Files left because they were not where Sift last saw them; counted in `skipped` too.
     moved: int = 0
     held: tuple[str, ...] = ()
@@ -65,6 +68,8 @@ class _Tally:
     many: str | None
     locked: bool
     in_use: int = 0
+    #: As `Removal.in_use_by_sift`; None until a holder is known.
+    by_sift: bool | None = None
     moved: int = 0
     to_forget: list[Location] = field(default_factory=list)
     #: The files `in_use` counts in this stretch, by id, for a caller that tries them again.
@@ -77,6 +82,13 @@ class _Tally:
     hidden: frozenset[str] = frozenset()
     ended: list[str] = field(default_factory=list)
     kept: dict[str, WhyKept] = field(default_factory=dict)
+
+    def in_use_heard(self, error: OSError) -> None:
+        """One more file held open, and what is known of who holds it."""
+        self.in_use += 1
+        heard = heard_by_sift(error)
+        if heard is not None:
+            self.by_sift = heard and self.by_sift is not False
 
     def took(self, asset_id: str) -> None:
         """One more file gone."""
@@ -106,6 +118,7 @@ class _Tally:
             self.many,
             self.locked,
             self.in_use,
+            self.by_sift is True,
             self.moved,
             held=tuple(self.held),
             went=tuple(self.went),

@@ -5065,6 +5065,11 @@
             "title": "In Use",
             "type": "integer"
           },
+          "in_use_by_sift": {
+            "default": false,
+            "title": "In Use By Sift",
+            "type": "boolean"
+          },
           "job_id": {
             "anyOf": [
               {
@@ -5151,6 +5156,7 @@
           "vault_locked",
           "moved",
           "in_use",
+          "in_use_by_sift",
           "other_reason",
           "other_reason_many",
           "left",

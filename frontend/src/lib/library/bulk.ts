@@ -81,7 +81,7 @@ export function announceSkipped(
  * task a large selection was handed to. */
 export type DeleteDone = components['schemas']['DeleteDone'];
 
-/** What a delete kept, by kind, in one toast: moved files, files another program has open, and
+/** What a delete kept, by kind, in one toast: moved files, files a program has open, and
  * any other refusal in the server's words. */
 export function announceKept(done: DeleteDone): void {
 	if (done.skipped <= 0) return;
@@ -115,9 +115,11 @@ export function announceKept(done: DeleteDone): void {
 	if (inUse > 0)
 		said.push([
 			...which('in_use', inUse, inUse === 1 ? 'One file' : `${counted(inUse)} files`),
-			inUse === 1
-				? " is open in another program, so Sift didn't remove it."
-				: " are open in another program, so Sift didn't remove them."
+			`${inUse === 1 ? ' is' : ' are'} open in ${
+				done.in_use_by_sift ? 'Sift, for a task or a player,' : 'another program,'
+			} so Sift didn't remove ${inUse === 1 ? 'it' : 'them'}.${
+				done.in_use_by_sift ? ' Try again in a moment.' : ''
+			}`
 		]);
 	if (other > 0) {
 		const why = reasonFor(

@@ -127,6 +127,20 @@ async def test_the_refusal_blames_another_program_only_where_sift_is_not_what_ho
     done = await deleter.remove_many([held.asset.id], mode="disk", actor=admin)
 
     assert (done.reason, done.reason_many, done.in_use) == (one, many, 1)
+    assert done.in_use_by_sift is (one == service.IN_USE_BY_SIFT)
+
+
+async def test_one_file_of_several_that_another_program_holds_keeps_the_count_on_it() -> None:
+    ours, theirs, unknown = _held(), _held(), _held()
+    ours.__dict__["held_by_sift"], theirs.__dict__["held_by_sift"] = True, False
+    tally = service._Tally(0, 0, None, None, False)
+
+    said = []
+    for error in (unknown, ours, unknown, theirs, ours):
+        tally.in_use_heard(error)
+        said.append(tally.removal().in_use_by_sift)
+
+    assert said == [False, True, True, False, False]
 
 
 async def test_files_of_a_folder_held_by_sift_and_by_another_program_blame_the_other() -> None:

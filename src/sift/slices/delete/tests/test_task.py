@@ -315,6 +315,14 @@ def test_the_note_says_what_went_and_why_the_rest_stayed(
             Removal(1, 2, None, None, False, in_use=2),
             "2 files failed. 2 are open in another program and stayed.",
         ),
+        (
+            Removal(0, 1, None, None, False, in_use=1, in_use_by_sift=True),
+            "1 file failed. 1 file is open in Sift, for a task or a player, and stayed.",
+        ),
+        (
+            Removal(1, 2, None, None, False, in_use=2, in_use_by_sift=True),
+            "2 files failed. 2 are open in Sift, for a task or a player, and stayed.",
+        ),
         (Removal(0, 1, "One can't.", "Those can't.", False), "1 file failed. One can't."),
         (Removal(1, 1_200, None, None, False), "1,200 files failed."),
     ],

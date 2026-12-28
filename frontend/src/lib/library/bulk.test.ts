@@ -111,6 +111,7 @@ describe('naming what a write left out', () => {
 		...done(),
 		moved: 0,
 		in_use: 0,
+		in_use_by_sift: false,
 		other_reason: null,
 		other_reason_many: null,
 		left: [],
@@ -149,6 +150,19 @@ describe('naming what a write left out', () => {
 			"Sift couldn't find a.mp4 in its folder. The next scan looks for it again. " +
 				"b.mp4 and 2 more are open in another program, so Sift didn't remove them. " +
 				"e.mp4 and f.mp4 couldn't be removed. Those are in a ZIP file."
+		);
+	});
+
+	it('blames no other program for files Sift itself has open', () => {
+		announceKept(deleted({ skipped: 2, in_use: 2, in_use_by_sift: true }));
+		expect(words()).toBe(
+			"2 files are open in Sift, for a task or a player, so Sift didn't remove them. " +
+				'Try again in a moment.'
+		);
+		announceKept(deleted({ skipped: 1, in_use: 1, in_use_by_sift: true }));
+		expect(words()).toBe(
+			"One file is open in Sift, for a task or a player, so Sift didn't remove it. " +
+				'Try again in a moment.'
 		);
 	});
 

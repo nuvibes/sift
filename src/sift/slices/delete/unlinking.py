@@ -99,8 +99,14 @@ _BY_SIFT: Final = "held_by_sift"
 def held_by_sift(errors: Sequence[OSError]) -> bool:
     """Whether Sift is what holds these files: every holder that is known is this Sift or a tool it
     started. False where none is known."""
-    known = [one.__dict__[_BY_SIFT] for one in errors if _BY_SIFT in one.__dict__]
+    known = [heard for one in errors if (heard := heard_by_sift(one)) is not None]
     return bool(known) and all(known)
+
+
+def heard_by_sift(error: OSError) -> bool | None:
+    """Whether Sift is what holds this one file, or None where its holders are not known."""
+    heard = error.__dict__.get(_BY_SIFT)
+    return None if heard is None else bool(heard)
 
 
 def held_open(error: OSError) -> bool:

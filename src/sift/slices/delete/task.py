@@ -270,12 +270,13 @@ def _why_kept(removal: Removal, held: Held, *, counted: bool) -> list[Run]:
             )
         )
     if removal.in_use:
+        by = "Sift, for a task or a player," if removal.in_use_by_sift else "another program"
         said.append(
             of(
                 removal.in_use,
                 "in_use",
-                " {n} file is open in another program and stayed.",
-                " {n} are open in another program and stayed.",
+                f" {{n}} file is open in {by} and stayed.",
+                f" {{n}} are open in {by} and stayed.",
             )
         )
     if other > 0:
@@ -300,12 +301,15 @@ def _held_with(carried: object, held: Held) -> dict[str, dict[str, int]]:
     }
 
 
-def _carried(removal: Removal, held: Mapping[str, Mapping[str, int]]) -> dict[str, Any]:
+def _carried(
+    removal: Removal, held: Mapping[str, Mapping[str, int]], *, by_sift: bool | None
+) -> dict[str, Any]:
     """What a stretch came to, as the next one reads it (`_tally_of`)."""
     return {
         "removed": removal.removed,
         "skipped": removal.skipped,
         "in_use": removal.in_use,
+        "by_sift": by_sift,
         "moved": removal.moved,
         "went": list(removal.went),
         "stayed": list(removal.stayed),
@@ -325,6 +329,7 @@ def _tally_of(carried: Mapping[str, Any]) -> _Tally:
         many=carried.get("reason_many") if isinstance(carried.get("reason_many"), str) else None,
         locked=carried.get("vault_locked") is True,
         in_use=_count(carried.get("in_use")),
+        by_sift=carried.get("by_sift") if isinstance(carried.get("by_sift"), bool) else None,
         moved=_count(carried.get("moved")),
         went=_ids(carried.get("went")),
         stayed=_ids(carried.get("stayed")),
@@ -428,7 +433,7 @@ async def _stretch(
         held = _held_with(held, await held_of(deleter, new))
         counted_ended = len(removal.ended)
         counted_kept.update(new.kept)
-        so_far = {**_carried(removal, held), "page": list(page)}
+        so_far = {**_carried(removal, held, by_sift=tally.by_sift), "page": list(page)}
         await asyncio.to_thread(_write_so_far, so_far_at, so_far)
 
     async def journal(location_ids: list[str]) -> None:
@@ -459,6 +464,20 @@ async def _stretch(
     left = standing[reached:]
     if not left:
         await asyncio.to_thread(_write_journal, journal_at, [])
+    return await _ended(context, deleter, tally, held, mode=mode, total=total, left=left)
+
+
+async def _ended(
+    context: JobContext,
+    deleter: Deleter,
+    tally: _Tally,
+    held: Held,
+    *,
+    mode: Mode,
+    total: int,
+    left: list[str],
+) -> _Ended:
+    """What a stretch came to, for its row and for the stretch that goes on with `left`."""
     removal = tally.removal()
     log.info("delete.task_ended", mode=mode, removed=removal.removed, left=len(left))
     said_held = {**held, "left": await deleter.held_among(left)}
@@ -466,12 +485,16 @@ async def _stretch(
     names = _named(removal, title=title, note=note, error=failed)
     handed_back = None
     if left and context.stopping() == STOP_TO_HAND_BACK:
-        handed_back = {"asset_ids": left, "total": total, **_carried(removal, held)}
+        handed_back = {
+            "asset_ids": left,
+            "total": total,
+            **_carried(removal, held, by_sift=tally.by_sift),
+        }
     went_only = Removal(removal.removed, 0, None, None, False, went=removal.went)
     run_again = {
         "asset_ids": [*left, *removal.kept],
         "total": total,
-        **_carried(went_only, {"went": held.get("went", {})}),
+        **_carried(went_only, {"went": held.get("went", {})}, by_sift=None),
     }
     return _Ended(note, failed, names, handed_back, run_again)
 

@@ -193,11 +193,11 @@ IN_USE_MANY: Final = (
 
 #: The same where the program is Sift: closing another program would change nothing.
 IN_USE_BY_SIFT: Final = (
-    "Sift has the file open itself, for a task or a player, so Sift couldn't delete the file. Try "
-    "again in a moment."
+    "Sift has the file open, for a task or a player, so Sift couldn't delete the file. Try again "
+    "in a moment."
 )
 IN_USE_BY_SIFT_MANY: Final = (
-    "Sift has the files open itself, for a task or a player, so Sift couldn't delete the files. "
+    "Sift has the files open, for a task or a player, so Sift couldn't delete the files. "
     "Try again in a moment."
 )
 
@@ -548,8 +548,9 @@ class Deleter:
                 tally.refused(MOVED, MOVED_MANY, asset_id, "moved")
                 continue
             held = held_open(errors[0])
-            tally.in_use += int(held)
-            tally.held.extend([asset_id] if held else [])
+            if held:
+                tally.in_use_heard(errors[0])
+                tally.held.append(asset_id)
             tally.refused(
                 *why_kept(errors[:1]),
                 asset_id,

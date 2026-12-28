@@ -84,6 +84,7 @@ const NOTHING_DONE: DeleteDone = {
 	vault_locked: false,
 	moved: 0,
 	in_use: 0,
+	in_use_by_sift: false,
 	other_reason: null,
 	other_reason_many: null,
 	left: [],
@@ -99,6 +100,10 @@ function addedUp(one: DeleteDone, two: DeleteDone): DeleteDone {
 		vault_locked: one.vault_locked || two.vault_locked,
 		moved: one.moved + two.moved,
 		in_use: one.in_use + two.in_use,
+		// True of the sum only where it is true of every part that kept a file for it.
+		in_use_by_sift:
+			one.in_use + two.in_use > 0 &&
+			[one, two].every((part) => part.in_use === 0 || part.in_use_by_sift),
 		other_reason: one.other_reason ?? two.other_reason,
 		other_reason_many: one.other_reason_many ?? two.other_reason_many,
 		left: [...(one.left ?? []), ...(two.left ?? [])],

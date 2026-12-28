@@ -28,6 +28,7 @@ it('asks for the PIN from what a delete kept', () => {
 		vault_locked: true,
 		moved: 1,
 		in_use: 0,
+		in_use_by_sift: false,
 		other_reason: 'It is in your vault.',
 		other_reason_many: null,
 		left: [],

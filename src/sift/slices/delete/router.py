@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -45,7 +46,7 @@ from sift.slices.delete.service import (
 )
 from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, held_of, record
 from sift.slices.delete.task import start as start_task
-from sift.slices.delete.unlinking import held_open
+from sift.slices.delete.unlinking import held_by_sift, held_open
 
 log = get_logger(__name__)
 
@@ -108,6 +109,7 @@ async def delete_asset(
         held = held_open(error)
         said, _ = why_kept([error])
         kept = Removal(0, 1, said, said, False, in_use=int(held), stayed=named)
+        kept = replace(kept, in_use_by_sift=held_by_sift([error]))
         kept.kept[asset_id] = "in_use" if held else "other"
         await write_down(kept)
         raise HTTPException(status.HTTP_409_CONFLICT, said) from error
@@ -136,8 +138,10 @@ class DeleteDone(BulkWriteDone):
 
     #: Of `skipped`, the files not where Sift last saw them: moved or gone, kept for the next scan.
     moved: int = 0
-    #: Of `skipped`, the files another program had open.
+    #: Of `skipped`, the files a program had open.
     in_use: int = 0
+    #: Whether that program is Sift itself, or a tool it started, as far as is known.
+    in_use_by_sift: bool = False
     #: Why the rest of `skipped` stayed: the first such reason, for one file and for more than one.
     other_reason: str | None = None
     other_reason_many: str | None = None
@@ -188,6 +192,7 @@ async def delete_several(
         vault_locked=locked,
         moved=done.moved,
         in_use=done.in_use,
+        in_use_by_sift=done.in_use_by_sift,
         other_reason=other,
         other_reason_many=other_many,
         left=[
