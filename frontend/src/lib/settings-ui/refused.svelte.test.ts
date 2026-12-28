@@ -242,6 +242,15 @@ describe('saying why in words rather than in the name of a rule', () => {
 		expect(explain('not_decodable', null)).toBe("The file wouldn't open");
 	});
 
+	it('names the format this version does not process, where the format is known', () => {
+		expect(explain('format_not_processed', null)).toBe(
+			"This version of Sift doesn't process the file's format"
+		);
+		expect(explain('format_not_processed', 'CineForm')).toBe(
+			"This version of Sift doesn't process the CineForm format"
+		);
+	});
+
 	it('makes a reason it has never seen readable rather than printing the rule name', () => {
 		/* A reason added to the gate and not to the list is the ordinary way this goes stale,
 		   and the screen showing `some_new_rule` is worse than it showing "some new rule". */

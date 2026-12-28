@@ -30,6 +30,7 @@ const WHY: Record<string, string> = {
 	animated_webp_unreadable: "Sift couldn't read the GIF",
 	no_video_stream: 'the file has no video in it',
 	pixels_exceeded: 'the picture is too large to open safely',
+	format_not_processed: "this version of Sift doesn't process the file's format",
 	removed_from_sift: 'removed from Sift',
 	unknown: "Sift didn't record why"
 };
@@ -61,6 +62,8 @@ export function explain(
 		return sentence(`a web page saved as ${as}`);
 	}
 	if (!looks) return sentence(said);
+	if (reason === 'format_not_processed')
+		return sentence(`this version of Sift doesn't process the ${looks} format`);
 	return sentence(`${said}, and the file looks like ${LOOKS_LIKE[looks] ?? looks}`);
 }
 
