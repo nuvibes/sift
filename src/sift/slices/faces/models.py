@@ -57,21 +57,25 @@ class AskedBy(StrEnum):
     """Who put a question, read only beside `Attribution.SUGGESTED` (`schema._ADD_ASKED_BY`).
 
     MATCH is arithmetic; GROUP a named group's offer; UNDONE a name taken back, never named again on
-    a number; BOX a stash-box's filing, asked only.
+    a number; BOX a stash-box's filing, asked only; UNSURE a name of Sift's own a re-match took
+    back, kept for a person however it scores.
     """
 
     MATCH = "match"
     GROUP = "group"
     UNDONE = "undone"
     BOX = "box"
+    UNSURE = "unsure"
 
 
 class NamedBy(StrEnum):
     """Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a
-    person, whose word covers the rest of a group they named."""
+    person, whose word covers the rest of a group they named. GROUP is a pass too: the face was
+    named with its whole group (`name_clear_groups`), not on its own likeness."""
 
     SIFT = "sift"
     PERSON = "person"
+    GROUP = "group"
 
 
 class Origin(StrEnum):

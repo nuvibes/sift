@@ -37,6 +37,7 @@ from sift.slices.faces.store_records import (
     Asked,
     PersonFace,
     Ruling,
+    SiftNamed,
     Stamp,
     Standing,
     StoredFace,
@@ -65,6 +66,39 @@ def _unnamed_block(rows: Sequence[Any]) -> Unnamed:
     return Unnamed(
         track_ids=[str(row["track_id"]) for row in rows],
         asset_ids=[str(row["asset_id"]) for row in rows],
+        vectors=recognize.unpack_rows([bytes(row["embedding"]) for row in rows]),
+    )
+
+
+#: A page of the names Sift gave by face id; the group's middle only where this model wrote it.
+_NAMES_SIFT_GAVE = (
+    "SELECT t.id AS track_id, t.asset_id AS asset_id, t.person_id AS person_id, "
+    "t.confidence AS confidence, t.named_by AS named_by, p.centroid AS middle, "
+    "d.embedding AS embedding "
+    "FROM face_tracks AS t "
+    "JOIN face_scans AS s ON s.asset_id = t.asset_id AND s.recognizer = ? "
+    "JOIN face_detections AS d ON d.id = ("
+    "  SELECT best.id FROM face_detections AS best "
+    "   WHERE best.track_id = t.id "
+    "   ORDER BY best.quality DESC, best.id LIMIT 1"
+    ") "
+    "LEFT JOIN face_piles AS p ON p.id = t.pile_id AND p.recognizer = ? "
+    "WHERE t.attribution = ? AND t.named_by IN ('sift', 'group') AND t.person_id IS NOT NULL "
+    "AND t.id > ? ORDER BY t.id LIMIT ?"
+)
+
+
+def _sift_named(rows: Sequence[Any]) -> SiftNamed:
+    """The rows of `_NAMES_SIFT_GAVE` as one block."""
+    return SiftNamed(
+        track_ids=[str(row["track_id"]) for row in rows],
+        asset_ids=[str(row["asset_id"]) for row in rows],
+        people=[str(row["person_id"]) for row in rows],
+        confidence=[
+            None if row["confidence"] is None else float(row["confidence"]) for row in rows
+        ],
+        with_group=[row["named_by"] == NamedBy.GROUP.value for row in rows],
+        middles=[None if row["middle"] is None else bytes(row["middle"]) for row in rows],
         vectors=recognize.unpack_rows([bytes(row["embedding"]) for row in rows]),
     )
 
@@ -660,6 +694,16 @@ class TracksStore(PicturesStore):
         rows = await self._db.sweep_all(UNATTRIBUTED, (recognizer,), what="facial fingerprints")
         # A row per unnamed face, so in a thread: the event loop answers requests meanwhile.
         return await asyncio.to_thread(_unnamed_block, rows)
+
+    async def names_sift_gave(self, recognizer: str, *, after: str, most: int) -> SiftNamed:
+        """The next `most` faces Sift named past face `after`, in id order, each with its clearest
+        description chosen as `unattributed` chooses it."""
+        rows = await self._db.sweep_all(
+            _NAMES_SIFT_GAVE,
+            (recognizer, recognizer, Attribution.MATCHED.value, after, most),
+            what="names Sift gave",
+        )
+        return await asyncio.to_thread(_sift_named, rows)
 
     async def asked(self, recognizer: str) -> list[Asked]:
         """Every question standing, with the person proposed, its confidence, who asked and the

@@ -31,7 +31,7 @@ from sift.slices.faces.models import AskedBy, Attribution, Match
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, STOPPED_ASKING
 from sift.slices.faces.service_base import Configured
 from sift.slices.faces.service_learning import _matched_payload
-from sift.slices.faces.service_taking_back import TakingBackMixin
+from sift.slices.faces.service_rechecking import RecheckingMixin
 from sift.slices.faces.store import Ruling, clearest
 from sift.slices.faces.store_records import Asked
 
@@ -186,6 +186,22 @@ class _Rematched:
                     self.offers_kept += 1
         self.changed = len(self.was_asked) + sum(len(faces) for faces in self.stopped.values())
 
+    def logged(self, learned: int, taken_back: int, seconds: float) -> None:
+        """The pass in one log line."""
+        log.info(
+            "faces.rematch",
+            attributed=self.changed,
+            files_touched=len(self.touched),
+            questions_recognized=len(self.was_asked),
+            group_questions_named=sum(len(faces) for faces in self.from_groups.values()),
+            questions_withdrawn=sum(len(faces) for faces in self.stopped.values()),
+            questions_rescored=self.rescored,
+            names_taken_back=taken_back,
+            names_checked_seconds=round(seconds, 2),
+            group_questions_scored=self.offers_kept,
+            references_learned=learned,
+        )
+
 
 def _may_be_named(question: Asked, named_from_groups: Collection[str]) -> bool:
     """Whether a re-match may name this question: one the arithmetic asked, or one a group asked
@@ -254,6 +270,9 @@ def _judge_questions(
             now = _judged(match, gallery, counts, configured, filed.get(question.asset_id, ()))
             if now is Attribution.MATCHED and not _may_be_named(question, named_from_groups):
                 now = Attribution.SUGGESTED
+        if question.asked_by is AskedBy.UNSURE:
+            # A name Sift took back waits for a person, however it scores.
+            now = Attribution.SUGGESTED
         if (
             now is Attribution.SUGGESTED
             and question.confidence is not None
@@ -350,7 +369,7 @@ def _receipt_words(
     return title, _matched_detail(many, name, len(pairs), known_by, asked), link
 
 
-class MatchingMixin(TakingBackMixin):
+class MatchingMixin(RecheckingMixin):
     """Comparing faces with everybody, and recording and taking back what a pass attached."""
 
     async def _attribute(
@@ -478,23 +497,16 @@ class MatchingMixin(TakingBackMixin):
         await self._record_stopped_asking(tally.stopped, line=configured.suggest_above)
         # 3. What Sift may learn from its own names, once they have landed and been recorded.
         learned = await self.learn_from_recognitions(given, configured)
+        # 4. The names Sift gave that their rule no longer comes near, once the pass has learned.
+        taken_back, seconds = await self._ask_about_names_again(configured)
+        tally.changed += taken_back
         if tally.attached or tally.from_groups or learned:
             # Every screen drawing those faces is told once for the pass: `_settle_all` speaks only
             # when a file's People change, so a face named on a file already carrying her would
             # tell nobody. `announce_now`, since each attribution was its own transaction and has
             # landed. Every admin: the screens then ask, per viewer.
             announce_now(EVERY_ADMIN, About.LIBRARY)
-        log.info(
-            "faces.rematch",
-            attributed=tally.changed,
-            files_touched=len(tally.touched),
-            questions_recognized=len(tally.was_asked),
-            group_questions_named=sum(len(faces) for faces in tally.from_groups.values()),
-            questions_withdrawn=sum(len(faces) for faces in tally.stopped.values()),
-            questions_rescored=tally.rescored,
-            group_questions_scored=tally.offers_kept,
-            references_learned=learned,
-        )
+        tally.logged(learned, taken_back, seconds)
         return tally.changed
 
     async def _match_the_unnamed(

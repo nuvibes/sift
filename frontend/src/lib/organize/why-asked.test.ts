@@ -31,9 +31,11 @@ it('keeps the likeness in the line as soon as there is another reason', () => {
 });
 
 it('says one face in the singular, for each reason', () => {
-	const alone = (by: 'match' | 'group' | 'undone' | 'box') => whyAsked('Wren', [{ by, faces: 1 }]);
+	const alone = (by: 'match' | 'group' | 'undone' | 'box' | 'unsure') =>
+		whyAsked('Wren', [{ by, faces: 1 }]);
 	expect(alone('group')).toBe('1 is from a group named Wren.');
 	expect(alone('undone')).toBe('1 had a match undone.');
+	expect(alone('unsure')).toBe('1 had a name Sift is no longer sure of.');
 	expect(alone('box')).toBe('1 is in a file a stash-box filed as Wren.');
 });
 

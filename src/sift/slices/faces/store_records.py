@@ -7,7 +7,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Protocol
+from typing import Any, Protocol
 
 from sift.kernel.db import Row
 from sift.kernel.sampling import FACE_SAMPLING_VERSION
@@ -124,6 +124,20 @@ class Asked:
     confidence: float | None
     vector: Vector
     asked_by: AskedBy
+
+
+@dataclass(frozen=True, slots=True)
+class SiftNamed:
+    """A block of the faces Sift named, a row a face: who, the confidence it was named at, the
+    clearest description, whether it was named with its group and that group's middle, packed."""
+
+    track_ids: list[str]
+    asset_ids: list[str]
+    people: list[str]
+    confidence: list[float | None]
+    with_group: list[bool]
+    middles: list[bytes | None]
+    vectors: Any
 
 
 @dataclass(frozen=True, slots=True)

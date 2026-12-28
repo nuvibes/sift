@@ -268,15 +268,24 @@ class TakingBackMixin(LearningMixin):
         )
 
     async def _record_no_longer_sure(
-        self, unsure: Mapping[str, Sequence[tuple[str, str, float | None]]]
+        self,
+        unsure: Mapping[str, Sequence[tuple[str, str, float | None]]],
+        *,
+        rescanned: bool = True,
     ) -> None:
-        """The line for the names of Sift's own that a rescan turned into questions, one a person.
-        What Sift had learned from those faces goes with their names."""
+        """The line for the names of Sift's own that a rescan, or a re-match, turned into
+        questions, one a person. What Sift had learned from those faces goes with their names."""
         for person_id, faces in sorted(unsure.items()):
             files = [asset_id for _track, asset_id, _sure in faces]
             await self._store.unlearn_recognitions(person_id, files)
             name = await self._store.person_name(person_id) or "a deleted person"
             one = len(faces) == 1
+            found = (
+                f"A new scan found {the_faces(len(faces))} again, not enough like {name}"
+                if rescanned
+                else f"Compared with the reference pictures of {name} again, "
+                f"{the_faces(len(faces))} {'is' if one else 'are'} not enough like {name}"
+            )
             await self._record_moved(
                 person_id,
                 faces,
@@ -284,8 +293,7 @@ class TakingBackMixin(LearningMixin):
                 was=Attribution.MATCHED,
                 title=f"Sift is no longer sure about {counted_faces(len(faces))} of {name}",
                 detail=(
-                    f"A new scan found {the_faces(len(faces))} again, not enough like {name} for "
-                    f"Sift to be sure. The {'face is' if one else 'faces are'} now under "
+                    f"{found} for Sift to be sure. The {'face is' if one else 'faces are'} now under "
                     f"Needs your input. Undo names {the_faces(len(faces))} as {name} again. "
                     "No file is touched and nothing is deleted."
                 ),

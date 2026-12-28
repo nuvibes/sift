@@ -39,7 +39,7 @@ from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 56
+VERSION = 57
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -125,8 +125,8 @@ CREATE TABLE IF NOT EXISTS face_tracks (
   pile_id      TEXT REFERENCES face_piles(id) ON DELETE SET NULL,
   attributed_at INTEGER,
   created_at   INTEGER NOT NULL,
-  asked_by     TEXT CHECK(asked_by IN ('match','group','undone','box')),
-  named_by     TEXT CHECK(named_by IN ('sift','person'))
+  asked_by     TEXT CHECK(asked_by IN ('match','group','undone','box','unsure')),
+  named_by     TEXT CHECK(named_by IN ('sift','person','group'))
 )
 """
 
@@ -734,6 +734,24 @@ async def _to_version_50(connection: Connection) -> None:
         await keep_seen_triggers(connection)
 
 
+#: Version 57's step: a name Sift took back asks as 'unsure', and a name given with a whole
+#: group says so. Until now only that naming wrote a name of Sift's own with no confidence.
+_ASKED_BY_UNSURE = "asked_by IN ('match','group','undone','box','unsure')"
+_NAMED_BY_WAS = "named_by IN ('sift','person')"
+_NAMED_BY_NOW = "named_by IN ('sift','person','group')"
+_NAMED_WITH_A_GROUP = (
+    "UPDATE face_tracks SET named_by = 'group' "
+    "WHERE named_by = 'sift' AND attribution = 'matched' AND confidence IS NULL"
+)
+
+
+async def _to_version_57(connection: Connection) -> None:
+    if not await check_allows(connection, "face_tracks", "unsure"):
+        await widen_a_check(connection, "face_tracks", was=_ASKED_BY_NOW, now=_ASKED_BY_UNSURE)
+        await widen_a_check(connection, "face_tracks", was=_NAMED_BY_WAS, now=_NAMED_BY_NOW)
+    await connection.execute(_NAMED_WITH_A_GROUP)
+
+
 async def _to_version_54(connection: Connection) -> None:
     await _add_columns(connection, "face_tracks", {"named_by": _NAMED_BY})
     await connection.execute(_NAMED_BY_FROM_STATE)
@@ -788,6 +806,7 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
     (55, _running(*KEPT_55), True),
     # The people somebody said are different people (`schema_pairs`).
     (56, _running(*PAIRS_56), True),
+    (57, _to_version_57, False),
 )
 
 

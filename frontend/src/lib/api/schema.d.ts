@@ -12774,10 +12774,11 @@ export interface components {
          * @description Who put a question, read only beside `Attribution.SUGGESTED` (`schema._ADD_ASKED_BY`).
          *
          *     MATCH is arithmetic; GROUP a named group's offer; UNDONE a name taken back, never named again on
-         *     a number; BOX a stash-box's filing, asked only.
+         *     a number; BOX a stash-box's filing, asked only; UNSURE a name of Sift's own a re-match took
+         *     back, kept for a person however it scores.
          * @enum {string}
          */
-        AskedBy: "match" | "group" | "undone" | "box";
+        AskedBy: "match" | "group" | "undone" | "box" | "unsure";
         /**
          * AskedCount
          * @description How many of a `person` card's faces one asker put.
@@ -20373,10 +20374,11 @@ export interface components {
         /**
          * NamedBy
          * @description Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a
-         *     person, whose word covers the rest of a group they named.
+         *     person, whose word covers the rest of a group they named. GROUP is a pass too: the face was
+         *     named with its whole group (`name_clear_groups`), not on its own likeness.
          * @enum {string}
          */
-        NamedBy: "sift" | "person";
+        NamedBy: "sift" | "person" | "group";
         /**
          * NamedFolder
          * @description A library folder a row names.

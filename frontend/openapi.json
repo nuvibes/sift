@@ -675,12 +675,13 @@
         "type": "object"
       },
       "AskedBy": {
-        "description": "Who put a question, read only beside `Attribution.SUGGESTED` (`schema._ADD_ASKED_BY`).\n\nMATCH is arithmetic; GROUP a named group's offer; UNDONE a name taken back, never named again on\na number; BOX a stash-box's filing, asked only.",
+        "description": "Who put a question, read only beside `Attribution.SUGGESTED` (`schema._ADD_ASKED_BY`).\n\nMATCH is arithmetic; GROUP a named group's offer; UNDONE a name taken back, never named again on\na number; BOX a stash-box's filing, asked only; UNSURE a name of Sift's own a re-match took\nback, kept for a person however it scores.",
         "enum": [
           "match",
           "group",
           "undone",
-          "box"
+          "box",
+          "unsure"
         ],
         "title": "AskedBy",
         "type": "string"
@@ -18413,10 +18414,11 @@
         "type": "object"
       },
       "NamedBy": {
-        "description": "Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a\nperson, whose word covers the rest of a group they named.",
+        "description": "Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a\nperson, whose word covers the rest of a group they named. GROUP is a pass too: the face was\nnamed with its whole group (`name_clear_groups`), not on its own likeness.",
         "enum": [
           "sift",
-          "person"
+          "person",
+          "group"
         ],
         "title": "NamedBy",
         "type": "string"

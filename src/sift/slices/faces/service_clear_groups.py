@@ -15,7 +15,7 @@ from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACES, Subject
 from sift.slices.faces import tuning
-from sift.slices.faces.models import Attribution
+from sift.slices.faces.models import Attribution, NamedBy
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_FROM_GROUPS
 from sift.slices.faces.service_may_be import MayBeMixin
 from sift.slices.faces.store import Ruling, StoredTrack
@@ -115,6 +115,7 @@ class ClearGroupsMixin(MayBeMixin):
                             person_id=person_id,
                             attribution=Attribution.MATCHED,
                             confidence=None,
+                            named_by=NamedBy.GROUP,
                         )
                         for track in page
                     ]
