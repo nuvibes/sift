@@ -33,6 +33,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `8a95f7fa1` **Scanning a file again keeps the names on its faces.** A name you gave stays. Where
   Sift is no longer sure of a name it gave, the face becomes a question and History says so,
   with Undo.
+- `6ac022cee` **Sift asks again about a face it named once the face no longer looks enough like
+  the person.** The face becomes a question under Needs your input, and History says so on one
+  line for each person, with Undo. It stays a question until you answer it.
 - `b555e4c8a` **`Organize > Folders` has a new list, Filed, but showing other people.** It
   holds the files Sift added to a person from a folder where every face is named as someone
   else. One Yes takes the person off all of them, or answer a folder at a time, and No keeps
