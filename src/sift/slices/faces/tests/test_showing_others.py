@@ -527,3 +527,35 @@ async def test_an_undo_of_a_no_leaves_a_file_answered_again_since(
 
     assert not await undo.reverse(admin, receipt.id, receipt.payload)
     assert [await _source(temp_db, filed.bryn, one) for one in asked] == now and len(told) == 1
+
+
+async def test_a_read_about_one_person_holds_no_file_of_another(
+    temp_db: Database,
+    store: Store,
+    service: FaceService,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+) -> None:
+    hers = filed.files["no_face"]
+    for asset_id in (hers, filed.files["other"]):
+        await temp_db.execute(
+            "INSERT INTO asset_people (asset_id, person_id, source, decided_at)"
+            " VALUES (?, ?, 'folder', 7)",
+            (asset_id, filed.elina),
+        )
+    await _face(temp_db, hers, filed.bryn, "matched")
+
+    of_bryn = await store.showing_others(admin.id, person_id=filed.bryn)
+    of_elina = await store.showing_others(admin.id, person_id=filed.elina)
+
+    assert {(one.person_id, one.asset_id) for one in of_elina} == {(filed.elina, hers)}
+    assert {one.person_id for one in of_bryn} == {filed.bryn}
+    assert {one.asset_id for one in of_bryn} == {
+        filed.files[key] for key in ("other", "two_others", "refused", "waits")
+    }
+    # Bryn's file, where Elina is filed with her own face on it: a Yes about her leaves it.
+    done = await service.take_off_showing_others(admin, filed.elina, list(filed.files.values()))
+    assert done.changed == 1
+    assert (await _source(temp_db, filed.elina, filed.files["other"]))[0] == "folder"
+    assert (await _source(temp_db, filed.bryn, hers))[0] == "folder"
