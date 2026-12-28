@@ -31,14 +31,15 @@ def _held() -> OSError:
 
 
 class _Asked:
-    """`who_holds` answering `_FFMPEG`, with the files it was asked about."""
+    """`who_holds` answering `holders`, with the files it was asked about."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.paths: list[Path] = []
+        self.holders = _FFMPEG
 
         async def who_holds(path: Path, **_: Any) -> list[Holder]:
             self.paths.append(path)
-            return _FFMPEG
+            return self.holders
 
         monkeypatch.setattr(file_holders, "who_holds", who_holds)
 
@@ -95,6 +96,46 @@ async def test_a_held_file_removed_alone_names_its_holder(
     [line] = _kept(logs)
     assert line["holders"] == "ffmpeg.exe 4321 (Sift)"
     assert line["asset_id"] == held.asset.id
+
+
+_PLAYER = Holder(77, "player.exe", ours=False)
+
+
+@pytest.mark.parametrize(
+    ("holders", "one", "many"),
+    [
+        (_FFMPEG, service.IN_USE_BY_SIFT, service.IN_USE_BY_SIFT_MANY),
+        ([*_FFMPEG, _PLAYER], service.IN_USE, service.IN_USE_MANY),
+        ([], service.IN_USE, service.IN_USE_MANY),
+    ],
+)
+async def test_the_refusal_blames_another_program_only_where_sift_is_not_what_holds_it(
+    deleter: Deleter,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+    holders: list[Holder],
+    one: str,
+    many: str,
+) -> None:
+    held = await add_file(managed, "held.mp4")
+    asked = _Asked(monkeypatch)
+    asked.holders = holders
+    _refusing(monkeypatch, {"held.mp4"}, _held())
+
+    done = await deleter.remove_many([held.asset.id], mode="disk", actor=admin)
+
+    assert (done.reason, done.reason_many, done.in_use) == (one, many, 1)
+
+
+async def test_files_of_a_folder_held_by_sift_and_by_another_program_blame_the_other() -> None:
+    ours, theirs, unknown = _held(), _held(), _held()
+    ours.__dict__["held_by_sift"], theirs.__dict__["held_by_sift"] = True, False
+
+    assert service.why_kept([ours, unknown])[1] == service.IN_USE_BY_SIFT_MANY
+    assert service.why_kept([ours, theirs])[1] == service.IN_USE_MANY
+    assert service.why_kept([ours, OSError(errno.EIO, "")])[1] == service.NOT_DELETED_MANY
 
 
 async def test_a_refusal_that_is_not_a_held_file_asks_nobody(

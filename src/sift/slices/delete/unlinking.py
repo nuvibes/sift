@@ -73,14 +73,18 @@ HOLDERS_ASKED: Final = 4
 
 
 async def say_kept(asset_id: str, path: Path, error: OSError, *, ask: bool = True) -> None:
-    """Log a file the disk kept; for one another program holds open, which programs hold it."""
+    """Log a file the disk kept; for one held open, which programs hold it, kept on the error for
+    `held_by_sift`."""
     if not held_open(error):
         log.warning("delete.kept_on_disk", asset_id=asset_id, errno=error.errno)
         return
     # Loaded here: only a refused delete pays for it.
     from sift.kernel import file_holders
 
-    holders = file_holders.described(await file_holders.who_holds(path)) if ask else "not asked"
+    found = await file_holders.who_holds(path) if ask else None
+    if found:
+        error.__dict__[_BY_SIFT] = all(one.ours for one in found)
+    holders = file_holders.described(found) if ask else "not asked"
     log.warning("delete.kept_on_disk", asset_id=asset_id, errno=error.errno, holders=holders)
 
 
@@ -88,8 +92,19 @@ async def say_kept(asset_id: str, path: Path, error: OSError, *, ask: bool = Tru
 _HELD_OPEN: Final = frozenset({32, 33})
 
 
+#: What `say_kept` heard of a held file's holders, on its error: whether each was Sift's own.
+_BY_SIFT: Final = "held_by_sift"
+
+
+def held_by_sift(errors: Sequence[OSError]) -> bool:
+    """Whether Sift is what holds these files: every holder that is known is this Sift or a tool it
+    started. False where none is known."""
+    known = [one.__dict__[_BY_SIFT] for one in errors if _BY_SIFT in one.__dict__]
+    return bool(known) and all(known)
+
+
 def held_open(error: OSError) -> bool:
-    """Whether the disk refused because another process has the file open."""
+    """Whether the disk refused because a program has the file open."""
     return getattr(error, "winerror", None) in _HELD_OPEN or error.errno in (
         errno.EBUSY,
         errno.ETXTBSY,

@@ -31,10 +31,8 @@ from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.delete.service import (
     DELETER,
-    IN_USE,
     INSIDE_AN_ARCHIVE,
     INSIDE_AN_ARCHIVE_MANY,
-    NOT_DELETED,
     Deleter,
     DeleteRefused,
     Mode,
@@ -43,6 +41,7 @@ from sift.slices.delete.service import (
     NotFound,
     Removal,
     WhyKept,
+    why_kept,
 )
 from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, held_of, record
 from sift.slices.delete.task import start as start_task
@@ -107,7 +106,7 @@ async def delete_asset(
         # The disk refused: a file another program holds, or one Sift could not remove. The run
         # failed, and the person is told in words rather than answered with a fault.
         held = held_open(error)
-        said = IN_USE if held else NOT_DELETED
+        said, _ = why_kept([error])
         kept = Removal(0, 1, said, said, False, in_use=int(held), stayed=named)
         kept.kept[asset_id] = "in_use" if held else "other"
         await write_down(kept)

@@ -75,6 +75,7 @@ from sift.slices.delete.unlinking import (
     WRITE_TARGET_MS,
     Unlinked,
     deletes_at_once,
+    held_by_sift,
     held_open,
     say_kept,
     unlink_together,
@@ -190,9 +191,28 @@ IN_USE_MANY: Final = (
     "that program, then try again."
 )
 
+#: The same where the program is Sift: closing another program would change nothing.
+IN_USE_BY_SIFT: Final = (
+    "Sift has the file open itself, for a task or a player, so Sift couldn't delete the file. Try "
+    "again in a moment."
+)
+IN_USE_BY_SIFT_MANY: Final = (
+    "Sift has the files open itself, for a task or a player, so Sift couldn't delete the files. "
+    "Try again in a moment."
+)
+
 #: Any other refusal from the disk itself.
 NOT_DELETED: Final = "Sift couldn't delete the file from the disk."
 NOT_DELETED_MANY: Final = "Sift couldn't delete the files from the disk."
+
+
+def why_kept(errors: Sequence[OSError]) -> tuple[str, str]:
+    """What kept these files on the disk, worded for one file and for more than one."""
+    if not all(held_open(error) for error in errors):
+        return NOT_DELETED, NOT_DELETED_MANY
+    if held_by_sift(errors):
+        return IN_USE_BY_SIFT, IN_USE_BY_SIFT_MANY
+    return IN_USE, IN_USE_MANY
 
 
 def _lost_before(copies: Sequence[Location]) -> frozenset[str]:
@@ -531,8 +551,7 @@ class Deleter:
             tally.in_use += int(held)
             tally.held.extend([asset_id] if held else [])
             tally.refused(
-                IN_USE if held else NOT_DELETED,
-                IN_USE_MANY if held else NOT_DELETED_MANY,
+                *why_kept(errors[:1]),
                 asset_id,
                 "in_use" if held else "other",
             )
@@ -610,9 +629,8 @@ class Deleter:
         await self._record_folder_deleted(actor, folder, ended)
         if kept:
             # Every file the disk let go has gone and is recorded; the folder stays for the rest.
-            held = all(held_open(error) for error in kept)
-            one = (IN_USE if held else NOT_DELETED) if len(kept) == 1 else None
-            raise DeleteRefused(one or (IN_USE_MANY if held else NOT_DELETED_MANY))
+            one, many = why_kept(kept)
+            raise DeleteRefused(one if len(kept) == 1 else many)
         cleared = FolderCleared(
             files=len(wanted),
             directories=removed,
