@@ -1172,8 +1172,8 @@ describe("a cell's sound mark", () => {
 		);
 	});
 
-	it('moves the cell number beside the square while it is up, never under it', () => {
-		expect(source, 'the number does not follow the sound mark').toContain('class:beside={marked}');
+	/* That the number takes the place is asserted on the drawn cell (`CellMarks.svelte.test.ts`). */
+	it('puts a cell number beside the square clear of it, never under it', () => {
 		const beside = rule('.at.beside');
 		const mark = rule('.hearing,\n.waits');
 		const markLeft = /inset-inline-start: ([^;]+);/.exec(mark)![1];

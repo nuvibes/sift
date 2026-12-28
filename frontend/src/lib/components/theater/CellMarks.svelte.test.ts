@@ -58,6 +58,17 @@ describe("a cell's number", () => {
 	it('is not drawn in the corner panel, which no keyboard reaches', () => {
 		expect(draw({ numbered: false, hovered: true }).querySelector('.at')).toBeNull();
 	});
+
+	it('moves beside the sound square while the square is up, pointed at or said by a key', () => {
+		const lit = draw({ marked: true, hovered: true, told: 4 });
+		expect(lit.querySelector('.at.shown')?.classList.contains('beside')).toBe(true);
+		expect(lit.querySelector('.at.told')?.classList.contains('beside')).toBe(true);
+		if (running) void unmount(running);
+		host?.remove();
+		const unlit = draw({ hovered: true, told: 4 });
+		expect(unlit.querySelector('.at.shown')?.classList.contains('beside')).toBe(false);
+		expect(unlit.querySelector('.at.told')?.classList.contains('beside')).toBe(false);
+	});
 });
 
 describe("a cell's edge", () => {

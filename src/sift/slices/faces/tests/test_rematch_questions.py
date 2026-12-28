@@ -1035,3 +1035,38 @@ async def test_a_question_a_name_under_sixty_and_a_thinly_known_person_teach_not
     sure = await store.track(close)
     assert sure is not None and sure.attribution is Attribution.MATCHED
     assert await _recognized(temp_db, person) == [], "somebody with too few confirmed faces taught"
+
+
+async def test_undo_asks_again_at_the_confidence_the_question_had_not_the_matchs(
+    service: FaceService,
+    store: Store,
+    person: str,
+    picture: Ingested,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A picture added since moved the score: the question goes back where it stood in the list."""
+    written = WorkbenchStore(temp_db)
+    service._recorder = written
+    track_id = await _a_question(service, store, person, picture)
+    await store.add_reference(
+        person,
+        vector=AT_57,
+        quality=1.0,
+        crop=b"a picture added since",
+        origin=FaceOrigin.ADDED,
+        recognizer="test-recognizer",
+    )
+    monkeypatch.setattr(tuning, "AUTO_APPLY_CONFIDENCE", 0.55)
+    assert await service.rematch() == 1
+    now = await store.track(track_id)
+    assert now is not None and now.attribution is Attribution.MATCHED
+    assert now.confidence is not None and now.confidence > 0.58
+
+    (receipt,), _total = await written.recent(limit=5, offset=0)
+    admin = await create_user(temp_db, Role.ADMIN)
+    assert await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload) is True
+
+    back = await store.track(track_id)
+    assert back is not None and back.attribution is Attribution.SUGGESTED
+    assert back.confidence == pytest.approx(0.5705, abs=1e-3)

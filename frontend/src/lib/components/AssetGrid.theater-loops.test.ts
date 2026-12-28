@@ -10,6 +10,7 @@ import { handedFiles, handedLoops } from '$lib/theater/plays';
 import { showing } from '$lib/theater/wall.svelte';
 
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/loops') }));
+const who = vi.hoisted(() => ({ isAdmin: false, canSave: false }));
 const navigation = vi.hoisted(() => ({ goto: vi.fn(), replaceState: vi.fn(), pushState: vi.fn() }));
 
 vi.mock('$lib/api/client', () => ({
@@ -54,6 +55,7 @@ vi.mock('$lib/api/client', () => ({
 	isMissing: () => false
 }));
 
+vi.mock('$lib/shell/session.svelte', () => ({ session: who }));
 vi.mock('$app/navigation', () => navigation);
 vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false },
@@ -190,5 +192,28 @@ describe('Open in Theater', () => {
 		await pressOpenInTheater();
 
 		expect(hand).toHaveBeenCalledWith(handedFiles(['a1', 'a0']));
+	});
+});
+
+describe('a verb the Loops wall takes away', () => {
+	afterEach(() => {
+		who.isAdmin = false;
+	});
+
+	it('is gone from inside Add to as well, where Tag sits', async () => {
+		who.isAdmin = true;
+		await grid({ source: LOOP_SOURCE, hideVerbs: ['tag'] });
+		pick(1, 0);
+
+		const door = [...document.querySelectorAll<HTMLElement>('.bar button')].find((one) =>
+			words(one).startsWith('Add to')
+		);
+		if (!door) throw new Error('the bar has no Add to');
+		door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+		await settle();
+
+		const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(words);
+		expect(rows).toContain('Collection');
+		expect(rows, 'Tag is offered on a wall that took it away').not.toContain('Tag');
 	});
 });
