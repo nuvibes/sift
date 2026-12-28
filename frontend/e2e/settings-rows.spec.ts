@@ -20,6 +20,26 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1600, height: 1000 });
 });
 
+/* A row's short fact beside its name, where the row says more under its help. */
+for (const width of [2286, 420]) {
+	test(`the count of failed sign-ins stands on its name's line at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 1000 });
+		await page.route('**/api/auth/failed', (route) =>
+			route.fulfill({
+				json: { tries: 1, outside: 1, password_right: 1, last_at: 1_760_000_000, outside_hours: [] }
+			})
+		);
+		await open(page, 'privacy');
+		const row = page.locator('.ruled-row', { has: page.getByText('Failed sign-ins') });
+		await expect(row.locator('.caution')).toBeVisible();
+		const [name, fact, words] = await Promise.all(
+			['.name', '.fact', '.named'].map((part) => row.locator(part).first().boundingBox())
+		);
+		expect(Math.abs(fact!.y - name!.y)).toBeLessThanOrEqual(8);
+		expect(fact!.x).toBeGreaterThanOrEqual(words!.x + words!.width);
+	});
+}
+
 for (const [width, pane, least] of [
 	[2286, 'playback', 9],
 	[420, 'playback', 9],

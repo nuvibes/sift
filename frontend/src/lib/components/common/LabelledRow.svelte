@@ -297,6 +297,18 @@
 			justify-content: flex-start;
 			text-align: start;
 		}
+
+		/* A short fact stays on its name's line where the row has a foot: under it, the fact would
+		   stand after the foot's own sentences, away from its name. A longer one wraps in its part. */
+		.row.loose:not(.folded, .stacked):has(> .named > .foot) {
+			grid-template-columns: minmax(0, 1fr) fit-content(45%);
+		}
+
+		.row.loose:not(.folded, .stacked):has(> .named > .foot) > .control {
+			--row-pack: flex-end;
+			justify-content: flex-end;
+			text-align: end;
+		}
 	}
 
 	/* A row whose one control is a switch: on a phone the switch stands at its end and the whole
