@@ -6,7 +6,9 @@
 import { untrack } from 'svelte';
 
 import type { PagerProps } from '$lib/components/common/Pager.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { Anchor, PageAsk } from './anchor';
+import { cardsIn, joinCards } from './joined-cards.svelte';
 import { PAGE_SCREENS } from './justify';
 
 /** The kernel's ceiling. */
@@ -85,15 +87,88 @@ export class CardPaging {
 
 	#served: Served | null = null;
 
+	#joinable: boolean;
+
+	/** How many rows a joined wall holds, over a page; nought where it turns pages. */
+	#held = $state(0);
+
+	/* The rows before the first one held are being joined, so what is held stays. */
+	#over = false;
+
+	/* The rows could not be joined, so the place and the size asked for went back to what is held. */
+	#wentBack = false;
+
+	#busy = false;
+
+	/** A page asked for is on its way, and is shown from its first row when it lands. */
+	arriving = true;
+
+	/** Goes up as each answer's rows are written. */
+	landings = $state(0);
+
+	/** What a joined wall shows of what it holds, for the line that says it. */
+	range = $state({ offset: 0, shown: 0 });
+
+	/** The way the rows could not be joined; asked again as the scroll rests, or by a press. */
+	failed = $state<'before' | 'after' | null>(null);
+
+	/** Told the position of the top row once a scroll has rested. */
+	rested: (position: number) => void = () => {};
+
+	/** Whether the pages are one scroll: a phone's, on a wall that asked for it. */
+	get joins(): boolean {
+		return this.#joinable && phoneWidth.yes;
+	}
+
 	/**
 	 * Which page is on screen; a re-read at the same place keeps it, so the entrance does not
 	 * replay.
 	 */
 	showing = $state<string | null>(null);
 
-	#serve(served: Served): void {
+	#serve(served: Served, joined = false): void {
 		this.#served = served;
-		this.showing = `${served.question}\n${served.offset}`;
+		if (this.joins) this.#held = served.size;
+		if (!joined) this.showing = `${served.question}\n${served.offset}`;
+	}
+
+	/** Hold the page before or after as well. False when there is none, or a read is under way. */
+	join(way: 'before' | 'after'): boolean {
+		const served = this.#served;
+		if (!this.joins || this.#busy || this.arriving || this.failed || !served) return false;
+		if (served.offset !== this.offset || served.size !== this.size) return false;
+		if (way === 'after') {
+			if (served.offset + served.count >= served.total) return false;
+			this.#held = served.count + this.#page;
+			return true;
+		}
+		const by = Math.min(this.offset, this.#page);
+		if (by === 0) return false;
+		this.#over = true;
+		this.#held = served.count + by;
+		this.offset -= by;
+		return true;
+	}
+
+	again(): void {
+		this.failed = null;
+	}
+
+	saw(offset: number, shown: number): void {
+		if (offset !== this.range.offset || shown !== this.range.shown) this.range = { offset, shown };
+	}
+
+	/** What the pager says: the rows on screen, or the page that is. */
+	said(shown: number): { joined: boolean; offset: number; shown: number } {
+		return this.joins && this.range.shown > 0
+			? { joined: true, ...this.range }
+			: { joined: this.joins, offset: this.place, shown };
+	}
+
+	/* What is held is let go for a page from somewhere else. */
+	#start(): void {
+		[this.#over, this.arriving, this.failed] = [false, true, null];
+		if (this.#held !== 0) this.#held = 0;
 	}
 
 	/** The page whose rows are on screen, written with them. */
@@ -115,8 +190,9 @@ export class CardPaging {
 
 	#landed: number | null = null;
 
-	constructor(fallback: number, wall: string | null = null) {
+	constructor(fallback: number, wall: string | null = null, joinable = false) {
 		this.#fallback = fallback;
+		this.#joinable = joinable;
 		this.#wall = wall;
 		const known = wall === null ? undefined : remembered.get(wall);
 		if (known) {
@@ -155,59 +231,136 @@ export class CardPaging {
 		read: (answer: A) => Page<T>
 	): Promise<Filled<A, T> | null> {
 		const ticket = ++this.#ticket;
-		const landed = this.#landed;
-		this.#landed = null;
 		/* UNTRACKED: the rows handed in are what the calling effect writes, or it would loop. */
 		const have = untrack(() => held().slice());
-		const size = this.size;
-		const offset = this.offset;
-		const served = this.#served;
-		const resized =
-			this.anchor === null &&
-			served !== null &&
-			served.question === question &&
-			served.offset === offset &&
-			served.count === have.length &&
-			served.size !== size;
-		const arrived =
-			landed === offset &&
-			this.anchor === null &&
-			served !== null &&
-			served.question === question &&
-			served.offset === offset &&
-			served.count === have.length &&
-			served.size === size;
-		if (arrived) return { rows: have, total: served.total, offset, answer: null };
+		const how = this.#how(question, have.length);
+		const [size, offset, served] = [this.size, this.offset, this.#served];
+		if (how === 'held' && served) return { rows: have, total: served.total, offset, answer: null };
+		this.#busy = true;
 
 		try {
-			if (resized) {
-				const topped = await this.#topUp(
-					{ question, have, size, offset, total: served.total, ticket },
-					ask,
-					read
-				);
-				if (topped !== undefined) return topped;
+			const now = { question, have, size, offset, ticket };
+			if (served && (how === 'over' || how === 'under' || how === 'cut')) {
+				const part = await (how === 'over'
+					? this.#joinOver({ ...now, served }, ask, read)
+					: this.#topUp({ ...now, total: served.total }, ask, read));
+				if (part !== undefined) return part;
 			}
-
-			const answer = await ask(this.query);
-			if (ticket !== this.#ticket) return null;
-			const within = await this.#within({ page: read(answer), answer }, size, ticket, ask, read);
-			if (within === null) return null;
-			const page = within.page;
-			this.#serve({
-				question,
-				offset: page.offset,
-				size,
-				count: page.rows.length,
-				total: page.total
-			});
-			return { ...page, answer: within.answer };
+			return await this.#readWhole({ question, size, ticket }, ask, read);
 		} catch (error) {
 			if (ticket !== this.#ticket) return null;
 			this.#pending = null;
+			const kept = this.#keep(how, have);
+			if (kept) return kept;
 			this.#served = null;
 			throw error;
+		} finally {
+			if (ticket === this.#ticket) this.#busy = false;
 		}
+	}
+
+	/** What a fill has to read: nothing past what is held, the rows over or under it, or a page. */
+	#how(question: string, count: number): 'held' | 'over' | 'under' | 'cut' | 'whole' {
+		const [landed, over, back, joins] = [this.#landed, this.#over, this.#wentBack, this.joins];
+		[this.#landed, this.#over, this.#wentBack] = [null, false, false];
+		const served = this.#served;
+		if (served === null || served.question !== question) {
+			if (joins) this.#start();
+			return 'whole';
+		}
+		if (joins && back) return 'held';
+		if (over) return 'over';
+		if (this.anchor !== null || served.offset !== this.offset) {
+			if (joins) this.#start();
+			return 'whole';
+		}
+		if (served.count !== count) return 'whole';
+		if (served.size !== this.size) return joins && this.size > served.size ? 'under' : 'cut';
+		return landed === this.offset ? 'held' : 'whole';
+	}
+
+	/** Rows that could not be joined leave the ones held, and the wall says so. */
+	#keep<T>(how: string, have: T[]): Filled<never, T> | null {
+		const served = this.#served;
+		if ((how !== 'over' && how !== 'under') || !served) return null;
+		this.failed = how === 'over' ? 'before' : 'after';
+		[this.#held, this.offset, this.#wentBack] = [served.size, served.offset, true];
+		return { rows: have, total: served.total, offset: served.offset, answer: null };
+	}
+
+	async #readWhole<A, T>(
+		now: { question: string; size: number; ticket: number },
+		ask: (query: PageAsk) => Promise<A>,
+		read: (answer: A) => Page<T>
+	): Promise<Filled<A, T> | null> {
+		const { question, size, ticket } = now;
+		const answer = await ask(this.query);
+		if (ticket !== this.#ticket) return null;
+		const within = await this.#within(
+			{ page: read(answer), answer },
+			Math.min(size, SERVER_PAGE_CAP),
+			ticket,
+			ask,
+			read
+		);
+		if (within === null) return null;
+		let page = within.page;
+		if (size > SERVER_PAGE_CAP) {
+			page = await this.#whole(page, size, ask, read);
+			if (ticket !== this.#ticket) return null;
+		}
+		this.#serve({
+			question,
+			offset: page.offset,
+			size,
+			count: page.rows.length,
+			total: page.total
+		});
+		return { ...page, answer: within.answer };
+	}
+
+	/** The rows before the first one held, over it; undefined where the list has moved meanwhile. */
+	async #joinOver<A, T>(
+		now: {
+			question: string;
+			have: readonly T[];
+			size: number;
+			offset: number;
+			served: Served;
+			ticket: number;
+		},
+		ask: (query: PageAsk) => Promise<A>,
+		read: (answer: A) => Page<T>
+	): Promise<Filled<A, T> | null | undefined> {
+		const { question, have, size, offset, served, ticket } = now;
+		const wanted = served.offset - offset;
+		const answer = await ask({ limit: wanted, offset });
+		if (ticket !== this.#ticket) return null;
+		const more = read(answer);
+		if (more.offset !== offset || more.rows.length !== wanted || more.total !== served.total)
+			return undefined;
+		const rows = [...more.rows, ...have];
+		this.#serve({ question, offset, size, count: rows.length, total: more.total }, true);
+		return { rows, total: more.total, offset, answer };
+	}
+
+	/** The rest of a page longer than the server answers in one. */
+	async #whole<A, T>(
+		first: Page<T>,
+		size: number,
+		ask: (query: PageAsk) => Promise<A>,
+		read: (answer: A) => Page<T>
+	): Promise<Page<T>> {
+		let page = first;
+		while (page.rows.length < size && page.rows.length > 0) {
+			const offset = page.offset + page.rows.length;
+			if (offset >= page.total) break;
+			const limit = Math.min(SERVER_PAGE_CAP, size - page.rows.length);
+			const more = read(await ask({ limit, offset }));
+			if (more.rows.length === 0) break;
+			page = { ...page, rows: [...page.rows, ...more.rows] };
+		}
+		return page;
 	}
 
 	async #topUp<A, T>(
@@ -289,10 +442,11 @@ export class CardPaging {
 
 	/** `from` on arrival, `offset` ever after, never both. */
 	get query(): PageAsk {
-		if (this.anchor === null) return { limit: this.size, offset: this.offset };
+		const limit = Math.min(this.size, SERVER_PAGE_CAP);
+		if (this.anchor === null) return { limit, offset: this.offset };
 		return this.near === null
-			? { limit: this.size, from: this.anchor }
-			: { limit: this.size, from: this.anchor, near: this.near };
+			? { limit, from: this.anchor }
+			: { limit, from: this.anchor, near: this.near };
 	}
 
 	/**
@@ -300,6 +454,7 @@ export class CardPaging {
 	 * than asking again. Call it in the SAME synchronous turn as writing the rows.
 	 */
 	land(at: number): void {
+		this.landings += 1;
 		this.anchor = null;
 		this.near = null;
 		this.#landed = at;
@@ -342,23 +497,28 @@ export class CardPaging {
 		return true;
 	}
 
+	// `auto-fill` costs a card plus one gap, one given back, as in `justify.ts`.
+	#perRow = $derived(
+		this.#cardWidth <= 0
+			? 1
+			: Math.max(1, Math.floor((this.#areaWidth + this.#gap) / (this.#cardWidth + this.#gap)))
+	);
+
 	/** Whole rows times `PAGE_SCREENS`; the fallback until measured, never zero. */
-	readonly size = $derived.by(() => {
+	#page = $derived.by(() => {
 		if (this.#areaWidth <= 0 || this.#areaHeight <= 0) return this.#fallback;
 		if (this.#cardWidth <= 0 || this.#cardHeight <= 0) return this.#fallback;
 
-		// `auto-fill` costs a card plus one gap, one given back, as in `justify.ts`.
-		const perRow = Math.max(
-			1,
-			Math.floor((this.#areaWidth + this.#gap) / (this.#cardWidth + this.#gap))
-		);
 		const rows = Math.max(
 			1,
 			Math.floor((this.#areaHeight + this.#gap) / (this.#cardHeight + this.#gap))
 		);
 
-		return Math.min(SERVER_PAGE_CAP, perRow * rows * PAGE_SCREENS);
+		return Math.min(SERVER_PAGE_CAP, this.#perRow * rows * PAGE_SCREENS);
 	});
+
+	/** How many rows to hold: a page, or all that a joined wall has come to. */
+	readonly size = $derived(this.joins ? Math.max(this.#page, this.#held) : this.#page);
 
 	/** Attach to the element holding the cards; it finds its scrolling box, observed for size. */
 	cards = (element: HTMLElement): (() => void) => {
@@ -378,8 +538,8 @@ export class CardPaging {
 			if (area.clientWidth > 0) this.#areaWidth = area.clientWidth;
 			if (box.height > 0) this.#areaHeight = box.height;
 
-			const card = element.firstElementChild;
-			if (!(card instanceof HTMLElement)) return;
+			const card = cardsIn(element)[0];
+			if (!card) return;
 			const shape = card.getBoundingClientRect();
 			if (shape.width > 0) this.#cardWidth = shape.width;
 			if (shape.height > 0) this.#cardHeight = shape.height;
@@ -395,19 +555,33 @@ export class CardPaging {
 			this.#everRead = true;
 			read();
 		}
-		if (typeof ResizeObserver === 'undefined') return () => {};
+		const leave = this.joins ? joinCards(element, area, this) : () => {};
+		if (typeof ResizeObserver === 'undefined') return leave;
 		const observer = new ResizeObserver(read);
 		observer.observe(element);
 		observer.observe(area);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			leave();
+		};
 	};
 
-	goTo(offset: number, total: number): void {
+	goTo(offset: number, total = this.#served?.total ?? 0): void {
 		// Turning a page stops the address's anchor applying.
 		this.anchor = null;
 		this.near = null;
 		this.#landed = null;
-		this.offset = Math.max(0, Math.min(offset, Math.max(0, total - 1)));
+		const to = Math.max(0, Math.min(offset, Math.max(0, total - 1)));
+		if (!this.joins) {
+			this.offset = to;
+			return;
+		}
+		const was = [this.offset, this.size];
+		this.#start();
+		/* A row's first card, so rows joined over it leave every card in its column. */
+		this.offset = to - (to % this.#perRow);
+		// The rows asked for are the rows held, so no answer is coming to show them.
+		if (was[0] === this.offset && was[1] === this.size) this.landings += 1;
 	}
 
 	step(direction: 1 | -1, total: number): void {

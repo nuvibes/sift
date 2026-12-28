@@ -265,6 +265,13 @@ export type PageStart =
 	/** Backwards from the end, so the last file in the library lands at the bottom of the screen. */
 	| { last: true };
 
+/** What a screen's own verbs may do to the wall they are pressed on. */
+export interface WallHandle {
+	forget: (id: string) => void;
+	/** A row the wall holds, or one a pick of every match reached past it. */
+	row: (id: string) => GridItem | undefined;
+}
+
 /**
  * Where a grid reads its rows from: `/assets`, or any list in its shape. `anchored` says the server
  * can turn a row's id into a position here, so `from` is never sent where it is ignored.

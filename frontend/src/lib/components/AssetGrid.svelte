@@ -69,7 +69,8 @@
 		stretchOf,
 		type GridItem,
 		type PageStart,
-		type RowSource
+		type RowSource,
+		type WallHandle
 	} from '$lib/grid/grid.svelte';
 	import { barShape } from '$lib/components/common/verbs';
 	import { withoutVerbs, type Verb, type VerbId } from '$lib/grid/verbs';
@@ -121,7 +122,7 @@
 		menuExtraGrouped?: boolean;
 		/** Verbs only this wall has, on the bar and the menu, handed ROWS: two marks of one video
 		 *  are two things to forget. */
-		extraVerbs?: (rowIds: string[], grid: { forget: (id: string) => void }) => Verb[];
+		extraVerbs?: (rowIds: string[], grid: WallHandle) => Verb[];
 		/** Where the rows come from, when not the library itself. See `RowSource`. */
 		source?: RowSource;
 		/** The screen's constraint in the query language, for the bar, where `query` is spelled in
@@ -583,7 +584,8 @@
 	/** What this wall offers that the shared set does not, for ROWS (see `extraVerbs`), appended
 	 *  after `offered` so `hideVerbs` cannot reach them. */
 	function wallVerbs(rows: string[]): Verb[] {
-		return extraVerbs?.(rows, { forget: (id) => grid.forget(id) }) ?? [];
+		const row = (id: string) => grid.byId.get(id) ?? filesBeyond.get(id);
+		return extraVerbs?.(rows, { forget: (id) => grid.forget(id), row }) ?? [];
 	}
 
 	/* The files a set of rows is about, in order and without repeats: two marks of one video must

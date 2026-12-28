@@ -7,7 +7,9 @@
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
+	import NextFilesFailed from '$lib/components/NextFilesFailed.svelte';
 	import type { IconName } from '$lib/design/icons';
+	import type { CardPaging } from '$lib/grid/cards.svelte';
 	import { gridSize } from '$lib/grid/grid.svelte';
 	import { cardWidthForStep } from '$lib/grid/justify';
 
@@ -59,6 +61,12 @@
 		inside?: boolean;
 		/** The children are rows rather than cards: a phone's choice (`WallLook`). */
 		rows?: boolean;
+		/** The wall's paging, where a phone joins its pages into one scroll. See `CardPaging.joins`. */
+		joined?: Pick<CardPaging, 'joins' | 'failed' | 'again'>;
+		/** What the cards are, plural, for the line that says the next ones couldn't be read. */
+		noun?: string;
+		/** Room is kept at the wall's edge for the letters down it (`LetterIndex`). */
+		indexed?: boolean;
 	}
 
 	let {
@@ -84,7 +92,10 @@
 		measure,
 		floating,
 		inside = false,
-		rows = false
+		rows = false,
+		joined,
+		noun = 'files',
+		indexed = false
 	}: Props = $props();
 
 	/** The count for the heading's badge. */
@@ -122,6 +133,8 @@ to the frame's footer, absent when the screen pages nothing. -->
 			class:rows
 			class:sized={chosenWidth !== null}
 			class:held
+			class:joined={joined?.joins}
+			class:indexed
 			inert={held}
 			aria-busy={held || undefined}
 			style={chosenWidth === null ? undefined : `--card-width: ${chosenWidth}px`}
@@ -129,6 +142,9 @@ to the frame's footer, absent when the screen pages nothing. -->
 		>
 			{@render children()}
 		</div>
+		{#if joined?.failed === 'after'}
+			<NextFilesFailed {noun} onagain={() => joined.again()} />
+		{/if}
 	{/if}
 {/snippet}
 
@@ -205,6 +221,15 @@ to the frame's footer, absent when the screen pages nothing. -->
 	.wall.held {
 		opacity: 0.6;
 		transition: opacity var(--dur-base) var(--ease) var(--dur-fast);
+	}
+
+	/* The wall puts its own scroll right as rows join it. */
+	.wall.joined {
+		overflow-anchor: none;
+	}
+
+	.wall.indexed {
+		padding-inline-end: var(--space-5);
 	}
 
 	/* Two columns on a phone held upright, whatever size was chosen on a desk: at three a name is cut. */

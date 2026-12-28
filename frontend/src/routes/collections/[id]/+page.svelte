@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { counted, filesSaid, sizeOf, withSize } from '$lib/entity/entity-counts';
+	import { filesSaid, sizeOf, withSize } from '$lib/entity/entity-counts';
 	/* One collection: its files in the Sort by order every wall of files has, pinned first,
 	 * paged like every wall. */
 	import type { Crumb } from '$lib/components/common';
@@ -42,9 +42,11 @@
 		TabWords,
 		type RelatedKind
 	} from '$lib/entity/related.svelte';
-	import NamedFew from '$lib/components/entity/NamedFew.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import EmptyCollection from './EmptyCollection.svelte';
+	import PhoneFiles from './PhoneFiles.svelte';
+	import RemoveFiles from './RemoveFiles.svelte';
 	import SearchRefused from '$lib/components/shell/SearchRefused.svelte';
 	import { clearWallSays, emptyWallSays } from '$lib/components/shell/wall-words';
 	import { dropTarget, startAssign } from '$lib/components/common/drag-assign.svelte';
@@ -59,7 +61,7 @@
 	} from '$lib/library/collections.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import Tile from '$lib/components/Tile.svelte';
-	import { Grid, type PageStart } from '$lib/grid/grid.svelte';
+	import { Grid, type GridItem, type PageStart } from '$lib/grid/grid.svelte';
 	import { WalkBack } from '$lib/grid/walk-back';
 	import { pickedSize } from '$lib/grid/picked-size.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
@@ -75,9 +77,9 @@
 	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { api, isMissing } from '$lib/api/client';
+	import { isMissing } from '$lib/api/client';
 	import { thumbUrl } from '$lib/entity/art';
-	import type { Tag } from '$lib/entity/tags.svelte';
+	import { entityTags } from '$lib/entity/entity-tags.svelte';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
 	import { deleteFromPage } from '$lib/entity/delete-from-page';
@@ -143,13 +145,16 @@
 		pinnable: () => true
 	});
 	const query = $derived({ ...wallOrder.fullQuery, ...filters });
+	/* How many files the wall found: a phone's is a wall of its own (`PhoneFiles`), which says. */
+	let foundOnPhone = $state<number | null>(null);
+	const found = $derived(
+		phoneWidth.yes ? foundOnPhone : grid.loaded > 0 || !grid.loading ? grid.total : null
+	);
 	/* The tab's number: the whole, or what the picks left, never what the words found. */
 	const wholeFiles = $derived(
 		searched
 			? ((narrowed ? pickedTotal : collection?.item_count) ?? undefined)
-			: grid.loaded > 0 || !grid.loading
-				? grid.total
-				: undefined
+			: (found ?? undefined)
 	);
 
 	const tabs = $derived([
@@ -239,7 +244,7 @@
 	const mine = Symbol('collection-files');
 
 	$effect(() => {
-		if (shown !== 'files') return;
+		if (shown !== 'files' || phoneWidth.yes) return;
 		/* The query language filters this wall as it does a person's Files tab. */
 		screenBar.publish(mine, {
 			query: collection ? { collections: collection.name } : undefined,
@@ -309,6 +314,7 @@
 		const now = question;
 		const at = from;
 		void grid.pageRows;
+		if (phoneWidth.yes) return;
 		untrack(() => {
 			if (grid.ask(now, asked, at) !== null && scroller) scroller.scrollTop = 0;
 		});
@@ -373,7 +379,7 @@
 
 	/* Both, the page held where it is. */
 	async function reread(taken = false) {
-		await Promise.all([refresh(id), grid.reread(query, taken)]);
+		await Promise.all([refresh(id), phoneWidth.yes ? null : grid.reread(query, taken)]);
 	}
 
 	/** A write's answer, kept only where it is about the collection still on screen. */
@@ -412,6 +418,14 @@
 	function askToRemoveIds(ids: string[]) {
 		confirming = ids.flatMap((one) => byId.get(one) ?? []);
 		if (confirming.length > 0) confirmOpen = true;
+	}
+
+	/* A phone's wall holds its own tiles, so it is told which of them went. */
+	let takeOff: ((ids: string[]) => void) | null = null;
+	function askToRemoveFiles(files: GridItem[], gone: (ids: string[]) => void) {
+		takeOff = gone;
+		confirming = files as unknown as CollectionItem[];
+		if (files.length > 0) confirmOpen = true;
 	}
 
 	/** Everything picked when this tile is part of it, otherwise this one, as on every wall. */
@@ -458,7 +472,10 @@
 				one,
 				taken.map((item) => item.id)
 			);
-			if (done.skipped === 0 && here.about(one)) selection.clear();
+			if (done.skipped === 0 && here.about(one)) {
+				selection.clear();
+				if (phoneWidth.yes) takeOff?.(taken.map((item) => item.id));
+			}
 			if (here.about(one)) await reread();
 			/* A refused write comes back counted as skipped, not thrown. */
 			if (done.skipped > 0) toasts.show(notRemoved, { tone: 'error', failure: done.failure });
@@ -509,22 +526,9 @@
 	}
 
 	/* The tags on this Collection, as every other kind of thing carries them. */
-	let chips = $state<Tag[]>([]);
-	/* Raised by each read and by each tag put on or off, so a slower read cannot undo either. */
-	let chipsAsked = 0;
-
 	$effect(() => {
-		const wanted = id;
-		const ask = (chipsAsked += 1);
-		chips = [];
-		void (async () => {
-			try {
-				const held = await api.get<Tag[]>(`/collections/${wanted}/tags`);
-				if (ask === chipsAsked) chips = held;
-			} catch {
-				// No chips: the page is readable without them.
-			}
-		})();
+		entityTags.forget();
+		void entityTags.load('collections', id);
 	});
 
 	/* This account's own opinion of the collection. */
@@ -548,19 +552,11 @@
 		}
 	}
 
-	/* The chips as the shared header wants them. The tag store's row carries more than the
-	 * header draws: a count, sharing marks. */
-	const chipsForHeader = $derived(chips.map((tag) => ({ id: tag.id, name: tag.name })));
+	const chipsForHeader = $derived(entityTags.items.map((tag) => ({ id: tag.id, name: tag.name })));
 
 	async function setTag(tagId: string, add: boolean) {
-		const one = id;
 		try {
-			const held = await api.post<Tag[]>(`/collections/${one}/tags`, {
-				body: { tag_id: tagId, add }
-			});
-			if (!here.about(one)) return;
-			chipsAsked += 1;
-			chips = held;
+			await entityTags.set('collections', id, tagId, add);
 		} catch (error) {
 			toasts.show(add ? "That tag couldn't be added" : "That tag couldn't be removed", {
 				tone: 'error',
@@ -579,16 +575,14 @@
 	/* How big the WHOLE collection is, for the line under its name: that line is about the
 	   collection, not about what the picks left on the wall. */
 	const wholeCount = $derived(
-		narrowed || searched || (grid.loaded === 0 && grid.loading)
-			? (collection?.item_count ?? grid.total)
-			: grid.total
+		narrowed || searched || found === null ? (collection?.item_count ?? found ?? 0) : found
 	);
 	/* How big those files are, off the record, and only while the line's number IS the record's:
 	   an add or a removal moves the wall's count before the record is read again, and a size of
 	   the files before it beside a count of the files after it would describe neither. */
 	/* Nothing is said until the row or the wall has answered: a stand-in "0 files" would be
 	   drawn and then replaced. */
-	const countKnown = $derived(collection !== null || grid.loaded > 0 || !grid.loading);
+	const countKnown = $derived(collection !== null || found !== null);
 	const wholeBytes = $derived(
 		collection && wholeCount === collection.item_count ? sizeOf(collection) : null
 	);
@@ -691,7 +685,27 @@
 {:else}
 	<TabHold tab={shown} wallOf={wallOfTab}>
 		{#snippet surface(tab, arrived)}
-			{#if tab === 'files'}
+			{#if tab === 'files' && phoneWidth.yes}
+				<PhoneFiles
+					{id}
+					{collection}
+					{crumbs}
+					{identity}
+					tabs={tabStrip}
+					tools={fileTools}
+					empty={searched
+						? emptyWallSays('files', fileWords.asked, filtered, '')
+						: narrowed
+							? 'No file here matches everything you picked'
+							: 'Nothing in here yet'}
+					oncount={(total) => {
+						foundOnPhone = total;
+						arrived();
+					}}
+					oncover={(one) => void makeCover(one)}
+					onremove={askToRemoveFiles}
+				/>
+			{:else if tab === 'files'}
 				<div
 					{@attach () => {
 						// The files are the page's own read, so they have arrived once it is not reading.
@@ -784,12 +798,7 @@
 										beside={tabStrip}
 									>
 										{#snippet controls()}
-											<WallControls
-												noun="file"
-												plural="files"
-												bind:term={fileWords.term}
-												onsettled={(typed) => fileWords.write(typed)}
-											/>
+											{@render fileTools()}
 										{/snippet}
 									</PageHeader>
 								{/snippet}
@@ -909,6 +918,15 @@
 	</TabHold>
 {/if}
 
+{#snippet fileTools()}
+	<WallControls
+		noun="file"
+		plural="files"
+		bind:term={fileWords.term}
+		onsettled={(typed) => fileWords.write(typed)}
+	/>
+{/snippet}
+
 {#snippet pagerFooter()}
 	<Pager
 		offset={grid.offset}
@@ -933,28 +951,7 @@
 	onconfirm={conceal}
 />
 
-<ConfirmDialog
-	bind:open={confirmOpen}
-	title={confirming.length > 1
-		? `Remove ${counted(confirming.length)} files from the Collection?`
-		: `Remove ${confirming[0]?.original_filename ?? 'this file'} from the Collection?`}
-	consequence={confirming.length > 1
-		? "The files leave this Collection only. They aren't deleted or moved."
-		: "The file leaves this Collection only. It isn't deleted or moved."}
-	confirmLabel="Remove"
-	extra={confirming.length > 1 ? leaving : undefined}
-	onconfirm={removeItem}
-/>
-
-{#snippet leaving()}
-	<NamedFew
-		names={confirming.map(
-			(item) =>
-				item.original_filename ?? (item.concealed ? 'A file in Hidden' : 'A file with no name')
-		)}
-		noun="files"
-	/>
-{/snippet}
+<RemoveFiles bind:open={confirmOpen} files={confirming} onconfirm={removeItem} />
 
 <!-- The pencil's sheet. The same files this Collection holds, and the same route the right-click
      menu on a tile already writes through: one way to set a cover, reached from two places. -->

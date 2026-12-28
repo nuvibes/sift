@@ -67,7 +67,9 @@
 	const narrowedKey = $derived(JSON.stringify(narrowedBy));
 
 	/* Whole rows of the window, the same way every other wall pages (see `CardPaging`). */
-	const paging = new CardPaging(SITES_PER_PAGE, 'wall.sites');
+	const paging = new CardPaging(SITES_PER_PAGE, 'wall.sites', true);
+	paging.rested = (position) =>
+		rememberAnchor(address.url, path, sites.items[position - paging.offset]?.id, position);
 
 	/* The route this wall belongs to, captured once, so a page landing under a row somebody has
 	   just opened can be told from one landing on the wall itself. */
@@ -136,7 +138,10 @@
 				.fill(paging, sites.sort, narrowedBy, wantedPrefix)
 				// Written after the page lands, because turning to an anchor knows the offset it is
 				// going to only once the answer arrives.
-				.then(() => rememberAnchor(address.url, path, sites.items[0]?.id, paging.offset));
+				.then(() => {
+					if (paging.joins) return;
+					rememberAnchor(address.url, path, sites.items[0]?.id, paging.offset);
+				});
 		});
 	});
 
@@ -277,6 +282,8 @@
 	total={sites.total}
 	loading={sites.loading}
 	measure={paging.cards}
+	joined={paging}
+	noun="Sites"
 	page={paging.showing}
 	failed={sites.failed ? "The Sites couldn't be loaded." : null}
 	failure={sites.failure}
@@ -293,8 +300,7 @@
 
 	{#snippet pager()}
 		<Pager
-			offset={paging.place}
-			shown={shown.length}
+			{...paging.said(shown.length)}
 			total={sites.total}
 			loading={!sites.loaded}
 			noun="Sites"

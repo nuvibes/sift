@@ -63,6 +63,21 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
+describe("a phone's joined wall", () => {
+	it('says the next cards could not be read, under the ones it has, and asks again', () => {
+		let asked = 0;
+		const joined = { joins: true, failed: 'after' as const, again: () => (asked += 1) };
+		draw({ drawn: 1, joined, noun: 'tags', indexed: true });
+		expect(host.querySelector('.wall')?.className).toMatch(/joined.*indexed/);
+		expect(host.textContent).toContain('a card');
+		expect(host.textContent).toContain("Sift couldn't load the next tags.");
+		[...host.querySelectorAll('button')]
+			.find((one) => one.textContent?.includes('Try again'))!
+			.click();
+		expect(asked).toBe(1);
+	});
+});
+
 describe('what the wall draws', () => {
 	it('draws the cards when it has rows, whatever any total says', () => {
 		// One row and a zero total is exactly the state a store is in the moment somebody makes the

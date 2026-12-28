@@ -1,12 +1,12 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: the foot of a joined wall of files, when the page after it can't be read. */
+	/* NOT ON THE GALLERY: the foot of a joined wall, when what comes after can't be read. */
 	import { Button, Problem } from '$lib/components/common';
 
-	let { onagain }: { onagain: () => void } = $props();
+	let { noun = 'files', onagain }: { noun?: string; onagain: () => void } = $props();
 </script>
 
 <div class="failed">
-	<Problem message="Sift couldn't load the next files." />
+	<Problem message="Sift couldn't load the next {noun}." />
 	<Button tone="secondary" onclick={onagain}>Try again</Button>
 </div>
 
