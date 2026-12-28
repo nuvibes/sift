@@ -523,6 +523,20 @@ async def test_the_helper_freezes_what_it_may_judge_once(library: Library) -> No
     assert heads["achievement:library_fingerprinted"] == "September 20, 2026"
 
 
+async def test_fingerprints_a_generate_run_made_date_the_day_they_were_done(
+    library: Library,
+) -> None:
+    for days, products in ((3, '{"fingerprints": {"n": 3}}'), (1, '{"previews": {"n": 3}}')):
+        finished = noon(TODAY - timedelta(days=days))
+        await library.run(
+            "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, products)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (new_id(), Family.GENERATE.value, finished - 60, finished, finished, products),
+        )
+    whole = await path.library_fingerprinted(library.db, counted(3, 0), TODAY)
+    assert whole is not None and whole.day == TODAY - timedelta(days=3)
+
+
 async def test_every_file_fingerprinted_is_an_admins_and_only_when_it_is_true(
     library: Library,
 ) -> None:

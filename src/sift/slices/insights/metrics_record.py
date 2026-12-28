@@ -271,6 +271,8 @@ HAVING COUNT(*) > 0
 # added from the JSON, and a value that is not JSON counts nothing. For a User with any file in
 # Hidden, or deleted while there, a run's files less those its History line (`FilesDone.kept`) says
 # they were not shown, a file it lists as it is now; all of a run whose line does not say.
+# A run that makes fingerprints beside other things (a pressed Fingerprints task, an import) is a
+# Generate run, and says how many of each it made in `products`: a video's two are one file.
 FINGERPRINTS_MADE = """
 WITH h AS MATERIALIZED (
   SELECT EXISTS (SELECT 1 FROM viewer_assets va
@@ -279,8 +281,11 @@ WITH h AS MATERIALIZED (
                   WHERE v.user_id = :user AND v.concealed = 1) AS hides
 ),
 r AS MATERIALIZED (
-  SELECT (SELECT SUM(COALESCE(json_extract(f.value, '$.n'), 0))
-            FROM json_each(CASE WHEN json_valid(w.files) THEN w.files ELSE '{}' END) f) AS n,
+  SELECT CASE WHEN w.family = 'fingerprint' THEN
+           (SELECT SUM(COALESCE(json_extract(f.value, '$.n'), 0))
+              FROM json_each(CASE WHEN json_valid(w.files) THEN w.files ELSE '{}' END) f)
+         ELSE MAX(COALESCE(json_extract(w.products, '$.fingerprints.n'), 0),
+                  COALESCE(json_extract(w.products, '$.music.n'), 0)) END AS n,
          CASE WHEN h.hides THEN
            (SELECT CASE WHEN json_valid(e.payload) THEN e.payload END
               FROM workbench_decision_subjects s
@@ -288,7 +293,10 @@ r AS MATERIALIZED (
              WHERE s.kind = 'run' AND s.subject_id = w.id LIMIT 1) END AS line
     FROM h, work_runs w
    WHERE w.started_at >= :start AND w.started_at < :end AND w.finished_at IS NOT NULL
-     AND w.family = 'fingerprint'
+     AND (w.family = 'fingerprint'
+          OR (json_valid(w.products)
+              AND (json_extract(w.products, '$.fingerprints.n') > 0
+                   OR json_extract(w.products, '$.music.n') > 0)))
 )
 SELECT '' AS key, SUM(r.n) AS whole,
        CASE WHEN h.hides THEN SUM(MIN(r.n, CASE

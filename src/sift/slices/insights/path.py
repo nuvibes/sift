@@ -527,7 +527,9 @@ SELECT COUNT(*) AS n, MAX(decided_at) AS at FROM workbench_decisions
 
 _ROLE = "SELECT role FROM users WHERE id = ?"
 _LAST_FINGERPRINT_RUN = """
-SELECT MAX(finished_at) AS at FROM work_runs WHERE family = ? AND finished_at IS NOT NULL
+SELECT MAX(finished_at) AS at FROM work_runs
+ WHERE finished_at IS NOT NULL
+   AND (family = ? OR (json_valid(products) AND json_extract(products, '$.fingerprints.n') > 0))
 """
 
 #: The earliest day a count milestone is looked for on. Before Sift, so before any record.

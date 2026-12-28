@@ -294,6 +294,26 @@ async def test_what_sift_did_in_a_day(world: World) -> None:
     assert _by(counted, "faces_found") == {"": (2, 0)}
 
 
+async def test_fingerprints_made_beside_other_work_are_counted_once_a_file(world: World) -> None:
+    """A Generate run over 40 files that made 12 fingerprints and 9 for sound, of the same videos;
+    one that made previews alone; one whose record cannot be read; a Fingerprint run of 3: 15."""
+
+    async def run(family: str, files: dict[str, Any], products: str) -> None:
+        await world.run(
+            "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, files,"
+            " products) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (world._id("r"), family, at(10), at(10), at(11), json.dumps(files), products),
+        )
+
+    made = {"fingerprints": {"n": 12, "ms": 5}, "music": {"n": 9, "ms": 5}, "previews": {"n": 40}}
+    await run("generate", {"video": {"n": 40}}, json.dumps(made))
+    await run("generate", {"video": {"n": 7}}, json.dumps({"previews": {"n": 7}}))
+    await run("generate", {"video": {"n": 5}}, "not a record")
+    await run("fingerprint", {"video": {"n": 3}}, json.dumps({"fingerprints": {"n": 3}}))
+
+    assert _by(await _count(world), "fingerprints_made") == {"": (15, 0)}
+
+
 def test_two_families_activity_names_alike_are_one_row() -> None:
     """Two families Activity reads as Other, 3 h and 2 h: one row "Other" of 5 h, never two rows
     both called Other."""
