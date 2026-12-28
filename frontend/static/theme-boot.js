@@ -70,6 +70,22 @@
 			}
 		});
 
+		// The browser's own bar takes the base's canvas colour. From a table, because the stylesheet
+		// that names the colours has not loaded yet.
+		// BEGIN grounds: written by scripts/write_theme_boot.js. Edit app.css.
+		var grounds = {
+			midnight: '#0a0b10',
+			chrome: '#15171b',
+			graphite: '#0d0f13',
+			obsidian: '#050505'
+		};
+		// END grounds
+		var bar = document.querySelector('meta[name="theme-color"]');
+		var worn = root.getAttribute('data-base');
+		if (bar && Object.prototype.hasOwnProperty.call(grounds, worn)) {
+			bar.setAttribute('content', grounds[worn]);
+		}
+
 		// The seventh accent, which is a colour somebody chose rather than a block in the
 		// stylesheet. THE MIRROR CARRIES THE FIVE FINISHED VALUES, not the colour they came from:
 		// this file runs before the module graph exists and cannot import the derivation, and a

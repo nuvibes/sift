@@ -351,6 +351,22 @@ describe('an accent that is a colour somebody chose', () => {
 			ROLES.map((role) => [role, document.documentElement.style.getPropertyValue(role)])
 		);
 
+	it("moves the browser's own bar to the canvas in force, and leaves it without one", () => {
+		document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="unset" />');
+		const bar = document.querySelector('meta[name="theme-color"]')!;
+		document.documentElement.style.removeProperty('--p-bg');
+
+		theme.apply();
+		expect(bar.getAttribute('content')).toBe('unset');
+
+		wearMidnight();
+		theme.apply();
+		expect(bar.getAttribute('content')).toBe(
+			document.documentElement.style.getPropertyValue('--p-bg')
+		);
+		bar.remove();
+	});
+
 	it('paints the five roles, and takes them off when one of the six is chosen again', async () => {
 		saveSettings.mockResolvedValue(undefined);
 		wearMidnight();

@@ -179,6 +179,13 @@ function paint(root: HTMLElement, chosen: string): AccentFamily | null {
 	return family;
 }
 
+/** The browser's own bar in the canvas colour the page now wears, read off the page. */
+function paintBar(root: HTMLElement): void {
+	const canvas = getComputedStyle(root).getPropertyValue('--p-bg').trim();
+	if (!isHex(canvas)) return;
+	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
+}
+
 /** The one reading of the grounds, for the colour in force and a kept colour's dot alike. */
 function derivedOn(root: HTMLElement, chosen: string): AccentFamily | null {
 	const inForce = getComputedStyle(root);
@@ -235,6 +242,7 @@ class Theme {
 		root.setAttribute('data-accent', this.accent);
 		root.setAttribute('data-face-display', this.faceDisplay);
 		root.setAttribute('data-face-body', this.faceBody);
+		paintBar(root);
 		return paint(root, this.custom ? this.accentHex : '');
 	}
 

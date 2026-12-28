@@ -14,7 +14,14 @@ import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import CARRIED from '$lib/theme/carried-faces.json';
-import { BODY_FACES, DISPLAY_FACES, MIRROR_KEY, read } from '$lib/theme/theme.svelte';
+import {
+	BASES,
+	BODY_FACES,
+	DEFAULT_CHOICE,
+	DISPLAY_FACES,
+	MIRROR_KEY,
+	read
+} from '$lib/theme/theme.svelte';
 
 const BOOT = resolve(
 	dirname(fileURLToPath(import.meta.url)),
@@ -24,6 +31,14 @@ const BOOT = resolve(
 	'static',
 	'theme-boot.js'
 );
+const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const styles = readFileSync(resolve(SRC, 'app.css'), 'utf8');
+const pageHtml = readFileSync(resolve(SRC, 'app.html'), 'utf8');
+
+/** A base's canvas colour, as the stylesheet names it. */
+const canvasOf = (base: string) =>
+	new RegExp(`^\\[data-base='${base}'\\] \\{[^}]*?--p-bg: ([^;]+);`, 'm').exec(styles)?.[1];
+
 const source = () => readFileSync(BOOT, 'utf8');
 
 /** The script, run as the browser runs it: a plain script against this document and storage. */
@@ -74,5 +89,43 @@ describe('the first frame', () => {
 
 		expect(stamped()).toEqual({ faceDisplay: display, faceBody: body });
 		expect({ faceDisplay: read().faceDisplay, faceBody: read().faceBody }).toEqual(stamped());
+	});
+});
+
+describe("the browser's own bar", () => {
+	const bar = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+
+	beforeEach(() => {
+		document.head.innerHTML = '<meta name="theme-color" content="unset" />';
+	});
+
+	it('starts in the default canvas colour, in the page itself', () => {
+		const written = /<meta name="theme-color" content="([^"]+)"/.exec(pageHtml)?.[1];
+
+		expect(written).toBeTruthy();
+		expect(written).toBe(canvasOf(DEFAULT_CHOICE.base));
+	});
+
+	it('stands above the script that moves it', () => {
+		expect(pageHtml.indexOf('name="theme-color"')).toBeLessThan(
+			pageHtml.indexOf('src="/theme-boot.js"')
+		);
+	});
+
+	it.each([...BASES])('takes the canvas of %s before the first paint', (base) => {
+		localStorage.setItem(MIRROR_KEY, JSON.stringify({ base }));
+
+		boot();
+
+		expect(canvasOf(base)).toBeTruthy();
+		expect(bar(), 'run `npm run fonts` to write the table again').toBe(canvasOf(base));
+	});
+
+	it('is left alone by a base no stylesheet names', () => {
+		localStorage.setItem(MIRROR_KEY, JSON.stringify({ base: 'constructor' }));
+
+		boot();
+
+		expect(bar()).toBe('unset');
 	});
 });

@@ -1,4 +1,6 @@
-// Writes the family-to-face table into `static/theme-boot.js`, from the one file that holds it.
+// Writes two tables into `static/theme-boot.js`, each from the one file that holds it: the
+// family-to-face names, and the canvas colour of each base (from `src/app.css`), which the browser's
+// own bar is painted in before any stylesheet has loaded.
 //
 // The boot script runs before the module graph exists, so it cannot import the table the store
 // reads (`src/lib/theme/carried-faces.json`). Without the table it would stamp an older copy's
@@ -20,22 +22,49 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TABLE = join(root, 'src/lib/theme/carried-faces.json');
 const BOOT = join(root, 'static/theme-boot.js');
 
-const START = '// BEGIN carried faces: written by scripts/write_theme_boot.js. Edit the json.';
-const END = '// END carried faces';
+const STYLES = join(root, 'src/app.css');
+
+const FACES = {
+	start: '// BEGIN carried faces: written by scripts/write_theme_boot.js. Edit the json.',
+	end: '// END carried faces'
+};
+const GROUNDS = {
+	start: '// BEGIN grounds: written by scripts/write_theme_boot.js. Edit app.css.',
+	end: '// END grounds'
+};
+
+function withTable(source, { start, end }, name, value) {
+	const from = source.indexOf(start);
+	const to = source.indexOf(end);
+	if (from < 0 || to < from) {
+		console.error(`${BOOT} has no "${start}" ... "${end}" block to write the table into.`);
+		process.exit(1);
+	}
+	return (
+		source.slice(0, from) +
+		`${start}\n\t\tvar ${name} = ${JSON.stringify(value)};\n\t\t` +
+		source.slice(to)
+	);
+}
 
 const table = JSON.parse(await readFile(TABLE, 'utf8'));
-const carried = { display: table.display, body: table.body };
-const source = await readFile(BOOT, 'utf8');
-const from = source.indexOf(START);
-const to = source.indexOf(END);
-if (from < 0 || to < from) {
-	console.error(`${BOOT} has no "${START}" ... "${END}" block to write the table into.`);
+const styles = await readFile(STYLES, 'utf8');
+const grounds = Object.fromEntries(
+	[...styles.matchAll(/^\[data-base='([a-z]+)'\] \{[^}]*?--p-bg: (#[0-9a-f]{6});/gm)].map(
+		([, base, colour]) => [base, colour]
+	)
+);
+if (Object.keys(grounds).length === 0) {
+	console.error(`${STYLES} names no base's --p-bg.`);
 	process.exit(1);
 }
-const written =
-	source.slice(0, from) +
-	`${START}\n\t\tvar carried = ${JSON.stringify(carried)};\n\t\t` +
-	source.slice(to);
+const source = await readFile(BOOT, 'utf8');
+const written = withTable(
+	withTable(source, FACES, 'carried', { display: table.display, body: table.body }),
+	GROUNDS,
+	'grounds',
+	grounds
+);
 const options = (await prettier.resolveConfig(BOOT)) ?? {};
 const formatted = await prettier.format(written, { ...options, filepath: BOOT });
 if (formatted !== source) await writeFile(BOOT, formatted);
