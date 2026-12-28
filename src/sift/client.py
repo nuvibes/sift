@@ -100,21 +100,24 @@ def _identity() -> tuple[str, int, int] | None:
     return (str(INDEX), stat.st_mtime_ns, stat.st_size)
 
 
-def _current() -> _Page:
-    """The page as it is on disk now, read again only when the file has moved underneath us."""
+def look_again() -> _Page:
+    """The page as it is on disk now, read again only when the file has moved underneath us.
+    Blocking: a slow disk holds it, so it is asked on a serving thread."""
     global _page
     remembered = _page
     identity = _identity()
     if identity is None:
-        return _NOTHING
+        _page = _NOTHING
+        return _page
     if remembered.identity == identity:
         return remembered
     try:
         data = INDEX.read_bytes()
         text = data.decode("utf-8")
     except (OSError, UnicodeDecodeError):
-        # Not remembered: the next request is a free retry.
-        return _NOTHING
+        # No identity is kept with it, so the next request is a free retry.
+        _page = _NOTHING
+        return _page
     fresh = _Page(
         identity=identity,
         hashes=tuple(dict.fromkeys(_HASH.findall(text))),
@@ -126,13 +129,18 @@ def _current() -> _Page:
 
 
 def script_hashes() -> tuple[str, ...]:
-    """The client's inline script hashes, so the policy names them rather than 'unsafe-inline'."""
-    return _current().hashes
+    """The client's inline script hashes, so the policy names them rather than 'unsafe-inline'.
+
+    As last read, never asking the disk: every answer carries the policy and is made on the event
+    loop. `files` reads the page again before any page is served, so a page is never sent under the
+    policy of the build before it."""
+    return _page.hashes
 
 
 def build_id() -> str:
-    """Which client build this server would serve: a digest of the shell that names every file."""
-    return _current().build
+    """Which client build this server would serve: a digest of the shell that names every file.
+    Blocking, as `look_again` is."""
+    return look_again().build
 
 
 def cache_control_for(path: str, asset: Path) -> str:
@@ -204,12 +212,13 @@ def current_files() -> ClientFiles | None:
 
 
 def _files_now() -> ClientFiles:
-    """The remembered listing, or a fresh one; the one `stat` it costs runs off the loop."""
+    """The remembered listing, or a fresh one, with the page read again first for its policy."""
+    look_again()
     return current_files() or list_files()
 
 
 async def files() -> ClientFiles:
-    """The build's files, listed on a serving thread when the build has changed since last time."""
+    """The build's files, looked at on a serving thread and listed again when the build changed."""
     return await on_serving_thread(_files_now)
 
 

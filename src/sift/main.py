@@ -110,7 +110,7 @@ STATIC_SECURITY_HEADERS: dict[str, str] = {
 
 
 def security_headers() -> dict[str, str]:
-    """Every security header this response gets, the policy read per response from the page."""
+    """Every security header this response gets, the policy naming the page as last read."""
     return {
         "content-security-policy": content_security_policy(client.script_hashes()),
         **STATIC_SECURITY_HEADERS,

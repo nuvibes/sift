@@ -4,6 +4,7 @@ path read off the network into a file on disk."""
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -49,6 +50,12 @@ class _Counting:
 
     def __str__(self) -> str:
         return str(self._page)
+
+
+def _hashes_now() -> tuple[str, ...]:
+    """What the policy names once the page has been looked at, as a page request looks at it."""
+    client.look_again()
+    return client.script_hashes()
 
 
 @pytest.fixture
@@ -381,7 +388,7 @@ def test_an_unbuilt_client_names_no_script_for_the_policy_to_allow(
     """An unbuilt client names no inline script for the policy, rather than failing the boot."""
     monkeypatch.setattr(client, "INDEX", tmp_path / "not-built" / "index.html")
 
-    assert client.script_hashes() == ()
+    assert _hashes_now() == ()
 
 
 def test_an_unbuilt_client_has_no_build_to_name(
@@ -424,12 +431,12 @@ def test_a_client_rebuilt_under_a_running_server_is_named_by_the_next_response(
     _write(index, "<meta content=\"'sha256-FIRSTBUILD'\"><script>boot(1)</script>")
     monkeypatch.setattr(client, "INDEX", index)
 
-    assert client.script_hashes() == ("sha256-FIRSTBUILD",)
+    assert _hashes_now() == ("sha256-FIRSTBUILD",)
     before = client.build_id()
 
     _write(index, "<meta content=\"'sha256-SECONDBUILD'\"><script>boot(2)</script>")
 
-    assert client.script_hashes() == ("sha256-SECONDBUILD",)
+    assert _hashes_now() == ("sha256-SECONDBUILD",)
     assert client.build_id() != before
 
 
@@ -441,13 +448,44 @@ def test_a_rebuild_of_exactly_the_same_size_is_seen_too(
     _write(index, "<meta content=\"'sha256-AAAAAAAAAA'\">")
     monkeypatch.setattr(client, "INDEX", index)
 
-    assert client.script_hashes() == ("sha256-AAAAAAAAAA",)
+    assert _hashes_now() == ("sha256-AAAAAAAAAA",)
 
     replacement = "<meta content=\"'sha256-BBBBBBBBBB'\">"
     _write(index, replacement)
     assert index.stat().st_size == len(replacement), "the test no longer makes its own point"
 
-    assert client.script_hashes() == ("sha256-BBBBBBBBBB",)
+    assert _hashes_now() == ("sha256-BBBBBBBBBB",)
+
+
+def test_only_a_page_request_asks_the_disk_and_never_on_the_event_loop(
+    http: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Every answer carries the policy, so naming its script from the disk would let one slow disk
+    hold them all. A page's own request looks again, on a thread, before the page is sent."""
+    on_the_loop: list[bool] = []
+
+    class _Watched(_Counting):
+        def stat(self) -> os.stat_result:
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                on_the_loop.append(False)
+            else:
+                on_the_loop.append(True)
+            return super().stat()
+
+    root = tmp_path / "web"
+    index = _a_build(root)
+    _write(index, "<meta content=\"'sha256-ONTHEPAGE'\">")
+    monkeypatch.setattr(client, "CLIENT_DIR", root)
+    monkeypatch.setattr(client, "INDEX", _Watched(index))
+
+    assert http.get("/health").status_code == 200
+    assert on_the_loop == [], "an answer that is no page asked the disk about one"
+
+    answer = http.get("/_app/immutable/app-1a2b.js")
+    assert "'sha256-ONTHEPAGE'" in answer.headers["content-security-policy"]
+    assert on_the_loop and not any(on_the_loop)
 
 
 def test_a_page_that_stands_still_costs_one_stat_and_no_read(
@@ -459,11 +497,11 @@ def test_a_page_that_stands_still_costs_one_stat_and_no_read(
     counting = _Counting(index)
     monkeypatch.setattr(client, "INDEX", counting)
 
-    assert client.script_hashes() == ("sha256-COUNTED",)
+    assert _hashes_now() == ("sha256-COUNTED",)
     assert (counting.stats, counting.reads) == (1, 1), "the first reading is one stat and one read"
 
     for _ in range(10):
-        assert client.script_hashes() == ("sha256-COUNTED",)
+        assert _hashes_now() == ("sha256-COUNTED",)
 
     assert counting.reads == 1, "the page was read again although nothing had changed"
     assert counting.stats == 11, "a settled page costs exactly one stat per call"
@@ -478,8 +516,8 @@ def test_a_page_that_cannot_be_read_names_no_inline_script(
     index.write_bytes(b"\xff\xfe\x00 not utf-8 at all")
     monkeypatch.setattr(client, "INDEX", index)
 
-    assert client.script_hashes() == ()
+    assert _hashes_now() == ()
     assert client.build_id() == ""
 
     _write(index, "<meta content=\"'sha256-READABLE'\">")
-    assert client.script_hashes() == ("sha256-READABLE",)
+    assert _hashes_now() == ("sha256-READABLE",)

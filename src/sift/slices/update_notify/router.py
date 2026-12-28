@@ -10,6 +10,7 @@ from pydantic import ConfigDict, Field
 
 from sift.client import build_id
 from sift.kernel.access import Viewer
+from sift.kernel.threads import on_serving_thread
 from sift.kernel.version import app_version
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_of
@@ -45,7 +46,7 @@ async def running_version_report(
 ) -> VersionReport:
     """The running version, for any signed-in user and never before sign-in."""
     del viewer
-    return VersionReport(version=app_version(), build=build_id())
+    return VersionReport(version=app_version(), build=await on_serving_thread(build_id))
 
 
 @router.get("/check", dependencies=[Depends(require_admin)])

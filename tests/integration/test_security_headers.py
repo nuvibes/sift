@@ -135,20 +135,20 @@ def test_a_listed_origin_is_allowed(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 def test_the_header_names_the_page_that_is_on_disk_now_not_the_one_at_import(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A client rebuilt under a running server is named by the next response's policy, with no
+    """A client rebuilt under a running server is named by the next page's policy, with no
     restart; the same server answers twice with the page replaced in between."""
     page = tmp_path / "index.html"
     page.write_text("<meta content=\"'sha256-BUILDONE'\">", encoding="utf-8")
     monkeypatch.setattr(web_client, "INDEX", page)
 
-    first = client.get("/health").headers["content-security-policy"]
+    first = client.get("/").headers["content-security-policy"]
     assert "'sha256-BUILDONE'" in first
 
     page.write_text("<meta content=\"'sha256-BUILDTWO'\">", encoding="utf-8")
     moved = page.stat().st_mtime + 1
     os.utime(page, (moved, moved))
 
-    second = client.get("/health").headers["content-security-policy"]
+    second = client.get("/").headers["content-security-policy"]
     assert "'sha256-BUILDTWO'" in second
     assert "'sha256-BUILDONE'" not in second, (
         "the header still names the previous build's script. The browser refuses the one the page "
@@ -162,7 +162,7 @@ def test_a_missing_client_leaves_the_header_admitting_no_inline_script(
     """With no client on disk the policy admits no inline script: it never falls open."""
     monkeypatch.setattr(web_client, "INDEX", tmp_path / "not-built" / "index.html")
 
-    policy = client.get("/health").headers["content-security-policy"]
+    policy = client.get("/").headers["content-security-policy"]
 
     assert "script-src 'self';" in policy
     assert "sha256-" not in policy
@@ -172,6 +172,7 @@ def test_a_missing_client_leaves_the_header_admitting_no_inline_script(
 def test_the_policy_names_the_inline_scripts_the_client_actually_has() -> None:
     """The policy names the hash of the inline script the client page actually has, or the browser
     refuses the app. It runs whether or not the client is built, and says which."""
+    web_client.look_again()
     if not web_client.is_built():
         # No client, so no inline script to allow, and the policy must not be carrying a stale one.
         assert "sha256-" not in security_headers()["content-security-policy"]
