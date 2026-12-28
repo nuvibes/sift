@@ -198,7 +198,7 @@ async def test_a_copy_unlinked_before_a_stop_is_forgotten_and_one_moved_is_kept(
     job = await job_queue.get(context.job.id)
     assert job is not None
     assert job.note == (
-        "Deleted 1 file from disk. 1 has moved or is gone. If a file was moved, the next scan finds it."
+        "Deleted 1 file from disk. 1 file has moved or is gone. If a file was moved, the next scan finds it."
     )
     assert json.loads(journal.read_text(encoding="utf-8")) == []
     assert (managed.path / "elsewhere.bin").exists()
@@ -294,7 +294,7 @@ async def test_the_journal_lists_the_copies_before_any_goes(
         (
             Removal(2, 3, "x", "Those can't.", False, in_use=1, moved=1),
             "disk",
-            "Deleted 2 files from disk. 1 has moved or is gone. If a file was moved, the next scan finds it. "
+            "Deleted 2 files from disk. 1 file has moved or is gone. If a file was moved, the next scan finds it. "
             "1 file is open in another program and stayed. 1 file failed for another reason.",
         ),
         (
@@ -302,37 +302,22 @@ async def test_the_journal_lists_the_copies_before_any_goes(
             "disk",
             "Deleted 2 files from disk. 2 files failed. Those can't.",
         ),
+        (
+            Removal(1, 2, None, None, False, in_use=2, in_use_by_sift=True),
+            "disk",
+            "Deleted 1 file from disk. 2 are open in Sift, for a task or a player, and stayed.",
+        ),
+        (
+            Removal(0, 1, "One can't.", "Those can't.", False),
+            "disk",
+            "Nothing was deleted. 1 file failed. One can't.",
+        ),
     ],
 )
 def test_the_note_says_what_went_and_why_the_rest_stayed(
     removal: Removal, mode: Any, said: str
 ) -> None:
     assert plain(task.note_of(removal, mode)) == said
-
-
-@pytest.mark.parametrize(
-    ("removal", "said"),
-    [
-        (Removal(3, 0, None, None, False), None),
-        (
-            Removal(1, 2, None, None, False, in_use=2),
-            "2 files failed. 2 are open in another program and stayed.",
-        ),
-        (
-            Removal(0, 1, None, None, False, in_use=1, in_use_by_sift=True),
-            "1 file failed. 1 file is open in Sift, for a task or a player, and stayed.",
-        ),
-        (
-            Removal(1, 2, None, None, False, in_use=2, in_use_by_sift=True),
-            "2 files failed. 2 are open in Sift, for a task or a player, and stayed.",
-        ),
-        (Removal(0, 1, "One can't.", "Those can't.", False), "1 file failed. One can't."),
-        (Removal(1, 1_200, None, None, False), "1,200 files failed."),
-    ],
-)
-def test_a_delete_that_kept_files_fails_with_their_count(removal: Removal, said: str) -> None:
-    failed = task.failed_of(removal)
-    assert (None if failed is None else plain(failed)) == said
 
 
 @pytest.mark.parametrize(
@@ -364,7 +349,7 @@ async def test_the_task_is_titled_and_fails_when_a_file_stayed(
         await _run(context, deleter, access)
 
     assert str(failed.value) == (
-        "1 file failed. 1 has moved or is gone. If a file was moved, the next scan finds it."
+        "Deleted 1 file from disk. 1 file has moved or is gone. If a file was moved, the next scan finds it."
     )
 
 

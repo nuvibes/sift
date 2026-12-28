@@ -165,7 +165,7 @@
 	</span>
 {/snippet}
 {#snippet why()}
-	{#if job.names?.reason.length && !job.steps?.failure}
+	{#if job.names?.reason.length && (!job.steps?.failure || job.steps.count === 0)}
 		<span class="why" class:whole={state === 'failed'}>
 			<HistorySentence pieces={job.names.reason} />
 		</span>

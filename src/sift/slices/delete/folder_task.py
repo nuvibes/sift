@@ -39,7 +39,7 @@ from sift.kernel.seams import ForgetGoneSeam
 from sift.slices.delete.outcome import FolderCleared, Removal, WhyKept
 from sift.slices.delete.refusals import DeleteRefused, NotFound, why_kept
 from sift.slices.delete.service import Deleter
-from sift.slices.delete.task import SoFar, failed_of, held_copies, held_of, note_of, said_of
+from sift.slices.delete.task import SoFar, held_copies, held_of, note_of, said_of
 from sift.slices.delete.unlinking import HeldWait, held_by_sift, held_open
 
 log = get_logger(__name__)
@@ -281,7 +281,8 @@ async def _stretch(
         )
     except DeleteRefused as refused:
         if not (isinstance(refused, NotFound) and await deleter.folder_is_gone(folder_id)):
-            return _Ended(_went(count), failed=[str(refused)], keeps=count.said())
+            said = [*_went(count), f" {refused}"]
+            return _Ended(said, failed=said, keeps=count.said())
         if count.deleted == 0:
             return _Ended(["The folder is no longer in Sift."])
         # The stretch before a stop had taken the folder itself.
@@ -374,7 +375,7 @@ async def _ended(
         note.append(
             " The folder is still on your disk because it holds something Sift doesn't index."
         )
-    failed = None if cleared.left else failed_of(removal, held)
+    failed = note if why and not cleared.left else None
     # What is left to do is kept for a row that may be tried again, and is a long list.
     done: dict[str, Any] = {} if cleared.left or why or cleared.changed else {"files": {}}
     return _Ended(note, failed, {**count.said(), **done}, removal.stayed)

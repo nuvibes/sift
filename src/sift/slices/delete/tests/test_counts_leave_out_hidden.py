@@ -148,7 +148,7 @@ async def test_a_large_delete_counts_for_each_admin_what_their_own_hidden_did_no
     assert (await _read(temp_db, access, admin, context.payload))[0] == "Delete 2 files from disk"
     assert (await _read(temp_db, access, other, context.payload))[0] == "Delete 4 files from disk"
 
-    with pytest.raises(Exception, match="failed"):
+    with pytest.raises(Exception, match="have moved"):
         await task.delete_files(context, deleter=deleter, access=access)
 
     ended = await job_queue.get(context.job.id)
@@ -157,13 +157,13 @@ async def test_a_large_delete_counts_for_each_admin_what_their_own_hidden_did_no
     assert await _read(temp_db, access, other, ended.payload) == (
         "Delete 4 files from disk",
         "Deleted 2 files from disk. 2" + moved,
-        "2 files failed. 2" + moved,
+        "Deleted 2 files from disk. 2" + moved,
     )
-    one = "1 has moved or is gone. If a file was moved, the next scan finds it."
+    one = "1 file has moved or is gone. If a file was moved, the next scan finds it."
     assert await _read(temp_db, access, admin, ended.payload) == (
         "Delete 2 files from disk",
         "Deleted 1 file from disk. " + one,
-        "1 file failed. " + one,
+        "Deleted 1 file from disk. " + one,
     )
     opened = await _read(temp_db, access, replace(admin, show_hidden=True), ended.payload)
     assert opened == await _read(temp_db, access, other, ended.payload)

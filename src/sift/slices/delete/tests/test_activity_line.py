@@ -72,7 +72,7 @@ def test_several_files_that_stayed_are_listed_under_the_row(
 
     [listed] = _listed(client)
     assert listed["name"] == "Delete 2 files from disk"
-    assert listed["reason"].startswith("2 files failed.")
+    assert listed["reason"].startswith("Nothing was deleted. 2 have moved or are gone.")
     [which] = listed["names"]["which"]
     assert (which["kind"], which["words"]) == ("failed", "2 files")
     assert [(one["id"], one["name"]) for one in which["entries"]] == [
@@ -90,7 +90,9 @@ def test_a_file_put_in_hidden_leaves_the_name_and_the_counts(
     (library / "sets" / "inside.mp4").unlink()
     both = [AN_ASSET, AN_ASSET_INSIDE]
     client.post("/api/assets/delete", json={"asset_ids": both, "mode": "disk"})
-    assert _listed(client)[0]["reason"].startswith("inside.mp4 failed.")
+    assert _listed(client)[0]["reason"].startswith(
+        "Deleted clip.mp4 from disk. inside.mp4 has moved or is gone."
+    )
 
     hide_for(client.app.state.database.path, "asset", AN_ASSET_INSIDE, user_id)  # type: ignore[attr-defined]
 
@@ -99,7 +101,9 @@ def test_a_file_put_in_hidden_leaves_the_name_and_the_counts(
         "Delete 1 file from disk",
         "Deleted clip.mp4 from disk.",
     )
-    assert listed["reason"] is None and listed["names"]["reason"] == []
+    assert listed["reason"] == "Deleted clip.mp4 from disk."
+    [folded] = client.get("/api/jobs", params={"fold": True, "type": "delete_files"}).json()["jobs"]
+    assert folded["steps"]["failure"]["reason"] == "Deleted clip.mp4 from disk."
     assert "inside" not in str(listed) and "2" not in listed["name"]
 
 
@@ -166,15 +170,15 @@ def test_a_file_that_could_not_go_ends_the_run_failed_with_its_count(
     [row] = _rows(client)
     assert row["state"] == "failed"
     assert row["error"] == (
-        "1 file failed. 1 has moved or is gone. If a file was moved, the next scan finds it."
+        "Nothing was deleted. 1 file has moved or is gone. If a file was moved, the next scan finds it."
     )
-    assert row["note"].startswith("Nothing was deleted.")
+    assert row["note"] == row["error"]
     [listed] = _listed(client)
     assert listed["reason"] == (
-        "clip.mp4 failed. 1 has moved or is gone. If a file was moved, the next scan finds it."
+        "Nothing was deleted. clip.mp4 has moved or is gone. If a file was moved, the next scan finds it."
     )
     # Still in Sift, so its name is a way to it, on the title and on the reason.
-    assert _linked(listed) == [("title", AN_ASSET), ("reason", AN_ASSET)]
+    assert _linked(listed) == [(part, AN_ASSET) for part in ("title", "note", "reason")]
     assert listed["names"]["which"] == []
     assert client.post(f"/api/jobs/{row['id']}/retry").status_code == 404
 
@@ -256,10 +260,12 @@ def test_one_file_another_program_holds_is_refused_in_words_and_its_run_failed(
     [row] = _rows(client)
     assert (row["state"], row["error"]) == (
         "failed",
-        "1 file failed. 1 file is open in another program and stayed.",
+        "Nothing was deleted. 1 file is open in another program and stayed.",
     )
     [listed] = _listed(client)
-    assert listed["reason"] == ("clip.mp4 failed. clip.mp4 is open in another program and stayed.")
+    assert listed["reason"] == (
+        "Nothing was deleted. clip.mp4 is open in another program and stayed."
+    )
     assert (library / "clip.mp4").exists()
 
 

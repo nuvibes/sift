@@ -618,16 +618,16 @@ async def test_a_file_held_open_is_counted_beside_those_that_went(
     with pytest.raises(JobFailedPermanently) as failed:
         await run(context)
 
-    assert str(failed.value) == "1 file failed. 1 file is open in another program and stayed."
     row = await _row(job_queue, said.job_id)
-    assert row.note == (
-        f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed."
+    assert (
+        row.note
+        == str(failed.value)
+        == (f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed.")
     )
     assert _names(managed.path / "harbor") == {"clip03.mp4"} == await _listed(temp_db, "harbor")
     lines = (await lines_for(temp_db, access, admin, {"row": row.payload}))["row"]
-    assert (
-        text_of(lines.error)
-        == "clip03.mp4 failed. clip03.mp4 is open in another program and stayed."
+    assert text_of(lines.error) == (
+        f"Deleted {FILES - 1} files from disk. clip03.mp4 is open in another program and stayed."
     )
 
     monkeypatch.setattr(service, "_unlink", real)

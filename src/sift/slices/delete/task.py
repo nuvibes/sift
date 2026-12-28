@@ -179,11 +179,11 @@ async def record(
 def _lines(
     removal: Removal, mode: Mode, *, total: int, held: Held, left: int = 0
 ) -> tuple[list[Run], list[Run], list[Run] | None]:
-    """A delete's title and note, and why it failed where it did."""
+    """A delete's title and note, and why it failed: its note again, where a file stayed."""
     ids = (*removal.went, *removal.stayed) if total == 1 else removal.stayed
     title = title_of(total, mode, ids, held=_together(held, *(set(held) - {EXTRA})))
-    failed = None if left else failed_of(removal, held)
-    return title, note_of(removal, mode, left=left, held=held), failed
+    note = note_of(removal, mode, left=left, held=held)
+    return title, note, note if removal.skipped and not left else None
 
 
 def _together(held: Held, *parts: str) -> dict[str, int]:
@@ -285,7 +285,7 @@ def note_of(
             held_copies=Counter(gone) + Counter(held.get(EXTRA, {})),
             named=named,
         )
-    said += _why_kept(removal, held, counted=True)
+    said += _why_kept(removal, held)
     if left:
         said.append(
             Counted(
@@ -325,23 +325,8 @@ class SoFar:
         await self.context.set_note(f"Waiting for {which}.")
 
 
-def failed_of(removal: Removal, held: Held | None = None) -> list[Run] | None:
-    """Why a delete ended Failed: how many files stayed and why, or None when every file went."""
-    if removal.skipped == 0:
-        return None
-    held = held or {}
-    stayed = Counted(
-        removal.skipped,
-        "{n} file failed.",
-        "{n} files failed.",
-        _together(held, "moved", "in_use", "other"),
-        removal.stayed,
-    )
-    return [stayed, *_why_kept(removal, held, counted=False)]
-
-
-def _why_kept(removal: Removal, held: Held, *, counted: bool) -> list[Run]:
-    """Why files stayed: moved, held open, or refused; `counted` says the refused ones' count."""
+def _why_kept(removal: Removal, held: Held) -> list[Run]:
+    """Why files stayed: moved, held open, or refused."""
 
     def of(count: int, why: WhyKept, one: str, many: str) -> Counted:
         ids = [key for key in removal.stayed if removal.kept.get(key, "other") == why]
@@ -354,7 +339,7 @@ def _why_kept(removal: Removal, held: Held, *, counted: bool) -> list[Run]:
             of(
                 removal.moved,
                 "moved",
-                " {n} has moved or is gone. If a file was moved, the next scan finds it.",
+                " {n} file has moved or is gone. If a file was moved, the next scan finds it.",
                 " {n} have moved or are gone. If a file was moved, the next scan finds them.",
             )
         )
@@ -374,8 +359,7 @@ def _why_kept(removal: Removal, held: Held, *, counted: bool) -> list[Run]:
         lead = (f" {{n}} file failed{another}.", f" {{n}} files failed{another}.")
         whys = ("", "") if mixed else (removal.reason, removal.reason_many or removal.reason)
         one, many = (
-            (words if counted else "") + (f" {why}" if why else "")
-            for words, why in zip(lead, whys, strict=True)
+            words + (f" {why}" if why else "") for words, why in zip(lead, whys, strict=True)
         )
         said.append(of(other, "other", one, many))
     return said

@@ -1,6 +1,6 @@
 /* A delete carried out while its request waited is a row like a task's: its confirm's words for a
  * title, its note, and on a failure the count of files that stayed, with no Try again. */
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Job } from './family';
 import type { Queue } from './queue.svelte';
@@ -62,6 +62,40 @@ it('says how many files failed on a delete that kept some, with no Try again', (
 	expect(said(row)).toBe('Delete 3 files from disk');
 	expect(row.querySelector('.expansion .why')?.textContent).toBe('2 files failed.');
 	expect(row.querySelector('[aria-label^="Try again"]')).toBeNull();
+});
+
+describe('a folded row that failed', () => {
+	const piece = (text: string, id: string | null = null) => ({
+		...{ text, id, kind: id ? 'asset' : null, href: null, gone: false, rest: [], lead: '' }
+	});
+	const said = 'Deleted 99 files from disk. 1 file is open in another program and stayed.';
+	const names = {
+		...{ title: [], note: [], which: [] },
+		reason: [
+			piece('Deleted 99 files from disk. '),
+			piece('orchid.mp4', 'f1'),
+			piece(' is open in another program and stayed.')
+		]
+	};
+	const why = (count: number) => {
+		const steps = {
+			...{ count, by_state: {}, at_least: false, cap: 1000, state: 'failed' as const },
+			...{ subject: null, subject_id: null },
+			failure: { name: 'Deleting a folder', reason: said, subject: null, attempts: 1 }
+		};
+		const row = draw({ ...deleted('failed', said, 0), steps, names });
+		return row.querySelector('.expansion .why')?.textContent?.trim();
+	};
+
+	it('says its own line where the failure is its own, naming the file that stayed', () => {
+		expect(why(0)).toBe(
+			'Deleted 99 files from disk. orchid.mp4 is open in another program and stayed.'
+		);
+	});
+
+	it("says a step's failure with the step's name", () => {
+		expect(why(2)).toBe(`Deleting a folder failed: ${said}`);
+	});
 });
 
 it('still offers Try again on a failed run that may be attempted', () => {

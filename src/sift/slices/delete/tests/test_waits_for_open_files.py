@@ -129,7 +129,9 @@ async def test_a_folder_with_a_file_open_past_the_wait_fails_as_it_did(
     with pytest.raises(JobFailedPermanently) as failed:
         await run(context)
 
-    assert str(failed.value) == "1 file failed. 1 file is open in another program and stayed."
+    assert str(failed.value) == (
+        f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed."
+    )
     assert _names(managed.path / "harbor") == {"clip03.mp4"}
     assert held.tried == ["clip03.mp4"] * (1 + TRIES - 1)
     assert held.said == [ONE]
@@ -384,7 +386,9 @@ async def test_a_selection_with_files_open_past_the_wait_fails_as_it_did(
     with pytest.raises(JobFailedPermanently) as failed:
         await selections._run(context, deleter, access)
 
-    assert str(failed.value) == "2 files failed. 2 are open in another program and stayed."
+    assert str(failed.value) == (
+        "Deleted 40 copies of 38 files from disk. 2 are open in another program and stayed."
+    )
     assert held.tried.count("many2.mp4") == 1 + TRIES - 1
 
 
@@ -437,7 +441,7 @@ async def test_a_file_of_a_selection_changed_during_the_wait_stays(
         await selections._run(context, deleter, access)
 
     assert str(failed.value) == (
-        "1 file failed. The file changed on the disk since Sift last looked, so it stayed."
+        "Deleted 42 copies of 39 files from disk. 1 file failed. The file changed on the disk since Sift last looked, so it stayed."
     )
     assert (managed.path / "many2.mp4").read_bytes() == b"another film altogether"
 

@@ -166,6 +166,10 @@ def _view(
     said = lines or RowLines()
     # A line kept with nothing in it for this reader is that, and not the row's own words.
     error = (text_of(said.error) if said.error else job.error) or None
+    if steps is not None and steps.failure is not None and steps.count == 0:
+        # The failure is this row's own, so it says no more than the row's own line does.
+        own = steps.failure.model_copy(update={"reason": in_one_line(error)}) if error else None
+        steps = steps.model_copy(update={"failure": own})
     return JobView(
         id=job.id,
         parent_id=job.parent_id,
