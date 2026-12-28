@@ -113,6 +113,10 @@
 			flex-wrap: wrap;
 		}
 
+		a {
+			min-block-size: var(--touch-target);
+		}
+
 		.note {
 			display: none;
 		}

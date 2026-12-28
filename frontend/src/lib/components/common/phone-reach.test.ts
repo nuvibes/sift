@@ -52,6 +52,7 @@ import copyable from '$lib/components/record/Copyable.svelte?raw';
 import recordValue from '$lib/components/record/RecordValue.svelte?raw';
 import documentation from '$lib/settings-ui/Documentation.svelte?raw';
 import rankedList from '$lib/components/charts/RankedList.svelte?raw';
+import sectionIndex from '$lib/components/charts/SectionIndex.svelte?raw';
 import figuresTable from '$lib/components/charts/FiguresTable.svelte?raw';
 import pathSteps from '$lib/components/insights/PathSteps.svelte?raw';
 import Pager from './Pager.svelte';
@@ -249,6 +250,7 @@ describe("a row's press and a box, drawn a finger's size at a phone width", () =
 		],
 		['Documentation', documentation, '.doc-menu a {', 'min-block-size: var(--touch-target);'],
 		['RankedList', rankedList, 'li {', 'min-block-size: var(--ranked-row, var(--touch-target));'],
+		['SectionIndex', sectionIndex, 'a {', 'min-block-size: var(--touch-target);'],
 		['FiguresTable', figuresTable, "th[scope='row'] {", 'block-size: var(--touch-target);']
 	])('%s', (_name, source, selector, declaration) => {
 		const phone = phoneRules(source);
