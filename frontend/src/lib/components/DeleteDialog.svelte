@@ -51,14 +51,18 @@
 	/** How many of the files a delete from disk leaves where they are. */
 	const keptBy = (answer: DeleteReach) => answer.inside_archives + (answer.unwritable ?? 0);
 
-	/* Nothing yet reads as an ordinary selection. */
 	let reach = $state<DeleteReach | null>(null);
+	/** The check failed, so how many copies there are is not known. */
+	let uncounted = $state(false);
+	/* Until the check answers, a delete from disk would say fewer copies than it takes. */
+	const counting = $derived(canDeleteFromDisk && ids.length > 0 && !reach && !uncounted);
 
 	/* Asked on every open; a late answer for another selection is dropped. */
 	$effect(() => {
 		if (!open || !canDeleteFromDisk || ids.length === 0) return;
 		const asked = ids;
 		reach = null;
+		uncounted = false;
 		void api
 			.post<DeleteReach>('/assets/delete/check', { body: { asset_ids: asked } })
 			.then((answer) => {
@@ -67,7 +71,8 @@
 				if (keptBy(answer) >= count) mode = 'sift';
 			})
 			.catch(() => {
-				// Unknown: the card stays and the route says why if it refuses.
+				// The card stays, the question says every copy goes, and the route says why if it refuses.
+				if (asked === ids) uncounted = reach === null;
 			});
 	});
 
@@ -79,6 +84,7 @@
 			.then((answer) => {
 				if (asked !== ids || JSON.stringify(answer) === JSON.stringify(reach)) return;
 				reach = answer;
+				uncounted = false;
 				if (keptBy(answer) >= count) mode = 'sift';
 			})
 			.catch(() => {
@@ -118,7 +124,8 @@
 	/* What a delete from disk takes, without the files it leaves, and with every copy of the rest. */
 	const going = $derived(count - kept);
 	const copies = $derived(going + (reach?.extra_copies ?? 0));
-	const allOf = (files: string) => withCopies(files, going, copies);
+	const allOf = (files: string) =>
+		uncounted ? `every copy of ${files}` : withCopies(files, going, copies);
 	const taken = $derived(allOf(kept > 0 ? filesSaid(going) : things));
 
 	/* Says BOTH halves: gone from the disk AND from Sift. */
@@ -132,9 +139,24 @@
 
 	/* The safe tier's way back, for a file and an archived picture alike, is Try again under
 	   Organize > Skipped: a scan leaves a removed file out until then. */
+	const what = $derived(
+		count === 1
+			? allOf('the file')
+			: uncounted || kept > 0 || copies > going
+				? taken
+				: `all ${counted(count)} files`
+	);
+	const deletes = $derived(
+		counting
+			? `Sift is counting the copies of ${count === 1 ? 'the file' : 'the files'} on your disk.`
+			: uncounted
+				? `Sift couldn't count the copies, and this deletes ${what} from your disk and from Sift.`
+				: `This deletes ${what} from your disk and from Sift.`
+	);
+
 	const consequence = $derived(
 		mode === 'disk'
-			? `This deletes ${count === 1 ? allOf('the file') : kept > 0 || copies > going ? taken : `all ${counted(count)} files`} from your disk and from Sift. Nothing goes to the Recycle Bin, so you can't get deleted files back.`
+			? `${deletes} Nothing goes to the Recycle Bin, so you can't get deleted files back.`
 			: allInside
 				? `The ZIP file stays as it is, and later scans skip ${count === 1 ? 'this picture' : 'these pictures'}. To get ${count === 1 ? 'the picture' : 'the pictures'} back, press Try again under Organize > Skipped.`
 				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk, and later scans skip ${count === 1 ? 'it' : 'them'}. To get ${count === 1 ? 'the file' : 'the files'} back in Sift, press Try again under Organize > Skipped.`
@@ -164,7 +186,10 @@
 		return said.join(' ');
 	});
 
-	const confirmLabel = $derived(mode === 'sift' ? 'Remove from Sift' : 'Delete from disk');
+	const waits = $derived(mode === 'disk' && counting);
+	const confirmLabel = $derived(
+		mode === 'sift' ? 'Remove from Sift' : waits ? 'Counting\u2026' : 'Delete from disk'
+	);
 
 	/* `confirming` is set, and the two dialogs are never open together. */
 	function answered() {
@@ -193,6 +218,7 @@
 	{consequence}
 	says={!said}
 	{confirmLabel}
+	confirmDisabled={waits}
 	destructive={mode === 'disk'}
 	onconfirm={answered}
 >

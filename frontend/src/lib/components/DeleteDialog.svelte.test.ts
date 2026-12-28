@@ -189,6 +189,69 @@ describe('a file stored more than once', () => {
 	});
 });
 
+describe('before the copies are counted, and where they cannot be', () => {
+	const settled = async () => {
+		await new Promise((resolve) => setTimeout(resolve));
+		flushSync();
+	};
+	const toDisk = () => {
+		tier('Delete from disk').click();
+		flushSync();
+	};
+
+	it('says it is counting, and a delete from disk cannot be pressed until it has', async () => {
+		let answer!: (reach: object) => void;
+		asked.post.mockReset();
+		asked.post.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+		const onconfirm = vi.fn();
+		open({ ids: ['a', 'b'], count: 2, onconfirm });
+		// Taking the files out of Sift touches no copy, so it waits for nothing.
+		expect(confirmButton().disabled).toBe(false);
+		toDisk();
+		expect(text()).toContain('Sift is counting the copies of the files on your disk.');
+		expect(confirmButton().textContent?.trim()).toBe('Counting\u2026');
+		expect(confirmButton().disabled).toBe(true);
+		confirmButton().click();
+		flushSync();
+		expect(text()).not.toContain('Permanently delete');
+
+		answer({ inside_archives: 0, why: null, unwritable: 0, extra_copies: 1 });
+		await settled();
+		expect(text()).toContain('This deletes all 3 copies of 2 files from your disk');
+		expect(confirmButton().textContent?.trim()).toBe('Delete from disk');
+		expect(confirmButton().disabled).toBe(false);
+	});
+
+	it.each([
+		[
+			{ ids: ['a', 'b'], count: 2 },
+			'Delete every copy of 2 files from disk?',
+			"Sift couldn't count the copies, and this deletes every copy of 2 files from your disk",
+			'Permanently delete every copy of 2 files?',
+			'Sift deletes every copy of these 2 files from your disk immediately'
+		],
+		[
+			{ ids: ['a'], name: 'a.mp4' },
+			'Delete every copy of a.mp4 from disk?',
+			"Sift couldn't count the copies, and this deletes every copy of the file from your disk",
+			'Permanently delete every copy of a.mp4?',
+			'Sift deletes every copy of a.mp4 from your disk immediately'
+		]
+	])('says every copy goes where the check failed: %o', async (props, title, what, again, last) => {
+		asked.post.mockReset();
+		asked.post.mockRejectedValue(new Error('no'));
+		open(props);
+		await settled();
+		toDisk();
+		expect(text()).toContain(title);
+		expect(text()).toContain(what);
+		confirmButton().click();
+		flushSync();
+		expect(text()).toContain(again);
+		expect(text()).toContain(last);
+	});
+});
+
 describe('what each tier promises', () => {
 	it('remove-from-Sift says the file stays and can be brought back', () => {
 		open();
