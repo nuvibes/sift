@@ -54,17 +54,11 @@ async function onlyOurs(page: Page, ids: string[]): Promise<void> {
 }
 
 /** Wait for `count` groups holding `files` between them. A comparison takes the files fingerprinted
- *  by then, so the fingerprints are asked for and waited for first. */
+ *  by then, so the fingerprints are waited for first. Sift makes them as the files land, and they
+ *  are not asked for: on a computer never benchmarked, Generate runs the benchmark first, and that
+ *  holds every task for minutes. */
 async function waitForGroups(page: Page, count: number, files: number): Promise<Locator> {
 	const headers = { 'x-csrf-token': await csrfOf(page) };
-	const run = async (task: string, parts?: string[]) => {
-		const asked = await page.request.post(`/api/tasks/${task}/run`, {
-			data: { at: 'now', parts },
-			headers
-		});
-		expect(asked.ok(), await asked.text()).toBeTruthy();
-	};
-	await run('generate', ['fingerprints']);
 	await expect
 		.poll(
 			async () => {
@@ -74,7 +68,11 @@ async function waitForGroups(page: Page, count: number, files: number): Promise<
 			{ timeout: 120_000 }
 		)
 		.toBe(0);
-	await run('duplicates');
+	const asked = await page.request.post('/api/tasks/duplicates/run', {
+		data: { at: 'now' },
+		headers
+	});
+	expect(asked.ok(), await asked.text()).toBeTruthy();
 	const groups = page.locator('.groups > li');
 	await expect(groups.locator('.file')).toHaveCount(files, { timeout: 30_000 });
 	await expect(groups).toHaveCount(count);
