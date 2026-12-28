@@ -4,9 +4,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { words } from '$lib/design/testing.svelte';
+import { settingChanges } from '$lib/library/changes.svelte';
+import { noServerAt } from '../../../test-setup';
 import { flushSync, mount, unmount } from 'svelte';
 
 import Queue from './+page.svelte';
+
+/* What the tab keeps of the settings, read again on the settings bell. */
+noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({
 	board: vi.fn(),
@@ -165,6 +170,22 @@ it('says plainly that there is no queue of that name, rather than drawing an err
 	expect(host.textContent).toContain('Nothing in Organize has that name');
 	expect(host.textContent).toContain('The address may be mistyped.');
 	expect(host.querySelector('.separator')).toBeNull();
+});
+
+it('draws a queue once the feature behind it is turned on, without a reload', async () => {
+	mocks.board.mockResolvedValue({ queues: [], decisions: [], decided: 0 });
+	await render();
+	expect(host.textContent).toContain('Nothing in Organize has that name');
+
+	mocks.board.mockResolvedValue({ queues: [queue()], decisions: [], decided: 0 });
+	settingChanges.changed();
+	flushSync();
+	for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+	flushSync();
+
+	expect(host.textContent).not.toContain('Nothing in Organize has that name');
+	expect(host.querySelector('.separator')).not.toBeNull();
+	expect(mocks.only).toEqual([]);
 });
 
 it("draws the queue's own sentence under its title, and the advice after it", async () => {

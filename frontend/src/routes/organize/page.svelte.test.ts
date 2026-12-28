@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { settingChanges } from '$lib/library/changes.svelte';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { goto } from '$app/navigation';
@@ -19,6 +20,9 @@ import { noServerAt } from '../../test-setup';
 
 /* Left unanswered on purpose: the interface settings, read by the frame on the way past. */
 noServerAt('/api/settings/interface');
+
+/* What the tab keeps of the settings, read again on the settings bell. */
+noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({
 	board: vi.fn(),
@@ -898,5 +902,21 @@ describe('every card one size', () => {
 			expect(shape).toEqual(['section-heading', 'purpose', 'lead', 'foot']);
 			expect(card.querySelectorAll('button')).toHaveLength(1);
 		}
+	});
+
+	it('draws a pile once the feature behind it is turned on, without a reload', async () => {
+		mocks.board.mockResolvedValue(answer({ queues: [queue()] }));
+		await render();
+		expect(cards()).toHaveLength(1);
+
+		mocks.board.mockResolvedValue(
+			answer({ queues: [queue(), queue({ name: 'skipped', title: 'Skipped files', band: 'log' })] })
+		);
+		settingChanges.changed();
+		flushSync();
+		for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+		flushSync();
+
+		expect(cards()).toHaveLength(2);
 	});
 });

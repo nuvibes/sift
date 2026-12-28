@@ -201,7 +201,7 @@ export const LIVE_MATRIX: MatrixRow[] = [
 	{
 		screen: 'routes/organize/+page.svelte',
 		file: 'routes/organize/+page.svelte',
-		shows: ['faces', 'people', 'tags', 'counts']
+		shows: ['faces', 'people', 'tags', 'counts', 'settings']
 	},
 	{
 		screen: 'routes/organize/[queue]/+page.svelte',

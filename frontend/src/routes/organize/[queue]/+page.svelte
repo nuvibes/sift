@@ -11,7 +11,7 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { heldBoard, type Board, answered } from '$lib/organize/organize.svelte';
 	import { organizeCrumbs, tabsFor } from '$lib/organize/bands';
-	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
+	import { reloadOnLibraryChange, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { FACES_WORDS, wordsIn } from '$lib/components/shell/wall-words';
 
 	const name = $derived(page.params.queue ?? '');
@@ -57,9 +57,9 @@
 
 	/* Asked again when the library moves or something is decided: only the queues this screen
 	   draws, not a survey of every queue. */
-	async function reload() {
+	async function reload(whole = false) {
 		try {
-			found = await heldBoard.refreshOnly(drawn());
+			found = whole ? await heldBoard.refresh() : await heldBoard.refreshOnly(drawn());
 			failed = false;
 		} catch (error) {
 			[failed, failure] = [true, error];
@@ -80,6 +80,10 @@
 	});
 
 	reloadOnLibraryChange(() => reload());
+
+	/* A feature turned on or off brings queues or takes them away, this one among them: the whole
+	   board, as the ones this screen draws are not the ones that moved. */
+	whenChanged(settingChanges, () => void reload(true));
 </script>
 
 <svelte:head><title>{here?.title ?? 'Organize'}</title></svelte:head>

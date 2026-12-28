@@ -10,7 +10,7 @@
 	import CardWall from '$lib/components/organize/CardWall.svelte';
 	import { bandsOf } from '$lib/organize/bands';
 	import { heldBoard, type Board, answered } from '$lib/organize/organize.svelte';
-	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
+	import { reloadOnLibraryChange, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { session } from '$lib/shell/session.svelte';
 
 	/* Held in a store, so coming back to this screen draws the last board immediately. */
@@ -71,6 +71,8 @@
 
 	/* And again whenever a share or a restrict moves. */
 	reloadOnLibraryChange(() => load());
+	/* And when a feature is turned on or off, which brings its piles or takes them away. */
+	whenChanged(settingChanges, () => void load());
 </script>
 
 <svelte:head><title>Organize</title></svelte:head>
