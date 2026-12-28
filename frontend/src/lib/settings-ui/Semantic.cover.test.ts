@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
 import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte';
+import { asTheFeed, jobChanges } from '$lib/library/changes.svelte';
 import { pressWithMouse } from '../../test-setup';
 import { drilldown } from './drilldown.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
@@ -292,6 +293,25 @@ describe('moving to the new models', () => {
 		expect(mocks.now).toHaveBeenCalledOnce();
 		expect(row('semantic.switch')).toBeNull();
 		expect(host.textContent).toContain('Deleting the old descriptions: 2 files left.');
+	});
+
+	it('follows the tasks while it goes', async () => {
+		await draw(status({ switch: going() }));
+		expect(row('semantic.switch')?.textContent).toContain('300 of 1,200');
+
+		mocks.status.mockResolvedValue(status({ switch: going({ described: 600, waiting: 600 }) }));
+		asTheFeed(() => jobChanges.changed());
+		await settle();
+		expect(row('semantic.switch')?.textContent).toContain('600 of 1,200');
+	});
+
+	it('is not read again for a task while no move is under way', async () => {
+		await draw(status({ switch: going({ under_way: false }) }));
+		const asked = mocks.status.mock.calls.length;
+
+		asTheFeed(() => jobChanges.changed());
+		await settle();
+		expect(mocks.status.mock.calls.length).toBe(asked);
 	});
 
 	it('stops once confirmed, and offers to begin again', async () => {

@@ -222,6 +222,19 @@ describe('reading a run while it goes', () => {
 		expect(describing.status).toBeNull();
 	});
 
+	it('a reading that fails while files are described is asked for again', async () => {
+		semanticStatus
+			.mockResolvedValueOnce(status({ described_files: 5, waiting_files: 5, running_jobs: 2 }))
+			.mockRejectedValueOnce(new Error('offline'))
+			.mockResolvedValue(status({ described_files: 10 }));
+
+		await attach();
+		await vi.advanceTimersByTimeAsync(4100);
+
+		expect(describing.running).toBe(false);
+		expect(describing.outcome).toMatch(/every file Sift can read has been described/i);
+	});
+
 	it('stops reading once the pane goes', async () => {
 		semanticStatus.mockResolvedValue(status({ waiting_files: 5, running_jobs: 1 }));
 		await attach();

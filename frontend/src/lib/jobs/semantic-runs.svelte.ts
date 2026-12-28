@@ -111,7 +111,12 @@ class Describing {
 			if (mine !== this.#generation) return;
 			const state = await semanticStatus().catch(() => null);
 			if (mine !== this.#generation) return;
-			if (state === null) return;
+			if (state === null) {
+				// One read that failed is no end of a run: given up on here, the figures of a run under
+				// way would stay on screen for good.
+				if (under) continue;
+				return;
+			}
 			this.status = state;
 			if (state.running_jobs > 0 && Date.now() - this.#askedAt >= ACTIVITY_EVERY) {
 				this.#askedAt = Date.now();

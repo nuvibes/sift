@@ -18,7 +18,12 @@
 		saveSettings,
 		type SettingEntry
 	} from '$lib/settings-ui/settings';
-	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import {
+		jobChanges,
+		settingChanges,
+		WalkingPace,
+		whenChanged
+	} from '$lib/library/changes.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
@@ -100,6 +105,18 @@
 	/* And again when a setting moves somewhere else: this account in a browser, a second window,
 	 * or another admin changing one the installation shares. */
 	whenChanged(settingChanges, () => void load());
+
+	/* The move to the new models goes on for hours: its figures follow the tasks while it does. */
+	whenChanged(jobChanges, new WalkingPace(readSwitch));
+
+	async function readSwitch() {
+		const drawn = status;
+		const over = drawn?.switch;
+		if (switchBusy || !over || (!over.under_way && over.clearing === 0)) return;
+		const state = await semanticStatus().catch(() => null);
+		// A press or a setting that moved meanwhile has read its own, newer answer.
+		if (state !== null && status === drawn && !switchBusy) status = state;
+	}
 
 	onDestroy(() => {
 		// Only the polling stops. The fetch goes on being followed at module level, which is the
