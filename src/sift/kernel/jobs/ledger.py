@@ -384,13 +384,17 @@ class Ledger(RunReads, RowsSaid, Estimates):
     def stopped_by_hand(self, job_types: Iterable[str] | None = None) -> None:
         """Somebody stopped work. The open runs it belonged to end as stopped when they next settle.
 
-        With no types every open run is; with types only their families', so one cancelled pass is
-        not a Generate run beside it, and its short run stays out of the next price.
+        With no types every open run with work to stop is: one that has made everything and only
+        waits out its gap to close finished, and stays so. With types only their families', so one
+        cancelled pass is not a Generate run beside it, and its short run stays out of the next
+        price.
         """
         families = None if job_types is None else {self.family_of(one) for one in job_types}
         for family, run in self._open.items():
-            if families is None or family in families:
-                run.stopped = True
+            stops = (
+                self.nothing_left_since(family) is None if families is None else family in families
+            )
+            run.stopped = run.stopped or stops
 
     # --- the timer ------------------------------------------------------------------------
 

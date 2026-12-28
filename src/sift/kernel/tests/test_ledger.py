@@ -124,6 +124,33 @@ async def test_a_run_stopped_by_hand_says_so(ledger: Ledger) -> None:
     assert run.stopped
 
 
+async def test_a_run_whose_work_is_all_done_is_not_stopped_by_a_cancel_of_everything(
+    ledger: Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A finished run waits out a gap before it closes; a press then ends the others only."""
+    monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 120.0)
+    ledger.started("face_scan")
+    ledger.started("thumbnail")
+    await ledger.settle({"face_scan": 3}, settings={})
+    ledger.stopped_by_hand()
+    monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
+    await ledger.settle({}, settings={})
+    stopped = {run.family: run.stopped for run in await ledger.recent()}
+    assert stopped == {Family.IDENTIFY.value: True, Family.GENERATE.value: False}
+
+
+async def test_a_run_the_scan_still_feeds_is_stopped_by_a_cancel_of_everything(
+    ledger: Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 120.0)
+    ledger.started("probe")
+    ledger.started("thumbnail")
+    await ledger.settle({"probe": 5}, settings={})
+    ledger.stopped_by_hand()
+    await ledger.settle({}, settings={})
+    assert [run.stopped for run in await ledger.recent()] == [True, True]
+
+
 async def test_a_single_cancel_stops_only_the_runs_of_what_it_cancelled(ledger: Ledger) -> None:
     """Cancelling one Identify pass says nothing about a Generate run beside it."""
     ledger.started("face_scan")
