@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { rewrite } from './routes';
 import { stillFor } from './settled';
 
 /* Where the parts of a settings row stand, measured from the drawn boxes. */
@@ -169,6 +170,43 @@ for (const width of [1600, 900, 420]) {
 		const said = body.locator('.folder.unset .ui-select-value');
 		await expect(said).toHaveText('Not set, so each download asks');
 		expect(await said.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+	});
+}
+
+// A phone reads this pane as lines of text, which wrap.
+for (const width of [2286, 768]) {
+	test(`a long folder chosen is read whole at ${width}`, async ({ page }) => {
+		const chosen =
+			'D:\\Kept on the second drive\\copies-of-everything-sift-knows-made-every-night\\newest';
+		await page.route('**/backup/schedule', (route) =>
+			rewrite<{ folder: string }>(route, (view) => {
+				view.folder = chosen;
+			})
+		);
+		await page.setViewportSize({ width, height: 1000 });
+		const body = await open(page, 'backup');
+		const said = body.locator('[id="backup.folder"]').getByText(chosen, { exact: true });
+		await expect(said).toBeVisible();
+		const { cut, past } = await said.evaluate((one) => {
+			const range = document.createRange();
+			range.selectNodeContents(one);
+			const read = range.getBoundingClientRect();
+			const control = one.closest('.control')!;
+			const room = control.getBoundingClientRect();
+			// The room is the column, or any box about the words that hides what leaves it.
+			let hides = room;
+			for (let at: Element = one; at !== control; at = at.parentElement!)
+				if (getComputedStyle(at).overflowX !== 'visible') hides = at.getBoundingClientRect();
+			const presses = [...control.querySelectorAll('button')];
+			return {
+				cut: Math.round(Math.max(read.right - hides.right, hides.left - read.left)),
+				past: Math.max(
+					...presses.map((press) => Math.round(press.getBoundingClientRect().right - room.right))
+				)
+			};
+		});
+		expect(cut, 'the folder is cut').toBeLessThanOrEqual(0);
+		expect(past, 'a press leaves its column').toBeLessThanOrEqual(0);
 	});
 }
 

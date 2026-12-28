@@ -50,7 +50,7 @@
 				<Button tone="ghost" onclick={() => onchange('')}>{reset}</Button>
 			{/if}
 		{:else}
-			<span class="unset">{empty}</span>
+			<span class="chosen">{empty}</span>
 		{/if}
 		<Button tone="secondary" icon="folder" onclick={() => void sheet?.show()}>{COPY.choose}</Button>
 	</div>
@@ -81,30 +81,11 @@
 		min-inline-size: 0;
 	}
 
-	/* A sentence is read whole, on as many lines as it takes: only a folder is cut. */
-	.unset {
-		min-inline-size: 0;
-		color: var(--sift-ink-2);
-		font: var(--text-body);
-	}
-
-	/* A long folder loses its start, so its own name stays in sight. */
+	/* Read whole, on as many lines as it takes: a folder with no break in it wraps anywhere. */
 	.chosen {
-		flex: 1 1 0;
 		min-inline-size: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 		color: var(--sift-ink-2);
 		font: var(--text-body);
-		direction: rtl;
-		text-align: start;
-	}
-
-	/* On a phone the press stands beside the folder, at the row's start. */
-	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
-		.chosen {
-			flex: 0 1 auto;
-		}
 	}
 </style>
