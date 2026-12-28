@@ -7,6 +7,7 @@
 	import EntityWallFlows from '$lib/components/entity/EntityWallFlows.svelte';
 	import { WallVerbs } from '$lib/components/entity/wall-verbs.svelte';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
+	import { WallLook } from '$lib/components/entity/wall-look.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
@@ -127,6 +128,9 @@
 		};
 	}
 
+	/* Rows or cards, on a phone. */
+	const look = new WallLook('collections', 'cards');
+
 	/* What this wall offers the bar above it. */
 	const mine = Symbol('collections-wall');
 
@@ -137,9 +141,10 @@
 			count: collections.loaded ? collections.total : undefined,
 			resizable: true,
 			playable: 'Open a Collection to play its files',
-			sorts: [...COLLECTION_ORDERS],
+			sorts: look.offered(COLLECTION_ORDERS),
 			sort: order,
 			onSort: (next) => {
+				if (look.took(next)) return;
 				collectionsSort.set(next);
 				/* A new order is a new list, so the page it was on means nothing in it, and
 				   neither does the anchor in the address, which names a row of the list that has
@@ -282,6 +287,7 @@
 
 <!-- The same wall component every other entity screen uses, and the same card. -->
 <EntityGrid
+	rows={look.rows}
 	title="Collections"
 	icon="box"
 	drawn={shown.length}
@@ -356,6 +362,7 @@
 			ondrop={target.handlers.ondrop}
 		>
 			<EntityCard
+				row={look.rows}
 				href="/collections/{collection.id}"
 				swapAs={{ kind: 'collection', id: collection.id }}
 				name={collection.name}

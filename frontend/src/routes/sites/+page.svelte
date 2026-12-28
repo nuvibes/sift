@@ -21,6 +21,7 @@
 	import { dropTarget } from '$lib/components/common/drag-assign.svelte';
 	import { siteRow } from '$lib/entity/site-row';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
+	import { WallLook } from '$lib/components/entity/wall-look.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
@@ -163,6 +164,9 @@
 
 	const shown = $derived(sites.items);
 
+	/* Rows or cards, on a phone. */
+	const look = new WallLook('sites', 'cards');
+
 	/* What this wall offers the bar. A site is an entity rather than a file, so no funnel and no
 	   tiles to size: an order, and this wall's own sharing filter. */
 	const mine = Symbol('sites-wall');
@@ -177,9 +181,10 @@
 			// For everybody, not only an admin. See the People wall: the server refuses a guest
 			// nothing here, and the menu disappearing on one screen and not another is the fault
 			// this bar is for.
-			sorts: [...UNIVERSAL_SORTS, ...ENTITY_OPINION_SORTS],
+			sorts: look.offered([...UNIVERSAL_SORTS, ...ENTITY_OPINION_SORTS]),
 			sort: sites.sort,
 			onSort: (next) => {
+				if (look.took(next)) return;
 				/* A new order is a new list, so the page it was on means nothing in it, and
 				   neither does the anchor in the address, which names a row of the list that has
 				   just been replaced. */
@@ -265,6 +270,7 @@
 <svelte:head><title>Sites</title></svelte:head>
 
 <EntityGrid
+	rows={look.rows}
 	icon="public"
 	title="Sites"
 	drawn={shown.length}
@@ -334,11 +340,13 @@
 			ondrop={target.handlers.ondrop}
 		>
 			<EntityCard
+				row={look.rows}
 				href="/sites/{site.id}"
 				swapAs={{ kind: 'site', id: site.id, refused: refusedMark(site) }}
 				dropping={target.over}
 				droppingKind="site"
 				name={site.name}
+				glyph={look.rows ? 'public' : undefined}
 				locked={site.locked}
 				counts={cardCells('site', site.id, `/sites/${site.id}`, site.counts)}
 				siteName={site.name}

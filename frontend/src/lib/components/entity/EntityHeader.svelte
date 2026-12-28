@@ -20,6 +20,7 @@
 	import { faceCoverUrl } from '$lib/people/faces.svelte';
 	import { creatorArt } from '$lib/entity/creator-art.svelte';
 	import { Button, ConfirmDialog, PictureViewer, Scroller } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import RowMenu from '$lib/components/common/RowMenu.svelte';
 	import NetworkMark from '$lib/components/entity/NetworkMark.svelte';
 	import type { Maker } from '$lib/entity/enrich.svelte';
@@ -296,13 +297,40 @@
 	/* Whether the band is put away so the tabs start at the top: its height comes off the wall
 	   while the page is open, so it is asked, and remembered per kind. The controls stay put while
 	   it is open. */
-	const shut = $derived(rememberedFlag(`sift.entity.compact.${kind}`, false));
+	const shut = $derived(
+		phoneWidth.yes
+			? rememberedFlag(`sift.entity.phone.${kind}`, true)
+			: rememberedFlag(`sift.entity.compact.${kind}`, false)
+	);
+
+	/* A phone's header with the band away: the picture small beside the name, its counts and the
+	   opinions. Shut there by default, and never while the form is up, which edits the picture. */
+	const brief = $derived(phoneWidth.yes && shut.on && !editing);
+	const away = $derived(phoneWidth.yes ? brief : shut.on);
+
+	/* Behind the one door: on a phone Edit and the band's own press are rows of it too. */
+	const doors = $derived<Verb[]>(
+		phoneWidth.yes && !editing
+			? [
+					...(record && mayEdit
+						? [{ id: 'edit', label: 'Edit', icon: 'edit' as const, run: () => (editing = true) }]
+						: []),
+					...listed,
+					{
+						id: 'details',
+						label: shut.on ? 'Show the details' : 'Hide the details',
+						icon: shut.on ? 'close_fullscreen' : 'open_in_full',
+						run: () => (shut.on = !shut.on)
+					}
+				]
+			: listed
+	);
 
 	/* Whether the band has been open since this page was drawn: `underCover` asks the server once,
 	   then stays. */
 	let bandHasOpened = $state(false);
 	$effect(() => {
-		if (!shut.on) bandHasOpened = true;
+		if (!away) bandHasOpened = true;
 	});
 
 	/* The cover address rather than the crop: this draws a face larger than the card does. */
@@ -357,7 +385,7 @@
 <!-- The title row: `PageHeader`, as every wall draws it, so titles share a height. Always drawn: it
      holds the control that puts the band away. -->
 {#snippet pageControls()}
-	{#if record && mayEdit}
+	{#if record && mayEdit && (editing || !phoneWidth.yes)}
 		<!-- One button, two states: the way out of editing is the control that got you in. The other
 		     actions stay put while the form is up, so the row does not change width. -->
 		{#if editing}
@@ -370,16 +398,21 @@
 			<Button icon="edit" onclick={() => (editing = true)}>Edit</Button>
 		{/if}
 	{/if}
-	{#if listed.length > 0}
+	{#if doors.length > 0}
 		<!-- One door, worded, exactly as a file's own screen wears it. It stays put while the form
 			     is up rather than vanishing, for the reason above, but Delete is not in it then, so
 			     Save and Delete are still never side by side. -->
-		<RowMenu verbs={listed} ids={optionIds} label="Options for {name}" words="Options" />
+		<RowMenu
+			verbs={doors}
+			ids={optionIds}
+			label="Options for {name}"
+			words={phoneWidth.yes ? undefined : 'Options'}
+		/>
 	{/if}
 
 	<!-- Put this band away so the list starts at the top of the screen (not fullscreen: the window
 	     is left as it is). The glyph shows the act; never while the form is up. -->
-	{#if !editing}
+	{#if !editing && !phoneWidth.yes}
 		<Tooltip label={shut.on ? 'Show the details' : 'Hide the details'}>
 			<Button
 				icon={shut.on ? 'close_fullscreen' : 'open_in_full'}
@@ -414,93 +447,121 @@
 			<span class="verified"><Icon name="cinematic_blur" size={20} label="PMV creator" /></span>
 		</Tooltip>
 	{/if}
-	{#if record}{@render disclosure()}{/if}
+	{#if record && !brief}{@render disclosure()}{/if}
+{/snippet}
+
+<!-- The name's own facts and opinions: the band's middle column, or a phone's line under the name. -->
+{#snippet about()}
+	<EntityAbout
+		{name}
+		{summary}
+		{counts}
+		{oCount}
+		{favorite}
+		{rating}
+		{onfavorite}
+		{onrate}
+		{enrichedBy}
+		{madeBy}
+		{tags}
+		{onuntag}
+		{ontag}
+		{editing}
+		{brief}
+	/>
 {/snippet}
 
 <!-- Everything above the tabs stands on this thing's cover, blurred, on `PageFrame`'s layer
      (`.frame-backdrop`); `theBackdrop()` names the picture. -->
-<div class="top">
+<div class="top" class:brief class:dots={phoneWidth.yes && !editing}>
+	{#if brief}
+		<div class="picture">
+			<EntityCover
+				{name}
+				{picture}
+				{insteadOf}
+				mark={pictureIsAMark}
+				{glyph}
+				editing={false}
+				mayEdit={false}
+				removing={false}
+				small
+				onenlarge={() => (showingPicture = true)}
+			/>
+		</div>
+	{/if}
 	<!-- A box of this file's own, because a scoped rule cannot reach `PageHeader`'s root to stand it
 	     above the backdrop. -->
 	<div class="title-row" {@attach keepClear}>
 		<PageHeader
-			{icon}
+			icon={brief ? undefined : icon}
 			title={name}
-			beside={record || pmvCreator || sitesWithin > 0 ? besideName : undefined}
+			beside={(record && !brief) || pmvCreator || sitesWithin > 0 ? besideName : undefined}
 			controls={pageControls}
 		/>
 	</div>
 
-	<!-- The band opens and closes over `--dur-base` by the filter drawer's arrangement, staying in
+	{#if brief}
+		{@render about()}
+	{:else}
+		<!-- The band opens and closes over `--dur-base` by the filter drawer's arrangement, staying in
 	     the DOM while shut, kept out of reach by `aria-hidden` and a delayed `visibility`. -->
-	<div class="band" class:open={!shut.on} aria-hidden={shut.on}>
-		<div class="held">
-			<header class="hero">
-				<!-- The picture and whatever the page keeps under it, in a box of its own so a row added
+		<div class="band" class:open={!away} aria-hidden={away}>
+			<div class="held">
+				<header class="hero">
+					<!-- The picture and whatever the page keeps under it, in a box of its own so a row added
 				     under the cover does not resize the hero's other areas. -->
-				<div class="cover-column">
-					<EntityCover
-						{name}
-						{picture}
-						{insteadOf}
-						mark={pictureIsAMark}
-						{glyph}
-						{editing}
-						{mayEdit}
-						{onpicture}
-						onremove={mayEdit && oncover && chosenCover ? askToRemoveCover : undefined}
-						onreframe={mayEdit && oncover && chosenCover && wholePicture ? openReframe : undefined}
-						{removing}
-						onenlarge={() => (showingPicture = true)}
-					/>
-					<!-- Under the picture, and it waits for the first open for the same reason the band
+					<div class="cover-column">
+						<EntityCover
+							{name}
+							{picture}
+							{insteadOf}
+							mark={pictureIsAMark}
+							{glyph}
+							{editing}
+							{mayEdit}
+							{onpicture}
+							onremove={mayEdit && oncover && chosenCover ? askToRemoveCover : undefined}
+							onreframe={mayEdit && oncover && chosenCover && wholePicture
+								? openReframe
+								: undefined}
+							{removing}
+							onenlarge={() => (showingPicture = true)}
+						/>
+						<!-- Under the picture, and it waits for the first open for the same reason the band
 					     under the tags does. See `bandHasOpened`. -->
-					{#if bandHasOpened}
-						{@render underCover?.()}
-					{/if}
-				</div>
+						{#if bandHasOpened}
+							{@render underCover?.()}
+						{/if}
+					</div>
 
-				<EntityAbout
-					{name}
-					{summary}
-					{counts}
-					{oCount}
-					{favorite}
-					{rating}
-					{onfavorite}
-					{onrate}
-					{enrichedBy}
-					{madeBy}
-					{tags}
-					{onuntag}
-					{ontag}
-					{editing}
-				/>
+					{@render about()}
 
-				{#if facts || (record && band.on)}
-					<!-- The facts beside the name: the labelled facts always, the rest once asked
+					{#if facts || (record && band.on)}
+						<!-- The facts beside the name: the labelled facts always, the rest once asked
 					     for. What waits on the record is in the History tab
 					     (`EntityHistory.waiting`). -->
-					<div class="facts">
-						<Scroller>
-							<!-- The layout goes on a box inside the scroller, which the library renders unscoped. -->
-							<div class="stack">
-								{@render facts?.()}
-								<!-- More and Less open the record over the app's disclosure (`reveal`), one step
+						<div class="facts">
+							<Scroller>
+								<!-- The layout goes on a box inside the scroller, which the library renders unscoped. -->
+								<div class="stack">
+									{@render facts?.()}
+									<!-- More and Less open the record over the app's disclosure (`reveal`), one step
 								     quicker than a disclosure because it is a column of short facts. `|local`, so
 								     the page arriving does not slide an open record in. -->
-								{#if record && band.on}
-									<div class="record-fold" transition:reveal|local={{ pace: 'base' }}>
-										{@render record()}
-									</div>
-								{/if}
-							</div>
-						</Scroller>
-					</div>
-				{/if}
-			</header>
+									{#if record && band.on}
+										<div class="record-fold" transition:reveal|local={{ pace: 'base' }}>
+											{@render record()}
+										</div>
+									{/if}
+								</div>
+							</Scroller>
+						</div>
+					{/if}
+				</header>
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <!-- The picture, full size and with nothing else on it, in the viewer the player's still uses. -->
@@ -689,6 +750,41 @@
 				'cover about'
 				'facts facts';
 			gap: var(--space-4);
+		}
+
+		/* The three dots at the end of the name's own line. */
+		.dots .title-row :global(.page-header .controls) {
+			flex: none;
+			margin-inline-start: auto;
+		}
+
+		/* The picture beside the name, and the counts and opinions on one line under it. */
+		.top.brief {
+			display: grid;
+			grid-template-columns: 68px minmax(0, 1fr);
+			grid-template-areas:
+				'picture title'
+				'picture about';
+			align-items: start;
+			column-gap: var(--space-3);
+		}
+
+		.picture {
+			grid-area: picture;
+		}
+
+		.brief .title-row {
+			grid-area: title;
+			min-inline-size: 0;
+		}
+
+		.brief .title-row :global(.page-header > .row) {
+			flex-wrap: nowrap;
+		}
+
+		.brief .title-row :global(h1) {
+			min-inline-size: 0;
+			overflow-wrap: anywhere;
 		}
 	}
 </style>

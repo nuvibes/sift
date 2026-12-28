@@ -186,7 +186,7 @@ test("a hold on a person's cover raises no browser menu", async ({ page }) => {
 		);
 		await serve(page, PHOTO);
 		await page.goto(`/people/${id}`);
-		const cover = page.locator('.cover-column img').first();
+		const cover = page.locator('.top .cover img').first();
 		await expect(cover).toBeVisible();
 		expect(await refused(cover, 'touch')).toBe(true);
 		expect(await refused(cover, 'mouse')).toBe(false);
@@ -316,7 +316,7 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 		);
 		try {
 			await page.goto(`/people/${id}`);
-			await page.getByRole('button', { name: 'Options', exact: true }).click();
+			await page.getByRole('button', { name: /^Options/ }).click();
 			await page.getByRole('menuitem', { name: 'Edit sharing' }).click();
 			const panel = page.locator('.share-sheet');
 			const link = panel.getByRole('link', { name: 'User Management' }).first();

@@ -31,6 +31,8 @@
 		removing: boolean;
 		/** Open the picture full size. */
 		onenlarge: () => void;
+		/** A square beside a phone's name, in place of the portrait. */
+		small?: boolean;
 	}
 
 	let {
@@ -45,13 +47,21 @@
 		onremove,
 		onreframe,
 		removing,
-		onenlarge
+		onenlarge,
+		small = false
 	}: Props = $props();
 </script>
 
-<div class="cover" class:editing>
+<div class="cover" class:editing class:small>
 	<!-- `mark` keeps a logo whole: it is drawn to its own edges, where a still has room to crop. -->
-	<Avatar src={picture} instead={insteadOf} {name} shape="portrait" {mark} {glyph} />
+	<Avatar
+		src={picture}
+		instead={insteadOf}
+		{name}
+		shape={small ? 'face' : 'portrait'}
+		{mark}
+		{glyph}
+	/>
 
 	<!-- The pencil is there whether or not the record is being edited: the gesture for changing a
 	     thing you are looking at is to press it. "Use as the cover" on the Files tab is the
@@ -113,6 +123,10 @@
 		overflow: hidden;
 		background: var(--sift-surface-3);
 		border: 1px solid var(--sift-line);
+	}
+
+	.cover.small {
+		aspect-ratio: 1;
 	}
 
 	/* The rules below are `:global` because the classes land on the shared pressable's own element,

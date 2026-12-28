@@ -18,6 +18,8 @@ import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from
 import EntityGrid from './EntityGrid.svelte';
 import gridSource from './EntityGrid.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import { gridSize } from '$lib/grid/grid.svelte';
+import { SIZE_STEPS } from '$lib/grid/justify';
 import { navItem } from '$lib/components/shell/nav';
 import type { IconName } from '$lib/design/icons';
 import codepoints from '$lib/generated/icon-codepoints.json';
@@ -129,21 +131,41 @@ describe('what the wall draws', () => {
 });
 
 /*
- * At a phone's width the wall is three columns, so two rows fit a screenful and a page (whole rows
- * times four screenfuls, measured by `CardPaging`) holds more than the 8 two tall columns would.
- * The unit environment answers only a plain `screen` rule, so the phone rule is read as one.
+ * At a phone's width a wall of cards is two columns at every width, so a name is read whole, and a
+ * wall of rows is one. The unit environment answers only a plain `screen` rule, so the phone rule is
+ * read as one.
  */
 describe("the wall at a phone's width", () => {
-	afterEach(removeStyles);
+	afterEach(() => {
+		removeStyles();
+		gridSize.step = null;
+	});
 
-	it('floors a card at three to a phone, not two', () => {
-		draw({ drawn: 1 });
+	function columns(props: Partial<Props>): string {
+		draw({ drawn: 1, ...props });
 		const wall = host.querySelector('.wall') as HTMLElement;
 		const media = '@media (max-width: 767px)';
 		expect(gridSource, 'the wall has no phone rule').toContain(media);
 		applyStyles(gridSource.replaceAll(media, '@media screen'), wall);
+		return getComputedStyle(wall).gridTemplateColumns;
+	}
 
-		expect(getComputedStyle(wall).getPropertyValue('--card-floor').trim()).toBe('104px');
+	it('is two columns of cards', () => {
+		expect(columns({})).toBe('repeat(2, minmax(0, 1fr))');
+	});
+
+	it('is two columns whatever size was chosen on a wide window', () => {
+		gridSize.step = SIZE_STEPS[0];
+		expect(columns({})).toBe('repeat(2, minmax(0, 1fr))');
+	});
+
+	it('is one column of rows', () => {
+		expect(columns({ rows: true })).toBe('minmax(0, 1fr)');
+	});
+
+	it('waits under rows where rows are coming', () => {
+		draw({ drawn: 0, loading: true, rows: true });
+		expect(host.querySelector('.wall.waiting')?.classList.contains('rows')).toBe(true);
 	});
 });
 

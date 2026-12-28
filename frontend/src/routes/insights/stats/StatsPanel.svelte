@@ -6,6 +6,8 @@
 	 * figures large. A long table scrolls inside the panel, which stands no taller than a story card.
 	 */
 	import { Avatar, Button, Panel, Scroller, SectionHeading, Tooltip } from '$lib/components/common';
+	import Fold from '$lib/components/common/Fold.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import FiguresTable from '$lib/components/charts/FiguresTable.svelte';
 	import HeatMap from '$lib/components/charts/HeatMap.svelte';
@@ -36,6 +38,15 @@
 	const byBlock = $derived(panel.part.kind === 'figures' || !table);
 	const called = $derived(byBlock ? block.title : table!.caption);
 	const heading = $derived(`stats-${panel.id}`);
+
+	/* On a phone a long table under the chart that draws it is folded: a day's hours are a screen
+	   and a half of it. */
+	const LONG_TABLE = 12;
+	const folded = $derived(
+		phoneWidth.yes &&
+			(panel.part.kind === 'bars' || panel.part.kind === 'days') &&
+			(table?.rows.length ?? 0) > LONG_TABLE
+	);
 
 	/* The definition a press is holding up. */
 	let held = $state(false);
@@ -78,6 +89,25 @@
 	{:else}
 		{table!.rows[row].cells[column]}
 	{/if}
+{/snippet}
+
+{#snippet figures(shown: Table)}
+	<div class="capped">
+		<Scroller horizontal>
+			<FiguresTable
+				caption={shown.caption}
+				head={shown.head}
+				columns={shown.columns}
+				rows={shown.rows}
+				ranked={shown.ranked}
+				shares={shown.shares}
+				large={panel.part.kind === 'figures'}
+				named={list ? named : undefined}
+				cell={shown.figures ? trend : undefined}
+				unseen
+			/>
+		</Scroller>
+	</div>
 {/snippet}
 
 <!-- DRESSED BY: .tall .wide (the Stats page gives a panel its rows and columns) -->
@@ -157,23 +187,10 @@
 							/>
 						</div>
 					{/if}
-					{#if table}
-						<div class="capped">
-							<Scroller horizontal>
-								<FiguresTable
-									caption={table.caption}
-									head={table.head}
-									columns={table.columns}
-									rows={table.rows}
-									ranked={table.ranked}
-									shares={table.shares}
-									large={panel.part.kind === 'figures'}
-									named={list ? named : undefined}
-									cell={table.figures ? trend : undefined}
-									unseen
-								/>
-							</Scroller>
-						</div>
+					{#if table && folded}
+						<Fold summary={STATS_WORDS.figures}>{@render figures(table)}</Fold>
+					{:else if table}
+						{@render figures(table)}
 					{/if}
 				</div>
 			{/if}

@@ -27,6 +27,7 @@
 	import { personRow } from '$lib/people/person-row';
 	import { nearNames } from './near-names';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
+	import { WallLook } from '$lib/components/entity/wall-look.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
@@ -189,6 +190,9 @@
 	/* What the wall shows: the search's answer when one has been run, everybody otherwise. */
 	const shown = $derived(matches ?? people.items);
 
+	/* Rows or cards, on a phone. */
+	const look = new WallLook('people', 'rows');
+
 	/* What this wall offers the bar above it. */
 	const mine = Symbol('people-wall');
 
@@ -200,13 +204,15 @@
 			resizable: true,
 			playable: "Open a person to play the files they're on",
 			/* The orders, for everybody. */
-			sorts: [...UNIVERSAL_SORTS, ...ENTITY_OPINION_SORTS],
+			sorts: look.offered([...UNIVERSAL_SORTS, ...ENTITY_OPINION_SORTS]),
 			sort: people.sort,
-			onSort: (next) =>
+			onSort: (next) => {
+				if (look.took(next)) return;
 				// No prefix, and back to the first page. This wall filters through the server's
 				// resolver, which knows about aliases and handles, rather than through the name
 				// prefix.
-				turnTo(next)
+				turnTo(next);
+			}
 		});
 	});
 
@@ -338,6 +344,7 @@
 <svelte:head><title>People</title></svelte:head>
 
 <EntityGrid
+	rows={look.rows}
 	icon="person"
 	title="People"
 	drawn={shown.length}
@@ -413,6 +420,7 @@
 			ondrop={target.handlers.ondrop}
 		>
 			<EntityCard
+				row={look.rows}
 				href="/people/{person.id}"
 				swapAs={{ kind: 'person', id: person.id, refused: refusedMark(person) }}
 				name={person.name}

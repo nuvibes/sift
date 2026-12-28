@@ -9,6 +9,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { words } from '$lib/design/testing.svelte';
 import type { InsightsBlock, InsightsPage, Place } from '$lib/components/insights/period';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -185,6 +186,7 @@ afterEach(() => {
 	page.url = new URL('http://localhost/') as typeof page.url;
 	if (drawn) unmount(drawn);
 	drawn = undefined;
+	phoneWidth.yes = false;
 	host?.remove();
 });
 
@@ -301,6 +303,33 @@ describe('the Stats view', () => {
 			['Mon', '1 h', '0 min'],
 			['Tue', '1 h', '1 h']
 		]);
+	});
+
+	it("folds a day's hours under their chart on a phone, and has the trail alone as the way back", async () => {
+		phoneWidth.yes = true;
+		const day = answer();
+		const chart = day.blocks[0].chart!;
+		chart.bars = Array.from({ length: 24 }, (_one, at) => ({
+			...chart.bars[0],
+			label: String(at)
+		}));
+		mocks.insights.mockResolvedValue(day);
+		const screen = await open({ period: 'day', at: null });
+		const hours = panel(screen, 'overview-bars');
+		const fold = hours.querySelector('details') as HTMLDetailsElement;
+		expect(fold.open).toBe(false);
+		expect(words(fold.querySelector('summary'))).toBe('Figures');
+		expect(fold.querySelectorAll('tbody tr')).toHaveLength(24);
+		expect(panel(screen, 'overview-figures').querySelector('details')).toBeNull();
+		expect(screen.querySelector('a.back')).toBeNull();
+		expect(screen.querySelector('a[href^="/insights?period=day"]')).not.toBeNull();
+	});
+
+	it('leaves a short table open on a phone', async () => {
+		phoneWidth.yes = true;
+		mocks.insights.mockResolvedValue(answer());
+		const screen = await open({ period: 'week', at: null });
+		expect(panel(screen, 'overview-bars').querySelector('details')).toBeNull();
 	});
 
 	it('draws each list whole and ranked, its picture and a bar as long as its share beside each name', async () => {

@@ -9,11 +9,12 @@
 	 * (`pressOnCard`, so a name inside it stays its own link), and the keyboard's way in is the
 	 * tile's own link, which draws the ring round the whole tile.
 	 */
-	import { Skeleton } from '$lib/components/common';
+	import { HistorySentence, Skeleton } from '$lib/components/common';
 	import { pressOnCard } from '$lib/components/common/card-press';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import RecapCard from '$lib/components/insights/RecapCard.svelte';
 	import Defines from '$lib/components/insights/board/Defines.svelte';
-	import type { Tile } from '$lib/components/insights/board/tiles';
+	import { onlySays, type Tile } from '$lib/components/insights/board/tiles';
 	import { BOARD_WORDS } from '$lib/components/insights/words';
 
 	interface Props {
@@ -30,6 +31,11 @@
 
 	/* The tiles about the whole period stand on its files; a tile with pictures of its own, on them. */
 	const GROUNDED = new Set(['headline', 'viewed']);
+
+	/* On a phone a tile that only says a sentence is that sentence's height, and the period's line,
+	   which has no picture, is a short tile: a square of either is half a screen of nothing. */
+	const quiet = (tile: Tile) => phoneWidth.yes && tile.card !== null && onlySays(tile.card);
+	const shapeOf = (tile: Tile) => (phoneWidth.yes && tile.slot === 'headline' ? '2x1' : tile.shape);
 </script>
 
 <div class="board" class:stale aria-busy={stale || tiles.some((tile) => tile.card === null)}>
@@ -42,15 +48,22 @@
 			<li
 				class="tile"
 				data-slot={tile.slot}
-				data-shape={tile.shape}
+				class:quiet={quiet(tile)}
+				data-shape={shapeOf(tile)}
 				data-family={tile.family}
 				onclick={(event) => pressOnCard(event, tile.card ? href : undefined)}
 			>
-				{#if tile.card}
+				{#if tile.card && quiet(tile)}
+					<p class="says">
+						<span class="title">{tile.title}</span>
+						<HistorySentence pieces={tile.card.statement} />
+					</p>
+					<a class="open" {href}>{BOARD_WORDS.open(tile.title)}</a>
+				{:else if tile.card}
 					<RecapCard
 						card={tile.card}
 						size="tile"
-						shape={tile.shape}
+						shape={shapeOf(tile)}
 						family={tile.family}
 						heading={tile.title}
 						ground={GROUNDED.has(tile.slot) && ground.length > 0 ? ground : null}
@@ -200,6 +213,42 @@
 			--w: 2;
 			--h: 1;
 		}
+	}
+
+	/* On a phone each tile brings its own height, so one that only says a sentence is as tall as it. */
+	@media (max-width: 767px) {
+		@container (width < 480px) {
+			.grid {
+				grid-auto-rows: auto;
+			}
+
+			.tile {
+				--unit: calc((100cqi - var(--space-4)) / 2);
+				grid-row: auto;
+				block-size: calc(var(--h) * var(--unit) + (var(--h) - 1) * var(--space-4));
+			}
+		}
+
+		.tile.quiet {
+			--h: 1;
+			container-type: normal;
+			grid-column: 1 / -1;
+			align-items: center;
+			block-size: auto;
+			padding: var(--space-3) var(--space-4);
+			background: var(--sift-card);
+		}
+	}
+
+	.says {
+		margin: 0;
+		font: var(--text-body);
+		color: var(--sift-ink-2);
+	}
+
+	.says .title {
+		margin-inline-end: var(--space-2);
+		color: var(--sift-ink-3);
 	}
 
 	/* The tile's link: no room of its own and no press (a press on the tile hands itself on), but

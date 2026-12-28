@@ -18,6 +18,7 @@
 		Skeleton,
 		type Crumb
 	} from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import SectionIndex from '$lib/components/charts/SectionIndex.svelte';
 	import { PeriodAnswer } from '$lib/components/insights/answer.svelte';
 	import PeriodBar from '$lib/components/insights/PeriodBar.svelte';
@@ -90,7 +91,8 @@
 <PageFrame {crumbs}>
 	{#snippet header()}
 		<div class="head">
-			<BackButton to={back} label={INSIGHTS_WORDS.title} />
+			<!-- On a phone the trail right above is the way back. -->
+			{#if !phoneWidth.yes}<BackButton to={back} label={INSIGHTS_WORDS.title} />{/if}
 			<PageHeader title={STATS_WORDS.title} icon="insights">
 				{#snippet lede()}{STATS_WORDS.headLine}{/snippet}
 			</PageHeader>

@@ -17,6 +17,7 @@ import heatSource from './HeatMap.svelte?raw';
 import HourRing from './HourRing.svelte';
 import ringSource from './HourRing.svelte?raw';
 import RankedList from './RankedList.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import rankedSource from './RankedList.svelte?raw';
 import ShareBar from './ShareBar.svelte';
 import { BEHIND, LEVEL_PAINT, NEUTRAL, SHADES, levels, shares, type Series } from './series';
@@ -91,6 +92,7 @@ afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
 	host?.remove();
+	phoneWidth.yes = false;
 	removeStyles();
 });
 
@@ -187,6 +189,24 @@ describe('a bar chart', () => {
 		expect(ticks.filter((tick) => tick.textContent === '').length).toBeGreaterThan(0);
 		applyStyles(barSource, ticks[0]);
 		for (const tick of ticks) expect(getComputedStyle(tick).minBlockSize).toBe('1lh');
+	});
+
+	it("labels a day's hours at every fourth bar on a phone, and a week's days all", () => {
+		phoneWidth.yes = true;
+		const labels = (count: number) => {
+			const many = Array.from({ length: count }, (_one, at) => ({
+				label: String(at),
+				parts: [{ series: 'video', value: 1 }]
+			}));
+			const chart = draw(BarChart, { bars: many, series: SERIES, format: said, label: 'Viewed' });
+			const ticks = [...chart.querySelectorAll('.tick')].map((tick) => tick.textContent);
+			unmount(drawn!);
+			drawn = undefined;
+			host.remove();
+			return ticks.filter((one) => one !== '');
+		};
+		expect(labels(24)).toEqual(['0', '4', '8', '12', '16', '20']);
+		expect(labels(7)).toHaveLength(7);
 	});
 
 	it('says the top of its scale as a quiet mark, and draws no table under it', () => {

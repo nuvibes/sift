@@ -4,9 +4,10 @@
 
 import { readFileSync } from 'node:fs';
 
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { reveal } from '$lib/shell/motion.svelte';
 
 import BandHarness from './BandHarness.svelte';
@@ -830,4 +831,96 @@ it('keeps the scrim under a cover press when the pointer is on it', () => {
 	expect(style).toContain(
 		'background: color-mix(in srgb, currentColor var(--layer-pressed), var(--sift-scrim));'
 	);
+});
+
+/* A phone's header: the picture small beside the name, one door, and the rest behind it. */
+describe('on a phone', () => {
+	const record = createRawSnippet(() => ({ render: () => '<p class="probe-record">Record</p>' }));
+	const summary = createRawSnippet(() => ({ render: () => '<p class="probe-names">Names</p>' }));
+
+	beforeEach(() => {
+		phoneWidth.yes = true;
+	});
+
+	afterEach(() => {
+		phoneWidth.yes = false;
+		document.body.innerHTML = '';
+	});
+
+	const door = () =>
+		host.querySelector<HTMLButtonElement>(
+			'[aria-label="Options for Somebody"]'
+		) as HTMLButtonElement;
+
+	function openDoor(): HTMLElement[] {
+		door().dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
+		);
+		flushSync();
+		return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+	}
+
+	const row = (rows: HTMLElement[], word: string) =>
+		rows.find((one) => wordsOn(one).includes(word)) as HTMLElement;
+
+	function press(one: HTMLElement): void {
+		one.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		flushSync();
+	}
+
+	it('draws the picture, the name, the counts and the opinions, and nothing else', () => {
+		draw({
+			options: VERBS,
+			mayEdit: true,
+			record,
+			summary,
+			counts: 'On 53 files',
+			onfavorite: () => {},
+			onrate: () => {},
+			ontag: () => {}
+		});
+		expect(host.querySelector('.picture .cover.small')).not.toBeNull();
+		expect(host.querySelector('.counts')?.textContent).toContain('On 53 files');
+		expect(host.querySelector('.opinions')).not.toBeNull();
+		expect(host.querySelector('.band')).toBeNull();
+		expect(host.querySelector('.probe-names')).toBeNull();
+		expect(host.querySelector('.tags')).toBeNull();
+		expect(saysAnything('Edit')).toBe(false);
+		expect(saysAnything('Show more')).toBe(false);
+	});
+
+	it('puts Edit, the verbs and the details behind the one door, Delete last', () => {
+		draw({ options: VERBS, mayEdit: true, record, ondelete: async () => {} });
+		expect(openDoor().map((one) => wordsOn(one))).toEqual([
+			'Edit',
+			'Sharing',
+			'Merge into\u2026',
+			'Show the details',
+			'Delete'
+		]);
+	});
+
+	it('opens the details from the door, and remembers them apart from the desk', () => {
+		draw({ record, summary });
+		press(row(openDoor(), 'Show the details'));
+		expect(host.querySelector('.band')?.classList.contains('open')).toBe(true);
+		expect(host.querySelector('.probe-names')).not.toBeNull();
+		expect(host.querySelector('.picture')).toBeNull();
+		expect(localStorage.getItem('sift.entity.phone.entity')).toBe('no');
+		expect(localStorage.getItem('sift.entity.compact.entity')).toBeNull();
+	});
+
+	it('edits with the whole band up, and Cancel in the row', () => {
+		draw({ record, mayEdit: true, saveForm: 'form', onpicture: () => {} });
+		press(row(openDoor(), 'Edit'));
+		expect(saysAnything('Cancel')).toBe(true);
+		expect(saysAnything('Save')).toBe(true);
+		expect(host.querySelector('.cover.editing')).not.toBeNull();
+		expect(host.querySelector('.band')?.getAttribute('aria-hidden')).toBe('false');
+	});
+
+	it('offers a guest no Edit', () => {
+		draw({ record });
+		expect(openDoor().map((one) => wordsOn(one))).toEqual(['Show the details']);
+	});
 });

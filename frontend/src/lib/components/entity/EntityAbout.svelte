@@ -41,6 +41,8 @@
 		ontag?: (tag: PickChoice) => void | Promise<void>;
 		/** While the record form is up the tags are chips only: the form edits them into its draft. */
 		editing: boolean;
+		/** A phone's line under the name: the counts and the opinions, the rest behind the details. */
+		brief?: boolean;
 	}
 
 	let {
@@ -57,7 +59,8 @@
 		tags,
 		onuntag,
 		ontag,
-		editing
+		editing,
+		brief = false
 	}: Props = $props();
 
 	/* The O tally, whole and never below nought; nought draws nothing. */
@@ -86,12 +89,12 @@
 	}
 </script>
 
-<div class="about">
+<div class="about" class:brief>
 	<!-- The layout goes on the box inside the scroller, which the library renders unscoped. -->
 	<Scroller>
 		<div class="about-inner">
 			<!-- Directly under the name, always: what somebody is called and where they can be found. -->
-			{@render summary?.()}
+			{#if !brief}{@render summary?.()}{/if}
 
 			{#if counts || tallied > 0}
 				<p class="counts">
@@ -128,7 +131,7 @@
 				</div>
 			{/if}
 
-			{#if madeBy}
+			{#if madeBy && !brief}
 				<!-- Who made it, on its own line: a mark says a box described this thing, and this says
 				     a box invented it. `said` gives the mark the "Created by" sentence. -->
 				<p class="made-by">
@@ -150,7 +153,7 @@
 				</p>
 			{/if}
 
-			{#if ontag || tags.length > 0}
+			{#if !brief && (ontag || tags.length > 0)}
 				<!-- The tags, and the one picker. Chips only while the form is up: the form edits tags
 				     into its draft and this writes on a press, and two live editors for one field would
 				     save half the changes immediately and half on Save. -->
@@ -261,6 +264,20 @@
 	@media (max-width: 767px) {
 		.about {
 			max-block-size: none;
+		}
+
+		/* A finger tall, so the scroller does not cut the heart's reach, with what the words do not
+		   need given back under it. */
+		.brief .about-inner {
+			flex-flow: row wrap;
+			align-items: center;
+			column-gap: var(--space-3);
+			row-gap: 0;
+			min-block-size: var(--touch-target);
+		}
+
+		.about.brief {
+			margin-block-end: calc(-1 * var(--space-3));
 		}
 	}
 </style>

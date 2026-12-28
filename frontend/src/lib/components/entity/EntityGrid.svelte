@@ -57,6 +57,8 @@
 		 * Drawn inside a screen with its own frame, as an Organize queue is: one frame per screen.
 		 */
 		inside?: boolean;
+		/** The children are rows rather than cards: a phone's choice (`WallLook`). */
+		rows?: boolean;
 	}
 
 	let {
@@ -81,7 +83,8 @@
 		pager,
 		measure,
 		floating,
-		inside = false
+		inside = false,
+		rows = false
 	}: Props = $props();
 
 	/** The count for the heading's badge. */
@@ -100,7 +103,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 	{:else if loading && drawn === 0}
 		<!-- The cards' own footprint while loading: one busy region, the placeholders hidden. -->
 
-		<div class="wall waiting" role="status" aria-busy="true" aria-label="Loading">
+		<div class="wall waiting" class:rows role="status" aria-busy="true" aria-label="Loading">
 			{#each Array.from({ length: 12 }, (_, at) => at) as at (at)}
 				<div class="ghost">
 					<div class="ghost-face">
@@ -116,6 +119,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 	{:else}
 		<div
 			class="wall"
+			class:rows
 			class:sized={chosenWidth !== null}
 			class:held
 			inert={held}
@@ -203,11 +207,31 @@ to the frame's footer, absent when the screen pages nothing. -->
 		transition: opacity var(--dur-base) var(--ease) var(--dur-fast);
 	}
 
-	/* Three columns on a phone by default: two make a card taller than half the screen. */
+	/* Two columns at every phone width, whatever size was chosen on a desk: at three a name is cut. */
 	@media (max-width: 767px) {
-		.wall {
-			--card-floor: 104px;
+		.wall,
+		.wall.sized {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: var(--space-3);
+		}
+
+		.wall.rows {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+		}
+
+		/* The placeholder of a row: its round and its two lines. */
+		.rows .ghost {
+			grid-template-columns: var(--touch-target) minmax(0, 1fr);
+			align-items: center;
+			gap: var(--space-3);
+			padding-block: var(--space-2);
+		}
+
+		.rows .ghost-face {
+			block-size: var(--touch-target);
+			border-radius: var(--radius-full);
+			overflow: hidden;
 		}
 	}
 </style>

@@ -16,6 +16,7 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import { creatorArt } from '$lib/entity/creator-art.svelte';
 import Icon from '$lib/components/Icon.svelte';
 import { cardCells } from './entity-counts';
+import { joinCounts } from '$lib/entity/entity-counts';
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
@@ -525,6 +526,80 @@ describe("a card's name on a phone", () => {
 			/a\.name \{\s*padding-block: calc\(\(var\(--touch-target\) - 1lh\) \/ 2\);\s*margin-block: calc\(\(1lh - var\(--touch-target\)\) \/ 2\);/
 		);
 		expect(cardSource).not.toMatch(/\.name::after/);
+	});
+
+	it('takes two lines before it is cut, on the words and not the padded link', () => {
+		const phone = cardSource.slice(cardSource.lastIndexOf('@media (max-width: 767px)'));
+		expect(phone).toMatch(/\.whole \{[^}]*-webkit-line-clamp: 2;/);
+	});
+});
+
+/* A row of a phone's wall: one link over the whole of it, and nothing else in it to press. */
+describe('a card drawn as a row', () => {
+	const row = (props: Record<string, unknown> = {}) => draw({ row: true, ...props });
+
+	it('says the name, the files and the Sites, and is one link', () => {
+		row({
+			href: '/people/01ABC',
+			name: 'Bryn Calloway',
+			detail: '44 files',
+			counts: cardCells('person', '01ABC', '/people/01ABC', { sites: 3, tags: 9 }),
+			favorite: false,
+			rating: null,
+			shared: true,
+			onsharing: () => {}
+		});
+		expect(host.querySelector('a.name')?.textContent).toBe('Bryn Calloway');
+		expect(host.querySelector('.said')?.textContent).toBe(joinCounts('44 files', '3 Sites'));
+		expect(host.querySelectorAll('a')).toHaveLength(1);
+		expect(host.querySelectorAll('button')).toHaveLength(0);
+	});
+
+	it('says only the files where no Site is counted', () => {
+		row({ detail: '44 files' });
+		expect(host.querySelector('.said')?.textContent).toBe('44 files');
+	});
+
+	it('draws the kind of glyph it is handed where it has no picture', () => {
+		row({ glyph: 'shoppingmode' });
+		expect(host.querySelector('.round .monogram .icon')).not.toBeNull();
+	});
+
+	it('says a heart, a pin and a PMV creator as marks', () => {
+		row({ favorite: true, pinned: true, pmvCreator: true });
+		const said = [...host.querySelectorAll('.second [aria-label]')].map((one) =>
+			one.getAttribute('aria-label')
+		);
+		expect(said).toEqual(['Favorite', 'Pinned to the top', 'PMV creator']);
+	});
+
+	it('wears the tick in place of the chevron while it is picked', () => {
+		row({ selected: true });
+		expect(host.querySelector('.onward')?.classList.contains('selected')).toBe(true);
+	});
+
+	it('answers a press anywhere on it with the pick, where it picks', () => {
+		const onpick = vi.fn();
+		row({ onpick, picked: true });
+		const press = host.querySelector('button.name') as HTMLButtonElement;
+		expect(press.getAttribute('aria-pressed')).toBe('true');
+		expect(press.getAttribute('aria-label')).toBe('Filter the files to Quillhouse');
+		expect(host.querySelector('.pick')?.getAttribute('data-purpose')).toBe('filter');
+		press.click();
+		(host.querySelector('.said') as HTMLElement).click();
+		expect(onpick).toHaveBeenCalledTimes(2);
+	});
+
+	it('names nothing where it is locked, and asks for the PIN', async () => {
+		const { vaultPrompt } = await import('$lib/shell/vault.svelte');
+		const ask = vi.spyOn(vaultPrompt, 'ask').mockImplementation(() => {});
+		row({ locked: true, name: '', detail: '2 files' });
+		expect(host.querySelector('a')).toBeNull();
+		expect(host.querySelector('button.name')?.textContent?.trim()).toBe('Hidden');
+		(host.querySelector('button.name') as HTMLButtonElement).click();
+		(host.querySelector('.said') as HTMLElement).click();
+		expect(ask).toHaveBeenCalledTimes(2);
+		ask.mockRestore();
 	});
 });
 

@@ -9,6 +9,7 @@
 	import EntityWallFlows from '$lib/components/entity/EntityWallFlows.svelte';
 	import { WallVerbs } from '$lib/components/entity/wall-verbs.svelte';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
+	import { WallLook } from '$lib/components/entity/wall-look.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { filesSized, sizeOf } from '$lib/entity/entity-counts';
 	import { cardCells } from '$lib/components/entity/entity-counts';
@@ -99,6 +100,9 @@
 		};
 	}
 
+	/* Rows or cards, on a phone. */
+	const look = new WallLook('tags', 'rows');
+
 	/* What this wall offers the bar above it. */
 	const mine = Symbol('tags-wall');
 
@@ -109,9 +113,10 @@
 			count: tags.loaded ? tags.total : undefined,
 			resizable: true,
 			playable: 'Open a tag to play its files',
-			sorts: [...TAG_ORDERS],
+			sorts: look.offered(TAG_ORDERS),
 			sort: order,
 			onSort: (next) => {
+				if (look.took(next)) return;
 				tagsSort.set(next);
 				/* A new order is a new list, so the page it was on means nothing in it, and
 				   neither does the anchor in the address, which names a row of the list that has
@@ -282,6 +287,7 @@
 
 <!-- A wall of cards, the same ones People, Sites and Collections are drawn as. -->
 <EntityGrid
+	rows={look.rows}
 	title="Tags"
 	icon="shoppingmode"
 	drawn={shown.length}
@@ -357,9 +363,11 @@
 			     would leave nowhere to say who turns up under it, which sites it comes from, or which
 			     Photo Sets carry it. Its files are the first thing that page shows, so nothing is lost. -->
 			<EntityCard
+				row={look.rows}
 				href="/tags/{tag.id}"
 				swapAs={{ kind: 'tag', id: tag.id, refused: refusedMark(tag) }}
 				name={tag.name}
+				glyph={look.rows ? 'shoppingmode' : undefined}
 				locked={tag.locked}
 				counts={cardCells('tag', tag.id, `/tags/${tag.id}`, tag.counts)}
 				coverAssetId={tag.cover_asset_id}

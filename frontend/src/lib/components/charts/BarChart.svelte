@@ -18,6 +18,7 @@
 	import { Pointing } from '$lib/components/charts/pointing.svelte';
 	import type { ChartBar, Series } from '$lib/components/charts/series';
 	import { CHART_WORDS } from '$lib/components/charts/words';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	interface Props {
@@ -40,6 +41,9 @@
 	/* How many labels fit under the bars before they run into each other. A month's thirty-one
 	   days are labelled every other day, the hours every third; every bar is still drawn. */
 	const MOST_LABELS = 16;
+	/* On a phone a day's hours are bars narrower than their words: every fourth is labelled. */
+	const PHONE_LABELS = 6;
+	const CLOSE_BARS = 12;
 
 	const paint = $derived(new Map(series.map((one) => [one.id, one])));
 	const totals = $derived(bars.map((bar) => bar.parts.reduce((sum, p) => sum + p.value, 0)));
@@ -49,7 +53,8 @@
 			bars.some((bar) => bar.parts.some((p) => p.series === one.id && p.value > 0))
 		)
 	);
-	const every = $derived(Math.max(1, Math.ceil(bars.length / MOST_LABELS)));
+	const most = $derived(phoneWidth.yes && bars.length > CLOSE_BARS ? PHONE_LABELS : MOST_LABELS);
+	const every = $derived(Math.max(1, Math.ceil(bars.length / most)));
 
 	/** A bar's parts in the series' order, the empty ones left out. */
 	function partsOf(bar: ChartBar) {
@@ -279,6 +284,15 @@
 		color: var(--sift-ink-3);
 		text-align: center;
 		white-space: nowrap;
+	}
+
+	/* A word wider than its bar stands over its neighbours, which say nothing. */
+	@media (max-width: 767px) {
+		.tick {
+			display: flex;
+			justify-content: center;
+			overflow: visible;
+		}
 	}
 
 	figcaption {

@@ -524,7 +524,7 @@
 	 * The handle, cut with an ellipsis where the card is narrower than it, as the card's own name
 	 * above it is. A handle is one word, so the link tone's ordinary wrapping has nowhere to break
 	 * it: a long one would run past the card's inner edge and be cut by the card's own border (at
-	 * a phone's width, three cards to a row on a Site's People tab).
+	 * a phone's width, two cards to a row on a Site's People tab).
 	 * Pressing it opens the whole handle in its sheet, so nothing is lost by the cut.
 	 * `:global`, because the button is `Button`'s element; bounded by this list's own rows.
 	 */

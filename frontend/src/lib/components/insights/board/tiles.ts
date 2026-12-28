@@ -66,6 +66,16 @@ function slotsOf(period: Span) {
 	});
 }
 
+/** Whether a card has only a sentence to say: no headline, figure or picture of its own. */
+export function onlySays(card: RecapCard): boolean {
+	const drawn = [card.headline, card.figures, card.rows, card.hidden_things];
+	return (
+		card.statement.length > 0 &&
+		!(card.hidden || card.figure || card.chart || card.calendar || card.cover) &&
+		drawn.every((one) => !one?.length)
+	);
+}
+
 /** The board before its answer: the first screen's tiles, empty. */
 export function skeletonOf(period: Span): Tile[] {
 	return slotsOf(period).map((one) => ({ ...one, title: '', card: null }));

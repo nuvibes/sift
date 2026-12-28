@@ -7,6 +7,7 @@
 	import { WallVerbs } from '$lib/components/entity/wall-verbs.svelte';
 	import { goto } from '$app/navigation';
 	import EntityGrid from '$lib/components/entity/EntityGrid.svelte';
+	import { WallLook } from '$lib/components/entity/wall-look.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { picturesSaid } from '$lib/entity/entity-counts';
 	import { setCountSaid } from '$lib/entity/photo-set-count';
@@ -122,6 +123,9 @@
 		untrack(() => selection.retain(here));
 	});
 
+	/* Rows or cards, on a phone. */
+	const look = new WallLook('photo-sets', 'cards');
+
 	/* What this wall offers the bar above it. */
 	const mine = Symbol('photo-sets-wall');
 
@@ -132,9 +136,10 @@
 			count: loading ? undefined : total,
 			resizable: true,
 			playable: "Photo Sets hold pictures, so there's nothing to play here",
-			sorts: [...COLLECTION_ORDERS],
+			sorts: look.offered(COLLECTION_ORDERS),
 			sort: order,
 			onSort: (next) => {
+				if (look.took(next)) return;
 				photoSetsSort.set(next);
 				/* A new order is a new list, so the page it was on means nothing in it, and
 				   neither does the anchor in the address, which names a row of the list that has
@@ -333,6 +338,7 @@
 <svelte:head><title>Photo Sets</title></svelte:head>
 
 <EntityGrid
+	rows={look.rows}
 	title="Photo Sets"
 	icon="photo_library"
 	drawn={items.length}
@@ -399,6 +405,7 @@
 			ondrop={target.handlers.ondrop}
 		>
 			<EntityCard
+				row={look.rows}
 				href="/photo-sets/{set.id}"
 				swapAs={{ kind: 'photo_set', id: set.id }}
 				name={set.name}

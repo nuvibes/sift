@@ -28,7 +28,7 @@
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import { barShape, type Verb } from '$lib/components/common/verbs';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
-	import Tabs from '$lib/components/common/Tabs.svelte';
+	import EntityTabs from '$lib/components/entity/EntityTabs.svelte';
 	import PickedFilter from '$lib/components/entity/PickedFilter.svelte';
 	import { narrowingOf, tabsCarryingPicks } from '$lib/components/entity/picks';
 	import EntityHistory from '$lib/components/entity/EntityHistory.svelte';
@@ -617,7 +617,7 @@
 {#snippet tabStrip()}
 	<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
 	{#if counts.answered}
-		<Tabs
+		<EntityTabs
 			tabs={tabsCarryingPicks(tabs, page.url)}
 			current={showingHistory ? HISTORY : shown}
 			label="What to show for {collection?.name ?? 'this Collection'}"

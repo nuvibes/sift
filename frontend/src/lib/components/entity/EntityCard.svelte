@@ -28,8 +28,10 @@
 	import Withheld from '$lib/components/common/Withheld.svelte';
 	import TargetEdge from '$lib/components/common/TargetEdge.svelte';
 	import EntityCounts from './EntityCounts.svelte';
+	import EntityLine from './EntityLine.svelte';
 	import NetworkMark from './NetworkMark.svelte';
-	import type { CountCell } from './entity-counts';
+	import { cellSaid, type CountCell } from './entity-counts';
+	import { joinCounts } from '$lib/entity/entity-counts';
 
 	interface Props {
 		href: string;
@@ -114,6 +116,8 @@
 		beneath?: Snippet;
 		/** A line under the name (a song's credits), outside both anchors. */
 		byline?: Snippet;
+		/** Drawn as a row of a phone's wall (`EntityLine`), under the same gestures and menu. */
+		row?: boolean;
 	}
 
 	let {
@@ -159,7 +163,8 @@
 		swapAs = undefined,
 		beneath,
 		byline,
-		glyph = undefined
+		glyph = undefined,
+		row = false
 	}: Props = $props();
 
 	/* In swap mode a card that says what it offers picks for the swap; otherwise as the wall said. */
@@ -179,6 +184,18 @@
 
 	const within = $derived(counts.find((cell) => cell.id === 'sites_within')?.count ?? 0);
 	const cells = $derived(counts.filter((cell) => cell.id !== 'sites_within'));
+
+	/* A row's quiet line: what the card says, and the Sites where they are counted. */
+	const sitesSaid = $derived(cells.find((cell) => cell.id === 'sites'));
+	const said = $derived(joinCounts(detail, (sitesSaid && cellSaid(sitesSaid)) || ''));
+
+	const pickSaid = $derived(
+		refused
+			? `Why ${name} isn't offered in the swap`
+			: swapping
+				? `Offer ${name} in the swap`
+				: `Filter the files to ${name}`
+	);
 
 	/*
 	 * The face cover if any, else the whole frame, else a letter; never the small recognizer crop.
@@ -290,6 +307,7 @@
 		{...sweepable}
 		{...offered}
 		class="card"
+		class:row
 		class:dropping
 		class:selected
 		aria-selected={onclickcapture ? selected : undefined}
@@ -307,128 +325,162 @@
 				<span>{droppingKind ? dropOffer(droppingKind) : 'Drop to add'}</span>
 			</span>
 		{/if}
-		<!-- The link wraps the picture and words, never the controls. -->
-		{#if onpick}
-			<!-- The shared press surface; `aria-pressed` rides through attributes. -->
-			<Pressable
-				class="face"
-				feedback="none"
-				radius="md"
-				aria-pressed={picked}
-				aria-label={refused
-					? `Why ${name} isn't offered in the swap`
-					: swapping
-						? `Offer ${name} in the swap`
-						: `Filter the files to ${name}`}
-				onclick={onpick}
-			>
-				{@render cover()}
-				{#if refused}
-					<!-- Will not go: the pick's own look in the danger colour, one state of it. -->
-					<PickMark purpose="refused" />
-				{:else if picked}
-					<!-- The one pick look; the toggle's `aria-pressed` is what is heard. -->
-					<PickMark purpose={swapping ? 'swap' : 'filter'} />
-				{/if}
-			</Pressable>
+		{#if row}
+			<EntityLine
+				{href}
+				{name}
+				src={picture}
+				instead={insteadOf}
+				mark={pictureIsAMark}
+				{glyph}
+				{said}
+				{shared}
+				{restricted}
+				{shared_here}
+				{restricted_here}
+				{guests_off}
+				{hidden}
+				{pinned}
+				favorite={hearted}
+				{pmvCreator}
+				{selected}
+				press={onpick ? { called: pickSaid, run: onpick, on: picked } : undefined}
+				purpose={refused ? 'refused' : picked ? (swapping ? 'swap' : 'filter') : null}
+			/>
 		{:else}
-			<a {href} class="face">
-				{@render cover()}
-			</a>
-		{/if}
-		{#if selected}
-			<!-- Selected said in shape as well as by the ring; `aria-selected` is what is heard. -->
-			<span class="selected-check" aria-hidden="true"><Icon name="check" size={16} /></span>
-		{/if}
-
-		<div class="body">
-			<!-- The full name in the app's tooltip, never a `title`. -->
-			<Tooltip label={name} placement="top" stretch>
-				<a {href} class="name">{name}</a>
-			</Tooltip>
-			{@render byline?.()}
-			<span class="under">
-				{#if detail}<span class="detail">{detail}</span>{/if}
-				{#if within > 0}<span class="detail network"><NetworkMark count={within} /></span>{/if}
-				<SharingMark
-					{shared}
-					{restricted}
-					{shared_here}
-					{restricted_here}
-					{guests_off}
-					{hidden}
-					onopen={onsharing}
-					{onhidden}
-				/>
-				{#if pinned}
-					<Tooltip label="Pinned to the top" placement="top">
-						<span class="pinned"><Icon name="keep" size={14} /></span>
-					</Tooltip>
-				{/if}
-			</span>
-
-			<!-- One line always, folding into "+n" (`fitCells`). -->
-			<EntityCounts {name} {cells} fold={href} />
-			{#if beneath}
-				<!-- Unwrapped, so a card with nothing to say leaves no trace. -->
-				{@render beneath()}
+			<!-- The link wraps the picture and words, never the controls. -->
+			{#if onpick}
+				<!-- The shared press surface; `aria-pressed` rides through attributes. -->
+				<Pressable
+					class="face"
+					feedback="none"
+					radius="md"
+					aria-pressed={picked}
+					aria-label={pickSaid}
+					onclick={onpick}
+				>
+					{@render cover()}
+					{#if refused}
+						<!-- Will not go: the pick's own look in the danger colour, one state of it. -->
+						<PickMark purpose="refused" />
+					{:else if picked}
+						<!-- The one pick look; the toggle's `aria-pressed` is what is heard. -->
+						<PickMark purpose={swapping ? 'swap' : 'filter'} />
+					{/if}
+				</Pressable>
+			{:else}
+				<a {href} class="face">
+					{@render cover()}
+				</a>
 			{/if}
-		</div>
+			{#if selected}
+				<!-- Selected said in shape as well as by the ring; `aria-selected` is what is heard. -->
+				<span class="selected-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+			{/if}
 
-		{#if pmvCreator}
-			<!-- The creator mark, bottom-right, never over a face. -->
-			<span class="creator-mark">
-				<Tooltip label="PMV creator" placement="top">
-					<Icon name="cinematic_blur" size={16} label="PMV creator" />
+			<div class="body">
+				<!-- The full name in the app's tooltip, never a `title`. -->
+				<Tooltip label={name} placement="top" stretch>
+					<a {href} class="name"><span class="whole">{name}</span></a>
 				</Tooltip>
-			</span>
-		{/if}
+				{@render byline?.()}
+				<span class="under">
+					{#if detail}<span class="detail">{detail}</span>{/if}
+					{#if within > 0}<span class="detail network"><NetworkMark count={within} /></span>{/if}
+					<SharingMark
+						{shared}
+						{restricted}
+						{shared_here}
+						{restricted_here}
+						{guests_off}
+						{hidden}
+						onopen={onsharing}
+						{onhidden}
+					/>
+					{#if pinned}
+						<Tooltip label="Pinned to the top" placement="top">
+							<span class="pinned"><Icon name="keep" size={14} /></span>
+						</Tooltip>
+					{/if}
+				</span>
 
-		{#if favorite !== undefined}
-			<!-- Heart top-left, rating top-right, outside the anchor. -->
-			<span class="judge heart-corner" class:set={hearted}>
-				<Heart
-					favorite={favorite ?? false}
-					onchange={(next) => onfavorite?.(next)}
-					size={18}
-					grounded
-				/>
-			</span>
-		{/if}
-		{#if rating !== undefined}
-			<span class="judge rating-corner" class:set={rated}>
-				<RatingChip
-					rating={rating ?? null}
-					onchange={(next) => onrate?.(next)}
-					size={18}
-					label={name}
-					grounded
-				/>
-			</span>
+				<!-- One line always, folding into "+n" (`fitCells`). -->
+				<EntityCounts {name} {cells} fold={href} />
+				{#if beneath}
+					<!-- Unwrapped, so a card with nothing to say leaves no trace. -->
+					{@render beneath()}
+				{/if}
+			</div>
+
+			{#if pmvCreator}
+				<!-- The creator mark, bottom-right, never over a face. -->
+				<span class="creator-mark">
+					<Tooltip label="PMV creator" placement="top">
+						<Icon name="cinematic_blur" size={16} label="PMV creator" />
+					</Tooltip>
+				</span>
+			{/if}
+
+			{#if favorite !== undefined}
+				<!-- Heart top-left, rating top-right, outside the anchor. -->
+				<span class="judge heart-corner" class:set={hearted}>
+					<Heart
+						favorite={favorite ?? false}
+						onchange={(next) => onfavorite?.(next)}
+						size={18}
+						grounded
+					/>
+				</span>
+			{/if}
+			{#if rating !== undefined}
+				<span class="judge rating-corner" class:set={rated}>
+					<RatingChip
+						rating={rating ?? null}
+						onchange={(next) => onrate?.(next)}
+						size={18}
+						label={name}
+						grounded
+					/>
+				</span>
+			{/if}
 		{/if}
 	</div>
 {/snippet}
 
 {#snippet lockedCard()}
 	<!-- A locked tile, drawn apart so nothing added above reaches it. -->
-	<div class="card locked">
-		<Pressable
-			class="face"
-			feedback="none"
-			radius="md"
-			aria-label="Hidden. Unhide to show this card"
-			onclick={() => vaultPrompt.ask()}
-		>
-			<!-- The locked file tile's own picture, drawn by the one component that draws it. -->
-			<span class="shut"><Withheld /></span>
-		</Pressable>
-		<div class="body">
-			<span class="name withheld">Hidden</span>
-			{#if detail}<span class="under"><span class="detail">{detail}</span></span>{/if}
-			<!-- The counts, inert, kept even when empty for the height. -->
-			<div inert><EntityCounts name="Hidden" {cells} /></div>
+	{#if row}
+		<!-- svelte-ignore a11y_no_static_element_interactions: the row's own press is the button in it. -->
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
+		<div class="card row locked" onclick={(event) => pressOnCard(event, () => vaultPrompt.ask())}>
+			<EntityLine
+				{href}
+				name="Hidden"
+				glyph="visibility_off"
+				{said}
+				press={{ called: 'Hidden. Unhide to show this card', run: () => vaultPrompt.ask() }}
+			/>
 		</div>
-	</div>
+	{:else}
+		<div class="card locked">
+			<Pressable
+				class="face"
+				feedback="none"
+				radius="md"
+				aria-label="Hidden. Unhide to show this card"
+				onclick={() => vaultPrompt.ask()}
+			>
+				<!-- The locked file tile's own picture, drawn by the one component that draws it. -->
+				<span class="shut"><Withheld /></span>
+			</Pressable>
+			<div class="body">
+				<span class="name withheld">Hidden</span>
+				{#if detail}<span class="under"><span class="detail">{detail}</span></span>{/if}
+				<!-- The counts, inert, kept even when empty for the height. -->
+				<div inert><EntityCounts name="Hidden" {cells} /></div>
+			</div>
+		</div>
+	{/if}
 {/snippet}
 
 {#if locked}
@@ -489,6 +541,35 @@
 		border-color: transparent;
 		outline: var(--selected-ring-width) solid var(--sift-accent-ring-line);
 		outline-offset: calc(var(--selected-ring-width) * -1);
+	}
+
+	/* A row of a phone's wall: no ground, a hairline under it, and the list's own hover. */
+	.card.row {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--space-3);
+		padding-block: var(--space-2);
+		border: 0;
+		border-block-end: 1px solid var(--sift-line);
+		border-radius: 0;
+		background: none;
+		/* Nothing to clip, and the press's ring stands on the edge. */
+		overflow: visible;
+	}
+
+	.card.row:hover {
+		transform: none;
+		box-shadow: none;
+		background: color-mix(in srgb, currentColor var(--layer-hover), transparent);
+	}
+
+	.card.row:active {
+		background: color-mix(in srgb, currentColor var(--layer-pressed), transparent);
+	}
+
+	.card.row.selected {
+		outline: none;
+		background: var(--selected-row);
 	}
 
 	/* Pulled in by clipping, not a margin, so picking reflows nothing. */
@@ -729,8 +810,22 @@
 	:global(:root[data-motion='reduce']) .judge {
 		transition: none;
 	}
-	/* The name's reach on a phone, padding given back as margin. */
+	/* The name's reach on a phone, padding given back as margin; two lines before it is cut, on the
+	   words rather than the link, whose padding would show a third. */
 	@media (max-width: 767px) {
+		.name {
+			white-space: normal;
+		}
+
+		.whole {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			overflow: hidden;
+			overflow-wrap: anywhere;
+		}
+
 		a.name {
 			padding-block: calc((var(--touch-target) - 1lh) / 2);
 			margin-block: calc((1lh - var(--touch-target)) / 2);
