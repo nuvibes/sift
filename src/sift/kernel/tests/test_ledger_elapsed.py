@@ -227,3 +227,18 @@ def test_only_a_type_with_every_kind_priced_and_minutes_enough_is_timed(ledger: 
     _opened(ledger, 180)
     assert seconds(left) == {"thumbnail": pytest.approx(20.0, rel=0.1)}, "no preview was made"
     assert seconds({**left, ("thumbnail", "gif"): 1.0}) == {}, "nothing priced a gif"
+
+
+def test_a_type_is_timed_by_what_it_did_over_the_whole_span_asked_for(ledger: Ledger) -> None:
+    """Fifty minutes at one pace, then ten at half of it: the hour says neither pace, and the
+    newest minutes alone say the slower."""
+    run = _opened(ledger, 60)
+    for index, minute in enumerate(list(run.minutes)[:60]):
+        minute[1].clear()
+        minute[1][IMAGE] = 1200 if index < 50 else 600
+
+    def over(seconds: float) -> float:
+        return ledger.type_seconds(Family.GENERATE, {IMAGE: 1000.0}, PRICES, seconds)["thumbnail"]
+
+    assert over(3600.0) == pytest.approx(1000 * 3600 / (50 * 1200 + 10 * 600), rel=0.02)
+    assert over(600.0) == pytest.approx(1000 * 600 / (10 * 600), rel=0.02)
