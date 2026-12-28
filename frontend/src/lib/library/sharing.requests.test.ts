@@ -100,7 +100,9 @@ describe('the words', () => {
 		['photo_set', '/photo-sets/x1'],
 		['song', '/songs/x1'],
 		['tag', '/browse?tag=x1'],
-		['folder', null]
+		['folder', '/browse?folders=x1'],
+		// Named by the library's id, and Browse opens a folder by the folder's own.
+		['root', null]
 	] as const)('leads to a %s at %s', (type, href) => {
 		expect(sourceHref(type, 'x1')).toBe(href);
 		expect(sourceHref(type, null)).toBeNull();

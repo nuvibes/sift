@@ -164,6 +164,7 @@ export function sourceHref(type: ShareableType, id: string | null): string | nul
 	if (type === 'photo_set') return `/photo-sets/${id}`;
 	if (type === 'song') return `/songs/${id}`;
 	if (type === 'tag') return `/browse?tag=${id}`;
+	if (type === 'folder') return `/browse?folders=${id}`;
 	return null;
 }
 

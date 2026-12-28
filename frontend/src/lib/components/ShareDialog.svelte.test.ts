@@ -808,14 +808,13 @@ describe('acting on what is hiding this', () => {
 		expect(panel()?.querySelector('.hidden-by')).toBeNull();
 	});
 
-	it('names the folder as a link nowhere, because a folder has no page', async () => {
-		// The tree lives inside Settings, which is a panel rather than an address. Saying so here
-		// stops somebody "fixing" it into a link that goes to the wrong place.
+	it('leads to the folder that did it, opened in Browse', async () => {
 		mocks.fetchVaultSources.mockResolvedValue([FOLDER]);
 		await open([ADMIN, GUEST], [[]]);
 
-		expect(panel()?.querySelector('a.named')).toBeNull();
-		expect(text()).toContain('Holiday');
+		const link = panel()?.querySelector('a.named');
+		expect(link?.getAttribute('href')).toBe('/browse?folders=f1');
+		expect(link?.textContent).toContain('Holiday');
 	});
 
 	it('links a person, so the line is a way to them', async () => {
