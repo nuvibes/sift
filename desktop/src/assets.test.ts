@@ -29,6 +29,17 @@ vi.mock('./transfers', () => ({
 	})
 }));
 
+/* What the operating system says of a folder a program still has a file of open. */
+const disk = vi.hoisted(() => ({ held: null as string | null }));
+vi.mock('node:fs', async (importOriginal) => {
+	const real = await importOriginal<typeof import('node:fs')>();
+	const rmSync: typeof real.rmSync = (at, options) => {
+		if (at === disk.held) throw Object.assign(new Error('resource busy'), { code: 'EBUSY' });
+		real.rmSync(at, options);
+	};
+	return { ...real, rmSync };
+});
+
 import {
 	fetchAnswers,
 	fetched,
@@ -37,6 +48,7 @@ import {
 	resetElectronStub,
 	session
 } from '../test/electron-stub';
+import { log } from './log';
 import type { Arriving } from './transfer';
 import {
 	alreadyFetched,
@@ -56,6 +68,7 @@ let temp: string;
 beforeEach(() => {
 	resetElectronStub();
 	started.length = 0;
+	disk.held = null;
 	temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sift-assets-'));
 	paths.temp = temp;
 });
@@ -221,6 +234,21 @@ describe('clearFetchedFiles', () => {
 		clearFetchedFiles();
 
 		expect(fs.existsSync(at.finished)).toBe(false);
+	});
+
+	/* Another program still has a copy open: Sift opens all the same, and its log says why the
+	   copy is still there. */
+	it('lets Sift open while a copy is held open elsewhere, and says so in the log', () => {
+		const at = arrivingAt(AN_ASSET, remoteFile());
+		fs.mkdirSync(path.dirname(at.finished), { recursive: true });
+		fs.writeFileSync(at.finished, 'hello');
+		disk.held = path.join(temp, 'sift-drag');
+		const said = vi.spyOn(log, 'warning').mockImplementation(() => undefined);
+
+		expect(() => clearFetchedFiles()).not.toThrow();
+
+		expect(said.mock.calls).toEqual([['drag.copies_kept', { reason: 'EBUSY' }]]);
+		expect(fs.existsSync(at.finished)).toBe(true);
 	});
 
 	/* Called before every window exists, including the very first launch on a new machine. */

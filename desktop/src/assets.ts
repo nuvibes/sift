@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { ORIGIN as LOCAL_ORIGIN } from './backend';
+import { log } from './log';
 import type { Arriving, Progress } from './transfer';
 import { transfers } from './transfers';
 import { zoneFor } from './zone';
@@ -49,9 +50,13 @@ function tempRoot(): string {
 
 /** Throw away everything a previous run fetched. Called once, before any window exists. */
 export function clearFetchedFiles(): void {
-	/* Failure is ignored on purpose: a file another process still holds open is not a reason to
-	 * refuse to start, and the next launch will get it. */
-	fs.rmSync(tempRoot(), { recursive: true, force: true, maxRetries: 2 });
+	/* A copy another program still has open is no reason to refuse to start, nor to wait: the
+	 * next launch will get it, and the log says why it is still there. */
+	try {
+		fs.rmSync(tempRoot(), { recursive: true, force: true });
+	} catch (err) {
+		log.warning('drag.copies_kept', { reason: (err as NodeJS.ErrnoException).code ?? String(err) });
+	}
 }
 
 /* A name that is only ever a name. It arrives from the server, which in client mode is another
