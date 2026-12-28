@@ -6,6 +6,7 @@ now still runs it."""
 from __future__ import annotations
 
 import errno
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -14,9 +15,10 @@ import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import JobContext, JobQueue
 from sift.slices.performance import choosing, rates, selftest, selftest_reads
 from sift.slices.performance import runner as running
+from sift.slices.performance.benchmark import GONE
 from sift.slices.performance.budget import STORAGE, Budget
 from sift.slices.performance.rates import FailedRun, RatesStore
 from sift.slices.performance.selftest import (
@@ -228,6 +230,87 @@ async def test_a_try_that_measures_is_said_and_a_later_failure_is_news_again(
 
     assert library.first.ends[2:] == [STORAGE_KEPT]
     assert await library.runner.reasons_told(one.storage) == frozenset()
+
+
+async def _tried_and_told(library: Library) -> tuple[Path, str]:
+    """A folder whose files are not found, tried by the watch and said once; and its storage."""
+    clips = library.folder("clips")
+    clips.rename(library.tmp_path / "away")
+    await library.add(clips)
+    await library.hours_pass(1)
+    assert library.first.ends[1:] == [PASSING]
+    (one,) = await library.runner.storages()
+    return clips, one.storage
+
+
+async def test_a_folder_taken_away_and_added_again_is_answered_and_the_watch_stays_silent(
+    library: Library,
+) -> None:
+    """Adding a folder is always answered, with a reason said before too; the reason stays the
+    one kept, so the tries after it have nothing new to say."""
+    clips, storage = await _tried_and_told(library)
+    library.folders.clear()
+    await library.watch.look()
+
+    await library.add(clips)
+
+    assert len(library.first.ends) == 3 and TOO_FEW_FOUND in library.first.ends[-1]
+    assert await library.runner.reasons_told(storage) == {TOO_FEW_FOUND}
+    tries = len(library.measured)
+    await library.hours_pass()
+    assert len(library.measured) > tries, "Sift goes on trying"
+    assert len(library.first.ends) == 3, "without a word"
+
+
+async def test_a_silent_try_whose_folder_goes_meanwhile_ends_without_a_word(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The last folder there is removed while the run waits for other work to pause. The task's
+    row says there was nothing to measure; the toasts, told of the try before, hear nothing."""
+    await _tried_and_told(library)
+    said = library.first.run
+    pause = library.queue.pause_waiting_for_benchmark
+    noted: list[str] = []
+
+    async def folder_goes() -> int:
+        library.folders.clear()
+        return await pause()
+
+    async def note(_context: JobContext, text: str) -> None:
+        noted.append(text)
+
+    monkeypatch.setattr(library.queue, "pause_waiting_for_benchmark", folder_goes)
+    monkeypatch.setattr(JobContext, "set_note", note)
+    tries = len(library.measured)
+    await library.hours_pass()
+
+    assert noted[-1] == GONE
+    assert len(library.measured) == tries
+    assert library.first.run == said
+
+
+async def test_reasons_kept_in_a_shape_sift_cannot_read_are_said_again(
+    library: Library, temp_db: Database
+) -> None:
+    """The measured numbers beside them stand; the reason is only told once more."""
+    _clips, storage = await _tried_and_told(library)
+    store = library.runner._rates
+    kept = await store.load(a_machine().profile)
+    assert kept is not None and storage in kept.told
+    row = await store._db.fetch_one("SELECT measurement FROM machine_rates")
+    assert row is not None
+    text = json.loads(row["measurement"])
+    text["told"] = {storage: ["an older shape"]}
+    await store._db.execute("UPDATE machine_rates SET measurement = ?", (json.dumps(text),))
+
+    await library.started()
+
+    again = await library.runner._rates.load(a_machine().profile)
+    assert again is not None and again.told == {}
+    assert again.measurement == kept.measurement and again.storages == kept.storages
+    before = len(library.first.ends)
+    await library.hours_pass()
+    assert library.first.ends[before:] == [PASSING]
 
 
 async def test_a_storage_with_no_time_left_fails_in_passing() -> None:
