@@ -1,6 +1,7 @@
 <script lang="ts">
-	/* Library: the last files opened, then every kind of thing the files are grouped into, one row
-	 * each with how many, in the order this account gave its rail. */
+	/* Library. On a phone: the last files opened, then every kind of thing the files are grouped into,
+	 * one row each with how many, in the order this account gave its rail. A wide window, which has
+	 * the rail for all of that, keeps the plain list in the shipped order. */
 	import { untrack } from 'svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { hiddenPress, vault } from '$lib/shell/vault.svelte';
@@ -8,7 +9,7 @@
 	import DestinationList from '$lib/components/shell/DestinationList.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
-	import { libraryRows } from '$lib/components/shell/nav';
+	import { LIBRARY_ROWS, libraryRows } from '$lib/components/shell/nav';
 	import { rail } from '$lib/components/shell/rail-state.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { LibraryCounts } from '$lib/library/library-counts.svelte';
@@ -19,16 +20,20 @@
 	const counts = new LibraryCounts();
 	/* Organize's board is an admin's, and the server refuses anybody else. */
 	const readBoard = () => {
-		if (session.isAdmin) void heldBoard.refresh().catch(() => {});
+		if (phoneWidth.yes && session.isAdmin) void heldBoard.refresh().catch(() => {});
 	};
-	untrack(() => void counts.load());
+	const count = () => (phoneWidth.yes ? counts.load() : Promise.resolve());
 	reloadOnLibraryChange(() => {
 		readBoard();
-		return counts.load();
+		return count();
 	});
 	$effect(() => {
 		void answered.stamp;
-		untrack(readBoard);
+		void phoneWidth.yes;
+		untrack(() => {
+			readBoard();
+			void count();
+		});
 	});
 
 	/* What needs an answer; nothing is said until every pile of it is counted. */
@@ -55,14 +60,16 @@
 
 	/* A guest is shown the rows a guest can open, for the rail's reason. */
 	const rows = $derived(
-		libraryRows(rail.order)
-			.filter((item) => !item.admin || session.isAdmin)
-			.map((item) => ({
-				...item,
-				count: item.id === 'organize' ? waiting : counts.of[item.id],
-				unit: item.id === 'organize' ? 'waiting' : undefined,
-				act: item.id === 'hidden' ? hidden : undefined
-			}))
+		phoneWidth.yes
+			? libraryRows(rail.order)
+					.filter((item) => !item.admin || session.isAdmin)
+					.map((item) => ({
+						...item,
+						count: item.id === 'organize' ? waiting : counts.of[item.id],
+						unit: item.id === 'organize' ? 'waiting' : undefined,
+						act: item.id === 'hidden' ? hidden : undefined
+					}))
+			: LIBRARY_ROWS.filter((item) => !item.admin || session.isAdmin)
 	);
 </script>
 
@@ -72,6 +79,6 @@
 	{#snippet header()}
 		<PageHeader title="Library" icon="newsstand" />
 	{/snippet}
-	<RecentStrip />
+	{#if phoneWidth.yes}<RecentStrip />{/if}
 	<DestinationList items={rows} label="Library" />
 </PageFrame>

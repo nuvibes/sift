@@ -84,6 +84,21 @@ function open(admin: boolean): HTMLAnchorElement[] {
 }
 
 describe('the Library list', () => {
+	it('keeps the plain list in the shipped order on a wide window, with no counts and no strip', async () => {
+		server.totals = { '/people': 1470 };
+		rail.placeBy('insights', 'people', 'before');
+		const rows = open(true);
+
+		expect(rows.map((row) => row.getAttribute('href')).slice(0, 3)).toEqual([
+			'/recent',
+			'/people',
+			'/sites'
+		]);
+		await Promise.resolve();
+		flushSync();
+		expect(host!.querySelector('.count')).toBeNull();
+		expect(server.asked).toEqual([]);
+	});
 	it('leads with Recently viewed, then draws every kind of thing, each a link to its screen', () => {
 		const rows = open(true);
 
@@ -114,6 +129,7 @@ describe('the Library list', () => {
 	});
 
 	it('ends a row with how many are there, and says nothing for a list it could not read', async () => {
+		phoneWidth.yes = true;
 		server.totals = { '/people': 1470, '/assets': 12 };
 		open(true);
 		const count = (href: string) =>
@@ -132,6 +148,7 @@ describe('the Library list', () => {
 	});
 
 	it('follows the order this account gave its rail', () => {
+		phoneWidth.yes = true;
 		rail.placeBy('insights', 'people', 'before');
 		const hrefs = open(true).map((row) => row.getAttribute('href'));
 
@@ -148,6 +165,7 @@ describe('the Library list', () => {
 	});
 
 	it('says how many are waiting on Organize, once all of them are counted', async () => {
+		phoneWidth.yes = true;
 		server.queues = [pile('faces', 'decision', null), pile('names', 'decision', 5)];
 		open(true);
 		const said = () => host!.querySelector('a[href="/organize"] .count')?.textContent ?? null;
@@ -183,6 +201,7 @@ describe('the Library list', () => {
 	const tiles = () => [...host!.querySelectorAll('.strip .tile-frame')];
 
 	it('draws the last files opened under its head, and opens one among them', async () => {
+		phoneWidth.yes = true;
 		server.viewed = [file('a'), file('b', { width: null, height: null, thumb: false })];
 		open(true);
 		await vi.waitFor(() => expect(tiles()).toHaveLength(2));
@@ -195,6 +214,7 @@ describe('the Library list', () => {
 	});
 
 	it('follows a file opened over it, and drops one that has gone', async () => {
+		phoneWidth.yes = true;
 		server.viewed = [file('a')];
 		open(true);
 		await vi.waitFor(() => expect(tiles()).toHaveLength(1));

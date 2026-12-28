@@ -180,6 +180,9 @@ export function libraryRows(order: readonly string[]): RailItem[] {
 		.filter((item) => item.phone === 'library');
 }
 
+/** Rows of the Library screen in a wide window: Recently viewed first, then the shipped order. */
+export const LIBRARY_ROWS: RailItem[] = [declared('recent'), ...libraryRows(DEFAULT_RAIL_ORDER)];
+
 // The phone bar is fixed, never the rail's stored order, so a desktop change never reshapes it.
 
 /** A tab of the phone bar, and the addresses it stays lit on beyond its own. */
