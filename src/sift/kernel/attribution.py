@@ -20,14 +20,11 @@ class FolderFaces:
     suggestion, or a new library would produce thousands of guesses in its first hour.
     """
 
-    #: How many of the folder's files a face pass has finished with.
     looked_at: int = 0
 
-    #: How many of those turned out to contain at least one face.
     with_faces: int = 0
 
-    #: Open, unnamed face groups here, against how many of the folder's files each is in; set-aside
-    #: groups are absent, since they corroborate nothing.
+    #: Open, unnamed groups by how many of its files each is in; a set-aside one proves nothing.
     piles: dict[str, int] = field(default_factory=dict)
 
     #: People already named in these files by recognition, against how many files each is in.
@@ -39,18 +36,15 @@ class FolderFaces:
 
 @dataclass(slots=True)
 class OddFilesOut:
-    """One page of a folder's files whose faces hold none of its leading group, as a viewer may be
-    told of them, shown so they can be unticked."""
+    """A page of a folder's files with none of its leading group's faces, as a viewer may see."""
 
     files: list[str] = field(default_factory=list)
 
-    #: How many there are, whichever page this is.
-    total: int = 0
+    total: int = 0  # Of every page.
 
     #: The open, unnamed group in the most of the folder's files; none where it has no group.
     leading: str | None = None
 
-    #: One face to draw per open, unnamed group in the folder.
     portraits: dict[str, str] = field(default_factory=dict)
 
 
@@ -70,11 +64,8 @@ class FacesUnnamed:
 
 @dataclass(frozen=True, slots=True)
 class FolderStamp:
-    """A cheap number per folder that changes when its faces change.
-
-    Lets a library pass tell which folders are worth reading properly: any number that moves when
-    the answer would, never the answer itself, which is the full re-derive this avoids.
-    """
+    """Numbers that move when a folder's faces do, so a library pass reads only the folders worth
+    reading properly."""
 
     tracks: int = 0
     looked_at: int = 0
