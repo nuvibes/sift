@@ -7,6 +7,8 @@ asserted is which questions the routes would ask and what they hand back.
 
 from __future__ import annotations
 
+import asyncio
+import socket
 from pathlib import Path
 
 import pytest
@@ -163,9 +165,18 @@ def test_a_picture_from_a_box_nobody_configured_is_a_404(client: TestClient) -> 
     assert answer.status_code == 404
 
 
-def test_a_picture_that_will_not_come_is_a_404_rather_than_an_error(client: TestClient) -> None:
+def test_a_picture_that_will_not_come_is_a_404_rather_than_an_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A missing thumbnail is a missing thumbnail, not an error on a screen somebody is reading.
-    The seeded box's address resolves nowhere, so nothing here reaches a network."""
+    The box's address is found nowhere, and no lookup leaves this machine."""
+    looked_up: list[str] = []
+
+    async def found_nowhere(_loop: object, host: str, port: int, **_: object) -> list[object]:
+        looked_up.append(host)
+        raise socket.gaierror(socket.EAI_NONAME, "no such host")
+
+    monkeypatch.setattr(asyncio.BaseEventLoop, "getaddrinfo", found_nowhere)
     sign_in(client, "admin")
     box = add_a_box(client)
 
@@ -174,6 +185,7 @@ def test_a_picture_that_will_not_come_is_a_404_rather_than_an_error(client: Test
     )
 
     assert answer.status_code == 404
+    assert looked_up == ["stashdb.example"]
 
 
 # --- managing a box -------------------------------------------------------------------------------
