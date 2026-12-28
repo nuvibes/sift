@@ -1,7 +1,9 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { rewrite } from './routes';
 import { agreed, settled } from './settled';
+import { removePhotos, seedPhotos } from './seed';
 
 /* A guest from creation to being shown something: the screens wired to each other.
  * Serial, one guest: each account costs a deliberately slow, capped password hash. */
@@ -428,6 +430,63 @@ test.fixme('a sharing choice not yet applied outlives a change made elsewhere', 
 	await agreed(page, () => apply.innerText());
 	await expect(apply).toHaveText('Apply (1)');
 });
+
+for (const size of [
+	{ width: 2286, height: 1200 },
+	{ width: 420, height: 900 }
+]) {
+	test(`a Site shared through its network says so, and each source opens, at ${size.width}`, async ({
+		page
+	}) => {
+		await theGuest(page);
+		await page.setViewportSize(size);
+		const headers = { 'x-csrf-token': await csrf(page) };
+		const post = async (path: string, data: object) => {
+			const answer = await page.request.post(path, { data, headers });
+			expect(answer.ok(), await answer.text()).toBeTruthy();
+			return answer.json();
+		};
+		const network = `e2e network ${size.width} ${Date.now()}`;
+		const over = await post('/api/sites', { name: network });
+		const under = await post('/api/sites', { name: `${network} label`, parent: network });
+		const users: { id: string; username: string }[] = await (
+			await page.request.get('/api/auth/users')
+		).json();
+		const subject = users.find((one) => one.username === GUEST)!.id;
+		const shared = await page.request.put('/api/sharing', {
+			data: { object_type: 'site', object_id: over.id, subject_user_id: subject, effect: 'share' },
+			headers
+		});
+		expect(shared.ok(), await shared.text()).toBeTruthy();
+
+		const seeded = await seedPhotos(page, `sharing-${size.width}-${Date.now()}`, 1);
+		const tree = await page.request.get(`/api/library/folders?root=${seeded.rootId}`);
+		const folder = (await tree.json()).folders[0];
+		await page.route('**/api/sharing/sources*', (route) =>
+			rewrite<object[]>(route, (sources) => {
+				sources.push({
+					...sources[0],
+					source_type: 'folder',
+					source_id: folder.id,
+					source_name: folder.name
+				});
+			})
+		);
+
+		await page.goto(`/sites/${under.id}`);
+		await openSharing(page);
+		const panel = page.locator('.share-sheet');
+		const row = panel.locator('li').filter({ hasText: GUEST });
+		await expect(row).toContainText('Shared');
+		await expect(row).not.toContainText('Has no effect');
+		await expect(row.getByRole('link', { name: network })).toBeVisible();
+
+		await row.getByRole('link', { name: folder.name, exact: true }).click();
+		await expect(panel).toBeHidden();
+		await expect(page).toHaveURL(new RegExp(`/browse\\?folders=${folder.id}`));
+		await removePhotos(page, seeded);
+	});
+}
 
 test('and both shortcuts mean the same two sizes of thing to a guest', async ({
 	page,
