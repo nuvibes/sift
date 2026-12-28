@@ -1522,6 +1522,10 @@
           "name": "Brotli",
           "version": "1.2.1",
           "source": "https://github.com/google/brotli",
+          "advisories": {
+            "ecosystem": "PyPI",
+            "name": "brotli"
+          },
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (brotli)"
         },
@@ -1729,6 +1733,10 @@
           "name": "Brotli",
           "version": "1.2.1",
           "source": "https://github.com/google/brotli",
+          "advisories": {
+            "ecosystem": "PyPI",
+            "name": "brotli"
+          },
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (brotli)"
         },

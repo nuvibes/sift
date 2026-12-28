@@ -106,6 +106,7 @@ from release_pack import (
     read_fuse_wire,
     run_the_shell,
 )
+from release_pins import check_the_notices, check_the_shipped_advisories
 from release_publish import (
     Gh,
     GhRun,
@@ -659,6 +660,7 @@ def rehearse(*, pre_release: bool) -> None:
         ("the changelog", lambda: check_the_changelog(signed=True) and None),
         ("the tree", lambda: check_the_tree(signed=True)),
         ("the notices", check_the_notices),
+        ("the shipped tools' advisories", check_the_shipped_advisories),
         ("the whole suite", check_the_suite),
         ("the tag", check_the_tag),
         ("the signed files", lambda: len(signed_release(VERSION, ARTIFACTS))),
@@ -721,17 +723,6 @@ def check_the_suite(gh: Gh | None = None, commit: str | None = None) -> str:
         refusal = whole_runs.not_passed(tree)
         raise ReleaseFailed(f"A release is published only from a tree that passed: {refusal}")
     return found
-
-
-def check_the_notices(manifest: Path = MANIFEST) -> None:
-    """Refuse a signed build while a library inside a shipped program has no licence or source."""
-    missing = release_gates.unrecorded(release_gates.read_manifest(manifest))
-    if missing:
-        more = f" and {len(missing) - 8} more" if len(missing) > 8 else ""
-        raise ReleaseFailed(
-            f"{manifest.name} records no licence or source for {', '.join(missing[:8])}{more}. "
-            "Read each from the library's own files and record it under `inside`."
-        )
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -846,6 +837,7 @@ def check_before_building(*, publishing: bool, signed: bool) -> None:
     if signed:
         check_the_notices()
     if publishing:
+        check_the_shipped_advisories()
         check_the_suite()
         check_the_tag()
 

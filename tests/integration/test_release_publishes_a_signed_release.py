@@ -54,6 +54,18 @@ class Signer:
         return f"untrusted comment: test\n{signed}\ntrusted comment: test\n{'A' * 88}\n"
 
 
+def _advisories(monkeypatch: pytest.MonkeyPatch, code: int, *lines: str) -> None:
+    """What the advisory check answers, in place of asking the network."""
+    monkeypatch.setattr(
+        sys.modules["check_shipped_advisories"], "judge", lambda **_kwargs: (code, list(lines))
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_advisory(monkeypatch: pytest.MonkeyPatch) -> None:
+    _advisories(monkeypatch, 0, "no advisory names a pinned version (3 asked)")
+
+
 @pytest.fixture
 def signer(monkeypatch: pytest.MonkeyPatch) -> Signer:
     made = Signer()
@@ -318,7 +330,85 @@ def test_a_dry_run_makes_every_check_and_names_all_that_fail(
     assert "passed   the whole suite: https://" in said.out
     assert f"refused  the tag: GitHub shows no tag {TAG}" in said.out
     assert "refused  the signed files:" in said.out
-    assert "2 of 6 checks refuse it: the tag, the signed files" in said.err
+    assert "passed   the shipped tools' advisories: no advisory names a pinned version" in said.out
+    assert "2 of 7 checks refuse it: the tag, the signed files" in said.err
+    assert gh.writes() == []
+
+
+ADVISORY = "CVE-2026-0001: decoder 7.1.5, shipped in decoder"
+
+
+@pytest.mark.parametrize(
+    ("code", "line"),
+    [
+        (1, ADVISORY),
+        (1, "CVE-2026-0001: recorded for decoder > decoder 7.1.4, is no longer reported"),
+        (2, "unanswered: OSV could not be asked. Nothing is known, which is not a pass."),
+        (3, "the pin file or the record is incomplete: accounted.tsv line 9 is not an id"),
+    ],
+)
+def test_advisories_that_do_not_pass_refuse_the_release_in_their_own_words(
+    monkeypatch: pytest.MonkeyPatch, code: int, line: str
+) -> None:
+    _advisories(monkeypatch, code, line)
+
+    with pytest.raises(release.ReleaseFailed) as refused:
+        release.check_the_shipped_advisories()
+
+    assert line in str(refused.value)
+    assert "scripts/shipped_advisories_accounted.tsv" in str(refused.value)
+
+
+def test_a_long_list_of_advisories_is_cut_and_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    _advisories(monkeypatch, 1, *(f"CVE-2026-000{at}: decoder" for at in range(8)))
+
+    with pytest.raises(release.ReleaseFailed, match="CVE-2026-0004: decoder and 3 more"):
+        release.check_the_shipped_advisories()
+
+
+def test_advisories_that_pass_say_how_many_were_asked() -> None:
+    assert release.check_the_shipped_advisories() == "no advisory names a pinned version (3 asked)"
+
+
+def test_a_dry_run_names_the_advisories_among_what_refuses_it(
+    tmp_path: Path,
+    signer: Signer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    gh = _suite(_run())
+    monkeypatch.setattr(release, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(release, "CHANGELOG", _changelog(tmp_path))
+    monkeypatch.setattr(release, "run_gh", lambda args, stdin, **_kwargs: gh(args, stdin))
+    monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
+    monkeypatch.setattr(release, "check_the_notices", lambda: None)
+    monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
+    _advisories(monkeypatch, 1, ADVISORY)
+
+    assert release.main(["--publish", "--dry-run"]) == 1
+    said = capsys.readouterr()
+    assert "refused  the shipped tools' advisories: The advisories against" in said.out
+    assert ADVISORY in said.out
+    assert "the shipped tools' advisories, the tag, the signed files" in said.err
+
+
+def test_a_publish_with_an_advisory_nobody_judged_stops_before_it_builds(
+    signer: Signer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The tag and the suite are in order here: the advisory alone refuses it."""
+    gh = _github(None)
+    gh.documents.update(_suite(_run()).documents)
+    monkeypatch.setattr(release, "run_gh", lambda args, stdin, **_kwargs: gh(args, stdin))
+    monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
+    monkeypatch.setattr(release, "check_the_changelog", lambda **_kwargs: "")
+    monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
+    monkeypatch.setattr(release, "check_the_notices", lambda: None)
+    monkeypatch.setattr(release.sys, "platform", "win32")
+    monkeypatch.setattr(release, "build", lambda **_kwargs: pytest.fail("built with an advisory"))
+    _advisories(monkeypatch, 1, ADVISORY)
+
+    assert release.main(["--publish"]) == 1
+    assert ADVISORY in capsys.readouterr().err
     assert gh.writes() == []
 
 

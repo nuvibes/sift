@@ -4,12 +4,15 @@
 `scripts/check_shipped_advisories.py` asks the network, so nothing here does: OSV's batch answer is
 made by each test. What is held: every shipped entry says how it is asked, an advisory against a
 pinned version fails the run and names it, none passes, and an unanswered question is never a pass.
+An advisory passes only by a line of the record, for the version that line names, while OSV still
+reports it.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 import urllib.error
 from pathlib import Path
@@ -22,6 +25,7 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = REPO / "scripts" / "vendor_manifest.json"
+RECORD = REPO / "scripts" / "shipped_advisories_accounted.tsv"
 
 
 def _load() -> ModuleType:
@@ -64,7 +68,6 @@ SMALL: dict[str, Any] = {
             "version": "1.1.3",
             "go": "go1.27.0",
             "advisories": {"commit": "31a9a34498267d7fb8aeff05aba79d929b15eb39"},
-            "known_findings": ["GO-2026-0001"],
             "inside": [
                 {
                     "name": "Go standard library",
@@ -110,10 +113,28 @@ class Osv:
         return json.dumps({"results": results}).encode("utf-8")
 
 
-def _run(tmp_path: Path, osv: Any, manifest: dict[str, Any] = SMALL) -> int:
+#: A line of the record for the advisory the tests give `golang.org/x/net`.
+JUDGED = (
+    "GO-2026-0001",
+    "tunnel > golang.org/x/net",
+    "v0.57.0",
+    "the part is never called",
+    "a newer pin",
+)
+
+
+def _run(
+    tmp_path: Path,
+    osv: Any,
+    manifest: dict[str, Any] = SMALL,
+    record: tuple[tuple[str, ...], ...] | str = (),
+) -> int:
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
-    return int(watch.main(post=osv, manifest_path=path))
+    lines = record if isinstance(record, str) else "".join("\t".join(one) + "\n" for one in record)
+    judged = tmp_path / "accounted.tsv"
+    judged.write_text("# what was judged\n" + lines, encoding="utf-8")
+    return int(watch.main(post=osv, manifest_path=path, accounted_path=judged))
 
 
 def test_every_entry_the_installer_ships_says_how_it_is_asked() -> None:
@@ -161,13 +182,127 @@ def test_each_question_carries_a_public_name_and_version_and_nothing_else(tmp_pa
     ]
 
 
-def test_an_advisory_already_judged_for_its_entry_does_not_fail_the_run(
+def test_an_advisory_the_record_passes_for_that_version_does_not_fail_the_run(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     osv = Osv({"golang.org/x/net@0.57.0": ["GO-2026-0001"]})
 
-    assert _run(tmp_path, osv) == 0
+    assert _run(tmp_path, osv, record=(JUDGED,)) == 0
     assert "known      tunnel > golang.org/x/net v0.57.0" in capsys.readouterr().out
+
+
+def test_a_line_passes_only_the_version_it_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The pin moved on from the version judged: the advisory is new again, and the line is dead."""
+    osv = Osv({"golang.org/x/net@0.57.0": ["GO-2026-0001"]})
+    older = (JUDGED[0], JUDGED[1], "v0.56.0", *JUDGED[3:])
+
+    assert _run(tmp_path, osv, record=(older,)) == 1
+    said = capsys.readouterr().out
+    assert "GO-2026-0001: golang.org/x/net v0.57.0, shipped in tunnel" in said
+    assert (
+        "GO-2026-0001: recorded for tunnel > golang.org/x/net v0.56.0, "
+        "is not asked about at that version now: judge it again or delete its line"
+    ) in said
+
+
+def test_a_line_passes_only_the_thing_it_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The same id and the same version number, recorded for something else."""
+    osv = Osv({"requests@2.34.2": ["GO-2026-0001"]})
+    elsewhere = (JUDGED[0], JUDGED[1], "2.34.2", *JUDGED[3:])
+
+    assert _run(tmp_path, osv, record=(elsewhere,)) == 1
+    assert "GO-2026-0001: requests 2.34.2, shipped in downloader" in capsys.readouterr().out
+
+
+def test_a_line_osv_no_longer_reports_fails_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run(tmp_path, Osv(), record=(JUDGED,)) == 1
+    assert (
+        "GO-2026-0001: recorded for tunnel > golang.org/x/net v0.57.0, "
+        "is no longer reported: delete its line"
+    ) in capsys.readouterr().out
+
+
+def test_a_line_for_something_that_cannot_be_asked_fails_the_run(tmp_path: Path) -> None:
+    unasked = ("GHSA-aaaa-bbbb-cccc", "viewer > viewer", "1.5.0", "never called", "a newer pin")
+
+    assert _run(tmp_path, Osv(), record=(unasked,)) == 1
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "GO-2026-0001\ttunnel > golang.org/x/net\tv0.57.0\tnever called\n",
+        "GO-2026-0001\ttunnel > golang.org/x/net\tv0.57.0\t \ta newer pin\n",
+        "GO-2026-0001 tunnel > golang.org/x/net v0.57.0 never called, until a newer pin\n",
+    ],
+)
+def test_a_line_without_its_five_columns_stops_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], line: str
+) -> None:
+    osv = Osv({"golang.org/x/net@0.57.0": ["GO-2026-0001"]})
+
+    assert _run(tmp_path, osv, record=line) == 3
+    assert "accounted.tsv line 2 is not an id" in capsys.readouterr().out
+    assert osv.asked == []
+
+
+def test_a_record_that_is_not_there_stops_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(SMALL), encoding="utf-8")
+
+    code = watch.main(post=Osv(), manifest_path=path, accounted_path=tmp_path / "none.tsv")
+
+    assert code == 3
+    assert "none.tsv cannot be read" in capsys.readouterr().out
+
+
+def test_a_library_that_says_how_it_is_asked_is_asked_that_way(tmp_path: Path) -> None:
+    """Its source names the code's home, which is not the index OSV files it under."""
+    inside = {
+        "name": "Brotli",
+        "version": "1.2.1",
+        "source": "https://github.com/google/brotli",
+    }
+    said = {"advisories": {"ecosystem": "PyPI", "name": "brotli"}}
+    asked = []
+    for library in (inside, inside | said):
+        manifest = {"tools": [SMALL["tools"][1] | {"inside": [library]}]}
+        osv = Osv({"brotli@1.2.1": ["GHSA-aaaa-bbbb-cccc"]})
+        asked.append((_run(tmp_path, osv, manifest), osv.asked))
+
+    assert asked[0] == (0, [])
+    assert asked[1] == (
+        1,
+        [{"package": {"ecosystem": "PyPI", "name": "brotli"}, "version": "1.2.1"}],
+    )
+
+
+def test_both_downloaders_ask_about_the_brotli_inside_them() -> None:
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    brotli = [one for one in watch.asks(manifest) if one.component == "Brotli"]
+
+    assert {one.shipped_in for one in brotli} == {"yt-dlp", "gallery-dl"}
+    assert all(one.shown == "PyPI brotli" for one in brotli)
+
+
+def test_every_line_of_the_record_names_a_pinned_version_with_why_and_what_ends_it() -> None:
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    pinned = {(one.what, one.version) for one in watch.asks(manifest) if one.query is not None}
+    lines = watch.accounted(RECORD)
+
+    for line in lines:
+        assert re.fullmatch(r"[A-Z][A-Za-z0-9-]+", line.ident), line.ident
+        assert (line.what, line.version) in pinned, line.ident
+        assert len(line.why) > 40 and len(line.until) > 20, line.ident
+    assert len({(line.ident, line.what, line.version) for line in lines}) == len(lines)
 
 
 @pytest.mark.parametrize(

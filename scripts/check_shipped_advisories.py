@@ -11,8 +11,14 @@ else. Everything that cannot be asked is printed with the reason, never skipped.
 
     python scripts/check_shipped_advisories.py
 
-Exit 0 when nothing is reported, 1 when an advisory names a pinned version, 2 when OSV could not be
-asked (nothing is known, which is not a pass), 3 when an entry does not say how it is asked.
+An advisory judged and passed for now is one line of scripts/shipped_advisories_accounted.tsv: its
+id, what it ships in as the table prints it, the pinned version it was judged at, why, and what takes
+the line out. A line passes its id for that version only, and a line OSV no longer reports, or whose
+version is no longer the pinned one, fails the run, so the record cannot outlive what it describes.
+
+Exit 0 when nothing is reported, 1 when an advisory names a pinned version or a line of the record
+is stale, 2 when OSV could not be asked (nothing is known, which is not a pass), 3 when an entry
+does not say how it is asked or the record cannot be read.
 """
 
 from __future__ import annotations
@@ -29,6 +35,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "scripts" / "vendor_manifest.json"
+ACCOUNTED = ROOT / "scripts" / "shipped_advisories_accounted.tsv"
 
 #: OSV's batch query: up to a thousand questions in one request.
 OSV_BATCH = "https://api.osv.dev/v1/querybatch"
@@ -46,7 +53,18 @@ class Unanswered(Exception):
 
 
 class Unsaid(Exception):
-    """An entry of the pin file does not say how OSV is asked about it."""
+    """An entry of the pin file does not say how OSV is asked about it, or the record is unreadable."""
+
+
+@dataclass(frozen=True)
+class Judged:
+    """One line of the record: an advisory passed for one pinned version of one thing."""
+
+    ident: str
+    what: str
+    version: str
+    why: str
+    until: str
 
 
 @dataclass(frozen=True)
@@ -56,6 +74,10 @@ class Ask:
     version: str
     query: dict[str, Any] | None
     reason: str = ""
+
+    @property
+    def what(self) -> str:
+        return f"{self.shipped_in} > {self.component}"
 
     @property
     def shown(self) -> str:
@@ -96,6 +118,11 @@ def _entry_ask(name: str, version: str, said: Any) -> Ask:
 def _inside_ask(shipped_in: str, library: dict[str, Any], go: bool) -> Ask:
     name, version = str(library.get("name", "")), str(library.get("version", ""))
     source = str(library.get("source", ""))
+    said = library.get("advisories")
+    if isinstance(said, dict):
+        # A library whose source is not the index OSV files it under says so itself.
+        asked = _entry_ask(name, version, said)
+        return Ask(shipped_in, name, version, asked.query, asked.reason)
     if _COMMIT.fullmatch(version):
         return Ask(shipped_in, name, version, {"commit": version})
     if go and name == "Go standard library":
@@ -164,58 +191,95 @@ def answers(
     return ids
 
 
-def known_findings(manifest: dict[str, Any]) -> dict[str, set[str]]:
-    """Advisories already judged for an entry, by the entry they ship in."""
-    entries = [
-        one
-        for section in ("tools", "built", "libraries", "wheels")
-        for one in manifest.get(section, [])
-    ]
-    return {
-        str(one.get("name") or one.get("package")): {str(i) for i in one.get("known_findings", [])}
-        for one in entries
-    }
+def accounted(path: Path) -> list[Judged]:
+    """The record's lines. A line that is not five filled columns stops the run."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as error:
+        raise Unsaid(f"{path.name} cannot be read: {error}") from error
+    found: list[Judged] = []
+    for at, line in enumerate(lines, start=1):
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 5 or not all(part.strip() for part in parts):
+            raise Unsaid(
+                f"{path.name} line {at} is not an id, what it ships in, its version, why it is "
+                "passed and what takes it out, with a tab between each"
+            )
+        found.append(Judged(*parts))
+    return found
 
 
-def report(asked: Iterable[Ask], found: list[list[str]], known: dict[str, set[str]]) -> list[str]:
-    """Print the table; hand back one line per advisory not already judged."""
+def report(
+    asked: Iterable[Ask], found: list[list[str]], judged: list[Judged], say: Callable[[str], None]
+) -> list[str]:
+    """Say the table; hand back one line per advisory not judged and per line of the record that
+    no longer holds."""
     reported: list[str] = []
+    met: set[Judged] = set()
+    pinned: set[tuple[str, str]] = set()
     questions = iter(found)
     for one in asked:
         if one.query is None:
-            print(f"  not asked  {one.shipped_in} > {one.component} {one.version}: {one.reason}")
+            say(f"  not asked  {one.what} {one.version}: {one.reason}")
             continue
+        pinned.add((one.what, one.version))
         ids = next(questions)
-        new = [i for i in ids if i not in known.get(one.shipped_in, set())]
+        passed = {j.ident: j for j in judged if (j.what, j.version) == (one.what, one.version)}
+        new = [i for i in ids if i not in passed]
+        met.update(passed[i] for i in ids if i in passed)
         state = "ADVISORY" if new else ("known" if ids else "clean")
-        print(f"  {state:9}  {one.shipped_in} > {one.component} {one.version} ({one.shown})")
+        say(f"  {state:9}  {one.what} {one.version} ({one.shown})")
         reported += [
             f"{i}: {one.component} {one.version}, shipped in {one.shipped_in}" for i in new
         ]
+    for line in judged:
+        if line in met:
+            continue
+        if (line.what, line.version) in pinned:
+            reason = "is no longer reported: delete its line"
+        else:
+            reason = "is not asked about at that version now: judge it again or delete its line"
+        reported.append(f"{line.ident}: recorded for {line.what} {line.version}, {reason}")
     return reported
 
 
-def main(post: Callable[[str, bytes], bytes] = _post, manifest_path: Path = MANIFEST) -> int:
+def judge(
+    post: Callable[[str, bytes], bytes] = _post,
+    manifest_path: Path = MANIFEST,
+    accounted_path: Path = ACCOUNTED,
+    say: Callable[[str], None] = print,
+) -> tuple[int, list[str]]:
+    """The exit code, and the lines that say why: the table itself goes to `say`."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     try:
         asked = asks(manifest)
+        judged = accounted(accounted_path)
     except Unsaid as unsaid:
-        print(f"the pin file is incomplete: {unsaid}")
-        return 3
+        return 3, [f"the pin file or the record is incomplete: {unsaid}"]
     questions = [one.query for one in asked if one.query is not None]
     try:
         found = answers(questions, post)
     except Unanswered as unanswered:
-        print(
+        return 2, [
             f"unanswered: {unanswered}. Nothing is known about the shipped tools, which is not a pass."
-        )
-        return 2
-    reported = report(asked, found, known_findings(manifest))
-    for line in reported:
+        ]
+    reported = report(asked, found, judged, say)
+    if reported:
+        return 1, reported
+    return 0, [f"no advisory names a pinned version ({len(questions)} asked)"]
+
+
+def main(
+    post: Callable[[str, bytes], bytes] = _post,
+    manifest_path: Path = MANIFEST,
+    accounted_path: Path = ACCOUNTED,
+) -> int:
+    code, lines = judge(post, manifest_path, accounted_path)
+    for line in lines:
         print(line)
-    if not reported:
-        print(f"no advisory names a pinned version ({len(questions)} asked)")
-    return 1 if reported else 0
+    return code
 
 
 if __name__ == "__main__":
