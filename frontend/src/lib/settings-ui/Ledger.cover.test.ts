@@ -13,7 +13,7 @@ import { vault } from '$lib/shell/vault.svelte';
 const mocks = vi.hoisted(() => ({
 	readLedger: vi.fn(),
 	undoAll: vi.fn(),
-	undoDecision: vi.fn(),
+	undoAt: vi.fn(),
 	pressFiles: vi.fn(),
 	get: vi.fn(),
 	copyText: vi.fn(),
@@ -27,7 +27,7 @@ vi.mock('$lib/library/ledger', async (original) => ({
 }));
 vi.mock('$lib/api/history', async (original) => ({
 	...(await original<typeof import('$lib/api/history')>()),
-	undoDecision: mocks.undoDecision,
+	undoAt: mocks.undoAt,
 	pressFiles: mocks.pressFiles
 }));
 vi.mock('$lib/api/client', async (original) => ({
@@ -229,7 +229,7 @@ describe('the pages of the list', () => {
 describe('undoing from the list', () => {
 	it('says a decision was not undone, and still offers it', async () => {
 		mocks.readLedger.mockResolvedValue(page([event('one', { receipt: RECEIPT })]));
-		mocks.undoDecision.mockRejectedValue(new Error('down'));
+		mocks.undoAt.mockRejectedValue(new Error('down'));
 		await draw();
 
 		await press(COPY.undo);

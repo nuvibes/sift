@@ -153,7 +153,12 @@
 						from={file.music_from}
 						site={onlySite}
 						onundo={file.music_undo
-							? () => void thread.undo(file.music_undo!, onreload)
+							? () =>
+									void thread.undo(
+										file.music_undo!,
+										{ what: `Shared with ${file.music_from?.name ?? 'another file'}` },
+										onreload
+									)
 							: undefined}
 						undoing={thread.undoing !== null && thread.undoing === file.music_undo?.id}
 					/>
@@ -211,7 +216,7 @@
 					events={thread.events}
 					undoing={thread.undoing}
 					onundo={(event) => {
-						if (event.undo) void thread.undo(event.undo, onreload);
+						if (event.undo) void thread.undo(event.undo, event, onreload);
 					}}
 					own={{ kind: 'asset', id: shownId }}
 					emptyText="Nothing has been recorded about {name} yet."

@@ -2,7 +2,7 @@
  *  survives the pane folding. `null` is "not asked yet", an empty list "nothing is recorded".
  *  Read once per file, and only when the pane opens. */
 
-import { historyOfAsset, undoAt } from '$lib/api/history';
+import { historyOfAsset, undoAt, type UndoDoor, type UndoneLine } from '$lib/api/history';
 import type { HistoryEvent } from '$lib/components/common';
 import { OneRead } from '$lib/jobs/one-read';
 import { HISTORY_SETTLE_MS } from '$lib/library/changes.svelte';
@@ -16,9 +16,6 @@ const HISTORY_MOST = 200;
 /* The least time between two quiet re-reads: a busy library rings a bell every second or so, and
    a thread read on each of them is a read nobody sees the answer of before the next. */
 const HISTORY_SPACING_MS = 1000;
-
-/** The way back an event offers. */
-type UndoDoor = NonNullable<HistoryEvent['undo']>;
 
 export class FileHistory {
 	events = $state<HistoryEvent[] | null>(null);
@@ -149,13 +146,11 @@ export class FileHistory {
 
 	/* Take one event back through the server's door, then read the whole file again: undoing a
 	   rename changes the name above, and a move changes where the file is. */
-	async undo(door: UndoDoor, reload: () => Promise<void>): Promise<void> {
+	async undo(door: UndoDoor, line: UndoneLine, reload: () => Promise<void>): Promise<void> {
 		if (this.undoing) return;
 		this.undoing = door.id;
 		try {
-			const short = await undoAt(door);
-			// Part of it could not come back (a file deleted since): said, not left to be noticed.
-			if (short) toasts.show(short);
+			toasts.show(await undoAt(door, line));
 			// One re-read: the reload asks for the thread again itself while its pane is showing.
 			await reload();
 		} catch (error) {

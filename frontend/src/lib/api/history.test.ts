@@ -10,10 +10,10 @@ import {
 	historyOfPhotoSet,
 	historyOfSite,
 	historyOfTag,
-	undoAt,
-	undoHistoryEvent
+	undoAt
 } from '$lib/api/history';
 import type { HistoryEvent } from '$lib/components/common/history';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 
 vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(), post: vi.fn() }
@@ -103,41 +103,29 @@ describe('the other subjects', () => {
 });
 
 describe('taking an event back', () => {
-	it('sends a move through the organizer', async () => {
-		await undoHistoryEvent(event({ undo: { kind: 'move', id: 'm1' } }));
+	const line = event({ what: 'You moved a.mp4 to clips.' });
 
-		expect(mocked.post).toHaveBeenCalledWith('/moves/m1/undo', {});
-	});
+	it('sends each kind of act through the door that recorded it, and says which was undone', async () => {
+		const decision = { undone: true, put_back: 1, of: 1, said: null, pieces: [] };
+		for (const [kind, door, answer] of [
+			['move', '/moves/r%2F1/undo', undefined],
+			['tag_rename', '/tags/renames/r%2F1/undo', undefined],
+			['photo_set_change', '/photo-sets/changes/r%2F1/undo', undefined],
+			['recognized_run', '/ledger/r%2F1/undo-run', { undone: 1200, of: 1200 }],
+			['decision', '/workbench/decisions/r%2F1/undo', decision]
+		] as const) {
+			mocked.post.mockResolvedValueOnce(answer);
 
-	it('and a decision through the workbench', async () => {
-		// The two doors are the whole reason the kind travels with the id.
-		await undoHistoryEvent(event({ kind: 'decided', undo: { kind: 'decision', id: 'd1' } }));
+			const said = await undoAt({ kind, id: 'r/1' }, line);
 
-		expect(mocked.post).toHaveBeenCalledWith('/workbench/decisions/d1/undo', {});
-	});
-
-	it('and a rename of a tag or a change to a Photo Set through its own slice', async () => {
-		await undoHistoryEvent(event({ undo: { kind: 'tag_rename', id: 'r1' } }));
-		await undoHistoryEvent(event({ undo: { kind: 'photo_set_change', id: 'r2' } }));
-
-		expect(mocked.post).toHaveBeenCalledWith('/tags/renames/r1/undo', {});
-		expect(mocked.post).toHaveBeenCalledWith('/photo-sets/changes/r2/undo', {});
-	});
-
-	it("and one run's matches of a person through the run's own door", async () => {
-		expect(
-			await undoHistoryEvent(event({ undo: { kind: 'recognized_run', id: 'r3' } }))
-		).toBeNull();
-
-		expect(mocked.post).toHaveBeenCalledWith('/ledger/r3/undo-run', {});
+			expect(mocked.post, kind).toHaveBeenLastCalledWith(door, {});
+			expect(wordsOf(said), kind).toBe('Undone: You moved a.mp4 to clips.');
+		}
 	});
 
 	it("says how many of a run's matches went back, and how many could not", async () => {
-		mocked.post.mockResolvedValueOnce({ undone: 1200, of: 1200 });
-		expect(await undoAt({ kind: 'recognized_run', id: 'r3' })).toBe('1,200 of 1,200 undone');
-
 		mocked.post.mockResolvedValueOnce({ undone: 2, of: 5 });
-		expect(await undoAt({ kind: 'recognized_run', id: 'r3' })).toBe(
+		expect(await undoAt({ kind: 'recognized_run', id: 'r3' }, line)).toBe(
 			"2 of 5 undone. 3 couldn't be undone"
 		);
 	});
@@ -147,21 +135,32 @@ describe('taking an event back', () => {
 			'Put 1 of the 2 files back. The others were deleted since, or are already in the Photo Set.';
 		mocked.post.mockResolvedValueOnce({ put_back: 1, of: 2, said });
 
-		expect(await undoAt({ kind: 'photo_set_change', id: 'p1' })).toBe(said);
+		expect(await undoAt({ kind: 'photo_set_change', id: 'p1' }, line)).toBe(said);
 	});
 
-	it("and a decision's words for why nothing went back", async () => {
+	it("and a decision's words for why nothing went back, as pieces where it names something", async () => {
 		const said = 'The person was deleted after this change, so Sift has nobody to put back.';
-		mocked.post.mockResolvedValueOnce({ undone: false, put_back: 0, of: 1, said, pieces: [] });
+		const answer = { undone: false, put_back: 0, of: 1, said, pieces: [] as unknown[] };
+		mocked.post.mockResolvedValueOnce(answer);
+		expect(await undoAt({ kind: 'decision', id: 'd1' }, line)).toBe(said);
 
-		expect(await undoAt({ kind: 'decision', id: 'd1' })).toBe(said);
+		const pieces = [{ text: 'Sift kept ' }, { text: 'the garden', kind: 'photo_set', id: 's1' }];
+		mocked.post.mockResolvedValueOnce({ ...answer, pieces });
+		expect(await undoAt({ kind: 'decision', id: 'd1' }, line)).toBe(pieces);
 	});
 
-	it('does nothing at all for an event with no door', async () => {
-		// Most events have none. Refusing would make every caller ask the same question twice.
-		await undoHistoryEvent(event());
+	it('never says a decision was undone where nothing went back', async () => {
+		mocked.post.mockResolvedValueOnce({
+			undone: false,
+			put_back: 0,
+			of: 1,
+			said: null,
+			pieces: []
+		});
 
-		expect(mocked.post).not.toHaveBeenCalled();
+		expect(await undoAt({ kind: 'decision', id: 'd1' }, line)).toBe(
+			'There was nothing left to undo'
+		);
 	});
 });
 

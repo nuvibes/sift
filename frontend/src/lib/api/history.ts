@@ -1,6 +1,7 @@
 /* Asking the server what happened to one thing, and taking one of those things back. */
 import { api } from './client';
 import type { HistoryEvent } from '$lib/components/common/history';
+import { undoneOf, type ToastWords } from '$lib/components/common/toast-pieces';
 import type { components } from './schema';
 
 /** One page of a file's History and how many lines there are in all: the server's `FileHistoryPage`. */
@@ -128,20 +129,26 @@ export async function undoDecision(
 	);
 }
 
-/** Take one event back, through whichever door recorded it; what `undoAt` answers. */
-export async function undoHistoryEvent(event: HistoryEvent): Promise<string | null> {
-	return event.undo ? await undoAt(event.undo) : null;
+/** How one act is taken back: which door recorded it, and its id there. */
+export type UndoDoor = NonNullable<HistoryEvent['undo']>;
+
+/** The line an Undo was pressed on: what a toast says went back. */
+export type UndoneLine = Parameters<typeof undoneOf>[0];
+
+/** What a run's Undo says where some of its matches could not go back. */
+function undoneOfRun(undone: number, of: number): string | null {
+	if (undone === of) return null;
+	return `${undone.toLocaleString()} of ${of.toLocaleString()} undone. ${(of - undone).toLocaleString()} couldn't be undone`;
 }
 
-/** What a run's Undo answers: how many matches went back, and how many could not. */
-function undoneOfRun(undone: number, of: number): string {
-	const back = `${undone.toLocaleString()} of ${of.toLocaleString()} undone`;
-	return undone === of ? back : `${back}. ${(of - undone).toLocaleString()} couldn't be undone`;
+/** Take one act back through its door, and answer what a toast says of it: the line it was pressed
+ *  on, or the server's words where part of the act could not go back. */
+export async function undoAt(door: UndoDoor, line: UndoneLine): Promise<ToastWords> {
+	return (await leftBy(door)) ?? undoneOf(line);
 }
 
-/** Take one act back through its door. Answers the server's words for any part it could not put
- *  back; null where the act went back whole. */
-export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<string | null> {
+/** Take the act back. The words for what could not go back; null where the act went back whole. */
+async function leftBy(door: UndoDoor): Promise<ToastWords | null> {
 	const id = encodeURIComponent(door.id);
 	if (door.kind === 'move') {
 		await api.post(`/moves/${id}/undo`, {});
@@ -168,5 +175,7 @@ export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<s
 		);
 		return done ? undoneOfRun(done.undone, done.of) : null;
 	}
-	return (await undoDecision(door.id))?.said ?? null;
+	const done = await undoDecision(door.id);
+	if (done.pieces?.length) return done.pieces;
+	return done.said ?? (done.undone ? null : 'There was nothing left to undo');
 }

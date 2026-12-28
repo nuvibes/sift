@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { fields, type FieldDescription } from '$lib/entity/records.svelte';
 import type { HistoryEvent } from './common/history';
@@ -183,6 +184,7 @@ describe('a song name another file shared', () => {
 		await press('Undo');
 
 		expect(mocks.post.mock.calls).toEqual([['/moves/m%2F1/undo', {}]]);
+		expect(wordsOf(mocks.show.mock.calls[0][0])).toBe('Undone: Shared with another file');
 		expect(onreload).toHaveBeenCalledTimes(1);
 	});
 
@@ -216,6 +218,7 @@ describe('the history of the file', () => {
 		await press('Undo');
 
 		expect(mocks.post.mock.calls).toEqual([['/moves/move-1/undo', {}]]);
+		expect(wordsOf(mocks.show.mock.calls[0][0])).toBe('Undone: You moved this file');
 		expect(onreload).toHaveBeenCalledTimes(1);
 	});
 });

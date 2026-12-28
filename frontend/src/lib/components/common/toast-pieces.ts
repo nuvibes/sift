@@ -73,6 +73,24 @@ export function allNamed(
 	return [first, { text: `${counted(count - 1)} more`, lead: ' and ', rest }];
 }
 
+/** What a toast says of an act just undone: its History line after "Undone: ", as the server words
+ * the line the Undo leaves. Its things are named and not linked, as on the undone line itself: what
+ * the act made may have gone with it. */
+export function undoneOf(line: {
+	pieces?: readonly HistoryPiece[];
+	what?: string | null;
+}): ToastPiece[] {
+	const unlinked = (one: HistoryPiece): ToastPiece => ({
+		text: one.text,
+		lead: one.lead,
+		rest: one.rest.map(unlinked)
+	});
+	const said: ToastPiece[] = line.pieces?.length
+		? line.pieces.map(unlinked)
+		: [{ text: line.what ?? '' }];
+	return wordsOf(said) ? [{ text: 'Undone: ' }, ...said] : [{ text: 'Undone' }];
+}
+
 /** The words a toast says, its runs joined: what a screen reader is handed, and a test reads. */
 export function wordsOf(words: ToastWords): string {
 	return typeof words === 'string'

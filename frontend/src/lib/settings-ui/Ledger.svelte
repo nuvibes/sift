@@ -22,7 +22,7 @@
 		Skeleton,
 		Tooltip
 	} from '$lib/components/common';
-	import { pressFiles, undoDecision } from '$lib/api/history';
+	import { pressFiles, undoAt } from '$lib/api/history';
 	import { api } from '$lib/api/client';
 	import { copyText } from '$lib/shell/clipboard';
 	import type { components } from '$lib/api/schema';
@@ -214,10 +214,7 @@
 		if (undoing || !canUndo(event)) return;
 		undoing = event.id;
 		try {
-			const answer = await undoDecision(event.id);
-			/* The line redraws as undone either way; a batch that went back only in part also
-			   says how many, which the line itself cannot. */
-			if (answer?.said) toasts.show(answer.pieces?.length ? answer.pieces : answer.said);
+			toasts.show(await undoAt({ kind: 'decision', id: event.id }, event));
 			await reload();
 		} catch (error) {
 			toasts.show(COPY.notUndone, { tone: 'error', failure: error });

@@ -39,7 +39,7 @@ const WRITES: { endpoint: string; pattern: RegExp; callers: Record<string, strin
 			'lib/components/FileActions.svelte':
 				'only a single file screen knows there was a move to put back',
 			'lib/api/history.ts':
-				"the Undo on a row of a history, which is a different question from the one above: that one is the move somebody just made from this screen and this one is any move in the record of what has happened to a thing, reached by its own id and possibly made months ago on another screen. Several screens draw a history (a file's record panel, a person's page and a queue's), so `undoHistoryEvent` is the one place that knows which of the two doors a kind of event opens"
+				"the Undo on a row of a history, which is a different question from the one above: that one is the move somebody just made from this screen and this one is any move in the record of what has happened to a thing, reached by its own id and possibly made months ago on another screen. Several screens draw a history (a file's record panel, a person's page and a queue's), so `undoAt` is the one place that knows which of the two doors a kind of event opens"
 		}
 	},
 	{

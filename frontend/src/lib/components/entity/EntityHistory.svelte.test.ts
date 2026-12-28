@@ -52,7 +52,7 @@ vi.mock('$lib/api/history', () => {
 		historyOfCollection: paged(asked.collection),
 		historyOfPhotoSet: paged(asked.photoSet),
 		historyOfSong: paged(asked.song),
-		undoHistoryEvent: asked.undo
+		undoAt: asked.undo
 	};
 });
 
@@ -95,7 +95,7 @@ beforeEach(() => {
 	for (const one of [asked.site, asked.tag, asked.collection, asked.photoSet]) {
 		one.mockResolvedValue([]);
 	}
-	asked.undo.mockResolvedValue(undefined);
+	asked.undo.mockResolvedValue('Undone: Settled at the workbench');
 });
 
 /* Taken down after every test, not merely emptied. An effect left running outlives the test that
@@ -500,7 +500,7 @@ describe('taking one back', () => {
 		await settle();
 
 		expect(asked.undo).toHaveBeenCalledTimes(1);
-		expect(asked.undo).toHaveBeenCalledWith(reversible);
+		expect(asked.undo).toHaveBeenCalledWith(reversible.undo, reversible);
 	});
 
 	it('re-reads afterwards, so the thread says what it is now rather than what it was', async () => {
@@ -515,6 +515,7 @@ describe('taking one back', () => {
 
 		expect(asked.history).toHaveBeenCalledTimes(2);
 		expect(rows()).toHaveLength(2);
+		expect(toasts.items.map((one) => one.message)).toContain('Undone: Settled at the workbench');
 	});
 
 	it("says the server's sentence for a refusal, and what part of it could not come back", async () => {

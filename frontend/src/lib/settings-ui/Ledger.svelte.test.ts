@@ -7,7 +7,7 @@ import { onRecord } from '$lib/shell/when';
 
 const mocks = vi.hoisted(() => ({
 	readLedger: vi.fn(),
-	undoDecision: vi.fn(),
+	undoAt: vi.fn(),
 	undoAll: vi.fn(),
 	readReceipt: vi.fn()
 }));
@@ -27,7 +27,7 @@ import { toasts } from '$lib/shell/toasts.svelte';
 
 vi.mock('$lib/api/history', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/history')>()),
-	undoDecision: mocks.undoDecision
+	undoAt: mocks.undoAt
 }));
 
 import { beforeNavigate } from '$app/navigation';
@@ -324,7 +324,7 @@ it('draws all three narrowings, asking for everything until somebody says otherw
  * list and not a screen of its own. */
 it('opens on Decisions where it was sent there, and takes one back through the same door', async () => {
 	mocks.readLedger.mockResolvedValue(page([event('one', { receipt: receipt() })], 1));
-	mocks.undoDecision.mockResolvedValue(undefined);
+	mocks.undoAt.mockResolvedValue('Undone: Sift added one.mp4 to the library');
 	await draw({ decisions: true });
 
 	const triggers = [...host.querySelectorAll('button[aria-haspopup="listbox"]')].map(
@@ -338,7 +338,13 @@ it('opens on Decisions where it was sent there, and takes one back through the s
 	undoButton()?.click();
 	await settle();
 
-	expect(mocks.undoDecision).toHaveBeenCalledWith('one');
+	expect(mocks.undoAt).toHaveBeenCalledWith(
+		{ kind: 'decision', id: 'one' },
+		expect.objectContaining({ id: 'one' })
+	);
+	expect(toasts.items.map((one) => one.message)).toContain(
+		'Undone: Sift added one.mp4 to the library'
+	);
 	// And the page is read again under the same choice, so the line redraws as taken back there.
 	expect(mocks.readLedger).toHaveBeenLastCalledWith(expect.objectContaining({ decisions: true }));
 });
@@ -477,7 +483,7 @@ it('offers Undo all on a folded line of decisions, and asks for that press', asy
 /* TAKING ONE BACK, from this list rather than from a band above the work on a queue screen. */
 it('offers an Undo on a decision that has not been taken back, and presses the same door', async () => {
 	mocks.readLedger.mockResolvedValue(page([event('one', { receipt: receipt() })], 1));
-	mocks.undoDecision.mockResolvedValue(undefined);
+	mocks.undoAt.mockResolvedValue('Undone: Sift added one.mp4 to the library');
 	await draw();
 
 	expect(undoButton()).not.toBeNull();
@@ -487,13 +493,19 @@ it('offers an Undo on a decision that has not been taken back, and presses the s
 	await tick();
 	flushSync();
 
-	expect(mocks.undoDecision).toHaveBeenCalledWith('one');
+	expect(mocks.undoAt).toHaveBeenCalledWith(
+		{ kind: 'decision', id: 'one' },
+		expect.objectContaining({ id: 'one' })
+	);
+	expect(toasts.items.map((one) => one.message)).toContain(
+		'Undone: Sift added one.mp4 to the library'
+	);
 });
 
 it('says how many went back when a batch was taken back only in part', async () => {
 	const said = 'Put back 1 of 2 names. The others keep the names they have now.';
 	mocks.readLedger.mockResolvedValue(page([event('one', { receipt: receipt() })], 1));
-	mocks.undoDecision.mockResolvedValue({ undone: true, put_back: 1, of: 2, said });
+	mocks.undoAt.mockResolvedValue(said);
 	await draw();
 
 	undoButton()?.click();
@@ -507,13 +519,7 @@ it('says how many went back when a batch was taken back only in part', async () 
 it('says what an undo left as its pieces, so a name in the toast is a link', async () => {
 	const pieces = [{ text: 'Sift kept ' }, { text: 'the garden', kind: 'photo_set', id: 's1' }];
 	mocks.readLedger.mockResolvedValue(page([event('one', { receipt: receipt() })], 1));
-	mocks.undoDecision.mockResolvedValue({
-		undone: true,
-		put_back: 1,
-		of: 2,
-		said: 'Sift kept the garden',
-		pieces
-	});
+	mocks.undoAt.mockResolvedValue(pieces);
 	await draw();
 
 	undoButton()?.click();

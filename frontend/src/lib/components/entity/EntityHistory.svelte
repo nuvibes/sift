@@ -22,7 +22,7 @@
 		historyOfSong,
 		historyOfTag,
 		pressFilesOn,
-		undoHistoryEvent,
+		undoAt,
 		type HistoryAsk,
 		type HistoryPage
 	} from '$lib/api/history';
@@ -149,9 +149,7 @@
 		if (!door || undoing) return;
 		undoing = door.id;
 		try {
-			// Part of it could not come back (a file deleted since): said, not left to be noticed.
-			const short = await undoHistoryEvent(event);
-			if (short) toasts.show(short);
+			toasts.show(await undoAt(door, event));
 			await read(true);
 		} catch (error) {
 			// The server's own sentence where it wrote one, as for a name another thing holds now.
