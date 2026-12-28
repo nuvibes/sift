@@ -23,7 +23,7 @@
 	});
 </script>
 
-<nav class="tabs" aria-label="Main">
+<nav class="tabs" aria-label="Main" data-phone-tabs>
 	{#each tabs as item (item.href)}
 		{@const active = isTabActive(item, pathname)}
 		{@const unread = item.id === 'more' ? inbox.unread : 0}

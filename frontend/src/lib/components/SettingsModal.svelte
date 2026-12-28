@@ -35,7 +35,8 @@
 	});
 
 	function trap(event: KeyboardEvent) {
-		if (event.key !== 'Tab' || !panel) return;
+		// A phone keeps its bottom bar beside the page, so Tab goes on to it.
+		if (event.key !== 'Tab' || !panel || phoneWidth.yes) return;
 		const focusable = panel.querySelectorAll<HTMLElement>(
 			'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 		);
@@ -77,13 +78,14 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<!-- A button, so clicking beside the panel closes it, as the asset veil does. -->
-<Veil label="Close settings" layer="settings" {onclose} />
+<!-- A button, so clicking beside the panel closes it, as the asset veil does. A phone has no
+     "beside": the page is the screen down to the bottom bar, and a veil would lie over the bar. -->
+{#if !phoneWidth.yes}<Veil label="Close settings" layer="settings" {onclose} />{/if}
 
 <div
 	class="panel"
 	role="dialog"
-	aria-modal="true"
+	aria-modal={phoneWidth.yes ? undefined : 'true'}
 	aria-label="Settings"
 	tabindex="-1"
 	bind:this={panel}
@@ -177,6 +179,12 @@
 			inset: 0;
 			border: 0;
 			border-radius: 0;
+		}
+
+		/* Down to the bottom bar, which stays: its tabs, its rule and the room under them. With
+		   the keyboard up the bar is not drawn (the layout), and the page has the whole screen. */
+		:global(body:has(nav[data-phone-tabs])) .panel {
+			inset-block-end: calc(var(--tab-bar-height) + var(--safe-bottom) + 1px);
 		}
 	}
 </style>

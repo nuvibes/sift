@@ -78,6 +78,28 @@ describe('the panel', () => {
 		expect(where.querySelector('.back-slot a')?.getAttribute('href')).toBe('/more');
 	});
 
+	it('is the screen over the bottom bar on a phone, not a dialog over the app', async () => {
+		phoneWidth.yes = true;
+		const where = await open('get-to-know');
+		const panel = where.querySelector<HTMLElement>('[role="dialog"]') as HTMLElement;
+		// No veil to lie over the bar, and the bar is not shut out of what a reader can reach.
+		expect(where.querySelector('.veil')).toBeNull();
+		expect(panel.hasAttribute('aria-modal')).toBe(false);
+
+		// Tab goes on from the last control, to the bar.
+		const focusable = panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+		focusable[focusable.length - 1].focus();
+		const forward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+		window.dispatchEvent(forward);
+		expect(forward.defaultPrevented).toBe(false);
+	});
+
+	it('is a dialog with a veil beside it in a wide window', async () => {
+		const where = await open('get-to-know');
+		expect(where.querySelector('.veil')).not.toBeNull();
+		expect(where.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true');
+	});
+
 	it('is one sheet for a table, a page of rows and a short page', async () => {
 		const dressed = async (section: string) => {
 			const panel = (await open(section)).querySelector('.panel')!;
