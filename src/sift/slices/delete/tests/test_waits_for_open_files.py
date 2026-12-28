@@ -53,6 +53,8 @@ class Held:
         self.names: set[str] = set()
         self.tried: list[str] = []
         self.said: list[str] = []
+        #: Where the bar stood each time.
+        self.bars: list[float] = []
         self.then: Callable[[], None] = lambda: None
 
     def unlink(self, path: Path) -> None:
@@ -68,16 +70,19 @@ class Held:
 @pytest.fixture
 def held(monkeypatch: pytest.MonkeyPatch) -> Iterator[Held]:
     held = Held()
-    note = JobContext.set_note
+    moved = JobContext.set_progress
     looked = iter(range(1_000_000))
 
-    async def noted(self: JobContext, words: str) -> None:
-        await note(self, words)
-        if words.startswith("Waiting for "):
+    async def noted(self: JobContext, fraction: float, words: str | None = None) -> None:
+        await moved(self, fraction, words)
+        if words is not None and words.startswith("Waiting for "):
+            row = await _row(self.queue, self.job.id)
+            assert (row.note, row.progress) == (words, fraction)
             held.said.append(words)
+            held.bars.append(fraction)
             held.then()
 
-    monkeypatch.setattr(JobContext, "set_note", noted)
+    monkeypatch.setattr(JobContext, "set_progress", noted)
     monkeypatch.setattr(service, "_unlink", held.unlink)
     monkeypatch.setattr(unlinking, "HELD_WAIT_SECONDS", float(TRIES - 1))
     monkeypatch.setattr(library_write, "HELD_TRY_SECONDS", 0.0)
@@ -112,6 +117,7 @@ async def test_a_folder_goes_whole_once_its_open_files_are_closed(
     assert (await _row(job_queue, said.job_id)).note == f"Deleted {FILES} files from disk."
     assert not (managed.path / "harbor").exists()
     assert held.said == ["Waiting for 2 files that are open in another program.", ONE]
+    assert held.bars == [(FILES - 2) / FILES, (FILES - 1) / FILES]
 
 
 async def test_a_folder_with_a_file_open_past_the_wait_fails_as_it_did(
@@ -361,6 +367,7 @@ async def test_a_selection_waits_for_its_open_files_and_counts_each_copy_once(
         "Waiting for 3 files that are open in another program.",
         "Waiting for 2 files that are open in another program.",
     ]
+    assert held.bars == [37 / 40, 38 / 40]
 
 
 async def test_a_selection_with_files_open_past_the_wait_fails_as_it_did(
@@ -447,12 +454,12 @@ async def test_a_file_of_a_selection_changed_during_the_wait_stays(
 async def test_the_row_says_who_has_the_files_and_no_number_where_hidden_holds_one(
     hidden: bool, by_sift: bool, said: str
 ) -> None:
-    told: list[str] = []
+    told: list[tuple[float, str]] = []
 
-    async def set_note(words: str) -> None:
-        told.append(words)
+    async def set_progress(fraction: float, words: str) -> None:
+        told.append((fraction, words))
 
-    context: Any = SimpleNamespace(set_note=set_note)
-    await task.SoFar(context, 9, "disk", hidden).waiting(2, by_sift)
+    context: Any = SimpleNamespace(set_progress=set_progress)
+    await task.SoFar(context, 9, "disk", hidden).waiting(7, 2, by_sift)
 
-    assert told == [said]
+    assert told == [(7 / 9, said)]

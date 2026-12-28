@@ -168,9 +168,14 @@ class JobContext:
         """Which attempt this is, counting from 1."""
         return self.job.attempts
 
-    async def set_progress(self, fraction: float) -> None:
-        """Report progress, 0 to 1."""
-        await self.queue.set_progress(self.job.id, self.worker_id, fraction)
+    async def set_progress(self, fraction: float, note: str | None = None) -> None:
+        """Report progress, 0 to 1, and in the same write the sentence beside the bar, where there
+        is one."""
+        if note is None:
+            await self.queue.set_progress(self.job.id, self.worker_id, fraction)
+            return
+        self.noted = note
+        await self.queue.set_progress(self.job.id, self.worker_id, fraction, note=note)
 
     async def set_units(self, units: int) -> None:
         """Say how many files this job is about, once that is known: a scan after its walk."""
@@ -207,11 +212,7 @@ class JobContext:
         if fraction >= 1.0 and self._progress_done:
             return
         self._progress_written, self._progress_done = now, fraction >= 1.0
-        if note is None:
-            await self.set_progress(fraction)
-            return
-        self.noted = note
-        await self.queue.set_progress(self.job.id, self.worker_id, fraction, note=note)
+        await self.set_progress(fraction, note)
 
     async def set_note(self, note: str) -> None:
         """Say what this job did in a sentence, such as finding nothing to do."""

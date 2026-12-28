@@ -309,20 +309,24 @@ class SoFar:
     mode: Mode
     hidden: bool
 
+    def _bar(self, gone: int) -> float:
+        return min(1.0, gone / max(self.total, 1))
+
     async def say(self, gone: int) -> None:
         """How many went, on the bar and in the words, by one number."""
         did, where = ("Deleted", "from disk") if self.mode == "disk" else ("Removed", "from Sift")
         said = None if self.hidden else f"{did} {gone:,} of {files(self.total)} {where}."
-        await self.context.report_progress(min(1.0, gone / max(self.total, 1)), said)
+        await self.context.report_progress(self._bar(gone), said)
 
-    async def waiting(self, count: int, by_sift: bool) -> None:
-        """That the delete waits for files that are open, and whose they are."""
+    async def waiting(self, gone: int, count: int, by_sift: bool) -> None:
+        """That the delete waits for files that are open, and whose they are, with the bar at how
+        many went: at once, since nothing may move it again before the wait ends."""
         which = f"{files(count)} that {'is' if count == 1 else 'are'} open in another program"
         if self.hidden:
             which = "files that are open in another program"
         if by_sift:
             which = f"{'files' if self.hidden else files(count)} Sift is still reading"
-        await self.context.set_note(f"Waiting for {which}.")
+        await self.context.set_progress(self._bar(gone), f"Waiting for {which}.")
 
 
 def _why_kept(removal: Removal, held: Held) -> list[Run]:
@@ -591,8 +595,7 @@ class _Run:
 
     async def _waiting(self, open_now: Sequence[str], by_sift: bool) -> None:
         await self._write_down(open_now)
-        await self.counting.say(self.tally.removed)
-        await self.counting.waiting(len(open_now), by_sift)
+        await self.counting.waiting(self.tally.removed, len(open_now), by_sift)
 
     async def _journal(self, location_ids: list[str]) -> None:
         # With what an earlier stretch left, or a second stop would forget those went.

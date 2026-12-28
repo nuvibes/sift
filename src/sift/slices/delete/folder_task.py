@@ -260,7 +260,7 @@ async def _stretch(
         return context.stopping() is None and not called_off.is_set()
 
     async def waiting(held: Sequence[str], by_sift: bool) -> None:
-        await counting.waiting(len(held), by_sift)
+        await counting.waiting(count.deleted, len(held), by_sift)
 
     before = count.deleted
     hidden = bool(count.held or await deleter.held_among(list(files)))
