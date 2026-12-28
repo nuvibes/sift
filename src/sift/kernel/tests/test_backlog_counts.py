@@ -520,6 +520,47 @@ async def test_the_least_recently_asked_term_gives_its_bit_up(
     assert len(await temp_db.fetch_all("SELECT bit FROM backlog_terms")) == 3
 
 
+async def test_a_count_nobody_asks_for_a_week_no_longer_keeps_the_marks(
+    temp_db: Database,
+    content_store: ContentStore,
+    walker: ContentStore,
+    library_root: LibraryRoot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(backlog, "_PRUNED_PER_WRITE", 2)
+    kept = content_store._kept
+    asked, left = Term("1"), Term("a.probed_at IS NULL")
+    await kept.totals([asked, left])
+    await kept.settled()
+    files = [await _file(temp_db, library_root) for _ in range(5)]
+
+    async def marks() -> int:
+        await kept.totals([asked])
+        await kept.settled()
+        return len(await temp_db.fetch_all("SELECT 1 FROM backlog_moved"))
+
+    # One left yesterday keeps them: it is folded from where it was.
+    assert await marks() == 5
+    await temp_db.execute(
+        "UPDATE backlog_terms SET asked_at = asked_at - ?", (backlog.SET_ASIDE_SECONDS + 1,)
+    )
+    seen = [await marks()]
+    while seen[-1] and len(seen) < 6:
+        await _file(temp_db, library_root)
+        seen.append(await marks())
+    assert seen[-1] == 0, f"the marks were kept for a count nobody asks: {seen}"
+    assert max(seen) <= 5
+
+    # Asked again, it is built again and counts what a walk counts.
+    await temp_db.execute("UPDATE assets SET probed_at = NULL WHERE id = ?", (files[0],))
+    assert await kept.totals([left]) is None
+    await kept.settled()
+    assert await kept.totals([asked, left]) == [
+        {"video": len(await temp_db.fetch_all("SELECT 1 FROM assets"))},
+        {"video": 1},
+    ]
+
+
 async def test_a_poll_answers_none_while_a_term_is_built_and_the_count_once_it_is(
     temp_db: Database, content_store: ContentStore, walker: ContentStore, library_root: LibraryRoot
 ) -> None:

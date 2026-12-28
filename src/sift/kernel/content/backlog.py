@@ -37,6 +37,13 @@ CHECK_EVERY_SECONDS = 6 * 3600
 #: How long a term read with nothing to fold goes without its last asked time moving.
 ASKED_EVERY_SECONDS = 3600
 
+#: How long a term nobody asks for keeps the marks it has not folded. Past it the term is set aside:
+#: the marks go, and the next reader of it has it built again.
+SET_ASIDE_SECONDS = 7 * 24 * 3600
+
+#: The most marks one write lets go: those a term set aside kept may be one a file.
+_PRUNED_PER_WRITE = 5000
+
 #: Files evaluated per statement when folding, and per write when building.
 _FOLD_PER_STATEMENT = 500
 _BUILD_PER_WRITE = 500
@@ -312,7 +319,16 @@ _CHECKED = "UPDATE backlog_terms SET checked_at = ? WHERE bit = ? AND signature 
 
 _STILL_KEPT = "SELECT 1 FROM backlog_terms WHERE bit = ? AND signature = ?"
 
-_PRUNE = "DELETE FROM backlog_moved WHERE seq <= (SELECT MIN(folded_to) FROM backlog_terms)"
+#: `building` of a term set aside: read as one left half built is, so asking it builds it again.
+_ASIDE = 2
+
+_SET_ASIDE = "UPDATE backlog_terms SET building = ? WHERE building <> ? AND asked_at < ?"
+
+_PRUNE = (
+    "DELETE FROM backlog_moved WHERE asset_id IN (SELECT asset_id FROM backlog_moved"
+    " WHERE seq <= (SELECT MIN(folded_to) FROM backlog_terms WHERE building <> ?)"
+    " ORDER BY seq LIMIT ?)"
+)
 
 #: Each term's value for some files; `<<TERMS>>` is `(condition) AS tN`, the constants only.
 _EVALUATE = (
@@ -677,7 +693,7 @@ class StoredCounts:
         rows = await connection.execute_fetchall(
             _TERMS_OF, (json.dumps([one.signature for one in terms]),)
         )
-        by_term = {str(row["signature"]): row for row in rows}
+        by_term = {str(row["signature"]): row for row in rows if row["building"] != _ASIDE}
         if len(by_term) < len(terms):
             return False
         groups: dict[int, list[Term]] = {}
@@ -701,7 +717,8 @@ class StoredCounts:
                     )
                     await _apply(connection, page, evaluated, order)
             await connection.execute(_FOLDED, (to, asked, json.dumps(order)))
-        await connection.execute(_PRUNE, ())
+        await connection.execute(_SET_ASIDE, (_ASIDE, _ASIDE, asked - SET_ASIDE_SECONDS))
+        await connection.execute(_PRUNE, (_ASIDE, _PRUNED_PER_WRITE))
         return more
 
 
