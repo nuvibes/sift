@@ -161,8 +161,6 @@ const ONE_USER_IS_RIGHT: Record<string, string> = {
 		"the one door to the library's LinkPreview: the fence refuses bits-ui outside the primitives, so any card that opens on a hovered link has to come through here. One user today (EntityPreview, the card a chip in the file dialog opens); the second kind of thing worth previewing (a collection, a Site) will find it rather than the library",
 	'Toggle.svelte':
 		"the one door to the library's Toggle: the fence refuses bits-ui outside the primitives, so a pressed run of text anywhere has to come through here. One user today (the exit address in Settings); the second pressed-text control will find it rather than the library",
-	'Segments.svelte':
-		"the one door to the library's RadioGroup drawn as a switch: the fence refuses bits-ui outside the primitives, so a few short answers side by side have to come through here. One user today (a guest's or a group's row on a phone's sharing sheet); ChoiceGroup is the same choice drawn as cards, for answers that need a sentence each",
 	'DateField.svelte':
 		'reached through RecordForm, which is the one form every kind of record is edited in, so a second direct user would be a screen editing a record without it; it is also one half of a documented pair with DateRange, and the box and segments both draw are a single rule in the stylesheet written for the two of them',
 	'ColorPicker.svelte':

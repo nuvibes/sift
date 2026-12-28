@@ -542,8 +542,11 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			await shot(page, `sharing-link-${size.width}`);
 
 			// A choice not applied is asked about, and kept by staying.
-			if (phone) await panel.getByRole('radio', { name: 'Shared', exact: true }).click();
-			else await panel.getByRole('button', { name: 'Share', exact: true }).click();
+			// The same press at every width: a phone's row is a wide window's.
+			const share = panel.getByRole('button', { name: 'Share', exact: true });
+			if (phone)
+				expect(await reach(share), 'Share is a press too small').toBeGreaterThanOrEqual(FINGER);
+			await share.click();
 			await link.click();
 			const question = page.getByRole('alertdialog');
 			await expect(question).toContainText('1 change');

@@ -1,6 +1,7 @@
 /*
- * The sharing sheet on a phone: every guest and every group is one row with three answers, what
- * reaches a guest from elsewhere stands under it, and the help is folded away.
+ * The sharing sheet on a phone: every guest and every group is the row a wide window draws, with
+ * the same two presses, Share and Restrict; what reaches a guest from elsewhere stands under it,
+ * and the help is folded away.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -95,13 +96,18 @@ async function open({ grants = [[]], sources = [], groups = [], held = [[]], ...
 }
 
 const panel = () => document.querySelector<HTMLElement>('.share-sheet')!;
-const answers = (name: string) =>
-	panel().querySelector<HTMLElement>(`[role="radiogroup"][aria-label="Sharing for ${name}"]`)!;
-const row = (name: string) => words(answers(name).closest('li')!);
+/** The row of one guest or group, found by the name it draws. */
+const line = (name: string) =>
+	[...panel().querySelectorAll<HTMLElement>('li.row')].find(
+		(one) => words(one.querySelector('.name') ?? document.createElement('i')) === name
+	)!;
+const answers = (name: string) => line(name).querySelector<HTMLElement>('.choices')!;
+const row = (name: string) => words(line(name));
 const lit = (name: string) =>
-	words(answers(name).querySelector('[aria-checked="true"]') ?? document.createElement('i'));
-const reached = (name: string) =>
-	[...answers(name).querySelectorAll('.reached')].map((one) => words(one));
+	[...answers(name).querySelectorAll('[aria-pressed="true"]')].map((one) => words(one)).join(' ');
+const marked = (name: string, how: string) =>
+	[...answers(name).querySelectorAll(`.${how}`)].map((one) => words(one));
+const reached = (name: string) => marked(name, 'reached');
 
 async function press(inside: HTMLElement, said: string): Promise<void> {
 	const found = [...inside.querySelectorAll('button')].find((one) => words(one) === said);
@@ -119,23 +125,49 @@ afterEach(async () => {
 });
 
 describe('the sharing sheet on a phone', () => {
-	it('offers three answers on one row, the one set here lit', async () => {
-		await open({ grants: [[grant()]], sources: [source()] });
-		const said = [...answers('sam').querySelectorAll('button')].map((one) => words(one));
-		expect(said).toEqual(['Not shared', 'Shared', 'Restricted']);
-		expect(lit('sam')).toBe('Shared');
-		expect(row('sam')).toBe('sam Not sharedSharedRestricted');
-		expect(lit('lee')).toBe('Not shared');
+	it('offers Share and Restrict as two buttons, as a wide window does, the one set here pressed', async () => {
+		await open({ grants: [[grant()]], sources: [source()], groups: [FRIENDS] });
+		const pair = [...answers('sam').children];
+		expect(pair.map((one) => one.tagName)).toEqual(['BUTTON', 'BUTTON']);
+		expect(pair.map((one) => words(one))).toEqual(['Share', 'Restrict']);
+		expect(pair.map((one) => one.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+		expect(pair[1].classList.contains('restrict')).toBe(true);
+		// The glyphs a wide window draws: the group for Share, the bar for Restrict.
+		expect(pair.map((one) => one.querySelector('.icon, [data-icon], svg') !== null)).toEqual([
+			true,
+			true
+		]);
+		// No third answer and no segmented control: taking a choice back is pressing it again.
+		expect(panel().querySelector('[role="radiogroup"]')).toBeNull();
+		expect(row('sam')).toContain('Shared');
+		expect(lit('lee')).toBe('');
 		expect(row('lee')).toContain("This guest's sign-in is turned off");
+		// A group's presses say who they are for, as a wide window's do.
+		expect([...answers('Friends').children].map((one) => one.getAttribute('aria-label'))).toEqual([
+			'Share with Friends',
+			'Restrict for Friends'
+		]);
+	});
+
+	it('draws the rows a wide window draws, press for press', async () => {
+		const given = { grants: [[grant()]], sources: [source()], groups: [FRIENDS], held: [[GIVEN]] };
+		await open(given);
+		const onAPhone = [...panel().querySelectorAll('li.row')].map((one) => one.outerHTML);
+		await unmount(drawn!, { outro: false });
+		document.body.innerHTML = '';
+		phoneWidth.yes = false;
+		drawn = mount(ShareDialog, { target: document.body, props: { open: true, targets: [TAG] } });
+		await settled();
+		expect([...panel().querySelectorAll('li.row')].map((one) => one.outerHTML)).toEqual(onAPhone);
 	});
 
 	it('writes what was chosen on Apply, and nothing for a choice taken back', async () => {
 		await open({ groups: [FRIENDS] });
-		await press(answers('sam'), 'Restricted');
-		await press(answers('Friends'), 'Shared');
+		await press(answers('sam'), 'Restrict');
+		await press(answers('Friends'), 'Share');
 		expect(row('Friends')).toContain('2 guests');
-		await press(answers('lee'), 'Shared');
-		await press(answers('lee'), 'Not shared');
+		await press(answers('lee'), 'Share');
+		await press(answers('lee'), 'Share');
 		expect(mocks.put).not.toHaveBeenCalled();
 		await press(panel().querySelector<HTMLElement>('.sheet-foot')!, 'Apply (2)');
 		expect(mocks.putGroup).toHaveBeenCalledExactlyOnceWith(TAG, 'g1', 'shared', []);
@@ -151,15 +183,16 @@ describe('the sharing sheet on a phone', () => {
 			held: [[GIVEN]]
 		});
 		expect(row('sam')).toContain('through Friends');
-		await press(answers('sam'), 'Not shared');
-		expect(reached('sam')).toEqual(['Shared']);
+		await press(answers('sam'), 'Share');
+		expect(lit('sam')).toBe('');
+		expect(reached('sam')).toEqual(['Share']);
 		expect(row('sam')).toContain('sam still sees this through the group Friends');
-		await press(answers('sam').closest('li')!, 'Stop sharing with Friends');
-		expect(lit('Friends')).toBe('Not shared');
+		await press(line('sam'), 'Stop sharing with Friends');
+		expect(lit('Friends')).toBe('');
 		expect(reached('sam')).toEqual([]);
 	});
 
-	it('greys an answer that something else outranks', async () => {
+	it('marks an answer that something else outranks, and the one that reaches from there', async () => {
 		await open({
 			grants: [[grant()]],
 			sources: [
@@ -167,12 +200,12 @@ describe('the sharing sheet on a phone', () => {
 				source({ effect: 'restrict', source_id: 't9', source_name: 'surf', here: false })
 			]
 		});
-		expect(lit('sam')).toBe('Shared');
-		expect(answers('sam').classList.contains('outranked')).toBe(true);
-		expect(reached('sam')).toEqual(['Restricted']);
+		expect(lit('sam')).toBe('');
+		expect(marked('sam', 'beaten')).toEqual(['Share']);
+		expect(reached('sam')).toEqual(['Restrict']);
 	});
 
-	it('lights none of the three where the things picked differ', async () => {
+	it('presses neither where the things picked differ', async () => {
 		await open({
 			targets: [TAG, OTHER],
 			grants: [[grant()], []],
@@ -182,7 +215,8 @@ describe('the sharing sheet on a phone', () => {
 		expect(lit('sam')).toBe('');
 		expect(row('sam')).toContain('Mixed');
 		expect(lit('Friends')).toBe('');
-		expect(row('Friends')).toContain('2 guests, Mixed');
+		expect(row('Friends')).toContain('2 guests');
+		expect(row('Friends')).toContain('Mixed');
 	});
 
 	it('folds the help away once, and scrolls as one with the buttons under it', async () => {

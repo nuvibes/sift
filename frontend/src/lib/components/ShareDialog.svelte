@@ -13,7 +13,6 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import SharingHelp from '$lib/components/SharingHelp.svelte';
-	import SharingRows from '$lib/components/SharingRows.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { loadCounts } from '$lib/entity/related.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -503,6 +502,103 @@
 	{/each}
 {/snippet}
 
+<!-- The groups and the guests, each a name, its standing in words, and Share and Restrict. -->
+{#snippet rows()}
+	{#if sectioned}
+		<SectionHeading level={3}>Groups</SectionHeading>
+		<ul class="rows" aria-label="Groups">
+			{#each groups as group (group.id)}
+				{@const held = groupReading(group)}
+				<li class="row" data-kind="group">
+					<span class="who">
+						<span class="name">{group.name}</span>
+						<span class="kind">Group of {guestsSaid(group.members)}</span>
+						<span class="standing" data-standing={held}>
+							{SAID[held]}
+						</span>
+					</span>
+					<span class="choices">
+						<Button
+							class="choice"
+							icon="group"
+							pressed={held === 'shared'}
+							aria-label="Share with {group.name}"
+							onclick={() => chooseGroup(group, 'shared')}
+						>
+							Share
+						</Button>
+						<Button
+							class="choice restrict"
+							icon="block"
+							pressed={held === 'restricted'}
+							aria-label="Restrict for {group.name}"
+							onclick={() => chooseGroup(group, 'restricted')}
+						>
+							Restrict
+						</Button>
+					</span>
+				</li>
+			{/each}
+			{#if groupsFailed}
+				<li class="row">
+					<Problem failure={groupsFailure} message="The groups couldn't be loaded." />
+				</li>
+			{/if}
+		</ul>
+	{/if}
+	{#if guests.length > 0}
+		{#if sectioned}<SectionHeading level={3}>Guests</SectionHeading>{/if}
+		<ul class="rows" aria-label="Guests">
+			{#each guests as user (user.id)}
+				{@const word = reading(user)}
+				{@const local = localReading(user)}
+				{@const shared = local === 'shared'}
+				{@const restricted = local === 'restricted'}
+				{@const reachedShare = !shared && word === 'shared'}
+				{@const reachedRestrict = !restricted && word === 'restricted'}
+				<!-- Recorded here and BEATEN by something that outranks it. -->
+				{@const beatenShare = shared && word !== 'shared'}
+				{@const beatenRestrict = restricted && word !== 'restricted'}
+				<!-- The word is the OUTCOME; the buttons are what is set HERE. -->
+				<li class="row">
+					<span class="who">
+						<span class="name">{user.username}</span>
+						<span class="standing" data-standing={word}>
+							{SAID[word]}
+						</span>
+
+						{@render whys(word, reasons(user))}
+					</span>
+
+					<span class="choices">
+						<Button
+							class="choice {reachedShare ? 'reached' : ''} {beatenShare ? 'beaten' : ''}"
+							icon="group"
+							pressed={shared && !beatenShare}
+							disabled={momentary(saving)}
+							onclick={() => choose(user, 'shared')}
+						>
+							Share
+						</Button>
+						<Button
+							class="choice restrict {reachedRestrict ? 'reached' : ''} {beatenRestrict
+								? 'beaten'
+								: ''}"
+							icon="block"
+							pressed={restricted && !beatenRestrict}
+							disabled={momentary(saving)}
+							onclick={() => choose(user, 'restricted')}
+						>
+							Restrict
+						</Button>
+					</span>
+					{@render notes(user)}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
 {#snippet answers()}
 	<div class="buttons">
 		<!-- ONE BUTTON when there is nothing to decide. -->
@@ -585,123 +681,19 @@
 			You have no guests to share with yet. Add a guest in
 			{@render management()}, and the guest appears here.
 		</p>
-	{:else if phoneWidth.yes}
-		<SharingRows
-			{groups}
-			failed={groupsFailed ? { why: groupsFailure } : null}
-			{guests}
-			{saving}
-			said={SAID}
-			{groupReading}
-			{localReading}
-			{reading}
-			{reasons}
-			ongroup={setGroup}
-			onguest={setGuest}
-			{whys}
-			{notes}
-		/>
-		<SharingHelp folded {subject} several={targets.length > 1} />
 	{:else}
-		<div class="rows-box">
-			<Scroller>
-				{#if sectioned}
-					<SectionHeading level={3}>Groups</SectionHeading>
-					<ul class="rows" aria-label="Groups">
-						{#each groups as group (group.id)}
-							{@const held = groupReading(group)}
-							<li class="row" data-kind="group">
-								<span class="who">
-									<span class="name">{group.name}</span>
-									<span class="kind">Group of {guestsSaid(group.members)}</span>
-									<span class="standing" data-standing={held}>
-										{SAID[held]}
-									</span>
-								</span>
-								<span class="choices">
-									<Button
-										class="choice"
-										icon="group"
-										pressed={held === 'shared'}
-										aria-label="Share with {group.name}"
-										onclick={() => chooseGroup(group, 'shared')}
-									>
-										Share
-									</Button>
-									<Button
-										class="choice restrict"
-										icon="block"
-										pressed={held === 'restricted'}
-										aria-label="Restrict for {group.name}"
-										onclick={() => chooseGroup(group, 'restricted')}
-									>
-										Restrict
-									</Button>
-								</span>
-							</li>
-						{/each}
-						{#if groupsFailed}
-							<li class="row">
-								<Problem failure={groupsFailure} message="The groups couldn't be loaded." />
-							</li>
-						{/if}
-					</ul>
-				{/if}
-				{#if guests.length > 0}
-					{#if sectioned}<SectionHeading level={3}>Guests</SectionHeading>{/if}
-					<ul class="rows" aria-label="Guests">
-						{#each guests as user (user.id)}
-							{@const word = reading(user)}
-							{@const local = localReading(user)}
-							{@const shared = local === 'shared'}
-							{@const restricted = local === 'restricted'}
-							{@const reachedShare = !shared && word === 'shared'}
-							{@const reachedRestrict = !restricted && word === 'restricted'}
-							<!-- Recorded here and BEATEN by something that outranks it. -->
-							{@const beatenShare = shared && word !== 'shared'}
-							{@const beatenRestrict = restricted && word !== 'restricted'}
-							<!-- The word is the OUTCOME; the buttons are what is set HERE. -->
-							<li class="row">
-								<span class="who">
-									<span class="name">{user.username}</span>
-									<span class="standing" data-standing={word}>
-										{SAID[word]}
-									</span>
+		<!-- ONE list for every width, so a phone's presses are a wide window's. A phone's sheet is
+		     the one thing that scrolls there, so the list is not a scroller of its own. -->
+		{#if phoneWidth.yes}
+			{@render rows()}
+		{:else}
+			<div class="rows-box">
+				<Scroller>{@render rows()}</Scroller>
+			</div>
+		{/if}
 
-									{@render whys(word, reasons(user))}
-								</span>
-
-								<span class="choices">
-									<Button
-										class="choice {reachedShare ? 'reached' : ''} {beatenShare ? 'beaten' : ''}"
-										icon="group"
-										pressed={shared && !beatenShare}
-										disabled={momentary(saving)}
-										onclick={() => choose(user, 'shared')}
-									>
-										Share
-									</Button>
-									<Button
-										class="choice restrict {reachedRestrict ? 'reached' : ''} {beatenRestrict
-											? 'beaten'
-											: ''}"
-										icon="block"
-										pressed={restricted && !beatenRestrict}
-										disabled={momentary(saving)}
-										onclick={() => choose(user, 'restricted')}
-									>
-										Restrict
-									</Button>
-								</span>
-								{@render notes(user)}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</Scroller>
-		</div>
-
-		<SharingHelp {subject} several={targets.length > 1} />
+		<!-- The same rows at every width; a phone folds the long explanation under them. -->
+		<SharingHelp folded={phoneWidth.yes} {subject} several={targets.length > 1} />
 	{/if}
 
 	{#if !phoneWidth.yes}{@render answers()}{/if}
