@@ -197,7 +197,8 @@ async def test_the_scan_that_follows_waits_and_then_imports_what_was_added(
     handlers: None,
     walks: Walks,
 ) -> None:
-    monkeypatch.setattr(walking, "ANOTHER_SCAN_WAIT", 1.0, raising=False)
+    # Longer than the test may take: it starts because the running one ended.
+    monkeypatch.setattr(walking, "ANOTHER_SCAN_WAIT", 3600.0)
     draw(root_path / "a.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
     pool = WorkerPool(job_queue, capabilities=capabilities, concurrency=4, poll_interval=0.05)
     await pool.start()

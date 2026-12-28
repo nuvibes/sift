@@ -16,6 +16,9 @@ log = get_logger(__name__)
 #: The scan walking each whole library folder now, by its root. In memory: a restart ends them all.
 _WALKING: dict[str, str] = {}
 
+#: The scans put back behind each of those, by the root: told as soon as it ends.
+_BEHIND: dict[str, set[str]] = {}
+
 
 def walked_by(root_id: str) -> str | None:
     """The scan that has begun walking this whole library folder and not ended, or None. Not the
@@ -45,11 +48,14 @@ def one_at_a_time[**P](
         # No await between the look and the claim, so two that start together cannot both walk.
         if root_id in _WALKING:
             log.info("library.scan_waits", root_id=root_id, behind=_WALKING[root_id])
+            _BEHIND.setdefault(root_id, set()).add(context.job.id)
             raise walking.AnotherScanRunning(retry_in=walking.ANOTHER_SCAN_WAIT)
         _WALKING[root_id] = context.job.id
         try:
             await scan(context, *args, **kwargs)
         finally:
             del _WALKING[root_id]
+            for waiting in _BEHIND.pop(root_id, ()):
+                await context.queue.end_wait(waiting)
 
     return alone

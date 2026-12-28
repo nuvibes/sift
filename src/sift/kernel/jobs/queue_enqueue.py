@@ -117,6 +117,13 @@ _RUN_NOW = (
     " AND (COALESCE(timing, '') <> 'now' OR run_after IS NOT NULL)"
 )
 
+# A wait that is over: the row may be claimed as soon as its quiet hours allow.
+_END_WAIT = (
+    "UPDATE jobs SET run_after = NULL, updated_at = ?"
+    " WHERE id = ? AND state = 'queued' AND run_after IS NOT NULL"
+    " RETURNING type, COALESCE(root_id, id) AS family, timing, payload"
+)
+
 # TAKING A WAITING ROW OVER: a pull that meets another family's waiting row makes it a step of the
 # run that pulled it, so it is that run's work in its tally, its done and its stop, and no longer
 # the other's. Never a row a person pressed for its file alone (a `press` head's step): their Run
@@ -735,6 +742,17 @@ class Enqueuing(QueueCore):
             rows = await _fetch(connection, _RETIME_WAITING, (run_after, self._now(), job_id))
         if rows:
             log.info("job.retimed", job_id=job_id, run_after=run_after)
+        return bool(rows)
+
+    async def end_wait(self, job_id: str) -> bool:
+        """What a held job waited for has ended: it may be claimed again. False if it is not
+        waiting for a moment."""
+        async with self._writing() as connection:
+            rows = await _fetch(connection, _END_WAIT, (self._now(), job_id))
+        for row in rows:
+            self._work_arrived(
+                [arrival_of(row["type"], row["family"], row["timing"], None, row["payload"])]
+            )
         return bool(rows)
 
     async def set_waiting_units(self, job_id: str, units: int) -> bool:

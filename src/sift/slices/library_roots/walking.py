@@ -343,8 +343,9 @@ class FolderMoving(JobHeld):
         super().__init__(message, retry_in=retry_in)
 
 
-#: How long a scan waits before it looks again whether another scan of its folder has ended.
-ANOTHER_SCAN_WAIT = 15.0
+#: How long a scan waits before it looks again whether another scan of its folder has ended. The
+#: one ending starts it (`whole_walks`), so this is for an end nobody told it of, as a restart is.
+ANOTHER_SCAN_WAIT = 120.0
 
 ANOTHER_SCAN = (
     "Waiting for an earlier scan of this library folder to finish. This scan starts after that."
