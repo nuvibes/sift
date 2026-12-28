@@ -12,7 +12,7 @@ from sift.kernel.db import Database
 # `root_id` as the queue's own insert decides it, so a seeded tree folds as a queued one does.
 _INSERT_JOB = """
 INSERT INTO jobs (id, parent_id, type, state, payload, error, created_at, updated_at, root_id)
-VALUES (?, ?, ?, ?, ?, ?, 0, 0,
+VALUES (?, ?, ?, ?, ?, ?, unixepoch(), unixepoch(),
         COALESCE((SELECT COALESCE(parent.root_id, parent.id) FROM jobs parent WHERE parent.id = ?), ?))
 """
 
@@ -43,7 +43,8 @@ def seed_job(
     payload: dict[str, object] | None = None,
     parent_id: str | None = None,
 ) -> None:
-    """Put one job in the queue; `blocked`, not `queued`, is the state no worker claims."""
+    """Put one job in the queue, made now, so the watchdog does not clear it away as an old one;
+    `blocked`, not `queued`, is the state no worker claims."""
     body = json.dumps(payload if payload is not None else {})
     _write(
         db_path,

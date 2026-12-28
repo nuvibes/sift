@@ -9,9 +9,8 @@ difference is not a cosmetic wobble: it is the size of the set this user was not
 on screen in a number. That is the one fact concealing something was for keeping back, so a count
 that outruns its list is a disclosure however small the number is.
 
-A card reading six over a wall drawing two is exactly that shape, and it can come from a NARROWING
-as easily as from the vault. The class is real and the vault is where it costs something, so this
-is the check for the class rather than for any one instance.
+That can come from a NARROWING as easily as from the vault, so this checks for the class rather
+than for any one instance.
 
 ## What it asks, and why it asks it this way
 
@@ -56,6 +55,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.access.repository.entities import CARD_TABS
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
 from sift.testing.auth import establish_session, hide_for_caller
 from sift.testing.jobs import seed_job
@@ -862,6 +862,9 @@ def test_no_admin_screen_names_what_a_shut_vault_holds_back(client: TestClient, 
     )
     seed_job(db_path, OPEN_JOB, state="done", job_type="thumbnail", payload={"asset_id": OPEN_FILE})
     seed_job(db_path, SHUT_JOB, state="done", job_type="thumbnail", payload={"asset_id": SHUT_FILE})
+    # What the running server does by itself every half minute, which a busy machine lets come first.
+    queue = part_of_app(client.app, QUEUE)  # type: ignore[arg-type]
+    client.portal.call(queue.prune_settled)  # type: ignore[union-attr]
 
     # Asked for by name, each pile is waited for: one left out as not counted yet names nobody.
     piles = [one["name"] for one in client.get("/api/workbench").json()["queues"]]
@@ -869,8 +872,7 @@ def test_no_admin_screen_names_what_a_shut_vault_holds_back(client: TestClient, 
 
     screens = {
         "People Sift can recognize": client.get("/api/faces/known").text,
-        # The screen called People Sift can recognize also asks for every person's reference count,
-        # keyed by id, held to the People wall so the hidden person's id is not among them.
+        # Asked for by the same screen, keyed by person id.
         "the reference counts": client.get("/api/faces/references/strength").text,
         "the board": client.get("/api/workbench", params={"only": piles}).text,
         "the decisions record": client.get("/api/ledger", params={"decisions": "true"}).text,
