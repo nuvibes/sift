@@ -593,8 +593,12 @@ class _Tally:
         """What a rule says after a run: the files it left, and the first reason."""
         if not self._left:
             return None
-        files = "1 file" if self._left == 1 else f"{self._left} files"
-        return f"{files} stayed where they were: {self._why}"
+        stayed = (
+            "1 file stayed where it was"
+            if self._left == 1
+            else f"{self._left} files stayed where they were"
+        )
+        return f"{stayed}: {self._why}"
 
     def said(self) -> str:
         moved = self._files

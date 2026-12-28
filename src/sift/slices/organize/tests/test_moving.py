@@ -489,10 +489,29 @@ async def test_a_file_the_target_refuses_stays_and_the_rule_says_why(
     said = await mover.rules.get(rule.id)
     assert said is not None and said.said is not None
     assert said.said == (
-        "1 file stayed where they were: A file or folder named 'a.mp4' is already in that folder, "
+        "1 file stayed where it was: A file or folder named 'a.mp4' is already in that folder, "
         "so the file stays where it is."
     )
     assert task.notes == [f"Moved 0 files (0 B). {said.said}"]
+
+
+async def test_several_files_the_target_refuses_are_counted_in_the_plural(
+    mover: Mover,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+) -> None:
+    rule = await _rule(mover, library_store, managed, second_managed)
+    for name, source in (("a.mp4", "accepted.mp4"), ("b.webm", "accepted.webm")):
+        await add_file(managed, name, source)
+        (second_managed.path / name).write_bytes(b"somebody else's")
+
+    await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
+
+    said = await mover.rules.get(rule.id)
+    assert said is not None and said.said is not None
+    assert said.said.startswith("2 files stayed where they were: ")
 
 
 async def test_a_pause_between_two_files_loses_no_file(
