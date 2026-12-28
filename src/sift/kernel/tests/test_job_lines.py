@@ -8,7 +8,16 @@ from dataclasses import replace
 import sift.slices.insights.schema
 import sift.slices.workbench.schema  # noqa: F401 (registers the tables a delete is recorded in)
 from sift.kernel.access import Repository, Role, Viewer
-from sift.kernel.access.job_lines import MOST_KEPT, Kept, RowLines, Run, kept, lines_for, plain
+from sift.kernel.access.job_lines import (
+    MOST_KEPT,
+    Counted,
+    Kept,
+    RowLines,
+    Run,
+    kept,
+    lines_for,
+    plain,
+)
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
@@ -90,6 +99,52 @@ async def test_a_file_deleted_since_goes_by_the_name_its_history_line_kept_to_an
     assert "1 file" in text_of(shut.title) and opened == admin
     guest = await _read(temp_db, access, actors.guest, payload)
     assert text_of(guest.title) == "Delete 1 file"
+
+
+async def test_a_folder_a_task_deleted_goes_by_the_name_its_history_line_kept(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    """The folder's row is gone with its files, so its name is read off the line of the delete."""
+    folder, other = "01HX0000000000000000000931", "01HX0000000000000000000932"
+    for decision, key, name in (("d3", folder, "trips/harbor"), ("d4", other, "orchard")):
+        await temp_db.execute(
+            "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,"
+            " object_kind, object_id, object_name)"
+            " VALUES (?, 'filing', 't', '', '{}', 1, 'deleted', 'folder', ?, ?)",
+            (decision, key, name),
+        )
+    # The first file went with the folder; the second with another one, before the task reached it.
+    first, second = GONE, "01HX0000000000000000000997"
+    for decision, file in (("d3", first), ("d4", second)):
+        await temp_db.execute(
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
+            " VALUES (?, 'asset', ?, 'clip.mp4')",
+            (decision, file),
+        )
+
+    def line(held: dict[str, int]) -> dict[str, object]:
+        return kept(
+            title=[
+                "Delete ",
+                Kept("folder", folder, "a folder", (first, second)),
+                Counted(2, " and the file inside", " and the {n} files inside", held),
+            ]
+        )
+
+    admin = await _read(temp_db, access, actors.admin, line({}))
+    assert text_of(admin.title) == "Delete harbor and the 2 files inside"
+    assert all(one.id is None for one in admin.title), "a deleted folder has nowhere to go"
+    guest = await _read(temp_db, access, actors.guest, line({}))
+    assert "harbor" not in text_of(guest.title) and "a folder" in text_of(guest.title)
+
+    # One file of it in Hidden leaves the folder named; all of them make it a folder in Hidden.
+    some = await _read(temp_db, access, actors.admin, line({actors.admin.id: 1}))
+    assert "harbor" in text_of(some.title)
+    held = line({actors.admin.id: 2})
+    shut = await _read(temp_db, access, actors.admin, held)
+    assert "harbor" not in text_of(shut.title) and "a folder" in text_of(shut.title)
+    opened = await _read(temp_db, access, replace(actors.admin, show_hidden=True), held)
+    assert text_of(opened.title) == "Delete harbor and the 2 files inside"
 
 
 async def test_a_photo_set_is_named_linked_and_counted_while_it_is_in_a_shut_hidden(
