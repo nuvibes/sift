@@ -249,6 +249,52 @@ async def test_judging_a_pair_writes_a_receipt_that_says_what_happened(
     assert "won't suggest the files as duplicates again" in written[0].detail
 
 
+@pytest.mark.parametrize(
+    ("gone", "said"),
+    [
+        (0, "All 3 files were kept, and Sift won't suggest"),
+        (
+            1,
+            "Of 3 files that look alike, 2 were kept and 1 wasn't on your disk. Sift won't suggest",
+        ),
+        (
+            2,
+            "Of 3 files that look alike, one was kept and 2 weren't on your disk."
+            " Sift won't suggest",
+        ),
+        (3, "None of the 3 files that look alike was on your disk. Sift won't suggest"),
+    ],
+)
+async def test_a_group_kept_counts_the_files_that_are_on_the_disk(
+    temp_db: Database,
+    reviewed: DedupService,
+    recorded: Store,
+    recorder: Recorder,
+    managed: Library,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    gone: int,
+    said: str,
+) -> None:
+    ids = []
+    for name in ("one.jpg", "two.png", "three.webp"):
+        added = await add_file(managed, name, f"accepted.{name.rpartition('.')[2]}")
+        ids.append(added.asset.id)
+        await set_fingerprint(temp_db, added.asset.id, "0f0f0f0f0f0f0f0f")
+    await _stills_made(temp_db, *ids)
+    await reviewed.scan()
+    (group,) = await reviewed.groups(dials())
+
+    async def is_there(asset_id: str) -> bool:
+        return asset_id not in ids[:gone]
+
+    monkeypatch.setattr(recorder, "is_there", is_there)
+    await reviewed.dismiss_group(group, actor=await _an_admin(temp_db))
+
+    (written, *_), _total = await recorded.recent(limit=10, offset=0)
+    assert written.detail == f"{said} the files as duplicates again."
+
+
 async def test_undoing_a_dismissal_puts_the_whole_group_back_in_the_queue(
     temp_db: Database,
     reviewed: DedupService,

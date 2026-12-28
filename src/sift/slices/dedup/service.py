@@ -607,6 +607,7 @@ class DedupService(CarryingMixin):
             return None
         sql, params = in_clause(_DISMISS_GROUP, list(group.pairs))
         names = await self._names_of(group.ids)
+        missing = await self.missing_of(group)
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await connection.execute(sql, params)
             decision_id = await self._record_group(
@@ -618,6 +619,7 @@ class DedupService(CarryingMixin):
                 pairs=group.pairs,
                 actor=actor,
                 names=names,
+                missing=len(missing),
             )
         # After the commit, so a reader cannot pair the old groups with the new count.
         self._moved += 1
@@ -655,6 +657,7 @@ class DedupService(CarryingMixin):
         actor: Viewer,
         names: Mapping[str, str] | None = None,
         copies: int = 0,
+        missing: int = 0,
     ) -> str | None:
         """Write down what was decided about a group, in words somebody can read a week later.
 
@@ -664,11 +667,10 @@ class DedupService(CarryingMixin):
         """
         if self._recorder is None:
             return None
-        files = f"{len(ids)} files"
         called = names or {}
         if not removed:
             title = f"Kept {_named(ids, called)} as separate files"
-            detail = f"All {files} were kept, and Sift won't suggest the files as duplicates again."
+            detail = kept_as_separate(len(ids), missing)
         else:
             left = ""
             if refused:
@@ -808,6 +810,20 @@ def _candidate_from_row(row: Row) -> Candidate:
 
 
 SERVICE: Part[DedupService] = Part("dedup")
+
+
+def kept_as_separate(files: int, missing: int) -> str:
+    """What keeping a group's files left true, `missing` of them not on the disk by then."""
+    again = "Sift won't suggest the files as duplicates again."
+    if missing == 0:
+        return f"All {files} files were kept, and {again}"
+    if missing == files:
+        return f"None of the {files} files that look alike was on your disk. {again}"
+    there = files - missing
+    return (
+        f"Of {files} files that look alike, {'one was' if there == 1 else f'{there} were'} kept"
+        f" and {missing} {'was' if missing == 1 else 'were'}n't on your disk. {again}"
+    )
 
 
 def deleted_from_group(files: int, gone: int, copies: int = 0) -> str:
