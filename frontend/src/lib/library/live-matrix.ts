@@ -148,8 +148,17 @@ export const LIVE_MATRIX: MatrixRow[] = [
 	{
 		screen: 'routes/library/+page.svelte',
 		file: 'routes/library/+page.svelte',
-		shows: [],
-		why: 'the list of the library screens, fixed'
+		shows: [
+			'people',
+			'sites',
+			'collections',
+			'photoSets',
+			'tags',
+			'songs',
+			'loops',
+			'counts',
+			'mine'
+		]
 	},
 	{
 		screen: 'routes/library-location/+page.svelte',

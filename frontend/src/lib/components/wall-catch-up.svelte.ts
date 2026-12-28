@@ -196,6 +196,8 @@ export class WallCatchUp {
 		this.settling = undefined;
 		// Never over a page somebody asked for that is still on its way.
 		if (grid.newer === 0 || !grid.newerArrived || grid.loading || !this.atTheTop()) return;
+		// Joined, what is above a wall read from further down is joined as it is scrolled to.
+		if (grid.joins && grid.askedAt > 0) return;
 		if (grid.newer >= this.aRowsWorth()) {
 			this.takeTheNewOnes();
 			return;

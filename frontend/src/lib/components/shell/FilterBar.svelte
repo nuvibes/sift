@@ -12,7 +12,7 @@
 	import { readStored, rememberedFlag, writeStored } from '$lib/shell/remembered.svelte';
 	import { page } from '$app/state';
 	import type { CheckState } from '$lib/components/common/Checkbox.svelte';
-	import { Button, Chip, Panel, Select, TextInput } from '$lib/components/common';
+	import { Button, Chip } from '$lib/components/common';
 	import FacetPanel from '$lib/components/shell/FacetPanel.svelte';
 	import SavedFilters from './SavedFilters.svelte';
 	import { OpeningFilter, wallOf } from './opening-filter.svelte';
@@ -70,11 +70,12 @@
 	import { partsOf, taken, written } from '$lib/search/query-parts';
 	import { filtersIn } from './filter-limit';
 	import FilterChip from './FilterChip.svelte';
+	import ClauseEditor from './ClauseEditor.svelte';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
 	import { menuVerbs } from '$lib/components/common/verbs';
 	import { emptyWallSays, WORDS } from './wall-words';
-	import { NOUNS } from './filter-types';
+	import { NOUNS, cardsSaid } from './filter-types';
 	import ScreenMenus from './ScreenMenus.svelte';
 	import { stage } from './stage.svelte';
 	import { keptClear, panelPlace } from './kept-clear.svelte';
@@ -412,16 +413,6 @@
 		subject === 'asset' ? [...filterNames, USERNAME, ...FILING_PARAMETERS] : filterNames
 	);
 
-	/* Editing a chip where it stands, offered only for a clause `rowFor` can write back unchanged. The
-	   ways a filter can match, in the query language's own values (`ruleText` spells a rule). */
-	const MATCHES = [
-		{ value: 'any', label: 'any of' },
-		{ value: 'all', label: 'all of' },
-		{ value: 'none', label: 'none of' },
-		{ value: 'present', label: 'has any' },
-		{ value: 'empty', label: 'has none' }
-	];
-
 	/* Whether the panel was left open: a fact about this window, so the browser keeps it. */
 	const PANEL_KEY = 'sift.filters.panel';
 
@@ -448,7 +439,8 @@
 	/* Whether the chips are drawn: pinned, or with the panel, which is what brings them back. Where
 	   the panel cannot open (a tab of cards), nothing could, so there they always are. */
 	const reachable = $derived(ableTo(tools.filterable));
-	const drawn = $derived(anything && (pin.on || panelOpen || !reachable));
+	/* A phone always draws them: the lit glyph over its wall names no filter. */
+	const drawn = $derived(anything && (pin.on || panelOpen || !reachable || phoneWidth.yes));
 
 	/* The screen's own panels, and the one open, checked against the list so a stale id draws none. */
 	const panels = $derived(tools.panels ?? []);
@@ -491,6 +483,11 @@
 	/* The phone's sheet: the orders and the facets together, from the one control a phone's bar
 	   draws for both, wired here because the facets are. A press on an order lands on `onSort`. */
 	const sheetOpen = $derived(phoneWidth.yes && screenBar.open === PHONE_SHEET);
+	/* The filter whose values the sheet shows; it opens on the rows. */
+	let sheetFacet = $state<string | null>(null);
+	$effect(() => {
+		if (sheetOpen) sheetFacet = null;
+	});
 	const phoneOrders = $derived(ordersOffered(tools.sorts));
 	const phoneOrder = $derived(tools.sort ?? phoneOrders[0]?.value);
 
@@ -645,6 +642,11 @@
 	<!-- The kept filters, at the foot of the columns, each wall drawing its own. `current` is the
 	     address's filters alone: the screen's constraint travels in the query a filter was saved with. -->
 	{#snippet savedFoot()}
+		{#if phoneWidth.yes && anything && editingHere === null}
+			<Button tone="secondary" icon="add" onclick={() => (naming = true)}>
+				Add to saved filters
+			</Button>
+		{/if}
 		<SavedFilters
 			current={describing.read().toString()}
 			inForce={appliedKept?.id ?? null}
@@ -660,23 +662,13 @@
 			editable
 		/>
 	{/snippet}
-	<!-- The phone's sheet covers the bar, so there the chips and what acts on them lead the sheet. -->
-	{#snippet sheetHead()}
-		{@render tools.narrowingLead?.()}
-		<div class="in-sheet">
-			<div class="filters">
-				<Scroller>
-					<div class="narrowed">
-						{@render chipsOrNone()}
-					</div>
-				</Scroller>
-			</div>
-			{@render keeping()}
-		</div>
-	{/snippet}
 	<FacetPanel
 		{subject}
-		head={phoneWidth.yes && !panelOpen ? sheetHead : tools.narrowingLead}
+		head={tools.narrowingLead}
+		bind:opened={sheetFacet}
+		said={(facet, value) =>
+			facet === 'in' ? names.folderSaid(value) : facetValueLabel(facet, value)}
+		kept={{ count: savedSearches.on(subject).length, editing: editingHere !== null }}
 		query={panelQuery}
 		onpick={pick}
 		onset={setWhole}
@@ -804,26 +796,7 @@
 		{#if live && editing === at && draft !== null}
 			<!-- In the flow of the bar, so the results underneath stay visible while they change. -->
 			<div>
-				<Panel corner="md" elevated="low" label="Edit this filter">
-					<div class="editor">
-						<label>
-							<span>Match</span>
-							<Select
-								value={draft.how}
-								options={MATCHES}
-								label="How this filter matches"
-								onValueChange={(next) => draft && (draft.how = next)}
-							/>
-						</label>
-						{#if draft.how !== 'present' && draft.how !== 'empty'}
-							<label>
-								<span>Values</span>
-								<TextInput bind:value={draft.values} placeholder="beach, sunset" />
-							</label>
-						{/if}
-						<Button tone="primary" onclick={() => applyEdit(at)}>Apply</Button>
-					</div>
-				</Panel>
+				<ClauseEditor bind:rule={draft} onapply={() => applyEdit(at)} />
 			</div>
 		{/if}
 	{/each}
@@ -861,11 +834,15 @@
 
 			<!-- A word at the end of the chips rather than a slab among them: this acts on the row it
 			     sits in and it is not one of the things ON that row. See the button's `quiet` tone. -->
-			<Button tone="quiet" onclick={clearAll}>Clear all</Button>
+			{#if !phoneWidth.yes}{@render clearing()}{/if}
 		</span>
 	{:else}
 		<span class="unfiltered">No filters yet. The filters you choose show here.</span>
 	{/if}
+{/snippet}
+
+{#snippet clearing()}
+	<Button tone="quiet" onclick={clearAll}>Clear all</Button>
 {/snippet}
 
 {#snippet keeping()}
@@ -874,6 +851,7 @@
 
 <div
 	class="bar-row"
+	class:tall={reachable}
 	bind:this={row}
 	style:--panel-clear="{place?.clear ?? 0}px"
 	style:--panel-room={place === null ? null : `${place.room}px`}
@@ -892,8 +870,8 @@
 				     carries filters for a tab. -->
 				{#if ableTo(tools.filterable) || named.length > 0}
 					<div class="filters">
-						<Scroller>
-							<div class="narrowed">
+						<Scroller horizontal={phoneWidth.yes}>
+							<div class="narrowed" class:editing={editing !== null}>
 								<!-- The screen's own constraint is not drawn: the heading says it better. What is filtered,
 						     when it is not this screen (a Theater cell), comes first, with no cross. -->
 								{#if tools.narrowingName}
@@ -930,7 +908,10 @@
 			     arrive here undressed. -->
 					{@render tools.extra?.()}
 
-					{#if drawn || panelOpen}{@render keeping()}{/if}
+					<!-- A phone's row is one line that scrolls, so Clear all stands beside it. -->
+					{#if phoneWidth.yes}
+						{#if drawn}{@render clearing()}{/if}
+					{:else if drawn || panelOpen}{@render keeping()}{/if}
 				</div>
 			</div>
 		</div>
@@ -946,6 +927,9 @@
 		facets={facetPanel}
 		filterable={ableTo(tools.filterable)}
 		{sheetOpen}
+		inFacet={sheetFacet !== null}
+		count={tools.count === undefined ? null : cardsSaid(subject, tools.count)}
+		onclear={anything ? clearAll : undefined}
 		orders={phoneOrders}
 		order={phoneOrder}
 		onsort={(next) => tools.onSort?.(next)}
@@ -1087,15 +1071,30 @@
 		font: var(--text-body-sm);
 	}
 
-	.tools,
-	.in-sheet {
+	.tools {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+		margin-inline-start: auto;
 	}
 
-	.tools {
-		margin-inline-start: auto;
+	@media (max-width: 767px) {
+		/* The sheet holds every filter, so it takes the window, less a strip of the wall to press. */
+		.bar-row.tall {
+			--drawer-height: calc(100% - var(--safe-top) - var(--space-10));
+		}
+
+		.bar {
+			flex-wrap: nowrap;
+			margin-inline: var(--page-pad);
+			margin-block: var(--space-1);
+			padding-block: 0;
+		}
+
+		.narrowed:not(.editing) {
+			flex-wrap: nowrap;
+			inline-size: max-content;
+		}
 	}
 
 	/* The prefix on the words chip, the one chip here that is not a `FilterChip`: free text names no
@@ -1103,21 +1102,5 @@
 	.field {
 		font: var(--text-data);
 		opacity: 0.72;
-	}
-
-	/* Wraps on a phone, where one line would squeeze the match's words away. */
-	.editor {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-3);
-	}
-
-	.editor label {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		color: var(--sift-ink-3);
-		font: var(--text-label);
 	}
 </style>

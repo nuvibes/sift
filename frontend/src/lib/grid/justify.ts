@@ -34,7 +34,7 @@ export function aspectOf(item: Layable): number {
 	return Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, item.width / item.height));
 }
 
-interface JustifyOptions {
+export interface JustifyOptions {
 	containerWidth: number;
 	targetHeight: number;
 	gutter: number;
@@ -68,7 +68,7 @@ export function justify(items: readonly Layable[], options: JustifyOptions): Lai
 	return rows;
 }
 
-function scaleRow(items: Layable[], aspectSum: number, options: JustifyOptions): LaidOutRow {
+export function scaleRow(items: Layable[], aspectSum: number, options: JustifyOptions): LaidOutRow {
 	const { containerWidth, gutter } = options;
 	const available = containerWidth - gutter * (items.length - 1);
 	const height = Math.max(1, Math.round(available / aspectSum));

@@ -319,28 +319,29 @@ describe('the bar while it is not pinned', () => {
 		expect(named('Pin the filters bar'), 'a pin that would do nothing').toBeNull();
 	});
 
-	it('leads the phone sheet with the chips, since the sheet covers the bar', () => {
+	it('always draws them on a phone, on one line with Clear all beside it', () => {
+		localStorage.removeItem('sift.filters.bar.pinned');
 		phoneWidth.yes = true;
 		try {
-			draw('?tags=beach');
-			screenBar.show(PHONE_SHEET);
-			flushSync();
-			const sheet = document.querySelector('.phone-sheet')!;
-			expect(sheet.querySelector('.in-sheet .chip')?.textContent).toContain('beach');
-			expect(sheet.querySelector('[aria-label="Pin the filters bar"]')).not.toBeNull();
-			expect(sheet.querySelector('.in-sheet')?.textContent).toContain('Clear all');
+			draw('?tags=beach&media=video');
+			expect(barChips()).toEqual(['tags: beach', 'media: Videos']);
+			expect(named('Pin the filters bar'), 'a pin with nothing to choose').toBeNull();
+			const clear = [...host!.querySelectorAll<HTMLElement>('.tools button')].find(
+				(one) => one.textContent?.trim() === 'Clear all'
+			);
+			clear!.click();
+			expect(held.gone).toEqual(['/browse?']);
 		} finally {
 			phoneWidth.yes = false;
 		}
 	});
 
-	it('says there are none yet at the head of the phone sheet', () => {
+	it('draws no row on a phone where nothing filters', () => {
+		localStorage.removeItem('sift.filters.bar.pinned');
 		phoneWidth.yes = true;
 		try {
 			draw();
-			screenBar.show(PHONE_SHEET);
-			flushSync();
-			expect(document.querySelector('.in-sheet')?.textContent).toContain('No filters yet.');
+			expect([barChips(), folded()]).toEqual([[], true]);
 		} finally {
 			phoneWidth.yes = false;
 		}
@@ -612,9 +613,9 @@ describe("the phone's sheet", () => {
 	});
 
 	/** The bar at a phone's width over a wall offering what `tools` says, with the sheet open. */
-	async function openSheet(tools: Record<string, unknown>) {
+	async function openSheet(tools: Record<string, unknown>, at = '?tags=beach') {
 		phoneWidth.yes = true;
-		held.url = new URL('http://x/browse?tags=beach');
+		held.url = new URL(`http://x/browse${at}`);
 		held.gone.length = 0;
 		screenBar.publish(owner, tools);
 		host = document.createElement('div');
@@ -640,7 +641,16 @@ describe("the phone's sheet", () => {
 		expect(sheet.classList.contains('open')).toBe(true);
 		expect(sheet.getAttribute('aria-label')).toBe('Filter and sort');
 		expect(sheet.querySelector('[aria-label="Sort by"]'), 'no orders in it').not.toBeNull();
-		expect(sheet.querySelector('.bar-panel'), 'no facets in it').not.toBeNull();
+		const lines = [...sheet.querySelectorAll<HTMLElement>('.facet-row')];
+		const line = (label: string) =>
+			lines.find((one) => one.querySelector('.name')?.textContent === label)!;
+		expect(line('Tags').querySelector('.says')?.textContent?.trim()).toBe('beach');
+		expect(line('Media type').querySelector('.says')?.textContent?.trim()).toBe('Any');
+		line('Tags').click();
+		flushSync();
+		for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+		flushSync();
+		expect(sheet.querySelector('[aria-label="Sort by"]'), 'the order over the values').toBeNull();
 
 		const row = [...sheet.querySelectorAll<HTMLElement>('.column .value')].find((one) =>
 			one.textContent?.includes('runway')
@@ -655,7 +665,39 @@ describe("the phone's sheet", () => {
 		const sheet = await openSheet({ filterable: 'Nothing to filter here', sorts: ORDERS });
 
 		expect(sheet.querySelector('[aria-label="Sort by"]')).not.toBeNull();
-		expect(sheet.querySelector('.bar-panel')).toBeNull();
+		expect(sheet.querySelector('.facet-rows')).toBeNull();
+		expect(sheet.querySelector('.sheet-foot')).toBeNull();
+	});
+
+	it('counts what is left at its foot, and that press shows the files', async () => {
+		const sheet = await openSheet({ filterable: true, count: 1762 });
+		const foot = [...sheet.querySelectorAll<HTMLElement>('.sheet-foot button')];
+		expect(foot.map((one) => one.textContent?.trim())).toEqual(['Clear all', 'Show 1,762 files']);
+		foot[0].click();
+		expect(held.gone).toEqual(['/browse?']);
+		foot[1].click();
+		flushSync();
+		expect(screenBar.open).toBeNull();
+	});
+
+	it('keeps the saved filters behind a row, with the press that adds one', async () => {
+		const sheet = await openSheet({ filterable: true });
+		const row = sheet.querySelector<HTMLElement>('[data-facet="saved"]')!;
+		expect(row.querySelector('.says')?.textContent).toBe('2');
+		row.click();
+		flushSync();
+		expect(sheet.querySelector('[aria-label="Saved filters"]')?.textContent).toContain('PMV');
+		const add = [...sheet.querySelectorAll<HTMLElement>('button')].find((one) =>
+			one.textContent?.includes('Add to saved filters')
+		);
+		add!.click();
+		flushSync();
+		expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+	});
+
+	it('names a folder by its name, as its chip does', async () => {
+		const sheet = await openSheet({ filterable: true }, '?in=clips');
+		expect(sheet.querySelector('[data-facet="in"] .says')?.textContent?.trim()).toBe('clips');
 	});
 
 	it('shuts on Escape, and the bar hears it', async () => {

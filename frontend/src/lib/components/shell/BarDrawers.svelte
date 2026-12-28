@@ -6,9 +6,8 @@
 	 * on every query change.
 	 */
 	import { untrack, type Component, type Snippet } from 'svelte';
-	import { Scroller, Select } from '$lib/components/common';
+	import { Button, Scroller, Select } from '$lib/components/common';
 	import Drawer from '$lib/components/common/Drawer.svelte';
-	import Field from '$lib/components/common/Field.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { sortIcon } from '$lib/grid/sort-state.svelte';
@@ -25,12 +24,32 @@
 		filterable: boolean;
 		/** Whether the phone's sheet is up. */
 		sheetOpen: boolean;
+		/** Whether the sheet shows one filter's values, which take the place of the rest. */
+		inFacet?: boolean;
+		/** What the screen shows, in words; null while it is counted. */
+		count?: string | null;
+		/** Take every filter off, where one is on. */
+		onclear?: () => void;
 		orders: SortChoice[];
 		order: string | undefined;
 		onsort: (order: string) => void;
 	}
 
-	let { showing, panel, facets, filterable, sheetOpen, orders, order, onsort }: Props = $props();
+	let {
+		showing,
+		panel,
+		facets,
+		filterable,
+		sheetOpen,
+		inFacet = false,
+		count = null,
+		onclear,
+		orders,
+		order,
+		onsort
+	}: Props = $props();
+
+	const sortId = $props.id();
 
 	/* What the drawer draws, which lags what is open by the length of the close. */
 	let lastShown = $state<string | null>(null);
@@ -144,26 +163,40 @@
 <!-- The phone's sheet from the bottom edge, over the page and the tab bar: the orders as one
      chooser, then the facets, each only where the screen offers it. -->
 {#if phoneWidth.yes}
-	<Drawer side="bottom" label="Filter and sort" open={sheetOpen} onclose={() => screenBar.close()}>
+	<!-- Filters apply as they are picked; the foot says what is left and puts the sheet away. -->
+	{#snippet foot()}
+		<div class="sheet-foot">
+			{#if onclear}<Button tone="secondary" onclick={onclear}>Clear all</Button>{/if}
+			<Button tone="primary" onclick={() => screenBar.close()}>
+				{count === null ? 'Counting\u2026' : `Show ${count}`}
+			</Button>
+		</div>
+	{/snippet}
+	<Drawer
+		side="bottom"
+		label="Filter and sort"
+		open={sheetOpen}
+		onclose={() => screenBar.close()}
+		footer={filterable ? foot : undefined}
+	>
 		<div class="phone-sheet">
-			{#if orders.length > 0}
-				<Field label="Sort by">
-					{#snippet control({ id })}
-						<Select
-							{id}
-							value={order}
-							options={orders}
-							label="Sort by"
-							onValueChange={(next) => onsort(next)}
-							onAction={(next) => onsort(next)}
-						>
-							{#snippet preview(option)}
-								{@const mark = sortIcon(option.value)}
-								{#if mark}<Icon name={mark} size={16} />{/if}
-							{/snippet}
-						</Select>
-					{/snippet}
-				</Field>
+			{#if orders.length > 0 && !inFacet}
+				<div class="sort-row">
+					<label for={sortId}>Sort by</label>
+					<Select
+						id={sortId}
+						value={order}
+						options={orders}
+						label="Sort by"
+						onValueChange={(next) => onsort(next)}
+						onAction={(next) => onsort(next)}
+					>
+						{#snippet preview(option)}
+							{@const mark = sortIcon(option.value)}
+							{#if mark}<Icon name={mark} size={16} />{/if}
+						{/snippet}
+					</Select>
+				</div>
 			{/if}
 			{#if filterable && (sheetOpen || sheetHeld)}
 				{@render facets()}
@@ -240,5 +273,26 @@
 		/* As wide as the sheet, whatever a long chip in it asks for. */
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
+	}
+
+	/* The first row of the sheet: its name, then the order in force. */
+	.sort-row {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-4);
+		padding-inline-start: var(--space-2);
+		font: var(--text-body);
+	}
+
+	/* The press that shows the files takes the room Clear all leaves. */
+	.sheet-foot {
+		display: flex;
+		flex: 1;
+		gap: var(--space-2);
+	}
+
+	.sheet-foot > :global(:last-child) {
+		flex: 1;
 	}
 </style>

@@ -7,6 +7,8 @@
 		href: string;
 		label: string;
 		icon: IconName;
+		/** How many things are there, at the end of the row. */
+		count?: number;
 		/**
 		 * Takes a plain press instead of following the link, for a place that opens over the screen
 		 * (a Settings section). The row stays a real link either way.
@@ -33,6 +35,7 @@
 	import DataRow from '$lib/components/common/DataRow.svelte';
 	import DataRows from '$lib/components/common/DataRows.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import { counted } from '$lib/entity/entity-counts';
 
 	interface Props {
 		items: readonly Destination[];
@@ -50,6 +53,9 @@
 				<a class="go" href={item.href} onclick={item.open}>
 					<Icon name={item.icon} size={20} />
 					<span class="name">{item.label}</span>
+					{#if item.count !== undefined}
+						<span class="count">{counted(item.count)}</span>
+					{/if}
 					<span class="onward"><Icon name="chevron_right" size={20} /></span>
 				</a>
 			</DataRow>
@@ -95,6 +101,12 @@
 		min-inline-size: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.count {
+		flex: none;
+		color: var(--sift-ink-3);
+		font: var(--text-data);
 	}
 
 	/* Quieter than the name: it says where the row goes, and the name is what the row is. */

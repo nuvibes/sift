@@ -7,7 +7,7 @@
 		category: 'composition',
 		role: 'the way through a paged wall: previous, next, and where you are',
 		basis: 'own',
-		states: ['first page', 'middle', 'last page', 'numbered']
+		states: ['first page', 'middle', 'last page', 'numbered', 'joined']
 	} satisfies DesignEntry;
 
 	/**
@@ -38,6 +38,8 @@
 		 * positions.
 		 */
 		perPage?: number;
+		/** The pages are one scroll (a phone's wall), so only the position is drawn, and its jump. */
+		joined?: boolean;
 	}
 
 	/** One press of a numbered pager: a page, or a gap standing for the pages between two. */
@@ -90,7 +92,8 @@
 		onnext,
 		onlast,
 		onjump,
-		perPage
+		perPage,
+		joined = false
 	}: Props = $props();
 
 	/* The numbered variant: which page this is, how many there are, and the numbers to draw. */
@@ -137,7 +140,8 @@
 		if (perPage) toPage(wanted);
 		else {
 			onjump(Math.min(Math.max(1, wanted), total));
-			pageScroll.toTop();
+			/* A joined wall stands itself at the position once it is read. */
+			if (!joined) pageScroll.toTop();
 		}
 		jumping = false;
 	}
@@ -145,26 +149,28 @@
 
 <!-- A nav: it moves between views of one thing. -->
 <nav class="pager" aria-label="Pages">
-	<div class="steps">
-		<Hint heading="First" sentence={atStart ? GREYED.firstPage : ''}>
-			<Button
-				icon="first_page"
-				tone="ghost"
-				aria-label="Go to the first page"
-				disabled={atStart}
-				onclick={turning(onfirst)}
-			/>
-		</Hint>
-		<Hint heading="Previous" sentence={atStart ? GREYED.firstPage : ''}>
-			<Button
-				icon="chevron_left"
-				tone="ghost"
-				aria-label="Previous page"
-				disabled={atStart}
-				onclick={turning(onprevious)}
-			/>
-		</Hint>
-	</div>
+	{#if !joined}
+		<div class="steps">
+			<Hint heading="First" sentence={atStart ? GREYED.firstPage : ''}>
+				<Button
+					icon="first_page"
+					tone="ghost"
+					aria-label="Go to the first page"
+					disabled={atStart}
+					onclick={turning(onfirst)}
+				/>
+			</Hint>
+			<Hint heading="Previous" sentence={atStart ? GREYED.firstPage : ''}>
+				<Button
+					icon="chevron_left"
+					tone="ghost"
+					aria-label="Previous page"
+					disabled={atStart}
+					onclick={turning(onprevious)}
+				/>
+			</Hint>
+		</div>
+	{/if}
 
 	{#if perPage && pages > 1 && !phoneWidth.yes}
 		<!--
@@ -223,33 +229,35 @@
 				{:else if total === 0}
 					No {noun}
 				{:else}
-					<span class="range">{count(first)}-{count(last)}</span>
+					<span class="range">{count(first)}{joined ? ' to ' : '-'}{count(last)}</span>
 					<span class="of">of {count(total)} {said}</span>
 				{/if}
 			</button>
 		</Tooltip>
 	{/if}
 
-	<div class="steps">
-		<Hint heading="Next" sentence={atEnd ? GREYED.lastPage : ''}>
-			<Button
-				icon="chevron_right"
-				tone="ghost"
-				aria-label="Next page"
-				disabled={atEnd}
-				onclick={turning(onnext)}
-			/>
-		</Hint>
-		<Hint heading="Last" sentence={atEnd ? GREYED.lastPage : ''}>
-			<Button
-				icon="last_page"
-				tone="ghost"
-				aria-label="Go to the last page"
-				disabled={atEnd}
-				onclick={turning(onlast)}
-			/>
-		</Hint>
-	</div>
+	{#if !joined}
+		<div class="steps">
+			<Hint heading="Next" sentence={atEnd ? GREYED.lastPage : ''}>
+				<Button
+					icon="chevron_right"
+					tone="ghost"
+					aria-label="Next page"
+					disabled={atEnd}
+					onclick={turning(onnext)}
+				/>
+			</Hint>
+			<Hint heading="Last" sentence={atEnd ? GREYED.lastPage : ''}>
+				<Button
+					icon="last_page"
+					tone="ghost"
+					aria-label="Go to the last page"
+					disabled={atEnd}
+					onclick={turning(onlast)}
+				/>
+			</Hint>
+		</div>
+	{/if}
 </nav>
 
 <style>

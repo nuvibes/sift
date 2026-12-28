@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageScroll, scrollingBody } from './page-scroll';
+import { keptBy, pageScroll, scrollingBody } from './page-scroll';
 
 /* Putting a screen back where it was left.
  *
@@ -270,5 +270,39 @@ describe('putting a position back', () => {
 
 		expect(wall.element.scrollTop).toBe(120);
 		expect(frames).toHaveLength(1);
+	});
+});
+
+describe('a wall that keeps its own place', () => {
+	it('is asked for the place, and handed it back once what it stands on has landed', () => {
+		const wall = box(document.body, { top: 900 });
+		scrollingBody(wall.element);
+		let landed = false;
+		const place = vi.fn(() => landed);
+		const forget = keptBy(wall.element, { capture: () => ({ at: 340, past: 12 }), place });
+		const kept = pageScroll.capture();
+		expect(kept).toEqual({ at: 340, past: 12 });
+
+		pageScroll.restore(kept);
+		for (let waited = 0; waited < 20; waited += 1) frame(1000);
+		expect(place).toHaveBeenCalledWith({ at: 340, past: 12 });
+		expect(frames.length, 'gave up while its page was still being read').toBeGreaterThan(0);
+		expect(pageScroll.capture()).toEqual({ at: 340, past: 12 });
+
+		landed = true;
+		frame();
+		const asked = place.mock.calls.length;
+		frame();
+		expect(place).toHaveBeenCalledTimes(asked);
+		expect(wall.element.scrollTop).toBe(900);
+		forget();
+		expect(pageScroll.capture()).toBe(900);
+	});
+
+	it('answers in pixels while the wall keeps no place of its own', () => {
+		const wall = box(document.body, { top: 250 });
+		scrollingBody(wall.element);
+		keptBy(wall.element, { capture: () => null, place: () => true });
+		expect(pageScroll.capture()).toBe(250);
 	});
 });

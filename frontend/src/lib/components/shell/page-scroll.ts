@@ -21,6 +21,33 @@ export function scrollingBody(element: HTMLElement): () => void {
 	};
 }
 
+/** Where a wall stands that is not all there to be scrolled: a position, and pixels past it. */
+export interface KeptPlace {
+	at: number;
+	past: number;
+}
+
+interface Keeper {
+	/** Where it stands, or null for the scroll itself. */
+	capture: () => KeptPlace | null;
+	/** Put it back; no while what it stands on is on its way. */
+	place: (kept: KeptPlace) => boolean;
+}
+
+const keepers = new WeakMap<HTMLElement, Keeper>();
+
+/** A body whose own wall keeps its place, pixels being no place in it; returns the undo. */
+export function keptBy(element: HTMLElement, keeper: Keeper): () => void {
+	keepers.set(element, keeper);
+	return () => {
+		keepers.delete(element);
+	};
+}
+
+function isAPlace(value: unknown): value is KeptPlace {
+	return typeof value === 'object' && value !== null && 'at' in value && 'past' in value;
+}
+
 /** The deepest connected body; effect order is Svelte's business, so depth decides. */
 function innermost(): HTMLElement | null {
 	let found: HTMLElement | null = null;
@@ -39,7 +66,7 @@ function innermost(): HTMLElement | null {
 
 /** The frame we are holding a position against, while we are holding one. */
 let holding: number | null = null;
-let wanted = 0;
+let wanted: number | KeptPlace = 0;
 /** When to give up: a second and a half after the last thing arrived. See `HOLD_FOR_MS`. */
 let until = 0;
 /** Tallest the box has been while too short, so "still filling" is told from "not coming". */
@@ -58,15 +85,18 @@ export const pageScroll = {
 		if (body) body.scrollTop = 0;
 	},
 
-	capture(): number {
+	capture(): number | KeptPlace {
 		if (holding !== null) return wanted;
-		return Math.round(innermost()?.scrollTop ?? 0);
+		const body = innermost();
+		const kept = body && keepers.get(body)?.capture();
+		return kept ?? Math.round(body?.scrollTop ?? 0);
 	},
 
 	restore(top: unknown): void {
 		release();
-		if (typeof top !== 'number' || !Number.isFinite(top) || top <= 0) return;
-		wanted = top;
+		if (isAPlace(top)) wanted = top;
+		else if (typeof top !== 'number' || !Number.isFinite(top) || top <= 0) return;
+		else wanted = top;
 		grownTo = -1;
 		until = now() + HOLD_FOR_MS;
 		for (const name of GIVES_UP_ON) window.addEventListener(name, release, LISTEN);
@@ -76,7 +106,12 @@ export const pageScroll = {
 
 function hold(): void {
 	const body = innermost();
-	if (body) {
+	if (typeof wanted !== 'number') {
+		const keeper = body ? keepers.get(body) : undefined;
+		if (keeper?.place(wanted)) return release();
+		/* Its page is still being read, so the deadline is not about it yet. */
+		if (keeper) until = now() + HOLD_FOR_MS;
+	} else if (body) {
 		const range = body.scrollHeight - body.clientHeight;
 		if (range >= wanted) {
 			if (Math.round(body.scrollTop) !== wanted) body.scrollTop = wanted;

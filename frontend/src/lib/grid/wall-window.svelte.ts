@@ -14,6 +14,36 @@ export class WallWindow {
 
 	readonly near = $derived.by(() => tilesNear(this.#wall().tiles, this.#view));
 
+	/** What the box showed at the last look, in whole quarters of a screenful. */
+	get view(): WallView {
+		return this.#view;
+	}
+
+	get height(): number {
+		return this.#scroller?.clientHeight ?? 0;
+	}
+
+	/* From the layout rather than the drawn boxes: a page easing in is drawn a little lower. */
+	#wallTop(): number {
+		const down = (element: HTMLElement | null): number =>
+			element ? element.offsetTop + down(element.offsetParent as HTMLElement | null) : 0;
+		return down(this.box) - down(this.#scroller);
+	}
+
+	/** Where the top of the screen is in the wall, to the pixel; less than nothing over it. */
+	get top(): number {
+		return (this.#scroller?.scrollTop ?? 0) - this.#wallTop();
+	}
+
+	scrollTo(y: number): void {
+		if (this.#scroller) this.#scroller.scrollTop = this.#wallTop() + y;
+	}
+
+	/** The screen's own top, over the wall. */
+	toStart(): void {
+		if (this.#scroller) this.#scroller.scrollTop = 0;
+	}
+
 	constructor(wall: () => Wall) {
 		this.#wall = wall;
 		/* The wall's box arrives after the frame's: measured again once it is there. */

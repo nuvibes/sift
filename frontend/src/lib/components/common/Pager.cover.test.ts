@@ -141,3 +141,20 @@ describe('a pager with nothing to page', () => {
 		expect(button('Go to a position').textContent?.trim()).toBe('No groups');
 	});
 });
+
+describe('a joined wall', () => {
+	it('says only the position, and its jump leaves the scroll to the wall', () => {
+		draw({ joined: true });
+		expect(document.querySelector('.steps')).toBeNull();
+		const where = document.querySelector<HTMLButtonElement>('.where')!;
+		expect(where.textContent?.replace(/\s+/g, ' ')).toContain('25 to 48');
+		const input = openBox(where.getAttribute('aria-label') ?? '');
+		input.value = '120';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		flushSync();
+		expect(onjump).toHaveBeenCalledWith(120);
+		expect(box.scrollTop).toBe(640);
+	});
+});

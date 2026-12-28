@@ -200,22 +200,21 @@ test('many chips on a phone leave the wall most of the screen', async ({ page })
 	await expect(page.locator('.filters .chip').last()).toBeInViewport();
 });
 
-test('the phone sheet leads with the chips, a long one inside its width', async ({ page }) => {
+test('the phone sheet keeps a long value inside its width', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await counts(page);
 	await page.goto(`/browse?tags=${encodeURIComponent('summer evening by the water '.repeat(4))}`);
-	await expect(page.locator('.filters .chip')).toHaveCount(0);
+	await expect(page.locator('.filters .chip')).toHaveCount(1);
 	await page.getByRole('button', { name: 'Filter and sort, 1 filter on' }).click();
 	const sheet = page.locator('aside.drawer[aria-label="Filter and sort"]');
-	await expect(sheet.locator('.chip')).toHaveCount(1);
 	await stillFor(sheet, 400);
-	for (const part of [sheet.locator('.bar-panel'), sheet.locator('.in-sheet button').last()]) {
+	for (const part of [sheet.locator('.facet-rows'), sheet.locator('.sheet-foot button').last()]) {
 		const box = (await part.boundingBox())!;
 		expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
 	}
 	await sheet.getByRole('button', { name: 'Clear all' }).click();
 	await expect(page).not.toHaveURL(/tags=/);
-	await expect(sheet.getByText('No filters yet.')).toBeVisible();
+	await expect(sheet.locator('[data-facet="tags"] .says')).toHaveText('Any');
 });
 
 test('the open panel says that nothing matches, and which value could not be read', async ({
@@ -246,13 +245,13 @@ test('the sentence about too many filters moves no row of the phone sheet', asyn
 		await page.goto(at);
 		await page.getByRole('button', { name: 'Filter and sort' }).click();
 		const sheet = page.locator('aside.drawer[aria-label="Filter and sort"]');
-		await expect(sheet.locator('.column').first()).toBeVisible();
+		await expect(sheet.locator('.facet-row').first()).toBeVisible();
 		await stillFor(sheet, 400);
-		return (await sheet.locator('.column').first().boundingBox())!.y;
+		return (await sheet.locator('.facet-row').first().boundingBox())!.y;
 	};
 	await counts(page, full);
 	const before = await top('/browse');
 	const after = await top('/browse?tags=beach');
-	await expect(page.locator('.says')).toContainText(CAP);
+	await expect(page.locator('.limit')).toContainText(CAP);
 	expect(after).toBeCloseTo(before, 0);
 });

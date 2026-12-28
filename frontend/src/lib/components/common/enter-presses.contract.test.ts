@@ -22,7 +22,7 @@ const ANSWERED =
 /** Boxes with nothing to press: what is typed acts as it is typed. Named, so a new one is a
  *  decision. */
 const NOTHING_TO_PRESS: Record<string, string> = {
-	'lib/components/shell/FilterBar.svelte': 'narrows the list as it is typed'
+	'lib/components/shell/ClauseEditor.svelte': 'narrows the list as it is typed'
 };
 
 function everySvelteFile(dir: string): string[] {

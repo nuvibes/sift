@@ -129,7 +129,7 @@ for (const phone of PHONES) {
 			await expect(sheet).toBeVisible();
 			/* The one shared chooser (`Select`), the desktop's own Sort control: its trigger is a button. */
 			await expect(sheet.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
-			await expect(sheet.locator('.bar-panel')).toBeVisible();
+			await expect(sheet.locator('.facet-rows')).toBeVisible();
 			const box = await sheet.boundingBox();
 			expect(Math.round(box!.x)).toBe(0);
 			expect(Math.round(box!.width)).toBe(phone.width);

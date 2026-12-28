@@ -12,6 +12,7 @@ vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
 
 import { words } from '$lib/design/testing.svelte';
 import { noServerAt, pressWithMouse } from '../../../test-setup';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { facetCounts } from './facet-counts.svelte';
 import FacetPanel from './FacetPanel.svelte';
 
@@ -127,6 +128,37 @@ describe('the Added column', () => {
 		added({});
 		await settle();
 		expect(said()).toBe('Counting\u2026');
+	});
+});
+
+describe('the filters on a phone', () => {
+	beforeEach(() => {
+		phoneWidth.yes = true;
+	});
+	afterEach(() => {
+		phoneWidth.yes = false;
+	});
+
+	it('counts only the filter that is open, and keeps the columns a desktop left', async () => {
+		localStorage.setItem('sift.filters.columns.asset', 'size,rating,media,tags,people');
+		draw({ chosen: (facet) => (facet === 'tags' ? ['beach'] : []) });
+		await settle();
+		mocks.get.mockClear();
+		expect(host.querySelector('.bar-panel')).toBeNull();
+		expect(words(host.querySelector('[data-facet="tags"] .says'))).toBe('beach');
+
+		host.querySelector<HTMLElement>('[data-facet="tags"]')!.click();
+		await settle();
+		const asked = mocks.get.mock.calls.map(([, options]) => (options as Asked).query?.facet);
+		expect(asked).toEqual([['tags']]);
+		expect(localStorage.getItem('sift.filters.columns.asset')).toBe(
+			'size,rating,media,tags,people'
+		);
+	});
+
+	it('says under the rows that nothing matches', () => {
+		draw({ none: 'No files match these filters.' });
+		expect(words(host.querySelector('.limit'))).toContain('No files match these filters.');
 	});
 });
 

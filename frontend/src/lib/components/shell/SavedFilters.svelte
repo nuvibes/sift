@@ -19,6 +19,7 @@
 	import { partsOf, written } from '$lib/search/query-parts';
 	import { ChipOrder } from './filter-bar.svelte';
 	import { stage } from './stage.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
@@ -194,7 +195,7 @@
 		<!-- Names the control by its own tooltip, never by where it sits. -->
 		<Empty scope="block">
 			No saved filters yet. To use the same filters again later, select some, then press Add to
-			saved filters on the filters bar.
+			saved filters{phoneWidth.yes ? '' : ' on the filters bar'}.
 		</Empty>
 	{:else}
 		<ul>
@@ -224,7 +225,8 @@
 			<SectionHeading band>Editing &ldquo;{editing.name}&rdquo;</SectionHeading>
 
 			<p class="quiet">
-				Change the filter in the columns above. Nothing on the screen changes until you save.
+				Change the filter in the {phoneWidth.yes ? 'rows' : 'columns'} above. Nothing on the screen changes
+				until you save.
 			</p>
 
 			<ul>

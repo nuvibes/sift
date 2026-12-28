@@ -81,6 +81,8 @@
 	import { WallOrder } from './wall-order.svelte';
 	import { WallMedia, fileArriving, stillFor, stillMissing } from './wall-media.svelte';
 	import { WallCatchUp } from './wall-catch-up.svelte';
+	import { JoinedWall } from './wall-joined.svelte';
+	import NextFilesFailed from './NextFilesFailed.svelte';
 
 	interface Props {
 		/** What to ask the server for. Everything the screen means, and nothing about how it looks. */
@@ -394,6 +396,19 @@
 	let start = $state<PageStart>({ at: 0 });
 	const walk = new WalkBack();
 
+	/* A phone's pages, joined into one scroll. See `JoinedWall`. */
+	const joined = new JoinedWall({
+		grid,
+		shown,
+		source: () => source,
+		query: () => order.fullQuery,
+		picking: () => selecting || swapping,
+		remember: (id, position) => {
+			if (source.anchored && !address.state.asset) rememberAnchor(address.url, path, id, position);
+		},
+		turn: turnTo
+	});
+
 	/* How much of the library a search by meaning can reach, asked only by a wall drawing one. */
 	$effect(() => {
 		if (order.describedMatters) void coverage.load();
@@ -476,7 +491,8 @@
 		void order.askedOrder;
 		void start;
 		untrack(() => {
-			if (scroller) scroller.scrollTop = 0;
+			if (grid.joins) joined.begin();
+			else if (scroller) scroller.scrollTop = 0;
 		});
 	});
 
@@ -488,6 +504,7 @@
 	}
 
 	function rememberWhereWeAre() {
+		if (grid.joins) return joined.remember();
 		// Only where the server can turn an id back into a position in this list.
 		if (!source.anchored) return;
 		rememberAnchor(address.url, path, grid.items[0]?.id, grid.offset);
@@ -521,7 +538,7 @@
 		scroller = parts.scroller;
 		contentBox = parts.content;
 		measure();
-		const unlisten = shown.listen(parts.scroller);
+		const unlisten = joined.follow(parts.scroller);
 		if (typeof ResizeObserver === 'undefined') return unlisten;
 		// Both, because they change for different reasons: the scroller when the window or the rail
 		// does, the inset box when the frame's own padding responds to a breakpoint.
@@ -680,7 +697,12 @@
 			{:else}
 				<!-- ONE keyed each over every tile, so a tile that changes row keeps its element and its
 				     `<img>`: a newest-first wall re-rows behind every new file. See `wallOf`. -->
-				<div class="wall" style:height="{grid.wall.height}px" bind:this={shown.box}>
+				<div
+					class="wall"
+					class:joined={grid.joins}
+					style:height="{grid.wall.height}px"
+					bind:this={shown.box}
+				>
 					{#each shown.near as placed (placed.id)}
 						{@const item = grid.byId.get(placed.id)}
 						{#if item}
@@ -787,6 +809,7 @@
 						{/if}
 					{/each}
 				</div>
+				{#if joined.failed === 'after'}<NextFilesFailed onagain={() => joined.again()} />{/if}
 			{/if}
 		{/snippet}
 
@@ -839,7 +862,11 @@
 						<!-- What has arrived or moved above this page, held still for somebody reading further down,
 						     and the press that takes it. The count is the label. -->
 						{#if current.offersTheNew}
-							<Button tone="secondary" icon="arrow_upward" onclick={() => current.takeTheNewOnes()}>
+							<Button
+								tone="secondary"
+								icon="arrow_upward"
+								onclick={() => (grid.joins ? turnTo({ at: 0 }) : current.takeTheNewOnes())}
+							>
 								{grid.newer.toLocaleString()}
 								{grid.newerSaid}
 							</Button>
@@ -909,9 +936,7 @@
 <!-- The pager, in the frame's own row: it says where you are as well as how to move. -->
 {#snippet pagerFooter()}
 	<Pager
-		offset={grid.said.offset}
-		shown={grid.said.shown}
-		total={grid.said.total}
+		{...joined.said}
 		loading={grid.loading && grid.loaded === 0}
 		onfirst={() => turnTo({ at: 0 })}
 		onprevious={() => (start = walk.previous(grid, source.anchored))}
@@ -969,6 +994,11 @@
 	   rather than laid out; its height is set from the layout, since the tiles are out of flow. */
 	.wall {
 		position: relative;
+	}
+
+	/* The wall puts its own scroll right as pages join it. */
+	.wall.joined {
+		overflow-anchor: none;
 	}
 
 	.placed {

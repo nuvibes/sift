@@ -408,6 +408,16 @@ describe('the filter panel', () => {
 	});
 });
 
+it('says the words searched for over the wall on a phone, unpinned, and takes them off', async () => {
+	phoneWidth.yes = true;
+	localStorage.removeItem('sift.filters.bar.pinned');
+	held.parsed = { text: 'harbour lights', clauses: [], terms: {}, problems: [] };
+	await draw('?q=harbour+lights');
+	expect(words(host.querySelector('.filters .chip'))).toContain('harbour lights');
+	await press(host, '[aria-label="Remove the words harbour lights"]');
+	expect(held.gone).toEqual(['/browse?']);
+});
+
 it("tells the screen the order chosen in the phone's sheet", async () => {
 	phoneWidth.yes = true;
 	const onSort = vi.fn();

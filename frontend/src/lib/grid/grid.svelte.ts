@@ -23,6 +23,7 @@ import {
 	type Layable,
 	type SizeStep
 } from './justify';
+import { layJoined, lowered, movedSeam, roomAbove } from './joined';
 import { FAVORITED_ORDERS } from './sort-state.svelte';
 
 /* LIVE: followed by lib/components/AssetGrid.svelte (the page on screen read again on the arrivals and library bells: catchUp) */
@@ -45,7 +46,9 @@ export function stretchOf(item: GridItem): { at?: number; until?: number } {
 	return { at: item.start_ms, until: item.end_ms };
 }
 
-type AssetPage = Omit<components['schemas']['AssetPageResponse'], 'items'> & { items: GridItem[] };
+type AssetPage = Omit<components['schemas']['AssetPageResponse'], 'items'> & {
+	items: GridItem[];
+};
 
 /** The size beside a page's total; absent and null are both "not said". */
 function bytesOf(page: object): number | null {
@@ -158,7 +161,7 @@ const CONTINUABLE = new Set([
 ]);
 
 /* WHAT A WALL ASKS FOR: a repeated parameter means "all of these" (`bothNarrowings`). */
-type WallQuery = Record<string, string | readonly string[]>;
+export type WallQuery = Record<string, string | readonly string[]>;
 
 /* The width each shuffle's first page answered, by seed: sent back with the seed on every later
    ask, so files added meanwhile cannot reshuffle a walk. The oldest goes past `WIDTHS_KEPT`. */
@@ -186,6 +189,17 @@ export function heardWidth(query: WallQuery, answer: AssetPage): void {
 	}
 }
 
+/** One read of a list, its shuffle's width sent and kept. */
+export async function readList(
+	source: RowSource,
+	query: WallQuery,
+	ask: Record<string, string | number>
+): Promise<AssetPage> {
+	const answer = await api.get<AssetPage>(source.path, { query: widened({ ...query, ...ask }) });
+	heardWidth(query, answer);
+	return answer;
+}
+
 /**
  * One block of a list from a global offset, through its source alone: a reader that outlives the
  * wall (a run played on past the page) holds the source and the question, never the wall.
@@ -196,11 +210,8 @@ export async function readBlock(
 	offset: number,
 	limit: number
 ): Promise<GridItem[]> {
-	const answer = await api.get<AssetPage>(source.path, {
-		query: widened({ ...query, offset, limit: Math.min(limit, SERVER_PAGE_CAP) })
-	});
-	heardWidth(query, answer);
-	return answer.items;
+	const asked = { offset, limit: Math.min(limit, SERVER_PAGE_CAP) };
+	return (await readList(source, query, asked)).items;
 }
 
 /** Where one row sits in a list, or null; a failure is null too. */
@@ -210,10 +221,7 @@ export async function positionIn(
 	id: string
 ): Promise<number | null> {
 	try {
-		const answer = await api.get<AssetPage>(source.path, {
-			query: widened({ ...query, from: id, limit: 1 })
-		});
-		heardWidth(query, answer);
+		const answer = await readList(source, query, { from: id, limit: 1 });
 		return answer.items[0]?.id === id ? answer.offset : null;
 	} catch {
 		return null;
@@ -338,13 +346,13 @@ function knownFrom(answer: AssetPage): Known {
 	};
 }
 
-/** A block's rows not already collected: a search by meaning can answer overlapping blocks. */
 /** A read's rows less the files a delete under way took off (`filesLeaving`). */
-function stillListed(items: GridItem[]): GridItem[] {
+export function stillListed(items: GridItem[]): GridItem[] {
 	if (filesLeaving.size === 0) return items;
 	return items.filter((item) => !filesLeaving.has(item.asset_id ?? item.id));
 }
 
+/** A block's rows not already collected: a search by meaning can answer overlapping blocks. */
 function takeFresh(
 	items: GridItem[],
 	taken: Set<string>,
@@ -507,12 +515,23 @@ export class Grid {
 	/** True while the page on screen was filled BACKWARDS. Declared before `filled`, which reads it. */
 	#fromEnd = $state(false);
 
+	/** Whether pages are joined into one scroll (`./joined`), a phone's wall, rather than turned. */
+	joins = $state(false);
+	/** Joined: the first file laid downwards; the ones before it are laid upwards from it. */
+	seam = $state(0);
+	/** Joined: the room kept over the first row held, for the files before it. */
+	above = $state(0);
+	/** Joined: the list has said it holds no more files, whatever its total. */
+	ended = $state(false);
+
 	/** The height the size control asked for, before it is made to divide the screen evenly. */
 	readonly targetRowHeight = $derived(rowHeightFor(gridSize.step, this.containerWidth));
 
 	/** The chosen size nudged to divide one screenful into whole rows (`snapRowHeight`). */
 	readonly rowHeight = $derived(
-		snapRowHeight(this.targetRowHeight, this.screenHeight, this.gutter, this.caption)
+		this.joins
+			? this.targetRowHeight
+			: snapRowHeight(this.targetRowHeight, this.screenHeight, this.gutter, this.caption)
 	);
 
 	/** How many whole rows one screenful holds, a captioned row counted with its line. */
@@ -542,6 +561,10 @@ export class Grid {
 			gutter: this.gutter,
 			rows: this.pageRows
 		};
+		if (this.joins) {
+			const { seam, offset } = this;
+			return layJoined(this.items, { ...shape, seam, first: offset === 0, last: this.atTheEnd });
+		}
 		if (this.#fromEnd) return fillRowsFromEnd(this.items, shape);
 		const page = fillRows(this.items, shape);
 		const atTheEnd = this.complete && this.offset + this.items.length >= this.total;
@@ -553,7 +576,12 @@ export class Grid {
 	readonly rows: LaidOutRow[] = $derived(this.filled.rows);
 
 	/** One flat list, so a tile changing row is moved, not rebuilt (`wallOf`). */
-	readonly wall = $derived(wallOf(this.rows, this.gutter, this.caption));
+	readonly wall = $derived(lowered(wallOf(this.rows, this.gutter, this.caption), this.above));
+
+	/** Whether the last file held is the last there is. */
+	get atTheEnd(): boolean {
+		return this.ended || !this.complete || this.offset + this.items.length >= this.total;
+	}
 
 	/** Where the NEXT page begins: this page's surplus is its first row. */
 	readonly nextOffset = $derived(this.offset + this.filled.used);
@@ -577,11 +605,36 @@ export class Grid {
 		if (!stillBelongs) return;
 		const updated = this.byId.get(id);
 		if (updated && !stillBelongs(updated)) {
-			this.items = this.items.filter((item) => item.id !== id);
+			this.#keep(this.items.filter((item) => item.id !== id));
 			this.total = Math.max(0, this.total - 1);
 			this.askedTotal = Math.max(0, this.askedTotal - 1);
 			this.totalBytes = null;
 		}
+	}
+
+	/** The same wall with other rows, its seam where it was. */
+	#keep(items: GridItem[]): void {
+		this.seam = movedSeam(this.items, this.seam, items);
+		this.items = items;
+	}
+
+	/** Joined: a page landed on its own, with room over it for the files before it. */
+	#standAlone(fromEnd: boolean): void {
+		if (!this.joins) return;
+		this.seam = fromEnd ? this.items.length : 0;
+		this.ended = false;
+		if (!this.filling) this.above = this.roomAbove();
+	}
+
+	/** Joined: about how tall the files before the first one held are. */
+	roomAbove(): number {
+		const row = this.rowHeight + this.caption + this.gutter;
+		return roomAbove(this.offset, this.rows, row, this.screenHeight);
+	}
+
+	/** How many files one more page is, at the shapes in hand. */
+	get pageSize(): number {
+		return Math.min(SERVER_PAGE_CAP, this.#estimateFor(this.pageRows, averageAspect(this.items)));
 	}
 
 	/** Roughly how many files it takes to fill this many rows, at the geometry on screen now. */
@@ -643,7 +696,8 @@ export class Grid {
 		if (this.reading) return;
 		const held = { total: this.total, complete: this.complete };
 		if (this.#stillWanted(this.items, this.offset, held, this.#fromEnd) <= 0) return;
-		await this.loadAt(query, this.#fromEnd ? start : { at: this.offset }, { quiet: true });
+		const again = this.#fromEnd && !this.joins ? start : { at: this.offset };
+		await this.loadAt(query, again, { quiet: true });
 	}
 
 	/* The page on its way, asked for as it was. */
@@ -658,6 +712,11 @@ export class Grid {
 	reread(query: WallQuery, taken: boolean): Promise<void> {
 		if (taken && this.reading) return this.askAgain();
 		return this.loadAt(query, { at: this.offset }, { quiet: true });
+	}
+
+	/* Joined pages are read again as one, so a change moves nobody back to the first of them. */
+	#spanOf({ quiet }: { quiet?: boolean }): number {
+		return this.joins && quiet ? this.items.length : 0;
 	}
 
 	/** Load the page that begins here; the generation check keeps an older answer from landing. */
@@ -677,6 +736,8 @@ export class Grid {
 		const endAt = this.#endOf(start);
 		const fromEnd = endAt > 0;
 
+		const span = this.#spanOf(options);
+		const reads = Math.max(MAX_FETCHES, Math.ceil(span / SERVER_PAGE_CAP));
 		const collected: GridItem[] = [];
 		const taken = new Set<string>();
 		let began = 'at' in start ? Math.max(0, start.at) : 0;
@@ -689,8 +750,11 @@ export class Grid {
 		};
 
 		try {
-			for (let attempt = 0; attempt < MAX_FETCHES; attempt += 1) {
-				const wanted = this.#stillWanted(collected, began, known, fromEnd);
+			for (let attempt = 0; attempt < reads; attempt += 1) {
+				const wanted = Math.max(
+					span - collected.length,
+					this.#stillWanted(collected, began, known, fromEnd)
+				);
 				if (wanted <= 0) break;
 
 				// Backwards, the block just before what is held, clamped: the first can be short.
@@ -766,10 +830,7 @@ export class Grid {
 		options: { quiet?: boolean }
 	): Promise<void> {
 		if (knownTotal <= 0) {
-			const front = await api.get<AssetPage>(this.source.path, {
-				query: widened({ ...query, limit: 1, offset: 0 })
-			});
-			heardWidth(query, front);
+			const front = await readList(this.source, query, { limit: 1, offset: 0 });
 			if (generation !== this.#generation) return;
 			this.total = front.total;
 			this.totalBytes = bytesOf(front);
@@ -782,7 +843,7 @@ export class Grid {
 		const base = fromEnd ? Math.max(0, endAt - collected.length) : began;
 		return (
 			base +
-			(fromEnd
+			(fromEnd && !this.joins
 				? fillRowsFromEnd(collected, {
 						containerWidth: this.containerWidth,
 						targetHeight: this.rowHeight,
@@ -813,8 +874,10 @@ export class Grid {
 		 * Nothing changed, so change nothing: a new equal array would redraw every tile. The total
 		 * is taken, not compared; the offset is not compared either.
 		 */
+		const alone = !read.quiet || read.fromEnd;
 		if (this.#fromEnd === read.fromEnd && this.#same(answer)) {
 			this.offset = answer.offset;
+			if (alone) this.#standAlone(read.fromEnd);
 			if (!read.quiet) this.#show(query, answer.offset, known.total);
 			this.total = known.total;
 			this.totalBytes = known.totalBytes;
@@ -824,8 +887,10 @@ export class Grid {
 			return;
 		}
 		this.#fromEnd = read.fromEnd;
-		this.items = read.collected;
+		this.#keep(read.collected);
 		this.offset = answer.offset;
+		this.ended = false;
+		if (alone) this.#standAlone(read.fromEnd);
 		if (!read.quiet) this.#show(query, answer.offset, known.total);
 		this.loaded = read.collected.length;
 		this.total = known.total;
@@ -847,6 +912,7 @@ export class Grid {
 		this.#fromEnd = false;
 		this.items = stillListed([...collected]);
 		this.offset = began;
+		this.#standAlone(false);
 		this.#show(query, began, known.total);
 		this.loaded = this.items.length;
 		this.total = known.total - (collected.length - this.items.length);
@@ -955,7 +1021,7 @@ export class Grid {
 		const dropped = this.items.length - remaining.length;
 		if (dropped === 0) return;
 		if (going.has(this.items[0].id)) this.forgottenFirst ??= this.items[0].id;
-		this.items = remaining;
+		this.#keep(remaining);
 		this.loaded = remaining.length;
 		this.total = Math.max(0, this.total - dropped);
 		this.totalBytes = null;

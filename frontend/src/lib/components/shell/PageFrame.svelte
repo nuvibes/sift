@@ -272,6 +272,13 @@
 		flex: 1;
 	}
 
+	/* No inset at a phone's foot: under a list that fits, it alone made the box scroll. */
+	@media (max-width: 767px) {
+		.frame:not(:has(> .frame-footer)) .frame-body-inner {
+			padding-block-end: 0;
+		}
+	}
+
 	.frame-body-inner.bleed {
 		padding-inline: 0;
 	}

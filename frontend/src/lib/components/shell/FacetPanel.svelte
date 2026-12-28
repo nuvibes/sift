@@ -52,6 +52,8 @@
 	import { PRESENCE_COLUMNS } from './filter-bar.svelte';
 	import { cardsSaid, emptyColumnSaid, greyedOn } from './filter-types';
 	import { filtersFull } from './filter-limit';
+	import FacetRows from './FacetRows.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
@@ -86,6 +88,12 @@
 		none?: string;
 		/** Facets every row here has one value of, left out of the columns. */
 		fixed?: readonly string[];
+		/** On a phone, the filter whose values are drawn in place of the rows. */
+		opened?: string | null;
+		/** A chosen value as its chip reads it, where the host knows a name this panel does not. */
+		said?: (facet: string, value: string) => string;
+		/** How many saved filters `foot` holds, and whether one is being edited there. */
+		kept?: { count: number; editing: boolean };
 	}
 
 	let {
@@ -103,7 +111,10 @@
 		within = {},
 		carried = 0,
 		none = '',
-		fixed = []
+		fixed = [],
+		opened = $bindable(null),
+		said = facetValueLabel,
+		kept = { count: 0, editing: false }
 	}: Props = $props();
 
 	/** What a span column says in place of a list: the count it filters, or nothing yet. */
@@ -158,6 +169,12 @@
 		});
 	});
 
+	/** The filters counted: the columns, or the one a phone has open. Its rows ask what the bar
+	 *  asked ahead, which says whether the search was refused. */
+	const drawn = $derived(
+		phoneWidth.yes && OFFERED.some((one) => one.key === opened) ? [opened as string] : showing
+	);
+
 	/* Remembered from what is true; not while a lead holds. */
 	$effect(() => {
 		if (led.length > 0) return;
@@ -201,7 +218,7 @@
 	/* The store's counts, asked by the bar as the screen settles; a span is never asked about. */
 	const question = $derived({
 		noun: subject,
-		facets: showing.filter((facet) => !isASpan(facet)),
+		facets: drawn.filter((facet) => !isASpan(facet)),
 		query,
 		within
 	});
@@ -299,7 +316,7 @@
 	/* Asked a moment after the last key, the answer on its way stopped by the next one. */
 	const ASK_AFTER_MS = 150;
 	$effect(() => {
-		const asked = showing
+		const asked = drawn
 			.filter((facet) => searchedOnTheServer(subject, facet))
 			.map((facet) => [facet, (narrowing[facet] ?? '').trim()] as const)
 			.filter(
@@ -353,7 +370,7 @@
 
 	/* Worked out once per change rather than once per row drawn: a column holds up to 200 values. */
 	const narrowedOf = $derived(
-		Object.fromEntries(showing.map((facet) => [facet, narrowedFrom(facet)]))
+		Object.fromEntries(drawn.map((facet) => [facet, narrowedFrom(facet)]))
 	);
 
 	function narrowed(facet: string): Value[] {
@@ -408,7 +425,7 @@
 		return ['any', 'none'].flatMap((value) => rows.filter((one) => one.value === value));
 	}
 
-	const headsOf = $derived(Object.fromEntries(showing.map((facet) => [facet, headsFrom(facet)])));
+	const headsOf = $derived(Object.fromEntries(drawn.map((facet) => [facet, headsFrom(facet)])));
 
 	function heads(facet: string): Value[] {
 		return headsOf[facet] ?? headsFrom(facet);
@@ -439,6 +456,22 @@
 			unavailable: true
 		}))
 	]);
+
+	/* A phone's rows: the pinned types first, as the chooser lists them, each with what it filters to. */
+	const lines = $derived(
+		pins
+			.order(ORDER.map((one) => ({ value: one.key, label: one.label })))
+			.map(({ value: key, label }) => ({
+				key,
+				label,
+				icon: facetIcon(key, subject),
+				chosen: chosen(key).map((value) => ({
+					value,
+					text: said(key, value),
+					refused: stance(key, value) === 'out'
+				}))
+			}))
+	);
 
 	/** A chooser row's mark: a column's own, or a greyed type's. */
 	function markOf(value: string) {
@@ -495,150 +528,174 @@
 	</li>
 {/snippet}
 
-<BarPanel label="Filter by" row>
-	{#if head}
-		<!-- What the columns are ABOUT, on a row of its own above them. -->
-		<div class="head">{@render head()}</div>
+<!-- What the search says about itself: refused, full, or matching nothing. -->
+{#snippet limits()}
+	{#if refused}
+		<Problem message={refused} />
+	{:else if unreadValues.length > 0}
+		{#each unreadValues as sentence (sentence)}<Problem message={sentence} />{/each}
+	{:else if full === ''}
+		<div role="status"><Note>{none}</Note></div>
+	{:else if carried === facetCounts.most || !asking}
+		<div role="status"><Note>{full}</Note></div>
 	{/if}
-	{#if subject === 'asset' || says}
-		<!-- Kept in sight as the columns scroll: the wall under a tall panel is covered. Its line is
-		     there before it says anything, or at the foot, so a tick never moves a row off the pointer. -->
-		<div class="says" class:kept={says} class:below={subject !== 'asset'}>
-			{#if says}
-				<div class="limit">
-					{#if refused}
-						<Problem message={refused} />
-					{:else if unreadValues.length > 0}
-						{#each unreadValues as sentence (sentence)}<Problem message={sentence} />{/each}
-					{:else if full === ''}
-						<div role="status"><Note>{none}</Note></div>
-					{:else if carried === facetCounts.most || !asking}
-						<div role="status"><Note>{full}</Note></div>
-					{/if}
-				</div>
-			{/if}
+{/snippet}
+
+<!-- What is asked over a filter's list: the span's two days, or the box that filters it. -->
+{#snippet asked(facet: string)}
+	<!-- A date is a span: the field takes the column, and its calendar opens over the panel. -->
+	{#if isASpan(facet)}
+		<div class="when">
+			<Hint heading="Added between" sentence={noSpan ? full : ''} onlyWhy stretch>
+				<DateRange value={span} onchange={setSpan} label="Added between" disabled={noSpan}>
+					{#snippet beside()}
+						{#if span.from || span.to}
+							<Button tone="quiet" onclick={() => onset('added', '')}>Clear</Button>
+						{/if}
+					{/snippet}
+				</DateRange>
+			</Hint>
 		</div>
-	{/if}
-	<Hint heading="Earlier filters" sentence={from === 0 ? GREYED.firstFilters : ''}>
-		<Button
-			tone="ghost"
-			icon="chevron_left"
-			aria-label="Show earlier filters"
-			disabled={from === 0}
-			onclick={() => pageBy(-COLUMNS)}
+	{:else if needsABox(facet)}
+		<NarrowBox
+			value={narrowing[facet] ?? ''}
+			oninput={(event) => (narrowing[facet] = event.currentTarget.value)}
+			label="Filter the {facetLabel(facet, subject)} list"
 		/>
-	</Hint>
+	{/if}
 
-	<!-- The whole block of columns spreads `pointing`, so crossing a gap does not blink the wash. -->
-	<div {...pointing} class="columns">
-		{#each showing as facet, at (at)}
-			{@const isSpan = isASpan(facet)}
-			<section class="column">
-				<div class="asks">
-					<!-- How many this column is filtered by, over its heading. The line is there in every
-					     column before it says anything, so the first pick moves nothing. -->
-					<p class="picked">
-						{pickedCount(facet) > 0 ? `${pickedCount(facet)} chosen` : ''}
-					</p>
-					<!-- The header is a dropdown, so every filter is one click from any column. -->
-					<Select
-						value={facet}
-						{options}
-						label="What this column shows"
-						{pins}
-						portalTo={stage.whatFillsTheWindow}
-						onValueChange={(next) => swap(at, next)}
-					>
-						<!-- The dimension's mark, in the chooser and the heading, taking no width. -->
-						{#snippet preview(option)}
-							{@const mark = markOf(option.value)}
-							<!-- Every heading's mark in the ordinary ink: a heading found nothing on its own. -->
-							{#if mark}
-								<Icon name={mark} size={16} />
-							{/if}
-						{/snippet}
-					</Select>
+	{#if couldNotRead(facet)}
+		<Problem
+			message="{facetLabel(facet, subject)} couldn't be loaded. Reload the page to try again."
+		/>
+	{/if}
+{/snippet}
 
-					<!-- A date is a span: the field takes the column, and its calendar opens over the panel. -->
-					{#if isSpan}
-						<div class="when">
-							<Hint heading="Added between" sentence={noSpan ? full : ''} onlyWhy stretch>
-								<DateRange value={span} onchange={setSpan} label="Added between" disabled={noSpan}>
-									{#snippet beside()}
-										{#if span.from || span.to}
-											<Button tone="quiet" onclick={() => onset('added', '')}>Clear</Button>
-										{/if}
-									{/snippet}
-								</DateRange>
-							</Hint>
-						</div>
-					{:else if needsABox(facet)}
-						<NarrowBox
-							value={narrowing[facet] ?? ''}
-							oninput={(event) => (narrowing[facet] = event.currentTarget.value)}
-							label="Filter the {facetLabel(facet, subject)} list"
-						/>
-					{/if}
+{#snippet rowsOf(facet: string)}
+	<ul>
+		{#each shown(facet) as row (row.value)}
+			{@render valueRow(facet, row)}
+		{/each}
+		{#if shown(facet).length === 0 && !couldNotRead(facet) && !over}
+			<!-- An empty column stays, so the panel never reshuffles. -->
+			<li class="none">
+				{asking
+					? 'Counting\u2026'
+					: isASpan(facet)
+						? matching(total)
+						: (narrowing[facet] ?? '').trim()
+							? 'Nothing matches what you typed.'
+							: emptyColumnSaid(subject, facet)}
+			</li>
+		{/if}
+	</ul>
+{/snippet}
 
-					{#if couldNotRead(facet)}
-						<Problem
-							message="{facetLabel(
-								facet,
-								subject
-							)} couldn't be loaded. Reload the page to try again."
-						/>
-					{/if}
-				</div>
+{#if phoneWidth.yes}
+	<FacetRows rows={lines} {greyed} bind:opened saved={kept.count} editing={kept.editing} {foot}>
+		{#snippet values(facet)}
+			<section class="column whole">
+				{@render asked(facet)}
+				{@render rowsOf(facet)}
+				<ShowMore of={stepsOf(facet)} count={false} />
+			</section>
+		{/snippet}
+	</FacetRows>
+	<!-- At the foot, so a sentence that comes moves no row from under the finger. -->
+	{#if says}<div class="limit under">{@render limits()}</div>{/if}
+{:else}
+	<BarPanel label="Filter by" row>
+		{#if head}
+			<!-- What the columns are ABOUT, on a row of its own above them. -->
+			<div class="head">{@render head()}</div>
+		{/if}
+		{#if subject === 'asset' || says}
+			<!-- Kept in sight as the columns scroll: the wall under a tall panel is covered. Its line is
+			     there before it says anything, or at the foot, so a tick never moves a row off the pointer. -->
+			<div class="says" class:kept={says} class:below={subject !== 'asset'}>
+				{#if says}
+					<div class="limit">
+						{@render limits()}
+					</div>
+				{/if}
+			</div>
+		{/if}
+		<Hint heading="Earlier filters" sentence={from === 0 ? GREYED.firstFilters : ''}>
+			<Button
+				tone="ghost"
+				icon="chevron_left"
+				aria-label="Show earlier filters"
+				disabled={from === 0}
+				onclick={() => pageBy(-COLUMNS)}
+			/>
+		</Hint>
 
-				<div class="listed">
-					<!-- The column scrolls like every region; its ceiling is on this file's own box. -->
-					<div class="column-box">
-						<Scroller>
-							<ul>
-								{#each shown(facet) as row (row.value)}
-									{@render valueRow(facet, row)}
-								{/each}
-								{#if shown(facet).length === 0 && !couldNotRead(facet) && !over}
-									<!-- An empty column stays, so the panel never reshuffles. -->
-									<li class="none">
-										{asking
-											? 'Counting\u2026'
-											: isSpan
-												? matching(total)
-												: (narrowing[facet] ?? '').trim()
-													? 'Nothing matches what you typed.'
-													: emptyColumnSaid(subject, facet)}
-									</li>
+		<!-- The whole block of columns spreads `pointing`, so crossing a gap does not blink the wash. -->
+		<div {...pointing} class="columns">
+			{#each showing as facet, at (at)}
+				<section class="column">
+					<div class="asks">
+						<!-- How many this column is filtered by, over its heading. The line is there in every
+						     column before it says anything, so the first pick moves nothing. -->
+						<p class="picked">
+							{pickedCount(facet) > 0 ? `${pickedCount(facet)} chosen` : ''}
+						</p>
+						<!-- The header is a dropdown, so every filter is one click from any column. -->
+						<Select
+							value={facet}
+							{options}
+							label="What this column shows"
+							{pins}
+							portalTo={stage.whatFillsTheWindow}
+							onValueChange={(next) => swap(at, next)}
+						>
+							<!-- The dimension's mark, in the chooser and the heading, taking no width. -->
+							{#snippet preview(option)}
+								{@const mark = markOf(option.value)}
+								<!-- Every heading's mark in the ordinary ink: a heading found nothing on its own. -->
+								{#if mark}
+									<Icon name={mark} size={16} />
 								{/if}
-							</ul>
-						</Scroller>
+							{/snippet}
+						</Select>
+
+						{@render asked(facet)}
 					</div>
 
-					<!-- Expands IN PLACE and in steps, never a sheet over the results. -->
-					<ShowMore of={stepsOf(facet)} count={false} />
-				</div>
-			</section>
-		{/each}
-	</div>
+					<div class="listed">
+						<!-- The column scrolls like every region; its ceiling is on this file's own box. -->
+						<div class="column-box">
+							<Scroller>
+								{@render rowsOf(facet)}
+							</Scroller>
+						</div>
 
-	<Hint
-		heading="Further filters"
-		sentence={from >= ORDER.length - COLUMNS ? GREYED.lastFilters : ''}
-	>
-		<Button
-			tone="ghost"
-			icon="chevron_right"
-			aria-label="Show further filters"
-			disabled={from >= ORDER.length - COLUMNS}
-			onclick={() => pageBy(COLUMNS)}
-		/>
-	</Hint>
+						<!-- Expands IN PLACE and in steps, never a sheet over the results. -->
+						<ShowMore of={stepsOf(facet)} count={false} />
+					</div>
+				</section>
+			{/each}
+		</div>
 
-	<!-- Under the columns, inside the same panel (`SavedFilters`); nothing when the host offers none. -->
-	{#if foot}
-		<div class="foot">{@render foot()}</div>
-	{/if}
-</BarPanel>
+		<Hint
+			heading="Further filters"
+			sentence={from >= ORDER.length - COLUMNS ? GREYED.lastFilters : ''}
+		>
+			<Button
+				tone="ghost"
+				icon="chevron_right"
+				aria-label="Show further filters"
+				disabled={from >= ORDER.length - COLUMNS}
+				onclick={() => pageBy(COLUMNS)}
+			/>
+		</Hint>
+
+		<!-- Under the columns, inside the same panel (`SavedFilters`); nothing when the host offers none. -->
+		{#if foot}
+			<div class="foot">{@render foot()}</div>
+		{/if}
+	</BarPanel>
+{/if}
 
 <style>
 	/* Every column is one track; the calendar floats over the panel. */
@@ -674,6 +731,12 @@
 
 	.limit :global(.note) {
 		max-inline-size: none;
+	}
+
+	.limit.under {
+		position: sticky;
+		inset-block-end: 0;
+		background: var(--sift-surface-2);
 	}
 
 	/* The height of the line, or taking a filter off a refused search would move the rows. */
@@ -766,6 +829,13 @@
 		max-block-size: var(--drop-list-cap);
 	}
 
+	/* One filter's values, the width of the phone's sheet, which is what scrolls them. */
+	.whole {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+
 	/* The presses under a long column, centred under it. */
 	.column :global(.show-more) {
 		justify-content: center;
@@ -791,13 +861,6 @@
 	@media (max-width: 767px) {
 		.column :global(.value) {
 			min-block-size: var(--touch-target);
-		}
-
-		/* One inset on the phone's sheet: the head, the foot and the columns end at one right edge. */
-		.head,
-		.says,
-		.foot {
-			padding-inline: var(--space-4);
 		}
 	}
 

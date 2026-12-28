@@ -12,6 +12,24 @@ vi.mock('$lib/shell/session.svelte', () => ({
 	}
 }));
 
+const server = vi.hoisted(() => ({ totals: {} as Record<string, number>, asked: [] as unknown[] }));
+
+vi.mock('$lib/api/client', async (real) => {
+	const actual = await real<typeof import('$lib/api/client')>();
+	return {
+		...actual,
+		api: {
+			...actual.api,
+			get: async (path: string, options?: unknown) => {
+				server.asked.push([path, options]);
+				if (!(path in server.totals)) throw new Error('not answering');
+				return { items: [], total: server.totals[path] };
+			}
+		}
+	};
+});
+
+const { libraryChanges } = await import('$lib/library/changes.svelte');
 const Page = (await import('./+page.svelte')).default;
 
 let host: HTMLElement | undefined;
@@ -21,6 +39,8 @@ afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
 	host?.remove();
+	server.totals = {};
+	server.asked = [];
 });
 
 function open(admin: boolean): HTMLAnchorElement[] {
@@ -60,6 +80,24 @@ describe('the Library list', () => {
 
 		expect(hrefs).not.toContain('/organize');
 		expect(hrefs).toContain('/hidden');
+	});
+
+	it('ends a row with how many are there, and says nothing for a list it could not read', async () => {
+		server.totals = { '/people': 1470, '/assets': 12 };
+		open(true);
+		const count = (href: string) =>
+			host!.querySelector(`a[href="${href}"] .count`)?.textContent ?? null;
+		await vi.waitFor(() => expect(count('/people')).toBe('1,470'));
+		expect(count('/favorites')).toBe('12');
+		expect(server.asked).toContainEqual([
+			'/assets',
+			{ query: { fav: 'yes', limit: 1, offset: 0 } }
+		]);
+		expect([count('/tags'), count('/organize')]).toEqual([null, null]);
+
+		server.totals = { '/people': 1471, '/assets': 12 };
+		libraryChanges.changed();
+		await vi.waitFor(() => expect(count('/people')).toBe('1,471'), { timeout: 4000 });
 	});
 
 	it('is titled with its tab', () => {
