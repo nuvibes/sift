@@ -18,8 +18,8 @@ Each verified file is landed in a task of its own, outside the session's tasks, 
 or a cancel never stops a file between its copy into the library and the lines that name the swap
 (the `added` line, the count, `swap_landed_as`). When either side ends early, the end adds every
 file received whole and checked before it writes the receipt (`land_the_rest`), bounded in time
-and cut short by Sift stopping or a full disk; only files part-way through, and what that cut
-short, stay staged. Every ping from a side that receives says how many of the files it took are
+and cut short by Sift stopping or a full disk; only files part-way through, what that cut short,
+and what a library folder out of reach could not take stay staged. Every ping from a side that receives says how many of the files it took are
 added (`added`), and the sending side shows it beside what it sent: a swap is finished there only
 once the other side says `done`, after the last file is added.
 
@@ -42,6 +42,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from sift.kernel import lanes
+from sift.kernel.content.library import FolderNotAnswering, NotWritable
 from sift.kernel.destination import resolve_destination
 from sift.kernel.ingress import NoDestination
 from sift.kernel.jobs import retrying
@@ -742,6 +743,9 @@ class _Receiving(_Figures):
                 log.info("swap.disk_full", swap=live.short_id, landing=True)
                 live.spawn(live.end(DISK_FULL), "end")
                 return
+            # The folder's fault, not the file's: what was received stays staged, with its manifest,
+            # so a later swap with the same device adds it and nothing crosses again.
+            kept_staged = isinstance(error, _FOLDER_OUT_OF_REACH)
             self.refusals[index] = _refused_why(error)
             # The file is counted as failed and the swap goes on. The type only: a landing's
             # message can carry a path, and this line is about a session.
@@ -755,6 +759,11 @@ class _Receiving(_Figures):
                     await live.owner.store.drop_manifest(live.id, self.key_of(index))
             self.landing.task_done()
             self.check_resolved()
+
+
+#: What a landing raises when the library folder it adds to stopped answering, is gone from where
+#: Sift last saw it, or may not be written to.
+_FOLDER_OUT_OF_REACH = (lanes.StoppedAnswering, FolderNotAnswering, NotWritable, NoDestination)
 
 
 def _nothing() -> None:

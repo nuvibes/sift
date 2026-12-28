@@ -11,6 +11,8 @@ from typing import Any
 import pytest
 
 from sift.kernel import lanes
+from sift.kernel.content.library import FolderNotAnswering, FolderSilent
+from sift.kernel.ingress import NoDestination
 from sift.slices.swap.ingest import Landed, LandingSession
 from sift.slices.swap.live import Watchdog, _Live
 from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferedPerson
@@ -91,6 +93,7 @@ class _Landing:
         self.order: list[str] = []
         self.release: dict[str, asyncio.Event] = {}
         self.fail: set[str] = set()
+        self.why: Exception = RuntimeError("refused")
 
     def let_go(self, key: str) -> None:
         self.release.setdefault(key, asyncio.Event()).set()
@@ -105,7 +108,7 @@ class _Landing:
         finally:
             self.running.discard(key)
         if key in self.fail:
-            raise RuntimeError("refused")
+            raise self.why
         return Landed(
             asset_id=f"a-{key}",
             location_id="l",
@@ -218,3 +221,34 @@ async def test_a_first_file_that_fails_leaves_the_next_of_theirs_to_go_first(
         landing.cancel()
     assert side.failed_files == {0} and side.done_files == {1, 2}
     assert side.refusals == {0: "landing"}
+
+
+@pytest.mark.parametrize(
+    ("why", "stays"),
+    [
+        (lanes.StoppedAnswering(Path("shelf"), "shelf"), True),
+        (FolderNotAnswering("the folder is not answering"), True),
+        (FolderSilent("the drive is not answering"), True),
+        (NoDestination("the folder is gone"), True),
+        (RuntimeError("refused"), False),
+    ],
+    ids=["read given up on", "folder not answering", "drive silent", "folder gone", "the file"],
+)
+async def test_a_file_whose_folder_is_out_of_reach_stays_staged_for_a_later_swap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, why: Exception, stays: bool
+) -> None:
+    monkeypatch.setattr(lanes, "reads_at_once", lambda path: 1)
+    land = _Landing()
+    land.why = why
+    land.fail.add("k0")
+    land.let_go("k0")
+    side = _Side(land, [[]], SimpleNamespace(library=_Library(str(tmp_path))))
+    landing = await _started(side, tmp_path)
+    try:
+        await asyncio.wait_for(side.landing.join(), EVENTUALLY_SECONDS)
+    finally:
+        landing.cancel()
+    assert (tmp_path / "staged-0.part").exists() is stays
+    assert side.store.dropped == ([] if stays else ["k0"])
+    assert side.failed_files == {0} and side.refusals == {0: "landing"}
+    assert side.resolved, "the swap goes on to its end"
