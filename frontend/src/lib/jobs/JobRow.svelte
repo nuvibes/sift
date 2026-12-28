@@ -123,13 +123,15 @@
 		<!-- A download's row points at the Downloads screen (`?job=`), which knows its Site. A step
 		     is titled and worded as a top row is, so a finished one stops saying what it did. -->
 		{#if job.type === 'download'}
-			<a class="what opens" href="/downloads?job={job.id}"><FileName name={subjectOf(job)} /></a>
+			<a class="what opens word-link" href="/downloads?job={job.id}">
+				<FileName name={subjectOf(job)} />
+			</a>
 		{:else if state === 'done' && fileOf(job)}
 			<!-- A finished row's result is what somebody wants to look at, and the name is what
 			     they reach for. Bound out of the block so the handler closes over a string. -->
 			{@const opened = fileOf(job) ?? ''}
 			<a
-				class="what opens"
+				class="what opens word-link"
 				href="/asset/{opened}"
 				onclick={(event) => openAssetInstead(event, opened)}
 			>

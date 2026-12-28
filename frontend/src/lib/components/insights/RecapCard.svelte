@@ -457,6 +457,8 @@
 		--lead-cover: var(--story-lead-cover);
 		--chart-mark-gap: var(--story-chart-mark-gap);
 		--page-measure: var(--story-page-measure);
+		/* A story card is one picture at every width: its rows take no finger's floor. */
+		--ranked-row: auto;
 		padding: var(--space-6);
 		gap: var(--space-4);
 	}

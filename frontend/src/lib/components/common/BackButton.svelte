@@ -76,9 +76,11 @@
 			background var(--dur-instant) var(--ease);
 	}
 
-	.back:hover {
-		background: var(--sift-surface-3);
-		color: var(--sift-ink);
+	@media (hover: hover) {
+		.back:hover {
+			background: var(--sift-surface-3);
+			color: var(--sift-ink);
+		}
 	}
 
 	.back:focus-visible {

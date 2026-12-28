@@ -9,6 +9,7 @@ import EntityCounts from './EntityCounts.svelte';
 import SOURCE from './EntityCounts.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import { cellSaid, type CountCell } from './entity-counts';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 let instance: ReturnType<typeof mount> | null = null;
 
@@ -16,6 +17,7 @@ afterEach(() => {
 	removeStyles();
 	if (instance) unmount(instance);
 	instance = null;
+	phoneWidth.yes = false;
 	document.body.innerHTML = '';
 });
 
@@ -42,6 +44,27 @@ describe('the "+n" at the end of a folded row', () => {
 		const shown = (more.textContent ?? '').trim();
 		expect(shown).toMatch(/^\+\d+$/);
 		expect(more.getAttribute('aria-label')?.startsWith(`${shown} more`)).toBe(true);
+	});
+});
+
+describe('the counts at a phone width', () => {
+	const cells = [cell('loops', 'Loops', 3), cell('sites', 'Sites', 4)];
+
+	it('are marks on a wall card, each still saying what it counts', () => {
+		phoneWidth.yes = true;
+		const host = draw({ cells, fold: '/tags/t-1' });
+		expect(host.querySelector('a')).toBeNull();
+		const marks = [...host.querySelectorAll('.count')];
+		expect(marks.map((one) => one.getAttribute('role'))).toEqual(['img', 'img', 'img']);
+		expect(marks[0].getAttribute('aria-label')).toBe('Loops: 3');
+		expect(marks.some((one) => one.hasAttribute('href'))).toBe(false);
+	});
+
+	it('stay links on a wide window, and anywhere but a wall card', () => {
+		expect(draw({ cells, fold: '/tags/t-1' }).querySelectorAll('a.count')).toHaveLength(3);
+		if (instance) unmount(instance);
+		phoneWidth.yes = true;
+		expect(draw({ cells }).querySelectorAll('a.count')).toHaveLength(2);
 	});
 });
 

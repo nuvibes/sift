@@ -211,6 +211,34 @@
 		text-decoration-color: currentColor;
 	}
 
+	/* On a phone the row is the press: the name's link reaches over all of it, from under the
+	   bar's layer up. */
+	@media (max-width: 767px) {
+		li {
+			isolation: isolate;
+			min-block-size: var(--ranked-row, var(--touch-target));
+		}
+
+		.first {
+			position: relative;
+		}
+
+		.share {
+			z-index: -1;
+		}
+
+		.name,
+		.name :global(a) {
+			position: static;
+		}
+
+		.name :global(a)::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+		}
+	}
+
 	.figure {
 		flex: none;
 		font-variant-numeric: tabular-nums;

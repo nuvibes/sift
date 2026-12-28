@@ -49,7 +49,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: var(--space-half);
-		/* 44 is the smallest a finger reliably hits. Nothing tappable goes under it. */
+		/* Over a finger's size (`--touch-target`): the glyph, the gap and the word. */
 		min-height: var(--tab-bar-height);
 		color: var(--sift-ink-2);
 		text-decoration: none;

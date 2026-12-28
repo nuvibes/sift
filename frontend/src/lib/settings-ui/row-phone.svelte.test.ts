@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 import labelledSource from '$lib/components/common/LabelledRow.svelte?raw';
+import Switch from '$lib/components/common/Switch.svelte';
+import switchSource from '$lib/components/common/Switch.svelte?raw';
 import ActionRow from './ActionRow.svelte';
 import actionSource from './ActionRow.svelte?raw';
 
@@ -14,7 +16,7 @@ const PHONE = '@media (max-width: 767px)';
 /** The stylesheet as a window under the phone width applies it. */
 function atPhoneWidth(source: string): string {
 	expect(source, 'the row has no phone-width rule').toContain(PHONE);
-	return source.replace(PHONE, '@media screen');
+	return source.replaceAll(PHONE, '@media screen');
 }
 
 let drawn: ReturnType<typeof mount> | undefined;
@@ -35,6 +37,23 @@ function labelled(props: { wide?: boolean; looseColumn?: boolean } = {}): HTMLEl
 			children: createRawSnippet(() => ({ render: () => '<span>a control</span>' })),
 			...props
 		}
+	});
+	flushSync();
+	return document.body.querySelector<HTMLElement>('.row')!;
+}
+
+/** A row holding a switch, and a button beside it where asked. */
+function switched(beside = false): HTMLElement {
+	const children = createRawSnippet(() => ({
+		render: () => `<span>${beside ? '<button>Check now</button>' : ''}</span>`,
+		setup: (holder) => {
+			const one = mount(Switch, { target: holder, props: { label: 'Ask first' } });
+			return () => void unmount(one);
+		}
+	}));
+	drawn = mount(LabelledRow, {
+		target: document.body,
+		props: { label: 'Ask first', help: 'Asks before it goes.', disclosure: 'More.', children }
 	});
 	flushSync();
 	return document.body.querySelector<HTMLElement>('.row')!;
@@ -70,6 +89,43 @@ describe('LabelledRow', () => {
 			expect(getComputedStyle(control).justifyContent).toBe('flex-start');
 		});
 	}
+});
+
+describe('a row whose one control is a switch', () => {
+	const drawAtPhone = (beside = false) => {
+		const row = switched(beside);
+		applyStyles(atPhoneWidth(switchSource));
+		applyStyles(atPhoneWidth(labelledSource), row);
+		return row;
+	};
+
+	it('stands the switch at its end and makes the whole row its press', () => {
+		const row = drawAtPhone();
+		expect(getComputedStyle(row).gridTemplateColumns).toBe('minmax(0, 1fr) auto');
+		expect(getComputedStyle(row).position).toBe('relative');
+		/* The ring is placed against the row: nothing between the two is positioned. */
+		expect(getComputedStyle(row.querySelector('.switch')!).position).toBe('static');
+		expect(getComputedStyle(row.querySelector('.control')!).position).not.toBe('relative');
+		expect(labelledSource).toMatch(/:global\(\.switch\)::before \{\s*inset: 0;/);
+	});
+
+	it('keeps "More about this" its own press, over the ring', () => {
+		const fold = getComputedStyle(drawAtPhone().querySelector('.fold')!);
+		expect(fold.position).toBe('relative');
+		expect(fold.zIndex).toBe('1');
+	});
+
+	it('leaves a switch beside another press its own reach, under the name', () => {
+		const row = drawAtPhone(true);
+		expect(getComputedStyle(row).gridTemplateColumns).toBe('minmax(0, 1fr)');
+		expect(getComputedStyle(row.querySelector('.switch')!).position).toBe('relative');
+	});
+
+	it('changes nothing on a desktop window', () => {
+		const row = switched();
+		applyStyles(labelledSource, row);
+		expect(getComputedStyle(row).gridTemplateColumns).toContain('--settings-control-col');
+	});
 });
 
 describe('ActionRow', () => {

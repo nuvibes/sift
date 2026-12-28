@@ -155,6 +155,7 @@
 	@media (max-width: 767px) {
 		.choice {
 			min-block-size: var(--touch-target);
+			user-select: none;
 		}
 	}
 

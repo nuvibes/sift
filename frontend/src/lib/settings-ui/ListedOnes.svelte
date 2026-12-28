@@ -101,7 +101,10 @@
 							{@const id = one.id}
 							<AssetLink {id}>{one.name}</AssetLink>
 						{:else}
-							<a class="folder" href={hrefOfPiece(pieceOf(thing(kind, one.id, one.name)))}>
+							<a
+								class="folder word-link"
+								href={hrefOfPiece(pieceOf(thing(kind, one.id, one.name)))}
+							>
 								{one.name}
 							</a>
 						{/if}

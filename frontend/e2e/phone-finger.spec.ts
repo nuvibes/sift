@@ -18,7 +18,7 @@ const PHONES = [
 	{ width: 360, height: 800 }
 ] as const;
 
-const FINGER = 44;
+const FINGER = 48;
 /** How tall a phone's browser toolbar is. */
 const TOOLBAR = 56;
 
@@ -287,7 +287,9 @@ for (const width of [412, 360, 320]) {
 		for (const [at, one] of boxes.entries()) {
 			expect(one.left, `${one.name} starts off the screen`).toBeGreaterThanOrEqual(0);
 			expect(one.right, `${one.name} runs off the screen`).toBeLessThanOrEqual(width);
-			expect(one.wide, `${one.name} is narrower than a finger`).toBeGreaterThanOrEqual(FINGER);
+			expect(one.wide, `${one.name} is narrower than a finger`).toBeGreaterThanOrEqual(
+				Math.min(FINGER, Math.floor(width / 7))
+			);
 			expect(one.height, `${one.name} is lower than a finger`).toBeGreaterThanOrEqual(FINGER);
 			if (at > 0) {
 				expect(one.left, `${one.name} runs into the press before it`).toBeGreaterThanOrEqual(

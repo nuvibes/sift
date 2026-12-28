@@ -190,11 +190,11 @@
 			</s>{:else if piece.kind === 'asset' && href}<AssetLink id={piece.id ?? ''}>
 				{piece.text}
 			</AssetLink>{:else if href}<a
-				class="named"
+				class="named word-link"
 				{href}
 				onclick={(event) => followSetting(event, href)}
 			>
-				{piece.text}
+				<span>{piece.text}</span>
 			</a>{:else}{piece.text}{/if}{/each}{/snippet}
 
 <!-- The blocks after the line are joined to it with no space between, so a line drawn inside a
@@ -304,6 +304,21 @@
 	.away:focus-visible {
 		color: var(--hover-ink);
 		text-decoration-color: currentColor;
+	}
+
+	/* A finger's reach on a phone. The two under the line stand close together, so each takes the
+	   height itself; the fold's words in the line stand over the rings of the links beside it. */
+	@media (max-width: 767px) {
+		.each summary,
+		.away {
+			margin-block: 0;
+			padding-block: calc((var(--touch-target) - 1lh) / 2);
+		}
+
+		.line :global(.link > .label) {
+			position: relative;
+			z-index: 1;
+		}
 	}
 
 	.group {

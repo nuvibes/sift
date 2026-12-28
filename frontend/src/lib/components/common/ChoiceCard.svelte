@@ -114,8 +114,10 @@
 			background var(--dur-instant) var(--ease);
 	}
 
-	.card:hover {
-		border-color: var(--sift-ink-3);
+	@media (hover: hover) {
+		.card:hover {
+			border-color: var(--sift-ink-3);
+		}
 	}
 
 	.card[aria-checked='true'],
@@ -135,10 +137,12 @@
 		color: var(--sift-ink-2);
 	}
 
-	.card.dense:hover {
-		border-color: var(--sift-line);
-		background: var(--sift-surface-3);
-		color: var(--sift-ink);
+	@media (hover: hover) {
+		.card.dense:hover {
+			border-color: var(--sift-line);
+			background: var(--sift-surface-3);
+			color: var(--sift-ink);
+		}
 	}
 
 	.card.dense[aria-checked='true'],

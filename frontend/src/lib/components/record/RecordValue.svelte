@@ -286,6 +286,31 @@
 		overflow-wrap: anywhere;
 	}
 
+	/* A row a finger tall each on a phone; the clipped one gives its padding back. */
+	@media (max-width: 767px) {
+		.links {
+			gap: 0;
+		}
+
+		.links a,
+		.one-link {
+			display: block;
+			padding-block: calc((var(--touch-target) - 1lh) / 2);
+		}
+
+		.one-link {
+			margin-block: calc((1lh - var(--touch-target)) / 2);
+		}
+
+		.one-link a {
+			display: block;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			margin-block: calc((1lh - var(--touch-target)) / 2);
+			padding-block: calc((var(--touch-target) - 1lh) / 2);
+		}
+	}
+
 	/*
 	 * The site's mark, `1lh` tall, inline on the first line so the address still wraps as before.
 	 */

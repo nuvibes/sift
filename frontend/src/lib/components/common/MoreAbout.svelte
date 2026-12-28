@@ -60,9 +60,23 @@
 			text-decoration-color var(--dur-instant) var(--ease);
 	}
 
-	summary:hover {
-		color: var(--hover-ink);
-		text-decoration-color: currentColor;
+	@media (hover: hover) {
+		summary:hover {
+			color: var(--hover-ink);
+			text-decoration-color: currentColor;
+		}
+	}
+
+	/* A finger's height on a phone, the padding given back as margin; open, what follows is clear. */
+	@media (max-width: 767px) {
+		summary {
+			padding-block: calc((var(--touch-target) - 1lh) / 2);
+			margin-block: calc((1lh - var(--touch-target)) / 2);
+		}
+
+		.more[open] > summary {
+			margin-block-end: 0;
+		}
 	}
 
 	.more :global(p) {

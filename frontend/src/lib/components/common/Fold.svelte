@@ -182,14 +182,28 @@
 			text-decoration-color var(--dur-instant) var(--ease);
 	}
 
-	.fold > summary:hover {
-		color: var(--hover-ink);
-		text-decoration-color: currentColor;
+	@media (hover: hover) {
+		.fold > summary:hover {
+			color: var(--hover-ink);
+			text-decoration-color: currentColor;
+		}
 	}
 
 	.fold > summary:focus-visible {
 		outline: none;
 		box-shadow: var(--focus-ring);
+	}
+
+	/* A finger's height on a phone, the padding given back as margin; open, what follows is clear. */
+	@media (max-width: 767px) {
+		.fold > summary {
+			padding-block: calc((var(--touch-target) - 1lh) / 2);
+			margin-block: calc((1lh - var(--touch-target)) / 2);
+		}
+
+		.fold[open] > summary {
+			margin-block-end: 0;
+		}
 	}
 
 	/* What is behind the words stands one gap under them; it is drawn only while open. */

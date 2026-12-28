@@ -47,8 +47,8 @@
 	}
 </script>
 
-<a class="setting-link" {href} onclick={follow}>
-	{@render children()}
+<a class="setting-link word-link" {href} onclick={follow}>
+	<span>{@render children()}</span>
 </a>
 
 <style>
@@ -66,19 +66,5 @@
 	.setting-link:hover,
 	.setting-link:focus-visible {
 		text-decoration: underline;
-	}
-
-	/* A finger's reach on a phone, as a link-tone Button draws it. */
-	@media (max-width: 767px) {
-		.setting-link {
-			position: relative;
-		}
-
-		.setting-link::after {
-			content: '';
-			position: absolute;
-			inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
-			inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
-		}
 	}
 </style>

@@ -7,6 +7,7 @@
 	 */
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import {
 		cellFigure,
 		cellSaid,
@@ -28,6 +29,9 @@
 	}
 
 	let { name, cells, fold, worded = false }: Props = $props();
+
+	/* On a phone's wall card the counts are marks and the card is the one press. */
+	const pressed = $derived(fold === undefined || !phoneWidth.yes);
 
 	/* No number is a dash: a nought would be a claim, a blank a failure. */
 	const NOTHING = '—';
@@ -93,9 +97,11 @@
 		<!-- Each pair a glyph and a number, named by a tooltip in the tab's own words. -->
 		<span class="cell" class:aside={!standing(cell.id)} data-cell={cell.id}>
 			<Tooltip label={cell.label}>
-				<a
+				<svelte:element
+					this={pressed ? 'a' : 'span'}
 					class="count"
-					href={cell.href}
+					href={pressed ? cell.href : undefined}
+					role={pressed ? undefined : 'img'}
 					aria-label={worded
 						? (cellSaid(cell) ?? `${cell.label}: not known`)
 						: `${cell.label}: ${cellFigure(cell) ?? 'not known'}`}
@@ -106,7 +112,7 @@
 							? (cellSaid(cell) ?? `${cell.label} ${NOTHING}`)
 							: (cellFigure(cell) ?? NOTHING)}
 					</span>
-				</a>
+				</svelte:element>
 			</Tooltip>
 		</span>
 	{/each}
@@ -116,13 +122,15 @@
 		-->
 		<span class="cell" class:aside={folded.length === 0} data-more>
 			<Tooltip label={holds || name}>
-				<a
+				<svelte:element
+					this={pressed ? 'a' : 'span'}
 					class="count"
-					href={fold}
+					href={pressed ? fold : undefined}
+					role={pressed ? undefined : 'img'}
 					aria-label={holds ? `+${counted(more)} more: ${holds}` : `+${counted(more)} more`}
 				>
 					<span class="figure">+{counted(more)}</span>
-				</a>
+				</svelte:element>
 			</Tooltip>
 		</span>
 	{/if}

@@ -893,9 +893,10 @@
 	}
 
 	/* A phone's bar: one line of equal columns the width of the screen, as the selection bar's, the
-	   marks' group opened into the row. No gap or inset: seven fingers are all but 320px. A column
+	   marks' group opened into the row. No gap or inset: seven fingers are more than 320px. A column
 	   grows only for a figure too wide for it. */
 	.acts.fills {
+		container-type: inline-size;
 		flex-wrap: nowrap;
 		block-size: var(--topbar-height);
 		margin-block-start: 0;
@@ -912,8 +913,9 @@
 		display: contents;
 	}
 
+	/* Seven to the line, so on the narrowest phone each gives way to its share of the bar. */
 	.acts.fills :global(button) {
-		min-inline-size: var(--touch-target);
+		min-inline-size: min(var(--touch-target), calc(100cqi / 7));
 		min-block-size: var(--touch-target);
 		justify-content: center;
 		gap: var(--space-1);

@@ -236,7 +236,9 @@
 		{:else if part.kind === 'code'}
 			<code>{part.text}</code>
 		{:else if part.kind === 'link'}
-			<a href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>
+			<a class="word-link" href={part.href} target="_blank" rel="noopener noreferrer">
+				<span>{part.text}</span>
+			</a>
 		{:else}
 			{part.text}
 		{/if}
@@ -410,7 +412,12 @@
 			{/if}
 			<div class="about-notice">
 				{#if current.release_page}
-					<a class="small" href={current.release_page} target="_blank" rel="noopener noreferrer">
+					<a
+						class="small word-link"
+						href={current.release_page}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
 						{COPY.releasePage}
 					</a>
 				{/if}
@@ -456,13 +463,15 @@
 <!-- THE FOOT: the licence and the source, for everybody. -->
 <SettingGroup id="updates.license" heading={COPY.license.heading} help={COPY.license.help}>
 	<FactRow label={COPY.license.label}>
-		<a href={LICENSE_URL} target="_blank" rel="noreferrer">{COPY.license.name}</a>
+		<a class="word-link" href={LICENSE_URL} target="_blank" rel="noreferrer">{COPY.license.name}</a>
 	</FactRow>
 	<FactRow label={COPY.license.source}>
-		<a href={SOURCE_URL} target="_blank" rel="noreferrer">{SOURCE_URL}</a>
+		<a class="word-link" href={SOURCE_URL} target="_blank" rel="noreferrer">{SOURCE_URL}</a>
 	</FactRow>
 	<FactRow label={COPY.license.notices} help={COPY.license.noticesHelp}>
-		<a href={NOTICES_URL} target="_blank" rel="noreferrer">{COPY.license.noticesLink}</a>
+		<a class="word-link" href={NOTICES_URL} target="_blank" rel="noreferrer">
+			{COPY.license.noticesLink}
+		</a>
 	</FactRow>
 </SettingGroup>
 

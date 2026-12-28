@@ -63,4 +63,11 @@
 		color: inherit;
 		text-align: start;
 	}
+
+	/* What it holds is text to copy, so a finger's hold may still select it. */
+	@media (max-width: 767px) {
+		:global(button.pressable.copyable) {
+			user-select: text;
+		}
+	}
 </style>

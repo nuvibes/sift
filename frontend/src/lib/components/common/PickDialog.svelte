@@ -594,8 +594,10 @@
 		background: linear-gradient(90deg, var(--sift-warn), var(--sift-ok));
 	}
 
-	.rows button:hover {
-		background: var(--sift-surface-4);
+	@media (hover: hover) {
+		.rows button:hover {
+			background: var(--sift-surface-4);
+		}
 	}
 
 	/* Refused: no hover ground, the mark and reason in the danger tone. */

@@ -286,6 +286,42 @@
 			text-align: start;
 		}
 	}
+
+	/* A row whose one control is a switch: on a phone the switch stands at its end and the whole
+	   row is its press. The switch's own ring reaches over the row, so a press anywhere is a press
+	   on the button; what the row holds to press besides it stands over the ring. */
+	@media (max-width: 767px) {
+		.row:has(> .control :global(.switch)):not(:has(> .control :global(button:not(.switch)))) {
+			position: relative;
+			isolation: isolate;
+			grid-template-columns: minmax(0, 1fr) auto;
+			column-gap: var(--space-4);
+		}
+
+		.row:not(:has(> .control :global(button:not(.switch)))) > .control:has(:global(.switch)) {
+			grid-area: 1 / 2;
+			align-self: center;
+		}
+
+		.row:not(:has(> .control :global(button:not(.switch)))) > .control :global(.wrap),
+		.row:not(:has(> .control :global(button:not(.switch)))) > .control :global(.switch) {
+			position: static;
+		}
+
+		.row:not(:has(> .control :global(button:not(.switch)))) > .control :global(.switch)::before {
+			inset: 0;
+		}
+
+		.row:has(> .control :global(.switch)) > :is(.fold, .foot) {
+			grid-column: 1 / -1;
+		}
+
+		.row:has(> .control :global(.switch)) :is(.fold, .foot :global(:is(a, button, summary))) {
+			position: relative;
+			z-index: 1;
+		}
+	}
+
 	/* PathCopy places itself in the gutter of whatever carries this class. */
 	.path-host {
 		position: relative;

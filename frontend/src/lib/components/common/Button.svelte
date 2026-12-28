@@ -261,6 +261,11 @@
 
 	/* A finger's reach on a phone through Pressable's ring, for small presses and word tones. */
 	@media (max-width: 767px) {
+		/* A finger's hold never selects a press's own words. */
+		.btn {
+			user-select: none;
+		}
+
 		/* No weight, so a button placed absolutely keeps its placing. */
 		:where(.btn.small, .quiet, .link) {
 			position: relative;
@@ -343,11 +348,19 @@
 	}
 
 	/* The red ground is the one the layers mix into, so hover and press answer as on every tone. */
-	.danger-quiet:hover:not(:disabled),
 	.danger-quiet:focus-visible:not(:disabled) {
 		--btn-ground: var(--sift-bad-bg);
 		border-color: var(--sift-bad);
 		color: var(--sift-bad-text);
+	}
+
+	/* Only where something points: a finger would leave the red behind on the last one pressed. */
+	@media (hover: hover) {
+		.danger-quiet:hover:not(:disabled) {
+			--btn-ground: var(--sift-bad-bg);
+			border-color: var(--sift-bad);
+			color: var(--sift-bad-text);
+		}
 	}
 
 	/* The same with no box, among bare icon buttons. */
@@ -356,10 +369,16 @@
 		color: var(--sift-ink-2);
 	}
 
-	.danger-ghost:hover:not(:disabled),
 	.danger-ghost:focus-visible:not(:disabled) {
 		--btn-ground: var(--sift-bad-bg);
 		color: var(--sift-bad-text);
+	}
+
+	@media (hover: hover) {
+		.danger-ghost:hover:not(:disabled) {
+			--btn-ground: var(--sift-bad-bg);
+			color: var(--sift-bad-text);
+		}
 	}
 
 	.btn:disabled {

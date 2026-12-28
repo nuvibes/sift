@@ -92,7 +92,7 @@ describe('the tab strip', () => {
 		   its `:hover` taken out and asked whether it could reach the current tab. */
 		draw('tags');
 		const css = compile(source, { filename: 'Tabs.svelte', css: 'external' }).css?.code ?? '';
-		const hovers = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]
+		const hovers = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
 			.filter((rule) => rule[1].includes(':hover') && /color/.test(rule[2]))
 			.flatMap((rule) => rule[1].split(','))
 			.filter((one) => one.includes(':hover'))

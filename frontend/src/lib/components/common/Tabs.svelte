@@ -662,6 +662,7 @@
 			position: relative;
 			min-inline-size: calc(var(--touch-target) - var(--space-4));
 			text-align: center;
+			user-select: none;
 		}
 
 		.tab::after {
@@ -698,9 +699,11 @@
 	}
 
 	/* Hover raises the rule in the quiet ink, never on the tab you are on. */
-	.tab:not(.here):hover:not(:disabled) {
-		color: var(--sift-ink-2);
-		border-block-end-color: var(--sift-line-strong);
+	@media (hover: hover) {
+		.tab:not(.here):hover:not(:disabled) {
+			color: var(--sift-ink-2);
+			border-block-end-color: var(--sift-line-strong);
+		}
 	}
 
 	.tab:focus-visible {

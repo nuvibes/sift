@@ -437,6 +437,27 @@
 		border-block-end: 0;
 	}
 
+	/* On a phone the whole row is its switch's press, under the grip (see `LabelledRow`). */
+	@media (max-width: 767px) {
+		.rows li {
+			position: relative;
+			isolation: isolate;
+		}
+
+		.rows li :global(.switch) {
+			position: static;
+		}
+
+		.rows li :global(.switch)::before {
+			inset: 0;
+		}
+
+		.rows :global(.handle) {
+			position: relative;
+			z-index: 1;
+		}
+	}
+
 	/* The row being carried. Dimmed rather than taken out: the space it will come back to is
 	   what makes the rest of the list readable while it moves. */
 	.rows li.carrying {

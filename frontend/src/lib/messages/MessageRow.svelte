@@ -101,9 +101,14 @@
 		transition: background-color var(--dur-instant) var(--ease);
 	}
 
-	.message:hover,
 	.message:focus-within {
 		background-color: var(--sift-surface-3);
+	}
+
+	@media (hover: hover) {
+		.message:hover {
+			background-color: var(--sift-surface-3);
+		}
 	}
 
 	/* The row's way in: everything but its answers, a target as tall as a finger needs. */

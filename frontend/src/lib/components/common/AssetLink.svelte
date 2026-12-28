@@ -31,8 +31,12 @@
 	let { id, children, extra = '' }: Props = $props();
 </script>
 
-<a class="asset-link {extra}" href="/asset/{id}" onclick={(event) => openAssetInstead(event, id)}>
-	{@render children()}
+<a
+	class="asset-link word-link {extra}"
+	href="/asset/{id}"
+	onclick={(event) => openAssetInstead(event, id)}
+>
+	<span>{@render children()}</span>
 </a>
 
 <style>

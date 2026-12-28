@@ -94,8 +94,13 @@
 		padding: var(--space-1);
 	}
 
-	/* A finger's 44px reach on a phone, by an invisible ring that lays nothing out. */
+	/* A finger's reach on a phone, by an invisible ring that lays nothing out. */
 	@media (max-width: 767px) {
+		/* A finger's hold is a press held, not a word picked out for copying. */
+		.pressable {
+			user-select: none;
+		}
+
 		.pressable::after {
 			content: '';
 			position: absolute;

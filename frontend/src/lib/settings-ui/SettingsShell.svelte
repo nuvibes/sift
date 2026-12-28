@@ -558,10 +558,16 @@
 	}
 
 	/* ONE appearance for both ways of aiming at a row, keyboard and pointer, as in the search dropdown. */
-	nav :global(.item:hover),
 	nav :global(.item.on) {
 		background: var(--sift-surface-2);
 		color: var(--sift-ink);
+	}
+
+	@media (hover: hover) {
+		nav :global(.item:hover) {
+			background: var(--sift-surface-2);
+			color: var(--sift-ink);
+		}
 	}
 
 	/* The same treatment the rail uses for where you are, so "selected" means one thing in the app. */

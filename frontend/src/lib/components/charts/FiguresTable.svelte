@@ -173,6 +173,29 @@
 		padding-inline-start: var(--space-2);
 	}
 
+	/* On a phone a ranked row is a finger tall, and its name's link is the whole of its cell. */
+	@media (max-width: 767px) {
+		.shared th[scope='row'] {
+			isolation: isolate;
+			block-size: var(--touch-target);
+		}
+
+		.shared .share {
+			z-index: -1;
+		}
+
+		.shared .label,
+		.shared .label :global(a) {
+			position: static;
+		}
+
+		.shared .label :global(a)::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+		}
+	}
+
 	.large td.first {
 		font: var(--text-h2);
 		color: var(--sift-ink);

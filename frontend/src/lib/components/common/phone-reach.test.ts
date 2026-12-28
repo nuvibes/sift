@@ -1,7 +1,7 @@
 /*
  * A finger's reach at a phone's width, held at each primitive's one declaration.
  *
- * Every target on a phone is a finger's size (`--touch-target`, 44px). A box or a press in a row
+ * Every target on a phone is a finger's size (`--touch-target`, 48px there). A box or a press in a row
  * is DRAWN that size: the row control height is raised in the phone block, and every field,
  * chooser and row press is built from it. A small press inside a card, a strip or a dense row
  * keeps its glyph and grows its REACH instead: an invisible ring of the element's own, drawn by
@@ -43,6 +43,15 @@ import ratingChoices from './RatingChoices.svelte?raw';
 import formCard from './FormCard.svelte?raw';
 import tooltip from './Tooltip.svelte?raw';
 import settingLink from './SettingLink.svelte?raw';
+import assetLink from './AssetLink.svelte?raw';
+import historySentence from './HistorySentence.svelte?raw';
+import moreAbout from './MoreAbout.svelte?raw';
+import fold from './Fold.svelte?raw';
+import copyable from '$lib/components/record/Copyable.svelte?raw';
+import recordValue from '$lib/components/record/RecordValue.svelte?raw';
+import documentation from '$lib/settings-ui/Documentation.svelte?raw';
+import rankedList from '$lib/components/charts/RankedList.svelte?raw';
+import figuresTable from '$lib/components/charts/FiguresTable.svelte?raw';
 import pathSteps from '$lib/components/insights/PathSteps.svelte?raw';
 import Pager from './Pager.svelte';
 import DrawerProbe from './DrawerProbe.test.svelte';
@@ -101,6 +110,102 @@ describe('a box and a row press at a phone width', () => {
 	});
 });
 
+describe("the phone's own sizes", () => {
+	const phone = phoneRules(appCss);
+
+	it.each([
+		['--touch-target', '48px'],
+		['--tab-bar-height', '60px'],
+		['--text-h3', '600 0.9375rem/1.5 var(--font-display)'],
+		['--text-body', '450 0.9375rem/1.5 var(--font-sans)'],
+		['--text-body-sm', '450 0.84375rem/1.5 var(--font-sans)'],
+		['--text-label', '500 0.75rem/1.35 var(--font-sans)'],
+		['--text-micro', '600 0.6875rem/1.3 var(--font-sans)'],
+		['--text-data', '450 0.84375rem/1.5 var(--font-sans)']
+	])('set %s a step up, and leave the desktop its own', (token, value) => {
+		const declared = [...appCss.matchAll(new RegExp(`${token}: ([^;]+);`, 'g'))].map((m) => m[1]);
+		expect(declared).toHaveLength(2);
+		expect(declared[0]).not.toBe(value);
+		expect(declared[1]).toBe(value);
+		expect(phone).toContain(`${token}: ${value};`);
+	});
+
+	it('leave the display sizes alone', () => {
+		expect(phone).not.toMatch(/--text-(figure|display|display-lg|h2):/);
+	});
+});
+
+describe('a link that is words', () => {
+	it.each([
+		['AssetLink', assetLink],
+		['SettingLink', settingLink],
+		['HistorySentence', historySentence],
+		['Documentation', documentation]
+	])('%s takes the shared reach, its words standing over the rings beside it', (_name, source) => {
+		expect(source).toMatch(/class="[^"]*\bword-link\b[^"]*"/);
+		expect(source).toMatch(/<span>\{(?:@render children\(\)|piece\.text|text)\}<\/span>/);
+	});
+
+	it('stands over the rings inside its own block', () => {
+		const phone = phoneRules(appCss);
+		expect(phone).toMatch(/\.word-link > span \{\s*position: relative;\s*z-index: 1;/);
+		expect(phone).toMatch(/:where\(:has\(> \.word-link\)\) \{\s*isolation: isolate;/);
+	});
+});
+
+describe("a finger's hold on a press at a phone width", () => {
+	it.each([
+		['Pressable', pressable, '.pressable {'],
+		['Button', button, '.btn {'],
+		['Tabs', tabs, ':where(.tab) {'],
+		['RatingChoices', ratingChoices, '.choice {']
+	])('selects none of the words of %s', (_name, source, selector) => {
+		const phone = phoneRules(source);
+		const at = phone.indexOf(selector);
+		expect(at).toBeGreaterThan(-1);
+		expect(phone.slice(at, phone.indexOf('}', at))).toContain('user-select: none;');
+	});
+
+	it('still selects what a press holds to be copied', () => {
+		expect(phoneRules(copyable)).toMatch(
+			/:global\(button\.pressable\.copyable\) \{\s*user-select: text;/
+		);
+	});
+});
+
+describe('what a finger leaves behind', () => {
+	const still = appCss.slice(appCss.indexOf('@media (hover: none) {\n\t:root'));
+	const block = still.slice(0, still.indexOf('\n}\n'));
+
+	it('is no hover layer and no lift, while a press and a highlighted row still answer', () => {
+		expect(block).toMatch(/--layer-hover: 0%;/);
+		expect(block).toMatch(/--lift-scale: 1;/);
+		expect(block).toMatch(/--lift-y: 0px;/);
+		expect(block).toMatch(/--lift-y-sm: 0px;/);
+		expect(block).not.toMatch(/--layer-pressed:/);
+		expect(block).toMatch(/--menu-row-highlight: [^;]*var\(--layer-pressed\)/);
+	});
+
+	it("is no flash of the browser's own", () => {
+		expect(appCss).toMatch(/\nhtml \{\s*-webkit-tap-highlight-color: transparent;/);
+	});
+
+	it.each([
+		['BackButton', backButton, '.back:hover'],
+		['Tabs', tabs, '.tab:not(.here):hover'],
+		['Button', button, '.danger-quiet:hover'],
+		['Button', button, '.danger-ghost:hover'],
+		['PickDialog', pickDialog, '.rows button:hover'],
+		['MoreAbout', moreAbout, 'summary:hover'],
+		['Fold', fold, 'summary:hover'],
+		['SettingsShell', shell, 'nav :global(.item:hover)']
+	])('is not the ground of %s, whose hover needs a pointer', (_name, source, selector) => {
+		const at = source.indexOf(`${selector}`);
+		expect(at).toBeGreaterThan(-1);
+		expect(source.slice(0, at).trimEnd()).toMatch(/@media \(hover: hover\) \{(\s*\.fold >)?$/);
+	});
+});
+
 describe("a row's press and a box, drawn a finger's size at a phone width", () => {
 	it.each([
 		['BackButton', backButton, '.back {', 'min-block-size: var(--touch-target);'],
@@ -113,7 +218,24 @@ describe("a row's press and a box, drawn a finger's size at a phone width", () =
 		['SettingsModal', modal, ':global(.close) {', 'inline-size: var(--touch-target);'],
 		['DataRow', dataRow, '.subject {', 'flex-basis: var(--row-subject-floor, 8rem);'],
 		['FormCard', formCard, '.card {', '--row-pack: flex-start;'],
-		['PathSteps', pathSteps, 'a {', 'padding-block: calc((var(--touch-target) - 1lh) / 2);']
+		['PathSteps', pathSteps, 'a {', 'padding-block: calc((var(--touch-target) - 1lh) / 2);'],
+		['MoreAbout', moreAbout, 'summary {', 'padding-block: calc((var(--touch-target) - 1lh) / 2);'],
+		['Fold', fold, 'summary {', 'padding-block: calc((var(--touch-target) - 1lh) / 2);'],
+		[
+			'HistorySentence',
+			historySentence,
+			'.away {',
+			'padding-block: calc((var(--touch-target) - 1lh) / 2);'
+		],
+		[
+			'RecordValue',
+			recordValue,
+			'.one-link {',
+			'padding-block: calc((var(--touch-target) - 1lh) / 2);'
+		],
+		['Documentation', documentation, '.doc-menu a {', 'min-block-size: var(--touch-target);'],
+		['RankedList', rankedList, 'li {', 'min-block-size: var(--ranked-row, var(--touch-target));'],
+		['FiguresTable', figuresTable, "th[scope='row'] {", 'block-size: var(--touch-target);']
 	])('%s', (_name, source, selector, declaration) => {
 		const phone = phoneRules(source);
 		const at = phone.indexOf(selector);
@@ -144,7 +266,7 @@ describe("a small press's reach at a phone width", () => {
 		['SectionHeading', sectionHeading, '.heading-link::after'],
 		['Tabs', tabs, '.tab::after'],
 		['Pager', pager, '.where::after'],
-		['SettingLink', settingLink, '.setting-link::after']
+		['a link that is words', appCss, '.word-link::after']
 	];
 
 	it.each(OWNERS)('is a ring of its own on %s', (_name, source, selector) => {

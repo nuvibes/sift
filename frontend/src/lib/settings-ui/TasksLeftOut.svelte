@@ -78,7 +78,7 @@
 				<DataRow>
 					<span class="subject">
 						<a
-							class="what"
+							class="what word-link"
 							href="/asset/{one.id}"
 							onclick={(event) => openAssetInstead(event, one.id)}
 						>
@@ -90,7 +90,9 @@
 			{/snippet}
 		</DataRows>
 		{#each more as one (one.key)}
-			<p class="more"><a href={leftOutWall(one.key)}>{COPY.leftOutAll(one.total)}</a></p>
+			<p class="more">
+				<a class="word-link" href={leftOutWall(one.key)}>{COPY.leftOutAll(one.total)}</a>
+			</p>
 		{/each}
 	{/if}
 {/snippet}

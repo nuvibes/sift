@@ -97,11 +97,19 @@
 	{#if to.kind === 'setting'}
 		<SettingLink section={to.section} setting={to.key}>{text}</SettingLink>
 	{:else if to.kind === 'page'}
-		<a href={addressOf(to.slug)} onclick={(event) => follow(event, to.slug, to.anchor)}>{text}</a>
+		<a
+			class="word-link"
+			href={addressOf(to.slug)}
+			onclick={(event) => follow(event, to.slug, to.anchor)}
+		>
+			<span>{text}</span>
+		</a>
 	{:else if to.kind === 'place'}
-		<a href={to.path}>{text}</a>
+		<a class="word-link" href={to.path}><span>{text}</span></a>
 	{:else}
-		<a href={to.href} target="_blank" rel="noopener noreferrer external">{text}</a>
+		<a class="word-link" href={to.href} target="_blank" rel="noopener noreferrer external">
+			<span>{text}</span>
+		</a>
 	{/if}
 {/snippet}
 
@@ -283,6 +291,19 @@
 
 	.doc-menu .group > ul {
 		padding-inline-start: var(--space-4);
+	}
+
+	/* The menu is a list of places: on a phone each is a row a finger tall. */
+	@media (max-width: 767px) {
+		.doc-menu li + li {
+			margin-block-start: 0;
+		}
+
+		.doc-menu a {
+			display: flex;
+			align-items: center;
+			min-block-size: var(--touch-target);
+		}
 	}
 
 	pre {
