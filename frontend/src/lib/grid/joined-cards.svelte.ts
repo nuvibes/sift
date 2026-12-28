@@ -48,12 +48,13 @@ export function joinCards(wall: HTMLElement, area: HTMLElement, paging: CardPagi
 	const edge = () => area.getBoundingClientRect().top;
 	const yOf = (card: HTMLElement) => card.getBoundingClientRect().top - edge();
 
+	/* A card with a pixel left on screen is not on it: a scroll stops at whole pixels, a row may not. */
 	function look(): void {
 		if (cards.length === 0 || area.clientHeight <= 0) return;
 		const top = edge();
 		const bottom = top + area.clientHeight;
 		const first = Math.min(
-			firstWhere(cards, (box) => box.bottom > top),
+			firstWhere(cards, (box) => box.bottom > top + 1),
 			cards.length - 1
 		);
 		const past = Math.max(

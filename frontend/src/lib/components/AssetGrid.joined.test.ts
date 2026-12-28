@@ -262,6 +262,13 @@ describe('scrolling on', () => {
 });
 
 describe('a place in the wall', () => {
+	it('draws the scrubber while it is scrolled, and not before', async () => {
+		await wall();
+		expect(host.querySelector('.thumb')).toBeNull();
+		await scrollBy(600);
+		expect(host.querySelector('.thumb')).not.toBeNull();
+	});
+
 	it('is jumped to by its position, and scrolls on both ways from there', async () => {
 		await wall();
 		host.querySelector<HTMLElement>('.where')!.click();

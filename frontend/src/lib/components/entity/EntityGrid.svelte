@@ -170,6 +170,7 @@ to the frame's footer, absent when the screen pages nothing. -->
 				{status}
 				{controls}
 				{lede}
+				lettered={indexed}
 			/>
 		{/snippet}
 

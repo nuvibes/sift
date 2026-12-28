@@ -69,6 +69,7 @@ describe("a phone's joined wall", () => {
 		const joined = { joins: true, failed: 'after' as const, again: () => (asked += 1) };
 		draw({ drawn: 1, joined, noun: 'tags', indexed: true });
 		expect(host.querySelector('.wall')?.className).toMatch(/joined.*indexed/);
+		expect(host.querySelector('.page-header.lettered')).not.toBeNull();
 		expect(host.textContent).toContain('a card');
 		expect(host.textContent).toContain("Sift couldn't load the next tags.");
 		[...host.querySelectorAll('button')]

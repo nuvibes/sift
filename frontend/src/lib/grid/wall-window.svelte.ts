@@ -3,6 +3,7 @@
  * is several screenfuls, and a new order or a new question would otherwise build and throw away
  * every tile of all of them.
  */
+import { untrack } from 'svelte';
 import { tilesNear, viewInSteps, type Wall, type WallView } from './justify';
 
 export class WallWindow {
@@ -52,14 +53,18 @@ export class WallWindow {
 		});
 	}
 
-	/** Read what the box shows now. */
-	look = (): void => {
+	/** Read what the box shows now. UNTRACKED: the attachment that follows the box calls this, and
+	 *  reading the view there would attach it again at every quarter screen, so the listeners after
+	 *  this one would miss that scroll. */
+	look = (): void => untrack(() => this.#read());
+
+	#read(): void {
 		const scroller = this.#scroller;
 		if (!scroller || !this.box) return;
 		const top = scroller.getBoundingClientRect().top - this.box.getBoundingClientRect().top;
 		const next = viewInSteps(top, scroller.clientHeight);
 		if (next.top !== this.#view.top || next.height !== this.#view.height) this.#view = next;
-	};
+	}
 
 	/** Follow the scrolling box; the answer stops following it. Synchronous, so the tiles
 	 *  scrolled to are mounted before the frame is painted. */

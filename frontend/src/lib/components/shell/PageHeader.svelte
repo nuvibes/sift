@@ -28,6 +28,8 @@
 		lede?: Snippet;
 		/** For a screen that scrolls itself with no layout padding: the row supplies it. */
 		inset?: boolean;
+		/** Room at the end for the letters down a phone's wall (`LetterIndex`). */
+		lettered?: boolean;
 	}
 
 	let {
@@ -41,11 +43,12 @@
 		status,
 		controls,
 		lede,
-		inset = false
+		inset = false,
+		lettered = false
 	}: Props = $props();
 </script>
 
-<header class="page-header" class:inset>
+<header class="page-header" class:inset class:lettered>
 	<div class="row" class:tabbed={titleHidden}>
 		{#if level === 2}
 			<h2 class:unseen={titleHidden}>{title}</h2>
@@ -96,6 +99,10 @@
 	/* A screen owning its scroll gets no layout padding, so the row stands in for it. */
 	.page-header.inset {
 		padding: var(--space-6) var(--space-6) var(--page-gap);
+	}
+
+	.page-header.lettered {
+		padding-inline-end: var(--space-5);
 	}
 
 	/* One display size for every screen's title. */
