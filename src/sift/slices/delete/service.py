@@ -94,7 +94,7 @@ from sift.slices.delete.unlinking import (
     say_kept,
     unlink_together,
 )
-from sift.slices.delete.unwritable import refused_for_the_folder
+from sift.slices.delete.unwritable import Reach, refused_for_the_folder
 from sift.slices.delete.was_on import WasOn, read_was_on
 
 log = get_logger(__name__)
@@ -116,6 +116,15 @@ def _inside_archives(
         for asset_id in asset_ids
         if any(one.inside_an_archive for one in places.get(asset_id, []))
     ]
+
+
+def _extra_copies(places: Mapping[str, Sequence[Location]]) -> dict[str, int]:
+    """How many copies there are of each of these files beyond the first, where there is one."""
+    there = {
+        asset_id: sum(one.status == LocationStatus.PRESENT for one in copies)
+        for asset_id, copies in places.items()
+    }
+    return {asset_id: copies - 1 for asset_id, copies in there.items() if copies > 1}
 
 
 def _unlink(target: Path) -> None:
@@ -388,7 +397,7 @@ class Deleter:
             if journal is not None:
                 await journal([location.id for location, _ in resolved])
             said = await unlink_together(resolved, self._at_once_for(resolved), _unlink)
-            forgetting.extend(self._settled([*said, *folder_gone], tally, ours | lost))
+            forgetting.extend(self._settled([*said, *folder_gone], tally, ours, lost))
         if mode == "sift" and not gone and forgetting:
             # Remembered before the rows go, or the next scan undoes the removal.
             await self._remember_members(forgetting)
@@ -451,7 +460,7 @@ class Deleter:
         return went
 
     def _settled(
-        self, said: Sequence[Unlinked], tally: _Tally, ours: frozenset[str]
+        self, said: Sequence[Unlinked], tally: _Tally, ours: frozenset[str], lost: set[str]
     ) -> list[Location]:
         """The copies to forget, and the tally told what kept each file that stays. A file
         with one copy still on the disk, or not where Sift saw it, keeps its entry."""
@@ -460,14 +469,16 @@ class Deleter:
             by_file.setdefault(one[0].asset_id, []).append(one)
         went: list[Location] = []
         for asset_id, copies in by_file.items():
-            gone_here = [
+            deleted = [
                 location
                 for location, what, _ in copies
                 if what == "went" or (what == "missing" and location.id in ours)
             ]
-            went.extend(gone_here)
-            if len(gone_here) == len(copies):
-                tally.took(asset_id)
+            # Those a scan had already found missing go from the list, not from the disk.
+            absent = [one for one, what, _ in copies if what == "missing" and one.id in lost - ours]
+            went.extend((*deleted, *absent))
+            if len(deleted) + len(absent) == len(copies):
+                tally.took(asset_id, extra=len(deleted) - 1)
                 continue
             errors = [error for _, what, error in copies if what == "kept" and error is not None]
             if not errors:
@@ -838,13 +849,21 @@ class Deleter:
         there = await self._content.existing_ids(wanted) if wanted else set()
         return [one for one in wanted if one not in there]
 
-    async def reach(self, asset_ids: Sequence[str], *, actor: Viewer) -> tuple[int, int, str]:
-        """Of these visible files: how many sit inside an archive, how many a disk delete refuses
-        for the folder they are in, by the check the delete makes, and that refusal's first words."""
+    async def reach(self, asset_ids: Sequence[str], *, actor: Viewer) -> Reach:
+        """What a disk delete of these visible files would leave, by the checks the delete makes,
+        and how many copies it would take beyond the first of each file."""
         standing = await self._access.actionable_of(actor, list(dict.fromkeys(asset_ids)))
         places = await self._content.locations_of(standing.allowed)
         unwritable, refusal = await refused_for_the_folder(places, self._why_unwritable)
-        return len(_inside_archives(standing.allowed, places)), unwritable, refusal
+        inside = _inside_archives(standing.allowed, places)
+        stay = unwritable.union(inside)
+        going = {one: found for one, found in places.items() if one not in stay}
+        return Reach(len(inside), len(unwritable), refusal, sum(_extra_copies(going).values()))
+
+    async def extra_copies_of(self, asset_ids: Sequence[str]) -> dict[str, int]:
+        """How many copies on the disk each of these files has beyond the first; one stored once is
+        left out."""
+        return _extra_copies(await self._content.locations_of(list(asset_ids)))
 
     async def _why_unwritable(self, location: Location) -> str | None:
         try:

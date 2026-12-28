@@ -202,6 +202,41 @@ def test_the_one_file_delete_leaves_its_row_too(client: TestClient, library: Pat
     assert (row["state"], row["title"]) == ("done", "Delete 1 file from disk")
 
 
+def _stored_again(client: TestClient, library: Path) -> None:
+    """The one file a second time, beside itself."""
+    (library / "again.mp4").write_bytes((library / "clip.mp4").read_bytes())
+    path = client.app.state.database.path  # type: ignore[attr-defined]
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+            " size_bytes, first_seen_at, last_seen_at)"
+            " SELECT '01HX0000000000000000000AGN', asset_id, root_id, folder_id, 'again.mp4',"
+            " 'again.mp4', size_bytes, first_seen_at + 1, last_seen_at"
+            " FROM asset_locations WHERE asset_id = ?",
+            (AN_ASSET,),
+        )
+    connection.close()
+
+
+@pytest.mark.parametrize("bulk", [True, False], ids=["a selection", "one file"])
+def test_a_file_stored_twice_is_asked_about_and_said_with_both_copies(
+    client: TestClient, library: Path, bulk: bool
+) -> None:
+    sign_in(client, "admin")
+    _stored_again(client, library)
+    ids = {"asset_ids": [AN_ASSET]}
+    assert client.post("/api/assets/delete/check", json=ids).json()["extra_copies"] == 1
+
+    if bulk:
+        client.post("/api/assets/delete", json={**ids, "mode": "disk"})
+    else:
+        client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
+
+    assert not (library / "clip.mp4").exists() and not (library / "again.mp4").exists()
+    [listed] = _listed(client)
+    assert listed["note"] == "Deleted both copies of clip.mp4 from disk."
+
+
 def test_one_file_another_program_holds_is_refused_in_words_and_its_run_failed(
     client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

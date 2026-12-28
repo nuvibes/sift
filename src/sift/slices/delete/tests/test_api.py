@@ -592,6 +592,7 @@ def test_the_sheet_is_told_nothing_is_refused_for_an_ordinary_file(client: TestC
         "why": None,
         "unwritable": 0,
         "unwritable_why": None,
+        "extra_copies": 0,
     }
 
 

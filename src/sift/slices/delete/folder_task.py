@@ -39,7 +39,7 @@ from sift.kernel.seams import ForgetGoneSeam
 from sift.slices.delete.outcome import FolderCleared, Removal, WhyKept
 from sift.slices.delete.refusals import DeleteRefused, NotFound, why_kept
 from sift.slices.delete.service import Deleter
-from sift.slices.delete.task import SoFar, failed_of, held_of, note_of
+from sift.slices.delete.task import SoFar, failed_of, held_copies, held_of, note_of, said_of
 from sift.slices.delete.unlinking import held_by_sift, held_open
 
 log = get_logger(__name__)
@@ -298,44 +298,15 @@ async def _counted(count: _Count, gone: Mapping[str, int], deleter: Deleter) -> 
     count.deleted += len(gone)
     count.held.update(await deleter.held_among(list(gone)))
     count.copies += sum(gone.values())
-    count.held_copies.update(await _held_copies(gone, deleter))
+    count.held_copies.update(await held_copies(gone, deleter))
     count.page = []
     await count.write()
-
-
-async def _held_copies(files: Mapping[str, int], deleter: Deleter) -> Counter[str]:
-    """How many copies of these files each person's Hidden holds, by their id."""
-    held: Counter[str] = Counter()
-    for copies in sorted(set(files.values())):
-        among = await deleter.held_among([one for one, many in files.items() if many == copies])
-        held.update({person: count * copies for person, count in among.items()})
-    return held
-
-
-def _said_of(
-    files: int,
-    copies: int,
-    one: str,
-    many: str,
-    *,
-    held: Mapping[str, int],
-    held_copies: Mapping[str, int],
-) -> list[Run]:
-    """Words that count files, for one and for more, led by how many copies there were of them
-    where a file had more than one: "Deleted 3 copies of 2 files from disk."."""
-    if copies <= files:
-        return [Counted(files, one, many, held)]
-    lead = one.partition("{n}")[0]
-    return [
-        Counted(copies, f"{lead}{{n}} copy", f"{lead}{{n}} copies", held_copies),
-        Counted(files, f" of {one.removeprefix(lead)}", f" of {many.removeprefix(lead)}", held),
-    ]
 
 
 def _went(count: _Count) -> list[Run]:
     if count.deleted == 0:
         return ["Nothing was deleted."]
-    return _said_of(
+    return said_of(
         count.deleted,
         count.copies,
         "Deleted {n} file from disk.",
@@ -382,13 +353,13 @@ async def _ended(
         ),
     ):
         if stayed:
-            note += _said_of(
+            note += said_of(
                 len(stayed),
                 sum(stayed.values()),
                 one,
                 more,
                 held=await deleter.held_among(list(stayed)),
-                held_copies=await _held_copies(stayed, deleter),
+                held_copies=await held_copies(stayed, deleter),
             )
     if cleared.left_behind and not (cleared.left or why or cleared.added or cleared.changed):
         note.append(

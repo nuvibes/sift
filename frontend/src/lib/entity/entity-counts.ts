@@ -13,6 +13,13 @@ export function filesSaid(count: number): string {
 	return `${counted(count)} ${count === 1 ? 'file' : 'files'}`;
 }
 
+/** These files as a delete names them, led by their copies on the disk where one is stored more
+ * than once, since every copy goes with its file: "all 4 copies of 2 files". */
+export function withCopies(files: string, count: number, copies: number): string {
+	if (copies <= count) return files;
+	return `${copies === 2 ? 'both copies' : `all ${counted(copies)} copies`} of ${files}`;
+}
+
 export function peopleSaid(count: number): string {
 	return count === 1 ? '1 person' : `${count.toLocaleString()} people`;
 }

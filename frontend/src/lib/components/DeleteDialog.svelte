@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { counted, filesSaid } from '$lib/entity/entity-counts';
+	import { counted, filesSaid, withCopies } from '$lib/entity/entity-counts';
 	/*
 	 * The two-tier delete, the safe tier chosen when it opens and listed first; the disk tier,
 	 * which has no undo, asks again. Disk is an admin's.
@@ -115,8 +115,11 @@
 	});
 
 	const things = $derived(count === 1 ? name || 'this file' : `${counted(count)} files`);
-	/* What a delete from disk takes, without the files it leaves. */
-	const taken = $derived(kept > 0 ? filesSaid(count - kept) : things);
+	/* What a delete from disk takes, without the files it leaves, and with every copy of the rest. */
+	const going = $derived(count - kept);
+	const copies = $derived(going + (reach?.extra_copies ?? 0));
+	const allOf = (files: string) => withCopies(files, going, copies);
+	const taken = $derived(allOf(kept > 0 ? filesSaid(going) : things));
 
 	/* Says BOTH halves: gone from the disk AND from Sift. */
 	const diskConsequence = $derived(
@@ -131,7 +134,7 @@
 	   Organize > Skipped: a scan leaves a removed file out until then. */
 	const consequence = $derived(
 		mode === 'disk'
-			? `This deletes ${kept > 0 ? taken : count === 1 ? 'the file' : `all ${counted(count)} files`} from your disk and from Sift. Nothing goes to the Recycle Bin, so you can't get deleted files back.`
+			? `This deletes ${count === 1 ? allOf('the file') : kept > 0 || copies > going ? taken : `all ${counted(count)} files`} from your disk and from Sift. Nothing goes to the Recycle Bin, so you can't get deleted files back.`
 			: allInside
 				? `The ZIP file stays as it is, and later scans skip ${count === 1 ? 'this picture' : 'these pictures'}. To get ${count === 1 ? 'the picture' : 'the pictures'} back, press Try again under Organize > Skipped.`
 				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk, and later scans skip ${count === 1 ? 'it' : 'them'}. To get ${count === 1 ? 'the file' : 'the files'} back in Sift, press Try again under Organize > Skipped.`
@@ -231,9 +234,9 @@
 	title="Permanently delete {taken}?"
 	consequence="Sift deletes {kept > 0
 		? taken
-		: count === 1
-			? name || 'this file'
-			: `these ${counted(count)} files`} from your disk immediately and keeps no copy. A deleted file can't be recovered."
+		: allOf(
+				count === 1 ? name || 'this file' : `these ${counted(count)} files`
+			)} from your disk immediately and keeps no copy. A deleted file can't be recovered."
 	confirmLabel="Delete permanently"
 	consequenceClass="asked-again"
 	destructive={true}

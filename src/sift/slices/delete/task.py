@@ -52,6 +52,9 @@ log = get_logger(__name__)
 #: held, by their id.
 Held = Mapping[str, Mapping[str, int]]
 
+#: The part of `Held` that counts copies and no file: those beyond the first of each file gone.
+EXTRA: Final = "extra"
+
 
 async def held_of(deleter: Deleter, removal: Removal) -> Held:
     """How many files of a delete each person's Hidden held, asked once it is done; those that
@@ -60,7 +63,46 @@ async def held_of(deleter: Deleter, removal: Removal) -> Held:
     for asset_id, why in removal.kept.items():
         if asset_id not in removal.stayed:
             parts.setdefault(why, []).append(asset_id)
-    return {part: held for part, ids in parts.items() if (held := await deleter.held_among(ids))}
+    held = {part: among for part, ids in parts.items() if (among := await deleter.held_among(ids))}
+    extra = {one: removal.extra_of[one] for one in removal.ended if one in removal.extra_of}
+    if beside := await held_copies(extra, deleter):
+        held[EXTRA] = dict(beside)
+    return held
+
+
+async def held_copies(files: Mapping[str, int], deleter: Deleter) -> Counter[str]:
+    """How many copies of these files, each with how many, each person's Hidden holds, by id."""
+    held: Counter[str] = Counter()
+    for copies in sorted(set(files.values())):
+        among = await deleter.held_among([one for one, many in files.items() if many == copies])
+        held.update({person: count * copies for person, count in among.items()})
+    return held
+
+
+def said_of(
+    files: int,
+    copies: int,
+    one: str,
+    many: str,
+    *,
+    held: Mapping[str, int],
+    held_copies: Mapping[str, int],
+    named: Sequence[str] = (),
+) -> list[Run]:
+    """Words that count files, for one and for more, led by how many copies there were of them
+    where a file had more than one: "Deleted 3 copies of 2 files from disk.". One file alone, in
+    `named` where it may be, is said in one run, so its copies are never said without it."""
+    if copies <= files:
+        return [Counted(files, one, many, held, named)]
+    lead = one.partition("{n}")[0]
+    if files == 1 and named:
+        every = "both copies" if copies == 2 else f"all {copies:,} copies"
+        whole = f"{lead}{every} of {one.removeprefix(lead)}"
+        return [Counted(1, whole, many, held, named)]
+    return [
+        Counted(copies, f"{lead}{{n}} copy", f"{lead}{{n}} copies", held_copies),
+        Counted(files, f" of {one.removeprefix(lead)}", f" of {many.removeprefix(lead)}", held),
+    ]
 
 
 #: The task, by the name the queue knows it by: the kernel's, as every wall leaves its files out
@@ -144,7 +186,7 @@ def _lines(
 ) -> tuple[list[Run], list[Run], list[Run] | None]:
     """A delete's title and note, and why it failed where it did."""
     ids = (*removal.went, *removal.stayed) if total == 1 else removal.stayed
-    title = title_of(total, mode, ids, held=_together(held, *held))
+    title = title_of(total, mode, ids, held=_together(held, *(set(held) - {EXTRA})))
     failed = None if left else failed_of(removal, held)
     return title, note_of(removal, mode, left=left, held=held), failed
 
@@ -238,7 +280,16 @@ def note_of(
             )
         )
         named = removal.went if removal.removed == 1 else ()
-        said = [Counted(removal.removed, one, many, held.get("went", {}), named)]
+        gone = held.get("went", {})
+        said = said_of(
+            removal.removed,
+            removal.removed + removal.extra,
+            one,
+            many,
+            held=gone,
+            held_copies=Counter(gone) + Counter(held.get(EXTRA, {})),
+            named=named,
+        )
     said += _why_kept(removal, held, counted=True)
     if left:
         said.append(
@@ -344,6 +395,7 @@ def _carried(
     """What a stretch came to, as the next one reads it (`_tally_of`)."""
     return {
         "removed": removal.removed,
+        "extra": removal.extra,
         "skipped": removal.skipped,
         "in_use": removal.in_use,
         "by_sift": by_sift,
@@ -371,6 +423,7 @@ def _tally_of(carried: Mapping[str, Any]) -> _Tally:
         went=_ids(carried.get("went")),
         stayed=_ids(carried.get("stayed")),
         kept=dict(carried.get("stayed_why") or {}),
+        extra=_count(carried.get("extra")),
     )
 
 
@@ -450,9 +503,13 @@ async def _stretch(
     counted_ended = 0
     if cut_short is not None:
         # Cut short in this page: what Sift no longer has of it went. A file that stayed is counted.
-        went = await deleter.gone_of(_ids(cut_short.get("page")))
-        tally.removed += len(went)
-        tally.ended.extend(went)
+        beside = cut_short.get("page_extra") or {}
+        for one in await deleter.gone_of(_ids(cut_short.get("page"))):
+            tally.ended.append(one)
+            tally.removed += 1
+            if one in beside:
+                tally.extra += beside[one]
+                tally.extra_of[one] = beside[one]
         asset_ids = [one for one in asset_ids if one not in counted_kept]
     # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
     # longer there at all was finished by an earlier stretch.
@@ -470,7 +527,11 @@ async def _stretch(
         held = _held_with(held, await held_of(deleter, new))
         counted_ended = len(removal.ended)
         counted_kept.update(new.kept)
-        so_far = {**_carried(removal, held, by_sift=tally.by_sift), "page": list(page)}
+        so_far = {
+            **_carried(removal, held, by_sift=tally.by_sift),
+            "page": list(page),
+            "page_extra": await deleter.extra_copies_of(page) if mode == "disk" else {},
+        }
         await asyncio.to_thread(_write_so_far, so_far_at, so_far)
 
     async def journal(location_ids: list[str]) -> None:
@@ -530,11 +591,14 @@ async def _ended(
             "total": total,
             **_carried(removal, held, by_sift=tally.by_sift),
         }
-    went_only = Removal(removal.removed, 0, None, None, False, went=removal.went)
+    went_only = Removal(
+        removal.removed, 0, None, None, False, went=removal.went, extra=removal.extra
+    )
+    went_held = {part: held[part] for part in ("went", EXTRA) if part in held}
     run_again = {
         "asset_ids": [*left, *removal.kept],
         "total": total,
-        **_carried(went_only, {"went": held.get("went", {})}, by_sift=None),
+        **_carried(went_only, went_held, by_sift=None),
     }
     return _Ended(note, failed, names, handed_back, run_again)
 

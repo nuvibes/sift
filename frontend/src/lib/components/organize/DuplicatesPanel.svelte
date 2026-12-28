@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { counted, filesSaid } from '$lib/entity/entity-counts';
+	import { counted, filesSaid, withCopies } from '$lib/entity/entity-counts';
 	/* Files that look alike, gathered into groups with the one Sift would keep marked: the rule
 	 * proposes, a person skims and confirms a page. The rule is a server setting; nothing is
 	 * deleted
@@ -206,12 +206,6 @@
 	/** What deleting these files would free, every copy counted; unknown sizes count as nothing. */
 	const freedBy = (files: GroupFile[]) =>
 		files.reduce((total, one) => total + (one.size_bytes ?? 0) * (one.copies ?? 1), 0);
-
-	/** These files as a delete names them, led by their copies where one is stored more than once. */
-	function withCopies(files: string, count: number, copies: number): string {
-		if (copies <= count) return files;
-		return `${copies === 2 ? 'both copies' : `all ${counted(copies)} copies`} of ${files}`;
-	}
 
 	/** The line over each group: how many files, how many would go, and what that frees. */
 	function shapeOf(group: Group): string {

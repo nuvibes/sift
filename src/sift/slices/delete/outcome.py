@@ -65,6 +65,10 @@ class Removal:
     #: told apart by, as `held_of` reads them.
     ended: tuple[str, ...] = ()
     kept: dict[str, WhyKept] = field(default_factory=dict)
+    #: The copies the disk lost beyond the first of each file that went: how many over the whole
+    #: delete, and of which of `ended`, by id.
+    extra: int = 0
+    extra_of: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -91,6 +95,8 @@ class _Tally:
     hidden: frozenset[str] = frozenset()
     ended: list[str] = field(default_factory=list)
     kept: dict[str, WhyKept] = field(default_factory=dict)
+    extra: int = 0
+    extra_of: dict[str, int] = field(default_factory=dict)
 
     def in_use_heard(self, error: OSError) -> None:
         """One more file held open, and what is known of who holds it."""
@@ -99,9 +105,12 @@ class _Tally:
         if heard is not None:
             self.by_sift = heard and self.by_sift is not False
 
-    def took(self, asset_id: str) -> None:
-        """One more file gone."""
+    def took(self, asset_id: str, *, extra: int = 0) -> None:
+        """One more file gone, with `extra` copies beside the first."""
         self.removed += 1
+        if extra > 0:
+            self.extra += extra
+            self.extra_of[asset_id] = extra
         self.ended.append(asset_id)
         if len(self.went) < MOST_KEPT and asset_id not in self.hidden:
             self.went.append(asset_id)
@@ -136,4 +145,6 @@ class _Tally:
             other=self.other,
             ended=tuple(self.ended),
             kept=dict(self.kept),
+            extra=self.extra,
+            extra_of=dict(self.extra_of),
         )

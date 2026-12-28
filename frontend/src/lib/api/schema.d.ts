@@ -14745,6 +14745,11 @@ export interface components {
         };
         /** DeleteReach */
         DeleteReach: {
+            /**
+             * Extra Copies
+             * @default 0
+             */
+            extra_copies: number;
             /** Inside Archives */
             inside_archives: number;
             /**

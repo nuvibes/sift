@@ -231,14 +231,14 @@ async def test_only_the_files_in_a_folder_sift_may_not_write_in_are_counted(
 
     monkeypatch.setattr(deleter, "_writable_path", counted)
 
-    _, count, why = await deleter.reach(ids, actor=admin)
+    found = await deleter.reach(ids, actor=admin)
 
-    assert count == 2
-    assert "allowed to write" in why
+    assert found.unwritable == 2
+    assert "allowed to write" in found.refusal
     assert sorted(asked) == sorted([managed.root.id, read_only.root.id])
 
     monkeypatch.setattr(unwritable, "MOST_FOLDERS_ASKED", 0)
-    assert (await deleter.reach(ids, actor=admin))[1:] == (0, "")
+    assert (await deleter.reach(ids, actor=admin)).unwritable == 0
 
 
 async def test_a_picture_inside_an_archive_is_not_counted_for_its_folder_too() -> None:
@@ -253,7 +253,7 @@ async def test_a_picture_inside_an_archive_is_not_counted_for_its_folder_too() -
     async def no(_location: Location) -> str:
         return "No."
 
-    assert await unwritable.refused_for_the_folder(places, no) == (1, "No.")
+    assert await unwritable.refused_for_the_folder(places, no) == ({"loose"}, "No.")
 
 
 async def test_a_file_whose_folder_is_gone_is_not_counted_as_unwritable(
@@ -263,7 +263,23 @@ async def test_a_file_whose_folder_is_gone_is_not_counted_as_unwritable(
     added = await add_file(managed, "away/clip.mp4")
     (managed.path / "away").rename(managed.path / "renamed")
 
-    assert (await deleter.reach([added.asset.id], actor=admin))[1:] == (0, "")
+    assert (await deleter.reach([added.asset.id], actor=admin)).unwritable == 0
+
+
+async def test_the_copies_a_delete_takes_are_counted_and_not_those_it_leaves(
+    deleter: Deleter, managed: Library, read_only: Library, add_file: Any, admin: Viewer
+) -> None:
+    """A copy in a folder Sift may not change keeps its file, with every copy of it."""
+    for name in ("a.mp4", "b.mp4", "c.mp4"):
+        twice = await add_file(managed, name)
+    once = await add_file(managed, "d.webm", source="accepted.webm")
+    held = await add_file(managed, "e.mkv", source="accepted.mkv")
+    await add_file(read_only, "e.mkv", source="accepted.mkv")
+    ids = [twice.asset.id, once.asset.id, held.asset.id]
+
+    found = await deleter.reach(ids, actor=admin)
+
+    assert (found.unwritable, found.extra_copies) == (1, 2)
 
 
 async def test_the_safe_tier_still_works_on_a_read_only_root(

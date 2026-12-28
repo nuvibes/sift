@@ -5288,6 +5288,11 @@
       },
       "DeleteReach": {
         "properties": {
+          "extra_copies": {
+            "default": 0,
+            "title": "Extra Copies",
+            "type": "integer"
+          },
           "inside_archives": {
             "title": "Inside Archives",
             "type": "integer"
@@ -5324,7 +5329,8 @@
           "inside_archives",
           "why",
           "unwritable",
-          "unwritable_why"
+          "unwritable_why",
+          "extra_copies"
         ],
         "title": "DeleteReach",
         "type": "object"

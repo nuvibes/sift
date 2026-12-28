@@ -82,6 +82,8 @@ async def delete_asset(
     started_at = queue.now()
     # Asked before it goes: nothing says afterwards whether it was in Hidden.
     named = (asset_id,) if await deleter.named_on_a_row(asset_id, actor=viewer) else ()
+    whole = mode == "disk" and location_id is None
+    extra_of = await deleter.extra_copies_of([asset_id]) if whole else {}
 
     async def write_down(done: Removal) -> None:
         held = await held_of(deleter, done)
@@ -110,7 +112,9 @@ async def delete_asset(
         kept.kept[asset_id] = "in_use" if held else "other"
         await write_down(kept)
         raise HTTPException(status.HTTP_409_CONFLICT, said) from error
-    await write_down(Removal(1, 0, None, None, False, went=named, ended=(asset_id,)))
+    extra = sum(extra_of.values())
+    went = Removal(1, 0, None, None, False, went=named, ended=(asset_id,))
+    await write_down(replace(went, extra=extra, extra_of=extra_of))
 
 
 #: The most files one press deletes, as one delete: a whole selection, within the size of a request.
@@ -264,6 +268,8 @@ class DeleteReach(Wire):
     #: How many are in a folder Sift may not write in, and what the delete would say of it.
     unwritable: int = 0
     unwritable_why: str | None = None
+    #: Copies on the disk beyond the first of each file a delete takes: every one goes with its file.
+    extra_copies: int = 0
 
 
 @router.post("/assets/delete/check", dependencies=[Depends(csrf_protect)])
@@ -273,10 +279,15 @@ async def check_delete(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DeleteReach:
     """Whether the sheet may offer the disk tier for these files. Admin-only; writes nothing."""
-    inside, unwritable, refusal = await deleter.reach(body.asset_ids, actor=viewer)
+    found = await deleter.reach(body.asset_ids, actor=viewer)
+    inside = found.inside_archives
     why = None if inside == 0 else INSIDE_AN_ARCHIVE if inside == 1 else INSIDE_AN_ARCHIVE_MANY
     return DeleteReach(
-        inside_archives=inside, why=why, unwritable=unwritable, unwritable_why=refusal or None
+        inside_archives=inside,
+        why=why,
+        unwritable=found.unwritable,
+        unwritable_why=found.refusal or None,
+        extra_copies=found.extra_copies,
     )
 
 

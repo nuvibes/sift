@@ -12,7 +12,8 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import Repository, Role, Viewer
-from sift.kernel.access.job_lines import plain
+from sift.kernel.access.job_lines import Counted, lines_for, plain
+from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.config import get_settings
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
@@ -31,6 +32,7 @@ from sift.slices.delete.service import Deleter, Removal
 from sift.slices.delete.tests.conftest import CORPUS, Library
 from sift.slices.delete.unlinking import PAGE_FILES, PAGE_FIRST
 from sift.testing.fixtures import create_user
+from sift.testing.library import hidden_row
 
 Add = Callable[..., Any]
 
@@ -428,3 +430,109 @@ async def test_the_row_counts_the_files_that_went_while_the_task_runs(
     await _run(context, deleter, access)
 
     assert said[:-1] == [count.format(n=PAGE_FILES), count.format(n=40)]
+
+
+async def _stored_twice(library: Library, content: ContentStore) -> list[str]:
+    """Forty files, the first of them in three places and the second in two."""
+    ids = await _many(content, library, 40)
+    for nth, more in ((0, 2), (1, 1)):
+        body = (library.path / f"many{nth}.mp4").read_bytes()
+        for copy in range(more):
+            target = library.path / f"many{nth}-copy{copy}.mp4"
+            target.write_bytes(body)
+            verified = verify_ingress(target, origin=Origin.SCAN, settings=get_settings())
+            await content.ingest(verified, root_id=library.root.id, rel_path=target.name)
+    return ids
+
+
+async def test_the_note_counts_every_copy_that_left_the_disk(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    temp_db: Database,
+    admin: Viewer,
+    managed: Library,
+) -> None:
+    """And what a reader's locked Hidden held is left out of the copies as out of the files."""
+    ids = await _stored_twice(managed, content_store)
+    await temp_db.execute(*hidden_row("asset", ids[0], admin.id))
+    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
+    context = await context_of(ids)
+
+    await _run(context, deleter, access)
+
+    job = await job_queue.get(context.job.id)
+    assert job is not None and job.note == "Deleted 43 copies of 40 files from disk."
+    assert [one for one in managed.path.iterdir() if one.is_file()] == []
+    shut = (await lines_for(temp_db, access, admin, {"row": job.payload}))["row"]
+    assert text_of(shut.note) == "Deleted 40 copies of 39 files from disk."
+    assert text_of(shut.title) == "Delete 39 files from disk"
+
+
+async def test_a_canceled_delete_run_again_still_counts_the_copies_of_both_runs(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    managed: Library,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = await _stored_twice(managed, content_store)
+    context = await context_of(ids)
+    context.told_to_stop(STOP_TO_HAND_BACK)
+    with pytest.raises(JobCanceled):
+        await _run(context, deleter, access)
+    job = await job_queue.get(context.job.id)
+    assert job is not None and job.payload["extra"] == 3
+
+    await _run(
+        JobContext(job=job, worker_id="worker", queue=job_queue, capabilities=context.capabilities),
+        deleter,
+        access,
+    )
+
+    ended = await job_queue.get(context.job.id)
+    assert ended is not None and ended.note == "Deleted 43 copies of 40 files from disk."
+
+
+async def test_the_copies_of_a_page_cut_short_are_counted_by_the_next_run(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    admin: Viewer,
+    managed: Library,
+) -> None:
+    """The page was written down with its copies before the first of them went."""
+    ids = await _stored_twice(managed, content_store)
+    context = await context_of(ids)
+    so_far = {"page": ids[:3], "page_extra": await deleter.extra_copies_of(ids[:3])}
+    assert so_far["page_extra"] == {ids[0]: 2, ids[1]: 1}
+    await deleter.remove_many(ids[:3], mode="disk", actor=admin)
+    (context.workspace / "so_far.json").write_text(json.dumps(so_far), encoding="utf-8")
+
+    await _run(context, deleter, access)
+
+    ended = await job_queue.get(context.job.id)
+    assert ended is not None and ended.note == "Deleted 43 copies of 40 files from disk."
+
+
+@pytest.mark.parametrize(
+    ("copies", "said"),
+    [
+        (1, "Deleted {n} file from disk."),
+        (2, "Deleted both copies of {n} file from disk."),
+        (3, "Deleted all 3 copies of {n} file from disk."),
+    ],
+)
+async def test_one_file_that_went_is_named_with_its_copies(copies: int, said: str) -> None:
+    gone = Removal(1, 0, None, None, False, went=("a",), ended=("a",), extra=copies - 1)
+
+    (run,) = task.note_of(gone, "disk")
+
+    assert isinstance(run, Counted)
+    assert (run.count, run.one, run.ids) == (1, said, ("a",))

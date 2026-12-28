@@ -130,6 +130,65 @@ describe('which tier is the default', () => {
 	});
 });
 
+describe('a file stored more than once', () => {
+	const FROM_DISK = 'Delete from disk';
+	const reaches = (over: object) => {
+		asked.post.mockReset();
+		asked.post.mockResolvedValue({ inside_archives: 0, why: null, unwritable: 0, ...over });
+	};
+	const askedAgain = async (props: Record<string, unknown>) => {
+		open(props);
+		await vi.waitFor(() => expect(asked.post).toHaveBeenCalled());
+		await Promise.resolve();
+		flushSync();
+		tier(FROM_DISK).click();
+		flushSync();
+		const first = text();
+		confirmButton().click();
+		flushSync();
+		return [first, text()];
+	};
+
+	it('goes with every copy, and both questions say so', async () => {
+		reaches({ extra_copies: 1 });
+		const [first, second] = await askedAgain({ ids: ['a'], name: 'a.mp4' });
+		expect(first).toContain('Delete both copies of a.mp4 from disk?');
+		expect(first).toContain('This deletes both copies of the file from your disk and from Sift.');
+		expect(second).toContain('Permanently delete both copies of a.mp4?');
+		expect(second).toContain('Sift deletes both copies of a.mp4 from your disk immediately');
+	});
+
+	it('is counted with the copies of the rest of a selection', async () => {
+		reaches({ extra_copies: 3 });
+		const [first, second] = await askedAgain({ ids: ['a', 'b'], count: 2 });
+		expect(first).toContain('Delete all 5 copies of 2 files from disk?');
+		expect(first).toContain('This deletes all 5 copies of 2 files from your disk');
+		expect(second).toContain('Permanently delete all 5 copies of 2 files?');
+		expect(second).toContain('Sift deletes all 5 copies of these 2 files from your disk');
+	});
+
+	it('is counted among those that go, where some of the files stay', async () => {
+		reaches({ extra_copies: 1, unwritable: 1, unwritable_why: 'No.' });
+		const [first, second] = await askedAgain({ ids: ['a', 'b', 'c'], count: 3 });
+		expect(first).toContain('This deletes all 3 copies of 2 files from your disk');
+		expect(second).toContain('Sift deletes all 3 copies of 2 files from your disk');
+	});
+
+	it('changes no word where every file has one copy, nor of a remove from Sift', async () => {
+		reaches({ extra_copies: 0 });
+		const [first, second] = await askedAgain({ ids: ['a', 'b'], count: 2 });
+		expect(first).toContain('This deletes all 2 files from your disk and from Sift.');
+		expect(second).toContain('Sift deletes these 2 files from your disk immediately');
+		document.body.innerHTML = '';
+		reaches({ extra_copies: 4 });
+		open({ ids: ['c', 'd'], count: 2 });
+		await vi.waitFor(() => expect(asked.post).toHaveBeenCalled());
+		await Promise.resolve();
+		flushSync();
+		expect(text()).toContain('Remove 2 files from Sift?');
+	});
+});
+
 describe('what each tier promises', () => {
 	it('remove-from-Sift says the file stays and can be brought back', () => {
 		open();
