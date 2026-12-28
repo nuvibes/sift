@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { counted } from '$lib/entity/entity-counts';
 	/*
 	 * The grid, which for most people most of the time is Sift: a wall that stays fluid while
 	 * somebody scrolls past thousands of files. Rows are justified (`justify.ts`), the question and
@@ -20,7 +19,6 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		ActionBar,
-		AssetLink,
 		Button,
 		Empty,
 		ContextMenu,
@@ -59,7 +57,7 @@
 	import { live, liveWords } from '$lib/shell/live.svelte';
 	import { capture } from '$lib/capture/capture.svelte';
 	import { dragOut } from '$lib/capture/copy-out';
-	import { imports } from '$lib/library/imports.svelte';
+	import ImportingLine from '$lib/components/ImportingLine.svelte';
 	import ImportSkeleton from '$lib/components/ImportSkeleton.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import {
@@ -843,20 +841,7 @@
 						{#if liveLine}
 							<span class="paused" role="status">{liveLine}</span>
 						{/if}
-						{#if imports.arriving > 0}
-							<!-- Not a total: the queue's stream shows a window onto its front. -->
-							<span class="working" role="status">
-								<span class="pip"></span>
-								<span class="what">
-									Importing
-									{#if imports.arriving === 1 && imports.arrivingFile}
-										<AssetLink id={imports.arrivingFile.id}>{imports.arrivingFile.name}</AssetLink>
-									{:else}
-										{imports.arriving === 1 ? '1 file' : `${counted(imports.arriving)} files`}
-									{/if}
-								</span>
-							</span>
-						{/if}
+						<ImportingLine />
 						<!-- What has arrived or moved above this page, held still for somebody reading further down,
 						     and the press that takes it. The count is the label. -->
 						{#if current.offersTheNew}
@@ -1033,28 +1018,6 @@
 	   is justified from the real proportions the server sent. */
 	.importing .slot {
 		flex: none;
-	}
-
-	.working {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		color: var(--sift-ink-3);
-		font: var(--text-label);
-	}
-
-	/* A long name wraps rather than widening the header. */
-	.what {
-		min-inline-size: 0;
-		overflow-wrap: anywhere;
-	}
-
-	/* The same in-progress colour the rest of the app uses, so a glance reads it without a legend. */
-	.pip {
-		width: var(--space-2);
-		height: var(--space-2);
-		border-radius: var(--radius-full);
-		background: var(--sift-warn);
 	}
 
 	/* Quiet ink: a paused connection clears by itself. */

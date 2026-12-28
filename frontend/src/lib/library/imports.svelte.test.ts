@@ -94,6 +94,26 @@ describe('the files arriving, which is what "Importing N files" says', () => {
 		expect(imports.arrivingFile).toBeNull();
 	});
 
+	it('says how many only where the page holds every task still to do', () => {
+		const two = [
+			job('p1', 'probe', 'running', 'scan', 'file-1'),
+			job('p2', 'probe', 'queued', 'scan', 'file-2'),
+			job('d1', 'probe', 'done', 'scan', 'file-3')
+		];
+		imports.apply({ jobs: two, working: 2, counts: { queued: 1, running: 1, done: 900 } });
+		expect([imports.arriving, imports.arrivingWhole]).toEqual([2, true]);
+
+		imports.apply({ jobs: two, working: 60, counts: { queued: 59, running: 1, done: 900 } });
+		expect([imports.arriving, imports.arrivingWhole]).toEqual([2, false]);
+	});
+
+	it('names no one file while other tasks are off the page', () => {
+		const one = { ...job('p1', 'probe', 'running', 'scan', 'file-1'), subject: 'clip.mp4' };
+		imports.apply({ jobs: [one], working: 60, counts: { queued: 59, running: 1 } });
+		expect(imports.arriving).toBe(1);
+		expect(imports.arrivingFile).toBeNull();
+	});
+
 	it('does not count a picture made again for a file already here', () => {
 		/* A still cut again, "Rebuild thumbnails", a new hover clip shape: rows of the same types as
 		 * a file arriving, asked for on their own rather than as a step of one. */

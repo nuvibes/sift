@@ -97,6 +97,7 @@ afterEach(() => {
 	imports.busy = 0;
 	imports.arriving = 0;
 	imports.arrivingFile = null;
+	imports.arrivingWhole = true;
 });
 
 async function settle() {
@@ -131,6 +132,18 @@ describe('the header while files arrive', () => {
 		imports.arrivingFile = null;
 		flushSync();
 		expect(line().textContent?.replace(/\s+/g, ' ').trim()).toBe('Importing 2 files');
+	});
+
+	it('gives no figure while more tasks wait than the page of them shows', async () => {
+		imports.arriving = 50;
+		imports.arrivingWhole = false;
+		const where = await wall();
+		const line = () => where.querySelector('.working')!.textContent?.replace(/\s+/g, ' ').trim();
+		expect(line()).toBe('Importing files');
+
+		imports.arriving = 1;
+		flushSync();
+		expect(line()).toBe('Importing files');
 	});
 });
 

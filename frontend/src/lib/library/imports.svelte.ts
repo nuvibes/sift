@@ -44,12 +44,10 @@ type JobRow = Pick<
 > &
 	Partial<Pick<components['schemas']['JobView'], 'subject' | 'subject_id'>>;
 
-/* What the counters below actually read. */
-interface Counted {
-	jobs: JobRow[];
-	/** The whole queue's tasks waiting for now or running, downloads left out (the server's). */
-	working: number;
-}
+/* What the counters below actually read. `working` is the whole queue's, downloads left out;
+ * `counts` is every row the list could draw, by its state: more in flight than the page holds is a
+ * page that can't say how many files are arriving. */
+type Counted = Pick<JobsPage, 'working'> & Partial<Pick<JobsPage, 'counts'>> & { jobs: JobRow[] };
 
 /* How many job ids to remember having seen before starting again. */
 const REMEMBERED = 500;
@@ -63,8 +61,12 @@ export class Imports {
 	/** How many pieces of work are in flight that will end in something new to look at. */
 	busy = $state(0);
 
-	/** How many FILES are on their way into the library: what "Importing N files" says. */
+	/** How many FILES are on their way into the library, as far as the queue's first page shows:
+	 * what "Importing N files" says where `arrivingWhole`. */
 	arriving = $state(0);
+
+	/** Whether that page held every task still to do, so `arriving` is all of them. */
+	arrivingWhole = $state(true);
 
 	/** The one file on its way in, by name, once Sift has it and this user may be shown it. */
 	arrivingFile = $state<{ id: string; name: string } | null>(null);
@@ -293,6 +295,7 @@ export class Imports {
 	#quiet(): void {
 		this.busy = 0;
 		this.arriving = 0;
+		this.arrivingWhole = true;
 		this.arrivingFile = null;
 		this.downloading = 0;
 		this.working = 0;
@@ -319,7 +322,12 @@ export class Imports {
 		).length;
 		const arriving = page.jobs.filter(arrives);
 		this.arriving = new Set(arriving.map((job) => job.subject_id ?? job.id)).size;
-		const only = this.arriving === 1 ? arriving.find((job) => job.subject_id && job.subject) : null;
+		const inFlight = [...IN_FLIGHT].reduce((sum, state) => sum + (page.counts?.[state] ?? 0), 0);
+		this.arrivingWhole = inFlight <= this.#active.size;
+		const only =
+			this.arriving === 1 && this.arrivingWhole
+				? arriving.find((job) => job.subject_id && job.subject)
+				: null;
 		this.arrivingFile =
 			only?.subject_id && only.subject ? { id: only.subject_id, name: only.subject } : null;
 		/* The whole queue's, not this page's: a long queue's page can hold no running row. */
