@@ -245,6 +245,11 @@ class WeightsMixin(FaceServiceBase):
         removed = await self._store.remeasure_file(
             asset_id, measured, gone=gone, recognizer=recognizer.revision
         )
+        # What Sift learned from a face goes with the name it rested on, as on a rescan.
+        for person_id in sorted(
+            {one.person_id for one in await self._store.names_set_aside(asset_id)}
+        ):
+            await self._store.unlearn_recognitions(person_id, [asset_id])
         if gone:
             log.warning(
                 "faces.remeasure.pictures_missing",

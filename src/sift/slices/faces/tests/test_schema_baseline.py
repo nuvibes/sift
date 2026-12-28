@@ -230,3 +230,17 @@ async def test_a_library_before_56_gains_the_answers_about_two_people(temp_db: D
         await connection.execute("DELETE FROM face_pair_answers")
         with pytest.raises(Exception, match="CHECK"):
             await connection.execute(_AN_ANSWER, ("5", "a", "b", "same"))
+
+
+async def test_a_library_before_58_gains_the_names_a_switch_took_off(temp_db: Database) -> None:
+    """Empty: an older Sift kept none, so there is nothing to say about a switch it made."""
+    async with temp_db.write() as connection:
+        await _parents(connection)
+        await faces_schema.initialize(connection, on_disk=0)
+        await connection.execute("DROP TABLE face_names_set_aside")
+
+        await faces_schema.initialize(connection, on_disk=57)
+        await faces_schema.initialize(connection, on_disk=57)
+
+        held = await connection.execute_fetchall("SELECT * FROM face_names_set_aside")
+    assert list(held) == []

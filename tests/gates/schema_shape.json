@@ -10,7 +10,7 @@
     "dedup": 9,
     "jobs": 23,
     "download": 41,
-    "faces": 57,
+    "faces": 58,
     "file_moves": 5,
     "file_transfers": 1,
     "user_state": 9,
@@ -836,8 +836,8 @@
     },
     "face_disagreements": {
       "columns": {
-        "person_id": "text not null",
         "asset_id": "text not null",
+        "person_id": "text not null",
         "source": "text not null",
         "waits": "integer not null"
       },
@@ -891,6 +891,16 @@
         "centroid": "blob not null",
         "recognizer": "text",
         "created_at": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "face_names_set_aside": {
+      "columns": {
+        "track_id": "text primary key",
+        "person_id": "text not null",
+        "asset_id": "text not null references assets ( id ) on delete cascade",
+        "picture_gone": "integer not null default 0"
       },
       "constraints": [],
       "options": ""
@@ -3894,6 +3904,7 @@
     "ix_face_disagreements_person": "create index ix_face_disagreements_person on face_disagreements ( person_id , asset_id )",
     "ix_face_grouping_asset": "create index ix_face_grouping_asset on face_grouping ( asset_id )",
     "ix_face_ignored_asset": "create index ix_face_ignored_asset on face_ignored ( asset_id )",
+    "ix_face_names_set_aside_asset": "create index ix_face_names_set_aside_asset on face_names_set_aside ( asset_id )",
     "ix_face_packs_library": "create unique index ix_face_packs_library on face_packs ( library ) where library is not null",
     "ix_face_pair_answers_other": "create index ix_face_pair_answers_other on face_pair_answers ( other_person_id )",
     "ix_face_pair_answers_user": "create index ix_face_pair_answers_user on face_pair_answers ( user_id )",

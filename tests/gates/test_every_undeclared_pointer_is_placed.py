@@ -39,6 +39,7 @@ LEDGER = frozenset(
 #: Named and never holding, each with why.
 NOT_HOLDING: dict[tuple[str, str], str] = {
     ("face_disagreements", "person_id"): "kept by its rule from the filings, which hold her",
+    ("face_names_set_aside", "person_id"): "a name a model switch took off, until History says so",
     ("face_pile_near", "person_id"): "a kept likeness, read again whenever her faces move",
     ("face_reference_counts", "person_id"): "a kept count of her pictures",
     ("face_reference_moves", "person_id"): "when her pictures last moved; stays when they go",

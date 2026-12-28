@@ -33,13 +33,14 @@ from sift.slices.faces.schema_kept import (
     KEPT_TRIGGERS,
 )
 from sift.slices.faces.schema_pairs import PAIRS_56
+from sift.slices.faces.schema_set_aside import SET_ASIDE_58
 from sift.slices.faces.schema_subscriptions import SUBSCRIPTIONS_53
 from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
 
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 57
+VERSION = 58
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -803,6 +804,8 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
     # The people somebody said are different people (`schema_pairs`).
     (56, _running(*PAIRS_56), True),
     (57, _to_version_57, False),
+    # The names a switch of the recognition model took off, until History says which went.
+    (58, _running(*SET_ASIDE_58), True),
 )
 
 

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
+from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.slices.faces.models import (
     Attribution,
     NamedBy,
@@ -23,6 +24,7 @@ from sift.slices.faces.store_pictures import (
 from sift.slices.faces.store_records import (
     _STAMP_PILE,
     Remeasured,
+    SetAside,
     now_ms,
 )
 
@@ -38,6 +40,36 @@ _REMEMBERED_DESCRIPTIONS: tuple[str, ...] = (
     "UPDATE face_grouping SET embedding = ?, recognizer = ? WHERE asset_id = ? AND embedding = ?",
     "UPDATE face_rejected SET embedding = ?, recognizer = ? WHERE asset_id = ? AND embedding = ?",
 )
+
+
+#: The named faces of one file whose last face has just been deleted, kept as names taken off.
+_SET_ASIDE_GONE = (
+    "INSERT OR IGNORE INTO face_names_set_aside (track_id, person_id, asset_id, picture_gone) "
+    "SELECT t.id, t.person_id, t.asset_id, 1 FROM face_tracks AS t WHERE t.asset_id = ? "
+    "AND t.person_id IS NOT NULL AND t.attribution IN (?, ?) "
+    "AND NOT EXISTS (SELECT 1 FROM face_detections AS d WHERE d.track_id = t.id)"
+)
+
+#: The names Sift gave on one file's faces, kept as they are taken off.
+_SET_ASIDE_CLEARED = (
+    "INSERT OR IGNORE INTO face_names_set_aside (track_id, person_id, asset_id) "
+    "SELECT id, person_id, asset_id FROM face_tracks "
+    "WHERE asset_id = ? AND person_id IS NOT NULL AND attribution = ? AND named_by IS NOT ?"
+)
+
+
+async def _drop_emptied(connection: Connection, asset_id: str) -> int:
+    """Delete one file's appearances with no face left, their names set aside; how many went."""
+    await connection.execute(
+        _SET_ASIDE_GONE, (asset_id, Attribution.MATCHED.value, Attribution.CONFIRMED.value)
+    )
+    emptied = await connection.execute_fetchall(
+        "DELETE FROM face_tracks WHERE asset_id = ? AND NOT EXISTS ("
+        "  SELECT 1 FROM face_detections AS d WHERE d.track_id = face_tracks.id"
+        ") RETURNING id",
+        (asset_id,),
+    )
+    return len(list(emptied))
 
 
 class ModelsStore(PicturesStore):
@@ -111,7 +143,8 @@ class ModelsStore(PicturesStore):
         the pass only reads faces nobody is attached to). A name somebody gave stays: it is on
         the same face, and only how sure the old model was of it goes. A face whose
         picture is gone (`gone`) is deleted, with its appearance if it was the last face of it;
-        returns how many appearances went that way.
+        returns how many appearances went that way. Every name this takes off a face is set aside
+        in the same write (`names_set_aside`).
         """
         removed = 0
         async with self._db.write() as connection:
@@ -127,15 +160,11 @@ class ModelsStore(PicturesStore):
             if gone:
                 sql, params = in_clause("DELETE FROM face_detections WHERE id IN (?*)", list(gone))
                 await connection.execute(sql, params)
-                emptied = list(
-                    await connection.execute_fetchall(
-                        "DELETE FROM face_tracks WHERE asset_id = ? AND NOT EXISTS ("
-                        "  SELECT 1 FROM face_detections AS d WHERE d.track_id = face_tracks.id"
-                        ") RETURNING id",
-                        (asset_id,),
-                    )
-                )
-                removed = len(emptied)
+                removed = await _drop_emptied(connection, asset_id)
+            await connection.execute(
+                _SET_ASIDE_CLEARED,
+                (asset_id, Attribution.MATCHED.value, NamedBy.PERSON.value),
+            )
             await connection.execute(
                 "UPDATE face_tracks SET person_id = NULL, confidence = NULL, attribution = NULL, "
                 "attributed_at = NULL, named_by = NULL "
@@ -166,6 +195,33 @@ class ModelsStore(PicturesStore):
             for pile in piles:
                 await connection.execute(_STAMP_PILE, (str(pile["pile_id"]),))
         return removed
+
+    async def names_set_aside(self, asset_id: str | None = None) -> list[SetAside]:
+        """The names a switch took off faces and History has not said yet, of one file or all."""
+        rows = await self._db.sweep_all(
+            "SELECT track_id, person_id, asset_id, picture_gone FROM face_names_set_aside "
+            "WHERE ?1 IS NULL OR asset_id = ?1 ORDER BY track_id",
+            (asset_id,),
+            what="names set aside",
+        )
+        return [
+            SetAside(
+                track_id=str(row["track_id"]),
+                person_id=str(row["person_id"]),
+                asset_id=str(row["asset_id"]),
+                picture_gone=bool(row["picture_gone"]),
+            )
+            for row in rows
+        ]
+
+    async def let_go_of_set_aside(self, said: Sequence[SetAside]) -> None:
+        """Forget these names, once History has said what became of each."""
+        for start in range(0, len(said), MAX_PAGE_SIZE):
+            sql, params = in_clause(
+                "DELETE FROM face_names_set_aside WHERE track_id IN (?*)",
+                [one.track_id for one in said[start : start + MAX_PAGE_SIZE]],
+            )
+            await self._db.execute(sql, params)
 
     async def forget_reference(self, reference_id: str) -> None:
         """Delete one reference whose picture has gone: nothing to show or to match with."""

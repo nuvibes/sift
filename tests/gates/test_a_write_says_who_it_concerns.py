@@ -334,6 +334,7 @@ SILENT: dict[str, str] = {
         "the pictures one appearance taught a person, taken back beside a refusal that announces"
     ),
     "faces.store_models.remeasure_file": "one file's faces described again by a new model, a job the queue reports",
+    "faces.store_models.let_go_of_set_aside": "names a model switch took off, forgotten once their History lines, which announce, are written",
     "faces.store_models.forget_reference": "a reference whose picture has gone from the disk, dropped by the remeasure job",
     "faces.store_models.remeasure_reference": "one reference described again by a new model, by the remeasure job",
     "faces.store_models.remove_references": "references dropped by a pack import that replaces them; no screen lists them",

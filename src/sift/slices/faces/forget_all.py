@@ -52,6 +52,8 @@ TABLES = (
     "DELETE FROM face_confirmations WHERE rowid IN (SELECT rowid FROM face_confirmations LIMIT ?)",
     "DELETE FROM face_ignored WHERE rowid IN (SELECT rowid FROM face_ignored LIMIT ?)",
     "DELETE FROM face_grouping WHERE rowid IN (SELECT rowid FROM face_grouping LIMIT ?)",
+    "DELETE FROM face_names_set_aside"
+    " WHERE rowid IN (SELECT rowid FROM face_names_set_aside LIMIT ?)",
     "DELETE FROM face_detections WHERE rowid IN (SELECT rowid FROM face_detections LIMIT ?)",
     "DELETE FROM face_tracks WHERE rowid IN (SELECT rowid FROM face_tracks LIMIT ?)",
     "DELETE FROM face_piles WHERE rowid IN (SELECT rowid FROM face_piles LIMIT ?)",

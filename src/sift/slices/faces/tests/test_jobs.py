@@ -144,6 +144,9 @@ class Recording:
     async def name_clear_groups(self) -> int:
         return 0
 
+    async def say_which_names_went(self) -> int:
+        return 0
+
     async def regroup(self, *, full: bool = False) -> int:
         self.asked.append(("regroup", full))
         return 2

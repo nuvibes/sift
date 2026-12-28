@@ -127,6 +127,17 @@ class Asked:
 
 
 @dataclass(frozen=True, slots=True)
+class SetAside:
+    """A name a switch of the recognition model took off a face: the face, who, its file, and
+    whether the face went too, its stored picture being missing."""
+
+    track_id: str
+    person_id: str
+    asset_id: str
+    picture_gone: bool
+
+
+@dataclass(frozen=True, slots=True)
 class SiftNamed:
     """A block of the faces Sift named, a row a face: who, the confidence it was named at, the
     clearest description, whether it was named with its group and that group's middle, packed."""
