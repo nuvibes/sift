@@ -85,6 +85,24 @@ it('is covered by every dialog but the one its control stands in', () => {
 	expect(dialogs.cover(null)).toBe(false);
 });
 
+it('is drawn over the newest sheet when its control stands there, whatever is open under it', () => {
+	const [drawer, sheet] = [document.createElement('aside'), document.createElement('div')];
+	const inDrawer = drawer.appendChild(document.createElement('button'));
+	const inSheet = sheet.appendChild(document.createElement('button'));
+	const closeDrawer = dialogs.drawerOpened(drawer);
+	expect(dialogs.cover(inDrawer)).toBe(false);
+	expect(dialogs.cover(document.body)).toBe(true);
+	expect(dialogs.open, 'a drawer took the keys of the page').toBe(false);
+	const closeSheet = dialogs.opened(sheet);
+	expect(dialogs.cover(inSheet)).toBe(false);
+	expect(dialogs.cover(inDrawer)).toBe(true);
+	expect(dialogs.open).toBe(true);
+	closeDrawer();
+	expect(dialogs.cover(inSheet)).toBe(false);
+	closeSheet();
+	expect(dialogs.cover(null)).toBe(false);
+});
+
 it('stands beside its control again once an animation has moved it', async () => {
 	const search = document.body.appendChild(document.createElement('div'));
 	search.setAttribute('data-tip', 'search');

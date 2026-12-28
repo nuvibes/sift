@@ -8,6 +8,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import { words } from '$lib/design/testing.svelte';
 import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
+import { dialogs } from '$lib/tips/dialogs.svelte';
 import source from './Drawer.svelte?raw';
 import Probe from './DrawerProbe.test.svelte';
 import { phoneWidth } from './phone-width.svelte';
@@ -90,6 +91,20 @@ describe('Drawer', () => {
 
 		expect(onclose).not.toHaveBeenCalled();
 		expect(sheet.getAttribute('aria-hidden')).toBe('false');
+	});
+
+	it('puts a tip about the page aside while it is over it, and not while it is beside it', () => {
+		const sheet = draw({ open: true });
+		const thing = document.querySelector('.page-thing');
+		expect(dialogs.cover(thing)).toBe(true);
+		expect(dialogs.cover(sheet.querySelector('.inside'))).toBe(false);
+		unmount(instance!);
+		instance = null;
+		expect(dialogs.cover(thing)).toBe(false);
+		document.body.innerHTML = '';
+
+		draw({ open: true, beside: true });
+		expect(dialogs.cover(document.querySelector('.page-thing'))).toBe(false);
 	});
 
 	it('closes on Escape over the page', () => {

@@ -23,9 +23,11 @@
 		up: boolean;
 		/** One element left pressable through a hole, for a row of hover triggers. */
 		spare?: HTMLElement | null;
+		/** The layer of the surface above it, which it stands directly under. */
+		layer?: 'menu' | 'drawer';
 	}
 
-	let { up, spare = null }: Props = $props();
+	let { up, spare = null, layer = 'menu' }: Props = $props();
 
 	/** A press that began here and has not finished yet. */
 	let held = $state(false);
@@ -106,6 +108,7 @@
 		class="page-shield"
 		role="presentation"
 		aria-hidden="true"
+		style:z-index="var(--z-{layer})"
 		style:clip-path={clip}
 		onpointerdown={press}
 		oncontextmenu={(event) => event.preventDefault()}
@@ -117,7 +120,6 @@
 	.page-shield {
 		position: fixed;
 		inset: 0;
-		z-index: var(--z-menu);
 		pointer-events: auto;
 		background: transparent;
 	}

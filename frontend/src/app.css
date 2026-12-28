@@ -554,6 +554,9 @@
 	--z-settings-veil: 60;
 	--z-settings-sheet: 61;
 	--z-settings-close: 62;
+	/* A drawer over the page and its shield: over every page it is opened from, and under a dialog,
+	   since a dialog can be opened from a drawer and no drawer is opened from a dialog. */
+	--z-drawer: 65;
 	--z-dialog-veil: 70;
 	--z-dialog-sheet: 71;
 	/* A tip or a Guide step floats beside the control it points at, on a page or in a dialog. It

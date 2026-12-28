@@ -39,6 +39,7 @@
 		"settings-alignment.spec.ts",
 		"settings-headings.spec.ts",
 		"settings-rows.spec.ts",
+		"sheet-over-drawer.spec.ts",
 		"sideways-wheel.spec.ts",
 		"smart-search.spec.ts",
 		"theater.spec.ts",

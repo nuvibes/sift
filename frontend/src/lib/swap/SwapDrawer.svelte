@@ -395,7 +395,7 @@
 </div>
 
 <style>
-	/* A box for the drawer's height and layer to be set on: it draws no box of its own. */
+	/* A box for the drawer's height to be set on: it draws no box of its own. */
 	.swap-drawer {
 		display: contents;
 	}
@@ -403,8 +403,6 @@
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.swap-drawer {
 			--drawer-height: calc(100% - var(--safe-top) - var(--space-10));
-			/* A sheet's layer, so the first swap's tour is drawn over what it points at. */
-			--z-menu: var(--z-dialog-sheet);
 		}
 	}
 

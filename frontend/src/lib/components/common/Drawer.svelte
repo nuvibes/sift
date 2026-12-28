@@ -27,6 +27,7 @@
 	import SheetHead from './SheetHead.svelte';
 	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { answerEscape } from '$lib/shell/layers';
+	import { dialogs } from '$lib/tips/dialogs.svelte';
 
 	interface Props {
 		open?: boolean;
@@ -95,6 +96,9 @@
 		};
 	});
 
+	/* A tip about the page stands aside while the sheet covers it; one about the sheet is over it. */
+	$effect(() => (open && !beside && sheet ? dialogs.drawerOpened(sheet) : undefined));
+
 	/* A press outside is one on the sheet's own shield: a question or a menu opened from the sheet is
 	 * drawn on the body above it, so "not inside the sheet" would shut the sheet under it. Heard on
 	 * the way down, before the shield's own handling. */
@@ -113,7 +117,7 @@
 </script>
 
 {#if !beside}
-	<div class="under" bind:this={shield}><PageShield up={open} /></div>
+	<div class="under" bind:this={shield}><PageShield up={open} layer="drawer" /></div>
 {/if}
 
 <aside
@@ -156,11 +160,12 @@
 		display: contents;
 	}
 
-	/* Below the top bar, on the menu layer over its shield; beside, on the popover layer. */
+	/* Below the top bar, on its own layer over its shield, so a dialog or a menu opened from it is
+	   over it; beside, on the popover layer. */
 	.drawer {
 		--drawer-top: calc(var(--window-chrome) + var(--topbar-height) + var(--safe-top));
 		position: fixed;
-		z-index: var(--z-menu);
+		z-index: var(--z-drawer);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
