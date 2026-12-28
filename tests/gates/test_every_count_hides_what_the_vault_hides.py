@@ -863,12 +863,16 @@ def test_no_admin_screen_names_what_a_shut_vault_holds_back(client: TestClient, 
     seed_job(db_path, OPEN_JOB, state="done", job_type="thumbnail", payload={"asset_id": OPEN_FILE})
     seed_job(db_path, SHUT_JOB, state="done", job_type="thumbnail", payload={"asset_id": SHUT_FILE})
 
+    # Asked for by name, each pile is waited for: one left out as not counted yet names nobody.
+    piles = [one["name"] for one in client.get("/api/workbench").json()["queues"]]
+    assert piles
+
     screens = {
         "People Sift can recognize": client.get("/api/faces/known").text,
         # The screen called People Sift can recognize also asks for every person's reference count,
         # keyed by id, held to the People wall so the hidden person's id is not among them.
         "the reference counts": client.get("/api/faces/references/strength").text,
-        "the board": client.get("/api/workbench").text,
+        "the board": client.get("/api/workbench", params={"only": piles}).text,
         "the decisions record": client.get("/api/ledger", params={"decisions": "true"}).text,
         # The thumbnail rows run by themselves and stay off the list unless their type is asked for.
         "the task list": client.get("/api/jobs?limit=200&type=thumbnail").text,

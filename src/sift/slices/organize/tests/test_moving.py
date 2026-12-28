@@ -734,16 +734,22 @@ async def test_a_picture_whose_archive_is_not_on_the_disk_is_not_ready(
     second_managed: Library,
     add_file: Any,
 ) -> None:
+    """Everything else about it is ready, so only the look at the disk can say no."""
     rule = await _rule(mover, library_store, managed, second_managed)
     added = await add_file(managed, "a.mp4")
+    (managed.path / "a.mp4").rename(managed.path / "day.zip")
     async with temp_db.write() as connection:
         await connection.execute(
-            "UPDATE asset_locations SET archive_rel_path = 'day.zip', member_path = 'a.mp4' "
-            "WHERE id = ?",
+            "UPDATE asset_locations SET rel_path = 'day.zip/a.mp4', "
+            "archive_rel_path = 'day.zip', member_path = 'a.mp4' WHERE id = ?",
             (added.location.id,),
         )
     placed = await mover.rules.placed(rule)
     assert placed is not None
+    assert [one.archive for one in await mover.ready(placed)] == ["day.zip"]
+
+    (managed.path / "day.zip").unlink()
+
     assert await mover.ready(placed) == []
 
 

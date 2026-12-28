@@ -855,10 +855,12 @@ async def test_a_readings_own_answer_passes_the_decoder_check_and_is_returned(
     ],
 )
 async def test_a_readings_answer_is_refused_for_what_verify_decodable_refuses(
-    incoming: Path, tmp_path: Path, body: str, reason: Reason
+    incoming: Path, tmp_path: Path, body: str, reason: Reason, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The same refusals, with the same reasons, as the separate check: no picture, a frame over
-    the pixel ceiling, a tool that failed or said nothing readable."""
+    the pixel ceiling, a tool that failed or said nothing readable. What the tool said is asked
+    here, never how soon: it runs behind everything else, and a stall has a test of its own."""
+    monkeypatch.setattr(ingress, "_PROBE_TIMEOUT_SECONDS", 600)
     settings = _answering(tmp_path, "ffprobe-answers", body)
     result = verify_ingress(
         copy_fixture("accepted.mp4", incoming), origin=Origin.SCAN, settings=settings
