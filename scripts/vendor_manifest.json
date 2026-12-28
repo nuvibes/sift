@@ -1340,14 +1340,14 @@
     },
     {
       "name": "yt-dlp",
-      "version": "2026.08.19",
+      "version": "2026.12.12",
       "advisories": {
         "ecosystem": "PyPI",
         "name": "yt-dlp"
       },
-      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_win.zip",
-      "sha256": "30b4c14aafab6082becff7881e41b76df46dc43ea7633479410a91e29da492bf",
-      "archive": "yt-dlp-2026.08.19-win.zip",
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_win.zip",
+      "sha256": "838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7",
+      "archive": "yt-dlp-2026.12.12-win.zip",
       "extract": {
         "bin/yt-dlp.exe": "yt-dlp.exe"
       },
@@ -1357,7 +1357,7 @@
       "extra_files": [
         {
           "dest": "bin/yt-dlp-LICENSE",
-          "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.08.19/LICENSE",
+          "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.12/LICENSE",
           "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c",
           "why": "yt-dlp itself is The Unlicense. The archive carries _internal/THIRD_PARTY_LICENSES.txt for everything bundled INTO the executable, but not yt-dlp's own licence, so that is fetched from the tag."
         },
@@ -1369,151 +1369,172 @@
         }
       ],
       "licence": "The Unlicense (public domain). The executable bundles CPython and third-party libraries under their own licences, listed in bin/_internal/THIRD_PARTY_LICENSES.txt.",
-      "source": "https://github.com/yt-dlp/yt-dlp/tree/2026.08.19",
+      "source": "https://github.com/yt-dlp/yt-dlp/tree/2026.12.12",
       "inside": [
         {
           "name": "CPython",
-          "version": "3.10.11",
+          "version": "3.14.11",
           "source": "https://github.com/python/cpython",
           "licence": "PSF-2.0",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (Python)"
         },
         {
-          "name": "Microsoft Visual C++ and Universal C runtimes (vcruntime140, ucrtbase, api-ms-win-*)",
-          "version": "as built into yt-dlp 2026.08.19",
+          "name": "Microsoft Visual C++ and Universal C runtimes (vcruntime140, vcruntime140_1, ucrtbase, api-ms-win-*)",
+          "version": "as built into yt-dlp 2026.12.12",
           "source": "not published: Microsoft redistributable code",
           "licence": "Microsoft Distributable Code terms",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython/v3.10.11/PC/crtlicense.txt"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython/v3.14.11/PC/crtlicense.txt"
         },
         {
           "name": "OpenSSL",
-          "version": "1.1.1t (libcrypto-1_1, libssl-1_1)",
+          "version": "3.5.10",
           "source": "https://github.com/openssl/openssl",
-          "licence": "OpenSSL",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/openssl-1.1.1t/LICENSE (1.1.1t, the version https://raw.githubusercontent.com/python/cpython/v3.10.11/PCbuild/get_externals.bat pins and both DLLs report)"
+          "licence": "Apache-2.0",
+          "licence_from": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.10/LICENSE.txt"
         },
         {
           "name": "libffi",
-          "version": "3.3.0 (libffi-7.dll)",
+          "version": "3.4.4 (libffi-8.dll)",
           "source": "https://github.com/libffi/libffi",
           "licence": "MIT",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/libffi-3.3.0/LICENSE (libffi 3.3.0, the version https://raw.githubusercontent.com/python/cpython/v3.10.11/PCbuild/get_externals.bat pins)"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/libffi-3.4.4/LICENSE (libffi 3.4.4, the version https://raw.githubusercontent.com/python/cpython/v3.14.11/PCbuild/get_externals.bat pins)"
         },
         {
           "name": "SQLite",
-          "version": "3.40.1 (source id 2022-12-28 14:03:47 df5c253c0b3d)",
+          "version": "3.50.4 (source id 2025-07-30 19:33:53 4d8adfb30e03)",
           "source": "https://sqlite.org/src",
           "licence": "Public Domain",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/sqlite-3.40.1.0/sqlite3.h (3.40.1, the version https://raw.githubusercontent.com/python/cpython/v3.10.11/PCbuild/get_externals.bat pins; its source id is the DLL's)"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/sqlite-3.50.4.0/sqlite3.h (3.50.4, the version https://raw.githubusercontent.com/python/cpython/v3.14.11/PCbuild/get_externals.bat pins; its source id is the DLL's)"
         },
         {
           "name": "liblzma (XZ Utils)",
           "version": "5.2.5",
           "source": "https://github.com/tukaani-project/xz",
           "licence": "Public Domain",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING (xz 5.2.5, the version https://raw.githubusercontent.com/python/cpython/v3.10.11/PCbuild/get_externals.bat pins for the CPython 3.10.11 this build carries; the publisher's bin/_internal/THIRD_PARTY_LICENSES.txt instead quotes another XZ Utils release's COPYING, which puts liblzma under 0BSD)"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING (xz 5.2.5, the version https://raw.githubusercontent.com/python/cpython/v3.14.11/PCbuild/get_externals.bat pins for the CPython 3.14.11 this build carries; the publisher's bin/_internal/THIRD_PARTY_LICENSES.txt instead quotes another XZ Utils release's COPYING, which puts liblzma under 0BSD)"
         },
         {
           "name": "mpdecimal",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "4.0.0",
           "source": "https://www.bytereef.org/mpdecimal/",
           "licence": "BSD-2-Clause",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (mpdecimal)"
         },
         {
-          "name": "zlib",
-          "version": "1.2.13 (in python310.dll)",
+          "name": "zlib-ng",
+          "version": "2.2.5 (in python314.dll)",
+          "source": "https://github.com/zlib-ng/zlib-ng",
+          "licence": "Zlib",
+          "licence_from": "https://raw.githubusercontent.com/zlib-ng/zlib-ng/2.2.5/LICENSE.md (2.2.5, the version https://raw.githubusercontent.com/python/cpython/v3.14.11/PCbuild/get_externals.bat pins)"
+        },
+        {
+          "name": "zlib (inside curl-impersonate)",
+          "version": "1.3.1",
           "source": "https://github.com/madler/zlib",
           "licence": "Zlib",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/zlib-1.2.13/README (1.2.13, the version https://raw.githubusercontent.com/python/cpython/v3.10.11/PCbuild/get_externals.bat pins and python310.dll reports)"
+          "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (zlib)"
         },
         {
           "name": "Expat",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "2.11.0",
           "source": "https://github.com/libexpat/libexpat",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (Expat)"
         },
         {
           "name": "bzip2",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "1.0.8",
           "source": "https://sourceware.org/bzip2/",
           "licence": "bzip2-1.0.6",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (bzip2)"
         },
         {
           "name": "curl_cffi",
-          "version": "0.16.0",
+          "version": "0.17.0",
           "source": "https://pypi.org/project/curl_cffi/",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (curl_cffi)"
         },
         {
           "name": "curl-impersonate",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "2.3.1",
           "source": "https://github.com/lexiforest/curl-impersonate",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (curl-impersonate)"
         },
         {
           "name": "curl",
-          "version": "8.21.0",
+          "version": "8.23.0",
           "source": "https://github.com/curl/curl",
           "licence": "curl",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (curl)"
         },
         {
           "name": "BoringSSL",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "as built into yt-dlp 2026.12.12",
           "source": "https://boringssl.googlesource.com/boringssl",
           "licence": "Apache-2.0",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (BoringSSL)"
         },
         {
+          "name": "c-ares",
+          "version": "1.34.9",
+          "source": "https://github.com/c-ares/c-ares",
+          "licence": "MIT",
+          "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (c-ares)"
+        },
+        {
           "name": "nghttp2",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "as built into yt-dlp 2026.12.12",
           "source": "https://github.com/nghttp2/nghttp2",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (nghttp2)"
         },
         {
           "name": "ngtcp2",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "as built into yt-dlp 2026.12.12",
           "source": "https://github.com/ngtcp2/ngtcp2",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (ngtcp2)"
         },
         {
           "name": "nghttp3",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "as built into yt-dlp 2026.12.12",
           "source": "https://github.com/ngtcp2/nghttp3",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (nghttp3)"
         },
         {
           "name": "zstd",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "1.6.0 (in _zstd.pyd)",
+          "source": "https://github.com/facebook/zstd",
+          "licence": "BSD-3-Clause",
+          "licence_from": "https://raw.githubusercontent.com/facebook/zstd/v1.6.0/LICENSE (dual BSD-3-Clause or GPL-2.0, README.md; BSD-3-Clause taken)"
+        },
+        {
+          "name": "zstd (inside curl-impersonate)",
+          "version": "as built into yt-dlp 2026.12.12",
           "source": "https://github.com/facebook/zstd",
           "licence": "BSD-3-Clause",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (zstd)"
         },
         {
           "name": "Brotli",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "1.2.1",
           "source": "https://github.com/google/brotli",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (brotli)"
         },
         {
           "name": "cffi",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "2.1.1",
           "source": "https://pypi.org/project/cffi/",
           "licence": "MIT-0",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (cffi)"
         },
         {
           "name": "pycparser",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "3.12",
           "source": "https://pypi.org/project/pycparser/",
           "licence": "BSD-3-Clause",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (pycparser)"
@@ -1527,14 +1548,14 @@
         },
         {
           "name": "pycryptodomex",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "3.24.2",
           "source": "https://pypi.org/project/pycryptodomex/",
           "licence": "Public Domain and BSD-2-Clause",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (PyCryptodome)"
         },
         {
           "name": "certifi",
-          "version": "2026.07.22",
+          "version": "2026.11.20",
           "source": "https://pypi.org/project/certifi/",
           "licence": "MPL-2.0",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (certifi)"
@@ -1548,56 +1569,49 @@
         },
         {
           "name": "charset-normalizer",
-          "version": "3.5.0",
+          "version": "3.5.3",
           "source": "https://pypi.org/project/charset-normalizer/",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (charset-normalizer)"
         },
         {
           "name": "idna",
-          "version": "3.18",
+          "version": "3.21",
           "source": "https://pypi.org/project/idna/",
           "licence": "BSD-3-Clause",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (idna)"
         },
         {
           "name": "urllib3",
-          "version": "2.7.0",
+          "version": "2.8.0",
           "source": "https://pypi.org/project/urllib3/",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (urllib3)"
         },
         {
           "name": "websockets",
-          "version": "16.1.1",
+          "version": "17.4",
           "source": "https://pypi.org/project/websockets/",
           "licence": "BSD-3-Clause",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (websockets)"
         },
         {
-          "name": "typing_extensions",
-          "version": "4.16.0",
-          "source": "https://pypi.org/project/typing-extensions/",
-          "licence": "PSF-2.0",
-          "licence_from": "https://raw.githubusercontent.com/python/typing_extensions/4.16.0/LICENSE (4.16.0, the version https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.08.19/pyproject.toml pins for this build)"
-        },
-        {
           "name": "yt-dlp-ejs",
-          "version": "0.8.0",
+          "version": "0.9.0",
           "source": "https://pypi.org/project/yt-dlp-ejs/",
           "licence": "Unlicense",
-          "licence_from": "https://raw.githubusercontent.com/yt-dlp/ejs/0.8.0/LICENSE"
+          "licence_from": "https://raw.githubusercontent.com/yt-dlp/ejs/0.9.0/LICENSE"
         },
         {
           "name": "Meriyah (inside yt-dlp-ejs)",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "7.4.2",
           "source": "https://github.com/meriyah/meriyah",
           "licence": "ISC",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (Meriyah)"
         },
         {
           "name": "Astring (inside yt-dlp-ejs)",
-          "version": "as built into yt-dlp 2026.08.19",
+          "version": "1.9.0",
           "source": "https://github.com/davidbonnet/astring",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (Astring)"
@@ -1607,28 +1621,28 @@
     },
     {
       "name": "gallery-dl",
-      "version": "1.32.13",
+      "version": "1.32.23",
       "advisories": {
         "ecosystem": "PyPI",
         "name": "gallery-dl"
       },
-      "url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.13/gallery-dl.exe",
-      "sha256": "f9a810132003701af4115a0ee07e84c3f9dd3e59d91bd4a82949f32e6c4318e7",
-      "archive": "gallery-dl-1.32.13.exe",
+      "url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.23/gallery-dl.exe",
+      "sha256": "558efa58ac58504c2a2612f91598f6d60cd55d7a07bf7b075007c89ad2c68397",
+      "archive": "gallery-dl-1.32.23.exe",
       "extract": {
-        "bin/gallery-dl.exe": "gallery-dl-1.32.13.exe"
+        "bin/gallery-dl.exe": "gallery-dl-1.32.23.exe"
       },
       "extra_files": [
         {
           "dest": "bin/gallery-dl-LICENSE",
-          "url": "https://codeberg.org/mikf/gallery-dl/raw/tag/v1.32.13/LICENSE",
+          "url": "https://codeberg.org/mikf/gallery-dl/raw/tag/v1.32.23/LICENSE",
           "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
           "why": "The release executable is published alone. GPL-2.0 requires the licence text to travel with the binary, so it is fetched from the tagged source."
         },
         {
-          "dest": "bin/sources/gallery_dl-1.32.13.tar.gz",
-          "url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.13/gallery_dl-1.32.13.tar.gz",
-          "sha256": "08c9f66b4cba4a21960dc61140626c154502caa89696203a24be5a6969a692bd",
+          "dest": "bin/sources/gallery_dl-1.32.23.tar.gz",
+          "url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.23/gallery_dl-1.32.23.tar.gz",
+          "sha256": "b965261f9f5680313683c6f50b8f55b4add428206f7a400ac6755eb02111f378",
           "why": "GPL-2.0-only asks a binary to be accompanied by its complete source (section 3a) or by a written offer of it. The source archive is 0.75 MB, so it simply ships: nothing to honour later, and no dependency on the publisher's server staying up. The hash is the one the publisher lists in the release's SHA256SUMS."
         }
       ],
@@ -1636,31 +1650,31 @@
       "inside": [
         {
           "name": "CPython",
-          "version": "3.14.6",
+          "version": "3.14.10",
           "source": "https://github.com/python/cpython",
           "licence": "PSF-2.0",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython/v3.14.6/LICENSE"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython/v3.14.10/LICENSE"
         },
         {
           "name": "Microsoft Visual C++ runtime (vcruntime140, vcruntime140_1)",
-          "version": "as shipped with CPython 3.14.6",
+          "version": "as shipped with CPython 3.14.10",
           "source": "not published: Microsoft redistributable code",
           "licence": "Microsoft Distributable Code terms",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython/v3.14.6/PC/crtlicense.txt"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython/v3.14.10/PC/crtlicense.txt"
         },
         {
           "name": "OpenSSL",
-          "version": "3.5.7",
+          "version": "3.5.9",
           "source": "https://github.com/openssl/openssl",
           "licence": "Apache-2.0",
-          "licence_from": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.7/LICENSE.txt"
+          "licence_from": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.9/LICENSE.txt"
         },
         {
           "name": "libffi",
           "version": "3.4.4 (libffi-8.dll)",
           "source": "https://github.com/libffi/libffi",
           "licence": "MIT",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/libffi-3.4.4/LICENSE (libffi 3.4.4, the version https://raw.githubusercontent.com/python/cpython/v3.14.6/PCbuild/get_externals.bat pins)"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/libffi-3.4.4/LICENSE (libffi 3.4.4, the version https://raw.githubusercontent.com/python/cpython/v3.14.10/PCbuild/get_externals.bat pins)"
         },
         {
           "name": "SQLite",
@@ -1674,7 +1688,7 @@
           "version": "5.2.5",
           "source": "https://github.com/tukaani-project/xz",
           "licence": "Public Domain",
-          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING (xz 5.2.5, the version https://raw.githubusercontent.com/python/cpython/v3.14.6/PCbuild/get_externals.bat pins)"
+          "licence_from": "https://raw.githubusercontent.com/python/cpython-source-deps/xz-5.2.5/COPYING (xz 5.2.5, the version https://raw.githubusercontent.com/python/cpython/v3.14.10/PCbuild/get_externals.bat pins)"
         },
         {
           "name": "mpdecimal",
@@ -1692,10 +1706,10 @@
         },
         {
           "name": "Expat",
-          "version": "2.8.1",
+          "version": "2.9.0",
           "source": "https://github.com/libexpat/libexpat",
           "licence": "MIT",
-          "licence_from": "https://raw.githubusercontent.com/libexpat/libexpat/R_2_8_1/expat/COPYING"
+          "licence_from": "https://raw.githubusercontent.com/libexpat/libexpat/R_2_9_0/expat/COPYING"
         },
         {
           "name": "bzip2",
@@ -1713,24 +1727,24 @@
         },
         {
           "name": "Brotli",
-          "version": "as bundled in gallery-dl 1.32.13",
+          "version": "1.2.1",
           "source": "https://github.com/google/brotli",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (brotli)"
         },
         {
           "name": "LibYAML",
-          "version": "0.2.5",
+          "version": "0.2.6",
           "source": "https://github.com/yaml/libyaml",
           "licence": "MIT",
-          "licence_from": "https://raw.githubusercontent.com/yaml/libyaml/0.2.5/License"
+          "licence_from": "https://raw.githubusercontent.com/yaml/libyaml/0.2.6/License"
         },
         {
           "name": "PyYAML",
-          "version": "6.0.3",
+          "version": "6.0.5",
           "source": "https://pypi.org/project/PyYAML/",
           "licence": "MIT",
-          "licence_from": "https://raw.githubusercontent.com/yaml/pyyaml/6.0.3/LICENSE"
+          "licence_from": "https://raw.githubusercontent.com/yaml/pyyaml/6.0.5/LICENSE"
         },
         {
           "name": "requests",
@@ -1741,45 +1755,45 @@
         },
         {
           "name": "urllib3",
-          "version": "2.7.0",
+          "version": "2.8.1",
           "source": "https://pypi.org/project/urllib3/",
           "licence": "MIT",
-          "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (urllib3 2.7.0)"
+          "licence_from": "https://raw.githubusercontent.com/urllib3/urllib3/2.8.1/LICENSE.txt"
         },
         {
           "name": "certifi",
-          "version": "2026.07.22",
+          "version": "2026.11.20",
           "source": "https://pypi.org/project/certifi/",
           "licence": "MPL-2.0",
-          "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (certifi 2026.07.22)"
+          "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (certifi 2026.11.20)"
         },
         {
           "name": "idna",
-          "version": "3.19",
+          "version": "3.22",
           "source": "https://pypi.org/project/idna/",
           "licence": "BSD-3-Clause",
-          "licence_from": "https://raw.githubusercontent.com/kjd/idna/v3.19/LICENSE.md"
+          "licence_from": "https://raw.githubusercontent.com/kjd/idna/v3.22/LICENSE.md"
         },
         {
           "name": "charset-normalizer",
-          "version": "3.5.1",
+          "version": "3.5.3",
           "source": "https://pypi.org/project/charset-normalizer/",
           "licence": "MIT",
-          "licence_from": "https://raw.githubusercontent.com/jawah/charset_normalizer/3.5.1/LICENSE"
+          "licence_from": "https://raw.githubusercontent.com/jawah/charset_normalizer/3.5.3/LICENSE"
         },
         {
           "name": "websockets",
-          "version": "16.0",
+          "version": "17.4",
           "source": "https://pypi.org/project/websockets/",
           "licence": "BSD-3-Clause",
-          "licence_from": "bin/gallery-dl.exe (websockets-16.0.dist-info/licenses/LICENSE)"
+          "licence_from": "bin/gallery-dl.exe (websockets-17.4.dist-info/licenses/LICENSE)"
         },
         {
           "name": "MarkupSafe",
-          "version": "3.0.3",
+          "version": "3.0.4",
           "source": "https://pypi.org/project/MarkupSafe/",
           "licence": "BSD-3-Clause",
-          "licence_from": "bin/gallery-dl.exe (markupsafe-3.0.3.dist-info/licenses/LICENSE.txt)"
+          "licence_from": "bin/gallery-dl.exe (markupsafe-3.0.4.dist-info/licenses/LICENSE.txt)"
         },
         {
           "name": "Jinja2",
@@ -1797,14 +1811,14 @@
         },
         {
           "name": "truststore",
-          "version": "0.10.4",
+          "version": "0.10.5",
           "source": "https://pypi.org/project/truststore/",
           "licence": "MIT",
-          "licence_from": "https://raw.githubusercontent.com/sethmlarson/truststore/v0.10.4/LICENSE"
+          "licence_from": "https://raw.githubusercontent.com/sethmlarson/truststore/v0.10.5/LICENSE"
         },
         {
           "name": "pycryptodomex",
-          "version": "3.23.0",
+          "version": "3.24.2",
           "source": "https://pypi.org/project/pycryptodomex/",
           "licence": "Public Domain and BSD-2-Clause",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (PyCryptodome)"
@@ -1818,28 +1832,28 @@
         },
         {
           "name": "yt-dlp",
-          "version": "2026.08.19",
+          "version": "2026.12.12",
           "source": "https://github.com/yt-dlp/yt-dlp",
           "licence": "Unlicense",
           "licence_from": "bin/yt-dlp-LICENSE (the same version)"
         },
         {
           "name": "yt-dlp-ejs",
-          "version": "0.8.0",
+          "version": "0.9.0",
           "source": "https://pypi.org/project/yt-dlp-ejs/",
           "licence": "Unlicense",
-          "licence_from": "https://raw.githubusercontent.com/yt-dlp/ejs/0.8.0/LICENSE"
+          "licence_from": "https://raw.githubusercontent.com/yt-dlp/ejs/0.9.0/LICENSE"
         },
         {
           "name": "Meriyah (inside yt-dlp-ejs)",
-          "version": "as bundled in yt-dlp-ejs 0.8.0",
+          "version": "7.4.2",
           "source": "https://github.com/meriyah/meriyah",
           "licence": "ISC",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (Meriyah)"
         },
         {
           "name": "Astring (inside yt-dlp-ejs)",
-          "version": "as bundled in yt-dlp-ejs 0.8.0",
+          "version": "1.9.0",
           "source": "https://github.com/davidbonnet/astring",
           "licence": "MIT",
           "licence_from": "bin/_internal/THIRD_PARTY_LICENSES.txt (Astring)"

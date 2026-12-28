@@ -156,7 +156,7 @@ BUNDLED WITH THE WINDOWS DESKTOP APPLICATION
                           tagged source and shipped as vendor/bin/libwebp-COPYING.
 
   yt-dlp                  vendor/bin/yt-dlp.exe and vendor/bin/_internal/
-                          2026.08.19, the publisher's one-folder Windows build. The
+                          2026.12.12, the publisher's one-folder Windows build. The
                           Unlicense (vendor/bin/yt-dlp-LICENSE). The executable
                           bundles CPython and third-party libraries under their own
                           licences, listed in
@@ -165,9 +165,9 @@ BUNDLED WITH THE WINDOWS DESKTOP APPLICATION
                           ships as vendor/bin/sources/mutagen-1.48.1.tar.gz.
 
   gallery-dl              vendor/bin/gallery-dl.exe
-                          1.32.13, the publisher's Windows build. GPL-2.0-only. Its
+                          1.32.23, the publisher's Windows build. GPL-2.0-only. Its
                           licence ships as vendor/bin/gallery-dl-LICENSE and its
-                          complete source as vendor/bin/sources/gallery_dl-1.32.13.tar.gz.
+                          complete source as vendor/bin/sources/gallery_dl-1.32.23.tar.gz.
 
   QuickJS-NG              vendor/bin/qjs.exe
                           0.17.0, MIT (vendor/bin/qjs-LICENSE). The JavaScript engine

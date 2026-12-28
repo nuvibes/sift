@@ -1355,7 +1355,7 @@ def test_every_library_inside_a_shipped_program_says_where_its_source_is() -> No
     named = {program for program, _lib in inside}
     assert {
         f"ffmpeg {_tools()['ffmpeg']['version']}",
-        "gallery-dl 1.32.13",
+        "gallery-dl 1.32.23",
         "wireproxy 1.1.3+sift.3",
     } <= named
     assert len(inside) >= 170
