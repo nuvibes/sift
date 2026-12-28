@@ -21,7 +21,7 @@ export const COPY = {
 	choose: 'Choose\u2026',
 	notChosen: 'Not chosen yet',
 	pickNew:
-		'Click the folder that holds the copy of your files, or open a folder to choose one inside it.',
+		'Press the folder that holds the copy of your files, or open a folder to choose one inside it.',
 	useNew: 'Use this folder',
 	find: 'Show library folders',
 	none: "There's no library folder in the old location.",

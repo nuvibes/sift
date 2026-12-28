@@ -18,7 +18,8 @@
 	import { stillHere } from '$lib/shell/still-here';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
-	import { Button, Problem, SectionHeading } from '$lib/components/common';
+	import { Button, Hint, Problem, SectionHeading } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { PeriodAnswer } from '$lib/components/insights/answer.svelte';
 	import Board from '$lib/components/insights/board/Board.svelte';
 	import { skeletonOf, tilesOf } from '$lib/components/insights/board/tiles';
@@ -62,6 +63,13 @@
 	const deck = $derived(data.period === 'all' ? null : DECK_WORDS[data.period]);
 	const see = $derived(deck && (answer?.today_is_live && deck.today ? deck.today : deck.see));
 
+	/* Why the deck press is dimmed on a phone: the list has been read and holds no recap of this
+	   period. A wide window's press says the same when it is pressed. */
+	const noDeck = $derived.by(() => {
+		if (!phoneWidth.yes || answer === null || deck === null || !recapShelf.loaded) return '';
+		return recapShelf.of(periodKey(answer.period, answer.from) ?? '') ? '' : deck.none;
+	});
+
 	const here = stillHere(() => addressOf(data, INSIGHTS_PATH));
 
 	/* The recap of the period answered, opened as its deck; where none was created, said why. */
@@ -83,7 +91,13 @@
 {#snippet stats()}
 	<div class="presses">
 		{#if deck}
-			<Button tone="secondary" onclick={() => void openDeck()}>{see}</Button>
+			{#if noDeck && see}
+				<Hint onlyWhy heading={see} sentence={noDeck}>
+					<Button tone="secondary" disabled>{see}</Button>
+				</Hint>
+			{:else}
+				<Button tone="secondary" onclick={() => void openDeck()}>{see}</Button>
+			{/if}
 		{/if}
 		<Button tone="secondary" onclick={() => void goto(addressOf(data, STATS_PATH))}>
 			{STATS_WORDS.title}

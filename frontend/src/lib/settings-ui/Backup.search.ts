@@ -217,8 +217,7 @@ export const COPY = {
 			pickerHelp:
 				'Open the folder where Stash keeps its database, then choose stash-go.sqlite, one of its dated copies, or its config.yml.',
 			pickerAtTop: 'Open one of the folders in this list first, then choose the folder you want.',
-			pickerNoFile:
-				'Choose a file first: click through to the folder that holds it, then click the file.',
+			pickerNoFile: 'Choose a file first: open the folder that holds it, then press the file.',
 			useFolder: 'Use this folder',
 			useFile: 'Use this file',
 			read: 'Read the database',

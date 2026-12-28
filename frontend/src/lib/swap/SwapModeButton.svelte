@@ -9,8 +9,11 @@
 	 * window's: picks are made on every wall and kept while moving between them. Pressed while
 	 * the mode is on, in the swap's own arrows, the glyph the Swap page and History wear. An
 	 * admin's only, as every swap route is.
+	 *
+	 * On a phone it says its name in words, since a finger never sees what a glyph is called.
 	 */
 	import { Button } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { SWAP_MODE } from '$lib/tips/hints';
 	import { session } from '$lib/shell/session.svelte';
@@ -39,14 +42,21 @@
 		heading={SWAP_MODE.heading}
 		sentence={swapMode.on ? SWAP_MODE.leaving : SWAP_MODE.sentence}
 		placement="bottom"
+		stretch={phoneWidth.yes}
 	>
-		<Button
-			tone="ghost"
-			icon="swap_horiz"
-			data-tip="swap-mode"
-			aria-label={label}
-			pressed={swapMode.on}
-			onclick={pressed}
-		/>
+		{#if phoneWidth.yes}
+			<Button icon="swap_horiz" data-tip="swap-mode" full pressed={swapMode.on} onclick={pressed}>
+				{label}
+			</Button>
+		{:else}
+			<Button
+				tone="ghost"
+				icon="swap_horiz"
+				data-tip="swap-mode"
+				aria-label={label}
+				pressed={swapMode.on}
+				onclick={pressed}
+			/>
+		{/if}
 	</Hint>
 {/if}

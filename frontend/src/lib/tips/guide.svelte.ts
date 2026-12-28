@@ -5,14 +5,18 @@
  */
 import { untrack } from 'svelte';
 
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { markSeen, seenFor } from '$lib/shell/interface-state.svelte';
 import { tourOf, type TourId, type TourStep } from './tours';
 
-/** The control a step points at, one that shows before one kept hidden, or null when there is none. */
+/**
+ * The control a step points at, one that shows before one kept hidden, or null when there is none.
+ * On a phone only one that shows: the rail and half the bar are on the page there and never drawn.
+ */
 export function anchorOf(step: TourStep): HTMLElement | null {
 	const every = [...document.querySelectorAll<HTMLElement>(`[data-tip="${step.at}"]`)];
 	const shows = (one: HTMLElement) => one.checkVisibility?.({ visibilityProperty: true }) ?? true;
-	return every.find(shows) ?? every[0] ?? null;
+	return every.find(shows) ?? (phoneWidth.yes ? null : (every[0] ?? null));
 }
 
 class Guide {

@@ -1,5 +1,5 @@
 /* Walking the folders Sift has (its library folders and the ones given to it), so a folder, or a
-   file in one, can be chosen by clicking it. */
+   file in one, can be chosen by pressing it. */
 
 import { api, ApiError } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
@@ -10,7 +10,7 @@ import type { components } from '$lib/api/schema';
 export type Entry = components['schemas']['BrowseEntry'];
 
 /** What a chooser's grey press waits for, on the list of folders with none pointed at. */
-export const PICK_A_FOLDER = 'Click a folder in the list to choose it.';
+export const PICK_A_FOLDER = 'Press a folder in the list to choose it.';
 
 /** The same line once a folder is pointed at: it stays, so the list does not move. */
 export const chosenSays = (name: string): string => `${name} is chosen.`;

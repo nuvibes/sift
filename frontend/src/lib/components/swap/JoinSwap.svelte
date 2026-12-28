@@ -38,6 +38,8 @@
 		Select,
 		TextArea
 	} from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { canReadClipboard, readClipboard } from '$lib/shell/clipboard';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 	import { deviceWords, goodForWords, joined, swappedBeforeWords } from './manifest';
@@ -122,6 +124,16 @@
 	const folders = $derived(destinations.placed);
 	const folderName = $derived(folders.find((one) => one.value === folderId)?.label ?? null);
 
+	/* A phone has no Ctrl + V, and a hold on the box is a menu away from the Paste it offers. */
+	const canPaste = $derived(phoneWidth.yes && canReadClipboard());
+	async function pasteToken(): Promise<void> {
+		const { text } = await readClipboard();
+		if (text) token = text;
+		problem = text
+			? undefined
+			: { part: 'token', words: "There's no token to paste. Copy the token first." };
+	}
+
 	async function join(): Promise<void> {
 		if (!tokenFrom(token)) {
 			problem = { part: 'token', words: 'Paste the token the other person sent you.' };
@@ -171,16 +183,23 @@
 	>
 		<Field label="Paste the token" error={saidUnder('token')}>
 			{#snippet control({ id, describedBy, invalid })}
-				<TextArea
-					{id}
-					rows={3}
-					{invalid}
-					bind:value={token}
-					{describedBy}
-					placeholder="ABCD-EFGH-..."
-					spellcheck={false}
-					autocomplete="off"
-				/>
+				<div class="token">
+					<TextArea
+						{id}
+						rows={3}
+						{invalid}
+						bind:value={token}
+						{describedBy}
+						placeholder="ABCD-EFGH-..."
+						spellcheck={false}
+						autocomplete="off"
+						autocapitalize="characters"
+						autocorrect="off"
+					/>
+					{#if canPaste}
+						<Button icon="content_paste" onclick={() => void pasteToken()}>Paste</Button>
+					{/if}
+				</div>
 			{/snippet}
 		</Field>
 		{#if fromWords}
@@ -247,6 +266,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
+	}
+
+	.token {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 	}
 
 	.named {

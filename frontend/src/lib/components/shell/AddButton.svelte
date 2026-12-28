@@ -290,5 +290,11 @@
 		.add :global(.half.trail) {
 			display: none;
 		}
+
+		/* The worded way into swap mode is a line of its own, under Choose files. */
+		.last-row {
+			flex-direction: column;
+			align-items: stretch;
+		}
 	}
 </style>

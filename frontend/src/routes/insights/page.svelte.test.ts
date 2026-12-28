@@ -13,6 +13,8 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
 
 import { reactiveProps, words } from '$lib/design/testing.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { recapShelf } from '$lib/library/recaps.svelte';
 import { calendarDay } from '$lib/shell/when';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { DECK_WORDS } from '$lib/components/insights/words';
@@ -125,6 +127,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
+	phoneWidth.yes = false;
 	host?.remove();
 });
 
@@ -500,6 +503,34 @@ describe("the period's recap as cards", () => {
 		await vi.waitFor(() => expect(shown).toHaveBeenCalledWith(DECK_WORDS.week.none));
 		expect(goto).not.toHaveBeenCalled();
 		shown.mockRestore();
+	});
+
+	it('dims the press on a phone once the list holds no recap of the period, with the reason', async () => {
+		phoneWidth.yes = true;
+		const about = { id: 'r-sep', title: 'Your September', span: '', cards: 9, made_at: 2 };
+		mocks.insights.mockResolvedValue(page({ today_is_live: false }));
+		mocks.recaps.mockResolvedValue({
+			recaps: [{ ...about, period: 'month:2026-09', seen_at: null }],
+			announced: null
+		});
+		const held = await open({ period: 'month', at: '2026-09-14' });
+		await vi.waitFor(() => expect(recapShelf.of('month:2026-09')).not.toBeNull());
+		flushSync();
+		expect(deckPress(held, DECK_WORDS.month.see)?.disabled).toBe(false);
+
+		mocks.recaps.mockResolvedValue(NO_RECAPS);
+		await recapShelf.load();
+		flushSync();
+		const press = deckPress(held, DECK_WORDS.month.see)!;
+		expect(press.disabled).toBe(true);
+		vi.useFakeTimers();
+		press.closest('.wrap')?.dispatchEvent(new Event('pointermove', { bubbles: true }));
+		vi.advanceTimersByTime(500);
+		flushSync();
+		vi.useRealTimers();
+		expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(
+			DECK_WORDS.month.none
+		);
 	});
 
 	it("says today's recap on the day that holds today, and this day's on another", async () => {

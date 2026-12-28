@@ -105,7 +105,7 @@
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}
 					/>
 					<p class="help" id="picker-help">
-						Click the folder whose photos and videos you want in Sift, or open a folder to choose
+						Press the folder whose photos and videos you want in Sift, or open a folder to choose
 						one inside it. Sift imports the files and leaves them where they are.
 					</p>
 					{#if addError}

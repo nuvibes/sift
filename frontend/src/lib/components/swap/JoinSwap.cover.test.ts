@@ -2,9 +2,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { pressWithMouse } from '../../../test-setup';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import JoinSwap from './JoinSwap.svelte';
 
-const mocks = vi.hoisted(() => ({ join: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	join: vi.fn(),
+	read: vi.fn(),
+	canRead: vi.fn(),
+	clipboard: vi.fn()
+}));
+
+vi.mock('$lib/shell/clipboard', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/shell/clipboard')>()),
+	canReadClipboard: mocks.canRead,
+	readClipboard: mocks.clipboard
+}));
 
 vi.mock('./swap', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./swap')>()),
@@ -115,4 +127,50 @@ it('says nothing about who sent a token that does not read, nor who sent the one
 
 	expect(document.body.textContent).not.toContain('From ABCD-1234');
 	expect(said()).toEqual([]);
+});
+
+describe('the token box on a phone', () => {
+	const pastePress = () =>
+		[...document.querySelectorAll('button')].find(
+			(one) => one.querySelector('.label')?.textContent?.trim() === 'Paste'
+		);
+
+	afterEach(() => {
+		phoneWidth.yes = false;
+	});
+
+	it("keeps the keyboard's own corrections out of a token", async () => {
+		await draw();
+		const box = document.querySelector('textarea')!;
+		expect(box.getAttribute('autocapitalize')).toBe('characters');
+		expect(box.getAttribute('autocorrect')).toBe('off');
+		expect(box.getAttribute('spellcheck')).toBe('false');
+	});
+
+	it('takes the token off the clipboard at a press, and says when there is none', async () => {
+		phoneWidth.yes = true;
+		mocks.canRead.mockReturnValue(true);
+		mocks.clipboard.mockResolvedValueOnce({ text: '', file: null });
+		await draw();
+
+		pastePress()!.click();
+		await settle();
+		expect(said()).toEqual(["There's no token to paste. Copy the token first."]);
+
+		mocks.clipboard.mockResolvedValueOnce({ text: 'ABCD-EFGH', file: null });
+		pastePress()!.click();
+		await settle();
+		expect(document.querySelector('textarea')!.value).toBe('ABCD-EFGH');
+		expect(said()).toEqual([]);
+	});
+
+	it.each([
+		['the clipboard cannot be read', true, false],
+		['the window is wide', false, true]
+	])('has no Paste press where %s', async (_, phone, readable) => {
+		phoneWidth.yes = phone;
+		mocks.canRead.mockReturnValue(readable);
+		await draw();
+		expect(pastePress()).toBeUndefined();
+	});
 });

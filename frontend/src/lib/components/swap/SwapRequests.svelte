@@ -122,6 +122,10 @@
 
 	/* The swap opened is shown, or only offered to an admin who has left the requests. */
 	async function approve({ id, guest_name }: SwapRequestRow, sendAgain: boolean): Promise<void> {
+		if (!tunnelId) {
+			toasts.show(REQUEST_WORDS.noTunnel, { tone: 'error' });
+			return;
+		}
 		let opened: SwapRequestRow | null = null;
 		await press(id, async () => {
 			opened = await approveRequest(id, tunnelId, sendAgain);

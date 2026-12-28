@@ -34,6 +34,7 @@ vi.mock('$lib/shell/interface-state.svelte', () => ({
 	markSeen: (tip: string, occasion: string) => at.seen.set(tip, occasion)
 }));
 
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import GuideHost from './GuideHost.svelte';
 import { guide } from '$lib/tips/guide.svelte';
 
@@ -53,6 +54,7 @@ afterEach(() => {
 	if (drawn) unmount(drawn, { outro: false });
 	drawn = null;
 	guide.end();
+	phoneWidth.yes = false;
 	document.body.innerHTML = '';
 });
 
@@ -179,5 +181,40 @@ describe('walking a tour', () => {
 		drawn = null;
 		flushSync();
 		expect(ringed()).toEqual([]);
+	});
+});
+
+describe('a tap beside the step', () => {
+	const pointer = (on: Element, type: string) =>
+		on.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+	function tap(on: Element, lift = 'pointerup'): void {
+		pointer(on, 'pointerdown');
+		pointer(on, lift);
+		flushSync();
+	}
+
+	it('ends the tour on a phone, and one on the card does not', async () => {
+		phoneWidth.yes = true;
+		await show({ role: 'guest' });
+		tap(step()!);
+		expect(step()).not.toBeNull();
+		tap(document.body);
+		expect(step()).toBeNull();
+		expect(at.seen.get('tour.guest')).toBe('seen');
+	});
+
+	it('leaves the tour standing where it became a scroll, or began before the step', async () => {
+		phoneWidth.yes = true;
+		await show({ role: 'guest' });
+		tap(document.body, 'pointercancel');
+		pointer(document.body, 'pointerup');
+		flushSync();
+		expect(step()).not.toBeNull();
+	});
+
+	it('leaves the tour standing on a wide window', async () => {
+		await show({ role: 'guest' });
+		tap(document.body);
+		expect(step()).not.toBeNull();
 	});
 });

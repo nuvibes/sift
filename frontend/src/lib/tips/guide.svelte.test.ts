@@ -6,6 +6,7 @@ vi.mock('$lib/shell/interface-state.svelte', () => ({
 	markSeen: (tip: string, occasion: string) => seen.set(tip, occasion)
 }));
 
+const { phoneWidth } = await import('$lib/components/common/phone-width.svelte');
 const { guide } = await import('./guide.svelte');
 const { tourOf } = await import('./tours');
 const mode = await import('$lib/swap/mode.svelte');
@@ -102,5 +103,41 @@ describe('a tour', () => {
 		guide.again('tour.first_swap');
 		expect(swapMode.on, 'Start again left nothing on screen to walk').toBe(true);
 		swapMode.leave();
+	});
+});
+
+describe('a tour on a phone', () => {
+	const hide = (name: string) => {
+		const control = document.querySelector<HTMLElement>(`[data-tip="${name}"]`)!;
+		control.checkVisibility = () => false;
+	};
+
+	afterEach(() => {
+		phoneWidth.yes = false;
+	});
+
+	it('passes over a control the phone keeps on the page and never draws', async () => {
+		phoneWidth.yes = true;
+		anchors('add', 'rail-settings', 'search', 'filter');
+		hide('rail-settings');
+		await guide.offer('tour.first_run');
+		expect(guide.count).toBe(3);
+		guide.next();
+		expect(guide.step?.at).toBe('search');
+	});
+
+	it('shows a guest no step about pointing at a tile', async () => {
+		phoneWidth.yes = true;
+		anchors('search', 'filter', 'preview');
+		hide('preview');
+		await guide.offer('tour.guest');
+		expect(guide.count).toBe(2);
+	});
+
+	it('keeps a step over a hidden control on a wide window', async () => {
+		anchors('add', 'rail-settings');
+		hide('rail-settings');
+		await guide.offer('tour.first_run');
+		expect(guide.count).toBe(2);
 	});
 });

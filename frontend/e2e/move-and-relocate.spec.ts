@@ -126,7 +126,7 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	const next = sheet.getByRole('button', { name: 'Next' });
 	// On the list of folders nothing is chosen yet, and the sheet says what Next waits for.
 	await expect(next).toBeDisabled();
-	await expect(sheet.getByText('Click a folder in the list to choose it.')).toBeVisible();
+	await expect(sheet.getByText('Press a folder in the list to choose it.')).toBeVisible();
 	await sheet
 		.locator('ul.entries')
 		.getByRole('button', { name: MEDIA_NAME, exact: true })

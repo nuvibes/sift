@@ -19,7 +19,7 @@ export const COPY = {
 	/** The one folder sheet, as every chooser of a folder opens it. */
 	picker: {
 		title: 'Choose the download folder',
-		help: 'Click the folder you want, or open one to choose a folder inside.',
+		help: 'Press the folder you want, or open one to choose a folder inside.',
 		use: 'Use this folder'
 	},
 	siteFolder: 'Download folder',

@@ -5,6 +5,7 @@
 	 * is walking, with a ring on the control it points at.
 	 */
 	import { page } from '$app/state';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import GuideStep from '$lib/components/common/GuideStep.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { dialogs } from '$lib/tips/dialogs.svelte';
@@ -31,7 +32,26 @@
 		ringed?.setAttribute('data-tip-ring', '');
 		return () => ringed?.removeAttribute('data-tip-ring');
 	});
+
+	/* A tap beside the card on a phone ends the tour, and still does what it was for. Told on the
+	   way up, so a scroll that starts there (which the browser cancels) leaves the step standing. */
+	let began = false;
+	const beside = (event: PointerEvent) =>
+		phoneWidth.yes &&
+		step !== null &&
+		!(event.target instanceof Element && event.target.closest('.card.step'));
+
+	function lifted(event: PointerEvent): void {
+		if (began && beside(event)) guide.end();
+		began = false;
+	}
 </script>
+
+<svelte:window
+	onpointerdowncapture={(event) => (began = beside(event))}
+	onpointerupcapture={lifted}
+	onpointercancelcapture={() => (began = false)}
+/>
 
 {#if step}
 	<GuideStep

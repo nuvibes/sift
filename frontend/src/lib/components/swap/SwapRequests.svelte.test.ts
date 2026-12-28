@@ -36,8 +36,12 @@ vi.mock('$lib/swap/requests', async (real) => ({
 	sentBefore: held.sent,
 	sentToGuest: held.sentTo
 }));
-vi.mock('$lib/components/swap/SwapTunnelChooser.svelte', async () => ({
-	default: (await import('./Blank.test.svelte')).default
+/* The chooser with a tunnel already chosen, unless a test takes it away. */
+const tunnel = vi.hoisted(() => ({ id: 'T1' }));
+vi.mock('$lib/components/swap/SwapTunnelChooser.svelte', () => ({
+	default: (_: unknown, props: { value: string }) => {
+		props.value = tunnel.id;
+	}
 }));
 vi.mock('$lib/components/organize/Thumb.svelte', async () => ({
 	default: (await import('./Blank.test.svelte')).default
@@ -57,6 +61,7 @@ afterEach(() => {
 	shown = undefined;
 	host?.remove();
 	toasts.clear();
+	tunnel.id = 'T1';
 	vi.clearAllMocks();
 });
 
@@ -459,13 +464,13 @@ it('leaves out what the guest was already sent unless Send again is ticked', asy
 	);
 	press('Approve');
 	await settle();
-	expect(held.approve).toHaveBeenLastCalledWith('r1', '', false);
+	expect(held.approve).toHaveBeenLastCalledWith('r1', 'T1', false);
 
 	drawn.querySelector<HTMLElement>('.head .finish [role="checkbox"]')?.click();
 	await settle();
 	press('Approve');
 	await settle();
-	expect(held.approve).toHaveBeenLastCalledWith('r1', '', true);
+	expect(held.approve).toHaveBeenLastCalledWith('r1', 'T1', true);
 });
 
 it('opens the swap an Approve started, and only offers that swap to an admin who has left', async () => {
@@ -528,4 +533,17 @@ it('moves an open request from its token to the code, and then to Done, as the b
 	await settle();
 	expect(words(drawn, '.state')).toContain('Done');
 	expect(drawn.textContent).not.toContain('WXMZO3');
+});
+
+it('says a tunnel comes first where none is chosen, and asks the server nothing', async () => {
+	held.admin = true;
+	held.every.mockResolvedValue(page(row('waiting')));
+	tunnel.id = '';
+	const drawn = await draw();
+	[...drawn.querySelectorAll<HTMLElement>('.head .finish button')]
+		.find((one) => one.textContent?.trim() === 'Approve')
+		?.click();
+	await settle();
+	expect(held.approve).not.toHaveBeenCalled();
+	expect(JSON.stringify(toasts.items)).toContain('Choose a tunnel for the swap to go through');
 });

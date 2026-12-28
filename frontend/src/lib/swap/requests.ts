@@ -167,6 +167,7 @@ export const REQUEST_WORDS = {
 	everyEmpty: 'No guest has asked for a swap.',
 	failed: "Sift couldn't read the requests.",
 	filesFailed: "Sift couldn't read the rest of this request's files.",
+	noTunnel: 'Choose a tunnel for the swap to go through.',
 	notDone: "The request couldn't be updated. Try again.",
 	again: 'Try again',
 	withdraw: 'Withdraw',
