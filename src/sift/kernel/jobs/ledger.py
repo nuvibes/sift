@@ -133,6 +133,9 @@ class Ledger(RunReads, RowsSaid, Estimates):
         self._version = version
         self._families: dict[str, Family] = dict(families_of or {})
         self._open: dict[Family, Run] = {}
+        #: Runs that are over and not yet written: no task is counted on one, and a write that
+        #: fails leaves its run here for the next pass.
+        self._ended: list[Run] = []
         #: One pass over the open runs at a time (`settle`), so each is closed once.
         self._settling = asyncio.Lock()
         #: What each row said in its last `ledger.row` line, and when (`time.monotonic`).
@@ -448,6 +451,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
             if ticked is not None:
                 beside = any(one is not family for one in busy if one in LONG_PASSES)
                 self._busy(family, mono, mono - ticked, beside)
+        await self._write_ended(now)
         for family, run in going:
             run.settings = dict(settings)
             await run.done.ask(self._db.fetch_all)
@@ -460,11 +464,19 @@ class Ledger(RunReads, RowsSaid, Estimates):
                     await self._write(run, now if idle is None else idle[1])
                 continue
             run.finished_at = self._idle_since.pop(family, (mono, now))[1]
+            self._ended.append(self._open.pop(family))
+            await self._write_ended(now)
+
+    async def _write_ended(self, now: int) -> None:
+        """Write each run that is over. It left the open runs first, so a task that finishes during
+        the write opens the family's next run and is counted there."""
+        while self._ended:
+            run = self._ended[0]
             await self._finish(run, now)
-            del self._open[family]
+            del self._ended[0]
             log.info(
                 "ledger.run_finished",
-                family=family.value,
+                family=run.family.value,
                 run_id=run.id,
                 seconds=run.seconds,
                 jobs_done=run.jobs_done,
@@ -478,9 +490,9 @@ class Ledger(RunReads, RowsSaid, Estimates):
             )
             # A pass over the library just ended, so the planner's counts are furthest from the
             # truth; every pass drains through here, and `OTHER` moves no table's counts.
-            if family in LONG_PASSES:
-                await self._db.refresh_statistics(reason=f"pass:{family.value}")
-                await self._keep_prices(family)
+            if run.family in LONG_PASSES:
+                await self._db.refresh_statistics(reason=f"pass:{run.family.value}")
+                await self._keep_prices(run.family)
 
     def _busy(self, family: Family, mono: float, seconds: float, beside: bool) -> None:
         """The family had work due for these seconds: its rate's, and its open run's minute's,
@@ -641,11 +653,13 @@ class Ledger(RunReads, RowsSaid, Estimates):
         """Sift is stopping: end the runs whose work is done and write the rest through, for the
         next start to close."""
         now = int(time.time())
+        for over in self._ended:
+            await self._finish(over, now)
         for family, run in list(self._open.items()):
             ended = self._idle_since.get(family, (0.0, now))[1]
             if self._over(family, run.stopped, unfinished):
                 run.finished_at = ended
-                await self._finish(run, now)
                 del self._open[family]
+                await self._finish(run, now)
             else:
                 await self._write(run, ended)

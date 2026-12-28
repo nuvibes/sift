@@ -217,6 +217,48 @@ async def test_a_run_opened_during_a_pass_is_left_to_the_next(
     assert run.finished_at is not None and run.settings == {"jobs together": 4}
 
 
+async def test_a_task_that_finishes_while_a_run_is_written_is_counted_on_the_next(
+    ledger: Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger.finished("probe", duration_ms=10, ok=True, asset_id="beach")
+    write = Ledger._say_it_ran
+
+    async def finishes_in_the_write(*said: Any) -> None:
+        monkeypatch.setattr(Ledger, "_say_it_ran", staticmethod(write))
+        ledger.finished("probe", duration_ms=10, ok=True, asset_id="harbor")
+        await write(*said)
+
+    monkeypatch.setattr(Ledger, "_say_it_ran", staticmethod(finishes_in_the_write))
+    await ledger.settle({}, settings={})
+    assert [run.jobs_done for run in await ledger.recent()] == [1]
+
+    await ledger.settle({}, settings={})
+    assert [run.jobs_done for run in await ledger.recent()] == [1, 1]
+
+
+@pytest.mark.parametrize("stopping", [False, True], ids=["the next pass", "Sift stopping"])
+async def test_a_run_whose_last_write_failed_is_written_by(
+    ledger: Ledger, temp_db: Database, monkeypatch: pytest.MonkeyPatch, stopping: bool
+) -> None:
+    ledger.finished("probe", duration_ms=10, ok=True, asset_id="beach")
+    write = Ledger._say_it_ran
+
+    async def fails(*said: Any) -> None:
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(Ledger, "_say_it_ran", staticmethod(fails))
+    with pytest.raises(OSError, match="the disk is full"):
+        await ledger.settle({}, settings={})
+    monkeypatch.setattr(Ledger, "_say_it_ran", staticmethod(write))
+    ledger.finished("probe", duration_ms=10, ok=False, failed_with="No such file")
+
+    await (ledger.close({}) if stopping else ledger.settle({}, settings={}))
+    runs = [(run.jobs_done, run.jobs_failed) for run in await ledger.recent()]
+    assert sorted(runs) == [(0, 1), (1, 0)]
+    lines = await temp_db.fetch_all("SELECT id FROM workbench_decisions WHERE verb = 'ran'")
+    assert len(lines) == 2
+
+
 async def test_a_job_about_many_files_counts_as_that_many(ledger: Ledger) -> None:
     """A scan holding thousands of files is one job and thousands of files; the run counts the
     files.
