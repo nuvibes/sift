@@ -11,6 +11,7 @@ from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.slices.collections.service import CollectionService
 from sift.slices.collections.tests.conftest import NEVER_EXISTED
+from sift.testing.fixtures import grants_of
 
 pytestmark = [pytest.mark.integration]
 
@@ -41,11 +42,11 @@ async def test_a_delete_that_found_nothing_still_forgot_the_grants(
         (),
     )
     await access.grant(ObjectType.COLLECTION, NEVER_EXISTED, "u1", Effect.SHARE)
-    assert await access.grants_of("u1") != []
+    assert await grants_of(access, "u1") != []
 
     await service.delete(NEVER_EXISTED, actor=Actor.sift("folder"))
 
-    assert await access.grants_of("u1") == []
+    assert await grants_of(access, "u1") == []
 
 
 async def test_renaming_a_collection_that_never_existed_says_so(

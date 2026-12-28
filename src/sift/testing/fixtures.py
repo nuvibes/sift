@@ -22,7 +22,8 @@ import pytest
 
 from sift.kernel import attention, media_share, when
 from sift.kernel import subprocess as tools
-from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access import Grant, Repository, Role, Viewer
+from sift.kernel.access.repository.views import _grant_from_row
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database, probe_sqlite, registered_components, registered_point_reads
@@ -576,6 +577,14 @@ async def hide(
     """Hide one thing from one user, straight into the table the resolver reads."""
     statement, params = hidden_row(kind, object_id, user_id, hidden=hidden)
     await database.execute(statement, params)
+
+
+async def grants_of(access: Repository, user_id: str) -> list[Grant]:
+    """Every grant made to one user, as stored: what a test reads after a share or a delete."""
+    rows = await access._db.fetch_all(
+        "SELECT * FROM acl_grants WHERE subject_user_id = ? ORDER BY id", (user_id,)
+    )
+    return [_grant_from_row(row) for row in rows]
 
 
 @pytest.fixture(scope="session")

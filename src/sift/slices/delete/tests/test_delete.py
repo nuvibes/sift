@@ -37,7 +37,7 @@ from sift.slices.delete.service import (
     VaultLocked,
     remove_directory,
 )
-from sift.testing.fixtures import hide
+from sift.testing.fixtures import grants_of, hide
 from sift.testing.writes import some_files
 
 from .conftest import Library, RecordingPlaybackCache
@@ -504,7 +504,7 @@ async def test_forgetting_an_asset_takes_its_grants_with_it(
 
     await deleter.remove(added.asset.id, mode="sift", actor=admin)
 
-    assert await access.grants_of(guest.id) == []
+    assert await grants_of(access, guest.id) == []
 
 
 async def test_deleting_from_disk_takes_the_grants_too(
@@ -526,7 +526,7 @@ async def test_deleting_from_disk_takes_the_grants_too(
 
     await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
-    assert await access.grants_of(guest.id) == []
+    assert await grants_of(access, guest.id) == []
 
 
 async def test_losing_one_of_two_locations_keeps_the_grants(
@@ -552,7 +552,7 @@ async def test_losing_one_of_two_locations_keeps_the_grants(
     await deleter.remove(first.asset.id, mode="sift", actor=admin, location_id=first.location.id)
 
     assert await content_store.get(first.asset.id) is not None
-    remaining = await access.grants_of(guest.id)
+    remaining = await grants_of(access, guest.id)
     assert [(grant.object_type, grant.effect) for grant in remaining] == [
         (ObjectType.ITEM, Effect.RESTRICT)
     ]

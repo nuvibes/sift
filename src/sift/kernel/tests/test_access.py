@@ -44,7 +44,7 @@ from sift.kernel.tests.access_helpers import (
     _shuffled,
     apply_grants,
 )
-from sift.testing.fixtures import Actors, World, create_user, hide
+from sift.testing.fixtures import Actors, World, create_user, grants_of, hide
 
 # --- the truth table ------------------------------------------------------------------------
 
@@ -864,7 +864,7 @@ async def test_a_deleted_object_takes_its_grants_with_it(
 
     await access.forget_object(ObjectType.TAG, world.tag)
 
-    assert await access.grants_of(actors.guest.id) == []
+    assert await grants_of(access, actors.guest.id) == []
     assert await access.can_view(actors.guest, world.solo) is False
 
 
@@ -950,7 +950,7 @@ async def test_granting_twice_is_not_an_error(
     first = await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
     again = await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
     assert first.id == again.id
-    assert len(await access.grants_of(actors.guest.id)) == 1
+    assert len(await grants_of(access, actors.guest.id)) == 1
 
 
 async def test_re_granting_a_global_is_idempotent_too(
@@ -963,7 +963,7 @@ async def test_re_granting_a_global_is_idempotent_too(
     assert first.id == again.id
     globals_shared = [
         g
-        for g in await access.grants_of(actors.guest.id)
+        for g in await grants_of(access, actors.guest.id)
         if g.object_type is ObjectType.GLOBAL and g.effect is Effect.SHARE
     ]
     assert len(globals_shared) == 1

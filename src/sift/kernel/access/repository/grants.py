@@ -56,8 +56,6 @@ SELECT object_id FROM acl_group_grants
  WHERE object_type = 'item' AND object_id IN (SELECT value FROM json_each(:files))
 """
 
-_GRANTS_OF_USER = "SELECT * FROM acl_grants WHERE subject_user_id = ? ORDER BY id"
-
 #: Every grant made on one object, whoever it was made to: who this is shared with.
 _GRANTS_ON_OBJECT = """
 SELECT * FROM acl_grants

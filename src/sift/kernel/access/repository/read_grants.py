@@ -18,7 +18,6 @@ from sift.kernel.access.repository.grants import (
     _GRANT_SOURCES_FOR_FOLDER,
     _GRANT_SOURCES_FOR_OBJECT,
     _GRANTEE,
-    _GRANTS_OF_USER,
     _GRANTS_ON_OBJECT,
     _VAULT_SOURCES_FOR_ASSET,
     _VAULT_SOURCES_FOR_FOLDER,
@@ -96,10 +95,6 @@ class GrantReads(RepositoryCore):
         for telling an admin what is set, never for answering a request, which is `load_viewer`'s."""
         row = await self._db.fetch_one(_GRANTEE, (user_id,))
         return None if row is None else Viewer(id=str(row["id"]), role=Role(row["role"]))
-
-    async def grants_of(self, subject_user_id: str) -> list[Grant]:
-        rows = await self._db.fetch_all(_GRANTS_OF_USER, (subject_user_id,))
-        return [_grant_from_row(row) for row in rows]
 
     async def grants_on(self, object_type: ObjectType, object_id: str | None) -> list[Grant]:
         """Who this one object is shared with or restricted from, in the order it was decided: the

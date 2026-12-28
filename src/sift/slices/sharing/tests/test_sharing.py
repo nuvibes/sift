@@ -860,7 +860,42 @@ def test_a_share_on_a_network_is_named_on_the_file_its_label_released(
     )
 
     assert _sources(client, "item", library.second) == [("site", "seeded network", True)]
-    assert [name for _, name, _ in _sources(client, "site", reach.label)] == ["seeded network"]
+    assert _sources(client, "site", reach.label) == [("site", "seeded network", True)]
+
+
+def test_the_sites_walls_sharing_column_counts_what_a_network_gives(
+    client: TestClient, reach: Reach
+) -> None:
+    """The column and its filter say what each card's mark says: a label a network shares is
+    shared, and one kept from the same guest is restricted and nothing else."""
+    guest = sign_in(client, "guest", username="column-network")
+    sign_in(client, "admin")
+
+    def column() -> dict[str, int]:
+        found = client.get("/api/sites/facets", params={"facet": "sharing"})
+        assert found.status_code == 200, found.text
+        return {row["value"]: row["count"] for row in found.json()["values"]}
+
+    def filtered(word: str) -> set[str]:
+        found = client.get("/api/sites", params={"sharing": word, "limit": 200})
+        assert found.status_code == 200, found.text
+        return {row["id"] for row in found.json()["items"]}
+
+    def set_on(site: str, effect: str) -> None:
+        _share(client, object_type="site", object_id=site, subject_user_id=guest, effect=effect)
+
+    set_on(reach.network, "share")
+    assert column() == {"shared": 2}
+    assert filtered("shared") == {reach.network, reach.label}
+
+    set_on(reach.label, "restrict")
+    assert column() == {"shared": 1, "restricted": 1}
+    assert filtered("shared") == {reach.network}
+    assert filtered("restricted") == {reach.label}
+    assert _sources(client, "site", reach.label) == [
+        ("site", "seeded label", True),
+        ("site", "seeded network", False),
+    ]
 
 
 def test_a_label_under_a_shared_network_is_shared_but_not_shared_here(

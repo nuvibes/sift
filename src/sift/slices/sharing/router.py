@@ -118,7 +118,10 @@ async def grant_sources(
     for subject_user_id in {source.subject_user_id for source in sources}:
         # `load_viewer` has no answer for a guest whose sign-in is off, and what is set still stands.
         subject = await access.grantee(subject_user_id)
-        reaches = subject is not None and await _reaches(access, subject, object_type, object_id)
+        reaching = [one.effect for one in sources if one.subject_user_id == subject_user_id]
+        reaches = subject is not None and await _reaches(
+            access, subject, object_type, object_id, reaching
+        )
         standing[subject_user_id] = Effect.SHARE if reaches else Effect.RESTRICT
 
     return [
@@ -218,21 +221,19 @@ async def vault_sources(
 
 
 async def _reaches(
-    access: Repository, subject: Viewer, object_type: ObjectType, object_id: str | None
+    access: Repository,
+    subject: Viewer,
+    object_type: ObjectType,
+    object_id: str | None,
+    reaching: list[Effect],
 ) -> bool:
-    """Whether this user can actually see the thing, asked of the resolver."""
+    """Whether this user can actually see the thing, asked of the resolver. A thing that is not a
+    file or a folder is decided by the grants `reaching` it, a Site's networks' among them."""
     if object_type is ObjectType.ITEM and object_id is not None:
         return await access.can_view(subject, object_id)
     if object_type is ObjectType.FOLDER and object_id is not None:
         return await access.can_view_folder(subject, object_id)
-    grants = await access.grants_of(subject.id)
-    reaching = [
-        grant
-        for grant in grants
-        if (grant.object_type is object_type and grant.object_id == object_id)
-        or grant.object_type is ObjectType.GLOBAL
-    ]
-    return bool(reaching) and all(grant.effect is not Effect.RESTRICT for grant in reaching)
+    return bool(reaching) and Effect.RESTRICT not in reaching
 
 
 @router.put("/sharing", dependencies=[Depends(csrf_protect)])

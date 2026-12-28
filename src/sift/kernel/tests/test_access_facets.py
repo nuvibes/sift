@@ -65,7 +65,7 @@ from sift.kernel.tests.access_helpers import (
     _shuffled,
     _somebody,
 )
-from sift.testing.fixtures import Actors, World, hide
+from sift.testing.fixtures import Actors, World, grants_of, hide
 from sift.testing.writes import Writes
 
 # --- counting a dimension
@@ -784,11 +784,11 @@ async def test_forget_items_drops_every_grant_naming_the_files_that_ended(
 
     await access.forget_items([])
     await access.forget_items([""])
-    assert len(await access.grants_of(actors.guest.id)) == 3
+    assert len(await grants_of(access, actors.guest.id)) == 3
 
     await access.forget_items([world.solo, world.solo, "not-an-id", "", world.twin, new_id()])
 
-    left = await access.grants_of(actors.guest.id)
+    left = await grants_of(access, actors.guest.id)
     assert [(grant.object_type, grant.object_id) for grant in left] == [
         (ObjectType.FOLDER, world.other)
     ]
@@ -810,7 +810,7 @@ async def test_forget_items_takes_no_write_where_no_grant_names_the_files(
 
     await access.forget_items([world.twin, world.solo])
     assert writes.opened == 1
-    assert await access.grants_of(actors.guest.id) == []
+    assert await grants_of(access, actors.guest.id) == []
 
 
 # --- a page continued after a row

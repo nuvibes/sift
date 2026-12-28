@@ -32,7 +32,7 @@ from sift.slices.people.merge import merge_many
 from sift.slices.people.service import PeopleService
 from sift.slices.photo_sets.service import PhotoSetService
 from sift.slices.tags_ratings.service import TagService
-from sift.testing.fixtures import Actors, World
+from sift.testing.fixtures import Actors, World, grants_of
 
 assert _wires_every_slice is not None
 
@@ -138,7 +138,7 @@ async def test_a_revoke_survives_the_row_it_deleted(
         ),
     )
 
-    assert await access.grants_of(actors.guest.id) == []
+    assert await grants_of(access, actors.guest.id) == []
     assert await _verbs_on_asset(temp_db, actors, world.solo) == ["unshared"]
 
 

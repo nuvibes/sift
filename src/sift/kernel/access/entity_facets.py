@@ -23,7 +23,7 @@ from sift.kernel.access.filter_parts import (
 )
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.merging import not_going
-from sift.kernel.access.sites import SITE_CONCEALED
+from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.viewer import Viewer, reveals_existence
 from sift.kernel.content.library import MAX_NAME_LENGTH
 from sift.kernel.when import day_bounds
@@ -345,6 +345,29 @@ def _sharing(object_type: str, alias: str) -> EntityFacet:
     )
 
 
+#: What each Site comes to for each guest, with every network above it: a restrict anywhere beats
+#: any share, as the Site's mark reads it (`repository/read_grants.py`).
+_SITE_STANDING = (
+    "SELECT reach.site_id, MIN(sgr.effect) AS effect FROM (" + SITE_REACH + ") reach"  # noqa: S608
+    " JOIN acl_grants sgr ON sgr.object_type = 'site' AND sgr.object_id = reach.ancestor_id"
+    " AND sgr.effect IN ('share', 'restrict')"
+    " GROUP BY reach.site_id, sgr.subject_user_id"
+)
+
+
+def _site_sharing(alias: str) -> EntityFacet:
+    """`_sharing` for a Site, which a network above it can share or hold back."""
+    decided = "CASE {}.effect WHEN 'share' THEN 'shared' ELSE 'restricted' END"
+    return EntityFacet(
+        value=decided.format("fxg"),
+        joins=f"\n  JOIN ({_SITE_STANDING}) fxg ON fxg.site_id = {alias}.id",
+        narrow=(
+            f"{alias}.id IN (SELECT ng.site_id FROM ({_SITE_STANDING}) ng"  # noqa: S608
+            f" WHERE ({decided.format('ng')}) IN (SELECT value FROM json_each({{}})))"
+        ),
+    )
+
+
 #: Every facet of every wall of things, by noun; `test_facets_match_the_registry.py` holds it to the
 #: registry. Each is written in its wall's alias in `repository/entities.py`.
 ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
@@ -394,7 +417,7 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         DISAGREES: _disagrees("pl"),
         "usernames": _usernames("site_id", "pl"),
         "cover": _cover("pl"),
-        "sharing": _sharing("site", "pl"),
+        "sharing": _site_sharing("pl"),
         **_opinions("site_user_state", "site_id", "pl"),
     },
     "tag": {
