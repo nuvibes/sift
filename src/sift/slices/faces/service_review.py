@@ -602,7 +602,7 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
             above += may_be_total
         if wanted is None or ToCheckKind.PAIR in wanted:
             pairs, pair_total = await self.pairs_to_check(
-                viewer, limit=tuning.SUGGESTIONS_AT_MOST, offset=0, faces_per_card=0, who=who
+                viewer, limit=None, offset=0, faces_per_card=0, who=who
             )
             for index, pair in enumerate(pairs):
                 if pair.id == item_id:

@@ -55,7 +55,7 @@ class PairsMixin(IdentifiedMixin):
         self,
         viewer: Viewer,
         *,
-        limit: int,
+        limit: int | None,
         offset: int,
         faces_per_card: int,
         who: frozenset[str] | None = None,
@@ -71,7 +71,7 @@ class PairsMixin(IdentifiedMixin):
 
         waiting = await self._alike(viewer, waits)
         begin = max(0, offset)
-        page = waiting[begin : begin + max(0, limit)]
+        page = waiting[begin : None if limit is None else begin + max(0, limit)]
         faces = await self._shown_as(
             viewer, [person for pair in page for person in pair[:2]], each=(faces_per_card + 1) // 2
         )
