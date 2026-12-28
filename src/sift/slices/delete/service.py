@@ -896,9 +896,8 @@ class Deleter:
     ) -> None:
         """Write one event per file that ended, by its name, naming what it was on and which tier.
 
-        Seven subjects at most, the file first, with `{"more": n}`; `{"from": ...}` says whether the
-        disk lost it, and `archived` marks a picture inside an archive. It announces, so History re-
-        reads.
+        Seven subjects at most, the file first; `{"from": ...}` says whether the disk lost it, and
+        `archived` marks a picture inside an archive. It announces, so History re-reads.
         """
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await self._write_deletions(
@@ -925,12 +924,9 @@ class Deleter:
         for asset_id, name in gone:
             on = was_on.on.get(asset_id, [])
             named = on[:MOST_ENTITIES]
-            left = len(on) - len(named)
             said: dict[str, object] = {"from": removed_from}
             if asset_id in archived:
                 said["archive"] = True
-            if left:
-                said["more"] = left
             said.update(was_on.facts.get(asset_id, {}))
             await record_event(
                 connection,

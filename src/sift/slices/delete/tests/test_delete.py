@@ -1007,7 +1007,7 @@ async def test_a_delete_names_what_the_file_was_on(
     ]
 
 
-async def test_a_file_on_more_than_the_ceiling_names_seven_and_counts_the_rest(
+async def test_a_file_on_more_than_the_ceiling_names_seven_and_keeps_them_all(
     deleter: Deleter,
     temp_db: Any,
     managed: Library,
@@ -1015,8 +1015,7 @@ async def test_a_file_on_more_than_the_ceiling_names_seven_and_counts_the_rest(
     admin: Viewer,
 ) -> None:
     """The door refuses an event naming more subjects than an act plausibly has, and a file on ten
-    people is exactly that. Seven are named (the first seven of the file's own order) and the
-    remainder is a number in the payload, which is what the line reads back as "and 3 more"."""
+    people is exactly that. Seven are named: the first seven of the file's own order."""
     added = await add_file(managed, "clip.mp4")
     for at in range(10):
         await on_person(temp_db, added.asset.id, await a_person(temp_db, f"{A_PERSON} {at}"))
@@ -1028,7 +1027,8 @@ async def test_a_file_on_more_than_the_ceiling_names_seven_and_counts_the_rest(
     assert [name for _, name in named[1:]] == [f"{A_PERSON} {at}" for at in range(7)]
     rows = await temp_db.fetch_all("SELECT payload AS payload FROM workbench_decisions")
     said = json.loads(str(rows[0]["payload"]))
-    assert (said["from"], said["more"]) == ("sift", 3)
+    assert said["from"] == "sift"
+    assert "more" not in said, "nothing reads how many were left out"
     # The payload keeps all ten, with their names: the seven are only what the line can name.
     assert [one["name"] for one in said["people"]] == [f"{A_PERSON} {at}" for at in range(10)]
 
