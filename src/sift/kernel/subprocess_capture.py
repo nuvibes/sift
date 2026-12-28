@@ -64,7 +64,7 @@ async def capture_once(
             abandoned = await launching
             abandoned.kill()
             await asyncio.to_thread(abandoned.communicate)
-            tools._release(abandoned)
+            await tools._given_back(abandoned)
         raise
     talking = asyncio.ensure_future(asyncio.to_thread(talk, process))
     filed = False
@@ -77,7 +77,7 @@ async def capture_once(
             process.kill()
         tools._ran(process, started)
         filed = True
-        tools._release(process)
+        tools._close_tree(process)
         await lanes.outlasting(talking)
         raise
     except tools.TookTooLong:
@@ -86,7 +86,7 @@ async def capture_once(
     finally:
         if not filed:
             tools._ran(process, started)
-        tools._release(process)
+        await tools._given_back(process)
     return captured(process, argv, output, errors)
 
 

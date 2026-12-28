@@ -4,13 +4,14 @@ Windows runs confined: low integrity, writing only the files it was asked to wri
 
 from __future__ import annotations
 
+import asyncio
 import re
 import shutil
 import socket
 import subprocess as std
 import sys
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from pathlib import Path
 from typing import ClassVar
 
@@ -23,7 +24,7 @@ from sift.kernel import subprocess_jobs as jobs
 from sift.kernel import subprocess_policy as policy
 from sift.kernel.config import vendored_tool
 from sift.kernel.jobs.failure_words import in_one_line, in_plain_words
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 
 pytestmark = pytest.mark.unit
 
@@ -663,6 +664,91 @@ def test_outputs_are_given_back_when_the_tool_never_starts(monkeypatch: pytest.M
     with pytest.raises(OSError), confine.launching(None):
         raise OSError("no such program")
     assert closed == [opened]
+
+
+async def _by_run(argv: list[str]) -> None:
+    await sp.run(argv, time_limit=60)
+
+
+async def _by_capture(argv: list[str]) -> None:
+    await sp.capture(argv, time_limit=60)
+
+
+async def _by_keep(argv: list[str]) -> None:
+    kept = await sp.keep(argv)
+    await sp.end(kept)
+    for pipe in (kept.stdin, kept.stdout, kept.stderr):
+        if pipe is not None:
+            pipe.close()
+
+
+async def _by_stream(argv: list[str]) -> None:
+    async for _ in sp.stream(argv, frame_bytes=8, time_limit=60):
+        pass
+
+
+@pytest.fixture
+def output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """An output every tool started here is remembered as having been opened."""
+    path = tmp_path / "written.jpg"
+    real = confine.launched
+
+    def launched(process: std.Popen[bytes], chosen: policy.Plan, _: object) -> None:
+        real(process, chosen, confine.Opened(labelled=[path]))
+
+    monkeypatch.setattr(confine, "launched", launched)
+    return path
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("way", [_by_run, _by_capture, _by_keep, _by_stream])
+async def test_an_output_is_closed_again_off_the_loop(
+    monkeypatch: pytest.MonkeyPatch,
+    output: Path,
+    way: Callable[[list[str]], Awaitable[None]],
+) -> None:
+    """Setting a file's label waits on its disk, and every request waits on the loop."""
+    closed: list[tuple[Path, int]] = []
+
+    def labelled(path: Path, _sddl: str, _information: int) -> bool:
+        closed.append((path, threading.get_ident()))
+        return True
+
+    monkeypatch.setattr(confine, "_set_security", labelled)
+    await way([sys.executable, "-c", "print('1234567')"])
+    assert [path for path, _ in closed] == [output], "closed before the caller goes on, once"
+    assert threading.get_ident() not in [thread for _, thread in closed]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("way", [_by_run, _by_capture])
+async def test_a_cancelled_run_still_closes_its_output(
+    monkeypatch: pytest.MonkeyPatch,
+    output: Path,
+    way: Callable[[list[str]], Awaitable[None]],
+) -> None:
+    """Cancelled while the label is being set: the caller hears of it once the output is closed."""
+    closing, go_on = threading.Event(), threading.Event()
+    closed: list[Path] = []
+
+    def labelled(path: Path, _sddl: str, _information: int) -> bool:
+        closing.set()
+        go_on.wait(HELD_SECONDS)
+        closed.append(path)
+        return True
+
+    monkeypatch.setattr(confine, "_set_security", labelled)
+    running = asyncio.ensure_future(way([sys.executable, "-c", "print('done')"]))
+    try:
+        await until(closing.is_set, "the output to be closed")
+        running.cancel()
+        await asyncio.sleep(0)
+        assert not running.done(), "the caller went on while its output was still open"
+    finally:
+        go_on.set()
+    with pytest.raises(asyncio.CancelledError):
+        await running
+    assert closed == [output]
 
 
 def test_said_once_is_said_once(fresh: confine._State) -> None:

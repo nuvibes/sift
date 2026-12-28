@@ -276,7 +276,7 @@ async def _collect_within(
     finally:
         _ran(process, started)
         # Closing the job ends whatever the tool started, after a kill or an ordinary exit.
-        _release(process)
+        await _given_back(process)
 
 
 async def _spawn(
@@ -562,12 +562,32 @@ def _ran(process: subprocess.Popen[bytes] | None, started: float) -> None:
         cost.launched(started, time.perf_counter(), _read_bytes(process), read_peak(process))
 
 
-def _release(process: subprocess.Popen[bytes]) -> None:
+def _close_tree(process: subprocess.Popen[bytes]) -> None:
     """Close the tool's job handle, once, which ends anything still in it."""
     close = _JOBS.pop(process, None)
     if close is not None:
         close()
+
+
+def _release(process: subprocess.Popen[bytes]) -> None:
+    """Close the tool's job and its outputs. On a thread: from the loop, `_given_back`."""
+    _close_tree(process)
     confine.released(process)
+
+
+async def _given_back(process: subprocess.Popen[bytes]) -> None:
+    """`_release` from the loop: the outputs are closed on a thread, because each label waits on
+    its disk. A cancel is passed on once they are closed, so nobody meets one still open."""
+    _close_tree(process)
+    opened = confine.taken(process)
+    if opened is None:
+        return
+    closing = asyncio.ensure_future(asyncio.to_thread(confine.close_outputs, opened))
+    try:
+        await asyncio.shield(closing)
+    except asyncio.CancelledError:
+        await asyncio.wait((closing,))
+        raise
 
 
 #: Given a refused command and the end of what its tool said, the command to try once more, or
@@ -760,7 +780,7 @@ async def end(process: subprocess.Popen[bytes]) -> None:
     try:
         await _kill(process)
     finally:
-        _release(process)
+        await _given_back(process)
 
 
 def _popen_of(process: asyncio.subprocess.Process) -> subprocess.Popen[bytes] | None:
@@ -805,7 +825,7 @@ async def _launch_streaming(
         except BaseException:
             await _kill(process)
             _close_transport(process)
-            _release(held)
+            await _given_back(held)
             raise
     elif paused and not _let_go_by_id(process.pid):
         await _kill(process)
@@ -860,7 +880,7 @@ async def stream(
         _close_transport(process)
         _ran(held, started)
         if held is not None:
-            _release(held)
+            await _given_back(held)
 
     if held is not None and held in _OVER_MEMORY:
         raise SubprocessError(_over_memory(argv))

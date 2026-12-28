@@ -871,11 +871,17 @@ def process_limit(process: subprocess.Popen[bytes]) -> int | None:
     return None if launch is None else launch.processes
 
 
+def taken(process: subprocess.Popen[bytes]) -> Opened | None:
+    """What `process` was opened, once, for `close_outputs` to give back."""
+    launch = _LAUNCHES.pop(process, None)
+    return None if launch is None else launch.opened
+
+
 def released(process: subprocess.Popen[bytes]) -> None:
     """Give back what `process` was opened, once it has ended."""
-    launch = _LAUNCHES.pop(process, None)
-    if launch is not None and launch.opened is not None:
-        close_outputs(launch.opened)
+    opened = taken(process)
+    if opened is not None:
+        close_outputs(opened)
 
 
 __all__ = [
@@ -904,5 +910,6 @@ __all__ = [
     "refuse_launcher",
     "released",
     "set_label",
+    "taken",
     "token",
 ]
