@@ -154,6 +154,17 @@ def _view(
     )
 
 
+async def _marked(
+    access: Repository, viewer: Viewer, collection: CollectionView
+) -> CollectionSummary:
+    """One collection's row with its sharing mark, as the list of them draws it: a screen swaps
+    its row for this answer."""
+    marks = await access.visible_marks(viewer, ObjectType.COLLECTION, [collection.id])
+    return _view(
+        collection, marks.get(collection.id), art=face_version(viewer.cache_stamp), viewer=viewer
+    )
+
+
 def _item(
     view: AssetView, *, revealed: bool, state: AssetUserState | None = None
 ) -> CollectionItem:
@@ -380,9 +391,8 @@ async def get_collection(
 ) -> CollectionSummary:
     """One collection's own row: its name, cover, scoped count and this user's O tally."""
     found = await _require_collection(access, viewer, collection_id)
-    return _view(found, art=face_version(viewer.cache_stamp), viewer=viewer).model_copy(
-        update={"o_count": await access.o_count_of_collection(viewer, found.id)}
-    )
+    row = await _marked(access, viewer, found)
+    return row.model_copy(update={"o_count": await access.o_count_of_collection(viewer, found.id)})
 
 
 @router.get("/collections/{collection_id}/history")
@@ -456,11 +466,7 @@ async def update_collection(
         raise _missing()  # pragma: no cover (a rename cannot conceal anything)
     # The name is indexed on exactly this collection's assets: a job rewrites them.
     await reindexer.queue_many(await service.members(collection_id))
-    # With the mark: the screen swaps its row for this reply.
-    marks = await access.visible_marks(viewer, ObjectType.COLLECTION, [collection_id])
-    return _view(
-        visible, marks.get(collection_id), art=face_version(viewer.cache_stamp), viewer=viewer
-    )
+    return await _marked(access, viewer, visible)
 
 
 @router.put("/collections/{collection_id}/favorite", dependencies=[Depends(csrf_protect)])
@@ -673,7 +679,7 @@ async def _collection_now(
     visible = await access.visible_collection(viewer, collection_id)
     if visible is None:
         raise _missing()  # pragma: no cover (resolved above, and this edit cannot conceal it)
-    return _view(visible, art=face_version(viewer.cache_stamp), viewer=viewer)
+    return await _marked(access, viewer, visible)
 
 
 @router.put("/collections/{collection_id}/cover", dependencies=[Depends(csrf_protect)])

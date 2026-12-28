@@ -1107,6 +1107,25 @@ def test_the_wall_says_which_collections_have_been_shared(
     assert (theirs[0]["shared"], theirs[0]["restricted"]) == (False, False)
 
 
+def test_one_collections_own_row_wears_the_same_mark(client: TestClient, library: Library) -> None:
+    """Opened, renamed or given another cover, it says what the list of them says; a guest is
+    told nothing of it."""
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+    shared = make_collection(client, "Handed over")
+    edit_items(client, shared, [library.first])
+    grant_on_collection(client, shared, guest, "share")
+    at = f"/api/collections/{shared}"
+
+    assert client.get(at).json()["shared"] is True
+    cover = client.put(f"{at}/cover", json={"asset_id": library.first})
+    assert cover.status_code == 200, cover.text
+    assert cover.json()["shared"] is True
+
+    sign_in(client, "guest")
+    assert client.get(at).json()["shared"] is False
+
+
 # --- tags on a collection -----------------------------------------------------------------------
 #
 # A collection carries tags the way a file, a person and a site do, through a table of its own.
