@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from sift.kernel.access import Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
+from sift.kernel.jobs.queue_enqueue import settles_sent_once
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import Held, Reversal, Summary, Workbench
@@ -57,13 +58,15 @@ class WorkbenchService:
         """Put back each decision through its own undo, one at a time, and say how many moved."""
         undone = 0
         queue = ""
-        for one in decision_ids:
-            try:
-                put, queue = await self._reverse(viewer, one)
-                undone += int(put.put_back > 0)
-            except NotFound:
-                # Already taken back, or from an area this build no longer has.
-                continue
+        # One whole-library pass after the last reversal, not one part way through.
+        async with settles_sent_once():
+            for one in decision_ids:
+                try:
+                    put, queue = await self._reverse(viewer, one)
+                    undone += int(put.put_back > 0)
+                except NotFound:
+                    # Already taken back, or from an area this build no longer has.
+                    continue
         log.info("workbench.undo_all", queue=queue, undone=undone, of=len(decision_ids))
         _rung(undone)
         return undone

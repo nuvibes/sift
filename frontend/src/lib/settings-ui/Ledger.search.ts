@@ -36,7 +36,7 @@ export const COPY = {
 	undoAllAsk: (standing: number) =>
 		standing === 1 ? 'Undo this decision?' : `Undo ${standing.toLocaleString()} decisions?`,
 	undoAllSays:
-		'Everything goes back to how it was before each decision. Decisions already undone stay undone.',
+		'Each decision is undone as written on the line for that decision. Decisions already undone stay undone.',
 	/* The words a decision card's own Undo all answers with, so one act reads one way. */
 	undoneAll: (undone: number, of: number) =>
 		undone === of ? 'All undone' : `${(of - undone).toLocaleString()} already undone`,

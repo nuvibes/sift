@@ -622,6 +622,24 @@ class AskedOnlyRecords:
         return Worded(said=(DOER, " removed ", *who, where), more=more)
 
 
+def _register_passes(service: FaceService, regroup_settles_into: Sequence[str]) -> None:
+    """The two passes over every face nobody is on."""
+    register_handler(
+        FACE_REMATCH,
+        lambda context: rematch(context, service=service),
+        name="Matching faces to People again",
+        family=Family.IDENTIFY,
+        # One at a time: a second would name what the first is naming.
+        alone=True,
+    )
+    register_handler(
+        FACE_REGROUP,
+        lambda context: regroup(context, service=service, settles_into=regroup_settles_into),
+        name="Grouping unnamed faces",
+        family=Family.IDENTIFY,
+    )
+
+
 def register_handlers(
     *,
     service: FaceService,
@@ -673,18 +691,7 @@ def register_handlers(
         # One at a time: two copies would read the same faces before either wrote.
         alone=True,
     )
-    register_handler(
-        FACE_REMATCH,
-        lambda context: rematch(context, service=service),
-        name="Matching faces to People again",
-        family=Family.IDENTIFY,
-    )
-    register_handler(
-        FACE_REGROUP,
-        lambda context: regroup(context, service=service, settles_into=regroup_settles_into),
-        name="Grouping unnamed faces",
-        family=Family.IDENTIFY,
-    )
+    _register_passes(service, regroup_settles_into)
     register_handler(
         FACE_PEOPLE_FROM_FILES,
         lambda context: people_from_files(context, service=service),

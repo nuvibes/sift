@@ -19,7 +19,7 @@ from sift.kernel.vocabulary import VIA_FACES, Subject
 from sift.kernel.workbench import DOER, Named, Piece, Preview, Recorded, Worded
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Attribution, Vector
-from sift.slices.faces.receipts import IDENTIFIED_QUEUE
+from sift.slices.faces.receipts import IDENTIFIED_QUEUE, LEARNED_FROM
 from sift.slices.faces.service_base import Configured
 from sift.slices.faces.service_grouping import GroupingMixin
 
@@ -53,9 +53,9 @@ def _learned_words(
         f"{'The' if one else 'Each'} face was recognized at "
         f"{round(tuning.LEARNING_CONFIDENCE * 100)}% or more, and "
         f"{'1 reference picture' if given == 1 else f'{given:,} reference pictures'} of {name} "
-        f"{'was' if given == 1 else 'were'} added or confirmed by people. Undo clears the name "
-        f"from {faces}, removes {faces} from the reference pictures and asks "
-        f"you about {faces} under Needs your input. No file is touched and nothing is deleted."
+        f"{'was' if given == 1 else 'were'} added or confirmed by people. Undo removes {faces} "
+        "from the reference pictures and clears no name. "
+        "No file is touched and nothing is deleted."
     )
     return title, link, detail
 
@@ -68,8 +68,9 @@ def _matched_payload(
     rested_on: list[str],
     link: dict[str, str] | None,
     asked_here: Mapping[str, float | None] | None,
+    learned: Collection[str] | None = None,
 ) -> str:
-    """A match receipt's payload.
+    """A match receipt's payload, or with `learned` (the references filed) a learning one's.
 
     `asked_here` is None on a scan, whose faces were nobody's a moment earlier; on a re-match each
     face's state BEFORE the run goes with it, which faces Undo puts back under Needs your input
@@ -81,6 +82,7 @@ def _matched_payload(
             "track_ids": [track for track, _asset, _sure in pairs],
             "reference_pictures": known_by,
             "rested_on": rested_on,
+            **({} if learned is None else {"act": LEARNED_FROM, "learned": sorted(learned)}),
             **({"link": link} if link else {}),
             **(
                 {}
@@ -109,20 +111,26 @@ class LearningMixin(GroupingMixin):
         face Sift named as her (`MATCHED`, never a question) at `tuning.LEARNING_CONFIDENCE` or
         above becomes a reference (`Origin.RECOGNIZED`), one per file (`recognitions_to_learn`), so
         her description follows the library rather than the few faces somebody pressed. Each run's
-        are written down per person with an Undo that takes the names off, and the references go
-        with the names (`unmatch`). The clearest face of each that is not turned past the quality
+        are written down per person with an Undo that takes them out again, and a reference
+        also goes with its face's name (`unmatch`). The clearest face of each that is not turned past the quality
         bar's angle, for the reason a confirmation files none of those.
         """
         await self.settle_picks()
         learned = 0
         line = configured.bar.min_frontality
         pacer = PagePacer(PRESS_FIRST_PAGE, most=_LEARNED_PER_WRITE)
+        unlearned = await self._store.files_unlearned()
         for person_id, pictures in sorted(given.items()):
             if pictures < tuning.LEARNING_REFERENCES:
                 continue
-            candidates = await self._store.recognitions_to_learn(
-                person_id, recognizer=configured.recognizer, at_least=tuning.LEARNING_CONFIDENCE
-            )
+            passed = unlearned.get(person_id, ())
+            candidates = [
+                one
+                for one in await self._store.recognitions_to_learn(
+                    person_id, recognizer=configured.recognizer, at_least=tuning.LEARNING_CONFIDENCE
+                )
+                if one[1] not in passed
+            ]
             if not candidates:
                 continue
             found = await self._store.faces_of_many([track for track, _asset, _sure in candidates])
@@ -162,10 +170,8 @@ class LearningMixin(GroupingMixin):
         given: int,
         made: Collection[str],
     ) -> None:
-        """Write down the faces one run filed as her references, with the Undo of their names.
-
-        A re-match's receipt in shape (`_matched_payload`, no act), so its Undo is `unmatch`'s: every
-        face asked about instead, and its reference taken out with the name it rested on. The
+        """Write down the faces one run filed as her references (`LEARNED_FROM`), with the rows
+        it made: its Undo takes those out and leaves the names, which it did not give. The
         pictures it rested on are her own before this run's were added.
         """
         if self._recorder is None:
@@ -196,7 +202,8 @@ class LearningMixin(GroupingMixin):
                     known_by=len(rested_on),
                     rested_on=rested_on,
                     link=link,
-                    asked_here={},
+                    asked_here=None,
+                    learned=made,
                 ),
                 subjects=subjects,
                 verb="linked",

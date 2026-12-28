@@ -4,24 +4,30 @@ picture she already holds, and a second face of hers in a file it already learne
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+from sift.kernel.access import Viewer
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.slices.faces import recognize
 from sift.slices.faces.models import Appearance, Attribution, ScanStatus, Vector
 from sift.slices.faces.models import Origin as FaceOrigin
+from sift.slices.faces.queue import IdentifiedRecords
+from sift.slices.faces.receipts import LEARNED_FROM
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import PassRecord, Store
 from sift.slices.faces.tests.conftest import person_vector
+from sift.slices.faces.tests.test_groups_may_be import admin  # noqa: F401 (fixture)
 from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401 (fixtures)
     _described_face,
     library,
     picture,
 )
+from sift.slices.workbench.store import Store as WorkbenchStore
 
 pytestmark = pytest.mark.integration
 
@@ -244,3 +250,28 @@ async def test_filing_what_sift_learned_tells_the_pacer_how_long_the_turn_held_t
 
     assert made == {}
     assert len(told) == 1 and told[0] > 0
+
+
+async def test_the_undo_of_what_sift_learned_takes_the_pictures_out_and_leaves_the_names(
+    service: FaceService,
+    store: Store,
+    person: str,
+    picture: Ingested,  # noqa: F811
+    temp_db: Database,
+    admin: Viewer,  # noqa: F811
+) -> None:
+    service._recorder = WorkbenchStore(temp_db)
+    (track,) = await _appearances(store, picture.asset.id, [[person_vector(0, 2)]])
+    await _named(store, track, person)
+    assert await _learn(service, person) == 1
+    (receipt,), _total = await WorkbenchStore(temp_db).recent(limit=1, offset=0)
+    assert json.loads(receipt.payload)["act"] == LEARNED_FROM
+    assert "Undo removes the face from the reference pictures and clears no name." in receipt.detail
+
+    assert await WorkbenchStore(temp_db).mark_reversed(receipt.id)
+    assert await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload)
+
+    assert await _learned(temp_db, person) == []
+    named = await store.track(track)
+    assert named is not None
+    assert (named.person_id, named.attribution) == (person, Attribution.MATCHED)

@@ -15,7 +15,8 @@ from structlog.testing import capture_logs
 from sift.kernel import changes
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About
-from sift.kernel.jobs import registered_handlers
+from sift.kernel.db import Database
+from sift.kernel.jobs import JobQueue, registered_handlers
 from sift.kernel.jobs.families import AGAIN
 from sift.kernel.jobs.queue import JobBlocked, JobCanceled, WaitingForPassword
 from sift.kernel.ml.weights import WeightError
@@ -1415,3 +1416,26 @@ def test_a_starter_run_says_how_many_pictures_it_added_and_for_how_many_people()
         face_jobs._started({"01P": []}, any_came=True)
         == "No stash-box picture was good enough to use as a starter"
     )
+
+
+@pytest.mark.integration
+async def test_answers_while_a_rematch_runs_leave_one_running_and_one_waiting(
+    clean_handlers: None, job_queue: JobQueue, temp_db: Database
+) -> None:
+    face_jobs.register_handlers(service=Recording())  # type: ignore[arg-type]
+    await face_jobs.ask_for_rematching(job_queue, delay=0)
+    running = await job_queue.claim("one")
+    assert running is not None and running.type == face_jobs.FACE_REMATCH
+
+    for _answer in range(3):
+        await face_jobs.ask_for_rematching(job_queue, delay=0)
+
+    assert await job_queue.claim("two") is None
+    rows = await temp_db.fetch_all(
+        "SELECT state, COUNT(*) AS n FROM jobs WHERE type = ? GROUP BY state",
+        (face_jobs.FACE_REMATCH,),
+    )
+    assert {str(row["state"]): int(row["n"]) for row in rows} == {"running": 1, "queued": 1}
+    assert await job_queue.complete(running.id, "one")
+    after = await job_queue.claim("two")
+    assert after is not None and after.type == face_jobs.FACE_REMATCH

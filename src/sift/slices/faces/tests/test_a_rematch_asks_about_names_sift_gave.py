@@ -285,3 +285,31 @@ async def test_the_step_marks_no_name_a_library_holds_and_runs_twice_as_once(
 
     found = await store.tracks(faces)
     assert [found[one].named_by for one in faces] == [NamedBy.SIFT, NamedBy.SIFT]
+
+
+@pytest.mark.parametrize("asker", [AskedBy.UNDONE, AskedBy.UNSURE])
+async def test_a_question_left_by_a_name_taken_back_stands_under_the_asking_line(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    ada: str,
+    asker: AskedBy,
+) -> None:
+    _pile, faces = await group(
+        temp_db, store, service, clip.asset.id, toward(a0=NOTHING), 2, settings
+    )
+    for face in faces:
+        await temp_db.execute(
+            "UPDATE face_tracks SET person_id = ?, attribution = 'suggested', asked_by = ?, "
+            "confidence = 0.62 WHERE id = ?",
+            (ada, asker.value, face),
+        )
+
+    for _again in range(2):
+        await service.rematch()
+
+    assert await _standing(temp_db, faces) == {(ada, Attribution.SUGGESTED, asker, None)}
+    receipts, _total = await WorkbenchStore(temp_db).recent(limit=20, offset=0)
+    assert [one.title for one in receipts if "stopped asking" in one.title] == []

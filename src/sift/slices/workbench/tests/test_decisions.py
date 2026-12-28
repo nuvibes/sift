@@ -16,6 +16,7 @@ import pytest
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.jobs import JobQueue, register_handler
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.serving import art_version
@@ -561,3 +562,34 @@ async def test_a_line_on_the_whole_feed_asks_for_no_picture(
 
     assert [one.still for one in page.items if one.receipt] == [None]
     assert queue.pictured_from == []
+
+
+async def test_an_undo_of_many_decisions_asks_for_a_whole_library_pass_once_after_the_last(
+    service: WorkbenchService,
+    store: Store,
+    workbench: Workbench,
+    admin: Viewer,
+    job_queue: JobQueue,
+    temp_db: Database,
+) -> None:
+    async def nothing(_context: object) -> None:
+        return None
+
+    register_handler("matching_again", nothing, name="Matching again", alone=True)
+    asked_with: list[int] = []
+
+    class Asking(FakeQueue):
+        async def reverse(self, viewer: Viewer, decision_id: str, payload: str) -> bool:
+            await job_queue.enqueue_when_settled("matching_again", delay=0)
+            rows = await temp_db.fetch_all("SELECT id FROM jobs", ())
+            asked_with.append(len(rows))
+            return True
+
+    workbench.register(Asking(name="folders"))
+    receipts = [await record(store, admin, title=f"Folder {one}") for one in range(4)]
+
+    assert await service.undo_each(admin, receipts) == 4
+
+    assert asked_with == [0, 0, 0, 0]
+    rows = await temp_db.fetch_all("SELECT type, state FROM jobs", ())
+    assert [(str(row["type"]), str(row["state"])) for row in rows] == [("matching_again", "queued")]

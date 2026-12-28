@@ -205,6 +205,10 @@ class DecisionsMixin(PicturesMixin):
             moved += int(await self._store.reopen_accepted_proposal(pile_id, person_id))
         return moved
 
+    async def forget_learned(self, person_id: str, reference_ids: Sequence[str]) -> int:
+        """Take out the references one learning run filed. How many went."""
+        return await self._store.remove_references_by_id(person_id, reference_ids)
+
     async def own_reference_ids(self, person_id: str) -> list[str]:
         """Which pictures of her own Sift knows somebody by. See `Store.own_reference_ids`."""
         return await self._store.own_reference_ids(person_id)

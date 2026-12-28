@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from sift.kernel.db import Connection
@@ -28,6 +30,38 @@ from sift.kernel.jobs.tuning import (
 from sift.kernel.log import get_logger
 
 log = get_logger("sift.kernel.jobs.queue")
+
+#: The settles asked for inside `settles_sent_once`, by type and payload, each with the last call's
+#: queue and options. None outside one.
+_HELD_SETTLES: ContextVar[dict[tuple[str, str], tuple[Any, dict[str, Any]]] | None] = ContextVar(
+    "jobs_held_settles", default=None
+)
+
+#: What `enqueue_when_settled` answers while its request is held: no row exists yet.
+HELD = ""
+
+
+@asynccontextmanager
+async def settles_sent_once() -> AsyncIterator[None]:
+    """Requests to settle made inside this block are sent once each at its end.
+
+    For one act made of many steps that each ask for the same whole-library pass: the pass
+    starts after the last step, not part way through. Sent however the block ends, since the
+    steps already done still want their pass. A block inside another joins the outer one.
+    """
+    if _HELD_SETTLES.get() is not None:
+        yield
+        return
+    held: dict[tuple[str, str], tuple[Any, dict[str, Any]]] = {}
+    token = _HELD_SETTLES.set(held)
+    try:
+        yield
+    finally:
+        _HELD_SETTLES.reset(token)
+        for (job_type, _body), (queue, asked) in held.items():
+            await queue.enqueue_when_settled(job_type, **asked)
+
+
 # `root_id` is the parent's family, or the row's own id at the top, decided in the statement from
 # the parent row itself so no caller can hand a child the wrong family.
 _INSERT = (
@@ -605,11 +639,24 @@ class Enqueuing(QueueCore):
         A row already waiting until about then is left as it is, after a read and no write: a
         thousand files each asking move it once per `SETTLE_SLACK_SECONDS`, not once each.
 
+        Inside `settles_sent_once` the request is kept and sent at the block's end; the answer is
+        `HELD`, as no row exists yet.
+
         Asked from inside a job, it is as urgent as that job, past the type's own urgency unless
         the type keeps it (`keeps_urgency`): a settle a pressed run asks for runs during the run.
         """
         from sift.kernel.jobs.worker_pool import keeps_its_urgency, registered_urgency
 
+        held = _HELD_SETTLES.get()
+        if held is not None:
+            asked = {
+                "payload": payload,
+                "delay": delay,
+                "priority": priority,
+                "requested_by": requested_by,
+            }
+            held[(job_type, json.dumps(dict(payload or {}), sort_keys=True))] = (self, asked)
+            return HELD
         if priority is None:
             priority = DEFAULT_PRIORITY if requested_by is None else PRESSED_PRIORITY
         asking = ASKED_AT.get()

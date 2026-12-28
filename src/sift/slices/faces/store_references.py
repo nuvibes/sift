@@ -26,7 +26,7 @@ from sift.slices.faces.models import (
     Reference,
     Vector,
 )
-from sift.slices.faces.receipts import IDENTIFIED_QUEUE
+from sift.slices.faces.receipts import IDENTIFIED_QUEUE, LEARNED_FROM
 from sift.slices.faces.store_pack_removal import kept_reference, put_back_references_on
 from sift.slices.faces.store_pictures import (
     _digest,
@@ -367,6 +367,30 @@ class ReferencesStore(StrengthStore):
             (recognizer, *GIVEN_BY_A_PERSON),
         )
         return {str(row["person_id"]): int(row["faces"]) for row in rows}
+
+    async def files_unlearned(self) -> dict[str, set[str]]:
+        """For each person, the files of the learning runs somebody undid (`LEARNED_FROM`): Sift
+        does not learn from her faces in them again, or the next run would undo the Undo. Read
+        from the record, by file, as a rescan gives a face a new id."""
+        present = await self._db.fetch_all(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN "
+            "('workbench_decisions', 'workbench_decision_subjects')",
+            (),
+        )
+        if len(present) < 2:
+            return {}
+        rows = await self._db.fetch_all(
+            "SELECT json_extract(d.payload, '$.person_id') AS person_id, s.subject_id AS asset_id"
+            " FROM workbench_decisions d"
+            " CROSS JOIN workbench_decision_subjects s ON s.decision_id = d.id"
+            " WHERE d.queue = ? AND d.reversed_at IS NOT NULL"
+            " AND json_extract(d.payload, '$.act') = ? AND s.kind = 'asset'",
+            (IDENTIFIED_QUEUE, LEARNED_FROM),
+        )
+        files: dict[str, set[str]] = {}
+        for row in rows:
+            files.setdefault(str(row["person_id"]), set()).add(str(row["asset_id"]))
+        return files
 
     async def recognitions_to_learn(
         self, person_id: str, *, recognizer: str, at_least: float

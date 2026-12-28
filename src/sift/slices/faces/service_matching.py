@@ -27,7 +27,7 @@ from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACES, Subject
 from sift.slices.faces import matching, regroup_asks, tuning
-from sift.slices.faces.models import AskedBy, Attribution, Match
+from sift.slices.faces.models import KEPT_FOR_A_PERSON, AskedBy, Attribution, Match
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, STOPPED_ASKING
 from sift.slices.faces.service_base import Configured
 from sift.slices.faces.service_learning import _matched_payload
@@ -270,8 +270,8 @@ def _judge_questions(
             now = _judged(match, gallery, counts, configured, filed.get(question.asset_id, ()))
             if now is Attribution.MATCHED and not _may_be_named(question, named_from_groups):
                 now = Attribution.SUGGESTED
-        if question.asked_by is AskedBy.UNSURE:
-            # A name Sift took back waits for a person, however it scores.
+        if question.asked_by in KEPT_FOR_A_PERSON:
+            # A name taken back waits for a person, however it scores.
             now = Attribution.SUGGESTED
         if (
             now is Attribution.SUGGESTED

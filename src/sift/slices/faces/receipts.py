@@ -64,5 +64,8 @@ FINGERPRINTS_REMOVED_QUEUE = "fingerprints-removed"
 #: A rescan's less sure look at faces Sift had named, now questions; undone back to matches.
 NO_LONGER_SURE = "no-longer-sure"
 
+#: Sift learning from faces it named: undone by taking those pictures out, the names kept.
+LEARNED_FROM = "learned-from"
+
 #: Named faces a rescan found no more; final.
 NOT_FOUND_AGAIN = "not-found-again"

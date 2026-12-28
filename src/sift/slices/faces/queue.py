@@ -38,6 +38,7 @@ from sift.slices.faces.service import (
     AGREED_WITH_PROPOSALS,
     FACE_QUEUE,
     IDENTIFIED_QUEUE,
+    LEARNED_FROM,
     MADE_FOR_THIS,
     NAMED_FROM_GROUPS,
     NAMED_GROUPS,
@@ -530,6 +531,9 @@ class IdentifiedRecords(_FaceQueue):
             return int(await self._reverse_agreement(recorded, act, person_id, track_ids, made))
         if act == NAMED_FROM_GROUPS:
             return await self._service.unname_groups(person_id, [], matched=track_ids)
+        if act == LEARNED_FROM:
+            # The pictures it filed, by their ids; the names are other decisions'.
+            return await self._service.forget_learned(person_id, _ids(recorded.get("learned")))
         if act == NAMED_GROUPS:
             # A may-be Yes: back to nobody, and any name a disagreement's Yes took off goes back on.
             # An older one asked about the rest of the group (`offered`) instead of naming it.

@@ -977,8 +977,8 @@ async def test_sift_learns_from_its_surest_name_and_the_undo_of_it_unlearns_for_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A face named at 60% or more, of somebody with enough confirmed faces, becomes one of her
-    references with a line of its own; the Undo takes the name and the reference off together, and
-    the next re-match neither names nor learns from it again."""
+    references with a line of its own; the Undo takes the reference out and leaves the name, and
+    the next re-match does not learn from it again."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     monkeypatch.setattr(tuning, "LEARNING_REFERENCES", 2)
@@ -996,11 +996,12 @@ async def test_sift_learns_from_its_surest_name_and_the_undo_of_it_unlearns_for_
     assert learned.title == f"Sift added 1 face to the reference pictures of {name}"
 
     admin = await create_user(temp_db, Role.ADMIN)
+    assert await written.mark_reversed(learned.id)
     assert await IdentifiedRecords(service).reverse(admin, learned.id, learned.payload) is True
     assert await _recognized(temp_db, person) == []
     await service.rematch()
     back = await store.track(track_id)
-    assert back is not None and back.attribution is Attribution.SUGGESTED
+    assert back is not None and back.attribution is Attribution.MATCHED
     assert await _recognized(temp_db, person) == []
 
 
