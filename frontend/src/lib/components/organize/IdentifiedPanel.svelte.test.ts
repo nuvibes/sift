@@ -217,6 +217,35 @@ it('puts a no that WRITES in the menu, over exactly what the yes confirms', asyn
 	expect(rejectLookAlikes).toHaveBeenCalledWith('person-1');
 });
 
+it('says which faces a No cleared, with an Undo that puts them back', async () => {
+	rejectLookAlikes.mockResolvedValue({ changed: 13, decision_id: 'no-1', running: false });
+	const root = await render(card());
+	openMenu(root);
+	menuRow('No (13)').click();
+	for (let turn = 0; turn < 6; turn += 1) await tick();
+
+	expect(rejectLookAlikes).toHaveBeenCalledWith('person-1');
+	expect(said.at(-1)).toEqual([
+		'13 faces marked as not ',
+		{ text: 'Wren Halloway', kind: 'person', id: 'person-1' }
+	]);
+	expect(actions.at(-1)).toBe('Undo');
+});
+
+it('says a long No has started, with no Undo yet', async () => {
+	rejectLookAlikes.mockResolvedValue({ changed: 2444, decision_id: null, running: true });
+	const root = await render(card({ waiting: 2444 }));
+	openMenu(root);
+	menuRow('No (2,444)').click();
+	for (let turn = 0; turn < 6; turn += 1) await tick();
+
+	expect(said.at(-1)).toEqual([
+		'Marking 2,444 faces as not ',
+		{ text: 'Wren Halloway', kind: 'person', id: 'person-1' }
+	]);
+	expect(actions.at(-1)).toBeUndefined();
+});
+
 it('keeps the row that opens them one at a time, for somebody who wants to look', async () => {
 	const root = await render(card({ matched: 344, waiting: 13 }));
 

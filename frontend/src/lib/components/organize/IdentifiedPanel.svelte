@@ -200,17 +200,18 @@
 		}
 	}
 
-	/* And say the same set is not them, which writes a receipt. */
+	/* And say the same set is not them, taken back from the toast by its receipt. */
 	async function refuse(person: IdentifiedPerson) {
 		if (!person.person_id || person.waiting === 0 || busy) return;
 		busy = person.person_id;
 		try {
 			const answer = await rejectLookAlikes(person.person_id);
 			const said = answer.running ? markingAsNot : markedAsNot;
-			toasts.show(said(answer.changed, person.person_id, person.person_name), {
-				tone: 'success'
-			});
-			answered.changed();
+			decided(
+				said(answer.changed, person.person_id, person.person_name),
+				answer.decision_id ?? null,
+				{ after: load }
+			);
 			await load();
 		} catch {
 			toasts.show("Those names couldn't be cleared", { tone: 'error' });
