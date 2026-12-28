@@ -11,7 +11,12 @@ const mocks = vi.hoisted(() => ({
 	tunnels: vi.fn(),
 	semantic: vi.fn()
 }));
-vi.mock('$app/navigation', () => ({ goto: mocks.goto, pushState: vi.fn(), replaceState: vi.fn() }));
+vi.mock('$app/navigation', () => ({
+	goto: mocks.goto,
+	pushState: vi.fn(),
+	replaceState: vi.fn(),
+	afterNavigate: vi.fn()
+}));
 vi.mock('$lib/settings-ui/settings-view', async (original) => ({
 	...(await original<Record<string, unknown>>()),
 	openSettings: mocks.openSettings
