@@ -25,7 +25,7 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import duplicatesPanelSource from './DuplicatesPanel.svelte?raw';
 import { flushSync, mount, unmount } from 'svelte';
 import { BLANK_PICTURE } from '$lib/people/faces.svelte';
-import type { Group, GroupFile, Outcome } from '$lib/settings-ui/maintenance-state.svelte';
+import type { Group, GroupFile, Marked, Outcome } from '$lib/settings-ui/maintenance-state.svelte';
 
 /* The store, stood in for, and the seam that lets a test arrange one.
  *
@@ -43,7 +43,7 @@ const shared = vi.hoisted(() => {
 		unknown: 0,
 		decision: null
 	};
-	const confirmMarked = vi.fn(async (_groups: Group[]) => nothing);
+	const confirmMarked = vi.fn(async (_marked: Marked[]) => nothing);
 	const dismissGroup = vi.fn(async (_group: Group) => nothing);
 	/* Reads nothing, so no page lands: false, which is what the panel reads as "nothing to write
 	   into the address". */
@@ -105,14 +105,17 @@ const shared = vi.hoisted(() => {
 		choose(group: Group, fileId: string): void {
 			this.chosen = { ...this.chosen, [group.files[0]?.id ?? '']: fileId };
 		}
-		get marked(): Group[] {
-			return this.groups.filter((one) => !one.too_big && this.keeperOf(one) !== null);
+		markedIn(group: Group): Marked {
+			return { group, keep: this.keeperOf(group) };
 		}
-		get wouldDelete(): GroupFile[] {
-			return this.marked.flatMap((group) => {
-				const keep = this.keeperOf(group);
-				return group.files.filter((one) => one.id !== keep);
-			});
+		get marked(): Marked[] {
+			return this.groups
+				.filter((one) => !one.too_big)
+				.map((one) => this.markedIn(one))
+				.filter((one) => one.keep !== null);
+		}
+		goingFrom(marked: Marked[]): GroupFile[] {
+			return marked.flatMap(({ group, keep }) => group.files.filter((one) => one.id !== keep));
 		}
 		fillGroups = fillGroups;
 		loadCarry = loadCarry;

@@ -27,6 +27,7 @@ vi.mock('$lib/player/asset-view', async (original) => ({
 }));
 
 import { api, ApiError } from '$lib/api/client';
+import { libraryChanges } from '$lib/library/changes.svelte';
 import { answered } from '$lib/organize/organize.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { vault } from '$lib/shell/vault.svelte';
@@ -131,6 +132,35 @@ it('says on each group what goes and what that frees', async () => {
 });
 
 describe('confirming the page', () => {
+	it('asks about, and sends, the page as it was when it was pressed', async () => {
+		await draw();
+		await press('Delete other copies on this page');
+		queue.groups = [group('c')];
+		libraryChanges.changed();
+		await settle();
+		expect(words(dialog())).toContain('Across 2 groups');
+
+		await press('Delete other copies', dialog());
+		const [[, sentBody]] = sent() as unknown as [
+			[string, { body: { groups: { keep: string }[] } }]
+		];
+		expect(sentBody.body.groups.map((one) => one.keep)).toEqual(['a', 'b']);
+	});
+
+	it('keeps the copy marked by hand when the list is read again under the question', async () => {
+		await draw();
+		await press('Keep b-copy.mp4 instead');
+		await press('Delete other copies on this page');
+		libraryChanges.changed();
+		await settle();
+
+		await press('Delete other copies', dialog());
+		const [[, sentBody]] = sent() as unknown as [
+			[string, { body: { groups: { keep: string }[] } }]
+		];
+		expect(sentBody.body.groups.map((one) => one.keep)).toEqual(['a', 'b-copy']);
+	});
+
 	it('sends every group with the file marked in it, the override included', async () => {
 		await draw();
 		await press('Keep a-copy.mp4 instead');

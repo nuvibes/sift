@@ -53,6 +53,7 @@
 		formatDimensions,
 		formatDuration,
 		type Group,
+		type Marked,
 		type GroupFile
 	} from '$lib/settings-ui/maintenance-state.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
@@ -93,6 +94,9 @@
 	const NEEDS_YOU = 'needs-you';
 	const needsYou = $derived(address.url.searchParams.get(NARROW) === NEEDS_YOU);
 	let confirmOpen = $state(false);
+	/* What the delete being asked about is of, as it stood at the press: the list can be read again
+	 * under the question, which forgets the marks, and the answer is to what the question named. */
+	let deleting = $state.raw<Marked[]>([]);
 	let dismissing = $state<Group | null>(null);
 	let dismissOpen = $state(false);
 	let carryOpen = $state(false);
@@ -232,6 +236,12 @@
 		...new Map(files.map((one) => [one.id, one] as const)).values()
 	];
 
+	/** Ask about deleting the other copies of every marked group on the page. */
+	function askToDelete() {
+		deleting = view.marked;
+		confirmOpen = true;
+	}
+
 	/** What a page confirm did: the files by name only where every one of them went as asked. */
 	function deletedSaid(removed: number, kept: GroupFile[], going: GroupFile[]): ToastWords {
 		if (removed !== going.length)
@@ -241,10 +251,10 @@
 	}
 
 	async function doConfirm() {
-		const marked = view.marked;
-		const going = eachOnce(view.wouldDelete);
+		const marked = deleting;
+		const going = eachOnce(view.goingFrom(marked));
 		const kept = eachOnce(
-			marked.flatMap((group) => group.files.filter((one) => one.id === view.keeperOf(group)))
+			marked.flatMap(({ group, keep }) => group.files.filter((one) => one.id === keep))
 		);
 		const outcome = await view.confirmMarked(marked);
 		problem = outcome.problem ?? movedMessage(outcome.unknown);
@@ -341,11 +351,11 @@
 	});
 
 	const consequence = $derived.by(() => {
-		const going = view.wouldDelete;
+		const going = view.goingFrom(deleting);
 		if (going.length === 0) return '';
 		const bytes = going.reduce((total, one) => total + (one.size_bytes ?? 0), 0);
 		return (
-			`Across ${counted(view.marked.length)} ${view.marked.length === 1 ? 'group' : 'groups'}, Sift keeps ` +
+			`Across ${counted(deleting.length)} ${deleting.length === 1 ? 'group' : 'groups'}, Sift keeps ` +
 			`the marked file and permanently deletes the other ${going.length} from your disk, ` +
 			`freeing ${formatBytes(bytes)}. This can't be undone.`
 		);
@@ -431,7 +441,7 @@
 				<Button
 					icon="delete"
 					disabled={view.busy || view.marked.length === 0}
-					onclick={() => (confirmOpen = true)}
+					onclick={askToDelete}
 				>
 					Delete other copies on this page
 				</Button>

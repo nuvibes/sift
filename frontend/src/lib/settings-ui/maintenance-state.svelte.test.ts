@@ -296,7 +296,7 @@ describe('marking a keeper, and pressing a page', () => {
 			group({ files: [file('f'), file('g')], keeper: null })
 		];
 
-		expect(view.wouldDelete.map((one) => one.id)).toEqual(['asset-b', 'd', 'e']);
+		expect(view.goingFrom(view.marked).map((one) => one.id)).toEqual(['asset-b', 'd', 'e']);
 	});
 
 	it('sends one request for the whole page, naming each group and its keeper', async () => {

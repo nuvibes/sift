@@ -90,6 +90,13 @@ const NOTHING_KNOWN: QueueSummary = {
 	maxDurationGapWord: null
 };
 
+/** A group with the file it keeps, held together: a list read again forgets the marks, and a question
+ * being asked must still delete what it named. */
+export interface Marked {
+	group: Group;
+	keep: string | null;
+}
+
 /** What a press over a page of groups actually did. See `Maintenance.confirmMarked`. */
 export interface Outcome {
 	settled: number;
@@ -340,38 +347,43 @@ export class Maintenance {
 		this.keptCopy = { ...this.keptCopy, [asset.asset_id]: locationId };
 	}
 
-	/** How many groups on this page are marked, so the press can name a count before it runs. */
-	get marked(): Group[] {
-		return this.groups.filter((one) => !one.too_big && this.keeperOf(one) !== null);
+	/** This group with the file marked in it as of now. */
+	markedIn(group: Group): Marked {
+		return { group, keep: this.keeperOf(group) };
 	}
 
-	/** What confirming this page would delete: every file of every marked group but its keeper. */
-	get wouldDelete(): GroupFile[] {
-		return this.marked.flatMap((group) => {
-			const keep = this.keeperOf(group);
-			return group.files.filter((one) => one.id !== keep);
-		});
+	/** The marked groups of this page, so the press can name a count before it runs. */
+	get marked(): Marked[] {
+		return this.groups
+			.filter((one) => !one.too_big)
+			.map((one) => this.markedIn(one))
+			.filter((one) => one.keep !== null);
+	}
+
+	/** What confirming these groups would delete: every file of each but its keeper. */
+	goingFrom(marked: Marked[]): GroupFile[] {
+		return marked.flatMap(({ group, keep }) => group.files.filter((one) => one.id !== keep));
 	}
 
 	/** Keep the marked file of each of these groups and delete the rest. */
-	async confirmMarked(groups: Group[]): Promise<Outcome> {
-		return this.#pressing('/dedup/groups/confirm', groups);
+	async confirmMarked(marked: Marked[]): Promise<Outcome> {
+		return this.#pressing('/dedup/groups/confirm', marked);
 	}
 
 	/** Say this group's files are not duplicates. Deletes nothing, and the answer lasts. */
 	async dismissGroup(group: Group): Promise<Outcome> {
-		return this.#pressing('/dedup/groups/dismiss', [group]);
+		return this.#pressing('/dedup/groups/dismiss', [this.markedIn(group)]);
 	}
 
-	async #pressing(where: ApiPath, groups: Group[]): Promise<Outcome> {
-		if (groups.length === 0) return NOTHING_DONE;
+	async #pressing(where: ApiPath, marked: Marked[]): Promise<Outcome> {
+		if (marked.length === 0) return NOTHING_DONE;
 		this.busy = true;
 		try {
 			const answer = await api.post<components['schemas']['GroupSettleResult']>(where, {
 				body: {
-					groups: groups.map((group) => ({
+					groups: marked.map(({ group, keep }) => ({
 						ids: group.files.map((one) => one.id),
-						keep: this.keeperOf(group)
+						keep
 					}))
 				}
 			});
