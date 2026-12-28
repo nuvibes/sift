@@ -251,7 +251,7 @@ describe('marking a keeper, and pressing a page', () => {
 		   be two different answers. */
 		const view = new Maintenance();
 		view.groups = [group()];
-		view.chosen = { 'asset-a': 'asset-gone' };
+		view.choose(group({ files: [file('asset-a'), file('asset-gone')] }), 'asset-gone');
 
 		expect(view.keeperOf(view.groups[0])).toBe('asset-a');
 	});
@@ -395,15 +395,38 @@ describe('marking a keeper, and pressing a page', () => {
 		expect(outcome.settled).toBe(0);
 	});
 
-	it('forgets the overrides when a page is replaced', async () => {
-		/* A mark belongs to the group in front of somebody. */
+	it('keeps the file marked by hand when the list is read again', async () => {
 		answers({ ok: true, body: queue() });
 		const view = new Maintenance();
-		view.chosen = { 'asset-a': 'asset-b' };
+		view.choose(group(), 'asset-b');
 
 		await readGroups(view);
 
-		expect(view.chosen).toEqual({});
+		expect(view.keeperOf(view.groups[0])).toBe('asset-b');
+	});
+
+	it('keeps the mark when the first file of its group, which names the group, has left', async () => {
+		const left = group({ files: [file('asset-b'), file('asset-c')], keeper: 'asset-c' });
+		answers({ ok: true, body: queue({ groups: [left] }) });
+		const view = new Maintenance();
+		view.choose(group({ files: [file('asset-a'), file('asset-b'), file('asset-c')] }), 'asset-b');
+
+		await readGroups(view);
+
+		expect(view.keeperOf(view.groups[0])).toBe('asset-b');
+	});
+
+	it('deletes nothing of a group where two files are marked, until one is chosen', () => {
+		const view = new Maintenance();
+		view.choose(group({ files: [file('a'), file('b')] }), 'b');
+		view.choose(group({ files: [file('c'), file('d')] }), 'd');
+		const joined = group({ files: ['a', 'b', 'c', 'd'].map((id) => file(id)), keeper: 'a' });
+		view.groups = [joined];
+
+		expect(view.marked).toEqual([]);
+
+		view.choose(joined, 'd');
+		expect(view.keeperOf(joined)).toBe('d');
 	});
 });
 

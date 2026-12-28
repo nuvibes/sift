@@ -125,6 +125,11 @@ export function keyOf(group: Group): string {
 	return `${group.method}:${group.files[0]?.id ?? ''}`;
 }
 
+/* A file marked to keep. Never by its group's name, which changes with the group's first file. */
+function markOf(group: Group, fileId: string): string {
+	return `${group.method}:${fileId}`;
+}
+
 /** One group by the name `keyOf` gives it, for a chain's own screen. */
 export function fetchGroup(method: string, first: string): Promise<Group> {
 	return api.get<Group>(`/dedup/groups/${encodeURIComponent(method)}/${encodeURIComponent(first)}`);
@@ -133,8 +138,9 @@ export function fetchGroup(method: string, first: string): Promise<Group> {
 export class Maintenance {
 	/** The page of groups on screen. */
 	groups = $state<Group[]>([]);
-	/** Which file of each group is marked to keep, once somebody has overridden the rule. */
-	chosen = $state<Record<string, string>>({});
+	/** The files marked to keep by hand, each by `markOf`. A list read again leaves them: a mark
+	 * counts for as long as its group holds the file, so nothing deletes a file somebody chose. */
+	chosen = $state<string[]>([]);
 	redundancies = $state<Redundancy[]>([]);
 	/** And which COPY of each file stored more than once is marked to keep, once somebody has
 	 * overridden the rule. */
@@ -265,8 +271,6 @@ export class Maintenance {
 
 	#takeGroups(queue: components['schemas']['GroupList']): void {
 		this.groups = queue.groups;
-		/* The overrides go with the page. */
-		this.chosen = {};
 		this.summary = {
 			total: queue.total ?? 0,
 			offset: queue.offset ?? 0,
@@ -318,17 +322,18 @@ export class Maintenance {
 		}
 	}
 
-	/** Which file of a group is marked to keep: somebody's override, or the rule's own mark. */
+	/** Which file of a group is marked to keep: somebody's override, or the rule's own mark. Two
+	 * groups that became one can hold a mark each, and then none is kept until somebody says. */
 	keeperOf(group: Group): string | null {
-		const key = keyOf(group);
-		const mine = this.chosen[key];
-		if (mine && group.files.some((one) => one.id === mine)) return mine;
+		const mine = group.files.filter((one) => this.chosen.includes(markOf(group, one.id)));
+		if (mine.length > 0) return mine.length === 1 ? mine[0].id : null;
 		return group.keeper ?? null;
 	}
 
 	/** Mark a different file. Writes nothing: the press is what writes. */
 	choose(group: Group, fileId: string): void {
-		this.chosen = { ...this.chosen, [keyOf(group)]: fileId };
+		const others = group.files.map((one) => markOf(group, one.id));
+		this.chosen = [...this.chosen.filter((one) => !others.includes(one)), markOf(group, fileId)];
 	}
 
 	/** Which copy of a file stored more than once is kept: somebody's override, or the largest. */

@@ -161,6 +161,39 @@ describe('confirming the page', () => {
 		expect(sentBody.body.groups.map((one) => one.keep)).toEqual(['a', 'b-copy']);
 	});
 
+	it('keeps the copy marked by hand after another group was answered', async () => {
+		await draw();
+		await press('Keep b-copy.mp4 instead');
+		answer = { settled: 1, removed: 0, refused: 0, unknown: 0 };
+		await press('Keep all', host.querySelector('.groups > li')!);
+		queue.groups = [group('b')];
+		await press('Keep all', dialog());
+		expect(words(host.querySelector('.file.keeping')!)).toContain('b-copy.mp4');
+
+		await press('Delete other copies on this page');
+		await press('Delete other copies', dialog());
+		expect(sent().at(-1)).toEqual([
+			'/dedup/groups/confirm',
+			{ body: { groups: [{ ids: ['b', 'b-copy'], keep: 'b-copy' }] } }
+		]);
+	});
+
+	it("shows and sends Sift's own choice once the marked copy has left its group", async () => {
+		await draw();
+		await press('Keep b-copy.mp4 instead');
+		queue.groups = [group('b', { files: [file('b'), file('b-third')] })];
+		libraryChanges.changed();
+		await settle();
+		expect(words(host.querySelector('.file.keeping .name')!)).toBe('b.mp4');
+
+		await press('Delete other copies on this page');
+		expect(words(dialog())).toContain('Across 1 group');
+		await press('Delete other copies', dialog());
+		expect(sent()).toEqual([
+			['/dedup/groups/confirm', { body: { groups: [{ ids: ['b', 'b-third'], keep: 'b' }] } }]
+		]);
+	});
+
 	it('sends every group with the file marked in it, the override included', async () => {
 		await draw();
 		await press('Keep a-copy.mp4 instead');
