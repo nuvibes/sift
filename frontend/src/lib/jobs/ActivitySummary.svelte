@@ -204,6 +204,7 @@
 		folds={!phoneWidth.yes}
 		standing={!phoneWidth.yes}
 		edges
+		ruledHeads
 	>
 		{#snippet row(line: Line)}
 			{#if line.kind === 'group'}

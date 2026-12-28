@@ -5,6 +5,7 @@ import { imports } from '$lib/library/imports.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { Job, JobsPage } from './family';
 import JobsScreen from './JobsScreen.svelte';
+import { COPY } from './JobsScreen.search';
 
 /* The queue's reads answered; the Tasks tab's own reads, around Activity, refused. */
 const DOWN = { ok: false, status: 503, json: async () => ({}) } as Response;
@@ -136,5 +137,12 @@ describe('the Activity list on a phone', () => {
 
 		expect(list.querySelector('.card')).toBeNull();
 		expect(list.querySelector('.heads')?.textContent).toContain('Status');
+	});
+
+	it("draws Library tasks' headings as a row with its line, as Other tasks' are", async () => {
+		await open();
+		const summary = document.querySelector(`ul[aria-label="${COPY.summaryLabel}"]`);
+
+		expect(summary?.querySelector('.heads')?.classList.contains('ruled')).toBe(true);
 	});
 });

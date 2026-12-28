@@ -17,3 +17,14 @@ it('paints the line inside the pane edges, never at the hover extent', () => {
 	expect(rule).toContain('background-position: var(--space-2) 0');
 	expect(rule).toContain('calc(100% - var(--space-2) - var(--space-3)) 1px');
 });
+
+it('gives a ruled heading row the height of a row, and the same line under it', () => {
+	const flat = css
+		.replace(/:where\(\.svelte-[a-z0-9]+\)|\.svelte-[a-z0-9]+/g, '')
+		.replace(/\s+/g, ' ');
+	expect(flat).toMatch(
+		/\.rows\.edges > \.heads\.ruled \{[^}]*min-block-size: var\(--touch-target\)/
+	);
+	expect(flat).toContain('.rows.edges > .heads.ruled + .line, .rows.edges > .line + .line {');
+	expect(flat).not.toContain('.rows.edges > .heads + .line');
+});

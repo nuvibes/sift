@@ -102,6 +102,8 @@
 		standing?: boolean;
 		/** Stand on the pane's edges, for a list on a settings pane. */
 		edges?: boolean;
+		/** With `edges`, draw the headings as a row: for a list whose rows hold a second heading row. */
+		ruledHeads?: boolean;
 	}
 
 	let {
@@ -113,7 +115,8 @@
 		actions,
 		folds = false,
 		standing = false,
-		edges = false
+		edges = false,
+		ruledHeads = false
 	}: Props = $props();
 
 	/* The declaration, own or inherited, read once. */
@@ -174,7 +177,7 @@
 	onclickcapture={releaseForPress}
 >
 	{#if headed && own}
-		<li class="heads">
+		<li class="heads" class:ruled={ruledHeads}>
 			{#each own.columns as column (column.id)}
 				<span class="head" class:end={column.align === 'end'}>{column.label ?? ''}</span>
 			{/each}
@@ -250,7 +253,19 @@
 		padding-inline-start: var(--space-2);
 	}
 
+	/* The headings stand as a row of the list does: its height, and the line under it. */
+	.rows.edges > .heads.ruled {
+		align-items: center;
+		min-block-size: var(--touch-target);
+		padding-block: var(--space-1);
+	}
+
+	.rows.edges > .heads.ruled + :global(.line) {
+		border-block-start: 1px solid transparent;
+	}
+
 	/* The line between rows painted inside, from edge to edge. */
+	.rows.edges > .heads.ruled + :global(.line),
 	.rows.edges > :global(.line + .line) {
 		border-block-start-color: transparent;
 		background-image: linear-gradient(var(--sift-line), var(--sift-line));
