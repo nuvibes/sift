@@ -52,8 +52,10 @@ function aFolderWith(files: string[], as: (typeof OWN)[number]): string {
 	for (const name of files) {
 		const target = join(directory, name);
 		mkdirSync(join(target, '..'), { recursive: true });
-		// A tail per copy, so each copy is a file of its own and not one file found again.
-		writeFileSync(target, Buffer.concat([readFileSync(CLIP), Buffer.from(`${as}/${name}`)]));
+		// A tail per copy and per try, so each copy is a file of its own: a file Sift has met, even
+		// in a folder since removed, is placed without being read, and its scan has no steps.
+		const tail = Buffer.from(`${as}/${name}/${Date.now()}`);
+		writeFileSync(target, Buffer.concat([readFileSync(CLIP), tail]));
 	}
 	return directory;
 }
