@@ -293,8 +293,6 @@ def test_no_build_signs_a_release_an_earlier_run_built_and_left_unsigned(
         release, "put_on_the_desktop", lambda files: handed.append([one.name for one in files])
     )
 
-    release.sign_what_is_built(tmp_path, signing=False)
-    assert signed == [], "a dry run signs nothing"
     monkeypatch.setattr(release, "_names", lambda _what: "a" * 40)
     release.release_origin.write_record(installer, commit="a" * 40, clean=True)
     release.sign_what_is_built(tmp_path)

@@ -11,6 +11,11 @@
     python scripts/release.py --check-suite      # ask only whether the whole suite passed here
     python scripts/release.py --tools-dir D:/tools  # where a release tool not on PATH is found
 
+To publish, in this order: push the commit and let the whole suite pass on it (`--check-suite`);
+make the tag `v<version>` on that commit by hand, annotated and signed (`git tag -s`), and push it;
+rehearse with `--publish --dry-run`, which makes every check and names all that fail; then
+`--publish`. The script never makes or pushes the tag: it refuses before it builds without it.
+
 One script, because a release has to contain things that are easy to forget: the drag addon is
 bound to one Electron version, so its recompile is a step here.
 """
@@ -26,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -36,7 +42,14 @@ import release_origin
 import release_signing
 import whole_runs
 from release_arguments import TOOLS_DIR_VARIABLE, arguments
-from release_artefacts import ARTEFACT, INTERMEDIATE, KEEP_RELEASES, OURS, put_on_the_desktop
+from release_artefacts import (
+    ARTEFACT,
+    INTERMEDIATE,
+    KEEP_RELEASES,
+    OURS,
+    put_on_the_desktop,
+    say_what_leaves_the_desktop,
+)
 from release_changelog import (
     UNRELEASED,
     changelog_covers,
@@ -93,7 +106,15 @@ from release_pack import (
     read_fuse_wire,
     run_the_shell,
 )
-from release_publish import Gh, GhRun, _github, gh_program, missing_from, signature_is_good
+from release_publish import (
+    Gh,
+    GhRun,
+    _github,
+    gh_program,
+    make_every,
+    publish_steps,
+    signature_is_good,
+)
 from release_runtime import (
     _interpreter_behind,
     _pinned_wheels,
@@ -422,11 +443,11 @@ def sign(sums: Path, manifest: Path) -> list[Path]:
     )
 
 
-def sign_what_is_built(folder: Path = ARTIFACTS, *, signing: bool = True) -> None:
-    """`--no-build`: sign a built release an earlier run left unsigned; a dry run signs nothing."""
+def sign_what_is_built(folder: Path = ARTIFACTS) -> None:
+    """`--no-build`: sign a built release an earlier run left unsigned."""
     installer = folder / f"Sift-{VERSION}-x64-setup.exe"
     sums = installer.with_name(f"{installer.name}.sha256")
-    if signing and sums.is_file() and not sums.with_name(f"{sums.name}.minisig").is_file():
+    if sums.is_file() and not sums.with_name(f"{sums.name}.minisig").is_file():
         wrong = release_origin.why_not_this_commit(installer, _names("HEAD"))
         if wrong is not None:
             raise ReleaseFailed(f"Only an installer built from this commit is signed: {wrong}.")
@@ -615,37 +636,36 @@ def run_gh(args: list[str], stdin: str | None, *, where: Path = ARTIFACTS) -> Gh
     return GhRun(done.returncode, said, wrong)
 
 
-def publish_steps(
-    existing: dict[str, object] | None,
-    files: list[Path],
-    *,
-    repository: str,
-    pre_release: bool,
-    notes: str,
-) -> list[tuple[list[str], str | None]]:
-    """The GitHub CLI calls that publish `files`, each with what goes to its standard input."""
-    tag, title, target = f"v{VERSION}", f"Sift {VERSION}", ["--repo", repository]
-    edit = ["release", "edit", tag, *target, "--title", title, "--notes-file", "-"]
-    edit.append(f"--prerelease={'true' if pre_release else 'false'}")
-    if existing is None:
-        # A draft first: an immutable release takes no file once it is published.
-        create = ["release", "create", tag, *target, "--verify-tag", "--draft", "--title", title]
-        create += ["--notes-file", "-", *(["--prerelease"] if pre_release else [])]
-        return [([*create, *(one.name for one in files)], notes), ([*edit, "--draft=false"], notes)]
-
-    missing = missing_from(existing, files, tag)
-    if missing and existing.get("immutable") is True:
+def check_the_tag(gh: Gh | None = None) -> str:
+    """Refuse unless this version's tag is on GitHub and names HEAD; the tag. Made by hand."""
+    call: Gh = gh if gh is not None else (lambda args, stdin: run_gh(args, stdin, where=ROOT))
+    repository, tag = release_repository(), f"v{VERSION}"
+    tagged = _github(call, f"repos/{repository}/git/ref/tags/{tag}")
+    if tagged is None:
         raise ReleaseFailed(
-            f"{tag} is immutable and lacks {', '.join(missing)}, and GitHub adds nothing to an "
-            "immutable release."
+            f"GitHub shows no tag {tag} in {repository}. Tag the commit this release was built "
+            "from and push the tag, then publish; if the tag is there, this login cannot see the "
+            "repository."
         )
-    steps: list[tuple[list[str], str | None]] = []
-    if missing:
-        steps.append((["release", "upload", tag, *target, *missing], None))
-    if existing.get("draft") is True:
-        edit.append("--draft=false")
-    steps.append((edit, notes))
-    return steps
+    wrong = release_origin.why_not_this_tag(tagged, tag, _names)
+    if wrong is not None:
+        raise ReleaseFailed(f"A release is published under the tag of its own commit: {wrong}.")
+    return tag
+
+
+def rehearse(*, pre_release: bool) -> None:
+    """`--publish --dry-run`: every check made, then what publishing would send."""
+    checks: list[tuple[str, Callable[[], object]]] = [
+        ("the changelog", lambda: check_the_changelog(signed=True) and None),
+        ("the tree", lambda: check_the_tree(signed=True)),
+        ("the notices", check_the_notices),
+        ("the whole suite", check_the_suite),
+        ("the tag", check_the_tag),
+        ("the signed files", lambda: len(signed_release(VERSION, ARTIFACTS))),
+    ]
+    print(f"\n  What Sift {VERSION} has to pass before it is published")
+    make_every(checks)
+    publish(pre_release=pre_release, dry_run=True)
 
 
 def publish(
@@ -662,24 +682,19 @@ def publish(
     notes = check_the_changelog(signed=True, path=changelog)
     files = signed_release(VERSION, where)
     repository = release_repository()
-    tag = f"v{VERSION}"
+    tag = check_the_tag(call)
     kind = "a pre-release" if pre_release else "a full release"
     print(f"\n  Publishing Sift {VERSION} to {repository} as {tag}, {kind}")
 
-    tagged = _github(call, f"repos/{repository}/git/ref/tags/{tag}")
-    if tagged is None:
-        raise ReleaseFailed(
-            f"GitHub shows no tag {tag} in {repository}. Tag the commit this release was built "
-            "from and push the tag, then publish; if the tag is there, this login cannot see the "
-            "repository."
-        )
-    wrong = release_origin.why_not_this_tag(tagged, tag, _names)
-    if wrong is not None:
-        raise ReleaseFailed(f"A release is published under the tag of its own commit: {wrong}.")
     existing = _github(call, f"repos/{repository}/releases/tags/{tag}")
     print(f"  {tag} {'has no release yet' if existing is None else 'already has a release'}")
     steps = publish_steps(
-        existing, files, repository=repository, pre_release=pre_release, notes=notes
+        existing,
+        files,
+        version=VERSION,
+        repository=repository,
+        pre_release=pre_release,
+        notes=notes,
     )
     for args, stdin in steps:
         shown = subprocess.list2cmdline(args)
@@ -777,6 +792,7 @@ def build(*, skip_vendor: bool, no_sign: bool) -> None:
     if no_sign:
         refuse_over_a_signed_release()
     print(f"\n  Building Sift {VERSION}")
+    say_what_leaves_the_desktop(VERSION)
     if not no_sign:
         if skip_vendor:
             raise ReleaseFailed("a signed build verifies every vendored tool; drop --skip-vendor.")
@@ -823,6 +839,17 @@ def prove_the_packages() -> None:
     print("\n  The runtime and the drag addon build from the locked packages. No installer made.\n")
 
 
+def check_before_building(*, publishing: bool, signed: bool) -> None:
+    """First, so a release that cannot ship stops in a second, not after a build."""
+    check_the_changelog(signed=signed)
+    check_the_tree(signed=publishing or signed)
+    if signed:
+        check_the_notices()
+    if publishing:
+        check_the_suite()
+        check_the_tag()
+
+
 def main(argv: list[str] | None = None) -> int:
     args = arguments(argv)
     if args.tools_dir is not None:
@@ -845,19 +872,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.packages_only:
             prove_the_packages()
             return 0
-        # First, so a release that cannot ship stops in a second, not after a build.
-        check_the_changelog(signed=not args.no_sign)
-        check_the_tree(signed=args.publish or not args.no_sign)
-        if not args.no_sign:
-            check_the_notices()
-        if args.publish:
-            check_the_suite()
+        if args.dry_run:
+            rehearse(pre_release=args.pre_release)
+            return 0
+        check_before_building(publishing=args.publish, signed=not args.no_sign)
         if building:
             build(skip_vendor=args.skip_vendor, no_sign=args.no_sign)
         else:
-            sign_what_is_built(signing=not args.dry_run)
+            sign_what_is_built()
         if args.publish:
-            publish(pre_release=args.pre_release, dry_run=args.dry_run)
+            publish(pre_release=args.pre_release, dry_run=False)
         return 0
     except ReleaseFailed as failure:
         said = "Nothing was built or sent" if args.check_suite else f"The release was not {stage}"

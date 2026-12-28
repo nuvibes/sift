@@ -101,3 +101,53 @@ def missing_from(existing: dict[str, object], files: list[Path], tag: str) -> li
                 "never replaced; a different build is a different version."
             )
     return missing
+
+
+def publish_steps(
+    existing: dict[str, object] | None,
+    files: list[Path],
+    *,
+    version: str,
+    repository: str,
+    pre_release: bool,
+    notes: str,
+) -> list[tuple[list[str], str | None]]:
+    """The GitHub CLI calls that publish `files`, each with what goes to its standard input."""
+    tag, title, target = f"v{version}", f"Sift {version}", ["--repo", repository]
+    edit = ["release", "edit", tag, *target, "--title", title, "--notes-file", "-"]
+    edit.append(f"--prerelease={'true' if pre_release else 'false'}")
+    if existing is None:
+        # A draft first: an immutable release takes no file once it is published.
+        create = ["release", "create", tag, *target, "--verify-tag", "--draft", "--title", title]
+        create += ["--notes-file", "-", *(["--prerelease"] if pre_release else [])]
+        return [([*create, *(one.name for one in files)], notes), ([*edit, "--draft=false"], notes)]
+
+    missing = missing_from(existing, files, tag)
+    if missing and existing.get("immutable") is True:
+        raise ReleaseFailed(
+            f"{tag} is immutable and lacks {', '.join(missing)}, and GitHub adds nothing to an "
+            "immutable release."
+        )
+    steps: list[tuple[list[str], str | None]] = []
+    if missing:
+        steps.append((["release", "upload", tag, *target, *missing], None))
+    if existing.get("draft") is True:
+        edit.append("--draft=false")
+    steps.append((edit, notes))
+    return steps
+
+
+def make_every(checks: list[tuple[str, Callable[[], object]]]) -> None:
+    """Make each check whatever the ones before it said, and say each answer; refused at the end
+    with the names of all that failed."""
+    failed: list[str] = []
+    for what, check in checks:
+        try:
+            found = check()
+        except ReleaseFailed as failure:
+            failed.append(what)
+            print(f"  refused  {what}: {failure}")
+        else:
+            print(f"  passed   {what}" + ("" if found is None else f": {found}"))
+    if failed:
+        raise ReleaseFailed(f"{len(failed)} of {len(checks)} checks refuse it: {', '.join(failed)}")

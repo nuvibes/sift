@@ -46,6 +46,25 @@ def _desktop() -> Path | None:
     return place if place.is_dir() else None
 
 
+def _older_on(where: Path, kept: set[str]) -> list[Path]:
+    """This script's own copies on the desktop that are not among the files `kept`."""
+    found = sorted(where.glob("Sift-*-x64-setup.exe*"))
+    return [one for one in found if OURS.match(one.name) and one.name not in kept]
+
+
+def say_what_leaves_the_desktop(version: str) -> None:
+    """Name the older copies a finished build of `version` removes, while it can be stopped."""
+    where = _desktop()
+    if where is None:
+        return
+    installer = f"Sift-{version}-x64-setup.exe"
+    older = [one for one in _older_on(where, set()) if not one.name.startswith(installer)]
+    if older:
+        print(f"  When it is built, these older copies are removed from {where}:")
+        for one in older:
+            print(f"    {one.name}")
+
+
 def put_on_the_desktop(artefacts: list[Path]) -> None:
     """Copy the release to the desktop over this script's older copies, which could look current."""
     where = _desktop()
@@ -53,10 +72,9 @@ def put_on_the_desktop(artefacts: list[Path]) -> None:
         print("\n  No desktop to copy to; the artefacts are in the release folder only.")
         return
 
-    for old in sorted(where.glob("Sift-*-x64-setup.exe*")):
-        if OURS.match(old.name) and old.name not in {one.name for one in artefacts}:
-            old.unlink()
-            print(f"  removed  {old.name}")
+    for old in _older_on(where, {one.name for one in artefacts}):
+        old.unlink()
+        print(f"  removed  {old.name}")
     for one in artefacts:
         shutil.copy2(one, where / one.name)
         print(f"  copied   {one.name}  ->  {where}")

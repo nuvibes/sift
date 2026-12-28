@@ -297,6 +297,70 @@ def test_the_command_line_dry_run_builds_nothing(
     assert gh.writes() == []
 
 
+def test_a_dry_run_makes_every_check_and_names_all_that_fail(
+    tmp_path: Path,
+    signer: Signer,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """No signed file and no tag: the suite's answer is still asked for and told."""
+    gh = _suite(_run())
+    monkeypatch.setattr(release, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(release, "CHANGELOG", _changelog(tmp_path))
+    monkeypatch.setattr(release, "run_gh", lambda args, stdin, **_kwargs: gh(args, stdin))
+    monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
+    monkeypatch.setattr(release, "check_the_notices", lambda: None)
+    monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
+    monkeypatch.setattr(release, "publish", lambda **_kwargs: pytest.fail("went on to publish"))
+
+    assert release.main(["--publish", "--dry-run"]) == 1
+    said = capsys.readouterr()
+    assert "passed   the whole suite: https://" in said.out
+    assert f"refused  the tag: GitHub shows no tag {TAG}" in said.out
+    assert "refused  the signed files:" in said.out
+    assert "2 of 6 checks refuse it: the tag, the signed files" in said.err
+    assert gh.writes() == []
+
+
+def test_a_publish_without_its_tag_stops_before_it_builds(
+    signer: Signer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gh = _suite(_run())
+    monkeypatch.setattr(release, "run_gh", lambda args, stdin, **_kwargs: gh(args, stdin))
+    monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
+    monkeypatch.setattr(release, "check_the_changelog", lambda **_kwargs: "")
+    monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
+    monkeypatch.setattr(release, "check_the_notices", lambda: None)
+    monkeypatch.setattr(release.sys, "platform", "win32")
+    monkeypatch.setattr(release, "build", lambda **_kwargs: pytest.fail("built with no tag"))
+
+    assert release.main(["--publish"]) == 1
+    assert "no tag" in capsys.readouterr().err
+
+
+def test_a_build_names_the_older_desktop_copies_before_it_removes_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import release_artefacts
+
+    older, own = "Sift-0.0.1-x64-setup.exe", f"Sift-{release.VERSION}-x64-setup.exe"
+    for name in (older, own, "Sift-notes.txt"):
+        (tmp_path / name).write_bytes(b"kept")
+    monkeypatch.setattr(release_artefacts, "_desktop", lambda: tmp_path)
+
+    release_artefacts.say_what_leaves_the_desktop(release.VERSION)
+    said = capsys.readouterr().out
+    assert older in said and own not in said
+    assert len(list(tmp_path.iterdir())) == 3
+
+    (tmp_path / older).unlink()
+    release_artefacts.say_what_leaves_the_desktop(release.VERSION)
+    assert capsys.readouterr().out == ""
+    monkeypatch.setattr(release_artefacts, "_desktop", lambda: None)
+    release_artefacts.say_what_leaves_the_desktop(release.VERSION)
+    assert capsys.readouterr().out == ""
+
+
 def test_the_github_cli_is_the_one_release_gh_names(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RELEASE_GH", sys.executable)
     assert Path(release.gh_program()) == Path(sys.executable)
