@@ -39,6 +39,7 @@ function proposal(over: Partial<Proposal> = {}): Proposal {
 		kind: 'person',
 		proposed: 'nadia vance',
 		evidence: 'face_group',
+		faces: 'read',
 		folder: 'nadia vance',
 		folder_id: 'folder-1',
 		path: 'models/nadia vance',

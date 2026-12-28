@@ -25,6 +25,21 @@ _HELD = """held AS MATERIALIZED (
    WHERE an.ancestor_id IN (SELECT value FROM json_each(:folders))
 )"""
 
+# How many of each folder's files a look for faces has finished with, found somebody or not: a row
+# in `face_scans` says so. Counted as the viewer is shown them, as the folder's own files are.
+_LOOKED_AT = splice(
+    """
+WITH {{HELD}}
+SELECT link.folder AS folder, COUNT(*) AS files
+  FROM held link
+  CROSS JOIN face_scans s ON s.asset_id = link.asset_id
+ WHERE {{SEEN}}
+ GROUP BY link.folder
+""",
+    HELD=_HELD,
+    SEEN=FILE_SEEN_BY_VIEWER,
+)
+
 # Each folder's open groups of faces nobody is named on, by how many of its files each is in, and
 # one face to draw for each.
 _GROUPS = splice(
@@ -71,11 +86,14 @@ SELECT folder, id, place, total
 async def odd_files_out(
     database: Database, viewer: Viewer, folder_ids: Sequence[str], *, limit: int, offset: int = 0
 ) -> dict[str, OddFilesOut]:
-    """One page of each folder's odd files out and how many there are, every folder a key."""
+    """One page of each folder's odd files out, how many there are, and how many of its files were
+    looked at; every folder a key."""
     found = {one: OddFilesOut() for one in folder_ids}
     if not found:
         return found
     folders = json.dumps(list(found))
+    for row in await database.fetch_all(_LOOKED_AT, {"folders": folders} | seen_by(viewer)):
+        found[str(row["folder"])].looked_at = int(row["files"])
     leading: dict[str, tuple[int, str]] = {}
     for row in await database.fetch_all(_GROUPS, {"folders": folders}):
         folder, pile = str(row["folder"]), str(row["pile"])

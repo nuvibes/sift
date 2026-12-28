@@ -354,6 +354,7 @@ class TestTheList:
         assert row["folder"] == "Nadia Vance"
         assert row["files"] == 1
         assert row["evidence"] == "name_only"
+        assert row["faces"] in ("not_yet", "off"), "no file here was looked at"
 
     def test_the_page_can_be_asked_for_in_parts(self, client: TestClient) -> None:
         sign_in(client, "admin")

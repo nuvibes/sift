@@ -24,6 +24,7 @@ from sift.slices.suggestions.service_base import (
     MAX_OUTSTANDING,
     ODD_FIRST,
     PAGE,
+    FacesLooked,
     Filed,
     Outline,
     Page,
@@ -69,6 +70,7 @@ class ScreenMixin(SuggestionBase):
             list(dict.fromkeys(claim.folder_id for claim, _folder, _files in shown)),
             limit=ODD_FIRST,
         )
+        looking = await self._faces.looking()
         nearly = {claim.id: _the_near_miss(claim, names) for claim, _folder, _files in shown}
         wanted = sorted({one for one in nearly.values() if one is not None})
         people = await self._access.visible_people(viewer, wanted) if wanted else {}
@@ -82,6 +84,7 @@ class ScreenMixin(SuggestionBase):
                 files,
                 covers.get(folder.id, ""),
                 odd=odd[claim.folder_id],
+                looking=looking,
                 near_miss=nearly[claim.id] if nearly[claim.id] in people else None,
                 filenames=filenames.get(claim.folder_id, []),
             )
@@ -204,6 +207,14 @@ def _the_near_miss(claim: Claim, names: Sequence[KnownName]) -> str | None:
     return nearly[0] if len(nearly) == 1 else None
 
 
+def _looked(odd: OddFilesOut, files: int, *, looking: bool) -> FacesLooked:
+    """What the row may say of the faces: "none found" only where every file was looked at. Asked
+    as the row is drawn, since faces are turned on and read after the question was put."""
+    if odd.looked_at >= files:
+        return "read"
+    return "not_yet" if looking else "off"
+
+
 def _resolved(
     viewer: Viewer,
     claim: Claim,
@@ -212,6 +223,7 @@ def _resolved(
     cover: str,
     *,
     odd: OddFilesOut,
+    looking: bool,
     near_miss: str | None,
     filenames: Sequence[str],
 ) -> Proposal:
@@ -242,6 +254,7 @@ def _resolved(
         face_id=face_id,
         face_art=None if face_id is None else face_version(viewer.cache_stamp),
         near_miss=near_miss,
+        faces=_looked(odd, files, looking=looking),
         site=claim.site,
         is_username=claim.is_username,
         dissenting=tuple(odd.files),

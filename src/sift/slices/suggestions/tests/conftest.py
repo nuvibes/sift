@@ -111,6 +111,7 @@ class FakeFaces:
             found[one] = OddFilesOut(
                 files=odd[offset : offset + limit],
                 total=len(odd),
+                looked_at=self.looked.get(name, (0, 0))[0],
                 leading=max(piles, key=lambda pile: (piles[pile], pile), default=None),
                 portraits={pile: f"face-of-{pile}" for pile in piles},
             )

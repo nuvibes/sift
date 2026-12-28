@@ -356,6 +356,23 @@ async def test_a_file_this_viewer_is_not_shown_is_neither_named_nor_counted(
     assert (found.files, found.total) == (["a2"], 1)
 
 
+async def test_a_folder_says_how_many_of_its_files_were_looked_at(
+    evidence: FaceEvidence, temp_db: Database, access: Repository
+) -> None:
+    """Counted as the viewer is shown them, found somebody or not and with no group to lead: the
+    number is read beside how many files the folder shows the same viewer."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    for index, status in enumerate(("no_faces", "none_identified", "no_faces", None)):
+        await _file(temp_db, f"a{index}", f"Her/{index}.mp4", HERS)
+        if status is not None:
+            await _looked(temp_db, f"a{index}", status)
+    await access.set_asset_vault(admin, "a2", vault=True)
+
+    found = await evidence.odd_files_out(admin, [HERS, EMPTY], limit=10)
+
+    assert found == {HERS: OddFilesOut(looked_at=2), EMPTY: OddFilesOut()}
+
+
 async def test_a_folder_with_no_group_has_no_odd_files(
     evidence: FaceEvidence, temp_db: Database
 ) -> None:

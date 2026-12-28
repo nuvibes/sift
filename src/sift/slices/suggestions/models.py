@@ -31,8 +31,15 @@ class ProposalView(Wire):
     evidence: str = Field(
         description=(
             "Why this is being asked: face_group when a group of faces agrees, name_only when "
-            "nothing here carries a face, filenames when the names of the files said it."
+            "only the folder's name says it, filenames when the names of the files said it."
         )
+    )
+    faces: Literal["read", "not_yet", "off"] = Field(
+        default="read",
+        description=(
+            "Whether every file here has been looked at for faces: read, not_yet, or off when "
+            "face recognition is turned off and some were never looked at."
+        ),
     )
     folder: str
     #: The folder itself, so a screen showing this question can also correct it. The claim id

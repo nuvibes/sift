@@ -82,6 +82,7 @@ function proposal(over: Partial<Proposal> = {}): Proposal {
 		kind: 'person',
 		proposed: 'nadia vance',
 		evidence: 'face_group',
+		faces: 'read',
 		folder: 'Nadia Vance',
 		folder_id: 'folder-1',
 		path: 'Models/Nadia Vance',
@@ -407,6 +408,23 @@ describe('what the row says', () => {
 
 		expect(root.textContent).toContain('but Sift found no faces in it');
 	});
+
+	it.each([
+		['off', "Face recognition is turned off, so Sift hasn't looked for faces in all of its files"],
+		['not_yet', "Sift hasn't looked for faces in all of its files yet"]
+	] as const)(
+		'never says no faces were found where none were looked for: %s',
+		async (faces, said) => {
+			suggestions.mockResolvedValue({
+				proposals: [proposal({ evidence: 'name_only', faces, group_id: null, face_id: null })],
+				total: 1
+			});
+			const root = await render();
+
+			expect(root.textContent).toContain(said);
+			expect(root.textContent).not.toContain('found no faces');
+		}
+	);
 
 	it('marks a Site folder as a Site rather than a person', async () => {
 		suggestions.mockResolvedValue({

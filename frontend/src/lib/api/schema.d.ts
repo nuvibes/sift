@@ -21992,7 +21992,7 @@ export interface components {
             dissenting_total: number;
             /**
              * Evidence
-             * @description Why this is being asked: face_group when a group of faces agrees, name_only when nothing here carries a face, filenames when the names of the files said it.
+             * @description Why this is being asked: face_group when a group of faces agrees, name_only when only the folder's name says it, filenames when the names of the files said it.
              */
             evidence: string;
             /**
@@ -22005,6 +22005,13 @@ export interface components {
              * @description One face of the group, to draw beside the question.
              */
             face_id: string | null;
+            /**
+             * Faces
+             * @description Whether every file here has been looked at for faces: read, not_yet, or off when face recognition is turned off and some were never looked at.
+             * @default read
+             * @enum {string}
+             */
+            faces: "read" | "not_yet" | "off";
             /**
              * Files
              * @description How many files under that folder this user may see.

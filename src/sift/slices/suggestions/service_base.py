@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from sift.kernel.access import (
     NumberedUsername,
@@ -88,6 +89,10 @@ class FolderPass:
     by_names: bool
 
 
+#: What a question resting on a name may say of the faces: `read` once every file was looked at.
+FacesLooked = Literal["read", "not_yet", "off"]
+
+
 @dataclass(frozen=True, slots=True)
 class Proposal:
     """One row of the review screen, resolved against whoever is reading it."""
@@ -109,6 +114,7 @@ class Proposal:
     face_art: str | None = None
     #: Somebody who answers to a near-miss of this name: a merge to suggest, never to perform.
     near_miss: str | None = None
+    faces: FacesLooked = "read"
     #: The site this folder sits under, and whether the name is a username on it.
     site: str | None = None
     is_username: bool = False

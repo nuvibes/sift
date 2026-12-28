@@ -42,6 +42,8 @@ class OddFilesOut:
 
     total: int = 0  # Of every page.
 
+    looked_at: int = 0
+
     #: The open, unnamed group in the most of the folder's files; none where it has no group.
     leading: str | None = None
 
@@ -64,8 +66,7 @@ class FacesUnnamed:
 
 @dataclass(frozen=True, slots=True)
 class FolderStamp:
-    """Numbers that move when a folder's faces do, so a library pass reads only the folders worth
-    reading properly."""
+    """Numbers that move when a folder's faces do, so a pass knows which folders to read again."""
 
     tracks: int = 0
     looked_at: int = 0

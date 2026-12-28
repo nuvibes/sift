@@ -527,6 +527,37 @@ class TestThePass:
         page = await service.pending(admin)
         assert len(page.items) == 1
         assert page.items[0].evidence == "name_only"
+        assert page.items[0].faces == "read"
+
+    async def test_a_question_says_whether_its_files_were_looked_at_as_it_is_read(
+        self,
+        service: SuggestionService,
+        library: Library,
+        add_file: Callable[..., Any],
+        faces: FakeFaces,
+        name_folders: Callable[[], Any],
+        admin: Viewer,
+    ) -> None:
+        """A name is offered at once while faces are off, and the question stands through the
+        turning on and the reading: "no faces found" is only for files something looked at."""
+        for index in range(3):
+            await add_file(library, f"Nadia Vance/clip{index}.mp4")
+        await name_folders()
+        faces.on = False
+        await service.rebuild()
+
+        async def said() -> str:
+            (item,) = (await service.pending(admin)).items
+            assert item.evidence == "name_only"
+            return item.faces
+
+        assert await said() == "off"
+        faces.on = True
+        assert await said() == "not_yet"
+        faces.looked = {"Nadia Vance": (2, 0)}
+        assert await said() == "not_yet"
+        faces.looked = {"Nadia Vance": (3, 0)}
+        assert await said() == "read"
 
     async def test_a_site_folder_proposes_the_site_and_the_names_under_it(
         self,

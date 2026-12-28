@@ -292,6 +292,10 @@
 		/* A username folder files under that username and names nobody (`_confirm_account`). */
 		if (row.evidence === 'username_folder')
 			return "Yes adds the files to the username in the folder's name, not to a person";
+		if (row.faces === 'off')
+			return "The folder is named like a person. Face recognition is turned off, so Sift hasn't looked for faces in all of its files";
+		if (row.faces === 'not_yet')
+			return "The folder is named like a person. Sift hasn't looked for faces in all of its files yet";
 		return 'The folder is named like a person, but Sift found no faces in it';
 	}
 

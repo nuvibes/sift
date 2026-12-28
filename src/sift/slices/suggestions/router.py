@@ -87,6 +87,7 @@ async def list_suggestions(
                 face_id=item.face_id,
                 face_art=item.face_art,
                 near_miss=item.near_miss,
+                faces=item.faces,
                 site=item.site,
                 is_username=item.is_username,
                 dissenting=list(item.dissenting),
