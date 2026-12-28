@@ -522,7 +522,7 @@ describe('the bar, which is done over what wants doing', () => {
 		expect(one.when).toBe('');
 	});
 
-	it('says what waits and what starts it for work that lacks a job, never "Not started"', () => {
+	it('says the files left and what starts them where no job is queued, never "queued"', () => {
 		/* Files lack the work and nothing is queued for it: they run when the task's When says. */
 		const lacking = (whens?: Record<string, string>) =>
 			passes(
@@ -533,11 +533,11 @@ describe('the bar, which is done over what wants doing', () => {
 				{ whens }
 			)[0];
 
-		expect(lacking().now).toBe('91,000 queued');
-		expect(lacking({ identify: 'work' }).now).toBe('91,000 queued: runs as files are imported');
-		expect(lacking({ identify: 'quiet' }).now).toBe('91,000 queued: runs during quiet hours');
+		expect(lacking().now).toBe('91,000 files left');
+		expect(lacking({ identify: 'work' }).now).toBe('91,000 files left: runs as files are imported');
+		expect(lacking({ identify: 'quiet' }).now).toBe('91,000 files left: runs during quiet hours');
 		expect(lacking({ identify: 'press' }).now).toBe(
-			'91,000 queued: runs only when you press Run now'
+			'91,000 files left: runs when you press Run now'
 		);
 		expect(nowState(lacking({ identify: 'work' }).tone)).toBe('queued');
 		// Nothing queued has no time left: what starts it is the Now column's.
@@ -561,30 +561,42 @@ describe('the bar, which is done over what wants doing', () => {
 			),
 			{ whens: { generate: 'work' } }
 		);
-		expect(one.now).toBe('48 queued: runs as files are imported');
+		expect(one.now).toBe('48 files left: runs as files are imported');
 	});
 
 	it('says the files that wait, each once, never the work of its parts added together', () => {
 		/* Identify with 6,565 files left: 6,563 want faces and 6,565 want watermarks, 13,128 pieces
-		   of work in all. All but seven start only when its task is run. */
-		const [one] = passes(
-			page(
-				{
-					identify: {
-						label: 'Identify',
-						outstanding: 0,
-						waiting: 13_128,
-						waiting_files: 6_565,
-						waiting_for_task: 6_558,
-						done: 0,
-						total: 6_565
-					} as Partial<Family>
-				},
-				{}
-			),
-			{ whens: { identify: 'work' } }
+		   of work in all. All but seven start only when its task is run, so an import is promised
+		   to those seven alone, and a press is named for the rest. */
+		const said = (forTask: number, when?: string) =>
+			passes(
+				page(
+					{
+						identify: {
+							label: 'Identify',
+							outstanding: 0,
+							waiting: 13_128,
+							waiting_files: 6_565,
+							waiting_for_task: forTask,
+							done: 0,
+							total: 6_565
+						} as Partial<Family>
+					},
+					{}
+				),
+				{ whens: when ? { identify: when } : {} }
+			)[0].now;
+		expect(said(6_558, 'work')).toBe(
+			'6,565 files left: 6,558 run when you press Run now, 7 as files are imported'
 		);
-		expect(one.now).toBe('6,565 queued: runs as files are imported');
+		expect(said(6_558, 'quiet')).toBe(
+			'6,565 files left: 6,558 run when you press Run now, 7 during quiet hours'
+		);
+		expect(said(1, 'work')).toBe(
+			'6,565 files left: 1 runs when you press Run now, 6,564 as files are imported'
+		);
+		expect(said(6_558, 'press')).toBe('6,565 files left: runs when you press Run now');
+		expect(said(6_558)).toBe('6,565 files left');
 	});
 
 	it('says files only a press starts as the state, the same from either count of them', () => {
@@ -613,7 +625,7 @@ describe('the bar, which is done over what wants doing', () => {
 		   way the row says it when the families read hasn't counted them as the press's yet. */
 		const resting = rest(47, 47);
 		expect([resting.now, nowState(resting.tone), resting.when]).toEqual([
-			'47 queued: runs only when you press Run now',
+			'47 files left: runs when you press Run now',
 			'queued',
 			''
 		]);
@@ -638,8 +650,10 @@ describe('the bar, which is done over what wants doing', () => {
 			resting.tone,
 			resting.when
 		]);
-		// Files on their way (being imported) still start by themselves: the state says so.
-		expect(rest(83, 47, 0, 'work').now).toBe('83 queued: runs as files are imported');
+		// Files on their way (being imported) still start by themselves: the state says so of them.
+		expect(rest(83, 47, 0, 'work').now).toBe(
+			'83 files left: 47 run when you press Run now, 36 as files are imported'
+		);
 		// Work queued or running is in progress, whatever of it waits for its task.
 		expect(rest(94, 6, 88).now).toBe('In progress');
 		expect(rest(6, 6, 3).when).not.toMatch(/waiting|Nothing/);
@@ -670,16 +684,11 @@ describe('the bar, which is done over what wants doing', () => {
 		]);
 	});
 
-	it.each([
-		['work', '47 queued'],
-		['quiet', '47 queued'],
-		['mixed', '47 queued'],
-		[undefined, '47 queued'],
-		['press', '47 queued: runs only when you press Run now']
-	])(
-		'says a press starts the files nothing is queued for only under that When: %s',
-		(when, said) => {
-			/* Nor that they run as files are imported: nothing on its way is about them. */
+	it.each(['work', 'quiet', 'mixed', undefined, 'press'])(
+		'says a press starts the files nothing is queued for, whatever the When: %s',
+		(when) => {
+			/* Never that they run as files are imported: nothing on its way is about them. */
+			const said = '47 files left: runs when you press Run now';
 			const [one] = passes(
 				page(
 					{
@@ -723,8 +732,9 @@ describe('the bar, which is done over what wants doing', () => {
 				),
 				{ whens: { generate, music } }
 			)[0].now;
-		expect(said('press', 'work')).toBe('48 queued');
-		expect(said('press', 'press')).toBe('48 queued: runs only when you press Run now');
+		// Both of them run on a press, whenever else each does.
+		expect(said('press', 'work')).toBe('48 files left: runs when you press Run now');
+		expect(said('press', 'press')).toBe('48 files left: runs when you press Run now');
 	});
 
 	it('draws a paused pass with nothing waiting as held, never with the tick of up to date', () => {
@@ -856,9 +866,10 @@ describe('the estimate, as a range in words', () => {
 	it('does not call a pass up to date while files may still be coming to it', () => {
 		const unknown = COUNTING;
 		const [row] = passes(page({ generate: { label: 'Generate', time_unknown: unknown } }));
-		expect([row.now, row.when, row.pace]).toEqual(['Queued', 'Calculating', unknown]);
+		// Nor queued: how many files it has left is what is being counted, and no job is there.
+		expect([row.now, row.when, row.pace]).toEqual(['Calculating', 'Calculating', unknown]);
 		const [said] = passes(page({ semantic: { reason: UP_TO_DATE, time_unknown: unknown } }));
-		expect([said.now, said.tone]).toEqual(['Queued', 'plain']);
+		expect([said.now, said.tone]).toEqual(['Calculating', 'plain']);
 	});
 
 	it('says a time as a range, or why there is none yet', () => {

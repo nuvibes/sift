@@ -4,12 +4,22 @@
 import { currentShare, turboModeSays } from '$lib/components/shell/turbo-mode';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 
-/* What starts a pass's waiting files, by its task's When (`quiet_hours.WHENS`). */
-const RUNS: Readonly<Record<string, string>> = {
-	work: 'runs as files are imported',
-	quiet: 'runs during quiet hours',
-	press: 'runs only when you press Run now'
+/* What starts a pass's files by themselves, by its task's When (`quiet_hours.WHENS`). */
+const STARTS: Readonly<Record<string, string>> = {
+	work: 'as files are imported',
+	quiet: 'during quiet hours'
 };
+
+/* The files a pass has left with no job for any of them, and what starts them: the ones only a
+ * press reaches (`forPress`) apart from the ones an import or quiet hours does. */
+function filesLeft(n: number, forPress: number, starts: string | undefined): string {
+	const total = `${filesSaid(n)} left`;
+	if (forPress >= n) return `${total}: runs when you press Run now`;
+	if (!starts) return total;
+	if (forPress === 0) return `${total}: runs ${starts}`;
+	const pressed = `${counted(forPress)} ${forPress === 1 ? 'runs' : 'run'}`;
+	return `${total}: ${pressed} when you press Run now, ${counted(n - forPress)} ${starts}`;
+}
 
 export const COPY = {
 	tabs: { tasks: 'Tasks', history: 'App History', log: 'Logs' },
@@ -59,11 +69,12 @@ export const COPY = {
 	},
 	/* Beside the running count in eco mode or turbo mode: the sidebar leaf's words. */
 	steppingBack: (state: 'less' | 'full') => `${turboModeSays(state, currentShare())}.`,
-	/* A pass with nothing under way: what is queued and, by its task's When, what starts it. */
-	waiting: (n: number, when: string | undefined): string | null => {
-		const starts = when ? RUNS[when] : undefined;
-		if (n > 0) return starts ? `${counted(n)} queued: ${starts}` : `${counted(n)} queued`;
-		return starts ? starts.charAt(0).toUpperCase() + starts.slice(1) : null;
+	/* A pass with nothing under way: its files left and what starts them, `forPress` of them only
+	   a press of Run now. Never "queued", since no job is. */
+	left: (n: number, forPress: number, when: string | undefined): string | null => {
+		const starts = when ? STARTS[when] : undefined;
+		if (n > 0) return filesLeft(n, when === 'press' ? n : forPress, starts);
+		return starts ? `Runs ${starts}` : null;
 	},
 	/* The folders a pass waits for, on a page the press on its state opens. */
 	waitingFolders: "Library folders that don't answer",
@@ -90,7 +101,8 @@ export const COPY = {
 		accent: 'This task is working through your files now.',
 		warn: 'This task is held up. The reason is shown next to this status.',
 		held: 'This task is held up for the reason this status gives.',
-		plain: 'This task has files queued. When the files run is shown next to this status.',
+		plain:
+			'This task has files left and nothing is running. What starts them is shown next to the count.',
 		off: 'This task is turned off and does nothing until you turn it on.'
 	}
 } as const;

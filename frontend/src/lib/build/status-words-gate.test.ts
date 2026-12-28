@@ -28,7 +28,7 @@ describe('the status-word gate', () => {
 
 	it.each([
 		'Queued',
-		'48 queued \u2014 runs as files are imported',
+		'48 files left: runs as files are imported',
 		'3 files failed',
 		'Up to date',
 		'Waiting for quiet hours',

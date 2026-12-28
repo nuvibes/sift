@@ -470,7 +470,7 @@ it('names the library folder a scan cannot reach, as a way to Folders', async ()
 	expect(note.querySelector('a')?.getAttribute('href')).toBe('/settings/library');
 });
 
-it('says both what is queued and the folders a scan cannot reach', async () => {
+it('says both what is left to read and the folders a scan cannot reach', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(sheet({ unread: 12 }));
 	mocks.foldersOutOfReach.mockResolvedValue([
 		{ id: 'r1', name: 'Holidays' },
@@ -481,7 +481,7 @@ it('says both what is queued and the folders a scan cannot reach', async () => {
 
 	const note = host.querySelector('[data-count="scan"]')!;
 	await vi.waitFor(() =>
-		expect(wordsOn(note)).toBe("12 files queued. Sift can't reach Holidays and Archive.")
+		expect(wordsOn(note)).toBe("12 files left to read. Sift can't reach Holidays and Archive.")
 	);
 });
 

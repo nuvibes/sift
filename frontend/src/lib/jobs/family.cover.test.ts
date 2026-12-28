@@ -33,7 +33,7 @@ describe('a pass whose work the page gives only by kind', () => {
 			thumbnail: kind({ waiting: 400, outstanding: 9 })
 		});
 
-		expect(one.now).toBe('35 queued');
+		expect(one.now).toBe('35 files left');
 		expect(one.moving).toBe(false);
 	});
 
@@ -43,7 +43,7 @@ describe('a pass whose work the page gives only by kind', () => {
 			watermark_read: kind({ left_units: 2 })
 		});
 
-		expect(one.now).toBe('7 queued');
+		expect(one.now).toBe('7 files left');
 	});
 
 	it('is moving while any one of its kinds has work out', () => {

@@ -5,6 +5,11 @@ import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { COPY as PERFORMANCE, MEASURE_ANCHOR } from './Performance.search';
 import type { Searchable } from './search';
 
+/* The files a scan has still to read: queued only while a task of the scan's is. */
+function unread(n: number, queued: boolean): string {
+	return `${filesSaid(n)} ${queued ? 'queued' : 'left to read'}`;
+}
+
 export const COPY = {
 	/* The benchmark not run yet, and the row it runs from, drawn as a settings link after the
 	   sentence. */
@@ -23,20 +28,16 @@ export const COPY = {
 		heading: 'Scan',
 		pageTitle: 'Scan settings',
 		nothingWaiting: 'Up to date',
-		waiting: (n: number) => `${filesSaid(n)} queued`,
+		waiting: unread,
 		/** The same, where a scan can't read some library folders: no file in them was looked at. */
-		outOfReach: (n: number, folders: readonly ToastPiece[]): ToastPiece[] =>
+		outOfReach: (n: number, folders: readonly ToastPiece[], queued: boolean): ToastPiece[] =>
 			n === 0
 				? [
 						{ text: 'Up to date, except ' },
 						...allNamed(folders),
 						{ text: ", which Sift can't reach." }
 					]
-				: [
-						{ text: `${filesSaid(n)} queued. Sift can't reach ` },
-						...allNamed(folders),
-						{ text: '.' }
-					]
+				: [{ text: `${unread(n, queued)}. Sift can't reach ` }, ...allNamed(folders), { text: '.' }]
 	},
 	/** The head of a line of files a product gave up on: "24 files failed", the press that lists
 	 * them, each with why. */

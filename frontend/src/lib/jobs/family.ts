@@ -267,7 +267,7 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 		const idle = outstanding === 0 && waiting <= forTask && !declared.time_unknown;
 		const { failed, why } = failureOf(declared, { on, ready, outstanding });
 		const { leftOutOf, leftOut, when } = aroundOf(family, declared, around);
-		const how = { on, ready, outstanding, idle, failed, waiting, leftOut, when };
+		const how = { on, ready, outstanding, idle, failed, waiting, forTask, leftOut, when };
 		const time = timeLeft(
 			declared,
 			{ on, ready, idle, outstanding, forTask },
@@ -530,6 +530,8 @@ interface How {
 	idle: boolean;
 	failed: number;
 	waiting: number;
+	/** Of `waiting`, the files only a run of the task reaches. */
+	forTask: number;
 	leftOut: number;
 	/** The task's When (`work`, `quiet`, `press`), where the task list has said and the pass's
 	 * tasks agree. */
@@ -563,14 +565,9 @@ function nowWord(declared: JobsPage['families'][string], how: How): string {
 	if (how.outstanding > 0) return inProgress(declared.running ?? 0);
 	if (how.failed > 0) return failedWord(how.failed);
 	if (how.idle && how.waiting === 0) return UP_TO_DATE;
-	/* Nothing on its way is about these files, so of the Whens only a press's says what starts
-	   them: under any other they are counted, and no import or quiet hour is promised. */
-	if (how.idle) {
-		const starts = how.when === 'press' ? how.when : undefined;
-		return COPY.waiting(how.waiting, starts) ?? LABELS.queued;
-	}
-	// Nothing under way: what is queued, and by its When what starts it.
-	return COPY.waiting(how.waiting, how.when) ?? LABELS.queued;
+	/* Nothing under way. Of the files left, no import or quiet hour is promised to the ones nothing
+	   on its way is about: a press of Run now starts those. */
+	return COPY.left(how.waiting, how.forTask, how.when) ?? CALCULATING;
 }
 
 function nowTone(how: How & { reason: string | null }): PassTone {

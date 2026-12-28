@@ -183,7 +183,7 @@ it('says how many files wait for the scan', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue({ ...sheet(0), unread: 3 });
 	await draw();
 
-	expect(host.querySelector('[data-count="scan"]')?.textContent).toBe('3 files queued');
+	expect(host.querySelector('[data-count="scan"]')?.textContent).toBe('3 files left to read');
 });
 
 describe("a stage's Edit page", () => {

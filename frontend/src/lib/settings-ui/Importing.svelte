@@ -192,9 +192,10 @@
 	   is the scan's own backlog, so it is said as one rather than as a fault that is growing. */
 	const scanNote = $derived.by(() => {
 		if (sheet === null) return undefined;
-		if (outOfReach.length > 0) return COPY.scan.outOfReach(sheet.unread, outOfReach);
-		if (sheet.unread === 0) return underWay('scan') ? undefined : COPY.scan.nothingWaiting;
-		return COPY.scan.waiting(sheet.unread);
+		const queued = underWay('scan');
+		if (outOfReach.length > 0) return COPY.scan.outOfReach(sheet.unread, outOfReach, queued);
+		if (sheet.unread === 0) return queued ? undefined : COPY.scan.nothingWaiting;
+		return COPY.scan.waiting(sheet.unread, queued);
 	});
 
 	/* Each stage's Edit page. Opened by its row's Edit, and by a deep link to any row on it: the

@@ -107,3 +107,19 @@ async def test_a_file_is_held_to_quiet_hours_only_when_all_its_tasks_are(
 
     generate = await _generate(service)
     assert (generate.waiting, generate.held) == (2, 1)
+
+
+async def test_a_file_nothing_is_queued_for_is_never_counted_as_waiting(temp_db: Database) -> None:
+    """The row's number is said as "queued", so it is of the queue: a file that only lacks its
+    pictures is not in it until a task is there for it."""
+    await temp_db.initialize_schema()
+    queue = JobQueue(temp_db)
+    service = _service(queue, temp_db)
+    await temp_db.execute(
+        "INSERT INTO assets (id, identity, media_type, size_bytes, added_at, probed_at)"
+        " VALUES ('a-video', 'digest-a', 'video', 1, 1, 1)"
+    )
+    assert (await _generate(service)).waiting == 0
+
+    await queue.enqueue("preview", {"asset_id": "a-video"}, require_handler=False)
+    assert (await _generate(service)).waiting == 1
