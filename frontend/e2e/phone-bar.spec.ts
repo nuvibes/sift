@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { stillFor } from './settled';
 
 /*
  * The top bar and the wall headers at a phone's width, and the top bar at the desktop window's
@@ -123,6 +124,9 @@ for (const phone of PHONES) {
 			await page.goto('/library');
 			const eye = page.getByRole('main').getByRole('button', { name: 'Unlock Hidden' });
 			await expect(eye).toBeVisible();
+			/* A page's content rises into place, moved by script: mid-way a row's box reads a hair under
+			   its height. */
+			await stillFor(eye);
 			expect((await eye.boundingBox())!.height).toBeGreaterThanOrEqual(48);
 			await eye.click();
 			await expect(page).toHaveURL(/\/library$/);
@@ -130,6 +134,8 @@ for (const phone of PHONES) {
 			await page.goto('/more');
 			await expect(page.getByRole('main').getByRole('button', { name: /Hidden/ })).toBeVisible();
 			const messages = page.getByRole('main').getByRole('button', { name: /^Messages/ });
+			await expect(messages).toBeVisible();
+			await stillFor(messages);
 			const row = (await messages.boundingBox())!;
 			expect(row.height).toBeGreaterThanOrEqual(48);
 			expect(row.width).toBeGreaterThan(phone.width / 2);
