@@ -284,9 +284,15 @@
 			<SwapManifest {groups} label="What you offered" />
 		{/if}
 		<div class="finish">
-			<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
+			{@render ends()}
 		</div>
 	</Panel>
+{/snippet}
+
+{#snippet ends()}
+	<Button tone={phoneWidth.yes ? 'secondary' : 'quiet'} {busy} onclick={() => void end()}>
+		End the {noun}
+	</Button>
 {/snippet}
 
 {#snippet way(to: string, icon: IconName, name: string, note: string)}
@@ -336,7 +342,7 @@
 						<p class="lands">{TOKEN_STILL_NEEDED}</p>
 					{/if}
 					<div class="finish">
-						<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
+						{@render ends()}
 					</div>
 				{:else if stage === 'connecting'}
 					{@render waiting(
@@ -388,7 +394,7 @@
 						<OfferScreen screen={session.offer} sessionId={session.id} {busy} ontake={take} />
 					{/if}
 					<div class="finish">
-						<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
+						{@render ends()}
 					</div>
 				{:else if stage === 'starting'}
 					{@render waiting(LABELS.running)}
@@ -426,7 +432,7 @@
 									Paste a new token
 								</Button>
 							{/if}
-							<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
+							{@render ends()}
 						</div>
 					</Panel>
 					{#if session.role === 'host' && session.token}

@@ -191,10 +191,11 @@
 		...(choose ? [{ id: 'after', width: '8rem', align: 'end' as const }] : []),
 		{ id: 'state', width: '9rem', align: 'end' as const }
 	]);
-	const PHONE_COLUMNS = [
+	/* An offer's row has a tick and more to say, and the tick is its state: the words take the row. */
+	const TIGHT_COLUMNS = $derived([
 		{ id: 'what', width: 'minmax(0, 1fr)' },
-		{ id: 'state', width: '7rem', align: 'end' as const }
-	];
+		...(choose ? [] : [{ id: 'state', width: '7rem', align: 'end' as const }])
+	]);
 	/** Why a file's box is greyed: the library has it, or its group is left out. */
 	function whyNotTaken(group: ManifestGroup, file: ManifestFile): string {
 		const has = file.held === 'same' || (file.held === 'look' && !choose?.ticked);
@@ -262,10 +263,17 @@
 		<ul class="files" aria-label="The files of {groupName(group)}">
 			{#each stepsOf(group).of(filesOf(group)) as file (file.key)}
 				{@const held = heldFileWords(file.held)}
-				<li class="file wraps">
-					{@render fileTick(group, file)}
-					<span class="title">{file.title}</span>
-					<span class="facts">{held ?? fileFacts(file)}</span>
+				<li>
+					<!-- On a phone the whole line is the tick's press. -->
+					<svelte:element
+						this={choose && phoneWidth.yes ? 'label' : 'span'}
+						class="file wraps"
+						class:pressed={choose !== null}
+					>
+						{@render fileTick(group, file)}
+						<span class="title">{file.title}</span>
+						<span class="facts">{held ?? fileFacts(file)}</span>
+					</svelte:element>
 				</li>
 			{/each}
 		</ul>
@@ -297,7 +305,7 @@
 				items={rows}
 				key={(group: ManifestGroup) => group.key}
 				{label}
-				columns={tight ? PHONE_COLUMNS : COLUMNS}
+				columns={tight ? TIGHT_COLUMNS : COLUMNS}
 				actions={openable ? '10rem' : undefined}
 				folds
 			>
@@ -306,13 +314,18 @@
 					{#snippet what()}
 						<span class="what" class:out={group.left_out !== null}>
 							{#if canTick(group)}
-								<Checkbox
-									state={ticked(group) ? 'on' : 'off'}
-									label="Take {groupName(group)}"
-									onchange={(next) => tickGroup(group, next === 'on')}
-								/>
+								<!-- On a phone the picture is part of the tick's press. -->
+								<svelte:element this={phoneWidth.yes ? 'label' : 'span'} class="take">
+									<Checkbox
+										state={ticked(group) ? 'on' : 'off'}
+										label="Take {groupName(group)}"
+										onchange={(next) => tickGroup(group, next === 'on')}
+									/>
+									{@render picture(group)}
+								</svelte:element>
+							{:else}
+								{@render picture(group)}
 							{/if}
-							{@render picture(group)}
 							<span class="words">
 								<span class="name">{groupName(group)}</span>
 								{#if group.left_out}
@@ -425,6 +438,13 @@
 		min-inline-size: 0;
 	}
 
+	.take {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
 	.words {
 		display: flex;
 		flex-direction: column;
@@ -503,6 +523,13 @@
 	.file.wraps {
 		flex-wrap: wrap;
 		row-gap: 0;
+	}
+
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.take,
+		.file.pressed {
+			min-block-size: var(--touch-target);
+		}
 	}
 
 	.wraps .facts {

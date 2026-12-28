@@ -51,6 +51,7 @@
 		SectionHeading,
 		ShowMore
 	} from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { elapsedWords, joined, rateWords, refusedWords } from './manifest';
@@ -234,7 +235,9 @@
 		<Empty busy scope="block">{endingWords(session)}</Empty>
 	{:else}
 		<div class="finish">
-			<Button tone="quiet" {busy} onclick={onend}>End the {noun}</Button>
+			<Button tone={phoneWidth.yes ? 'secondary' : 'quiet'} {busy} onclick={onend}>
+				End the {noun}
+			</Button>
 		</div>
 	{/if}
 </Panel>

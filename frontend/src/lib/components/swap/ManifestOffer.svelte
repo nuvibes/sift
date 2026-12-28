@@ -13,6 +13,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button, Panel, Hint } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import {
 		deviceWords,
@@ -159,7 +160,13 @@
 	</p>
 	{#if room && bringing.files > 0}<p class="note" class:short>{roomWords(room)}</p>{/if}
 	<div class="finish">
-		<Button tone="quiet" disabled={momentary(busy)} onclick={skipAll}>Skip all</Button>
+		<Button
+			tone={phoneWidth.yes ? 'secondary' : 'quiet'}
+			disabled={momentary(busy)}
+			onclick={skipAll}
+		>
+			Skip all
+		</Button>
 		<Hint
 			onlyWhy
 			heading="Take what you chose"

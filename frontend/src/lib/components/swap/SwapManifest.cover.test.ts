@@ -161,6 +161,39 @@ describe("a group's files on a phone", () => {
 	});
 });
 
+describe('an offer on a phone', () => {
+	const choosing = () => ({ skipped: new SvelteSet<string>(), unticked: new SvelteSet<string>() });
+	const states = () => document.querySelectorAll('.badge').length;
+
+	it('gives the words the whole row, the tick being the state', async () => {
+		phoneWidth.yes = true;
+		await draw({ groups: [group(), SITE], choose: choosing() });
+		expect(states()).toBe(0);
+	});
+
+	it('still draws the state of each group once the files are moving', async () => {
+		phoneWidth.yes = true;
+		await draw({ groups: [group(), SITE] });
+		expect(states()).toBe(2);
+	});
+
+	it('takes a press on the picture as a press on the tick', async () => {
+		phoneWidth.yes = true;
+		const choose = choosing();
+		await draw({ groups: [group(), SITE], choose });
+		const tick = document.querySelector<HTMLElement>('[aria-label="Take Bryn Calloway"]')!;
+		tick.closest('label')!.querySelector<HTMLElement>('.face')!.click();
+		await settle();
+		expect([...choose.skipped]).toEqual([group().key]);
+	});
+
+	it('keeps the state beside the tick on a wide window', async () => {
+		await draw({ groups: [group(), SITE], choose: choosing() });
+		expect(states()).toBe(2);
+		expect(document.querySelector('label.take')).toBeNull();
+	});
+});
+
 describe('a group that has landed', () => {
 	const landed = group({ state: 'landed', local_id: 'p1' });
 

@@ -188,6 +188,44 @@ test.describe('the swap as the Manifest', () => {
 			.toEqual({ skipped: [1], unticked: [], skipped_groups: ['site:0'] });
 	});
 
+	for (const width of [420, 360]) {
+		test(`the guest offer names each group whole and is ticked by a finger, ${width} wide`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width, height: 800 });
+			await signInAsAdmin(page);
+			await serve(page, '**/api/swap/tunnels', []);
+			await serve(page, '**/api/swap/sessions/m1', session());
+			await serve(page, '**/api/swap/sessions/m1/code', session());
+			await serve(page, '**/api/swap/sessions/m1/weigh', {
+				files: 409,
+				bytes: 11_000_000_000,
+				left_out: [],
+				left_out_other: 0
+			});
+			await page.goto('/swap?session=m1');
+			await page.getByRole('button', { name: 'They match' }).click();
+			const list = page.getByRole('list', { name: 'What the other person offered' });
+			await expect(list).toContainText('Northlight Media');
+			const cut = await list
+				.locator('.words .name')
+				.evaluateAll((names) =>
+					names.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent)
+				);
+			expect(cut, 'a name is cut short').toEqual([]);
+			for (const press of await list.locator('label.take').all()) {
+				const box = (await press.boundingBox())!;
+				expect(box.height).toBeGreaterThanOrEqual(48);
+				expect(box.width).toBeGreaterThanOrEqual(48);
+			}
+			await list
+				.locator('label.take')
+				.first()
+				.click({ position: { x: 60, y: 24 } });
+			await expect(page.getByRole('checkbox', { name: /^Take Ava/ })).not.toBeChecked();
+		});
+	}
+
 	test('the transfer draws the same rows with the file crossing now', async ({ page }) => {
 		await signInAsAdmin(page);
 		await serve(

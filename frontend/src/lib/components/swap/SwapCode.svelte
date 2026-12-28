@@ -9,6 +9,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { Button, Panel } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { deviceWords } from './manifest';
 	import { momentary } from '$lib/tips/greyed';
 
@@ -55,7 +56,11 @@
 	</p>
 	{@render children?.()}
 	<div class="answers">
-		<Button tone="quiet" disabled={momentary(busy)} onclick={() => onanswer(false)}>
+		<Button
+			tone={phoneWidth.yes ? 'secondary' : 'quiet'}
+			disabled={momentary(busy)}
+			onclick={() => onanswer(false)}
+		>
 			They don't match
 		</Button>
 		<Button tone="primary" disabled={momentary(busy)} onclick={() => onanswer(true)}>
