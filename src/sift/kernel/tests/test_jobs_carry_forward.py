@@ -111,3 +111,28 @@ async def test_a_real_failure_of_a_single_attempt_job_still_fails_it(job_queue: 
     finally:
         await pool.stop()
     assert job.payload == {"left": ["a"]}
+
+
+async def test_a_canceled_job_may_still_say_how_far_it_got(job_queue: JobQueue) -> None:
+    noop_handler("probe")
+    job_id = await job_queue.enqueue("probe", {"left": ["a", "b"]})
+    claimed = await job_queue.claim("worker")
+    assert claimed is not None
+    context = JobContext(job=claimed, worker_id="worker", queue=job_queue)
+    await context.say_canceled({"left": ["b"]}, "Did 1 of 2.")
+    running = await job_queue.get(job_id)
+    assert running is not None
+    assert (running.note, running.payload) == (None, {"left": ["a", "b"]}), "not while it runs"
+
+    await job_queue.cancel(job_id)
+    await context.say_canceled({"left": ["b"]}, "Did 1 of 2.")
+
+    said = await job_queue.get(job_id)
+    assert said is not None
+    assert (said.state, said.note, said.payload) == (
+        JobState.CANCELED,
+        "Did 1 of 2.",
+        {"left": ["b"]},
+    )
+    await job_queue.retry(job_id)
+    assert await job_queue.say_on_canceled(job_id, {"left": []}, "Late.") is False

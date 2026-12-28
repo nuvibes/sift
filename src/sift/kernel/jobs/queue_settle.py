@@ -279,6 +279,11 @@ _CARRY_FORWARD = (
     "WHERE id = ? AND state = 'running' AND claimed_by = ? RETURNING id"
 )
 
+_SAY_ON_CANCELED = (
+    "UPDATE jobs SET payload = ?, note = ?, updated_at = ? "
+    "WHERE id = ? AND state = 'canceled' RETURNING id"
+)
+
 # Reclaim, in two halves: attempts left goes back in the line, none left is failed. `? IS NULL`
 # serves both callers: boot passes no cut-off (every running row is an orphan), the watchdog one.
 # The two WHEREs are one predicate written twice and must stay so; a test asserts they agree.
@@ -677,6 +682,19 @@ class Settling(HandOffs):
         async with self._writing() as connection:
             rows = await _fetch(
                 connection, _CARRY_FORWARD, (json.dumps(body), self._now(), job_id, worker_id)
+            )
+        return bool(rows)
+
+    async def say_on_canceled(self, job_id: str, payload: Mapping[str, Any], note: str) -> bool:
+        """Write what a job had done by the time it was canceled, on its row while that still says
+        canceled: the claim went with the cancel, so `carry_forward` and `set_note` write nothing."""
+        body = dict(payload)
+        _check_payload(body)
+        async with self._writing() as connection:
+            rows = await _fetch(
+                connection,
+                _SAY_ON_CANCELED,
+                (json.dumps(body), _for_the_record(note), self._now(), job_id),
             )
         return bool(rows)
 

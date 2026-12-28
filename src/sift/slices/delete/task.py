@@ -10,6 +10,11 @@ unlinked their copies are written down in the task's own folder, and struck off 
 forgets them has landed. Sift stopping between the two hands the task back with that list still
 there, and the next stretch forgets the copies on it that are not on the disk any more: those went,
 where any other copy that is not there has moved, and stays.
+
+**A page is finished once it is begun.** A cancel ends a task's work wherever it is, which here
+would be between a file going from the disk and Sift forgetting it, so the page runs to its end
+first and the canceled row says how far it got. What each page came to is written down as it ends,
+so a stretch cut short loses no count.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import json
 import os
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -35,6 +41,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
 from sift.slices.delete.service import Deleter, Mode, Removal, WhyKept, _Tally
+from sift.slices.delete.unlinking import PAGE_FILES
 
 log = get_logger(__name__)
 
@@ -62,6 +69,9 @@ MOST_WHILE_WAITING: Final = 20
 
 #: The copies of the page being unlinked, in the task's own folder.
 _JOURNAL: Final = "unlinking.json"
+
+#: What the task has come to after each page, and the page after it, beside that list.
+_SO_FAR: Final = "so_far.json"
 
 
 #: The row's title for a reader whose Hidden held every file of it.
@@ -290,26 +300,25 @@ def _held_with(carried: object, held: Held) -> dict[str, dict[str, int]]:
     }
 
 
-async def delete_files(context: JobContext, *, deleter: Deleter, access: Repository) -> None:
-    """Carry out a delete handed to a task. Stopped by a pause or a cancel, it keeps what it did
-    and says so; Sift stopping hands it back with the files not yet reached."""
-    actor_id = context.require_str("actor_id", "This task needs to know who asked.")
-    mode: Mode = "disk" if context.payload.get("mode") == "disk" else "sift"
-    asset_ids = _ids(context.payload.get("asset_ids"))
-    total = max(_count(context.payload.get("total")), len(asset_ids))
-    before = total - len(asset_ids)
-    # The vault open, as the files were chosen with it.
-    actor = await access.load_viewer(actor_id, show_hidden=True)
-    if actor is None or not actor.is_admin:
-        await context.set_note(
-            "The person who asked for this delete is no longer an admin, so Sift stopped the delete."
-        )
-        return
-    await context.set_units(total)
-    journal_at = context.workspace / _JOURNAL
-    ours = await asyncio.to_thread(_read_journal, journal_at)
-    carried: dict[str, Any] = context.payload
-    tally = _Tally(
+def _carried(removal: Removal, held: Mapping[str, Mapping[str, int]]) -> dict[str, Any]:
+    """What a stretch came to, as the next one reads it (`_tally_of`)."""
+    return {
+        "removed": removal.removed,
+        "skipped": removal.skipped,
+        "in_use": removal.in_use,
+        "moved": removal.moved,
+        "went": list(removal.went),
+        "stayed": list(removal.stayed),
+        "stayed_why": dict(removal.kept),
+        "held": held,
+        "reason": removal.reason,
+        "reason_many": removal.reason_many,
+        "vault_locked": removal.vault_locked,
+    }
+
+
+def _tally_of(carried: Mapping[str, Any]) -> _Tally:
+    return _Tally(
         removed=_count(carried.get("removed")),
         skipped=_count(carried.get("skipped")),
         reason=carried.get("reason") if isinstance(carried.get("reason"), str) else None,
@@ -321,53 +330,150 @@ async def delete_files(context: JobContext, *, deleter: Deleter, access: Reposit
         stayed=_ids(carried.get("stayed")),
         kept=dict(carried.get("stayed_why") or {}),
     )
+
+
+def _read_so_far(path: Path) -> dict[str, Any] | None:
+    """What a stretch cut short had come to, or None where none was."""
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def _write_so_far(path: Path, so_far: Mapping[str, Any]) -> None:
+    beside = path.with_suffix(".new")
+    beside.write_text(json.dumps(so_far), encoding="utf-8")
+    beside.replace(path)
+
+
+@dataclass(frozen=True, slots=True)
+class _Ended:
+    """How a stretch ended: what its row says and names, and why it failed where it did."""
+
+    note: Sequence[Run]
+    failed: Sequence[Run] | None = None
+    names: Mapping[str, Any] = field(default_factory=dict)
+    #: The work still to do, for a stretch Sift's own stop ended.
+    handed_back: Mapping[str, Any] | None = None
+    #: The same for a canceled row that is run again, which tries the files that stayed as well.
+    run_again: Mapping[str, Any] = field(default_factory=dict)
+
+
+async def delete_files(context: JobContext, *, deleter: Deleter, access: Repository) -> None:
+    """Carry out a delete handed to a task. Stopped by a pause or a cancel, it keeps what it did
+    and says so; Sift stopping hands it back with the files not yet reached."""
+    called_off = asyncio.Event()
+    stretch = asyncio.create_task(_stretch(context, called_off, deleter=deleter, access=access))
+    try:
+        ended = await asyncio.shield(stretch)
+    except asyncio.CancelledError:
+        called_off.set()
+        ended = await stretch
+        await context.say_canceled({**ended.run_again, **ended.names}, plain(ended.note))
+        raise
+    if ended.handed_back is not None:
+        await context.carry_forward({**context.payload, **ended.handed_back})
+    await context.keep(ended.names)
+    await context.set_note(plain(ended.note))
+    if ended.failed is not None:
+        raise JobFailedPermanently(plain(ended.failed))
+
+
+async def _stretch(
+    context: JobContext, called_off: asyncio.Event, *, deleter: Deleter, access: Repository
+) -> _Ended:
+    """One run at the selection, as far as a stop or its end."""
+    actor_id = context.require_str("actor_id", "This task needs to know who asked.")
+    mode: Mode = "disk" if context.payload.get("mode") == "disk" else "sift"
+    asset_ids = _ids(context.payload.get("asset_ids"))
+    total = max(_count(context.payload.get("total")), len(asset_ids))
+    # The vault open, as the files were chosen with it.
+    actor = await access.load_viewer(actor_id, show_hidden=True)
+    if actor is None or not actor.is_admin:
+        return _Ended(
+            [
+                "The person who asked for this delete is no longer an admin, so Sift stopped the"
+                " delete."
+            ]
+        )
+    await context.set_units(total)
+    journal_at, so_far_at = context.workspace / _JOURNAL, context.workspace / _SO_FAR
+    ours = await asyncio.to_thread(_read_journal, journal_at)
+    cut_short = await asyncio.to_thread(_read_so_far, so_far_at)
+    carried: Mapping[str, Any] = context.payload if cut_short is None else cut_short
+    tally = _tally_of(carried)
+    held = _held_with(carried.get("held"), {})
+    counted_kept = set(tally.kept)
+    counted_ended = 0
+    if cut_short is not None:
+        # Cut short in this page: what Sift no longer has of it went. A file that stayed is counted.
+        went = await deleter.gone_of(_ids(cut_short.get("page")))
+        tally.removed += len(went)
+        tally.ended.extend(went)
+        asset_ids = [one for one in asset_ids if one not in counted_kept]
     # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
     # longer there at all was finished by an earlier stretch.
     standing = await deleter.standing_of(asset_ids, actor=actor, tally=tally)
-    done_before = before + len(asset_ids) - len(standing)
+    done_before = total - len(standing)
+
+    async def write_down(page: Sequence[str]) -> None:
+        nonlocal held, counted_ended
+        removal = tally.removal()
+        new = replace(
+            removal,
+            ended=removal.ended[counted_ended:],
+            kept={one: why for one, why in removal.kept.items() if one not in counted_kept},
+        )
+        held = _held_with(held, await held_of(deleter, new))
+        counted_ended = len(removal.ended)
+        counted_kept.update(new.kept)
+        so_far = {**_carried(removal, held), "page": list(page)}
+        await asyncio.to_thread(_write_so_far, so_far_at, so_far)
 
     async def journal(location_ids: list[str]) -> None:
         # With what an earlier stretch left, or a second stop would forget those went.
         await asyncio.to_thread(_write_journal, journal_at, [*location_ids, *sorted(ours)])
 
-    async def progress(reached: int) -> bool:
-        await context.report_progress(min(1.0, (done_before + reached) / max(total, 1)))
-        return context.stopping() is None
+    def going_on() -> bool:
+        return context.stopping() is None and not called_off.is_set()
 
-    reached = await deleter.carry_out(
-        standing, mode=mode, actor=actor, tally=tally, progress=progress, journal=journal, ours=ours
-    )
+    async def progress(reached: int) -> bool:
+        going = going_on()
+        await write_down(standing[reached : reached + PAGE_FILES] if going else [])
+        await context.report_progress(min(1.0, (done_before + reached) / max(total, 1)))
+        return going and going_on()
+
+    await write_down(standing[:PAGE_FILES])
+    reached = 0
+    if not called_off.is_set():
+        reached = await deleter.carry_out(
+            standing,
+            mode=mode,
+            actor=actor,
+            tally=tally,
+            progress=progress,
+            journal=journal,
+            ours=ours,
+        )
     left = standing[reached:]
     if not left:
         await asyncio.to_thread(_write_journal, journal_at, [])
     removal = tally.removal()
-    held = _held_with(carried.get("held"), await held_of(deleter, removal))
-    if left and context.stopping() == STOP_TO_HAND_BACK:
-        await context.carry_forward(
-            {
-                **context.payload,
-                "asset_ids": left,
-                "total": total,
-                "removed": removal.removed,
-                "skipped": removal.skipped,
-                "in_use": removal.in_use,
-                "moved": removal.moved,
-                "went": list(removal.went),
-                "stayed": list(removal.stayed),
-                "stayed_why": {one: removal.kept.get(one, "other") for one in removal.stayed},
-                "held": held,
-                "reason": removal.reason,
-                "reason_many": removal.reason_many,
-                "vault_locked": removal.vault_locked,
-            }
-        )
-    held["left"] = await deleter.held_among(left)
-    title, note, failed = _lines(removal, mode, total=total, held=held, left=len(left))
-    await context.keep(_named(removal, title=title, note=note, error=failed))
-    await context.set_note(plain(note))
     log.info("delete.task_ended", mode=mode, removed=removal.removed, left=len(left))
-    if failed is not None:
-        raise JobFailedPermanently(plain(failed))
+    said_held = {**held, "left": await deleter.held_among(left)}
+    title, note, failed = _lines(removal, mode, total=total, held=said_held, left=len(left))
+    names = _named(removal, title=title, note=note, error=failed)
+    handed_back = None
+    if left and context.stopping() == STOP_TO_HAND_BACK:
+        handed_back = {"asset_ids": left, "total": total, **_carried(removal, held)}
+    went_only = Removal(removal.removed, 0, None, None, False, went=removal.went)
+    run_again = {
+        "asset_ids": [*left, *removal.kept],
+        "total": total,
+        **_carried(went_only, {"went": held.get("went", {})}),
+    }
+    return _Ended(note, failed, names, handed_back, run_again)
 
 
 def register(*, deleter: Deleter, access: Repository) -> None:
