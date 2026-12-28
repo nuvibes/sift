@@ -11,7 +11,7 @@ undo is broken.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -333,13 +333,13 @@ async def test_the_board_card_resolves_no_folder(
     await service.rebuild()
 
     asked: list[str] = []
-    real = faces.faces_in
+    real = faces.odd_files_out
 
-    async def counted(folder_id: str) -> Any:
-        asked.append(folder_id)
-        return await real(folder_id)
+    async def counted(viewer: Viewer, folder_ids: Sequence[str], **page: int) -> Any:
+        asked.extend(folder_ids)
+        return await real(viewer, folder_ids, **page)
 
-    monkeypatch.setattr(faces, "faces_in", counted)
+    monkeypatch.setattr(faces, "odd_files_out", counted)
 
     # The page resolves every row it draws, which is what makes the count below mean something:
     # three questions are waiting, and all three are read when a screen shows all three.

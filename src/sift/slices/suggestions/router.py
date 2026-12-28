@@ -34,7 +34,6 @@ from sift.slices.suggestions.models import (
     UsernameTakenBack,
 )
 from sift.slices.suggestions.service import (
-    ODD_FIRST,
     PAGE,
     SERVICE,
     NotFound,
@@ -68,7 +67,7 @@ async def list_suggestions(
         [
             asset_id
             for item in page.items
-            for asset_id in (item.cover, *item.dissenting[:ODD_FIRST])
+            for asset_id in (item.cover, *item.dissenting)
             if asset_id
         ],
         stamp=viewer.cache_stamp,
@@ -90,13 +89,13 @@ async def list_suggestions(
                 near_miss=item.near_miss,
                 site=item.site,
                 is_username=item.is_username,
-                dissenting=list(item.dissenting[:ODD_FIRST]),
-                dissenting_total=len(item.dissenting),
+                dissenting=list(item.dissenting),
+                dissenting_total=item.dissenting_total,
                 per_file=list(item.per_file),
                 cover=item.cover,
                 art={
                     asset_id: token
-                    for asset_id in (item.cover, *item.dissenting[:ODD_FIRST])
+                    for asset_id in (item.cover, *item.dissenting)
                     if asset_id and (token := art.get(asset_id)) is not None
                 },
             )
@@ -116,15 +115,14 @@ async def odd_files(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> OddFiles:
     """One page of a folder's files whose faces do not agree, past the ones its row carries."""
-    odd = await service.odd_files(viewer, claim_id)
+    odd = await service.odd_files(viewer, claim_id, limit=limit, offset=offset)
     if odd is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That question is no longer open.")
-    files = odd[offset : offset + limit]
-    art = await service.art_of(files, stamp=viewer.cache_stamp)
+    art = await service.art_of(odd.files, stamp=viewer.cache_stamp)
     return OddFiles(
-        files=files,
-        art={one: token for one in files if (token := art.get(one)) is not None},
-        total=len(odd),
+        files=odd.files,
+        art={one: token for one in odd.files if (token := art.get(one)) is not None},
+        total=odd.total,
     )
 
 

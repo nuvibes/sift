@@ -36,8 +36,22 @@ class FolderFaces:
     #: One face to draw per group in `piles`, so "is this her" needs no second question.
     portraits: dict[str, str] = field(default_factory=dict)
 
-    #: Files whose faces disagree with the dominant group, shown so they can be unticked.
-    dissenting: tuple[str, ...] = ()
+
+@dataclass(slots=True)
+class OddFilesOut:
+    """One page of a folder's files whose faces hold none of its leading group, as a viewer may be
+    told of them, shown so they can be unticked."""
+
+    files: list[str] = field(default_factory=list)
+
+    #: How many there are, whichever page this is.
+    total: int = 0
+
+    #: The open, unnamed group in the most of the folder's files; none where it has no group.
+    leading: str | None = None
+
+    #: One face to draw per open, unnamed group in the folder.
+    portraits: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

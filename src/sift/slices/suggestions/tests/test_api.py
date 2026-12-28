@@ -11,22 +11,19 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from pathlib import Path
-from typing import cast
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from sift.kernel.attribution import FolderFaces
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
-from sift.kernel.wiring import part_of_app
 from sift.main import create_app
-from sift.slices.suggestions.service import ODD_FIRST, SERVICE
+from sift.slices.suggestions.service import ODD_FIRST
 from sift.testing.auth import establish_session
 from sift.testing.settings import set_app_setting
 from sift.testing.writes import most_bound_values
@@ -213,28 +210,46 @@ def seed_more_files(client: TestClient, claim_id: str, how_many: int) -> list[st
     return ids
 
 
-def odd_files_out(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, claim_id: str, how_many: int
-) -> list[str]:
-    """That many more files in the claim's folder, every one a face that disagrees."""
+def seed_faces(client: TestClient, asset_ids: list[str], *, pile_id: str | None) -> None:
+    """One face in each of these files, in one group or in none."""
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality,"
+                " pile_id, created_at)"
+                " SELECT 'face-' || value, value, 0, 0, 1, 1.0, ?, 0 FROM json_each(?)",
+                (pile_id, json.dumps(asset_ids)),
+            )
+        ],
+    )
+
+
+def odd_files_out(client: TestClient, claim_id: str, asset_id: str, how_many: int) -> list[str]:
+    """That many more files in the claim's folder, each with a face outside the group its first
+    file is in."""
+    pile_id = new_id()
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO face_piles (id, status, centroid, size, created_at, updated_at)"
+                " VALUES (?, 'open', x'00', 1, 0, 0)",
+                (pile_id,),
+            )
+        ],
+    )
     odd = seed_more_files(client, claim_id, how_many)
-    seen = FolderFaces(looked_at=len(odd), with_faces=len(odd), dissenting=tuple(odd))
-
-    async def every_file_disagrees(folder_ids: Sequence[str]) -> dict[str, FolderFaces]:
-        return dict.fromkeys(folder_ids, seen)
-
-    faces = part_of_app(cast(FastAPI, client.app), SERVICE)._faces
-    monkeypatch.setattr(faces, "faces_in_many", every_file_disagrees)
+    seed_faces(client, [asset_id], pile_id=pile_id)
+    seed_faces(client, odd, pile_id=None)
     return odd
 
 
 class TestTheOddFilesOut:
-    def test_the_rest_are_read_a_page_at_a_time(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_the_rest_are_read_a_page_at_a_time(self, client: TestClient) -> None:
         sign_in(client, "admin")
-        claim_id, _ = seed_folder_with_a_claim(client)
-        odd = sorted(odd_files_out(client, monkeypatch, claim_id, ODD_FIRST + 7))
+        claim_id, asset_id = seed_folder_with_a_claim(client)
+        odd = sorted(odd_files_out(client, claim_id, asset_id, ODD_FIRST + 7))
         write(
             db_path(client),
             [
@@ -255,6 +270,8 @@ class TestTheOddFilesOut:
 
         assert page == {"files": odd[ODD_FIRST : ODD_FIRST + 5], "art": {}, "total": len(odd)}
         assert last["files"] == odd[ODD_FIRST + 5 :]
+        past = client.get(f"/api/suggestions/{claim_id}/odd", params={"offset": len(odd)}).json()
+        assert past == {"files": [], "art": {}, "total": len(odd)}
         assert list(last["art"]) == [odd[-1]]
 
     def test_a_question_that_is_not_there_has_none(self, client: TestClient) -> None:
@@ -296,12 +313,12 @@ class TestTheList:
 
     @pytest.mark.regression
     def test_a_folder_with_more_odd_files_out_than_a_statement_binds_is_still_listed(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+        self, client: TestClient
     ) -> None:
         """The page asks about its covers and every odd file out, and a folder holds any number."""
         sign_in(client, "admin")
-        claim_id, _ = seed_folder_with_a_claim(client)
-        odd = odd_files_out(client, monkeypatch, claim_id, most_bound_values())
+        claim_id, asset_id = seed_folder_with_a_claim(client)
+        odd = odd_files_out(client, claim_id, asset_id, most_bound_values())
 
         response = client.get("/api/suggestions")
 
@@ -311,12 +328,12 @@ class TestTheList:
         assert row["dissenting_total"] == len(odd)
 
     def test_a_row_carries_the_first_odd_files_out_and_how_many_there_are(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+        self, client: TestClient
     ) -> None:
         """A card draws a few stills, so a row is not sent every file of its folder."""
         sign_in(client, "admin")
-        claim_id, _ = seed_folder_with_a_claim(client)
-        odd = sorted(odd_files_out(client, monkeypatch, claim_id, ODD_FIRST + 7))
+        claim_id, asset_id = seed_folder_with_a_claim(client)
+        odd = sorted(odd_files_out(client, claim_id, asset_id, ODD_FIRST + 7))
 
         (row,) = client.get("/api/suggestions").json()["proposals"]
 

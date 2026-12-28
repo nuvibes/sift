@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from sift.kernel.access import AssetFilter, Viewer
-from sift.kernel.attribution import FacesUnnamed, FolderFaces, FolderStamp
+from sift.kernel.attribution import FacesUnnamed, FolderFaces, FolderStamp, OddFilesOut
 from sift.kernel.db import Connection, Params, Row
 from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 from sift.kernel.forgetting import RemovedFile
@@ -158,7 +158,9 @@ class FaceEvidenceSeam(Protocol):
     async def looking(self) -> bool: ...
     async def stamps(self) -> dict[str, FolderStamp]: ...
     async def faces_in(self, folder_id: str) -> FolderFaces: ...
-    async def faces_in_many(self, folder_ids: Sequence[str]) -> dict[str, FolderFaces]: ...
+    async def odd_files_out(
+        self, viewer: Viewer, folder_ids: Sequence[str], *, limit: int, offset: int = 0
+    ) -> dict[str, OddFilesOut]: ...
     async def name_group(self, connection: Connection, group_id: str, person_id: str) -> int: ...
     async def name_group_recording(
         self, connection: Connection, group_id: str, person_id: str

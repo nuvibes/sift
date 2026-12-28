@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import Repository, Viewer
-from sift.kernel.attribution import FolderFaces
+from sift.kernel.attribution import OddFilesOut
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
 from sift.slices.suggestions.ladder import dominant
@@ -543,12 +543,14 @@ async def test_a_standing_no_is_said_only_for_a_folder_still_here(
 # --- the picture on a folder claim ----------------------------------------------------------------
 
 
-def _folder_with(piles: dict[str, int]) -> FolderFaces:
-    return FolderFaces(piles=piles, portraits={pile: f"face-of-{pile}" for pile in piles})
+def _odd_with(*piles: str, leading: str | None) -> OddFilesOut:
+    return OddFilesOut(leading=leading, portraits={pile: f"face-of-{pile}" for pile in piles})
 
 
 def test_a_claim_shows_its_own_groups_face() -> None:
-    assert _a_face_to_show("pile-a", _folder_with({"pile-a": 3, "pile-b": 9})) == "face-of-pile-a"
+    odd = _odd_with("pile-a", "pile-b", leading="pile-b")
+
+    assert _a_face_to_show("pile-a", odd) == "face-of-pile-a"
 
 
 def test_a_claim_whose_group_was_rebuilt_away_shows_the_folders_biggest_group() -> None:
@@ -558,21 +560,13 @@ def test_a_claim_whose_group_was_rebuilt_away_shows_the_folders_biggest_group() 
     full rescan."""
     gone = "01HX000000000000000000GNE0"
 
-    shown = _a_face_to_show(gone, _folder_with({"pile-small": 2, "pile-big": 17}))
+    shown = _a_face_to_show(gone, _odd_with("pile-small", "pile-big", leading="pile-big"))
 
     assert shown == "face-of-pile-big"
 
 
-def test_the_biggest_group_is_picked_the_same_way_the_dissenting_count_picks_it() -> None:
-    """Most files, then by id, so a folder with two equal groups does not answer differently from
-    one read to the next."""
-    shown = _a_face_to_show(None, _folder_with({"pile-b": 5, "pile-a": 5}))
-
-    assert shown == "face-of-pile-b"
-
-
 def test_a_folder_with_no_grouped_faces_left_shows_nothing_rather_than_guessing() -> None:
-    assert _a_face_to_show("pile-gone", FolderFaces()) is None
+    assert _a_face_to_show("pile-gone", OddFilesOut()) is None
 
 
 async def test_a_username_whose_site_has_gone_tells_no_site(

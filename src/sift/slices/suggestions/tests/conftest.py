@@ -4,7 +4,7 @@ protocol structurally."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -13,7 +13,7 @@ import pytest
 
 import sift.slices.workbench.schema  # noqa: F401 (a decision on a question is recorded)
 from sift.kernel.access import Repository, Role, Viewer
-from sift.kernel.attribution import FolderFaces, FolderStamp
+from sift.kernel.attribution import FolderFaces, FolderStamp, OddFilesOut
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
 from sift.kernel.db import Connection, Database
@@ -60,6 +60,8 @@ class FakeFaces:
     #: Appearances an undo put back to unnamed.
     unnamed: list[str] = field(default_factory=list)
     names_by: Callable[[str], str] | None = None
+    #: Which of some files a viewer is shown, once `name_folders` has said.
+    shown_to: Callable[[Viewer, Sequence[str]], Awaitable[set[str]]] | None = None
     #: Files whose faces are somebody else's, per person id. What the silent path is vetoed by.
     contradicts: dict[str, set[str]] = field(default_factory=dict)
     #: Files with a face named as somebody, per person id.
@@ -93,11 +95,26 @@ class FakeFaces:
             piles=dict(self.piles_here.get(name, {})),
             named=dict(self.named_here.get(name, {})),
             portraits={pile: f"face-of-{pile}" for pile in self.piles_here.get(name, {})},
-            dissenting=self.dissenting.get(name, ()),
         )
 
-    async def faces_in_many(self, folder_ids: Sequence[str]) -> dict[str, FolderFaces]:
-        return {one: await self.faces_in(one) for one in folder_ids}
+    async def odd_files_out(
+        self, viewer: Viewer, folder_ids: Sequence[str], *, limit: int, offset: int = 0
+    ) -> dict[str, OddFilesOut]:
+        assert self.shown_to is not None, "a test that reads the queue names its folders first"
+        named = {one: self.names_by(one) if self.names_by else one for one in folder_ids}
+        every = [file for name in named.values() for file in self.dissenting.get(name, ())]
+        shown = await self.shown_to(viewer, every)
+        found = {}
+        for one, name in named.items():
+            odd = sorted(set(self.dissenting.get(name, ())) & shown)
+            piles = self.piles_here.get(name, {})
+            found[one] = OddFilesOut(
+                files=odd[offset : offset + limit],
+                total=len(odd),
+                leading=max(piles, key=lambda pile: (piles[pile], pile), default=None),
+                portraits={pile: f"face-of-{pile}" for pile in piles},
+            )
+        return found
 
     async def name_group(self, connection: Connection, group_id: str, person_id: str) -> int:
         return len(await self.name_group_recording(connection, group_id, person_id))
@@ -254,12 +271,15 @@ async def guest(temp_db: Database) -> Viewer:
 
 
 @pytest.fixture
-async def name_folders(temp_db: Database, faces: FakeFaces) -> Callable[[], Any]:
+async def name_folders(
+    temp_db: Database, faces: FakeFaces, access: Repository
+) -> Callable[[], Any]:
     """Teach the stand-in which folder id is which name, once the tree exists."""
 
     async def wire() -> None:
         rows = await temp_db.fetch_all("SELECT id, name FROM folders")
         by_id = {str(row["id"]): str(row["name"]) for row in rows}
         faces.names_by = lambda folder_id: by_id.get(folder_id, folder_id)
+        faces.shown_to = access.visible_of
 
     return wire

@@ -23,7 +23,8 @@ from typing import Any
 import pytest
 
 from sift.kernel import db as db_module
-from sift.kernel.access import Viewer
+from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.attribution import OddFilesOut
 from sift.kernel.config import Settings
 from sift.kernel.db import Database, statement_name
 from sift.slices.faces import settings as face_settings
@@ -34,6 +35,7 @@ from sift.slices.faces.service_decisions import RunAnswered
 from sift.slices.faces.store import Store
 from sift.slices.faces.store_showing_others import ShowingOthers
 from sift.slices.faces.tests.conftest import FakePreferences
+from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.integration
 
@@ -284,19 +286,88 @@ async def test_a_face_only_asked_about_names_nobody_here(
     assert (await evidence.faces_in(HERS)).named == {HER: 1}
 
 
-async def test_the_files_that_dissent_from_the_biggest_group_are_named(
+async def test_the_files_outside_the_biggest_group_are_named(
     evidence: FaceEvidence, temp_db: Database
 ) -> None:
     """The files a confirmation offers to leave out: they carry a face, and none of it is the
-    group being named."""
-    await _file(temp_db, "a1", "Her/one.mp4", HERS)
-    await _file(temp_db, "a2", "Her/two.mp4", HERS)
-    await _file(temp_db, "a3", "Her/three.mp4", HERS)
+    group being named. A file with a second face, in the group, is not one of them."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    for asset_id in ("a1", "a2", "a3", "a4", "a5"):
+        await _file(temp_db, asset_id, f"Her/{asset_id}.mp4", HERS)
     await _track(temp_db, "t1", "a1", pile_id=PILE)
     await _track(temp_db, "t2", "a2", pile_id=PILE)
-    await _track(temp_db, "t3", "a3", pile_id=OTHER_PILE)
+    await _track(temp_db, "t3", "a2", pile_id=OTHER_PILE)
+    await _track(temp_db, "t4", "a3", pile_id=OTHER_PILE)
+    await _track(temp_db, "t5", "a4", person_id=HER, attribution=Attribution.CONFIRMED.value)
+    await _track(temp_db, "t6", "a5", pile_id=PILE)
 
-    assert (await evidence.faces_in(HERS)).dissenting == ("a3",)
+    found = (await evidence.odd_files_out(admin, [HERS], limit=10))[HERS]
+
+    assert found == OddFilesOut(
+        files=["a3", "a4"], total=2, leading=PILE, portraits={PILE: "t1", OTHER_PILE: "t3"}
+    )
+
+
+async def test_two_groups_in_as_many_files_lead_by_their_id(
+    evidence: FaceEvidence, temp_db: Database
+) -> None:
+    """So a folder with two equal groups doesn't answer differently from one read to the next."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    for index, pile_id in enumerate((OTHER_PILE, PILE)):
+        await _file(temp_db, f"a{index}", f"Her/{index}.mp4", HERS)
+        await _track(temp_db, f"t{index}", f"a{index}", pile_id=pile_id)
+
+    found = (await evidence.odd_files_out(admin, [HERS], limit=10))[HERS]
+
+    assert (found.leading, found.files) == (max(PILE, OTHER_PILE), ["a1"])
+
+
+async def test_a_page_of_odd_files_says_how_many_there_are_in_all(
+    evidence: FaceEvidence, temp_db: Database
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+    await _file(temp_db, "a0", "Her/0.mp4", HERS)
+    await _track(temp_db, "t0", "a0", pile_id=PILE)
+    for index in range(1, 6):
+        await _file(temp_db, f"a{index}", f"Her/{index}.mp4", HERS)
+        await _track(temp_db, f"t{index}", f"a{index}")
+
+    async def page(offset: int) -> tuple[list[str], int]:
+        found = await evidence.odd_files_out(admin, [HERS], limit=2, offset=offset)
+        return found[HERS].files, found[HERS].total
+
+    assert await page(0) == (["a1", "a2"], 5)
+    assert await page(2) == (["a3", "a4"], 5)
+    assert await page(4) == (["a5"], 5)
+    assert await page(6) == ([], 5)
+
+
+async def test_a_file_this_viewer_is_not_shown_is_neither_named_nor_counted(
+    evidence: FaceEvidence, temp_db: Database, access: Repository
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+    for index in range(3):
+        await _file(temp_db, f"a{index}", f"Her/{index}.mp4", HERS)
+        await _track(temp_db, f"t{index}", f"a{index}", pile_id=None if index else PILE)
+    await access.set_asset_vault(admin, "a1", vault=True)
+
+    found = (await evidence.odd_files_out(admin, [HERS], limit=10))[HERS]
+
+    assert (found.files, found.total) == (["a2"], 1)
+
+
+async def test_a_folder_with_no_group_has_no_odd_files(
+    evidence: FaceEvidence, temp_db: Database
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+    await _file(temp_db, "a1", "Her/1.mp4", HERS)
+    await _track(temp_db, "t1", "a1")
+
+    assert await evidence.odd_files_out(admin, [HERS, EMPTY], limit=10) == {
+        HERS: OddFilesOut(),
+        EMPTY: OddFilesOut(),
+    }
+    assert await evidence.odd_files_out(admin, [], limit=10) == {}
 
 
 async def test_a_folder_that_is_not_there_and_one_holding_nothing_both_answer_empty(
@@ -726,6 +797,7 @@ async def test_a_page_of_folders_is_read_in_the_same_number_of_statements(
 ) -> None:
     """Three times the folders on the Folders page and no statement more, each folder's answer
     the one it gets asked alone."""
+    admin = await create_user(temp_db, Role.ADMIN)
     seen: list[str] = []
     real = db_module._judged
 
@@ -763,11 +835,12 @@ async def test_a_page_of_folders_is_read_in_the_same_number_of_statements(
         seen.clear()
         with monkeypatch.context() as patched:
             patched.setattr(db_module, "_judged", counted)
-            many = await evidence.faces_in_many(asked)
+            many = await evidence.odd_files_out(admin, asked, limit=1)
         ours = len(seen)
         for folder_id in asked:
-            assert many[folder_id] == await evidence.faces_in(folder_id)
-        assert many[folders[0]].dissenting == ("f0-named", "f0-other")
+            alone = await evidence.odd_files_out(admin, [folder_id], limit=1)
+            assert many[folder_id] == alone[folder_id]
+        assert (many[folders[0]].files, many[folders[0]].total) == (["f0-named"], 2)
         return ours
 
     few = await read_after(2)

@@ -112,8 +112,10 @@ class Proposal:
     #: The site this folder sits under, and whether the name is a username on it.
     site: str | None = None
     is_username: bool = False
-    #: The files here whose faces do not agree, offered for unticking.
+    #: The first `ODD_FIRST` files here whose faces do not agree, offered for unticking, and how
+    #: many there are: only files this user may see, since a concealed one offered would be named.
     dissenting: tuple[str, ...] = ()
+    dissenting_total: int = 0
     #: One file under the folder this user may see, to draw beside the question.
     cover: str = ""
     #: For a Site folder, the names read out of the filenames.

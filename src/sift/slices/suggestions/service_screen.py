@@ -11,7 +11,7 @@ from sift.kernel.access import (
     Viewer,
     art_of_files,
 )
-from sift.kernel.attribution import FolderFaces
+from sift.kernel.attribution import OddFilesOut
 from sift.kernel.serving import face_version
 from sift.slices.suggestions.naming import (
     KnownName,
@@ -22,6 +22,7 @@ from sift.slices.suggestions.naming import (
 )
 from sift.slices.suggestions.service_base import (
     MAX_OUTSTANDING,
+    ODD_FIRST,
     PAGE,
     Filed,
     Outline,
@@ -32,18 +33,12 @@ from sift.slices.suggestions.service_base import (
 from sift.slices.suggestions.store import Claim
 
 
-def _a_face_to_show(group_id: str | None, faces: FolderFaces) -> str | None:
+def _a_face_to_show(group_id: str | None, odd: OddFilesOut) -> str | None:
     """The picture for a claim: its own group's face, or the folder's biggest group as it stands.
 
     **A claim keeps the group id it was made with, and groups do not survive being rebuilt.**
     """
-    portrait = faces.portraits.get(group_id or "")
-    if portrait is not None:
-        return portrait
-    if not faces.piles:
-        return None
-    leader = max(faces.piles.items(), key=lambda pair: (pair[1], pair[0]))[0]
-    return faces.portraits.get(leader)
+    return odd.portraits.get(group_id or "") or odd.portraits.get(odd.leading or "")
 
 
 class ScreenMixin(SuggestionBase):
@@ -68,12 +63,11 @@ class ScreenMixin(SuggestionBase):
         # The picture for each folder on the page: sorting a folder's files is asked for these
         # and never for the whole list.
         covers = await self._access.folder_covers(viewer, [folder.id for _c, folder, _f in shown])
-        faces = await self._faces.faces_in_many(
-            list(dict.fromkeys(claim.folder_id for claim, _folder, _files in shown))
-        )
         # Everything else a row asks, asked once for the page.
-        dissenting = await self._access.visible_of(
-            viewer, sorted({one for found in faces.values() for one in found.dissenting})
+        odd = await self._faces.odd_files_out(
+            viewer,
+            list(dict.fromkeys(claim.folder_id for claim, _folder, _files in shown)),
+            limit=ODD_FIRST,
         )
         nearly = {claim.id: _the_near_miss(claim, names) for claim, _folder, _files in shown}
         wanted = sorted({one for one in nearly.values() if one is not None})
@@ -87,8 +81,7 @@ class ScreenMixin(SuggestionBase):
                 folder,
                 files,
                 covers.get(folder.id, ""),
-                faces=faces[claim.folder_id],
-                dissenting=dissenting,
+                odd=odd[claim.folder_id],
                 near_miss=nearly[claim.id] if nearly[claim.id] in people else None,
                 filenames=filenames.get(claim.folder_id, []),
             )
@@ -133,16 +126,17 @@ class ScreenMixin(SuggestionBase):
                 return index
         return None
 
-    async def odd_files(self, viewer: Viewer, claim_id: str) -> list[str] | None:
-        """One question's odd files out that this user may see, in the row's order, or None."""
+    async def odd_files(
+        self, viewer: Viewer, claim_id: str, *, limit: int, offset: int
+    ) -> OddFilesOut | None:
+        """A page of one question's odd files out that this user may see, in the row's order, and
+        how many there are; None for a question no longer open."""
         folders = {claim.id: claim.folder_id for claim, _f, _n in await self._scoped(viewer)}
         folder_id = folders.get(claim_id)
         if folder_id is None:
             return None
-        found = await self._faces.faces_in_many([folder_id])
-        return sorted(
-            await self._access.visible_of(viewer, sorted(set(found[folder_id].dissenting)))
-        )
+        found = await self._faces.odd_files_out(viewer, [folder_id], limit=limit, offset=offset)
+        return found[folder_id]
 
     async def visible_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> set[str]:
         """Which of these files this user may be shown, for a caller outside this service."""
@@ -217,16 +211,13 @@ def _resolved(
     files: int,
     cover: str,
     *,
-    faces: FolderFaces,
-    dissenting: set[str],
+    odd: OddFilesOut,
     near_miss: str | None,
     filenames: Sequence[str],
 ) -> Proposal:
     """One claim as this user may be told about it, out of what the page has already read.
 
-    The dissenting files are only the ones this user may see: a screen that offered a concealed
-    file for unticking would have named it. A near miss is a NAME, and one this user may not be
-    shown is not mentioned as a possible merge either.
+    A near miss is a NAME, and one this user may not be shown is not mentioned as a possible merge.
     """
     per_file: tuple[str, ...] = ()
     if claim.kind == "site":
@@ -237,7 +228,7 @@ def _resolved(
             if found and fold(found) not in by_fold:
                 by_fold[fold(found)] = found
         per_file = tuple(sorted(by_fold.values()))
-    face_id = _a_face_to_show(claim.group_id, faces)
+    face_id = _a_face_to_show(claim.group_id, odd)
     return Proposal(
         id=claim.id,
         folder_id=claim.folder_id,
@@ -253,7 +244,8 @@ def _resolved(
         near_miss=near_miss,
         site=claim.site,
         is_username=claim.is_username,
-        dissenting=tuple(sorted({one for one in faces.dissenting if one in dissenting})),
+        dissenting=tuple(odd.files),
+        dissenting_total=odd.total,
         per_file=per_file,
         cover=cover,
     )

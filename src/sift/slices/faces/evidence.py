@@ -8,11 +8,10 @@ count for nothing here.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Protocol
 
 from sift.kernel.access import Viewer
-from sift.kernel.attribution import FolderFaces, FolderStamp
+from sift.kernel.attribution import FolderFaces, FolderStamp, OddFilesOut
 from sift.kernel.content import TreeReads
 from sift.kernel.db import Connection, Database, in_clause
 from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
@@ -42,10 +41,10 @@ _CHUNK = 500
 # How far a pass got with each file: `no_faces` (looked, nobody) is the opposite of no row.
 _LOOKED_AT = "SELECT asset_id, status FROM face_scans WHERE asset_id IN (?*)"
 
-# Every face of these files, once, for what a folder reader counts of them (`_FacesOf`): the open
-# groups by FILE, so one long clip does not outweigh many photographs; the people named, only by a
-# face that names its file (`NAMES_THE_FILE`); and every group a file's faces are in. The left
-# join keeps the faces first, by file, which is the whole cost.
+# Every face of these files, once, for what a folder reader counts of them: the open groups by
+# FILE, so one long clip does not outweigh many photographs; and the people named, only by a face
+# that names its file (`NAMES_THE_FILE`). The left join keeps the faces first, by file, which is
+# the whole cost.
 _FACES_OVER = """
 SELECT t.asset_id AS asset_id, t.id AS id, t.pile_id AS pile_id, t.person_id AS person_id,
        t.attribution IN (?, ?) AS names_file, p.status = 'open' AS open
@@ -178,48 +177,34 @@ class FaceEvidence:
         }
 
     async def faces_in(self, folder_id: str) -> FolderFaces:
-        return (await self.faces_in_many([folder_id]))[folder_id]
-
-    async def faces_in_many(self, folder_ids: Sequence[str]) -> dict[str, FolderFaces]:
-        """`faces_in` for each of these folders, the faces read once for all of their files."""
-        under = await self._tree.assets_under_many(folder_ids)
-        every = list(dict.fromkeys(asset for assets in under.values() for asset in assets))
+        """What the faces of every file under one folder say, as counts."""
+        assets = await self._tree.assets_under(folder_id)
         status: dict[str, str] = {}
         piles_of: dict[str, dict[str, str]] = {}
         named_of: dict[str, set[str]] = {}
-        # Every group each file's faces are in: a file outside a folder's leading group dissents.
-        groups_of: dict[str, set[str | None]] = {}
-        for batch in _batched(every):
+        for batch in _batched(assets):
             query, bound = in_clause(_LOOKED_AT, batch)
             for row in await self._db.fetch_all(query, bound):
                 status[str(row["asset_id"])] = str(row["status"])
             query, bound = in_clause(_FACES_OVER, batch)
             for row in await self._db.fetch_all(query, [*_NAMES_THE_FILE, *bound]):
                 asset, pile, person = str(row["asset_id"]), row["pile_id"], row["person_id"]
-                groups_of.setdefault(asset, set()).add(None if pile is None else str(pile))
                 if person is None and row["open"]:
                     portraits = piles_of.setdefault(asset, {})
                     face = str(row["id"])
                     portraits[str(pile)] = min(portraits.get(str(pile), face), face)
                 elif person is not None and row["names_file"]:
                     named_of.setdefault(asset, set()).add(str(person))
+        return _folder_faces(assets, status, piles_of, named_of)
 
-        found = {
-            one: _folder_faces(assets, status, piles_of, named_of) for one, assets in under.items()
-        }
-        for one, faces in found.items():
-            if not faces.piles:
-                continue
-            leader = max(faces.piles.items(), key=lambda pair: (pair[1], pair[0]))[0]
-            dissenting = sorted(
-                {
-                    asset
-                    for asset in under[one]
-                    if asset in groups_of and leader not in groups_of[asset]
-                }
-            )
-            found[one] = replace(faces, dissenting=tuple(dissenting))
-        return found
+    async def odd_files_out(
+        self, viewer: Viewer, folder_ids: Sequence[str], *, limit: int, offset: int = 0
+    ) -> dict[str, OddFilesOut]:
+        """One page of each folder's files whose faces hold none of its leading group."""
+        # Read by the folder queue alone, so it isn't loaded at start.
+        from sift.slices.faces.odd_files import odd_files_out
+
+        return await odd_files_out(self._db, viewer, folder_ids, limit=limit, offset=offset)
 
     async def contradicting(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
         """Of these files, the ones whose faces say they are not this person's (`_CONTRADICTS`).
@@ -365,7 +350,7 @@ def _folder_faces(
     piles_of: dict[str, dict[str, str]],
     named_of: dict[str, set[str]],
 ) -> FolderFaces:
-    """One folder's counts out of what was read for every folder's files."""
+    """One folder's counts out of what was read of its files."""
     if not assets:
         return FolderFaces()
     looked_at = with_faces = 0
