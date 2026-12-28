@@ -5,7 +5,7 @@
 	   would be one rule kept in two files. */
 	/* Browse: the whole library, newest first. Everything that makes a grid a grid lives in the
 	 * component (see `$lib/components/AssetGrid`). */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { ANCHOR } from '$lib/grid/anchor';
 	import { bareWord, cleared, emptyFolderSays, filteredBy, questionIn } from './question';
 	import { clearWallSays, emptyWallSays } from '$lib/components/shell/wall-words';
@@ -17,7 +17,12 @@
 	import { directContents } from '$lib/library/direct';
 	import { Button, SettingLink, SplitButton } from '$lib/components/common';
 	import { fetchSettings } from '$lib/settings-ui/settings';
-	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import {
+		libraryChanges,
+		settingChanges,
+		WalkingPace,
+		whenChanged
+	} from '$lib/library/changes.svelte';
 	import { pressTask, taskList, type At } from '$lib/jobs/tasks.svelte';
 	import { scanSays } from './scan-says';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
@@ -193,6 +198,15 @@
 	/* On a phone, where the scan stands while its folders have given no file: one waiting or going is
 	   said, and offers no second. */
 	let nothingFound = $state(false);
+	/* An empty wall says how the folders stand, so it hears them change in another tab: when it
+	   empties, and on each bell while it is empty. A wall with files says nothing of them, and an
+	   import's bells ask nothing here. */
+	const readFolders = () =>
+		session.isAdmin && nothingFound && !library.loading ? library.load() : undefined;
+	$effect(() => {
+		if (nothingFound) void untrack(readFolders);
+	});
+	whenChanged(libraryChanges, new WalkingPace(readFolders));
 	const asksOfScan = $derived(phoneWidth.yes && session.isAdmin && unread && nothingFound);
 	$effect(() => {
 		if (asksOfScan) void taskList.ensure();
