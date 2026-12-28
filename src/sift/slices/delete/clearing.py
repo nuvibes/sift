@@ -66,7 +66,7 @@ class Clearing:
         async def tried() -> bool:
             return await self._try_again(wait)
 
-        await self._say(wait)
+        await self._tell_waiting(wait)
         await until_free(tried, seconds=wait.seconds, going_on=wait.going_on)
         held = self._held()
         if not held or wait.going_on():
@@ -92,7 +92,7 @@ class Clearing:
     def _held(self) -> list[str]:
         return [one for one in sorted(self.kept) if held_open(self.kept[one])]
 
-    async def _say(self, wait: HeldWait) -> None:
+    async def _tell_waiting(self, wait: HeldWait) -> None:
         held = self._held()
         if self.starting is not None:
             await self.starting(held)
@@ -110,7 +110,7 @@ class Clearing:
             await self.progress(len(self.went), gone)
         held = self._held()
         if held and len(held) < len(files):
-            await self._say(wait)
+            await self._tell_waiting(wait)
         return not held
 
     async def _as_recorded(self, asked: Sequence[str]) -> dict[str, Placed]:
