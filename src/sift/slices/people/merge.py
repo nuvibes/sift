@@ -331,7 +331,7 @@ class Named:
 
 @dataclass(frozen=True, slots=True)
 class Counted:
-    """How many of something one of the people going holds: their confirmed faces."""
+    """How many of something one of the people going holds: their faces."""
 
     whose: str
     count: int
@@ -383,7 +383,7 @@ class Weighed:
     usernames_named: tuple[Named, ...] = ()
     aliases_named: tuple[Named, ...] = ()
     links_named: tuple[Named, ...] = ()
-    #: Whose confirmed faces move, and how many of each person's.
+    #: Whose faces move, a question about them as much as a name, and how many of each person's.
     faces_from: tuple[Counted, ...] = ()
     #: Every blank on the survivor the merge fills, with the value and whose it was.
     filled: tuple[Filled, ...] = ()

@@ -9,6 +9,7 @@ from collections.abc import Collection, Mapping, Sequence
 
 from sift.kernel.access.history_receipts import files_called
 from sift.kernel.access.sentences import counted_faces, the_faces
+from sift.kernel.access.worded import kept_as
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.log import get_logger
@@ -34,6 +35,11 @@ class TakingBackMixin(LearningMixin):
     async def live_ids(self, track_ids: Sequence[str]) -> dict[str, str]:
         """Each face by the id it goes by now; see `Store.live_ids`. What every Undo reads through."""
         return await self._store.live_ids(track_ids)
+
+    async def people_kept_as(self, person_ids: Collection[str]) -> dict[str, str]:
+        """Who holds what these people held, for each merged into somebody since. What every Undo
+        about a person reads through: the faces moved with the merge, and a receipt did not."""
+        return await kept_as(self._store.database, "person", person_ids)
 
     async def unmatch(
         self,

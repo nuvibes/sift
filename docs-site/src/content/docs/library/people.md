@@ -75,5 +75,5 @@ On the **Files** tab, **Choose as the cover** on a tile makes that file the pers
 
 **Options** at the top of a person's page holds the stash-box rows, **Don't swap**, **Edit sharing** and **Delete**, as on the wall, and these:
 
-- **Merge into&hellip;**: folds this person into another one you pick. Their files, usernames, aliases, links and confirmed faces move across, and empty fields are filled in. You can't undo a merge.
+- **Merge into&hellip;**: folds this person into another one you pick. Their files, usernames, aliases, links and faces move across, and empty fields are filled in. You can't undo a merge.
 - **Hide**: moves the person into Hidden. On a hidden person the row reads **Unhide**.

@@ -276,6 +276,7 @@ class DisagreementsRecords(_FaceQueue):
         if read is None:
             return False
         person_id, rows = read
+        person_id = (await self._service.people_kept_as([person_id])).get(person_id, person_id)
         if payload_held(payload).get("act") == KEPT_BY_WORD:
             return await self._service.give_filed_back(person_id, rows) > 0
         return await self._service.put_filed_back(person_id, rows) > 0
@@ -338,6 +339,32 @@ async def _as_found_now(service: FaceService, recorded: dict[str, Any]) -> dict[
         out[key] = [live.get(one, one) for one in ids]
     for key in maps:
         out[key] = {live.get(str(one), str(one)): value for one, value in recorded[key].items()}
+    return out
+
+
+async def _about_now(service: FaceService, recorded: dict[str, Any]) -> dict[str, Any]:
+    """A receipt's payload with everybody it names by the person who holds their faces now.
+
+    A press that made somebody made nobody of the one they were merged into, so its Undo never lets
+    that one go.
+    """
+    person_id = str(recorded["person_id"])
+    before = recorded.get("named_before")
+    others = {
+        str(track_id): was
+        for track_id, was in (before.items() if isinstance(before, dict) else ())
+        if isinstance(was, list) and was
+    }
+    kept = await service.people_kept_as({person_id, *(str(was[0]) for was in others.values())})
+    if not kept:
+        return recorded
+    out = {**recorded, "person_id": kept.get(person_id, person_id)}
+    if others:
+        out["named_before"] = {
+            track_id: [kept.get(str(was[0]), was[0]), *was[1:]] for track_id, was in others.items()
+        }
+    if person_id in kept:
+        out.pop(MADE_FOR_THIS, None)
     return out
 
 
@@ -409,7 +436,10 @@ class IdentifiedRecords(_FaceQueue):
             return ()
         # Where those faces are now: an agreement is confirmed, a refusal is on no tab of hers.
         act = recorded.get("act")
-        if act in (REFUSED_FACES, STOPPED_ASKING, REFUSED_GROUPS, NOT_FOUND_AGAIN):
+        nowhere = act in (REFUSED_FACES, STOPPED_ASKING, REFUSED_GROUPS, NOT_FOUND_AGAIN)
+        if not nowhere:
+            person_id = (await self._service.people_kept_as([person_id])).get(person_id, person_id)
+        if nowhere:
             where = None
         elif act in (AGREED_WITH_MATCHES, AGREED_WITH_PROPOSALS, NAMED_GROUPS):
             where = _person_href(person_id, show=FACES_CONFIRMED)
@@ -430,13 +460,16 @@ class IdentifiedRecords(_FaceQueue):
             return False
         try:
             recorded: Any = json.loads(payload)
-            person_id = str(recorded["person_id"])
+            str(recorded["person_id"])
             track_ids = [str(one) for one in recorded["track_ids"]]
         except (ValueError, KeyError, TypeError):
             return False
         named = track_ids
-        # Every face by the id it goes by now, so an Undo after a rescan still reaches it.
+        # Every face and everybody by the id they go by now, so an Undo after a rescan or a merge
+        # still reaches them.
         recorded = await _as_found_now(self._service, recorded)
+        recorded = await _about_now(self._service, recorded)
+        person_id = str(recorded["person_id"])
         track_ids = [str(one) for one in recorded["track_ids"]]
         pictures = set(await self._service.own_reference_ids(person_id))
         if recorded.get(MADE_FOR_THIS) is True:

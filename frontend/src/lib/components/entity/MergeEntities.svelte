@@ -287,12 +287,12 @@
 	   button stay in view; forgotten with the pick. */
 	let nameSteps = $state.raw(new FirstFewEach());
 
-	/** The confirmed faces that move, with whose they were. */
+	/** Every face that moves, a question as much as a name, with whose they were. */
 	function facesLines(w: Weighed): Line[] {
 		const lines: Line[] = [];
 		const faces = w.faces_from ?? [];
 		if (w.faces > 0) {
-			const moves = `confirmed ${w.faces === 1 ? 'face moves' : 'faces move'} too`;
+			const moves = `${w.faces === 1 ? 'face moves' : 'faces move'} too`;
 			lines.push({
 				id: 'faces',
 				text:

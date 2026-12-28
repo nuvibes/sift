@@ -38,7 +38,7 @@ probe per KIND of thing the page names, bounded by the page, the same shape the 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Protocol
 
@@ -384,6 +384,16 @@ async def _merged_into(
                 following[step[0]] = origin
         frontier = following
     return found
+
+
+async def kept_as(database: Database, kind: str, ids: Collection[str]) -> dict[str, str]:
+    """Each of these merged away, by the id of the one still here that it went into: what an Undo
+    reads its receipt through. One still here, and one deleted, is not among them."""
+    asked = {kind: sorted(set(ids))}
+    went = await _merged_into(database, asked, frozenset(await subjects_present(database, asked)))
+    into = sorted({one[1] for one in went.values()})
+    still = await subjects_present(database, {kind: into})
+    return {gone: one[1] for (_kind, gone), one in went.items() if (kind, one[1]) in still}
 
 
 def _doer_kind(recorded: Recorded) -> str:

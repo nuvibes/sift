@@ -32,6 +32,7 @@ from sift.kernel.access import (
     remove_alias_on,
 )
 from sift.kernel.access.made_person import let_go_of_made_on
+from sift.kernel.access.worded import kept_as
 from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
@@ -572,11 +573,14 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
             ],
         )
 
-    async def _unname(self, person_id: str, raw: object) -> int:
+    async def _unname(
+        self,
+        person_id: str,
+        named: Sequence[tuple[str, str | None, Attribution | None, float | None]],
+    ) -> int:
         """Put the faces an entry named as her back where each stood before, and her off their
         files. Only a face still carrying that naming moves: one somebody has since answered keeps
         the answer. How many moved."""
-        named = _was_named(raw)
         if not named:
             return 0
         live = await self._store.live_ids([one[0] for one in named])
@@ -621,10 +625,21 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                 of=1,
                 said="That record no longer says which facial fingerprints it added, so it can't be undone.",
             )
-        if payload.get("act") == MADE:
+        named = _was_named(payload.get("named"))
+        # Whoever was merged into somebody since is read as the one kept, whom no entry made.
+        kept = await kept_as(
+            self._store.database, "person", {person_id, *(one[1] for one in named if one[1])}
+        )
+        made = payload.get("act") == MADE and person_id not in kept
+        person_id = kept.get(person_id, person_id)
+        named = [
+            (track, None if was is None else kept.get(was, was), how, sure)
+            for track, was, how, sure in named
+        ]
+        if made:
             async with self._store.database.write() as connection:
                 await gone_from_hidden.keep(connection, "person", person_id)
-        await self._unname(person_id, payload.get("named"))
+        await self._unname(person_id, named)
         taken: list[str] = []
         if await self.enabled():
             taken, _ = await self.take_back_recognitions(person_id, references, since=receipt_id)
@@ -636,7 +651,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
             for alias in aliases:
                 await remove_alias_on(connection, person_id=person_id, alias=alias)
             announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
-            if payload.get("act") == MADE and name is not None:
+            if made and name is not None:
                 # The one rule for a person a press made (`made_person`).
                 removed, said = await let_go_of_made_on(connection, person_id, name)
         if removed and await self.enabled():

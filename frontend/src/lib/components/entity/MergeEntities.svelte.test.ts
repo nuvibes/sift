@@ -413,9 +413,7 @@ it('groups every count it says the way every other count on screen is grouped', 
 	const said = lines();
 	expect(said[0]).toBe(`${(8395).toLocaleString()} files move to Jane Doe`);
 	expect(said.some((one) => one.startsWith(`${(1250).toLocaleString()} usernames`))).toBe(true);
-	expect(said.some((one) => one.startsWith(`${(1024).toLocaleString()} confirmed faces`))).toBe(
-		true
-	);
+	expect(said.some((one) => one.startsWith(`${(1024).toLocaleString()} faces`))).toBe(true);
 });
 
 it('says what moves in lines, files first, leaving out the kinds there are none of', async () => {
@@ -707,7 +705,7 @@ it('says WHICH username, WHAT field and which aliases, each in its own line', as
 	expect(said[0]).toBe('2 files move to Jane Doe');
 	expect(said).toContain('Username janedoe on Another Studio moves too');
 	expect(said).toContain('2 aliases move to Jane Doe: JD, J. Doe');
-	expect(said).toContain('3 confirmed faces move too, from Jane');
+	expect(said).toContain('3 faces move too, from Jane');
 	expect(said).toContain('Birthdate, missing on Jane Doe, is filled in from Jane: 1998-04-02');
 	expect(said).toContain('Details already filled in stay as they are');
 });

@@ -207,7 +207,7 @@ it('says several faces with whose each was, and several fields from several peop
 		['p1', 'p2', 'p3']
 	);
 	expect(said.slice(0, 2)).toEqual([
-		'5 confirmed faces move too: 3 from Bryn Calloway, 2 from Esme Wrenfield',
+		'5 faces move too: 3 from Bryn Calloway, 2 from Esme Wrenfield',
 		'2 fields Nadia Vance is missing are filled in from the other 2'
 	]);
 	expect(said).toContain('The other 2 are then removed, and the names stay searchable');
