@@ -65,6 +65,17 @@ function lowerRight(area: Rectangle, shape: number | null): Rectangle {
 	);
 }
 
+/** The place asked for, changed by as much as the window was moved and sized since it was drawn. A
+ * scaled display draws a place a few pixels off, which kept as it is would add up at each opening. */
+export function movedAsMuch(asked: Rectangle, drawn: Rectangle, left: Rectangle): Rectangle {
+	return {
+		x: asked.x + left.x - drawn.x,
+		y: asked.y + left.y - drawn.y,
+		width: asked.width + left.width - drawn.width,
+		height: asked.height + left.height - drawn.height
+	};
+}
+
 /** The places with this display's replaced by where the window was just left. */
 export function remembered(
 	saved: readonly SavedPlace[],

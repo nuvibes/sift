@@ -185,6 +185,26 @@ describe('the window', () => {
 		await popout.open(HERE, hand());
 		expect(theWindow().options).toMatchObject({ x: 100, y: 200, width: 640, height: 360 });
 	});
+
+	it('keeps its size and corner however often it is opened, where Windows rounds them', async () => {
+		kept = [{ display: 1, x: 105, y: 200, width: 488, height: 274 }];
+		/* What the desktop makes of a place asked for: a little larger, a little further left. */
+		const drawn = { x: 100, y: 200, width: 501, height: 282 };
+		for (let time = 0; time < 3; time += 1) {
+			await popout.open(HERE, hand());
+			theWindow().bounds = drawn;
+			theWindow().listeners.get('show')?.();
+			popout.close();
+		}
+		expect(kept).toEqual([{ display: 1, x: 105, y: 200, width: 488, height: 274 }]);
+
+		await popout.open(HERE, hand());
+		theWindow().bounds = drawn;
+		theWindow().listeners.get('show')?.();
+		theWindow().bounds = { ...drawn, x: 140, width: 541 };
+		popout.close();
+		expect(kept).toEqual([{ display: 1, x: 145, y: 200, width: 528, height: 274 }]);
+	});
 });
 
 describe('the hand', () => {

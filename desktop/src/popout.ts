@@ -1,14 +1,21 @@
 /* The player's own window: one at a time, above other windows but below the system's own, showing
  * only Sift's popout page on the origin that opened it, with the main window's isolation. */
 
-import { BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle } from 'electron';
 
 import { CLOSE_POPOUT, OPEN_POPOUT } from './channels';
 import { log } from './log';
 import { originOf } from './originof';
 import { POPOUT_PATH } from './origins';
 import { appIconFile } from './paths';
-import { MIN_HEIGHT, MIN_WIDTH, placeFor, remembered, type SavedPlace } from './popout-place';
+import {
+	MIN_HEIGHT,
+	MIN_WIDTH,
+	movedAsMuch,
+	placeFor,
+	remembered,
+	type SavedPlace
+} from './popout-place';
 import { askingFrame, pressedHere, type ReachCheck } from './verbs';
 import { keepInside, siftWebPreferences } from './window';
 
@@ -123,8 +130,9 @@ export class Popout {
 		const display =
 			main === null ? screen.getPrimaryDisplay() : screen.getDisplayMatching(main.getBounds());
 		const icon = appIconFile();
+		const asked = placeFor(this.host.places(), display, shape);
 		const window = new BrowserWindow({
-			...placeFor(this.host.places(), display, shape),
+			...asked,
 			minWidth: MIN_WIDTH,
 			minHeight: MIN_HEIGHT,
 			show: false,
@@ -148,7 +156,9 @@ export class Popout {
 			},
 			opened: () => log.warning('popout.opened_refused')
 		});
-		window.on('close', () => this.#remember(window));
+		let drawn: Rectangle | null = null;
+		window.on('show', () => (drawn ??= window.getBounds()));
+		window.on('close', () => this.#remember(window, display.id, asked, drawn));
 		window.on('closed', () => {
 			if (this.#window !== window) return;
 			this.#window = null;
@@ -163,9 +173,16 @@ export class Popout {
 	}
 
 	/* Kept per display, so each desk's screen has its own corner for it. */
-	#remember(window: BrowserWindow): void {
-		const bounds = window.getBounds();
-		const display = screen.getDisplayMatching(bounds);
+	#remember(
+		window: BrowserWindow,
+		openedOn: number,
+		asked: Rectangle,
+		drawn: Rectangle | null
+	): void {
+		const left = window.getBounds();
+		const display = screen.getDisplayMatching(left);
+		const bounds =
+			drawn !== null && display.id === openedOn ? movedAsMuch(asked, drawn, left) : left;
 		this.host.keep(remembered(this.host.places(), display.id, bounds));
 	}
 }
