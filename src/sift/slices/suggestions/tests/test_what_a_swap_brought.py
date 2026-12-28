@@ -690,3 +690,38 @@ async def test_a_folder_taken_back_stays_off_its_person_when_a_folder_above_it_i
         assert await _people_of(temp_db, one) == set()
     for one in his:
         assert await _people_of(temp_db, one) == {tobias}
+
+
+async def test_a_swap_folder_is_nobodys_even_where_somebody_answers_to_its_name(
+    store: Store,
+    access: Repository,
+    admin: Viewer,
+    temp_db: Database,
+    library: Library,
+    add_file: Callable[..., Any],
+    faces: FakeFaces,
+    preferences: FakePreferences,
+    name_folders: Callable[[], Any],
+) -> None:
+    """The neighbour above with the swap's record kept: her faces fill the folder and its name is
+    hers, and the files a swap brought with nobody on them still carry nobody."""
+    nadia = await _person(temp_db, "Nadia Vance")
+    await temp_db.execute(
+        "INSERT INTO people_aliases (id, person_id, alias, alias_sort, added_at)"
+        " VALUES (?, ?, 'Swap', 'swap', 0)",
+        (new_id(), nadia),
+    )
+    await _files(library, add_file, f"{SWAP}/People/Nadia Vance", 6)
+    others = await _files(library, add_file, f"{SWAP}/Sites/Northlight", 2)
+    others += await _files(library, add_file, SWAP, 2)
+    await name_folders()
+    faces.looked = {SWAP: (10, 10), "Nadia Vance": (6, 6), "Northlight": (2, 0)}
+    faces.named_here = {SWAP: {nadia: 10}, "Nadia Vance": {nadia: 6}}
+    service = _swap_service(store, access, faces, preferences, temp_db)
+
+    await service.rebuild()
+
+    for one in others:
+        assert await _people_of(temp_db, one) == set()
+    assert await _answered(temp_db) == {f"{SWAP}/People/Nadia Vance": {nadia}}
+    assert [item.proposed for item in (await service.pending(admin)).items] == []

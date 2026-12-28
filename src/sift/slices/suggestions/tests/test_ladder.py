@@ -148,6 +148,30 @@ class TestTheRungs:
         assert verdict.evidence is Evidence.KNOWN_NAME
         assert verdict.person_id == "person-9"
 
+    @pytest.mark.parametrize(
+        ("name", "named_by", "rejected"),
+        [
+            ("harlowquin", [], True),
+            ("", [], False),
+            ("harlowquin", ["person-1", "person-2"], False),
+        ],
+        ids=["a name refused", "no name", "a name two people share"],
+    )
+    def test_a_folder_read_by_its_name_alone_is_never_filed_by_its_faces(
+        self, name: str, named_by: list[str], rejected: bool
+    ) -> None:
+        verdict = decide(
+            Reading(name=name),
+            FolderFaces(looked_at=10, with_faces=10, named={"person-1": 8}),
+            files=10,
+            named_by=named_by,
+            looking=True,
+            rejected=rejected,
+            by_name_only=True,
+        )
+        assert verdict.action is not Action.ATTRIBUTE
+        assert verdict.person_id is None
+
     def test_a_name_already_in_the_library_attributes_with_nothing_asked(self) -> None:
         verdict = decide(
             Reading(name="nadia vance"),
