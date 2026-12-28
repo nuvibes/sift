@@ -1442,6 +1442,31 @@ async def test_a_short_yes_to_a_persons_proposals_is_answered_with_its_receipt()
     assert [one[0] for one in queue.enqueued] == [faces_jobs.FACE_REMATCH]
 
 
+async def test_a_yes_somebody_else_answered_first_changes_nothing_and_offers_no_undo() -> None:
+    """The faces stood as the press was read and were answered before it was carried out: nothing
+    is new to match against, and there is no receipt to take back."""
+
+    class _AnsweredMeanwhile(_Agreeing):
+        async def confirm_look_alikes(
+            self, _viewer: object, person: str, *, only: list[str]
+        ) -> RunAnswered:
+            self.agreed.append((person, only))
+            return RunAnswered(changed=0)
+
+    service, queue = _AnsweredMeanwhile(["t1"]), _Queue()
+
+    answer = await router_answers.confirm_look_alikes(
+        "p1",
+        service=cast(FaceService, service),
+        queue=cast(JobQueue, queue),
+        viewer=Viewer(id="u1", role=Role.ADMIN),
+    )
+
+    assert service.agreed == [("p1", ["t1"])]
+    assert (answer.changed, answer.running, answer.decision_id) == (0, False, None)
+    assert queue.enqueued == []
+
+
 async def test_a_long_yes_to_a_persons_proposals_is_answered_before_the_agreement_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

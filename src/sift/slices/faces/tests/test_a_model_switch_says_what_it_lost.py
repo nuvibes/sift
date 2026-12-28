@@ -280,6 +280,7 @@ async def test_a_face_such_a_scan_no_longer_finds_is_said_to_be_gone(
     assert IdentifiedRecords(service).is_final(line.payload)
 
 
+@pytest.mark.parametrize("face_gone", [False, True], ids=["face there", "face gone"])
 async def test_a_person_deleted_meanwhile_is_not_named(
     service: FaceService,
     store: Store,
@@ -288,10 +289,13 @@ async def test_a_person_deleted_meanwhile_is_not_named(
     clip: Ingested,
     switch: Callable[[], None],
     shown: Frame,
+    face_gone: bool,
 ) -> None:
-    _faces, (_ada, _beatrix, cleo) = await _three_names(service, store, temp_db, clip)
+    faces, (_ada, _beatrix, cleo) = await _three_names(service, store, temp_db, clip)
     switch()
     await service.remeasure()
+    if face_gone:
+        await temp_db.execute("DELETE FROM face_tracks WHERE id = ?", (faces[2],))
     await temp_db.execute("DELETE FROM people WHERE id = ?", (cleo,))
 
     await _match_again(service)
