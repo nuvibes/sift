@@ -41,7 +41,13 @@ export const COPY = {
 		lede: 'GPU support is the download that lets face recognition, Smart Search and watermark reading run on your GPU, which is faster. Without GPU support, all three run on the CPU, which works the same but more slowly. Nothing else in Sift uses GPU support.',
 		label: 'Delete GPU support',
 		help: 'Free the space GPU support takes, and run recognition on the CPU until you download GPU support again.',
-		action: 'Delete'
+		action: 'Delete',
+		ask: 'Delete GPU support?',
+		/* The size only where the server gave one: it is what having GPU support back costs. */
+		consequence: (download: string | null) =>
+			'Smart Search, face recognition and watermark reading run on the CPU until you download ' +
+			`GPU support again.${download === null ? '' : ` The download is about ${download}.`}`,
+		confirm: 'Delete GPU support'
 	},
 	install: {
 		label: 'Download GPU support',

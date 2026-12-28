@@ -19,9 +19,11 @@ afterEach(async () => {
 
 type Card = NonNullable<GraphicsCardState['accel']>;
 
-function draw(): HTMLButtonElement {
+const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+function draw(bytes = 1_300_000_000): HTMLButtonElement {
 	const card = new GraphicsCardState();
-	card.accel = { installed: true } as Card;
+	card.accel = { installed: true, download_bytes: bytes } as Card;
 	drawn = mount(GraphicsCardRemove, {
 		target: document.body,
 		props: { card }
@@ -30,9 +32,61 @@ function draw(): HTMLButtonElement {
 	return [...document.querySelectorAll('button')].find((one) => words(one) === COPY.remove.action)!;
 }
 
-it('deletes GPU support when pressed, and goes once there is none', async () => {
+/** Press Delete on the row, then answer the question with the button of that class. */
+async function answer(row: HTMLButtonElement, which: 'confirm' | 'cancel'): Promise<void> {
+	row.click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(dialog()).not.toBeNull();
+	});
+	dialog()!.querySelector<HTMLElement>(`.${which}`)!.click();
+	flushSync();
+}
+
+it('asks first, saying what stops using the GPU and how large the download is', async () => {
 	const del = vi.spyOn(api, 'del').mockResolvedValue({ installed: false } as never);
 	draw().click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(dialog()).not.toBeNull();
+	});
+
+	expect(del).not.toHaveBeenCalled();
+	const said = words(dialog()!);
+	expect(said).toContain('Delete GPU support?');
+	expect(said).toContain(
+		'Smart Search, face recognition and watermark reading run on the CPU until you download ' +
+			'GPU support again. The download is about 1.3 GB.'
+	);
+	expect(words(dialog()!.querySelector('.confirm')!)).toBe('Delete GPU support');
+});
+
+it('leaves the size out where the server gave none', async () => {
+	draw(0).click();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(dialog()).not.toBeNull();
+	});
+
+	expect(words(dialog()!)).toContain('until you download GPU support again.');
+	expect(words(dialog()!)).not.toContain('The download is');
+});
+
+it('deletes nothing when the question is canceled', async () => {
+	const del = vi.spyOn(api, 'del').mockResolvedValue({ installed: false } as never);
+	await answer(draw(), 'cancel');
+
+	await vi.waitFor(() => {
+		flushSync();
+		expect(dialog()).toBeNull();
+	});
+	expect(del).not.toHaveBeenCalled();
+	expect(document.body.textContent).toContain(COPY.remove.label);
+});
+
+it('deletes GPU support once confirmed, and goes once there is none', async () => {
+	const del = vi.spyOn(api, 'del').mockResolvedValue({ installed: false } as never);
+	await answer(draw(), 'confirm');
 
 	expect(del).toHaveBeenCalledExactlyOnceWith('/performance/accelerator');
 	await vi.waitFor(() => {
@@ -51,7 +105,7 @@ it.each([
 ])('says %s when the delete is refused, and stays', async (_which, error, sentence) => {
 	vi.spyOn(api, 'del').mockRejectedValue(error);
 	const show = vi.spyOn(toasts, 'show').mockReturnValue(1);
-	draw().click();
+	await answer(draw(), 'confirm');
 
 	await vi.waitFor(() =>
 		expect(show).toHaveBeenCalledExactlyOnceWith(sentence, {

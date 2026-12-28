@@ -1,6 +1,8 @@
 <script lang="ts">
 	/* Deleting GPU support: the way out, as the pane's last group, the place every settings pane
 	 * keeps the one act that takes something away. */
+	import { ConfirmDialog } from '$lib/components/common';
+	import { size } from '$lib/library/facts';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY } from './GraphicsCard.search';
@@ -12,6 +14,8 @@
 	const NOT_DOWNLOADED = "GPU support isn't downloaded, so there's nothing to delete.";
 
 	let { card }: { card: GraphicsCardState } = $props();
+
+	let asking = $state(false);
 
 	async function remove() {
 		try {
@@ -41,7 +45,15 @@
 			destructive
 			busy={card.removing}
 			disclosure={COPY.remove.lede}
-			onclick={() => void remove()}
+			onclick={() => (asking = true)}
 		/>
 	</SettingGroup>
 {/if}
+
+<ConfirmDialog
+	bind:open={asking}
+	title={COPY.remove.ask}
+	consequence={COPY.remove.consequence(size(card.accel?.download_bytes || null))}
+	confirmLabel={COPY.remove.confirm}
+	onconfirm={() => void remove()}
+/>
