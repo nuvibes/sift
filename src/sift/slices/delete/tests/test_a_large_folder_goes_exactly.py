@@ -42,6 +42,7 @@ from sift.slices.delete.task import MOST_WHILE_WAITING
 from sift.slices.delete.tests import test_a_large_folder_deleted as handed
 from sift.slices.delete.tests.conftest import Library
 from sift.slices.delete.tests.test_a_delete_in_pages import _filed
+from sift.slices.delete.tests.test_a_large_selection_goes_exactly import at_one_moment
 from sift.slices.delete.unlinking import PAGE_FILES
 from sift.testing.eventually import HELD_SECONDS, until
 from sift.testing.writes import count_of
@@ -301,6 +302,7 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Pressed while files are going from the disk, before Sift has forgotten any of them."""
+    at_one_moment(monkeypatch)
     folder, _ = filed
     said = await press(folder, admin)
     reached, go = threading.Event(), threading.Event()
@@ -322,6 +324,7 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
         ),
         poll_interval=0.01,
         heartbeat_interval=0.01,
+        shutdown_grace=HELD_SECONDS,
     )
     await pool.start()
     try:
@@ -632,11 +635,14 @@ async def test_a_drive_that_goes_away_part_way_loses_no_file_from_sift(
     context = await claimed()
     away = managed.path.with_name("unplugged")
     real = service._unlink
+    alone = threading.Lock()
 
     def gone(path: Path) -> None:
-        if managed.path.exists() and len(_names(managed.path / "harbor")) <= 5:
-            managed.path.rename(away)
-        real(path)
+        # One file at a time: Windows renames no folder while another thread reads inside it.
+        with alone:
+            if managed.path.exists() and len(_names(managed.path / "harbor")) <= 5:
+                managed.path.rename(away)
+            real(path)
 
     monkeypatch.setattr(service, "_unlink", gone)
 

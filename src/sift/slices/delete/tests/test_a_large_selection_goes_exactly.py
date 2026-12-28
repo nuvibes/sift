@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import errno
 import threading
+import time
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ from typing import Any
 import pytest
 
 import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+from sift.kernel import ledger
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.job_lines import lines_for
 from sift.kernel.access.sentences_pieces import text_of
@@ -80,6 +82,8 @@ async def pool_of(
             ),
             poll_interval=0.01,
             heartbeat_interval=0.01,
+            # Only ends a hang: a page let go is finished, however long the machine takes.
+            shutdown_grace=HELD_SECONDS,
         )
         started.append(pool)
         await pool.start()
@@ -157,6 +161,20 @@ async def _told(pool: WorkerPool, why: str) -> JobContext:
     return running
 
 
+async def _canceled(pool: WorkerPool, queue: JobQueue, job_id: str) -> None:
+    """Cancel the task under way; back once it was told and the pool has let go of it."""
+    [running] = pool._running.values()
+    await queue.cancel(job_id)
+    await until(lambda: running.stopping() == STOP_TO_CANCEL, "the task told of the cancel")
+    await until(lambda: not pool._running, "the pool ending the task")
+
+
+def at_one_moment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """History dates every act alike: it folds acts into one line by the time between them."""
+    now = time.time()
+    monkeypatch.setattr(ledger, "time", SimpleNamespace(time=lambda: now))
+
+
 @pytest.mark.parametrize("mode", ["disk", "sift"])
 async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     mode: Any,
@@ -172,6 +190,7 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Pressed while files are going, before Sift has forgotten all of the page."""
+    at_one_moment(monkeypatch)
     disk = slow()
     if mode == "sift":
         # Nothing leaves the disk: held at the second write of the page instead.
@@ -181,7 +200,7 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
             writes[0] += 1
             if writes[0] == 2:
                 disk.reached.set()
-                await until(disk.go.is_set, "the write let go")
+                assert await asyncio.to_thread(disk.go.wait, HELD_SECONDS)
             return await real(*args, **options)
 
         monkeypatch.setattr(content_store, "forget_locations", forget)
@@ -189,10 +208,7 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     pool = await pool_of()
     await until(disk.reached.is_set, "a file of the first page being deleted")
 
-    [running] = pool._running.values()
-    await job_queue.cancel(job_id)
-    await until(lambda: running.stopping() == STOP_TO_CANCEL, "the task told of the cancel")
-    await until(lambda: not pool._running, "the pool ending the task")
+    await _canceled(pool, job_queue, job_id)
     disk.go.set()
     await until(disk.quiet, "the disk answering")
     await pool.stop()
@@ -278,9 +294,9 @@ async def test_a_canceled_delete_run_again_deletes_the_rest_and_tries_what_staye
     job_id = await task.start(job_queue, ids, mode="disk", actor=admin)
     pool = await pool_of()
     await until(disk.reached.is_set, "a file of the first page being deleted")
-    await job_queue.cancel(job_id)
+    # Told before the page may end, or the task could go on to the next one.
+    await _canceled(pool, job_queue, job_id)
     disk.go.set()
-    await until(lambda: not pool._running, "the pool ending the task")
     await until(disk.quiet, "the disk answering")
     await pool.stop()
     assert "clip03.mp4" in _on_disk(managed)
