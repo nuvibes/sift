@@ -110,6 +110,19 @@ describe('deleting what was left behind', () => {
 		expect(words(host)).toContain(COPY.deleted(4, 'thumbnail', 'thumbnails'));
 	});
 
+	it('says when the files it would delete could not be listed, and still offers to delete', async () => {
+		tidy.leftovers = [row({ listed: true })];
+		const answer = vi.mocked(api.get).getMockImplementation()!;
+		vi.mocked(api.get).mockImplementation((async (path: string) => {
+			if (path === '/tidy/orphans/files') throw new Error('no');
+			return answer(path as never);
+		}) as never);
+		await draw();
+		await press(COPY.deleteWhat('Orphaned thumbnails'));
+		expect(words(dialog().querySelector('[role="alert"]'))).toContain(COPY.tidy.cannotList);
+		expect(buttons(COPY.tidy.confirm, dialog())[0].disabled).toBe(false);
+	});
+
 	it('says why it was refused', async () => {
 		vi.mocked(api.post).mockRejectedValue(new ApiError(409, 'no', 'A scan is running'));
 		await draw();

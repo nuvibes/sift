@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { words } from '$lib/design/testing.svelte';
+import { GREYED } from '$lib/tips/greyed';
 import AddFolder from './AddFolder.svelte';
 import type { Grants } from './grants-state.svelte';
 import type { Library } from './library.svelte';
@@ -20,7 +21,10 @@ afterEach(() => {
 const BEACH = { name: 'beach', path: 'D:\\media\\beach' };
 
 /** The dialog open, with the picker standing in one folder. */
-async function openIn(folder: { writable: boolean; readOnlyMount: boolean }, refusal?: string) {
+async function openIn(
+	folder: { writable: boolean; readOnlyMount: boolean; selected?: null },
+	refusal?: string
+) {
 	const library = { busy: false, addRoot: vi.fn(async () => refusal ?? null) };
 	const picker = {
 		open: vi.fn(async () => {}),
@@ -89,4 +93,17 @@ it('says when Sift is not allowed to write in the folder, and nothing where it i
 	document.body.innerHTML = '';
 	await openIn({ writable: true, readOnlyMount: false });
 	expect(note()).toBe('');
+});
+
+it('says under the name of the press that no folder is picked yet', async () => {
+	await openIn({ writable: true, readOnlyMount: false, selected: null });
+	const add = document.querySelector<HTMLButtonElement>('form.add button[type="submit"]')!;
+	expect(add.disabled).toBe(true);
+	add.parentElement!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+	await vi.waitFor(() => {
+		flushSync();
+		const bubble = document.querySelector('[role="tooltip"]');
+		expect(words(bubble?.querySelector('.heading'))).toBe(words(add));
+		expect(words(bubble)).toContain(GREYED.noFolder);
+	});
 });

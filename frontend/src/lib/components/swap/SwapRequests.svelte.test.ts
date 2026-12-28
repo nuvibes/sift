@@ -262,6 +262,32 @@ it('goes to the heading, once, when the request a link names is gone', async () 
 	}
 });
 
+it('reads the list again for a link followed to a request it does not hold yet', async () => {
+	const was = Element.prototype.scrollIntoView;
+	const seen: string[] = [];
+	Element.prototype.scrollIntoView = function () {
+		seen.push(this.id);
+	};
+	try {
+		held.admin = true;
+		held.every.mockResolvedValue(page(row('waiting', { id: 'r1' })));
+		const props = $state<{ request: string | null }>({ request: null });
+		host = document.body.appendChild(document.createElement('div'));
+		shown = mount(Page, { target: host, props });
+		await settle();
+		expect(held.every).toHaveBeenCalledTimes(1);
+
+		held.every.mockResolvedValue(page(row('waiting', { id: 'r1' }), row('waiting', { id: 'r2' })));
+		props.request = 'r2';
+		await settle();
+		expect(held.every).toHaveBeenCalledTimes(2);
+		expect(held.every.mock.lastCall?.[1]).toBe('r2');
+		expect(seen).toEqual(['request-r2']);
+	} finally {
+		Element.prototype.scrollIntoView = was;
+	}
+});
+
 async function pressDecline(drawn: HTMLElement): Promise<void> {
 	const buttons = [...drawn.querySelectorAll<HTMLElement>('.head .finish button')];
 	buttons.find((one) => one.textContent?.trim() === 'Decline')?.click();

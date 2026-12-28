@@ -133,6 +133,17 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
+/** What a greyed press says for itself with the pointer over it. */
+async function whyGreyed(label: string): Promise<void> {
+	await until(() => expect(button(label)?.disabled).toBe(true));
+	button(label)!.parentElement!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+	await until(() => {
+		const bubble = document.querySelector('[role="tooltip"]');
+		expect(words(bubble?.querySelector('.heading'))).toBe(label);
+		expect(words(bubble)).toContain(GREYED.noFolder);
+	});
+}
+
 describe('moving every rule at once', () => {
 	it('is offered over several rules, and says the move was queued', async () => {
 		rules = [rule('incoming'), rule('phone')];
@@ -323,14 +334,25 @@ describe('a folder to move to that is not in the library', () => {
 		await press(MOVE_COPY.save);
 		await until(() => expect(button(MOVE_COPY.addTarget)).toBeDefined());
 		sheet()!.querySelector<HTMLElement>('.entry.up')!.click();
-		await until(() => expect(button(MOVE_COPY.addTarget)?.disabled).toBe(true));
-		button(MOVE_COPY.addTarget)!.parentElement!.dispatchEvent(
-			new PointerEvent('pointermove', { bubbles: true })
-		);
-		await until(() => {
-			const bubble = document.querySelector('[role="tooltip"]');
-			expect(words(bubble?.querySelector('.heading'))).toBe(MOVE_COPY.addTarget);
-			expect(words(bubble)).toContain(GREYED.noFolder);
-		});
+		await whyGreyed(MOVE_COPY.addTarget);
+	});
+});
+
+describe('a step with no folder picked', () => {
+	it('says so on Next, before a folder to move from is picked', async () => {
+		await draw();
+		await press(MOVE_COPY.add);
+		await until(() => expect(step()).toBe(MOVE_COPY.from));
+		await whyGreyed(MOVE_COPY.next);
+	});
+
+	it('says so on the press that saves, before a folder to move to is picked', async () => {
+		await draw();
+		await press(MOVE_COPY.add);
+		await pick('Fast');
+		await press(MOVE_COPY.next);
+		await until(() => expect(step()).toBe(MOVE_COPY.to));
+		await whyGreyed(MOVE_COPY.save);
+		expect(put).not.toHaveBeenCalled();
 	});
 });
