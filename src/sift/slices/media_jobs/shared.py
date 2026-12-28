@@ -8,16 +8,20 @@ import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from sift.kernel import media, subprocess
+from sift.kernel import lanes, media, subprocess
 from sift.kernel.config import Settings
-from sift.kernel.content import Asset, DerivativeKind, VerdictProduct
+from sift.kernel.content import Asset, DerivativeKind, VerdictProduct, hashing
 from sift.kernel.content.identity import made_for
 from sift.kernel.ingress import TRANSIENT_REASONS, Reason
 from sift.kernel.jobs import JobContext, JobFailedPermanently, JobLacksWhatItNeeds
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
+from sift.kernel.log import get_logger
 from sift.kernel.media import FFmpegError
 from sift.kernel.sizes import size_said
 from sift.slices.media_jobs import ffmpeg
+from sift.slices.media_jobs.job_types import _GIF, _IMAGE
+
+log = get_logger(__name__)
 
 
 class Unusable(JobFailedPermanently):
@@ -63,11 +67,21 @@ def recording_verdicts(
 
     A refusal that means the BYTES are broken becomes an `Unusable` rather than a retry; anything
     `media.is_broken_data` does not recognise keeps its retries, the mistake that is recoverable.
+    A read cut short is refused in the words a damaged file is, so it takes two refusals.
     """
 
     async def wrapped(context: JobContext) -> None:
         try:
-            await _refusing_broken_bytes(handler, context)
+            try:
+                await _refusing_broken_bytes(handler, context)
+            except Unusable as first:
+                if first.reason not in _MAY_BE_A_SHORT_READ:
+                    raise
+                log.info("file.looked_at_again", asset_id=_asset_id(context), reason=str(first))
+                await _read_to_its_end(context)
+                # Decoded afresh: frames a shared read prepared are the ones just refused.
+                with media.prepared(media.PreparedFrames()):
+                    await _refusing_broken_bytes(handler, context)
         except Unusable as exc:
             await context.content.record_verdict(
                 _asset_id(context),
@@ -79,6 +93,19 @@ def recording_verdicts(
             raise
 
     return wrapped
+
+
+#: The refusals a read cut short is given too: bytes the decoder refused, and no frame at all.
+_MAY_BE_A_SHORT_READ = frozenset({None, Reason.NOT_DECODABLE})
+
+
+async def _read_to_its_end(context: JobContext) -> None:
+    """Read a picture whole, so a storage that fails says so in its own words. A video is not: it
+    may be many gigabytes, and its second look reads it afresh."""
+    source = await media.resolve(context.content, _asset_id(context))
+    if source.asset.media_type in (_IMAGE, _GIF):
+        size = (await lanes.read(source.path, source.path.stat)).st_size
+        await hashing.whole_digest_of(source.path, size)
 
 
 async def _refusing_broken_bytes(

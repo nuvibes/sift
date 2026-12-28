@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +21,7 @@ from sift.kernel.content import (
     DerivativeKind,
     Ingested,
     VerdictProduct,
+    hashing,
 )
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import (
@@ -246,6 +248,61 @@ async def test_a_corrupt_still_is_refused_on_the_first_attempt(
 
     verdict = await content_store.verdict_of(ingested_video.asset.id, VerdictProduct.THUMBNAILS)
     assert verdict is not None and verdict.transient is False
+
+
+@pytest.mark.parametrize(
+    "cut_short",
+    [
+        media.FFmpegError(
+            "ffmpeg.exe failed: Decoding error: Invalid data found when processing input"
+        ),
+        jobs.Unusable("Sift couldn't decode any frame of the file."),
+    ],
+)
+@pytest.mark.parametrize("product", [VerdictProduct.THUMBNAILS, VerdictProduct.SPRITES])
+async def test_one_refusal_is_looked_at_again_before_the_file_is_written_off(
+    ingested_video: Ingested,
+    context_for: Context,
+    content_store: ContentStore,
+    product: VerdictProduct,
+    cut_short: Exception,
+) -> None:
+    """A read cut short is refused in the words a damaged file is, so one refusal says nothing."""
+    looks: list[bool] = []
+
+    async def refused_once(_: JobContext) -> None:
+        looks.append(media.prepared_now() is None)
+        if len(looks) == 1:
+            raise cut_short
+
+    context = await context_for(jobs.THUMBNAIL, {"asset_id": ingested_video.asset.id})
+    await jobs.recording_verdicts(refused_once, product)(context)
+
+    assert len(looks) == 2
+    assert await content_store.verdict_of(ingested_video.asset.id, product) is None
+
+
+async def test_a_picture_is_read_to_its_end_before_its_second_look(
+    ingested_picture: Ingested,
+    context_for: Context,
+    content_store: ContentStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A read that fails there is a failed read: tried again later, and nothing on the file."""
+
+    async def dropped(_path: Path, _size: int) -> str:
+        raise OSError("the share dropped")
+
+    monkeypatch.setattr(hashing, "whole_digest_of", dropped)
+    context = await context_for(jobs.THUMBNAIL, {"asset_id": ingested_picture.asset.id})
+    wrapped = jobs.recording_verdicts(
+        await _raising(jobs.Unusable("no frame")), VerdictProduct.THUMBNAILS
+    )
+    with pytest.raises(OSError, match="the share dropped"):
+        await wrapped(context)
+
+    verdict = await content_store.verdict_of(ingested_picture.asset.id, VerdictProduct.THUMBNAILS)
+    assert verdict is None
 
 
 async def test_a_share_that_blinked_keeps_its_retries_and_leaves_no_verdict(
