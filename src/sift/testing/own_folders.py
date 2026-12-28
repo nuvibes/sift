@@ -2,7 +2,8 @@
 """No test session opens the folders Sift uses when none is given: it gets folders of its own.
 
 A test that starts the app without naming a data folder would otherwise open the installed
-Sift's database, apply schema steps to it and run its tasks.
+Sift's database, apply schema steps to it and run its tasks. A temporary folder made without
+saying where goes into the session's own as well, and leaves with it.
 """
 
 from __future__ import annotations
@@ -19,6 +20,9 @@ from sift.kernel.config import Settings
 from sift.kernel.db import Database
 
 _ROOTS: list[Path] = []
+
+#: The temporary folder every run on this machine shares, for what one run says to another.
+EVERY_RUNS = Path(tempfile.gettempdir())
 
 
 def default_folders() -> dict[str, Path]:
@@ -52,6 +56,10 @@ def refuse_default(path: Path) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     root = Path(tempfile.mkdtemp(prefix="sift-tests-"))
     _ROOTS.append(root)
+    # pytest's own folder stays where it was: it keeps the last few runs to be looked at.
+    os.environ.setdefault("PYTEST_DEBUG_TEMPROOT", str(EVERY_RUNS))
+    tempfile.tempdir = str(root / "temp")
+    (root / "temp").mkdir()
     for name in default_folders():
         os.environ[name] = str(root / name.lower())
     opened = Database.__init__
@@ -64,5 +72,6 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
+    tempfile.tempdir = None
     while _ROOTS:
         shutil.rmtree(_ROOTS.pop(), ignore_errors=True)

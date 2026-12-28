@@ -11,12 +11,13 @@ from __future__ import annotations
 import os
 import shutil
 import sys
-import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import IO
+
+from sift.testing.own_folders import EVERY_RUNS
 
 if sys.platform == "win32":
     import msvcrt
@@ -61,8 +62,9 @@ def posix_bash() -> str:
     raise RuntimeError("no POSIX bash was found. Install Git for Windows, or set SIFT_BASH to one.")
 
 
-#: The lock's file, outside the tree, which the gates themselves read.
-_TREE_LOCK = Path(tempfile.gettempdir()) / "sift-client-tree.lock"
+#: The lock's file, outside the tree, which the gates themselves read, and the same for every
+#: worker, whose own temporary folders are apart.
+_TREE_LOCK = EVERY_RUNS / "sift-client-tree.lock"
 
 
 @contextmanager

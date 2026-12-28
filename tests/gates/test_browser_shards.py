@@ -8,6 +8,8 @@ lists would never run on a hosted machine, and nothing would say so.
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -90,3 +92,30 @@ def test_each_worker_has_a_server_and_a_library_of_its_own() -> None:
     assert "FIRST_PORT + slot * PORTS_EACH" in own
     assert "join(realpathSync.native(base), 'sift-e2e-media')" in own
     assert "baseURL: ORIGIN," in (frontend / "e2e" / "test.ts").read_text(encoding="utf-8")
+
+
+def test_a_browser_run_takes_away_what_its_worker_left_before(tmp_path: Path) -> None:
+    """A server Playwright kills removes nothing, so its next one does: this worker's folders
+    alone, and never the media area or another worker's."""
+    kept = ["sift-e2e-1-other", "sift-e2e-media", "somebody-elses"]
+    for name in ["sift-e2e-0-aaaaaa", "sift-e2e-0-bbbbbb", *kept]:
+        (tmp_path / name / "data").mkdir(parents=True)
+        (tmp_path / name / "data" / "sift.sqlite3").write_bytes(b"x")
+    script = (REPO / "frontend" / "e2e" / "earlier.mjs").as_uri()
+    node = shutil.which("node")
+    assert node is not None
+    subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            f"import {{ clearEarlier }} from {script!r};"
+            "clearEarlier(process.argv[1], 0); clearEarlier(process.argv[1], 0);",
+            str(tmp_path),
+        ],
+        check=True,
+        timeout=120,
+    )
+    assert sorted(one.name for one in tmp_path.iterdir()) == kept
+    server = (REPO / "frontend" / "e2e" / "serve.mjs").read_text(encoding="utf-8")
+    assert "clearEarlier(base, slot);" in server

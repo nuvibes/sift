@@ -32,6 +32,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { clearEarlier } from './earlier.mjs';
+
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(HERE, '../..');
 
@@ -62,12 +64,15 @@ if (!Number.isInteger(slot) || slot < 0) {
 /* A new folder each run for the data and for the cache: inside the folder the run names for
  * each when it names one, inside the system's temporary folder otherwise. Never the folder
  * Sift uses when none is given, and never inside this checkout. */
-function fresh(named) {
-	const base = named || tmpdir();
+const bases = [process.env.SIFT_DATA_DIR, process.env.SIFT_CACHE_DIR].map(
+	(named) => named || tmpdir()
+);
+for (const base of bases) {
 	mkdirSync(base, { recursive: true });
-	return mkdtempSync(join(base, `sift-e2e-${slot}-`));
+	// Before either is made: where neither is named the two share one base.
+	clearEarlier(base, slot);
 }
-const made = [fresh(process.env.SIFT_DATA_DIR), fresh(process.env.SIFT_CACHE_DIR)];
+const made = bases.map((base) => mkdtempSync(join(base, `sift-e2e-${slot}-`)));
 
 /* Where the tests put the folders they add to the library: `MEDIA` in own.ts, handed over by
  * `playwright.config.ts` so the two cannot name it differently. Emptied each run so a previous
@@ -115,8 +120,7 @@ const child = spawn(python, ['-m', 'sift.main'], {
  * what a directory answers while anything still holds a handle inside it. The venv's `python.exe`
  * is a trampoline that runs the real interpreter as a CHILD, so the moment this process sees an
  * exit the database files can still be open in a process that is on its way out: a race this
- * cannot win and does not need to: the directory is under the system temp root and the next run
- * makes its own.
+ * cannot win and does not need to: the next run makes its own, and takes this one away.
  *
  * A throw here would print a `node:fs` stack over the one fact worth having (what the server
  * exited WITH), and every remaining spec would fail instantly against a port with nothing on it.

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,17 @@ def test_every_default_folder_is_replaced_for_the_session() -> None:
         given = Path(os.environ[name])
         assert not own_folders.inside(given, folder), name
         assert getattr(settings, name.removeprefix("SIFT_").lower()) == given
+
+
+def test_a_temporary_folder_nobody_names_a_place_for_goes_with_the_session(
+    tmp_path: Path,
+) -> None:
+    """What a test makes and leaves is under the one folder the session removes when it ends;
+    pytest's own, which keeps the last few runs to be looked at, is not."""
+    made = Path(tempfile.mkdtemp())
+    assert any(own_folders.inside(made, root) for root in own_folders._ROOTS)
+    assert not any(own_folders.inside(tmp_path, root) for root in own_folders._ROOTS)
+    assert not own_folders.inside(own_folders.EVERY_RUNS, made.parent)
 
 
 @pytest.mark.parametrize("name", sorted(own_folders.default_folders()))
