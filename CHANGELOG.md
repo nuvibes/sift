@@ -259,6 +259,14 @@ is published.
 
 **Faces**
 
+- `17d8a6875` **Undo all on a line of recognized faces leaves older names in place.** Undoing
+  what Sift learned cleared the name from every face it learned from. It now removes those
+  faces from the reference pictures and clears no name.
+- `17d8a6875` **Sift matches faces to People one pass at a time.** Several passes ran together
+  when many decisions were undone. Undo all now starts one pass, after the last decision.
+- `17d8a6875` **A face whose name you undid stays under Needs your input.** A later pass could
+  stop asking about it.
+
 - `77be4979f` **Switching the face model keeps the names you gave.** A name given through a
   group was cleared with the names Sift gave.
 - `395d99ea6` **A person's faces screen reaches every face.** It stopped at 5,000, so a person
