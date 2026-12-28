@@ -70,9 +70,10 @@ Var siftRemoveBox
   !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Press Next to finish."
   !define MUI_INSTFILESPAGE_ABORTHEADER_TEXT "Sift wasn't installed"
   !define MUI_INSTFILESPAGE_ABORTHEADER_SUBTEXT "The installation stopped before it finished. Run the installer again."
-  ; The finish page. Its tick box opens Sift (electron-builder's own `StartApp`).
+  ; The finish page, the same for a first install and an update, so its words are true of both. Its
+  ; tick box opens Sift (electron-builder's own `StartApp`).
   !define MUI_FINISHPAGE_TITLE "Sift is installed"
-  !define MUI_FINISHPAGE_TEXT "The first time Sift opens, it asks where to keep your library and which folders to look in.$\r$\n$\r$\nYour photos and videos stay where they are."
+  !define MUI_FINISHPAGE_TEXT "If you're new to Sift, it asks where to keep your library and which folders to look in when it opens. If you updated Sift, it opens the library you have.$\r$\n$\r$\nYour photos and videos stay where they are."
   !define MUI_FINISHPAGE_RUN_TEXT "Open Sift now"
 !else
   ; The progress page and the finish page after the page below.
