@@ -20,7 +20,7 @@ from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.library_write import check_may_change
-from sift.slices.delete import refusals, service
+from sift.slices.delete import clearing, refusals, service
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests.conftest import CORPUS, Library
 from sift.slices.delete.unlinking import PAGE_FIRST
@@ -219,7 +219,8 @@ async def test_a_page_the_disk_keeps_whole_records_nothing_and_the_next_page_sti
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     page = FILES // 3
-    monkeypatch.setattr(service, "PAGE_FILES", page)
+    for module in (service, clearing):
+        monkeypatch.setattr(module, "PAGE_FILES", page)
     folder, ids = await _filed(content_store, library_store, managed, FILES)
     names = {one: f"clip{nth:02}.mp4" for nth, one in enumerate(ids)}
     # A folder's delete goes through its files by id.

@@ -29,13 +29,12 @@ PAGE_FILES: Final = 32
 #: folder just imported is read file by file, each for a moment.
 HELD_WAIT_SECONDS: Final = 30.0
 
-#: Its writes are sized by what the last one held the writer for, from this many files and up to
-#: this many: each file's rows and what is kept about them cost milliseconds to remove.
+#: Its writes are sized by what the last one held the writer for, between these many files.
 PAGE_FIRST: Final = 4
 PAGE_MOST: Final = 200
 
-#: What one of those writes aims to hold the writer for: well over what any commit costs, and as
-#: files differ in what hangs off them, low enough that most pages of heavy ones end within 100 ms.
+#: What one of those writes aims to hold the writer for: files differ in what hangs off them, so
+#: low enough that most pages of heavy ones end within 100 ms.
 WRITE_TARGET_MS: Final = 60.0
 
 
@@ -122,6 +121,11 @@ class HeldWait:
     going_on: Callable[[], bool]
     waiting: Callable[[Sequence[str], bool], Awaitable[None]]
     seconds: float = field(default_factory=lambda: HELD_WAIT_SECONDS)
+
+    async def say(self, held: Mapping[str, OSError]) -> None:
+        """The files still waited for, by id, each with what the disk said."""
+        if held:
+            await self.waiting(list(held), held_by_sift(list(held.values())))
 
 
 #: A location keeps its age in whole seconds; the scan compares nanoseconds.

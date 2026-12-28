@@ -480,94 +480,145 @@ async def _stretch(
             ]
         )
     await context.set_units(total)
-    journal_at, so_far_at = context.workspace / _JOURNAL, context.workspace / _SO_FAR
-    ours = await asyncio.to_thread(_read_journal, journal_at)
-    cut_short = await asyncio.to_thread(_read_so_far, so_far_at)
+    run = await _resumed(context, called_off, deleter=deleter, actor=actor, mode=mode, total=total)
+    if run.cut_short is not None:
+        asset_ids = [one for one in asset_ids if one not in run.counted_kept]
+    # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
+    # longer there at all was finished by an earlier stretch.
+    standing = await deleter.standing_of(asset_ids, actor=actor, tally=run.tally)
+    hidden = any(run.held.values()) or bool(await deleter.held_among(asset_ids))
+    run.counting = SoFar(context, total, mode, hidden)
+    left = await run.carry_out(standing)
+    return await _ended(context, deleter, run.tally, run.held, mode=mode, total=total, left=left)
+
+
+async def _resumed(
+    context: JobContext,
+    called_off: asyncio.Event,
+    *,
+    deleter: Deleter,
+    actor: Viewer,
+    mode: Mode,
+    total: int,
+) -> _Run:
+    """The run as the stretch before it left it, or as the row says of a new one."""
+    ours = await asyncio.to_thread(_read_journal, context.workspace / _JOURNAL)
+    cut_short = await asyncio.to_thread(_read_so_far, context.workspace / _SO_FAR)
     carried: Mapping[str, Any] = context.payload if cut_short is None else cut_short
     tally = _tally_of(carried)
-    held = _held_with(carried.get("held"), {})
+    run = _Run(
+        context,
+        called_off,
+        deleter,
+        actor,
+        mode,
+        tally=tally,
+        held=_held_with(carried.get("held"), {}),
+        ours=ours,
+        cut_short=cut_short,
+        counted_kept=set(tally.kept),
+        counting=SoFar(context, total, mode, hidden=True),
+    )
     tally.waits = mode == "disk"
-    counted_kept = set(tally.kept)
-    counted_ended = 0
     if cut_short is not None:
         # Cut short in this page: what Sift no longer has of it went. A file that stayed is counted.
         beside = cut_short.get("page_extra") or {}
         for one in await deleter.gone_of(_ids(cut_short.get("page"))):
             tally.took(one, extra=beside.get(one, 0), named=False)
-        asset_ids = [one for one in asset_ids if one not in counted_kept]
-    # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
-    # longer there at all was finished by an earlier stretch.
-    standing = await deleter.standing_of(asset_ids, actor=actor, tally=tally)
+    return run
 
-    async def write_down(page: Sequence[str]) -> None:
-        nonlocal held, counted_ended
-        removal = tally.removal()
+
+@dataclass
+class _Run:
+    """One run at the selection: what it has come to, written down as each page ends."""
+
+    context: JobContext
+    called_off: asyncio.Event
+    deleter: Deleter
+    actor: Viewer
+    mode: Mode
+    tally: _Tally
+    held: Held
+    #: The copies an earlier stretch was unlinking when it stopped.
+    ours: frozenset[str]
+    cut_short: Mapping[str, Any] | None
+    counted_kept: set[str]
+    counting: SoFar
+    counted_ended: int = 0
+
+    def going_on(self) -> bool:
+        return self.context.stopping() is None and not self.called_off.is_set()
+
+    async def carry_out(self, standing: list[str]) -> list[str]:
+        """The files gone through, and those still open waited for; those left to do."""
+        await self._write_down(standing[:PAGE_FILES])
+
+        async def progress(reached: int) -> bool:
+            going = self.going_on()
+            await self._write_down(standing[reached : reached + PAGE_FILES] if going else [])
+            await self.counting.say(self.tally.removed)
+            return going and self.going_on()
+
+        reached = 0
+        if not self.called_off.is_set():
+            reached = await self.deleter.carry_out(
+                standing,
+                mode=self.mode,
+                actor=self.actor,
+                tally=self.tally,
+                progress=progress,
+                journal=self._journal,
+                ours=self.ours,
+            )
+        left = standing[reached:]
+        if self.tally.waiting and not left and self.going_on():
+            await self.deleter.wait_for_held(
+                actor=self.actor,
+                tally=self.tally,
+                wait=HeldWait(self.going_on, self._waiting),
+                journal=self._journal,
+                ours=self.ours,
+            )
+        if not self.going_on():
+            # Stopped: these are still to do, as those not reached are.
+            left = [*self.tally.waiting, *left]
+            self.tally.waiting.clear()
+        self.tally.waited()
+        await self._write_down([])
+        if not left:
+            await asyncio.to_thread(_write_journal, self.context.workspace / _JOURNAL, [])
+        return left
+
+    async def _waiting(self, open_now: Sequence[str], by_sift: bool) -> None:
+        await self._write_down(open_now)
+        await self.counting.say(self.tally.removed)
+        await self.counting.waiting(len(open_now), by_sift)
+
+    async def _journal(self, location_ids: list[str]) -> None:
+        # With what an earlier stretch left, or a second stop would forget those went.
+        await asyncio.to_thread(
+            _write_journal,
+            self.context.workspace / _JOURNAL,
+            [*location_ids, *sorted(self.ours)],
+        )
+
+    async def _write_down(self, page: Sequence[str]) -> None:
+        removal = self.tally.removal()
         new = replace(
             removal,
-            ended=removal.ended[counted_ended:],
-            kept={one: why for one, why in removal.kept.items() if one not in counted_kept},
+            ended=removal.ended[self.counted_ended :],
+            kept={one: why for one, why in removal.kept.items() if one not in self.counted_kept},
         )
-        held = _held_with(held, await held_of(deleter, new))
-        counted_ended = len(removal.ended)
-        counted_kept.update(new.kept)
+        self.held = _held_with(self.held, await held_of(self.deleter, new))
+        self.counted_ended = len(removal.ended)
+        self.counted_kept.update(new.kept)
+        extra = await self.deleter.extra_copies_of(page) if self.mode == "disk" else {}
         so_far = {
-            **_carried(removal, held, by_sift=tally.by_sift),
+            **_carried(removal, self.held, by_sift=self.tally.by_sift),
             "page": list(page),
-            "page_extra": await deleter.extra_copies_of(page) if mode == "disk" else {},
+            "page_extra": extra,
         }
-        await asyncio.to_thread(_write_so_far, so_far_at, so_far)
-
-    async def journal(location_ids: list[str]) -> None:
-        # With what an earlier stretch left, or a second stop would forget those went.
-        await asyncio.to_thread(_write_journal, journal_at, [*location_ids, *sorted(ours)])
-
-    def going_on() -> bool:
-        return context.stopping() is None and not called_off.is_set()
-
-    async def progress(reached: int) -> bool:
-        going = going_on()
-        await write_down(standing[reached : reached + PAGE_FILES] if going else [])
-        await counting.say(tally.removed)
-        return going and going_on()
-
-    hidden = any(held.values()) or bool(await deleter.held_among(asset_ids))
-    counting = SoFar(context, total, mode, hidden)
-    await write_down(standing[:PAGE_FILES])
-    reached = 0
-    if not called_off.is_set():
-        reached = await deleter.carry_out(
-            standing,
-            mode=mode,
-            actor=actor,
-            tally=tally,
-            progress=progress,
-            journal=journal,
-            ours=ours,
-        )
-    left = standing[reached:]
-    if tally.waiting and not left and going_on():
-
-        async def waiting(open_now: Sequence[str], by_sift: bool) -> None:
-            await write_down(open_now)
-            await counting.say(tally.removed)
-            await counting.waiting(len(open_now), by_sift)
-
-        await deleter.wait_for_held(
-            actor=actor,
-            tally=tally,
-            wait=HeldWait(going_on, waiting),
-            journal=journal,
-            ours=ours,
-        )
-    if not going_on():
-        # Stopped: these are still to do, as those not reached are.
-        left = [*tally.waiting, *left]
-        tally.waiting.clear()
-    tally.waited()
-    await write_down([])
-    if not left:
-        await asyncio.to_thread(_write_journal, journal_at, [])
-    return await _ended(context, deleter, tally, held, mode=mode, total=total, left=left)
+        await asyncio.to_thread(_write_so_far, self.context.workspace / _SO_FAR, so_far)
 
 
 async def _ended(

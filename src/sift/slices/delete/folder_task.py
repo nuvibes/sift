@@ -240,11 +240,7 @@ async def _stretch(
         actor_id, show_hidden=context.payload.get("show_hidden") is True
     )
     files: Files = context.payload["files"]
-    count = await asyncio.to_thread(_Count.read, context.workspace / _COUNT, context.payload)
-    if count.page:
-        # Cut short in this page: what is no longer there went, and the rest is met again below.
-        gone = await deleter.gone_from({one: files.get(one, []) for one in count.page})
-        await _counted(count, _copies_of(gone, files), deleter)
+    count = await _counted_before(context, files, deleter)
     if actor is None or not actor.is_admin:
         said = [*_went(count), " "] if count.deleted else []
         return _Ended([*said, _NO_LONGER_AN_ADMIN], keeps=count.said())
@@ -289,14 +285,30 @@ async def _stretch(
         cleared = FolderCleared(files=0, directories=0, left_behind=False)
     handed_back = bool(cleared.left) and context.stopping() == STOP_TO_HAND_BACK
     if not (cleared.left or cleared.kept or cleared.added or cleared.changed):
-        inside = context.payload.get("inside")
-        also = [str(one) for one in inside] if isinstance(inside, list) else []
-        await forgets().forget_gone("folder", folder_id, name=None, by=actor, also=also)
+        await _forget_the_folder(context, folder_id, forgets(), actor)
     ended = await _ended(cleared, count, deleter=deleter, access=access, actor=actor)
     log.info("delete.folder_task_ended", deleted=count.deleted, left=len(cleared.left))
-    if handed_back:
-        return _Ended(ended.note, keeps=count.said(), handed_back=True)
-    return ended
+    going_on_later = _Ended(ended.note, keeps=count.said(), handed_back=True)
+    return going_on_later if handed_back else ended
+
+
+async def _counted_before(context: JobContext, files: Files, deleter: Deleter) -> _Count:
+    """What the stretches before this one came to."""
+    count = await asyncio.to_thread(_Count.read, context.workspace / _COUNT, context.payload)
+    if count.page:
+        # Cut short in this page: what is no longer there went, and the rest is met again.
+        gone = await deleter.gone_from({one: files.get(one, []) for one in count.page})
+        await _counted(count, _copies_of(gone, files), deleter)
+    return count
+
+
+async def _forget_the_folder(
+    context: JobContext, folder_id: str, forgets: ForgetGoneSeam, actor: Viewer
+) -> None:
+    """The folder gone from what names it, with the folders that were under it."""
+    inside = context.payload.get("inside")
+    also = [str(one) for one in inside] if isinstance(inside, list) else []
+    await forgets.forget_gone("folder", folder_id, name=None, by=actor, also=also)
 
 
 def _copies_of(gone: Sequence[str], files: Files) -> dict[str, int]:

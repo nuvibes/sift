@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import errno
 import os
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import IO, Any
@@ -25,6 +25,7 @@ from sift.kernel.jobs import (
     JobQueue,
 )
 from sift.slices.delete import service, task, unlinking
+from sift.slices.delete.clearing import Clearing
 from sift.slices.delete.service import Deleter, _Tally
 from sift.slices.delete.tests import test_a_large_folder_goes_exactly as folders
 from sift.slices.delete.tests import test_task as selections
@@ -265,13 +266,14 @@ async def test_a_file_a_program_really_has_open_goes_once_it_is_closed(
 
 
 async def test_1500_open_files_cost_one_wait_and_a_stop_is_heard_between_their_pages(
-    deleter: Deleter, held: Held, monkeypatch: pytest.MonkeyPatch
+    held: Held,
 ) -> None:
     names = [f"file{nth}" for nth in range(1500)]
     pages: list[int] = []
     going, closed = True, False
 
-    async def all_open(page: dict[str, Any], **_options: Any) -> tuple[int, dict[str, OSError]]:
+    async def all_open(page: Mapping[str, Any], *, again: bool) -> tuple[int, dict[str, OSError]]:
+        assert again
         pages.append(len(page))
         return (
             (len(page), {})
@@ -282,24 +284,12 @@ async def test_1500_open_files_cost_one_wait_and_a_stop_is_heard_between_their_p
     async def told(_files: Sequence[str], _by_sift: bool) -> None: ...
 
     async def waited() -> tuple[str, ...]:
-        kept = {one: OSError(errno.EBUSY, "in use") for one in names}
-        left = await deleter._wait_in_folder(
-            {one: [] for one in names},
-            within=None,  # type: ignore[arg-type]
-            actor=None,  # type: ignore[arg-type]
-            pacer=None,  # type: ignore[arg-type]
-            kept=kept,
-            changed={},
-            went=[],
-            starting=None,
-            progress=None,
-            wait=HeldWait(lambda: going, told),
-            recorded=False,
-        )
-        assert set(kept) | set(left.files) == (set() if closed else set(names))
-        return left.files
+        run = Clearing({one: [] for one in names}, {}, all_open, recorded=False)
+        run.kept.update({one: OSError(errno.EBUSY, "in use") for one in names})
+        left = await run.wait(HeldWait(lambda: going, told))
+        assert set(run.kept) | set(left) == (set() if closed else set(names))
+        return left
 
-    monkeypatch.setattr(deleter, "_folder_page", all_open)
     assert await waited() == ()
     assert sum(pages) == 1500 * (TRIES - 1)
 

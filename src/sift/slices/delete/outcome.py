@@ -12,6 +12,10 @@ from sift.kernel.content import Location
 from sift.slices.delete.refusals import why_kept
 from sift.slices.delete.unlinking import heard_by_sift
 
+#: How a delete is meant to be carried out. The safe one is written first and is the default
+#: everywhere a default is offered.
+Mode = Literal["sift", "disk"]
+
 
 @dataclass(frozen=True, slots=True)
 class FolderCleared:
