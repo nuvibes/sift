@@ -887,14 +887,14 @@ describe('on a phone', () => {
 		expect(saysAnything('Show more')).toBe(false);
 	});
 
-	it('puts Edit, the verbs and the details behind the one door, Delete last', () => {
+	it('puts Edit, the verbs and the details behind the one door, Delete off the foot', () => {
 		draw({ options: VERBS, mayEdit: true, record, ondelete: async () => {} });
 		expect(openDoor().map((one) => wordsOn(one))).toEqual([
+			'Delete',
 			'Edit',
 			'Sharing',
 			'Merge into\u2026',
-			'Show the details',
-			'Delete'
+			'Show the details'
 		]);
 	});
 
