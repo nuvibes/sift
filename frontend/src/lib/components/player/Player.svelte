@@ -14,7 +14,7 @@
 	import { keepTheLast } from '$lib/player/snapshot';
 	import { nextLoopMode, type LoopMode } from '$lib/player/loop-modes';
 	import { ACTS, keyOf } from '$lib/player/acts';
-	import { muteEcho, type Echo } from '$lib/theater/echoes';
+	import { muteEcho, skipEcho, type Echo } from '$lib/theater/echoes';
 	import { taken } from '$lib/player/keys';
 	// `seekVideoTo`, because `seekTo` is already this player's prop for where to pick a file up.
 	import { dropWaitingSeek, seekTo as seekVideoTo } from '$lib/player/seek';
@@ -523,7 +523,19 @@
 		video: () => video,
 		watching: () => watching,
 		frame: () => frame,
-		toggle
+		toggle,
+		skip: (seconds) => {
+			seekBy(seconds);
+			echo(skipEcho(seconds));
+		}
+	});
+
+	/* A phone's controls go by themselves only while this plays. */
+	$effect(() => {
+		if (compact || !frame) return;
+		const on = playing;
+		untrack(() => frame.plays(on));
+		return () => frame.plays(false);
 	});
 
 	/* Play or pause from outside, for a frame with its own control: the same press as the bar's. */
@@ -828,7 +840,7 @@
 		onpointermove={(event) => press.drag(event)}
 		onpointerup={(event) => press.view.release(event)}
 		onpointercancel={(event) => press.view.release(event)}
-		onclick={() => press.press()}
+		onclick={(event) => press.press(event)}
 		ondblclick={() => press.pressTwice()}
 	></video>
 

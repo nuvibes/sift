@@ -31,6 +31,7 @@
 	import { toggleShuffle } from '$lib/player/asset-view';
 	import { api, fetchInSession } from '$lib/api/client';
 	import StatsPanel from './StatsPanel.svelte';
+	import { Taps } from './taps';
 	import { type FileFacts } from '$lib/player/facts';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { mini } from '$lib/player/mini.svelte';
@@ -240,6 +241,19 @@
 		view.canMagnify = frame?.isFullscreen === true;
 	});
 
+	/* A phone's finger pinches, pans and double taps the picture, filled or not (`Zoomable.touch`). */
+	const taps = new Taps();
+	let byFinger = false;
+
+	/** Magnified, a finger moves the picture rather than the run. */
+	export function isMagnified(): boolean {
+		return view.magnified;
+	}
+
+	function fingerOf(event: PointerEvent): boolean {
+		return phoneWidth.yes && !compact && event.pointerType === 'touch';
+	}
+
 	/* Fullscreen only. */
 	function onWheel(event: WheelEvent): void {
 		if (!frame?.isFullscreen) return;
@@ -247,15 +261,19 @@
 	}
 
 	function onPointerDown(event: PointerEvent): void {
+		byFinger = fingerOf(event);
+		if (byFinger) return view.touch(event);
 		if (!frame?.isFullscreen) return;
 		view.grab(event);
 	}
 
 	function onPointerMove(event: PointerEvent): void {
+		if (fingerOf(event)) return view.touchMove(event);
 		view.drag(event);
 	}
 
 	function onPointerUp(event: PointerEvent): void {
+		if (fingerOf(event)) return view.touchEnd(event);
 		view.release(event);
 	}
 
@@ -276,6 +294,11 @@
 	}
 
 	function onPress(event: MouseEvent): void {
+		if (byFinger) {
+			frame?.wake();
+			if (taps.count(event) % 2 === 0) view.doubleTap(event);
+			return;
+		}
 		/* The second click of a double-click is not a press. */
 		if (event.detail > 1) return;
 		stepped = false;
@@ -292,6 +315,7 @@
 
 	/** One gesture, one meaning, magnified or not; a step already taken is undone. */
 	function onDoubleClick(): void {
+		if (byFinger) return;
 		forgetTheHeldPress();
 		if (stepped) view.undoStep();
 		stepped = false;
@@ -526,7 +550,10 @@
 		{/key}
 	</div>
 {/if}
-{#if !compact}
+{#if !compact && phoneWidth.yes && !driven}
+	<!-- A still has nothing to play, so on a phone the picture has the height of the player's rows. -->
+	<div class="still-control"><FullscreenButton keyboard="picture" /></div>
+{:else if !compact}
 	<PlayerBar
 		position={0}
 		duration={0}
@@ -634,6 +661,12 @@
 		flex-direction: column;
 		gap: var(--space-2);
 		pointer-events: none;
+	}
+
+	/* A ground of its own, since a glyph alone is lost on a bright picture. */
+	.still-control {
+		border-radius: var(--radius-md);
+		background: var(--sift-scrim);
 	}
 
 	/* Only the box; `align-content` keeps words taller than the stage in its middle. */

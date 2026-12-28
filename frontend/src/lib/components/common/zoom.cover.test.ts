@@ -85,3 +85,115 @@ it('forgets a drag at the next press, at fit too', () => {
 	view.grab(pointer(200, 150));
 	expect(view.panned).toBe(false);
 });
+
+describe('fingers on a phone', () => {
+	/* A 400 by 800 frame, the picture twice as wide as tall: 400 by 200 at fit, its middle 200, 400. */
+	let picture: HTMLElement;
+
+	function draw(element: HTMLElement, own: { width: number; height: number } | null) {
+		const frame = document.createElement('div');
+		frame.getBoundingClientRect = () => new DOMRect(0, 0, 400, 800);
+		frame.append(element);
+		if (element instanceof HTMLImageElement && own) {
+			Object.defineProperty(element, 'naturalWidth', { value: own.width });
+			Object.defineProperty(element, 'naturalHeight', { value: own.height });
+		} else if (element instanceof HTMLCanvasElement && own) Object.assign(element, own);
+		picture = element;
+		view.watch(element);
+	}
+
+	beforeEach(() => draw(document.createElement('img'), { width: 2000, height: 1000 }));
+
+	const finger = (pointerId: number, clientX: number, clientY: number) =>
+		new PointerEvent('pointermove', { pointerId, clientX, clientY, pointerType: 'touch' });
+
+	function pinch(from: [number, number], to: [number, number], y = 400) {
+		view.touch(finger(1, from[0], y));
+		view.touch(finger(2, from[1], y));
+		view.touchMove(finger(1, to[0], y));
+		view.touchMove(finger(2, to[1], y));
+	}
+
+	it('scales the picture as the two part, about the point between them', () => {
+		pinch([250, 350], [200, 400]);
+		expect(view.zoom).toBe(2);
+		/* 100 right of the middle at fit is 200 right of it at twice the size, so it moves 100 back. */
+		expect(view.offset).toBe('-100px 0px');
+	});
+
+	it('goes no further in than the most, nor out past fit', () => {
+		pinch([190, 210], [0, 400]);
+		expect(view.zoom).toBe(8);
+		pinch([0, 400], [199, 201]);
+		expect(view.zoom).toBe(1);
+		expect(view.offset).toBeNull();
+	});
+
+	it('never moves the picture off its own edges, nor at all the way it still fits', () => {
+		view.doubleTap({ clientX: 200, clientY: 400 });
+		view.touch(finger(1, 200, 400));
+		view.touchMove(finger(1, 900, 700));
+		/* 1000 by 500 in 400 by 800: 300 to spare across, none down. */
+		expect(view.offset).toBe('300px 0px');
+	});
+
+	it('moves with one finger only while magnified', () => {
+		view.touch(finger(1, 200, 400));
+		view.touchMove(finger(1, 260, 400));
+		expect(view.offset).toBeNull();
+	});
+
+	it('is held anew by the finger left, without a jump', () => {
+		pinch([150, 250], [100, 300]);
+		view.touchEnd(finger(2, 300, 400));
+		view.touchMove(finger(1, 90, 400));
+		expect(view.zoom).toBe(2);
+		expect(view.offset).toBe('-10px 0px');
+	});
+
+	it('goes the rest of the way when let go of at nearly fit', () => {
+		pinch([100, 300], [95, 305]);
+		expect(view.magnified).toBe(true);
+		view.touchEnd(finger(1, 95, 400));
+		expect(view.magnified).toBe(true);
+		view.touchEnd(finger(2, 305, 400));
+		expect(view.magnified).toBe(false);
+		expect(view.transition).not.toBeNull();
+	});
+
+	it('goes in about the point double tapped, and back to fit on the next', () => {
+		view.doubleTap({ clientX: 240, clientY: 400 });
+		expect(view.zoom).toBe(2.5);
+		expect(view.offset).toBe('-60px 0px');
+		expect(view.transition).not.toBeNull();
+		view.doubleTap({ clientX: 10, clientY: 10 });
+		expect(view.magnified).toBe(false);
+	});
+
+	it('knows a canvas by its own size, and takes a picture not read yet for the whole frame', () => {
+		draw(document.createElement('canvas'), { width: 200, height: 100 });
+		view.doubleTap({ clientX: 200, clientY: 100 });
+		expect(view.offset).toBe('0px 0px');
+		view.reset();
+		draw(document.createElement('img'), null);
+		view.doubleTap({ clientX: 200, clientY: 100 });
+		expect(view.offset).toBe('0px 450px');
+	});
+
+	it('does nothing to a picture with no room, or for a finger that never landed', () => {
+		picture.parentElement!.getBoundingClientRect = () => new DOMRect();
+		view.doubleTap({ clientX: 200, clientY: 400 });
+		pinch([150, 250], [100, 300]);
+		expect(view.magnified).toBe(false);
+		view.touchMove(finger(9, 0, 0));
+		view.touchEnd(finger(9, 0, 0));
+		expect(view.magnified).toBe(false);
+	});
+
+	it('lets go of everything when the picture changes', () => {
+		pinch([150, 250], [100, 300]);
+		view.reset();
+		view.touchMove(finger(1, 0, 400));
+		expect(view.magnified).toBe(false);
+	});
+});

@@ -215,6 +215,29 @@ describe('stepping on a phone', () => {
 		expect(run.stepArrival).toHaveBeenLastCalledWith(sheet(), 'previous');
 	});
 
+	it('moves nothing for a file the finger has already carried in', async () => {
+		open();
+		const carried = handed.props?.oncarried as (way: string) => Promise<boolean>;
+		expect(await carried('next')).toBe(true);
+		expect(run.showAsset).toHaveBeenLastCalledWith('f-next');
+		loaded('f-next');
+		expect(await carried('previous')).toBe(true);
+		expect(run.showAsset).toHaveBeenLastCalledWith('f-before');
+		loaded('f-before');
+
+		expect(run.stepArrival).not.toHaveBeenCalled();
+	});
+
+	it('says there was no file to carry in where the run turns out to end', async () => {
+		run.next = null;
+		open();
+
+		expect(await (handed.props?.oncarried as (way: string) => Promise<boolean>)('next')).toBe(
+			false
+		);
+		expect(run.showAsset).not.toHaveBeenCalled();
+	});
+
 	it('moves nothing at a desk', async () => {
 		phoneWidth.yes = false;
 		open();

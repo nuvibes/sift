@@ -34,6 +34,8 @@ interface StageHandle {
 	wake(): void;
 	/** The pointer is on the controls. Keep them up until it leaves. */
 	hold(event?: PointerEvent): void;
+	/** Whether a clip is playing here: only then do a phone's controls go by themselves. */
+	plays(on: boolean): void;
 	/** A menu the controls opened is up, or has gone: neither clock hides them while one is. */
 	keep(up: boolean): void;
 }

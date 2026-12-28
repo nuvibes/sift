@@ -142,11 +142,16 @@
 	/* A phone's step arrives from the side it came from (`stepArrival`). */
 	let stepping: { to: string; way: SwipeWay } | null = null;
 
-	function stepped(to: string | null, way: SwipeWay): void {
-		if (to === null) return;
-		stepping = phoneWidth.yes ? { to, way } : null;
+	function stepped(to: string | null, way: SwipeWay, carried = false): boolean {
+		if (to === null) return false;
+		stepping = phoneWidth.yes && !carried ? { to, way } : null;
 		reachedByRun = null;
 		showAsset(to);
+		return true;
+	}
+
+	async function steppedByFinger(way: SwipeWay): Promise<boolean> {
+		return stepped(way === 'next' ? await stepForward(id) : stepBack(id), way, true);
 	}
 
 	function loaded(asset: AssetDetail): void {
@@ -250,6 +255,7 @@
 				onloaded={loaded}
 				onnext={forward ? () => void stepForward(id).then((to) => stepped(to, 'next')) : undefined}
 				onprevious={back ? () => stepped(stepBack(id), 'previous') : undefined}
+				oncarried={steppedByFinger}
 				onplayedthrough={playOn ? playedThrough : undefined}
 				reachedByRun={reachedByRun === id}
 				onstarted={started}

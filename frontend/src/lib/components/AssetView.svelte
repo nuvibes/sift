@@ -15,7 +15,7 @@
 	import { askOrganize, type OrganizeAsk } from '$lib/organize/copies';
 	import FileRecordPanel from '$lib/components/FileRecordPanel.svelte';
 	import FileBandRows from '$lib/components/FileBandRows.svelte';
-	import { FileBand } from '$lib/components/file-band.svelte';
+	import { FileBand, PANEL_WAIT_MS } from '$lib/components/file-band.svelte';
 	import { FileHistory } from '$lib/components/file-history.svelte';
 	import {
 		Button,
@@ -34,9 +34,12 @@
 	import { noticeLabel, noticeWords } from '$lib/player/facts';
 	import type { PlaybackPlan } from '$lib/player/playback';
 	import { newSitting } from '$lib/player/sitting.svelte';
-	import { bellsRung, panelPlace, takeRecord } from '$lib/player/asset-view';
+	import { bellsRung, neighboursOf, panelPlace, takeRecord } from '$lib/player/asset-view';
 	import MediaStage from '$lib/components/player/MediaStage.svelte';
-	import { swipeBetween } from '$lib/components/player/swipe';
+	import { swipeBetween, type SwipeWay } from '$lib/components/player/swipe';
+	import { Pages } from '$lib/components/player/pages.svelte';
+	import PagesBeside from '$lib/components/player/PagesBeside.svelte';
+	import { run } from '$lib/player/run.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { finger } from '$lib/components/player/finger.svelte';
 	import Player from '$lib/components/player/Player.svelte';
@@ -59,7 +62,7 @@
 	import { saveToDevice } from '$lib/capture/copy-out';
 	import type { components } from '$lib/api/schema';
 	import { matches, stepAsked } from '$lib/shell/shortcuts';
-	import { reveal } from '$lib/shell/motion.svelte';
+	import { motion, reveal } from '$lib/shell/motion.svelte';
 	import {
 		popoutExpanded,
 		recallInterfaceState,
@@ -78,6 +81,8 @@
 		/** Move to the next or previous item in whatever this was opened from, when there is one. */
 		onnext?: () => void;
 		onprevious?: () => void;
+		/** Step to the file a finger has already carried in; false where there turned out to be none. */
+		oncarried?: (way: SwipeWay) => Promise<boolean>;
 		/** Put this view away, however it is being shown: a stroke down the picture on a phone. */
 		onclose?: () => void;
 		/** Where a clip goes when it plays to its end and "Repeat all" is on. Skips stills. */
@@ -101,6 +106,7 @@
 		onloaded,
 		onnext,
 		onprevious,
+		oncarried,
 		onclose,
 		onplayedthrough,
 		reachedByRun = false,
@@ -322,6 +328,38 @@
 		rememberPopoutExpanded(expanded);
 	}
 
+	/* The files either side, for the finger to carry in; Shuffle draws its next only at the step. */
+	const pages = new Pages();
+	const beside = $derived.by(() => {
+		void run.relisted;
+		return run.shuffle ? { previous: null, next: null } : neighboursOf(id);
+	});
+	onMount(() => () => pages.stop());
+
+	async function letGoOf(way: SwipeWay | 'down' | null): Promise<void> {
+		if (way === 'down') return onclose?.();
+		if (way === null) return pages.back();
+		if (motion.reduced || !oncarried) return (way === 'next' ? onnext : onprevious)?.();
+		const turn = { from: id, to: beside[way], width: window.innerWidth };
+		return pages.turn(way, turn, () => oncarried(way));
+	}
+
+	/* The file turned to is the one drawn, so what its picture says is about it. */
+	const underCover = $derived(pages.covers(id, shownId));
+
+	/** The picture on the stage is up, or is not coming: nothing need wait for it or stand over it. */
+	function pictured(): void {
+		band.pictured();
+		if (underCover) pages.uncover();
+	}
+
+	/* A clip the browser will not start by itself never says it is playing. */
+	$effect(() => {
+		if (!underCover) return;
+		const waited = setTimeout(() => pages.uncover(), PANEL_WAIT_MS);
+		return () => clearTimeout(waited);
+	});
+
 	/* On a phone the stroke steps, so Previous and Next stand down; the sections are a sheet. */
 	const stepButtons = $derived(!(phoneWidth.yes && finger.yes));
 	let detailsOpen = $state(false);
@@ -469,14 +507,14 @@
 			asset = loaded;
 			onloaded?.(loaded);
 			// A hidden file draws no picture, so the panel has none to wait for.
-			if (loaded.concealed) band.pictured();
+			if (loaded.concealed) pictured();
 			/* A still times its own dwell and reports it when left, so a picture counts as viewed. */
 			if (loaded.media_type !== 'video') sitting.start(wanted, panelPlace(wanted));
 		} catch {
 			// A 404 covers both "gone" and "not yours", and says the same thing either way.
 			if (wanted !== id) return;
 			failed = true;
-			band.pictured();
+			pictured();
 		}
 	}
 </script>
@@ -508,12 +546,19 @@
 	<div
 		class="swipe"
 		class:fills={phoneWidth.yes}
-		onerrorcapture={() => band.pictured()}
+		style:--carry={pages.carry}
+		style:--carry-glide={pages.glide}
+		onerrorcapture={(event) => {
+			if (!(event.target as Element).closest('.pages')) pictured();
+		}}
 		{@attach swipeBetween(() => ({
-			live: phoneWidth.yes,
-			next: onnext,
-			previous: onprevious,
-			close: onclose
+			live: phoneWidth.yes && !pages.turning && !shownStill?.isMagnified(),
+			next: onnext !== undefined,
+			previous: onprevious !== undefined,
+			follow: (x, y) => {
+				if (!motion.reduced) pages.follow(x, y);
+			},
+			land: (way) => void letGoOf(way)
 		}))}
 	>
 		<MediaStage
@@ -554,8 +599,8 @@
 						}}
 						{onopen}
 						{onplayedthrough}
-						onstarted={() => (band.pictured(), onstarted?.())}
-						onnoframe={() => band.pictured()}
+						onstarted={() => (pictured(), onstarted?.())}
+						onnoframe={pictured}
 						{seekTo}
 						{place}
 						onplan={(next) => (plan = next)}
@@ -572,11 +617,14 @@
 						durationMs={asset.duration_ms}
 						file={asset}
 						mayNotDraw={asset.browser_may_not_draw}
-						onpicturesize={() => band.pictured()}
+						onpicturesize={pictured}
 						{onopen}
 						{onplayedthrough}
 						{reachedByRun}
 					/>
+				{/if}
+				{#if phoneWidth.yes}
+					<PagesBeside {pages} {beside} up={band.settled === id} />
 				{/if}
 			{/snippet}
 		</MediaStage>
@@ -678,42 +726,42 @@
 								     bar gives each its own square, with Share and Show info between. -->
 								{#if phoneWidth.yes}
 									{#if share}
-										<Tooltip label={share.label}>
-											<Button
-												tone="ghost"
-												icon={share.icon}
-												aria-label={share.label}
-												onclick={() => share.run?.(on)}
-											/>
-										</Tooltip>
+										<Button
+											tone="ghost"
+											icon={share.icon}
+											iconSize={20}
+											onclick={() => share.run?.(on)}
+										>
+											{share.label}
+										</Button>
 									{/if}
 									<MenuButton label="Add this file to">
 										{#snippet trigger({ props })}
-											<Tooltip label="Add to">
-												<Button {...props} tone="ghost" icon="add" aria-label="Add to" />
-											</Tooltip>
+											<Button {...props} tone="ghost" icon="add" iconSize={20}>Add to</Button>
 										{/snippet}
 										<VerbMenuItems verbs={puttable} ids={on} subjectId={file.id} />
 									</MenuButton>
-									<Tooltip label="Show info">
-										<Button
-											tone="ghost"
-											icon="keyboard_double_arrow_up"
-											aria-label="Show info"
-											aria-expanded={detailsOpen}
-											onclick={openDetails}
-										/>
-									</Tooltip>
+									<Button
+										tone="ghost"
+										icon="info"
+										iconSize={20}
+										aria-label="Show info"
+										aria-expanded={detailsOpen}
+										onclick={openDetails}
+									>
+										Info
+									</Button>
 									<MenuButton label="More for this file">
 										{#snippet trigger({ props })}
-											<Tooltip label="More for this file">
-												<Button
-													{...props}
-													tone="ghost"
-													icon="more_vert"
-													aria-label="More for this file"
-												/>
-											</Tooltip>
+											<Button
+												{...props}
+												tone="ghost"
+												icon="more_vert"
+												iconSize={20}
+												aria-label="More for this file"
+											>
+												More
+											</Button>
 										{/snippet}
 										<VerbMenuItems
 											verbs={[
@@ -880,10 +928,16 @@
 		display: contents;
 	}
 
-	/* On a phone it holds the picture, and a sideways stroke reaches the page, not the browser. */
+	/* On a phone it holds the picture, and every finger on it is the page's, never the browser's. */
 	.swipe.fills {
 		display: block;
-		touch-action: pan-y pinch-zoom;
+		touch-action: none;
+	}
+
+	/* What the stage shows goes with the finger (`Pages.carry`), its controls staying where they are. */
+	.swipe.fills :global(.stage > :is(video, img, canvas, .gone, .over, .concealed)) {
+		transform: var(--carry, none);
+		transition: var(--carry-glide, none);
 	}
 
 	/* The player's controls are a finger's width on a phone, like everything else on the screen. */
@@ -892,9 +946,9 @@
 		min-block-size: var(--touch-target);
 	}
 
-	/* A phone's bar: one line of equal columns the width of the screen, as the selection bar's, the
-	   marks' group opened into the row. No gap or inset: seven fingers are more than 320px. A column
-	   grows only for a figure too wide for it. */
+	/* A phone's bar: one line of equal columns the width of the screen, as the selection bar's, each
+	   a glyph over its word, the marks' group opened into the row. No gap or inset: seven fingers are
+	   all but 320px. A column grows only for a word or a figure too wide for it. */
 	.acts.fills {
 		container-type: inline-size;
 		flex-wrap: nowrap;
@@ -917,9 +971,14 @@
 	.acts.fills :global(button) {
 		min-inline-size: min(var(--touch-target), calc(100cqi / 7));
 		min-block-size: var(--touch-target);
+		inline-size: 100%;
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
 		justify-content: center;
 		gap: var(--space-1);
 		padding-inline: 0;
+		font: var(--text-label);
 	}
 
 	/* Everything the Expand control opens, as ONE block the disclosure moves. */

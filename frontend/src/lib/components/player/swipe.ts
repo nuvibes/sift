@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * The one reader of a quick, straight touch stroke: sideways across the viewer steps the run, down
- * a sheet's head puts it away. Touch only, clearly along one axis, never from a control.
+ * The readers of a touch stroke: a quick straight one down a sheet's head puts it away, read as it
+ * ends; one across the viewer or down it carries the file with the finger. Never from a control.
  */
 import type { Attachment } from 'svelte/attachments';
 
@@ -41,17 +41,9 @@ function onAControl(node: HTMLElement, target: EventTarget | null): boolean {
 
 export type SwipeWay = 'next' | 'previous';
 
-/** Left is next. */
-export function readSwipe(dx: number, dy: number, ms: number): SwipeWay | null {
-	const way = readStroke(dx, dy, ms);
-	return way === 'left' ? 'next' : way === 'right' ? 'previous' : null;
-}
-
 interface StrokeTargets {
 	live: boolean;
 	on: Partial<Record<StrokeWay, () => void>>;
-	/** A stroke DOWN counts as a pull from the top even when the browser took it (`pulledDown`). */
-	pull?: boolean;
 }
 
 function atTheTop(target: EventTarget | null): boolean {
@@ -64,9 +56,8 @@ function atTheTop(target: EventTarget | null): boolean {
 /* The click a lifting finger may still produce is swallowed; the element needs `touch-action`. */
 export function strokes(targets: () => StrokeTargets): Attachment<HTMLElement> {
 	return (node) => {
-		type Begun = { x: number; y: number; at: number; pointer: number; top: boolean };
+		type Begun = { x: number; y: number; at: number; pointer: number };
 		let start: Begun | null = null;
-		let taken: Begun | null = null;
 
 		const down = (event: PointerEvent) => {
 			start = null;
@@ -77,10 +68,8 @@ export function strokes(targets: () => StrokeTargets): Attachment<HTMLElement> {
 				x: event.clientX,
 				y: event.clientY,
 				at: event.timeStamp,
-				pointer: event.pointerId,
-				top: atTheTop(event.target)
+				pointer: event.pointerId
 			};
-			taken = null;
 		};
 
 		const up = (event: PointerEvent) => {
@@ -93,7 +82,6 @@ export function strokes(targets: () => StrokeTargets): Attachment<HTMLElement> {
 				event.timeStamp - from.at
 			);
 			if (way === null) return;
-			if (way === 'down' && targets().pull && !from.top) return;
 			const go = targets().on[way];
 			if (!go) return;
 			swallowNextClick(node);
@@ -101,63 +89,144 @@ export function strokes(targets: () => StrokeTargets): Attachment<HTMLElement> {
 		};
 
 		const cancel = () => {
-			taken = start;
 			start = null;
-		};
-
-		/* THE PULL DOWN, read from the touch's end, counting only where nothing could scroll up. */
-		const pulledDown = (event: TouchEvent) => {
-			const from = taken;
-			taken = null;
-			if (from === null || !from.top || !targets().pull) return;
-			const touch = event.changedTouches[0];
-			if (!touch) return;
-			const way = readStroke(
-				touch.clientX - from.x,
-				touch.clientY - from.y,
-				event.timeStamp - from.at
-			);
-			if (way !== 'down') return;
-			const go = targets().on.down;
-			if (!go) return;
-			swallowNextClick(node);
-			go();
 		};
 
 		node.addEventListener('pointerdown', down);
 		node.addEventListener('pointerup', up);
 		node.addEventListener('pointercancel', cancel);
-		node.addEventListener('touchend', pulledDown);
 		return () => {
 			node.removeEventListener('pointerdown', down);
 			node.removeEventListener('pointerup', up);
 			node.removeEventListener('pointercancel', cancel);
-			node.removeEventListener('touchend', pulledDown);
 		};
 	};
 }
 
+/** Before a finger has gone this far it may still be a tap. */
+const CARRY_BEGINS = 10;
+/** The share of the width past which a file let go of is stepped, however slowly it went. */
+const CARRY_SHARE = 1 / 3;
+/** How far back from its furthest a finger comes to have changed its mind. */
+export const TAKEN_BACK = 24;
+/** How far down a slow pull puts the viewer away. */
+export const PULL_DISTANCE = 120;
+/** What a finger's travel is worth where there is nothing that way. */
+const NOTHING_THERE = 0.3;
+
+interface Carried {
+	along: number;
+	across: number;
+	/** The furthest it went the way it is going. */
+	reach: number;
+	ms: number;
+}
+
+/** Whether a file let go of goes on the way it was carried: far enough, or a flick, not taken back. */
+export function goesOn({ along, across, reach, ms }: Carried, enough: number): boolean {
+	const far = Math.abs(along);
+	if (reach - far > TAKEN_BACK) return false;
+	const flick = readStroke(along, across, ms);
+	return far >= enough || flick === 'left' || flick === 'right';
+}
+
 interface SwipeTargets {
 	live: boolean;
-	next?: () => void;
-	previous?: () => void;
-	close?: () => void;
+	/** Whether there is a file that way. */
+	next: boolean;
+	previous: boolean;
+	/** Where the finger has carried the file to, in pixels from where it began. */
+	follow: (x: number, y: number) => void;
+	/** Let go: on to a file, down and away, or null for back where it was. */
+	land: (way: SwipeWay | 'down' | null) => void;
 }
 
 const STEPS_ATTRIBUTE = 'data-steps';
 
-/** Left is next, right previous; down puts the viewer away. */
+/**
+ * The file under the finger: left is next, right previous, down from the top puts the viewer away.
+ * The element needs `touch-action: none`, or the browser takes the finger for a scroll.
+ */
 export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElement> {
-	const heard = strokes(() => {
-		const { live, next, previous, close } = targets();
-		return { live, on: { left: next, right: previous, down: close }, pull: true };
-	});
 	return (node) => {
+		type Held = { x: number; y: number; at: number; pointer: number; top: boolean };
+		let held: Held | null = null;
+		let axis: 'x' | 'y' | null = null;
+		let reach = 0;
+
+		const down = (event: PointerEvent) => {
+			if (event.pointerType !== 'touch') return;
+			/* A second finger is a pinch, and what the first had carried goes back. */
+			if (!event.isPrimary) return drop();
+			held = null;
+			axis = null;
+			reach = 0;
+			if (!targets().live || onAControl(node, event.target)) return;
+			held = {
+				x: event.clientX,
+				y: event.clientY,
+				at: event.timeStamp,
+				pointer: event.pointerId,
+				top: atTheTop(event.target)
+			};
+		};
+
+		/** How far the finger has gone along the axis it took, and off it; null before it took one. */
+		const carried = (event: PointerEvent): Carried | null => {
+			if (held === null || event.pointerId !== held.pointer) return null;
+			const x = event.clientX - held.x;
+			const y = event.clientY - held.y;
+			if (axis === null) {
+				if (Math.max(Math.abs(x), Math.abs(y)) < CARRY_BEGINS) return null;
+				axis = Math.abs(x) >= Math.abs(y) ? 'x' : 'y';
+				if (axis === 'y' && (y < 0 || !held.top)) {
+					held = null;
+					return null;
+				}
+			}
+			const [along, across] = axis === 'x' ? [x, y] : [y, x];
+			reach = Math.max(reach, Math.abs(along));
+			return { along, across, reach, ms: event.timeStamp - held.at };
+		};
+
+		const move = (event: PointerEvent) => {
+			const now = carried(event);
+			if (now === null) return;
+			const { next, previous, follow } = targets();
+			if (axis === 'y') return follow(0, Math.max(0, now.along));
+			const there = now.along < 0 ? next : previous;
+			follow(there ? now.along : now.along * NOTHING_THERE, 0);
+		};
+
+		const up = (event: PointerEvent) => {
+			const now = carried(event);
+			const took = axis;
+			if (event.pointerId === held?.pointer) held = null;
+			if (now === null) return;
+			swallowNextClick(node);
+			const { next, previous, land } = targets();
+			if (took === 'y') return land(now.along > 0 && goesOn(now, PULL_DISTANCE) ? 'down' : null);
+			const way = now.along < 0 ? 'next' : 'previous';
+			const there = way === 'next' ? next : previous;
+			land(there && goesOn(now, window.innerWidth * CARRY_SHARE) ? way : null);
+		};
+
+		const drop = () => {
+			if (held !== null && axis !== null) targets().land(null);
+			held = null;
+		};
+
 		node.setAttribute(STEPS_ATTRIBUTE, '');
-		const stop = heard(node);
+		node.addEventListener('pointerdown', down);
+		node.addEventListener('pointermove', move);
+		node.addEventListener('pointerup', up);
+		node.addEventListener('pointercancel', drop);
 		return () => {
 			node.removeAttribute(STEPS_ATTRIBUTE);
-			stop?.();
+			node.removeEventListener('pointerdown', down);
+			node.removeEventListener('pointermove', move);
+			node.removeEventListener('pointerup', up);
+			node.removeEventListener('pointercancel', drop);
 		};
 	};
 }
@@ -165,7 +234,8 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 export const STEP_TRAVEL = 24;
 
 /**
- * The stepped-to file arrives from the side the finger sent it, at `fast`; reduced motion fades.
+ * A file stepped to by a key arrives from its own side, at `fast`; reduced motion fades. One a
+ * finger carried is already there (`Pages`).
  */
 export function stepArrival(within: Element | null, way: SwipeWay): Promise<void> {
 	const box = within?.querySelector(`[${STEPS_ATTRIBUTE}]`) ?? null;

@@ -27,8 +27,20 @@
 </script>
 
 <div class="detail-controls">
-	<Heart favorite={judged.favorite} onchange={judged.setFavorite} size={20} />
-	<RatingChip rating={judged.rating} onchange={judged.setRating} size={20} label="This file" />
+	<!-- A phone's bar has no tooltips, so each mark there wears its word. -->
+	<Heart
+		favorite={judged.favorite}
+		onchange={judged.setFavorite}
+		size={20}
+		words={phoneWidth.yes ? 'Favorite' : undefined}
+	/>
+	<RatingChip
+		rating={judged.rating}
+		onchange={judged.setRating}
+		size={20}
+		label="This file"
+		words={phoneWidth.yes ? 'Rate' : undefined}
+	/>
 	<!--
 	The O counter: a quiet `Button` with a glyph and a number, drawn at nought too, pressed as the
 	heart is (`mark-press`). A press is one more; the right-click menu (a sheet on a phone) holds the rest.

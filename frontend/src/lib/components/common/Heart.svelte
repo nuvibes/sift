@@ -27,9 +27,11 @@
 		size?: 16 | 18 | 20;
 		/** On a dark disc of its own, for a heart drawn over a picture. */
 		grounded?: boolean;
+		/** A word under the mark, on a phone's bar. */
+		words?: string;
 	}
 
-	let { favorite, onchange, size = 18, grounded = false }: Props = $props();
+	let { favorite, onchange, size = 18, grounded = false, words }: Props = $props();
 
 	/* The kick when it becomes a favourite, keyed on the change so a drawn wall does not pulse. */
 	let popped = $state(false);
@@ -81,6 +83,7 @@
 	aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'}
 >
 	<Icon name="favorite" filled={favorite} {size} />
+	{#if words}<span class="words">{words}</span>{/if}
 </button>
 
 <style>
@@ -97,6 +100,11 @@
 
 	.heart.on {
 		color: var(--sift-heart);
+	}
+
+	/* The word keeps its ink; the glyph alone says it is on. */
+	.words {
+		color: var(--sift-ink);
 	}
 
 	.heart:focus-visible {

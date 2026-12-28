@@ -13,6 +13,35 @@ const A_PRESS_NOT_A_DRAG = 4;
 /** A stepped zoom's animation, `--dur-slow`'s number. */
 const GLIDE_MS = 320;
 
+/** Where a double tap takes a picture, and a second one brings it back from. */
+const TAP_ZOOM = 2.5;
+
+/** Let go of within this of fit, a pinched picture goes the rest of the way. */
+const NEARLY_FIT = 1.1;
+
+interface Point {
+	x: number;
+	y: number;
+}
+
+/** The picture at fit, off its frame, since its own box is mid-glide or a frame behind the state. */
+interface Fit {
+	middle: Point;
+	room: { width: number; height: number };
+	/** What is drawn in the room: less than all of it for a picture of another shape. */
+	shown: { width: number; height: number };
+}
+
+/** The fingers as they took hold, and how the picture stood. */
+interface Hold {
+	middle: Point;
+	/** How far apart two fingers are; null for one, which only moves it. */
+	spread: number | null;
+	zoom: number;
+	panX: number;
+	panY: number;
+}
+
 interface Grab {
 	x: number;
 	y: number;
@@ -37,6 +66,9 @@ export class Zoomable {
 	/** Whether the pointer moved far enough during the last press to have been a drag. */
 	#panned = false;
 	#glideTimer: ReturnType<typeof setTimeout> | null = null;
+	/* The fingers down on it, by pointer, and the picture as they hold it. */
+	readonly #fingers = new Map<number, Point>();
+	#hold: Hold | null = null;
 
 	/** Whether a stepped zoom is animating; only a step animates. */
 	gliding = $state(false);
@@ -153,6 +185,8 @@ export class Zoomable {
 		this.#grabbed = null;
 		this.#panned = false;
 		this.#beforeStep = null;
+		this.#fingers.clear();
+		this.#hold = null;
 		/* Not animated: a new picture arriving must not show the last one shrinking. */
 		this.#stopGliding();
 	}
@@ -238,4 +272,97 @@ export class Zoomable {
 		}
 		return true;
 	}
+
+	/* --- Fingers: two scale it about the point between them, one moves it once it is magnified. */
+
+	touch(event: PointerEvent): void {
+		this.#fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+		this.#takeHold();
+	}
+
+	touchMove(event: PointerEvent): void {
+		if (!this.#fingers.has(event.pointerId)) return;
+		this.#fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+		const [now, from, fit] = [this.#held(), this.#hold, this.#fit()];
+		if (now === null || from === null || fit === null) return;
+		if (now.spread === null && !this.magnified) return;
+		this.#stopGliding();
+		const growth = now.spread === null || !from.spread ? 1 : now.spread / from.spread;
+		this.#place(fit, from, from.zoom * growth, now.middle);
+	}
+
+	/** A finger lifted; whichever is left takes hold anew, so the picture does not jump to it. */
+	touchEnd(event: PointerEvent): void {
+		if (!this.#fingers.delete(event.pointerId)) return;
+		this.#takeHold();
+		if (this.#fingers.size === 0 && this.magnified && this.zoom < NEARLY_FIT) this.#home();
+	}
+
+	/** A double tap: in about the point tapped, or back to fit from any zoom. */
+	doubleTap({ clientX: x, clientY: y }: { clientX: number; clientY: number }): void {
+		if (this.magnified) return this.#home();
+		const fit = this.#fit();
+		if (fit === null) return;
+		const from = { middle: { x, y }, zoom: 1, panX: 0, panY: 0 };
+		this.#place(fit, from, TAP_ZOOM, from.middle);
+		this.#glide();
+	}
+
+	#home(): void {
+		this.zoom = 1;
+		this.panX = 0;
+		this.panY = 0;
+		this.#glide();
+	}
+
+	#takeHold(): void {
+		this.#hold = this.#held();
+	}
+
+	#held(): Hold | null {
+		const [first, second] = this.#fingers.values();
+		if (!first) return null;
+		const stood = { zoom: this.zoom, panX: this.panX, panY: this.panY };
+		if (!second) return { middle: first, spread: null, ...stood };
+		return {
+			middle: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+			spread: Math.hypot(first.x - second.x, first.y - second.y),
+			...stood
+		};
+	}
+
+	/** Keep what was under `from.middle` under `to`, at the new zoom. */
+	#place(fit: Fit, from: Omit<Hold, 'spread'>, zoom: number, to: Point): void {
+		this.zoom = Math.min(MAX_ZOOM, Math.max(1, zoom));
+		const growth = this.zoom / from.zoom;
+		const x = to.x - fit.middle.x - (from.middle.x - fit.middle.x - from.panX) * growth;
+		const y = to.y - fit.middle.y - (from.middle.y - fit.middle.y - from.panY) * growth;
+		const spareX = Math.max(0, (fit.shown.width * this.zoom - fit.room.width) / 2);
+		const spareY = Math.max(0, (fit.shown.height * this.zoom - fit.room.height) / 2);
+		this.panX = Math.min(spareX, Math.max(-spareX, x));
+		this.panY = Math.min(spareY, Math.max(-spareY, y));
+	}
+
+	#fit(): Fit | null {
+		const room = this.#element?.parentElement?.getBoundingClientRect();
+		if (!room || room.width === 0 || room.height === 0) return null;
+		const own = pixelsOf(this.#element);
+		const scale = own ? Math.min(room.width / own.width, room.height / own.height) : 1;
+		return {
+			middle: { x: room.left + room.width / 2, y: room.top + room.height / 2 },
+			room,
+			shown: own ? { width: own.width * scale, height: own.height * scale } : room
+		};
+	}
+}
+
+/** The picture's own size, or null while it has none. */
+function pixelsOf(element: HTMLElement | null): { width: number; height: number } | null {
+	const [width, height] =
+		element instanceof HTMLImageElement
+			? [element.naturalWidth, element.naturalHeight]
+			: element instanceof HTMLCanvasElement
+				? [element.width, element.height]
+				: [0, 0];
+	return width > 0 && height > 0 ? { width, height } : null;
 }

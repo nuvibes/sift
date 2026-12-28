@@ -13,6 +13,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import StillHarness from './StillHarness.svelte';
 import { forgetHeic } from './heic';
 import { mini } from '$lib/player/mini.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { noServerAt } from '../../../test-setup';
 
 /* Left unanswered on purpose: the settings, read on the way past. */
@@ -949,5 +950,98 @@ describe('a picture this browser cannot draw', () => {
 
 		expect(host.textContent).toContain("Sift can't reach this file");
 		expect(host.textContent).not.toContain("This browser can't show this kind of picture");
+	});
+});
+
+describe('a picture on a phone', () => {
+	beforeEach(() => {
+		phoneWidth.yes = true;
+	});
+	afterEach(() => {
+		phoneWidth.yes = false;
+		delete (globalThis as { ImageDecoder?: unknown }).ImageDecoder;
+	});
+
+	function drawn(): HTMLElement {
+		const picture = render().querySelector('img')!;
+		picture.parentElement!.getBoundingClientRect = () => new DOMRect(0, 0, 400, 800);
+		return picture;
+	}
+
+	function send(on: Element, type: string, x: number, more: PointerEventInit = {}) {
+		on.dispatchEvent(
+			new PointerEvent(type, {
+				bubbles: true,
+				pointerType: 'touch',
+				pointerId: 1,
+				clientX: x,
+				clientY: 400,
+				...more
+			})
+		);
+		flushSync();
+	}
+
+	function tap(on: Element, x = 200) {
+		for (const type of ['pointerdown', 'pointerup', 'click']) send(on, type, x);
+	}
+
+	it('has the full screen press alone, and none of the rows of a player', () => {
+		render();
+		expect(host.querySelector('.player-bar')).toBeNull();
+		expect([...host.querySelectorAll('button')].map((one) => one.ariaLabel)).toEqual([
+			'Full screen'
+		]);
+	});
+
+	it('keeps the bar for a GIF, which plays', () => {
+		(globalThis as { ImageDecoder?: unknown }).ImageDecoder = class {};
+		render('g-1', { mediaType: 'gif' });
+		expect(host.querySelector('.player-bar')).not.toBeNull();
+		expect(host.querySelector('.still-control')).toBeNull();
+	});
+
+	it('is magnified by a double tap and not by one, and back by the next', () => {
+		const picture = drawn();
+		tap(picture);
+		expect(picture.style.scale).toBe('');
+		tap(picture);
+		expect(picture.style.scale).toBe('2.5');
+		tap(picture);
+		expect(picture.style.scale).toBe('2.5');
+		tap(picture);
+		expect(picture.style.scale).toBe('');
+	});
+
+	it('leaves full screen to its own press', () => {
+		const picture = drawn();
+		const fill = vi.fn();
+		(host.querySelector('.stage') as HTMLElement).requestFullscreen = fill;
+		send(picture, 'pointerdown', 200);
+		picture.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		expect(fill).not.toHaveBeenCalled();
+		host.querySelector('button')!.click();
+		expect(fill).toHaveBeenCalledOnce();
+	});
+
+	it('is pinched larger with two fingers and moved with the one left', () => {
+		const picture = drawn();
+		send(picture, 'pointerdown', 150);
+		send(picture, 'pointerdown', 250, { pointerId: 2 });
+		send(picture, 'pointermove', 100);
+		send(picture, 'pointermove', 300, { pointerId: 2 });
+		expect(picture.style.scale).toBe('2');
+		send(picture, 'pointerup', 300, { pointerId: 2 });
+		send(picture, 'pointermove', 60);
+		expect(picture.style.translate).toBe('-40px 0px');
+	});
+
+	it('keeps the desk gestures for a mouse', () => {
+		const picture = drawn();
+		const fill = vi.fn();
+		(host.querySelector('.stage') as HTMLElement).requestFullscreen = fill;
+		send(picture, 'pointerdown', 200, { pointerType: 'mouse' });
+		picture.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		expect(fill).toHaveBeenCalledOnce();
 	});
 });

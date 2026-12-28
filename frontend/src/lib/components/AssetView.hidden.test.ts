@@ -727,8 +727,10 @@ describe('on a phone', () => {
 		const acts = await bar();
 
 		expect(acts.querySelector('[aria-label="Show info"]')).not.toBeNull();
-		expect(acts.querySelector('[aria-label="Share"]')).not.toBeNull();
 		expect(acts.querySelector('[aria-label="More for this file"]')).not.toBeNull();
+		expect(
+			[...acts.querySelectorAll('button :is(.words, .label)')].map((one) => one.textContent?.trim())
+		).toEqual(['Favorite', 'Rate', '0', 'Share', 'Add to', 'Info', 'More']);
 		expect(host.textContent).not.toContain('Expand');
 		expect(host.querySelector('.fold')).toBeNull();
 	});

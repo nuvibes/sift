@@ -4,13 +4,14 @@
  * way onward, since next and previous belong to the stage rather than the video's controls.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount } from 'svelte';
 import MediaStage from './MediaStage.svelte';
 // The component's own text, for the one check below that has to read the stylesheet rather than a
 // rendered element. `?raw` is the bundler's way of asking for a file as a string.
 import stageSource from './MediaStage.svelte?raw';
 import StageHarness from './StageHarness.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 let host: HTMLElement;
 
@@ -369,5 +370,68 @@ describe('a menu the controls opened', () => {
 			vi.useRealTimers();
 			vi.unstubAllGlobals();
 		}
+	});
+});
+
+describe("a phone's controls", () => {
+	let stage: HTMLElement;
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		phoneWidth.yes = true;
+		host = document.createElement('div');
+		document.body.append(host);
+		mount(StageHarness, { target: host });
+		flushSync();
+		stage = host.querySelector('.stage') as HTMLElement;
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		phoneWidth.yes = false;
+	});
+
+	const press = (what: string) => {
+		(stage.querySelector(`.probe-${what}`) as HTMLElement).click();
+		flushSync();
+	};
+	const after = (ms: number) => {
+		vi.advanceTimersByTime(ms);
+		flushSync();
+		return stage.classList.contains('resting');
+	};
+	const touch = (type: string, pointerType = 'touch') => {
+		stage.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true }));
+		flushSync();
+	};
+
+	it('go three seconds into a clip that plays, and come back as it stops', () => {
+		press('plays');
+		expect(after(2999)).toBe(false);
+		expect(after(1)).toBe(true);
+		press('stops');
+		expect(after(60_000)).toBe(false);
+	});
+
+	it('stay over anything that is not playing', () => {
+		press('wake');
+		expect(after(60_000)).toBe(false);
+	});
+
+	it('are not brought back or sent off by a finger on its way across', () => {
+		press('plays');
+		after(3000);
+		for (const type of ['pointerenter', 'pointermove', 'pointerleave']) touch(type);
+		expect(stage.classList.contains('resting')).toBe(true);
+		press('wake');
+		touch('pointerleave');
+		expect(after(2000)).toBe(false);
+		touch('pointermove', 'mouse');
+		expect(after(2999)).toBe(false);
+	});
+
+	it('are left to the pointer in a wide window', () => {
+		phoneWidth.yes = false;
+		press('plays');
+		expect(after(60_000)).toBe(false);
 	});
 });

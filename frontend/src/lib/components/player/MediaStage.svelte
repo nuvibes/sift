@@ -11,6 +11,7 @@
 	import { setStage } from './stage.svelte';
 	import { enterFullscreen } from './fullscreen';
 	import { screenChanges } from './motion';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 	interface Props {
 		media: Snippet;
@@ -28,6 +29,7 @@
 	let { media, notice, asset }: Props = $props();
 
 	const IDLE_MS = 2500;
+	const PHONE_IDLE_MS = 3000;
 
 	const NOTICE_IDLE_MS = 5000;
 
@@ -40,8 +42,10 @@
 	let idleTimer: ReturnType<typeof setTimeout> | null = null;
 	let noticeUp = $state(true);
 	let noticeTimer: ReturnType<typeof setTimeout> | null = null;
-	/* A touch screen has no pointer to rest, so its bar never hides. Read once on mount. */
+	/* A touch screen has no pointer to rest, so its bar hides only on a phone, over a clip that is
+	   playing, where a tap brings it back. Read once on mount. */
 	let hoverCapable = false;
+	let playing = false;
 	/* A menu the controls opened is up. The page shield under it reads to the stage as the pointer
 	   leaving, so neither clock may run until the menu has gone. */
 	let kept = false;
@@ -58,9 +62,19 @@
 		if (idleTimer) clearTimeout(idleTimer);
 		if (noticeTimer) clearTimeout(noticeTimer);
 		if (kept) return;
-		if (!(isFullscreen || filling) && !hoverCapable) return;
-		idleTimer = setTimeout(() => (controlsUp = false), IDLE_MS);
+		if (!(isFullscreen || filling) && !hoverCapable && !(phoneWidth.yes && playing)) return;
+		idleTimer = setTimeout(() => (controlsUp = false), phoneWidth.yes ? PHONE_IDLE_MS : IDLE_MS);
 		noticeTimer = setTimeout(() => (noticeUp = false), NOTICE_IDLE_MS);
+	}
+
+	/* On a phone a finger on the picture is a stroke, a pinch or a tap, and only the tap wakes it. */
+	function moved(event: PointerEvent) {
+		if (!(phoneWidth.yes && event.pointerType === 'touch')) wake();
+	}
+
+	function plays(on: boolean) {
+		playing = on;
+		if (phoneWidth.yes) wake();
 	}
 
 	/*
@@ -76,7 +90,7 @@
 
 	function left(event?: PointerEvent) {
 		/* A finger lifting is not looking away: on a phone the bar stays. */
-		if (event?.pointerType === 'touch' && !(isFullscreen || filling)) return;
+		if (event?.pointerType === 'touch' && (phoneWidth.yes || !(isFullscreen || filling))) return;
 		if (kept) return;
 		if (idleTimer) clearTimeout(idleTimer);
 		if (leftTimer) clearTimeout(leftTimer);
@@ -139,6 +153,7 @@
 		toggleFullscreen,
 		wake,
 		hold,
+		plays,
 		keep
 	});
 
@@ -169,8 +184,8 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 	class:pointed
 	bind:this={stage}
 	use:screenChanges={{ key: filling }}
-	onpointermove={wake}
-	onpointerenter={wake}
+	onpointermove={moved}
+	onpointerenter={moved}
 	onpointerleave={left}
 	ondragstart={(event) => {
 		if (asset) dragOut(event, asset);
@@ -286,7 +301,7 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 	}
 
 	@media (hover: none) {
-		.stage:not(.fullscreen) :global(.player-progress) {
+		.stage:not(.fullscreen):not(.resting) :global(.player-progress) {
 			opacity: 0;
 		}
 	}
@@ -389,6 +404,14 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 
 	.stage.resting :global(.player-edge) > :global(*) {
 		pointer-events: none;
+	}
+
+	/* A finger points at nothing, so a phone's still keeps its one press in sight in the window. */
+	@media (max-width: 767px) {
+		.stage:not(.fullscreen) :global(.still-control) {
+			opacity: 1;
+			pointer-events: auto;
+		}
 	}
 
 	.stage.resting {

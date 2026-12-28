@@ -4,7 +4,7 @@ import { swipeBetween } from './swipe';
 
 let stop: (() => void) | void;
 let node: HTMLElement;
-const next = vi.fn();
+const land = vi.fn();
 const clicked = vi.fn();
 
 beforeEach(() => {
@@ -12,7 +12,13 @@ beforeEach(() => {
 	node = document.body.appendChild(document.createElement('div'));
 	node.append(document.createElement('img'));
 	node.addEventListener('click', clicked);
-	stop = swipeBetween(() => ({ live: true, next }))(node);
+	stop = swipeBetween(() => ({
+		live: true,
+		next: true,
+		previous: true,
+		follow: () => {},
+		land
+	}))(node);
 });
 afterEach(() => {
 	stop?.();
@@ -41,7 +47,7 @@ const click = () => (node.firstElementChild as HTMLElement).click();
 
 it('takes the click that comes with the stroke, and only that one', () => {
 	stroke();
-	expect(next).toHaveBeenCalledOnce();
+	expect(land).toHaveBeenCalledExactlyOnceWith('next');
 
 	click();
 	expect(clicked).not.toHaveBeenCalled();

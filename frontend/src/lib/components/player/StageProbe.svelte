@@ -21,4 +21,7 @@
 
 <button type="button" class="probe-keep" onclick={() => frame?.keep(true)}>keep</button>
 <button type="button" class="probe-release" onclick={() => frame?.keep(false)}>release</button>
+<button type="button" class="probe-plays" onclick={() => frame?.plays(true)}>plays</button>
+<button type="button" class="probe-stops" onclick={() => frame?.plays(false)}>stops</button>
+<button type="button" class="probe-wake" onclick={() => frame?.wake()}>wake</button>
 <span class="probe-has-frame">{frame ? 'yes' : 'no'}</span>

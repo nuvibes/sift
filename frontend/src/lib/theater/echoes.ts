@@ -2,6 +2,7 @@
  * a wall. The count lets a badge show again for a press that changed nothing. */
 import type { IconName } from '$lib/design/icons';
 import { ACTS } from '$lib/player/acts';
+import { SKIP_SECONDS } from '$lib/player/skip';
 
 /** What a key just did: the glyph, the words, and the number worth knowing. */
 export interface Echo {
@@ -69,8 +70,10 @@ export function playEcho(paused: boolean): Echo {
 
 /** The seek keys: which way, and how far. */
 export function skipEcho(by: number): Echo {
+	/* The 5 is drawn into the glyph, so a longer skip wears the plain one. */
+	const five = Math.abs(by) === SKIP_SECONDS;
 	return {
-		icon: by < 0 ? 'replay_5' : 'forward_5',
+		icon: by < 0 ? (five ? 'replay_5' : 'fast_rewind') : five ? 'forward_5' : 'fast_forward',
 		label: by < 0 ? 'Back' : 'Forward',
 		detail: `${by > 0 ? '+' : ''}${by}s`
 	};
