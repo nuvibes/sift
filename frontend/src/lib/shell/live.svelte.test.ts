@@ -6,6 +6,7 @@ import {
 	assetState,
 	downloadChanges,
 	jobChanges,
+	jobEnds,
 	libraryChanges,
 	mine,
 	settingChanges
@@ -102,6 +103,17 @@ describe('each subject reaching what it is for', () => {
 		feed.apply(said(['settings']));
 
 		expect(settingChanges.generation).toBe(before + 1);
+	});
+
+	it('rings the bell of a task that ended, and not the one the whole queue moves', () => {
+		/* Activity reads again at once on this one, and at its own pace on the other. */
+		const { generation: moved } = jobChanges;
+		const { generation: ended } = jobEnds;
+
+		feed.apply(said(['ended']));
+
+		expect(jobEnds.generation).toBe(ended + 1);
+		expect(jobChanges.generation).toBe(moved);
 	});
 
 	it("rings the bell for a list that is this account's own", () => {
