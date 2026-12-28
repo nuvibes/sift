@@ -44,6 +44,7 @@
 	} from '$lib/entity/related.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { CollectionTags } from './chips.svelte';
 	import EmptyCollection from './EmptyCollection.svelte';
 	import PhoneFiles from './PhoneFiles.svelte';
 	import RemoveFiles from './RemoveFiles.svelte';
@@ -79,7 +80,6 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { isMissing } from '$lib/api/client';
 	import { thumbUrl } from '$lib/entity/art';
-	import { entityTags } from '$lib/entity/entity-tags.svelte';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
 	import { deleteFromPage } from '$lib/entity/delete-from-page';
@@ -526,9 +526,10 @@
 	}
 
 	/* The tags on this Collection, as every other kind of thing carries them. */
+	const chips = new CollectionTags();
 	$effect(() => {
-		entityTags.forget();
-		void entityTags.load('collections', id);
+		const wanted = id;
+		untrack(() => void chips.read(wanted));
 	});
 
 	/* This account's own opinion of the collection. */
@@ -552,17 +553,11 @@
 		}
 	}
 
-	const chipsForHeader = $derived(entityTags.items.map((tag) => ({ id: tag.id, name: tag.name })));
+	const chipsForHeader = $derived(chips.held.map((tag) => ({ id: tag.id, name: tag.name })));
 
-	async function setTag(tagId: string, add: boolean) {
-		try {
-			await entityTags.set('collections', id, tagId, add);
-		} catch (error) {
-			toasts.show(add ? "That tag couldn't be added" : "That tag couldn't be removed", {
-				tone: 'error',
-				failure: error
-			});
-		}
+	function setTag(tagId: string, add: boolean) {
+		const one = id;
+		return chips.set(one, tagId, add, () => here.about(one));
 	}
 
 	/* Re-read immediately: the header's own Hide or Stop hiding is drawn off the row it holds. */
