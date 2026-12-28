@@ -163,6 +163,28 @@ describe('a drag from a Sift on another computer', () => {
 		expect(shareAnswers.touched).toEqual([]);
 	});
 
+	it('never touches an allowed share that is administrative or off the home network', async () => {
+		const host = 'example.com';
+		saved = [
+			{ origin: AWAY, share: '\\\\nas\\admin$' },
+			{ origin: AWAY, share: `\\\\${host}\\media` }
+		];
+		const refused = ['\\\\nas\\admin$\\holiday.mp4', `\\\\${host}\\media\\a.mp4`];
+		for (const [at, named] of refused.entries()) {
+			shareAnswers.reached.add(named);
+			notePress(sender.sender as object);
+			fetchAnswers.push(
+				reply({ path: null, shared_path: named, filename: 'holiday.mp4', size_bytes: 4 })
+			);
+			expect(await ipcRenderer.invoke(START_DRAG, `A${at}`)).toBe('dragged');
+			await settle();
+		}
+
+		expect(shareAnswers.touched).toEqual([]);
+		expect(addon.calls.some((one) => one.verb === 'startDrag')).toBe(false);
+		expect(dialogCalls).toEqual([]);
+	});
+
 	it('uses the share once somebody said yes, and keeps the answer for that server only', async () => {
 		shareAnswers.reached.add(FILE);
 		dialogAnswers.push(YES);
