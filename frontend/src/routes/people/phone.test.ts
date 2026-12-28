@@ -120,6 +120,9 @@ async function press(index: number) {
 	await settle();
 }
 
+/* A whole wall is mounted, some tests more than once: seconds on a loaded runner. */
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('the People wall on a phone', () => {
 	it('goes to the first name under a letter, and past the last one to the end', async () => {
 		people.sort = 'name_az';

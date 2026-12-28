@@ -43,7 +43,7 @@ describe('the verbs of the request client', () => {
 
 		const file = await api.postForFile('/diagnosis/report', { since: 3 });
 
-		expect(file).toBeInstanceOf(Blob);
+		expect(file.type).toBe('application/zip');
 		expect(await file.text()).toBe('PK-made-up');
 		const [, sent] = fetch.mock.calls[0];
 		expect(sent?.method).toBe('POST');
