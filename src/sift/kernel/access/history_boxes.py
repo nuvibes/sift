@@ -305,7 +305,7 @@ async def _joined_usernames(held: _Held, at: int, box_id: str) -> tuple[list[Lin
         name = say.thing(
             "username",
             str(one["id"]),
-            str(one["name"]),
+            say.name_of("username", one["name"]),
             href=say.username_opens(str(one["id"]), owner),
         )
         where = (

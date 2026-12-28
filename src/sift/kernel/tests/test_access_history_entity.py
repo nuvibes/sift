@@ -205,6 +205,13 @@ async def test_a_run_s_usernames_removed_since_are_counted_not_named_bare(
     assert said == "3 usernames (quillmoss on Quillhouse and 2 since removed)"
     assert "wrenna" not in said
 
+    await temp_db.execute("UPDATE usernames SET name = ''")
+    fields = await filled_named(temp_db, "person", person, BOX, at=AT, stored='{"accounts": 3}')
+
+    assert fields is not None
+    said = text_of(filled_field(fields[0]))
+    assert said == "3 usernames (a username on Quillhouse and 2 since removed)"
+
 
 async def test_the_newest_line_of_each_thing_is_read_together_from_both_sides(
     temp_db: Database, actors: Actors
