@@ -432,7 +432,8 @@ function doneOf(
 	return left > 0 || declared.time_unknown === COUNTING_THE_LIBRARY ? '' : UP_TO_DATE;
 }
 
-/** A pass's products' left-out files, and the When of the task it runs as. */
+/** A pass's products' left-out files, and the When of the task it runs as: of several tasks,
+ * the one they share, or none where they differ. */
 function aroundOf(
 	family: string,
 	declared: NonNullable<JobsPage['families']>[string],
@@ -440,11 +441,14 @@ function aroundOf(
 ): { leftOutOf: string[]; leftOut: number; when: string | undefined } {
 	const count = (one: string) => around.leftOut?.[one] ?? 0;
 	const leftOutOf = (LEFT_OUT_OF[family] ?? []).filter((one) => count(one) > 0);
-	const task = declared.task || declared.runs?.[0]?.task || family;
+	const runs = declared.runs ?? [];
+	const tasks =
+		declared.task || runs.length === 0 ? [declared.task || family] : runs.map((run) => run.task);
+	const whens = new Set(tasks.map((one) => around.whens?.[one]));
 	return {
 		leftOutOf,
 		leftOut: leftOutOf.reduce((sum, one) => sum + count(one), 0),
-		when: around.whens?.[task]
+		when: whens.size === 1 ? [...whens][0] : undefined
 	};
 }
 
@@ -527,7 +531,8 @@ interface How {
 	failed: number;
 	waiting: number;
 	leftOut: number;
-	/** The task's When (`work`, `quiet`, `press`), where the task list has said. */
+	/** The task's When (`work`, `quiet`, `press`), where the task list has said and the pass's
+	 * tasks agree. */
 	when?: string;
 }
 
@@ -558,7 +563,12 @@ function nowWord(declared: JobsPage['families'][string], how: How): string {
 	if (how.outstanding > 0) return inProgress(declared.running ?? 0);
 	if (how.failed > 0) return failedWord(how.failed);
 	if (how.idle && how.waiting === 0) return UP_TO_DATE;
-	if (how.idle) return COPY.waiting(how.waiting, 'press') ?? LABELS.queued;
+	/* Nothing on its way is about these files, so of the Whens only a press's says what starts
+	   them: under any other they are counted, and no import or quiet hour is promised. */
+	if (how.idle) {
+		const starts = how.when === 'press' ? how.when : undefined;
+		return COPY.waiting(how.waiting, starts) ?? LABELS.queued;
+	}
 	// Nothing under way: what is queued, and by its When what starts it.
 	return COPY.waiting(how.waiting, how.when) ?? LABELS.queued;
 }

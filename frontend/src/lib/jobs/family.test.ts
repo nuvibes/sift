@@ -590,12 +590,13 @@ describe('the bar, which is done over what wants doing', () => {
 	it('says files only a press starts as the state, the same from either count of them', () => {
 		/* Smart Search with 47 files nothing is queued or on its way for: they start only when its
 		   task is run, so the pass has nothing to start by itself. */
-		const rest = (waiting: number, forTask: number, outstanding = 0) =>
+		const rest = (waiting: number, forTask: number, outstanding = 0, when = 'press') =>
 			passes(
 				page(
 					{
 						semantic: {
 							label: 'Smart Search',
+							task: 'smart-search',
 							outstanding,
 							waiting,
 							waiting_for_task: forTask,
@@ -605,7 +606,7 @@ describe('the bar, which is done over what wants doing', () => {
 					},
 					{}
 				),
-				{ whens: { 'smart-search': 'work' } }
+				{ whens: { 'smart-search': when } }
 			)[0];
 
 		/* Not up to date: the files wait, and the press is what for. Said in the Status column, the
@@ -638,7 +639,7 @@ describe('the bar, which is done over what wants doing', () => {
 			resting.when
 		]);
 		// Files on their way (being imported) still start by themselves: the state says so.
-		expect(rest(83, 47).now).toBe('83 queued');
+		expect(rest(83, 47, 0, 'work').now).toBe('83 queued: runs as files are imported');
 		// Work queued or running is in progress, whatever of it waits for its task.
 		expect(rest(94, 6, 88).now).toBe('In progress');
 		expect(rest(6, 6, 3).when).not.toMatch(/waiting|Nothing/);
@@ -667,6 +668,63 @@ describe('the bar, which is done over what wants doing', () => {
 			'running',
 			true
 		]);
+	});
+
+	it.each([
+		['work', '47 queued'],
+		['quiet', '47 queued'],
+		['mixed', '47 queued'],
+		[undefined, '47 queued'],
+		['press', '47 queued: runs only when you press Run now']
+	])(
+		'says a press starts the files nothing is queued for only under that When: %s',
+		(when, said) => {
+			/* Nor that they run as files are imported: nothing on its way is about them. */
+			const [one] = passes(
+				page(
+					{
+						identify: {
+							label: 'Identify',
+							task: 'identify',
+							outstanding: 0,
+							waiting: 47,
+							waiting_for_task: 47,
+							done: 53,
+							total: 100
+						} as Partial<Family>
+					},
+					{}
+				),
+				{ whens: when ? { identify: when } : {} }
+			);
+			expect([one.now, one.tone, one.when]).toEqual([said, 'plain', '']);
+		}
+	);
+
+	it('says no When for a pass of two tasks that run at different times', () => {
+		const said = (generate: string, music: string) =>
+			passes(
+				page(
+					{
+						fingerprint: {
+							label: 'Fingerprint',
+							runs: [
+								{ task: 'generate', parts: ['fingerprints'] },
+								{ task: 'music', parts: null }
+							],
+							outstanding: 0,
+							waiting: 48,
+							waiting_for_task: 48,
+							done: 1,
+							total: 49
+						} as Partial<Family>
+					},
+					{}
+				),
+				{ whens: { generate, music } }
+			)[0].now;
+		expect(said('press', 'work')).toBe('48 queued');
+		expect(said('press', 'press')).toBe('48 queued: runs only when you press Run now');
 	});
 
 	it('draws a paused pass with nothing waiting as held, never with the tick of up to date', () => {
