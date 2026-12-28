@@ -99,6 +99,18 @@ async def test_a_folder_change_asks_whether_a_scan_holds_that_library_folder(
     assert await file_actions._scanning(app, root_id) is scanning
 
 
+class _QueueThatNames(_Queue):
+    """The queue, keeping who each type was last asked for by."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.asked_by: dict[str, str | None] = {}
+
+    async def enqueue(self, job_type: str, payload: dict[str, Any] | None = None, **kw: Any) -> str:
+        self.asked_by[job_type] = kw.get("requested_by")
+        return await super().enqueue(job_type, payload, **kw)
+
+
 @pytest.mark.parametrize(("watched", "finished"), [(True, True), (True, False), (False, True)])
 async def test_a_folder_that_arrived_is_watched_and_scanned_once_every_file_is_there(
     watched: bool, finished: bool
@@ -109,13 +121,21 @@ async def test_a_folder_that_arrived_is_watched_and_scanned_once_every_file_is_t
     watcher = _Watcher()
     if watched:
         wiring.provide(app, library_roots.WATCHER, watcher)
-    queue = _Queue()
+    queue = _QueueThatNames()
 
-    await file_actions._folder_arrived(app, queue, "root-1", finished)  # type: ignore[arg-type]
+    await file_actions._folder_arrived(
+        app,
+        queue,  # type: ignore[arg-type]
+        "root-1",
+        finished,
+        "someone",
+    )
 
     assert watcher.refreshed == int(watched)
     scans = [payload for job, payload in queue.enqueued if job == library_roots.SCAN]
     assert scans == ([{"root_id": "root-1"}] if finished else [])
+    # Asked for by whoever moved the folder, so it goes ahead of what Sift queued by itself.
+    assert queue.asked_by.get(library_roots.SCAN) == ("someone" if finished else None)
 
 
 # --- room on a nearly full disk, asked of the mover

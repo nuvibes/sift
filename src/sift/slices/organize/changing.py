@@ -80,8 +80,9 @@ STILL_THERE = "Sift will try again by itself."
 #: Whether a scan of a library folder is running now, asked of the feature that runs scans.
 Scanning = Callable[[str], Awaitable[bool]]
 
-#: Told once a library folder is registered or has every file: the watcher and a scan follow it.
-Arrived = Callable[[str, bool], Awaitable[None]]
+#: Told once a library folder is registered or has every file, and who asked for it: the watcher
+#: and a scan follow it.
+Arrived = Callable[[str, bool, str | None], Awaitable[None]]
 
 
 async def _never_scanning(root_id: str) -> bool:
@@ -89,8 +90,8 @@ async def _never_scanning(root_id: str) -> bool:
     return False
 
 
-async def _nobody_told(root_id: str, finished: bool) -> None:
-    del root_id, finished
+async def _nobody_told(root_id: str, finished: bool, asked_by: str | None) -> None:
+    del root_id, finished, asked_by
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,7 +242,7 @@ class FolderChanger:
             await self._take_back(change)
             await context.set_note(str(refused))
             return None
-        await self._arrived(change.to_root_id, False)
+        await self._arrived(change.to_root_id, False, change.requested_by)
         log.info("organize.folder_registered", change_id=change.id, root_id=change.to_root_id)
         return replace(change, step=FolderStep.REGISTERED)
 
@@ -415,7 +416,7 @@ class FolderChanger:
             raise JobHeld(f"{said} {STILL_THERE}", retry_in=waited(self._waits[change.id]))
         await self._changes.finish(change.id)
         self._waits.pop(change.id, None)
-        await self._arrived(change.to_root_id, True)
+        await self._arrived(change.to_root_id, True, change.requested_by)
         await context.set_note(tally.said())
         log.info("organize.folder_changed", change_id=change.id)
 

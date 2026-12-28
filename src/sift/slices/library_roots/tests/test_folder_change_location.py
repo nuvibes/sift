@@ -626,6 +626,28 @@ async def test_a_task_whose_change_is_gone_does_nothing(
     assert [one.id for one in await library_store.roots()] == [root.id]
 
 
+async def test_the_new_library_folder_is_told_of_with_who_moved_it(
+    mover: Mover,
+    placed: Any,
+    library_store: LibraryStore,
+    root: Root,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told: list[tuple[str, bool, str | None]] = []
+
+    async def arrived(root_id: str, finished: bool, asked_by: str | None) -> None:
+        told.append((root_id, finished, asked_by))
+
+    monkeypatch.setattr(mover.changer, "_arrived", arrived)
+    task = await _start(mover, library_store, root, tmp_path / "elsewhere" / "italy")
+
+    await mover.run(task)  # type: ignore[arg-type]
+
+    [new] = [one for one in await library_store.roots() if one.id != root.id]
+    assert told == [(new.id, False, "someone"), (new.id, True, "someone")]
+
+
 async def test_a_folder_already_gone_from_the_disk_moves_as_rows_only(
     mover: Mover,
     placed: Any,
