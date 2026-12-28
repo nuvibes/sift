@@ -793,9 +793,7 @@ def _popen_of(process: asyncio.subprocess.Process) -> subprocess.Popen[bytes] | 
 def _close_transport(process: asyncio.subprocess.Process) -> None:
     """Let go of a loop-launched tool's pipes. The loop closes one only at its end, which it never
     reads once a reader fell behind and the tool was killed."""
-    transport = getattr(process, "_transport", None)
-    if isinstance(transport, asyncio.SubprocessTransport):
-        transport.close()
+    process._transport.close()  # type: ignore[attr-defined]
 
 
 async def _launch_streaming(
