@@ -44,6 +44,7 @@ from sift.slices.importing.jobs import RUNS
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
+from sift.testing.library import seed_claim
 from sift.wiring import lifespan
 
 #: The two libraries every statement is priced on, and the seed both are built from.
@@ -180,13 +181,15 @@ class Ask:
 @dataclass(frozen=True)
 class Named:
     """What the walk types into a search, read off the built library: a folder's name, the names
-    of the person, tag and Photo Set it asks about, and a file no face scan has looked at."""
+    of the person, tag and Photo Set it asks about, a file no face scan has looked at, and the
+    folder question it opens."""
 
     folder: str
     person: str
     tag: str
     photo_set: str
     unscanned: str
+    claim: str
 
 
 #: The rows carrying a tag themselves: one in this many of each kind's rows, in id order, carries
@@ -216,6 +219,48 @@ _UNSCANNED = (
 )
 
 
+#: The walk's folder question (an open claim on its folder), and the two open groups of faces
+#: under that folder.
+CLAIM = "01HX0000000000000000000C01"
+_GROUPS = ("01HX0000000000000000000G01", "01HX0000000000000000000G02")
+_UNDER = (
+    "SELECT DISTINCT l.asset_id FROM folder_ancestry an"
+    " JOIN asset_locations l ON l.folder_id = an.folder_id"
+    " WHERE an.ancestor_id = ? ORDER BY l.asset_id LIMIT 3"
+)
+_A_GROUP = (
+    "INSERT INTO face_piles (id, status, centroid, size, created_at, updated_at)"
+    " VALUES (?, 'open', X'0000803F', ?, 0, 0)"
+)
+_A_SCAN = (
+    "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count,"
+    " identified_count, detector, recognizer, settings_digest, scanned_at)"
+    " VALUES (?, 'none_identified', 'fast', 1.0, 1, 1, 0, 'fixture', 'fixture', 'fixture', 0)"
+    " ON CONFLICT(asset_id) DO NOTHING"
+)
+_A_FACE = (
+    "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, pile_id,"
+    " created_at) VALUES (?, ?, 0, 0, 1, 0.8, ?, 0)"
+)
+
+
+def _faces_under(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
+    """Faces to count under the walk's folder: two of its files in one open group and a third in
+    another, so the folder has a leading group and an odd file out."""
+    files = [row[0] for row in connection.execute(_UNDER, (lib.folder,))]
+    assert len(files) == 3, "the walk's folder holds fewer than three files"
+    first, second = _GROUPS
+    connection.executemany(_A_GROUP, [(first, 2), (second, 1)])
+    connection.executemany(_A_SCAN, [(one,) for one in files])
+    connection.executemany(
+        _A_FACE,
+        [
+            (f"01HX0000000000000000000F0{n}", one, pile)
+            for n, (one, pile) in enumerate(zip(files, (first, first, second), strict=True))
+        ],
+    )
+
+
 def named(db_path: Path, lib: FixtureLibrary) -> Named:
     """Give a share of every kind's rows the walk's tag of their own, then read the names the
     walk searches for. Before the boot, so the application reads them as it would any row."""
@@ -225,6 +270,7 @@ def named(db_path: Path, lib: FixtureLibrary) -> Named:
             for listed, insert in _OWN_TAGGED:
                 ids = [row[0] for row in connection.execute(listed)]
                 connection.executemany(insert, [(one, lib.tag) for one in ids[::OWN_TAG_EVERY]])
+            _faces_under(connection, lib)
         asked = {"person": lib.person, "tag": lib.tag, "photo_set": lib.photo_set}
         # As the panel sends them: quoted into the query string.
         names = {
@@ -235,7 +281,8 @@ def named(db_path: Path, lib: FixtureLibrary) -> Named:
         unscanned = str(connection.execute(_UNSCANNED).fetchone()[0])
     finally:
         connection.close()
-    return Named(folder=folder, unscanned=unscanned, **names)
+    seed_claim(db_path, CLAIM, folder_id=lib.folder)
+    return Named(folder=folder, unscanned=unscanned, claim=CLAIM, **names)
 
 
 def _everyones_reads(lib: FixtureLibrary, who: str, names: Named) -> dict[str, str]:
@@ -414,6 +461,7 @@ def _admins_reads(lib: FixtureLibrary, names: Named) -> dict[str, str]:
         "GET /api/dedup/carry": "/api/dedup/carry",
         "GET /api/suggestions": "/api/suggestions?limit=40&offset=0",
         "GET /api/suggestions/filenames": "/api/suggestions/filenames?limit=24&offset=0",
+        "GET /api/suggestions/{id}/odd": f"/api/suggestions/{names.claim}/odd?limit=24&offset=0",
         "GET /api/library/quarantine": "/api/library/quarantine",
         "GET /api/tasks": "/api/tasks",
         "GET /api/ledger": "/api/ledger?limit=50&offset=0",
