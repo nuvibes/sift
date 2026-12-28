@@ -58,8 +58,6 @@
 		keyboard?: Keyboard | null;
 		/** The handlers that say a verb is being pointed at, spread on every press. See `PlayerBar`. */
 		aims?: Record<string, (() => void) | undefined>;
-		/** The tooltips open above the bar where it stands along the foot of a window. */
-		placement?: 'top' | 'bottom';
 	}
 
 	let {
@@ -78,8 +76,7 @@
 		playOnly = false,
 		steps = true,
 		keyboard = 'player',
-		aims = {},
-		placement
+		aims = {}
 	}: Props = $props();
 
 	const playWords = $derived(
@@ -97,11 +94,7 @@
 	{#if !playOnly && repeat}
 		<!-- `{...aims}` FIRST on every one of these, so anything written after it wins. -->
 		<!-- No key on the tooltip: R answers it, and the act table names no key for it. -->
-		<Hint
-			heading={loopModeLabel(repeat.mode)}
-			sentence={repeat.why ? sentenceOf(repeat.why) : ''}
-			{placement}
-		>
+		<Hint heading={loopModeLabel(repeat.mode)} sentence={repeat.why ? sentenceOf(repeat.why) : ''}>
 			<Button
 				{...aims}
 				tone="ghost"
@@ -118,7 +111,6 @@
 		<Hint
 			heading={backLabel ?? ACTS.previous}
 			sentence={onback ? '' : sentenceOf(backWhy ?? NOTHING_BEFORE)}
-			{placement}
 			shortcut={onback && keyboard ? keyOf('previous', keyboard) : undefined}
 		>
 			<Button
@@ -135,7 +127,6 @@
 	<Hint
 		heading={playing ? ACTS.pause : ACTS.play}
 		sentence={playable ? '' : sentenceOf(playWhy ?? NOTHING_AFTER)}
-		{placement}
 		shortcut={playable && keyboard ? keyOf(playing ? 'pause' : 'play', keyboard) : undefined}
 	>
 		<Button
@@ -154,7 +145,6 @@
 		<Hint
 			heading={forwardLabel ?? ACTS.next}
 			sentence={onforward ? '' : sentenceOf(forwardWhy ?? NOTHING_AFTER)}
-			{placement}
 			shortcut={onforward && keyboard ? keyOf('next', keyboard) : undefined}
 		>
 			<Button
@@ -172,7 +162,6 @@
 		<Hint
 			heading={ACTS.shuffle}
 			sentence={shuffle.why ? sentenceOf(shuffle.why) : ''}
-			{placement}
 			shortcut={shuffle.why || !keyboard ? undefined : keyOf('shuffle', keyboard)}
 		>
 			<Button

@@ -125,7 +125,6 @@
 			backWhy={NOTHING_BEFORE}
 			forwardWhy={NOTHING_AFTER}
 			keyboard={null}
-			placement="top"
 		/>
 	</div>
 	<div class="beside-ends">

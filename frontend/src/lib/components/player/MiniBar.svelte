@@ -138,7 +138,6 @@
 			}}
 			playOnly={docked}
 			keyboard="mini"
-			placement="top"
 		/>
 	</div>
 {/if}
