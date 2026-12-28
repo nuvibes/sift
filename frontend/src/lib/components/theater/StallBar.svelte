@@ -110,7 +110,7 @@
 		<Tooltip label={ACTS.everyCell} placement="top" shortcut={keyOf('everyCell', 'theater')}>
 			<Button
 				tone="ghost"
-				class="pick every {wall.everyCell ? 'on' : ''}"
+				class="pick {wall.everyCell ? 'on' : ''}"
 				data-tip="theater-all"
 				pressed={wall.everyCell}
 				aria-label="Controls for all cells"
@@ -124,13 +124,10 @@
 {/snippet}
 
 <style>
-	/* Square whatever the digit; `:global` for the shared button. */
+	/* As wide on as off, at the shared button's height; `:global` for that button. */
 	.picker :global(.pick) {
-		min-inline-size: var(--inner-box);
-		inline-size: var(--inner-box);
-		block-size: var(--inner-box);
+		inline-size: 44px;
 		padding-inline: 0;
-		font-variant-numeric: tabular-nums;
 	}
 
 	.picker {
@@ -143,11 +140,6 @@
 	.controlled {
 		display: inline-flex;
 		color: var(--sift-accent-text);
-	}
-
-	.picker :global(.pick.every) {
-		min-inline-size: 44px;
-		inline-size: 44px;
 	}
 
 	/*
