@@ -48,7 +48,7 @@ from sift.slices.delete.tests.test_a_delete_in_pages import _filed
 from sift.slices.delete.tests.test_a_large_selection_goes_exactly import at_one_moment
 from sift.slices.delete.unlinking import PAGE_FILES
 from sift.testing.eventually import HELD_SECONDS, until
-from sift.testing.library import hidden_row
+from sift.testing.fixtures import hide
 from sift.testing.writes import count_of
 
 # The press, the queue's own claim of the task, and what the saved filters were told.
@@ -387,7 +387,7 @@ async def test_the_row_counts_the_copies_of_a_file_the_folder_held_more_than_onc
     folder, _ = filed
     for name in ("twice.jpg", "thrice.jpg"):
         twin = await add_file(managed, f"harbor/{name}", "accepted.jpg", folder_id=folder.id)
-    await temp_db.execute(*hidden_row("asset", twin.asset.id, admin.id))
+    await hide(temp_db, "asset", twin.asset.id, admin.id)
     said = await press(folder, replace(admin, show_hidden=True))
     assert (said.files, said.copies) == (FILES + 1, FILES + 2)
     asked = await _row(job_queue, said.job_id)
@@ -800,8 +800,6 @@ async def test_a_folder_that_was_in_hidden_is_not_named_while_hidden_is_locked(
     temp_db: Database,
     access: Repository,
 ) -> None:
-    from sift.testing.fixtures import hide
-
     folder, _ = filed
     await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
     await hide(temp_db, "folder", folder.id, admin.id)
@@ -902,7 +900,7 @@ async def test_no_count_is_written_where_a_hidden_holds_a_file_of_the_folder(
     notes: list[str],
 ) -> None:
     """The line while it runs is one for every reader, and would count what theirs leaves out."""
-    await temp_db.execute(*hidden_row("asset", filed[1][0], admin.id))
+    await hide(temp_db, "asset", filed[1][0], admin.id)
     await press(filed[0], replace(admin, show_hidden=True))
 
     await run(await claimed())
