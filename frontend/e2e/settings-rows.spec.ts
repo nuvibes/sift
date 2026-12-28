@@ -19,12 +19,18 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1600, height: 1000 });
 });
 
-for (const width of [2286, 420]) {
-	test(`a row's fold stands under its words and after its control at ${width}`, async ({
+for (const [width, pane, least] of [
+	[2286, 'playback', 9],
+	[420, 'playback', 9],
+	[2286, 'maintenance', 3],
+	// A phone draws none of this pane's rows: the first width past one.
+	[768, 'maintenance', 3]
+] as const) {
+	test(`a row's fold stands under its words and after its control on ${pane} at ${width}`, async ({
 		page
 	}) => {
 		await page.setViewportSize({ width, height: 1000 });
-		const body = await open(page, 'playback');
+		const body = await open(page, pane);
 		const rows = await body.evaluate((pane) =>
 			[...pane.querySelectorAll('.ruled-row')]
 				.filter((row) => row.querySelector('.fold'))
@@ -46,7 +52,7 @@ for (const width of [2286, 420]) {
 					};
 				})
 		);
-		expect(rows.length).toBeGreaterThanOrEqual(9);
+		expect(rows.length).toBeGreaterThanOrEqual(least);
 		for (const row of rows) {
 			expect(row.last, `Tab reaches the fold of ${row.name} before its control`).toBe(true);
 			if (width === 420) {
@@ -60,7 +66,9 @@ for (const width of [2286, 420]) {
 			}
 		}
 	});
+}
 
+for (const width of [2286, 420]) {
 	// A phone reads this pane and sets nothing on it: the narrow case is the first width past one.
 	const narrow = Math.max(width, 768);
 	test(`the four numbers of backups kept are one width at ${narrow}`, async ({ page }) => {

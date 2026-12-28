@@ -213,6 +213,17 @@ describe('the rows that delete', () => {
 		expect(aged?.querySelector('button')?.disabled).toBe(true);
 	});
 
+	it('draw every fold after the press of its own row, so Tab reaches the press first', async () => {
+		await groups();
+		const folds = [...document.querySelectorAll('.row summary')];
+		expect(folds.length).toBeGreaterThan(3);
+		for (const fold of folds) {
+			const press = fold.closest('.row')!.querySelector('.press button')!;
+			const follows = press.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING;
+			expect(follows, fold.closest('.row')!.textContent ?? '').toBeTruthy();
+		}
+	});
+
 	it('keep a long description to one sentence, the rest under More about this', async () => {
 		await groups();
 		const stale = [...document.querySelectorAll<HTMLElement>('.row')].find(
@@ -277,10 +288,10 @@ describe('a row whose entries were in library folders', () => {
 		ran.extra = [gone];
 		await groups();
 		// Which folders the count is in is folded under the row; the count stays beside Delete.
-		expect(row()?.querySelector('.foot details')?.textContent).toContain(
+		expect(row()?.querySelector('.fold details')?.textContent).toContain(
 			'69,768 in Pictures, 2 in Videos'
 		);
-		expect(row()?.querySelector('.foot details')?.hasAttribute('open')).toBe(false);
+		expect(row()?.querySelector('.fold details')?.hasAttribute('open')).toBe(false);
 		row()?.querySelector<HTMLButtonElement>('button')?.click();
 		flushSync();
 		await vi.waitFor(() =>
@@ -400,7 +411,7 @@ describe('a row whose entries were in library folders', () => {
 		};
 		await groups();
 		expect(row()?.querySelector('[role="progressbar"]')).toBeNull();
-		expect(row()?.querySelector('.foot details')?.textContent).toContain(
+		expect(row()?.querySelector('.fold details')?.textContent).toContain(
 			'Deleted 69,768 entries. Kept 2: their folder did not answer.'
 		);
 	});

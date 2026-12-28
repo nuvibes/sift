@@ -7,7 +7,6 @@
 		ConfirmDialog,
 		Empty,
 		HistorySentence,
-		MoreAbout,
 		Problem,
 		ProgressBar,
 		Skeleton
@@ -183,6 +182,7 @@
 		<ActionRow
 			label={COPY.optimize.name}
 			help={COPY.optimize.help}
+			disclosure={COPY.optimize.more}
 			note={tidy.optimized
 				? tidy.optimized.freed > 0
 					? COPY.optimize.freed(formatBytes(tidy.optimized.freed), formatBytes(tidy.optimized.now))
@@ -191,34 +191,30 @@
 			action={COPY.optimize.action}
 			disabled={momentary(tidy.busy)}
 			onclick={doOptimize}
-		>
-			<MoreAbout text={COPY.optimize.more} />
-		</ActionRow>
+		/>
 
 		<ActionRow
 			id="maintenance.rebuild"
 			label={COPY.rebuild.name}
 			help={COPY.rebuild.help}
+			disclosure={COPY.rebuild.more}
 			note={rebuildStanding}
 			action={COPY.rebuild.action}
 			disabled={tidy.busy || tidy.rebuildable === null || tidy.rebuildable === 0}
 			why={tidy.rebuildable === 0 ? GREYED.nothingToGenerate : ''}
 			onclick={() => (rebuildOpen = true)}
-		>
-			<MoreAbout text={COPY.rebuild.more} />
-		</ActionRow>
+		/>
 
 		<ActionRow
 			label={COPY.restyle.name}
 			help={COPY.restyle.help}
+			disclosure={COPY.restyle.more}
 			note={restyleStanding}
 			action={COPY.restyle.action}
 			disabled={tidy.busy || !tidy.restyleable}
 			why={tidy.restyleable === 0 ? GREYED.nothingToGenerate : ''}
 			onclick={() => (restyleOpen = true)}
-		>
-			<MoreAbout text={COPY.restyle.more} />
-		</ActionRow>
+		/>
 	</SettingGroup>
 
 	<!-- ------------------------------------------------------------------ tidy up -->
@@ -268,9 +264,21 @@
 				     description is one sentence of help and the rest under More about this. -->
 				{@const said = splitHelp(one.detail, 1)}
 				{@const run = tidy.runs[one.name]}
+				<!-- The count stays beside Delete; what the last run did and which folders the
+				     count is in are read when wanted, so they are folded with the rest. -->
+				{@const lastNote = run && isFinished(run.state) ? run.note : null}
+				{#snippet more()}
+					{#if said.more}<p>{said.more}</p>{/if}
+					{#if one.lost}<p>{one.lost}</p>{/if}
+					{#if lastNote}<p>{lastNote}</p>{/if}
+					{#if one.places?.length}
+						<p><HistorySentence pieces={COPY.tidy.places(one.places).map(pieceOf)} /></p>
+					{/if}
+				{/snippet}
 				<ActionRow
 					label={one.title}
 					help={said.help}
+					disclosure={said.more || one.lost || lastNote || one.places?.length ? more : undefined}
 					note={standing(one)}
 					action={COPY.delete}
 					actionLabel={COPY.deleteWhat(one.title)}
@@ -292,19 +300,6 @@
 						</p>
 					{:else if one.running}
 						<p>{COPY.tidy.working}</p>
-					{/if}
-					<!-- The count stays beside Delete; what the last run did and which folders the
-					     count is in are read when wanted, so they are folded with the rest. -->
-					{@const lastNote = run && isFinished(run.state) ? run.note : null}
-					{#if said.more || one.lost || lastNote || one.places?.length}
-						<MoreAbout>
-							{#if said.more}<p>{said.more}</p>{/if}
-							{#if one.lost}<p>{one.lost}</p>{/if}
-							{#if lastNote}<p>{lastNote}</p>{/if}
-							{#if one.places?.length}
-								<p><HistorySentence pieces={COPY.tidy.places(one.places).map(pieceOf)} /></p>
-							{/if}
-						</MoreAbout>
 					{/if}
 				</ActionRow>
 			{/each}
