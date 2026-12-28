@@ -28,6 +28,8 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import JobSwitchedOff
 from sift.kernel.jobs.quiet_hours import WHEN_WORK
 from sift.kernel.jobs.schedules import when_key
+from sift.kernel.jobs.worker_pool import WorkerPool
+from sift.kernel.lanes import StorageLanes
 from sift.kernel.wire import Refused
 from sift.main import (
     HSTS_HEADER_NAME,
@@ -42,7 +44,7 @@ from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.performance.selftest import Measurement, SelfTest
 from sift.slices.performance.selftest_advice import Recommendation
 from sift.testing.auth import establish_session, signed_in_id
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until_here
 from sift.testing.outside import from_outside, open_to_outside
 from sift.wiring.lifespan import _quieten_a_reset_at_teardown
 
@@ -643,6 +645,37 @@ def test_nothing_is_said_when_no_retired_variable_is_set(
         get_settings.cache_clear()
 
     assert "config.retired" not in capfd.readouterr().out
+
+
+def test_every_storage_has_its_number_before_the_first_worker_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Started first, the workers would all read one drive at once until the pool looked again."""
+    monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
+    get_settings.cache_clear()
+    order: list[str] = []
+    configure, start = StorageLanes.configure, WorkerPool.start
+
+    async def configured(self: StorageLanes, **given: Any) -> bool:
+        order.append("numbers")
+        return await configure(self, **given)
+
+    async def started(self: WorkerPool) -> None:
+        order.append("workers")
+        await start(self)
+
+    monkeypatch.setattr(StorageLanes, "configure", configured)
+    monkeypatch.setattr(WorkerPool, "start", started)
+
+    try:
+        with TestClient(create_app()) as booted:
+            until_here(lambda: "workers" in order, "the workers started")
+            assert booted.get("/health").json()["status"] == "ok"
+    finally:
+        get_settings.cache_clear()
+
+    assert order[0] == "numbers"
 
 
 async def test_a_reset_while_a_connection_is_closing_is_not_an_error(

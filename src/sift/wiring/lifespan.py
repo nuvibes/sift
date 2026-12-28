@@ -70,7 +70,7 @@ from sift.wiring.backups import build_backup, build_libraries
 from sift.wiring.built import Diagnostics, Downloads, Storage, Understanding
 from sift.wiring.catalog import build_catalog, build_loops, build_merges
 from sift.wiring.catch_up import catch_up
-from sift.wiring.diagnostics import start_diagnostics
+from sift.wiring.diagnostics import open_the_lanes, start_diagnostics
 from sift.wiring.downloads import build_download_handlers, build_downloads
 from sift.wiring.file_actions import build_file_actions
 from sift.wiring.imports import build_imports
@@ -319,6 +319,7 @@ async def _before_the_workers(
     hasher: auth.Hasher,
 ) -> tuple[WorkerPool, tasks.TasksService, TaskClock]:
     """Every handler a worker could claim, registered before the pool starts after ready."""
+    open_the_lanes(app)
     pool = await build_workers(
         app, store, built.queue, hardware, built.hub, built.master_keys, accelerator
     )

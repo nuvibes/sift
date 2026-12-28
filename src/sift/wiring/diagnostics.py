@@ -23,6 +23,16 @@ from sift.kernel.wiring import provide
 from sift.wiring.built import Diagnostics
 
 
+def open_the_lanes(app: FastAPI) -> None:
+    """The storage a file is read from: a share that stops coping reads healthy everywhere else.
+    Before the worker pool is built, whose first reading of the settings gives each storage its
+    number: opened after it, every worker read every storage at once until the pool read them
+    again."""
+    storage_lanes = StorageLanes()
+    lanes.install(storage_lanes)
+    provide(app, wiring.LANES, storage_lanes)
+
+
 def start_diagnostics(app: FastAPI, database: Database) -> Diagnostics:
     """The watches on a held loop and a full thread pool: a frozen loop logs nothing by itself."""
     watchdog = LoopWatchdog()
@@ -42,10 +52,6 @@ def start_diagnostics(app: FastAPI, database: Database) -> Diagnostics:
     set_loop_backlog(lambda: backlog.latest_seconds)
     set_work_sink(slowest.record)
     set_rows_sink(widest.record)
-    # The storage a file is read from: a share that stops coping reads healthy everywhere else.
-    storage_lanes = StorageLanes()
-    lanes.install(storage_lanes)
-    provide(app, wiring.LANES, storage_lanes)
     provide(app, wiring.WATCHDOG, watchdog)
     provide(app, wiring.THREADS, threads)
     provide(app, wiring.READS, reads)
