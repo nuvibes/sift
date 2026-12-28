@@ -158,12 +158,11 @@ class Repository(
                 "hidden_at": now if vault else None,
                 "now": now,
             },
-            # The name off the row just resolved: once concealed it can no longer be looked up.
             events=[
                 Recording(
                     user_id=viewer.id,
                     verb="hidden" if vault else "revealed",
-                    subjects=(Named("asset", asset_id, _row_name(row)),),
+                    subjects=(Named("asset", asset_id),),
                 )
             ],
         )
