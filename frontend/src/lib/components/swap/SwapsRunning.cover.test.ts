@@ -60,7 +60,7 @@ it('are read further once the ones held are all shown', async () => {
 	expect(rows()).toHaveLength(27);
 	expect(mocks.read.mock.calls).toEqual([
 		[0, 25],
-		[0, 50]
+		[0, 27]
 	]);
 });
 
@@ -79,6 +79,10 @@ it('are read past what the server hands over in one answer', async () => {
 
 	expect(rows()).toHaveLength(230);
 	expect(mocks.read.mock.calls.every(([, count]) => count <= 200)).toBe(true);
+	expect(mocks.read.mock.calls.slice(-2), 'the last step read more than it needed').toEqual([
+		[0, 200],
+		[200, 30]
+	]);
 });
 
 it('says to open one that is at any other step', async () => {

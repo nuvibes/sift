@@ -196,7 +196,7 @@ it('shows the first few requests and reads more as they are asked for', async ()
 	drawn.querySelector<HTMLElement>('[data-step="more"]')?.click();
 	await settle();
 
-	expect(held.mine).toHaveBeenLastCalledWith(25, undefined);
+	expect(held.mine).toHaveBeenLastCalledWith(8, undefined);
 	expect(drawn.querySelectorAll('.list > li')).toHaveLength(8);
 
 	drawn.querySelector<HTMLElement>('[data-step="fewer"]')?.click();

@@ -61,7 +61,7 @@
 	let now = $state(Date.now() / 1000);
 	const listed = new FirstFew(() => total, {
 		held: () => running?.length ?? 0,
-		fetch: () => read((running?.length ?? 0) + PAGE)
+		fetch: read
 	});
 
 	async function read(wanted = running?.length ?? 0): Promise<void> {

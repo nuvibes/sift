@@ -69,7 +69,7 @@ it('reads further guests once the ones it holds are all shown', async () => {
 
 	expect(names()).toHaveLength(22);
 	expect(reads()).toHaveLength(2);
-	expect(reads()[1]).toEqual(['/swap/sent', { query: { limit: 40, offset: 0 } }]);
+	expect(reads()[1]).toEqual(['/swap/sent', { query: { limit: 22, offset: 0 } }]);
 });
 
 it("opens the guests' own list from a guest's name", async () => {

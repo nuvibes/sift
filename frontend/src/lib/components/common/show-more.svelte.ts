@@ -13,10 +13,11 @@ export interface Stepping {
 	fewer(): void;
 }
 
-/** A list read from the server a page at a time: what is held so far, and how to read a page further. */
+/** A list read from the server a page at a time: what is held so far, and how to read further. */
 export interface Fetched {
 	held: () => number;
-	fetch: () => Promise<void>;
+	/** Told how many rows the step wants held, for a list that reads that many in one ask. */
+	fetch: (wanted: number) => Promise<void>;
 }
 
 /** How many the next press of "Show N more" adds: a step, or what is left when that is fewer. */
@@ -68,7 +69,7 @@ export class FirstFew implements Stepping {
 		let before: number;
 		do {
 			before = held();
-			await fetch();
+			await fetch(Math.min(wanted, this.total));
 			if (press !== this.#press) return;
 		} while (held() > before && held() < Math.min(wanted, this.total));
 		this.#open = wanted;

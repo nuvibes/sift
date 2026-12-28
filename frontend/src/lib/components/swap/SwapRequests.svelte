@@ -25,7 +25,6 @@
 		myRequests,
 		putBackToast,
 		REQUEST_WORDS,
-		REQUESTS_A_PAGE,
 		undoDecline,
 		USERS_HREF,
 		withdrawRequest,
@@ -57,7 +56,7 @@
 	/* The first few requests, then more by a press, read a page at a time. */
 	const listed = new FirstFew(() => held?.total ?? 0, {
 		held: () => held?.items.length ?? 0,
-		fetch: () => read((held?.items.length ?? 0) + REQUESTS_A_PAGE)
+		fetch: read
 	});
 
 	async function read(wanted = held?.items.length ?? 0): Promise<void> {

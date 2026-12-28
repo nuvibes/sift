@@ -15,7 +15,6 @@
 	import {
 		guestsSent,
 		REQUEST_WORDS,
-		REQUESTS_A_PAGE,
 		sentToGuest,
 		USERS_HREF,
 		type GuestSent,
@@ -28,7 +27,7 @@
 	let now = $state(Date.now() / 1000);
 	const listed = new FirstFew(() => guests?.total ?? 0, {
 		held: () => guests?.items.length ?? 0,
-		fetch: () => read((guests?.items.length ?? 0) + REQUESTS_A_PAGE)
+		fetch: read
 	});
 
 	async function read(wanted = guests?.items.length ?? 0): Promise<void> {

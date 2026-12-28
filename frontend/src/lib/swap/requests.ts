@@ -36,7 +36,7 @@ export const REQUESTS_HREF = sectionHref(SWAPS_SECTION.requests);
 export const USERS_HREF = '/settings/users';
 
 /** Requests read at a time. */
-export const REQUESTS_A_PAGE = 20;
+const REQUESTS_A_PAGE = 20;
 
 export function askForSwap(assetIds: string[], things: AskedThing[] = []): Promise<MySwapRequest> {
 	return api.post<MySwapRequest>('/swap/requests', { body: { asset_ids: assetIds, things } });
