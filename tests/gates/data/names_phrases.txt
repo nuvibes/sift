@@ -224,6 +224,7 @@ Mega Pack
 Merged Ilva
 Merging People
 Microsoft Basic Display
+Microsoft Basic Render
 Microsoft Remote Display
 Modeling Agency
 Most Sites

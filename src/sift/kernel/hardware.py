@@ -6,6 +6,7 @@ A GPU is never required and never pretended; one expected and missing is said in
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import shutil
@@ -380,10 +381,57 @@ _ADAPTER_QUERY = (
 )
 
 
-async def windows_display_adapters() -> list[Card]:
-    """Every graphics adapter Windows knows of, so an AMD or Intel one is described too."""
+#: Where Windows keeps each display driver's own figures, one numbered key to a driver.
+_DISPLAY_CLASS_KEY = (
+    r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+)
+
+
+def _recorded_memory() -> dict[str, int]:
+    """Each display driver's 64-bit memory figure by its card's name, as the registry holds it."""
+    import winreg
+
+    found: dict[str, int] = {}
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _DISPLAY_CLASS_KEY) as drivers:
+            for index in range(winreg.QueryInfoKey(drivers)[0]):
+                # A key that may not be opened, and a driver that recorded no figure, are passed by.
+                with (
+                    contextlib.suppress(OSError),
+                    winreg.OpenKey(drivers, winreg.EnumKey(drivers, index)) as one,
+                ):
+                    name = winreg.QueryValueEx(one, "DriverDesc")[0]
+                    size = winreg.QueryValueEx(one, "HardwareInformation.qwMemorySize")[0]
+                    if isinstance(size, int) and size > 0:
+                        found[str(name)] = size
+    except OSError as exc:
+        log.info("hardware.memory_unrecorded", detail=str(exc))
+    return found
+
+
+def _cards_of(adapters: Sequence[Adapter]) -> list[Card]:
+    """The adapters DXGI listed, as cards: the registry's memory, else what DXGI calls the card's
+    own, which leaves out what the driver keeps for itself."""
+    recorded = _recorded_memory()
+    return [
+        Card(
+            name=one.name,
+            driver=one.driver,
+            vram_bytes=recorded.get(one.name) or one.dedicated_bytes or None,
+        )
+        for one in adapters
+        if not one.software and not one.name.casefold().startswith(_NOT_REALLY_A_CARD)
+    ]
+
+
+async def windows_display_adapters(adapters: Sequence[Adapter] = ()) -> list[Card]:
+    """Every graphics adapter Windows knows of, so an AMD or Intel one is described too: read in
+    this process from the list DXGI gave, and asked of PowerShell only where it gave none, as
+    starting that is about a second of a new library's start."""
     if not _WINDOWS:
         return []
+    if adapters:
+        return await asyncio.to_thread(_cards_of, adapters)
     argv = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _ADAPTER_QUERY]
     try:
         result = await run_tool(argv, time_limit=_NVIDIA_SMI_TIMEOUT_SECONDS)
@@ -445,6 +493,8 @@ class Adapter:
     integrated: bool | None
     """Built into the processor, as DXCore says; None where DXCore did not answer, which is
     never taken to mean it is a card of its own."""
+    driver: str | None = None
+    """Its driver's version, or None where it would not say."""
 
 
 def dml_choice(adapters: Sequence[Adapter]) -> Adapter | None:
@@ -505,6 +555,9 @@ def _release(pointer: Any) -> None:
 _IID_DXGI_FACTORY1 = "770aae78-f26f-4dba-a829-253c83d1b387"
 _ENUM_ADAPTERS1 = 12
 _GET_DESC1 = 10
+#: The question whose answer carries the driver's version, asked about `IDXGIDevice`.
+_CHECK_INTERFACE_SUPPORT = 9
+_IID_DXGI_DEVICE = "54ec77fa-1377-44e6-8c32-88fd5f44c84c"
 _DXGI_NOT_FOUND = -2005270526  # 0x887A0002, the end of the list
 
 #: `IDXCoreAdapterFactory`, `IDXCoreAdapter`, the slots used, and the `IsIntegrated` property.
@@ -546,7 +599,7 @@ def windows_adapters() -> list[Adapter]:  # pragma: no cover (the other platform
     factory = ctypes.c_void_p()
     if dxgi.CreateDXGIFactory1(ctypes.byref(_guid(_IID_DXGI_FACTORY1)), ctypes.byref(factory)):
         return []
-    found: list[tuple[int, Desc1]] = []
+    found: list[tuple[int, Desc1, str | None]] = []
     try:
         enum = _method(factory, _ENUM_ADAPTERS1, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))
         for index in range(64):
@@ -557,12 +610,12 @@ def windows_adapters() -> list[Adapter]:  # pragma: no cover (the other platform
                 desc = Desc1()
                 get = _method(adapter, _GET_DESC1, ctypes.POINTER(Desc1))
                 if get(adapter, ctypes.byref(desc)) == 0:
-                    found.append((index, desc))
+                    found.append((index, desc, _driver_version(adapter)))
             finally:
                 _release(adapter)
     finally:
         _release(factory)
-    integrated = _dxcore_integrated([desc.luid for _, desc in found])
+    integrated = _dxcore_integrated([desc.luid for _, desc, _ in found])
     return [
         Adapter(
             index=index,
@@ -571,9 +624,23 @@ def windows_adapters() -> list[Adapter]:  # pragma: no cover (the other platform
             dedicated_bytes=int(desc.dedicated_video),
             software=bool(desc.flags & _SOFTWARE_ADAPTER),
             integrated=integrated[place],
+            driver=driver,
         )
-        for place, (index, desc) in enumerate(found)
+        for place, (index, desc, driver) in enumerate(found)
     ]
+
+
+def _driver_version(adapter: Any) -> str | None:
+    """The version of an adapter's driver, in the four parts Windows writes it in."""
+    import ctypes
+
+    version = ctypes.c_longlong()
+    ask = _method(
+        adapter, _CHECK_INTERFACE_SUPPORT, ctypes.c_void_p, ctypes.POINTER(ctypes.c_longlong)
+    )
+    if ask(adapter, ctypes.byref(_guid(_IID_DXGI_DEVICE)), ctypes.byref(version)) != 0:
+        return None
+    return ".".join(str((version.value >> shift) & 0xFFFF) for shift in (48, 32, 16, 0))
 
 
 def _dxcore_integrated(luids: Sequence[Any]) -> list[bool | None]:  # pragma: no cover (Windows)
@@ -689,19 +756,19 @@ def _kept_key(settings: Settings, *, cuda: bool) -> str | None:
     return f"{_KEPT_FORMAT}|{found}|{stat.st_size}|{stat.st_mtime_ns}|{cuda}|{settings.gpu}"
 
 
-async def _ask_the_programs(settings: Settings, *, cuda: bool) -> tuple[frozenset[str], list[Card]]:
-    """The slow half of the probe: three programs, asked together."""
+async def _ask_the_programs(
+    settings: Settings, adapters: Sequence[Adapter], *, cuda: bool
+) -> tuple[frozenset[str], list[Card]]:
+    """The slow half of the probe: ffmpeg and NVIDIA's own tool, asked together, and the cards."""
 
     async def nvidia() -> list[Card]:
         return await _nvidia_identity() if cuda else []
 
-    encoders, named, adapters = await asyncio.gather(
-        _ffmpeg_encoders(settings), nvidia(), windows_display_adapters()
+    encoders, named, listed = await asyncio.gather(
+        _ffmpeg_encoders(settings), nvidia(), windows_display_adapters(adapters)
     )
     # NVIDIA's exact list first, so the card Sift uses is named first; no NVIDIA card twice.
-    cards = named + [
-        one for one in adapters if not (one.name or "").casefold().startswith("nvidia")
-    ]
+    cards = named + [one for one in listed if not (one.name or "").casefold().startswith("nvidia")]
     return encoders, cards
 
 
@@ -744,12 +811,13 @@ async def probe(settings: Settings, *, kept: Path | None = None) -> HardwareRepo
     cuda = await asyncio.to_thread(_nvidia_present)
     rocm = await asyncio.to_thread(_amd_compute_present)
     render_node = await asyncio.to_thread(_render_node_present)
-    amd = dml_choice(await asyncio.to_thread(_adapters))
+    adapters = await asyncio.to_thread(_adapters)
+    amd = dml_choice(adapters)
 
     key = None if kept is None else await asyncio.to_thread(_kept_key, settings, cuda=cuda)
     held = None if kept is None or key is None else await asyncio.to_thread(_read_kept, kept, key)
     if held is None:
-        encoders, cards = await _ask_the_programs(settings, cuda=cuda)
+        encoders, cards = await _ask_the_programs(settings, adapters, cuda=cuda)
         if kept is not None and key is not None:
             await asyncio.to_thread(_write_kept, kept, key, encoders, cards)
     else:
@@ -797,7 +865,8 @@ async def reprobe(settings: Settings, report: HardwareReport, *, kept: Path) -> 
     key = await asyncio.to_thread(_kept_key, settings, cuda=report.cuda)
     if key is None:
         return False
-    encoders, cards = await _ask_the_programs(settings, cuda=report.cuda)
+    adapters = await asyncio.to_thread(_adapters)
+    encoders, cards = await _ask_the_programs(settings, adapters, cuda=report.cuda)
     await asyncio.to_thread(_write_kept, kept, key, encoders, cards)
     render_node = await asyncio.to_thread(_render_node_present)
     usable = _usable(encoders, cuda=report.cuda, render_node=render_node)

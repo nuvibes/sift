@@ -10,12 +10,14 @@ no machine is required to have a GPU.
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import dataclasses
 import os
+import re
 import socket
 import sys
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -926,6 +928,129 @@ async def test_what_the_listing_prints_is_read_into_cards(monkeypatch: pytest.Mo
     ]
 
 
+class _Registry:
+    """The display classes of a registry: each key's values by name, or None for one that may not
+    be opened, as its last key may not be on a real computer."""
+
+    HKEY_LOCAL_MACHINE = 0
+
+    def __init__(self, *keys: dict[str, object] | None) -> None:
+        self.keys = keys
+
+    @contextlib.contextmanager
+    def OpenKey(self, under: object, name: str) -> Iterator[object]:
+        if under == self.HKEY_LOCAL_MACHINE:
+            yield self
+            return
+        if self.keys[int(name)] is None:
+            raise PermissionError(name)
+        yield self.keys[int(name)]
+
+    def QueryInfoKey(self, _: object) -> tuple[int, int, int]:
+        return len(self.keys), 0, 0
+
+    def EnumKey(self, _: object, index: int) -> str:
+        return f"{index:04}"
+
+    def QueryValueEx(self, key: dict[str, object], name: str) -> tuple[object, int]:
+        if name not in key:
+            raise FileNotFoundError(name)
+        return key[name], 1
+
+
+_SIZE = "HardwareInformation.qwMemorySize"
+
+
+@pytest.mark.unit
+async def test_the_cards_are_read_in_this_process_where_windows_lists_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No program is started for them: starting one is about a second of a new library's start."""
+    monkeypatch.setattr(hardware, "_WINDOWS", True)
+    registry = _Registry(
+        {"DriverDesc": "AMD Some Card XT", _SIZE: 16 << 30},
+        {"DriverDesc": "A card with no size"},
+        {"DriverDesc": "A chip", _SIZE: b"\x00"},
+        {_SIZE: 8 << 30},
+        None,
+    )
+    monkeypatch.setitem(sys.modules, "winreg", registry)
+
+    async def started(*_args: object, **_kwargs: object) -> SubprocessResult:
+        raise AssertionError("a program was started")
+
+    monkeypatch.setattr(hardware, "run_tool", started)
+    driven = dataclasses.replace(
+        _adapter(0, "AMD Some Card XT", 0x1002, 15, integrated=False), driver="32.0.1"
+    )
+
+    assert await hardware.windows_display_adapters(
+        [
+            driven,
+            _adapter(1, "A card with no size", 0x8086, 4, integrated=False),
+            _adapter(2, "A chip", 0x8086, 0, integrated=True),
+            _adapter(3, "Microsoft Basic Render Driver", 0x1414, 0, integrated=False),
+            _adapter(4, "Drawn without a card", 0x1414, 0, integrated=False, software=True),
+        ]
+    ) == [
+        Card(name="AMD Some Card XT", driver="32.0.1", vram_bytes=16 << 30),
+        Card(name="A card with no size", vram_bytes=4 << 30),
+        Card(name="A chip"),
+    ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("answer", "said"), [(0, "32.0.32031.5009"), (1, None)])
+def test_a_drivers_version_is_said_in_its_four_parts(
+    monkeypatch: pytest.MonkeyPatch, answer: int, said: str | None
+) -> None:
+    """Written as Windows' own list writes it, since what a card was tuned for is kept by it."""
+
+    def ask(_adapter: object, _iid: object, version: Any) -> int:
+        version._obj.value = (32 << 48) | (32031 << 16) | 5009
+        return answer
+
+    monkeypatch.setattr(hardware, "_method", lambda *_: ask)
+    assert hardware._driver_version(object()) == said
+
+
+@pytest.mark.unit
+async def test_a_registry_that_does_not_open_leaves_the_size_dxgi_gives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Shut(_Registry):
+        def OpenKey(self, under: object, name: str) -> Any:
+            raise FileNotFoundError(name)
+
+    monkeypatch.setattr(hardware, "_WINDOWS", True)
+    monkeypatch.setitem(sys.modules, "winreg", Shut())
+    found = await hardware.windows_display_adapters(
+        [_adapter(0, "AMD Some Card XT", 0x1002, 15, integrated=False)]
+    )
+    assert found == [Card(name="AMD Some Card XT", vram_bytes=15 << 30)]
+
+
+@pytest.mark.unit
+async def test_a_start_hands_the_listed_adapters_to_the_cards(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Both the start's look and the one after it."""
+    _machine_with(monkeypatch, _AMD_CARD)
+    handed: list[list[str]] = []
+
+    async def cards(adapters: Sequence[hardware.Adapter]) -> list[Card]:
+        handed.append([one.name for one in adapters])
+        return [_AMD_CARD]
+
+    monkeypatch.setattr(hardware, "windows_display_adapters", cards)
+    tool = tmp_path / "ffmpeg.exe"
+    tool.write_bytes(b"a build")
+    settings, kept = Settings(ffmpeg_path=str(tool)), tmp_path / "hardware-probe.json"
+    report = await probe(settings, kept=kept)
+    await hardware.reprobe(settings, report, kept=kept)
+    assert handed == [["AMD Radeon RX Large"], ["AMD Radeon RX Large"]]
+
+
 def test_an_amd_adapter_is_read_out_of_what_windows_lists() -> None:
     found = hardware._adapters_from(
         ["AMD Radeon(TM) Graphics|32.0.10000.1000|2147483648|2147483648"]
@@ -1306,6 +1431,7 @@ def test_this_machines_adapters_are_listed_in_dxgis_order() -> None:
     built-in chip is never picked whatever this machine holds."""
     found = hardware.windows_adapters()
     assert [one.index for one in found] == sorted(one.index for one in found)
+    assert all(re.fullmatch(r"\d+(\.\d+){3}", one.driver or "") for one in found)
     chosen = hardware.dml_choice(found)
     assert chosen is None or chosen.integrated is False
 
@@ -1378,7 +1504,7 @@ def _machine_with(monkeypatch: pytest.MonkeyPatch, *cards: Card) -> None:
     async def nvidia() -> list[Card]:
         return [one for one in cards if one == _NVIDIA_CARD]
 
-    async def windows() -> list[Card]:
+    async def windows(_: object) -> list[Card]:
         return [dataclasses.replace(one, can_compute=False) for one in cards]
 
     adapters = [

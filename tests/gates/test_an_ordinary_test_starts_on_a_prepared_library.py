@@ -8,7 +8,7 @@ import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,7 +33,6 @@ pytestmark = pytest.mark.integration
 
 _SCHEMA = "SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name"
 _VERSIONS = "SELECT component, version FROM schema_version ORDER BY component"
-_POWERSHELL = {"powershell.exe"} if sys.platform == "win32" else set()
 
 
 @dataclass
@@ -41,7 +40,8 @@ class _Start:
     app: FastAPI
     #: The library's file as the application was about to open it; None where there was none.
     found: list[bytes | None] = field(default_factory=list)
-    programs: set[str] = field(default_factory=set)
+    #: Whether the start listed this machine's own graphics cards, as only Windows is asked to.
+    listed_cards: bool = False
 
 
 @contextmanager
@@ -51,6 +51,7 @@ def _started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_Start
     get_settings.cache_clear()
     start = _Start(create_app())
     opened = Database.for_data_dir
+    cards_of = hardware._cards_of
 
     def looked_at(data_dir: Path, **rest: Any) -> Database:
         path = data_dir / DATABASE_FILENAME
@@ -58,11 +59,17 @@ def _started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_Start
         return opened(data_dir, **rest)
 
     async def heard(argv: list[str], **rest: Any) -> Any:
-        start.programs.add(argv[0])
+        # Asked for the cards only where Windows lists no adapter to this process.
+        start.listed_cards |= argv[0] == "powershell.exe"
         return await run_tool(argv, **rest)
+
+    def read(adapters: Sequence[hardware.Adapter]) -> list[hardware.Card]:
+        start.listed_cards = True
+        return cards_of(adapters)
 
     monkeypatch.setattr(Database, "for_data_dir", looked_at)
     monkeypatch.setattr(hardware, "run_tool", heard)
+    monkeypatch.setattr(hardware, "_cards_of", read)
     try:
         with TestClient(start.app):
             yield start
@@ -92,7 +99,7 @@ def test_an_ordinary_start_opens_the_library_this_process_made_from_this_code(
     with _started(tmp_path, monkeypatch) as start:
         assert start.found == [library.file]
         assert _hashing_cost(start) == resolve_argon2_params(None)
-        assert not start.programs & _POWERSHELL
+        assert not start.listed_cards
 
 
 @pytest.mark.starts_empty
@@ -103,7 +110,7 @@ def test_a_marked_start_makes_the_whole_library_from_an_empty_folder(
         assert start.found == [None]
         ram = part_of_app(start.app, HARDWARE).total_ram_bytes
         assert _hashing_cost(start) == resolve_argon2_params(ram)
-        assert start.programs >= _POWERSHELL
+        assert start.listed_cards is (sys.platform == "win32")
         made = tmp_path / "data" / DATABASE_FILENAME
         prepared = tmp_path / "prepared.sqlite3"
         prepared.write_bytes(make_library().file)

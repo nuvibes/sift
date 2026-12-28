@@ -4,7 +4,7 @@
 Making the schema is most of a start's time, and the same for every test. Each test process makes
 one library with the running code's own schema steps, keeps it in memory, and writes it into a
 test's empty data folder as the application opens it. The start also hashes passwords at the floor
-cost and is told of no graphics adapters, which on Windows takes PowerShell to list.
+cost and is told of no graphics cards, which on Windows are the ones this machine has.
 
 A test about any of these is marked `starts_empty`, and gets a real first start.
 """
@@ -16,6 +16,7 @@ import functools
 import os
 import sys
 import tempfile
+from collections.abc import Sequence
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from pathlib import Path
@@ -132,12 +133,12 @@ def _install() -> None:
     def at_the_floor(total_ram_bytes: int | None) -> auth.Argon2Params:
         return params_for(None if _STATE.ordinary else total_ram_bytes)
 
-    # `probe` and `reprobe` both list the adapters through it, and it alone starts PowerShell.
+    # `probe` and `reprobe` both list the cards through it, so a test's machine has none to show.
     listed = hardware.windows_display_adapters
 
     @functools.wraps(listed)
-    async def no_adapters() -> list[hardware.Card]:
-        return [] if _STATE.ordinary else await listed()
+    async def no_adapters(adapters: Sequence[hardware.Adapter] = ()) -> list[hardware.Card]:
+        return [] if _STATE.ordinary else await listed(adapters)
 
     patch = pytest.MonkeyPatch()
     patch.setattr(lifespan, "build_storage", on_a_prepared_library)
