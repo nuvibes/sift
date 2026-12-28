@@ -15,9 +15,10 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
 from sift.slices.faces import jobs as faces_jobs
-from sift.slices.faces import router_answers
+from sift.slices.faces import jobs_refuse, router_answers
 from sift.slices.faces.jobs_agree import FACE_AGREE
 from sift.slices.faces.service import FACE_STARTERS, FaceService
+from sift.slices.faces.service_decisions import RunAnswered
 from sift.slices.faces.tests import test_routes
 from sift.slices.faces.tests.test_routes import (
     _ATTRIBUTE,
@@ -33,7 +34,6 @@ from sift.slices.faces.tests.test_routes import (
     turn_on,
     write,
 )
-from sift.testing.eventually import until_here
 from sift.testing.library import seed_face
 from sift.testing.settings import set_app_setting
 
@@ -1359,11 +1359,16 @@ def test_the_answer_doors_are_shut_while_faces_is_off_and_each_does_its_one_job_
     agreed = client.post(f"/api/faces/look-alikes/{person}/confirm")
     assert agreed.status_code == 200
     assert (agreed.json()["changed"], agreed.json()["person_id"]) == (1, person)
-    # The agreement is a task: done once it has run, and it asks for the re-match.
-    _until_done(client, FACE_AGREE)
+    assert agreed.json()["running"] is False and FACE_AGREE not in queued_types(client)
     listed = client.get(f"/api/faces/identified/people/{person}").json()["items"]
     assert [item["attribution"] for item in listed] == ["confirmed"]
     assert faces_jobs.FACE_REMATCH in queued_types(client)
+
+    # The receipt it answers with puts the face back as the question it was.
+    back = client.post(f"/api/workbench/decisions/{agreed.json()['decision_id']}/undo")
+    assert back.status_code == 200 and back.json()["undone"] is True
+    listed = client.get(f"/api/faces/identified/people/{person}").json()["items"]
+    assert [item["attribution"] for item in listed] == ["suggested"]
 
 
 def test_the_starter_press_says_its_count_first_and_refuses_to_do_nothing(
@@ -1381,17 +1386,6 @@ def test_the_starter_press_says_its_count_first_and_refuses_to_do_nothing(
     assert "Nobody linked to a stash-box" in refused.json()["detail"]
 
 
-def _until_done(client: TestClient, job_type: str) -> None:
-    """Wait for every task of this type to finish, as the queue reports it."""
-
-    def states() -> set[str] | None:
-        jobs = client.get("/api/jobs", params={"type": job_type, "limit": 20}).json()["jobs"]
-        found = {str(one["state"]) for one in jobs}
-        return found if found <= {"done", "failed", "canceled"} else None
-
-    assert until_here(states, f"{job_type} finished") == {"done"}
-
-
 class _Agreeing:
     """The face service as the confirm route sees it, recording what it is asked."""
 
@@ -1407,8 +1401,11 @@ class _Agreeing:
     ) -> list[str]:
         return self.named
 
-    async def confirm_look_alikes(self, *args: object, **kwargs: object) -> None:
-        self.agreed.append((args, kwargs))
+    async def confirm_look_alikes(
+        self, _viewer: object, person: str, *, only: list[str]
+    ) -> RunAnswered:
+        self.agreed.append((person, only))
+        return RunAnswered(changed=len(only), offered=1, decision_id="d1")
 
 
 class _Queue:
@@ -1421,10 +1418,36 @@ class _Queue:
         self.enqueued.append((job_type, payload, requested_by))
         return "job-1"
 
+    async def enqueue_when_settled(
+        self, job_type: str, payload: dict[str, object] | None, *, delay: int
+    ) -> str:
+        return await self.enqueue(job_type, payload or {})
 
-async def test_a_yes_to_a_persons_proposals_is_answered_before_the_agreement_runs() -> None:
+
+async def test_a_short_yes_to_a_persons_proposals_is_answered_with_its_receipt() -> None:
+    """The faces are agreed to inside the request, whose answer carries what Undo needs; only the
+    re-match is queued."""
+    service, queue = _Agreeing(["t1", "t2"]), _Queue()
+
+    answer = await router_answers.confirm_look_alikes(
+        "p1",
+        service=cast(FaceService, service),
+        queue=cast(JobQueue, queue),
+        viewer=Viewer(id="u1", role=Role.ADMIN),
+    )
+
+    assert (answer.changed, answer.offered, answer.running) == (2, 1, False)
+    assert answer.decision_id == "d1"
+    assert service.agreed == [("p1", ["t1", "t2"])]
+    assert [one[0] for one in queue.enqueued] == [faces_jobs.FACE_REMATCH]
+
+
+async def test_a_long_yes_to_a_persons_proposals_is_answered_before_the_agreement_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The route hands the faces it reached to a task and answers with their count; nothing is
     agreed to inside the request, and a press reaching nothing queues nothing."""
+    monkeypatch.setattr(jobs_refuse, "IN_REQUEST_AT_MOST", 1)
     service, queue = _Agreeing(["t1", "t2"]), _Queue()
     viewer = Viewer(id="u1", role=Role.ADMIN)
 
@@ -1436,6 +1459,7 @@ async def test_a_yes_to_a_persons_proposals_is_answered_before_the_agreement_run
     )
 
     assert (answer.changed, answer.person_id) == (2, "p1")
+    assert (answer.running, answer.decision_id) == (True, None)
     assert queue.enqueued == [(FACE_AGREE, {"person_id": "p1", "track_ids": ["t1", "t2"]}, "u1")]
     assert service.agreed == []
 

@@ -3734,10 +3734,12 @@ export interface paths {
          *     **Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read
          *     by the server; `page` and `picked` are narrowed against that set.
          *
-         *     Answered immediately with how many will be agreed to (`changed`); the agreement runs as a task
-         *     (`jobs_agree.FACE_AGREE`), over the faces this press reached, and asks for the re-match. Both
-         *     halves of naming by hand: each face is agreed to, and the rest of any group it waited in is
-         *     offered as her. A person this user may not be told about answers "nothing changed", never 404.
+         *     Both halves of naming by hand: each face is agreed to, and the rest of any group it waited in
+         *     is offered as her. Answered with the receipt that takes it back, and a re-match is asked for.
+         *
+         *     A run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and
+         *     `running`, and goes on as a task (`jobs_agree.FACE_AGREE`) that does the same.
+         *     A person this user may not be told about answers "nothing changed", never 404.
          */
         post: operations["confirm_look_alikes_api_faces_look_alikes__person_id__confirm_post"];
         delete?: never;
@@ -15488,7 +15490,7 @@ export interface components {
         };
         /**
          * FacesDecided
-         * @description What a decision about several faces changed and what it left alone.
+         * @description What a decision about several faces changed, or handed to a task, and what it left alone.
          */
         FacesDecided: {
             /**
@@ -15511,6 +15513,11 @@ export interface components {
             reason: string | null;
             /** Reason Many */
             reason_many: string | null;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
             /**
              * Skipped
              * @default 0

@@ -3,6 +3,7 @@
 	import { isFinished } from '$lib/jobs/queue.svelte';
 	import type { JobsPage } from '$lib/jobs/family';
 	import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
+	import { counted } from '$lib/entity/entity-counts';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	const WATCH_EVERY = 2000;
@@ -36,7 +37,7 @@
 	/* A queue that cannot be read is not matching: a mark that never goes is worse than none. Nor
 	 * is a task somebody paused, which waits until Resume however long that is. */
 	async function stillMatching(): Promise<boolean> {
-		return stillRunning(['face_agree', 'face_rematch']);
+		return stillRunning([FACE_AGREE, 'face_rematch']);
 	}
 
 	async function stillRunning(types: readonly string[]): Promise<boolean> {
@@ -52,6 +53,9 @@
 	}
 
 	export const rematching = new Rematching();
+
+	/** The task a long Yes to one person's proposals runs as. */
+	export const FACE_AGREE = 'face_agree';
 
 	/** The task a long No over one person's faces runs as. */
 	export const FACE_REFUSE = 'face_refuse';
@@ -73,8 +77,23 @@
 		return count === 1 ? '1 face' : `${count.toLocaleString()} faces`;
 	}
 
+	/** What a long Yes has started on, which the Task Queue shows until it ends. */
 	export function agreeingWith(faces: number): string {
 		return `Confirming ${facesSaid(faces)}`;
+	}
+
+	/** What a Yes over somebody's faces did: how many are theirs now, the person linked, and how
+	 * many more of the same groups it asks about. */
+	export function agreedWith(
+		answer: { changed: number; offered: number },
+		personId: string,
+		name: string | null | undefined
+	): ToastWords {
+		return [
+			answer.changed === 1 ? 'One face is ' : `${counted(answer.changed)} faces are `,
+			name ? thing('person', personId, name) : 'named',
+			answer.offered > 0 ? `. ${counted(answer.offered)} more were suggested.` : ''
+		];
 	}
 
 	/** What a No over somebody's faces did, matched or only asked about, the person linked. */

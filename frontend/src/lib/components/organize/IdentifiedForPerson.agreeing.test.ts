@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * A Yes on a person's own page is a task: the press says what it handed over ("Confirming N
- * faces") and marks her while it and the re-match after it run. The server's answers are faked.
+ * A Yes on a person's own page says which faces are theirs now, with an Undo that puts them back
+ * under Needs your input. A long one is a task: the press says what it handed over ("Confirming N
+ * faces") and offers no Undo yet. Either marks her while the re-match runs. The server is faked.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -9,6 +10,8 @@ import { flushSync, mount, unmount } from 'svelte';
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/organize/known-people/person-1') }));
 const said = vi.hoisted(() => [] as unknown[]);
 const posted = vi.hoisted(() => [] as string[]);
+const server = vi.hoisted(() => ({ running: false, reads: 0 }));
+let offered: { label: string; run: () => void } | undefined;
 
 vi.mock('$app/state', () => ({
 	page: {
@@ -28,7 +31,12 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	reloadOnLibraryChange: () => {}
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({
-	toasts: { show: (words: unknown) => said.push(words) }
+	toasts: {
+		show: (words: unknown, options?: { action?: typeof offered }) => {
+			said.push(words);
+			offered = options?.action;
+		}
+	}
 }));
 
 function face(id: string, attribution: string) {
@@ -51,6 +59,7 @@ vi.mock('$lib/api/client', async (importActual) => ({
 	api: {
 		get: vi.fn(async (path: string) => {
 			if (!path.startsWith('/faces/identified/people/')) return { jobs: [] };
+			server.reads += 1;
 			return {
 				items: ['f1', 'f2', 'f3'].map((id) => face(id, 'suggested')),
 				total: 3,
@@ -63,7 +72,15 @@ vi.mock('$lib/api/client', async (importActual) => ({
 		}),
 		post: vi.fn(async (path: string) => {
 			posted.push(path);
-			return { changed: 3, person_id: 'person-1', offered: 0, skipped: 0 };
+			if (path.endsWith('/undo')) return { undone: true, put_back: 3, of: 3 };
+			return {
+				changed: 3,
+				person_id: 'person-1',
+				offered: 0,
+				skipped: 0,
+				running: server.running,
+				decision_id: server.running ? null : 'yes-1'
+			};
 		}),
 		put: vi.fn(async () => ({})),
 		del: vi.fn(async () => ({}))
@@ -110,12 +127,37 @@ afterEach(() => {
 	rematching.people.clear();
 	said.length = 0;
 	posted.length = 0;
+	offered = undefined;
+	server.running = false;
+	server.reads = 0;
 });
 
-it('says what a Yes to her proposals handed over, and marks her', async () => {
+it('says which faces a Yes confirmed, and its Undo asks for them again', async () => {
+	await pressYes();
+
+	expect(said).toEqual([
+		['3 faces are ', { text: 'Wren Halloway', kind: 'person', id: 'person-1' }, '']
+	]);
+	expect(rematching.people.has('person-1')).toBe(true);
+	expect(offered?.label).toBe('Undo');
+	const reads = server.reads;
+
+	offered?.run();
+	await settle();
+
+	expect(posted).toEqual([
+		'/faces/look-alikes/person-1/confirm',
+		'/workbench/decisions/yes-1/undo'
+	]);
+	expect(server.reads).toBe(reads + 1);
+});
+
+it('says what a long Yes handed over, with no Undo yet, and marks her', async () => {
+	server.running = true;
 	await pressYes();
 
 	expect(posted).toEqual(['/faces/look-alikes/person-1/confirm']);
-	expect(said).toContain('Confirming 3 faces');
+	expect(said).toEqual(['Confirming 3 faces']);
+	expect(offered).toBeUndefined();
 	expect(rematching.people.has('person-1')).toBe(true);
 });

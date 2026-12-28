@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Agreeing with every proposal a press named for one person, as a task: the press is answered
-with the count immediately and the agreement runs here, where the Task Queue shows it."""
+"""Agreeing with a long run of proposals for one person, as a task: the press is answered with
+the count immediately and the agreement runs here, where the Task Queue shows it."""
 
 from __future__ import annotations
 

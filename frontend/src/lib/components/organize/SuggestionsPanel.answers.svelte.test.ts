@@ -138,6 +138,15 @@ describe('a person', () => {
 		expect(told()).toEqual([['4 faces are Wren Halloway. 2 more were suggested.', 'r1']]);
 	});
 
+	it('is said to be under way where a long Yes goes on as a task', async () => {
+		mocks.confirmLookAlikes.mockResolvedValue({ changed: 2444, offered: 0, running: true });
+		await render(PERSON);
+		yes().click();
+		await settle();
+		expect(mocks.show).toHaveBeenCalledWith('Confirming 2,444 faces', { tone: 'success' });
+		expect(told()).toEqual([]);
+	});
+
 	it('is refused on every face by one No', async () => {
 		mocks.rejectLookAlikes.mockResolvedValue({ changed: 1 });
 		await render(PERSON);

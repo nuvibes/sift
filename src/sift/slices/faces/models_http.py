@@ -354,15 +354,16 @@ class ReferenceStrengths(Wire):
 
 
 class FacesDecided(BulkWriteDone):
-    """What a decision about several faces changed and what it left alone."""
+    """What a decision about several faces changed, or handed to a task, and what it left alone."""
 
     person_id: str | None = None
     #: The person's name as the viewer may read it.
     person_name: str | None = None
     #: Other faces of the same group asked about as her, not decided.
     offered: int = 0
-    #: The receipt this press wrote, so the screen can offer Undo.
+    #: The receipt this press wrote, for Undo. A press still `running` has none: its task writes it.
     decision_id: str | None = None
+    running: bool = False
 
 
 class FacesRefused(BulkWriteDone):

@@ -25,7 +25,11 @@
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
-	import { markingAsNot } from '$lib/components/faces/WaitingForYou.svelte';
+	import {
+		agreedWith,
+		agreeingWith,
+		markingAsNot
+	} from '$lib/components/faces/WaitingForYou.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
 	import {
@@ -186,11 +190,7 @@
 	}
 
 	function namedFaces(answer: { changed: number; offered: number }, card: ToCheckItem): ToastWords {
-		const faces = answer.changed === 1 ? 'One face is ' : `${counted(answer.changed)} faces are `;
-		const name = card.person_name;
-		const who = name ? thing('person', card.person_id ?? card.id, name) : 'named';
-		const more = answer.offered > 0 ? `. ${counted(answer.offered)} more were suggested.` : '';
-		return [faces, who, more];
+		return agreedWith(answer, card.person_id ?? card.id, card.person_name);
 	}
 
 	/* Yes on a card of groups: the ticked groups and the faces shown of them. */
@@ -260,6 +260,10 @@
 		busy = key(person);
 		try {
 			const answer = await confirmLookAlikes(person.id);
+			if (answer.running) {
+				toasts.show(agreeingWith(answer.changed), { tone: 'success' });
+				return;
+			}
 			decided(namedFaces(answer, person), answer.decision_id ?? null);
 		} catch {
 			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });

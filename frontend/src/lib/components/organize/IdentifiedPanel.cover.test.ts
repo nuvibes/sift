@@ -114,7 +114,7 @@ function key(init: KeyboardEventInit): KeyboardEvent {
 describe('a Yes the server refuses', () => {
 	it('says the faces waiting were not confirmed, and may be pressed again', async () => {
 		mocks.confirmLookAlikes.mockRejectedValueOnce(new Error('refused'));
-		mocks.confirmLookAlikes.mockResolvedValue({ changed: 3 });
+		mocks.confirmLookAlikes.mockResolvedValue({ changed: 3, running: true });
 		await shown(BRYN);
 
 		await press(cards()[0], 'Yes (3)');

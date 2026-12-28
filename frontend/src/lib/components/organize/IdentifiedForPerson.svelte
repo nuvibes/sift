@@ -49,9 +49,11 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import {
+		agreedWith,
 		agreeingWith,
 		markedAsNot,
 		rematching,
+		FACE_AGREE,
 		FACE_REFUSE,
 		markingAsNot,
 		untilTasksEnd
@@ -439,29 +441,29 @@
 		return { ids: [...ids], count: ids.length };
 	}
 
-	/* The doors, the scope in the body. A No answers with its receipt, for Undo. */
-	async function run(
-		yes: boolean,
-		body: RunWrite
-	): Promise<{ changed: number; decisionId: string | null; running: boolean }> {
+	/* The doors, the scope in the body. Each answers with its receipt, for Undo, or that it goes on
+	 * as a task; and with what to say of either. */
+	async function run(yes: boolean, body: RunWrite) {
 		if (yes) {
 			const agreed = await confirmLookAlikes(personId, body);
-			return { changed: agreed.changed, decisionId: agreed.decision_id ?? null, running: false };
+			return {
+				...agreed,
+				said: agreed.running
+					? agreeingWith(agreed.changed)
+					: agreedWith(agreed, personId, personName)
+			};
 		}
 		const refused =
 			show === 'named' ? await rejectNamed(personId, body) : await rejectLookAlikes(personId, body);
-		return {
-			changed: refused.changed,
-			decisionId: refused.decision_id ?? null,
-			running: refused.running ?? false
-		};
+		const saying = refused.running ? markingAsNot : markedAsNot;
+		return { ...refused, said: saying(refused.changed, personId, personName) };
 	}
 
-	/* A long No goes on as a task: the buttons stay busy and the faces leave as it reaches them. */
+	/* A long answer goes on as a task: the buttons stay busy and the faces leave as it reaches them. */
 	let live = true;
 	onDestroy(() => (live = false));
-	async function follow(): Promise<void> {
-		await untilTasksEnd([FACE_REFUSE], async () => {
+	async function follow(task: string): Promise<void> {
+		await untilTasksEnd([task], async () => {
 			if (live) await load();
 			return live;
 		});
@@ -472,18 +474,15 @@
 		if (scope !== 'all' && ids.length === 0) return;
 		bulking = true;
 		try {
-			const { changed, decisionId, running } = await run(
-				yes,
-				scope === 'all' ? { scope } : { scope, track_ids: [...ids] }
-			);
+			const done = await run(yes, scope === 'all' ? { scope } : { scope, track_ids: [...ids] });
 			selection.clear();
-			if (yes && changed > 0) rematching.after(personId);
-			if (yes) toasts.show(agreeingWith(changed), { tone: 'success' });
-			else if (running) {
-				toasts.show(markingAsNot(changed, personId, personName), { tone: 'success' });
-				await follow();
+			if (yes && done.changed > 0) rematching.after(personId);
+			if (done.running) {
+				toasts.show(done.said, { tone: 'success' });
+				await follow(yes ? FACE_AGREE : FACE_REFUSE);
 				return;
-			} else decided(markedAsNot(changed, personId, personName), decisionId, { after: load });
+			}
+			decided(done.said, done.decision_id, { after: load });
 			await load();
 		} catch {
 			toasts.show(yes ? "Those faces couldn't be confirmed" : "Those names couldn't be cleared", {

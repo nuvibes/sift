@@ -13,7 +13,8 @@ log = get_logger(__name__)
 
 FACE_REFUSE = "face_refuse"
 
-#: The most faces a No over a person refuses inside the request; more is this task.
+#: The most faces an answer over a person covers inside the request; a longer No is this task and
+#: a longer Yes is `jobs_agree.FACE_AGREE`.
 IN_REQUEST_AT_MOST = 200
 
 

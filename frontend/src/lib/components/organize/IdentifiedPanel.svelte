@@ -9,6 +9,7 @@
 	import type { OnTools } from '$lib/components/organize/OrganizeHeader.svelte';
 	import FaceCovers from '$lib/components/faces/FaceCovers.svelte';
 	import {
+		agreedWith,
 		agreeingWith,
 		facesSaid,
 		markedAsNot,
@@ -39,7 +40,7 @@
 	import { page as address } from '$app/state';
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
-	import { answered } from '$lib/organize/organize.svelte';
+	import { answered, decided } from '$lib/organize/organize.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
@@ -181,8 +182,16 @@
 		try {
 			const answer = await confirmLookAlikes(person.person_id);
 			if (answer.changed > 0) rematching.after(person.person_id);
-			toasts.show(agreeingWith(answer.changed), { tone: 'success' });
-			answered.changed();
+			if (answer.running) {
+				toasts.show(agreeingWith(answer.changed), { tone: 'success' });
+				answered.changed();
+			} else {
+				decided(
+					agreedWith(answer, person.person_id, person.person_name),
+					answer.decision_id ?? null,
+					{ after: load }
+				);
+			}
 			await load();
 		} catch {
 			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
@@ -264,16 +273,29 @@
 		if (picked.length === 0 || busy !== null) return;
 		busy = 'selection';
 		let agreed = 0;
+		let running = false;
+		const receipts: string[] = [];
 		try {
 			for (const id of picked) {
 				// Asked of the person, as the card's own press is.
 				const answer = await confirmLookAlikes(id);
 				if (answer.changed > 0) rematching.after(id);
 				agreed += answer.changed;
+				running ||= answer.running;
+				if (answer.decision_id) receipts.push(answer.decision_id);
 			}
 			selection.clear();
-			toasts.show(agreeingWith(agreed), { tone: 'success' });
-			answered.changed();
+			if (running) {
+				// Part of it is still to run, so no Undo here would take the whole press back.
+				toasts.show(agreeingWith(agreed), { tone: 'success' });
+				answered.changed();
+			} else {
+				decided(
+					agreed === 1 ? 'That face is confirmed' : `${counted(agreed)} faces are confirmed`,
+					receipts,
+					{ after: load }
+				);
+			}
 			await load();
 		} catch {
 			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });

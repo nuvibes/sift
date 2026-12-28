@@ -7408,7 +7408,7 @@
         "type": "object"
       },
       "FacesDecided": {
-        "description": "What a decision about several faces changed and what it left alone.",
+        "description": "What a decision about several faces changed, or handed to a task, and what it left alone.",
         "properties": {
           "changed": {
             "default": 0,
@@ -7475,6 +7475,11 @@
             ],
             "title": "Reason Many"
           },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          },
           "skipped": {
             "default": 0,
             "title": "Skipped",
@@ -7495,7 +7500,8 @@
           "person_id",
           "person_name",
           "offered",
-          "decision_id"
+          "decision_id",
+          "running"
         ],
         "title": "FacesDecided",
         "type": "object"
@@ -46776,7 +46782,7 @@
     },
     "/api/faces/look-alikes/{person_id}/confirm": {
       "post": {
-        "description": "Agree with the proposals standing for one person: every one, or the ones a press names.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nAnswered immediately with how many will be agreed to (`changed`); the agreement runs as a task\n(`jobs_agree.FACE_AGREE`), over the faces this press reached, and asks for the re-match. Both\nhalves of naming by hand: each face is agreed to, and the rest of any group it waited in is\noffered as her. A person this user may not be told about answers \"nothing changed\", never 404.",
+        "description": "Agree with the proposals standing for one person: every one, or the ones a press names.\n\n**Which faces, by `scope`** (`RunWrite`): none or `all` is every one standing on the tab, read\nby the server; `page` and `picked` are narrowed against that set.\n\nBoth halves of naming by hand: each face is agreed to, and the rest of any group it waited in\nis offered as her. Answered with the receipt that takes it back, and a re-match is asked for.\n\nA run of more than `jobs_refuse.IN_REQUEST_AT_MOST` faces is answered with the count and\n`running`, and goes on as a task (`jobs_agree.FACE_AGREE`) that does the same.\nA person this user may not be told about answers \"nothing changed\", never 404.",
         "operationId": "confirm_look_alikes_api_faces_look_alikes__person_id__confirm_post",
         "parameters": [
           {

@@ -28,8 +28,14 @@ vi.mock('$lib/people/faces.svelte', () => ({
 }));
 
 const said = vi.hoisted(() => [] as unknown[]);
+const actions = vi.hoisted(() => [] as (string | undefined)[]);
 vi.mock('$lib/shell/toasts.svelte', () => ({
-	toasts: { show: (words: unknown) => said.push(words) }
+	toasts: {
+		show: (words: unknown, options?: { action?: { label: string } }) => {
+			said.push(words);
+			actions.push(options?.action?.label);
+		}
+	}
 }));
 /* `replaceState` too: the wall writes its anchor as it settles. */
 const goto = vi.fn();
@@ -74,7 +80,13 @@ beforeEach(() => {
 		floor: 5,
 		strong: 10
 	});
-	confirmLookAlikes.mockResolvedValue({ changed: 13, offered: 0, person_id: 'person-1' });
+	confirmLookAlikes.mockResolvedValue({
+		changed: 13,
+		offered: 0,
+		person_id: 'person-1',
+		decision_id: 'yes-1',
+		running: false
+	});
 });
 
 afterEach(() => {
@@ -246,8 +258,12 @@ it('marks her card while the re-match a Yes asked for runs', async () => {
 	expect(root.querySelector('.who [role="status"]')?.getAttribute('aria-label')).toBe(
 		"Sift is matching the rest of the library against Wren's face"
 	);
-	// The agreeing is a task: the press says what it handed over.
-	expect(said).toContain('Confirming 13 faces');
+	expect(said.at(-1)).toEqual([
+		'13 faces are ',
+		{ text: 'Wren Halloway', kind: 'person', id: 'person-1' },
+		''
+	]);
+	expect(actions.at(-1)).toBe('Undo');
 });
 
 it('marks everybody a Yes over a selection was about', async () => {
@@ -265,6 +281,25 @@ it('marks everybody a Yes over a selection was about', async () => {
 
 	expect(confirmLookAlikes).toHaveBeenCalledWith('person-1');
 	expect(rematching.people.has('person-1')).toBe(true);
+	expect(said.at(-1)).toBe('13 faces are confirmed');
+	expect(actions.at(-1)).toBe('Undo');
+});
+
+it('says a long Yes over a selection has started, with no Undo for part of it', async () => {
+	confirmLookAlikes.mockResolvedValue({ changed: 2444, offered: 0, running: true });
+	const root = await render(card({ matched: 344, waiting: 2444 }));
+	root
+		.querySelector('.wall > li a')
+		?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+	flushSync();
+	for (let turn = 0; turn < 2; turn += 1) await tick();
+
+	const bar = document.querySelector<HTMLElement>('[role="region"][aria-label="Selection"]');
+	press(bar as HTMLElement, 'Yes (2,444)')?.click();
+	for (let turn = 0; turn < 6; turn += 1) await tick();
+
+	expect(said.at(-1)).toBe('Confirming 2,444 faces');
+	expect(actions.at(-1)).toBeUndefined();
 });
 
 it('hands a press on the card ground to the faces it opens', async () => {
