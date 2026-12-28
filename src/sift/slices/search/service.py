@@ -25,8 +25,8 @@ from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.use_history import register_clearing
 from sift.kernel.vocabulary import Subject, SubjectKind
+from sift.kernel.wire import PastThe
 from sift.kernel.wiring import Part
-from sift.slices.search.filter_fields import MAX_TERMS
 from sift.slices.search.filters import Field, FilterCompiler
 from sift.slices.search.jobs import catch_up_if_behind
 from sift.slices.search.stored import (
@@ -528,12 +528,13 @@ class SearchService(SuggestionsMixin):
                 return await self._compiler.constrain(viewer, QueryParams(kept.query))
         return None
 
-    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
-        """A saved search with more filters than a search may hold, by name, and that most."""
+    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, PastThe, int] | None:
+        """A saved search past what a search may hold, by name, which most it is past and that
+        most."""
         for kept in await self.saved_searches(viewer):
             if kept.id == saved_id and kept.kind == ASSET_WALL:
-                found = self._compiler.problems(QueryParams(kept.query))
-                return (kept.name, MAX_TERMS) if any(p.kind == "too_many" for p in found) else None
+                past = self._compiler.past_the_most(QueryParams(kept.query))
+                return None if past is None else (kept.name, *past)
         return None
 
     async def saved_searches(self, viewer: Viewer) -> list[SavedSearch]:

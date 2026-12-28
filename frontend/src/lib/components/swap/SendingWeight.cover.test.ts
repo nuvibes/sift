@@ -131,12 +131,21 @@ describe('picks weighed by group', () => {
 	});
 });
 
-it('names a saved filter with too many filters to find a file, and the most it can hold', async () => {
+it.each([
+	[
+		'filters',
+		32,
+		'more than 32 filters, the most a search can hold. Remove some filters from the saved filter to send the files.'
+	],
+	[
+		'value',
+		200,
+		'a value longer than 200 characters, the most a search can hold. Shorten the value in the saved filter to send the files.'
+	]
+])('names a saved filter past the most %s a search can hold', async (past, most, why) => {
 	mocks.post.mockResolvedValue(
-		weight({ files: 0, bytes: 0, too_long: [{ id: 'f', name: 'everywhere', most: 32 }] })
+		weight({ files: 0, bytes: 0, too_long: [{ id: 'f', name: 'everywhere', past, most }] })
 	);
 	await draw([{ kind: 'filter', id: 'f' } as Chosen]);
-	expect(lines()).toContain(
-		'The saved filter "everywhere" has more than 32 filters, the most a search can hold. Remove some filters from the saved filter to send the files.'
-	);
+	expect(lines()).toContain(`The saved filter "everywhere" has ${why}`);
 });

@@ -11,6 +11,7 @@ from sift.kernel.access import (
     FolderDepth,
 )
 from sift.kernel.access.filing_address import FILING_PARAMETERS, Filing
+from sift.kernel.wire import PastThe
 from sift.slices.search.filter_fields import (
     ALIASES,
     IMPOSSIBLE,
@@ -57,13 +58,18 @@ def filters_in(query: Query) -> int:
     return len(query.leaves()) + len(query.filings)
 
 
+def past_the_most(query: Query) -> tuple[PastThe, int] | None:
+    """Which most of a search somebody can write a query is past, and that most; None within them."""
+    if filters_in(query) > MAX_TERMS:
+        return "filters", MAX_TERMS
+    if any(len(leaf.value) > MAX_VALUE for leaf in query.leaves() if isinstance(leaf, Term)):
+        return "value", MAX_VALUE
+    return None
+
+
 def over_budget(query: Query) -> bool:
     """Whether a query asks for more than one request may cost."""
-    return (
-        filters_in(query) > MAX_TERMS
-        or _depth(query.where) > MAX_DEPTH
-        or any(len(leaf.value) > MAX_VALUE for leaf in query.leaves() if isinstance(leaf, Term))
-    )
+    return past_the_most(query) is not None or _depth(query.where) > MAX_DEPTH
 
 
 # --- the front-ends -------------------------------------------------------------------------

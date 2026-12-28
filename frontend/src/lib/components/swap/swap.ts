@@ -672,10 +672,12 @@ export function leftOutWords(
 
 /** Why a saved filter picked offers no files, one line each. */
 export function tooLongWords(filters: SwapWeight['too_long'] | undefined): string[] {
-	return (filters ?? []).map(
-		(one) =>
-			`The saved filter "${one.name}" has more than ${one.most.toLocaleString()} filters, the most a search can hold. Remove some filters from the saved filter to send the files.`
-	);
+	return (filters ?? []).map(({ name, past, most }) => {
+		const cap = most.toLocaleString();
+		if (past === 'value')
+			return `The saved filter "${name}" has a value longer than ${cap} characters, the most a search can hold. Shorten the value in the saved filter to send the files.`;
+		return `The saved filter "${name}" has more than ${cap} filters, the most a search can hold. Remove some filters from the saved filter to send the files.`;
+	});
 }
 
 /**

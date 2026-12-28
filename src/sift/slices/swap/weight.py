@@ -64,7 +64,7 @@ class Weight:
     #: The manifest of what Start would offer, and what the other side would learn from it.
     groups: tuple[ManifestGroup, ...] = ()
     learns: Learns | None = None
-    #: The saved filters picked that hold too many filters to find a file.
+    #: The saved filters picked past what a search may hold, which find no file.
     too_long: tuple[TooLongFilter, ...] = ()
 
 
@@ -330,7 +330,7 @@ async def weigh(
     people = await offer.people_of(database, selection, viewer=viewer, faces=faces)
     offered = offer.build(selection, people)
     too_long = [
-        TooLongFilter(id=saved_id, name=past[0], most=past[1])
+        TooLongFilter(id=saved_id, name=past[0], past=past[1], most=past[2])
         for saved_id in dict.fromkeys(one.id for one in chosen if one.kind == "filter")
         if (past := await search.past_the_most(viewer, saved_id)) is not None
     ]

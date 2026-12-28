@@ -8,7 +8,7 @@ from typing import Any, Literal
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from sift.kernel.text import clean_stored_text
-from sift.kernel.wire import Wire
+from sift.kernel.wire import PastThe, Wire
 
 # The offer: a closed list of fields, each bounded since a peer can lie (see the offer gate test).
 
@@ -649,10 +649,12 @@ class LeftOut(Wire):
 
 
 class TooLongFilter(Wire):
-    """A saved filter picked that has more filters than a search may hold, so it finds no file."""
+    """A saved filter picked that is past what a search may hold, so it finds no file: in `past`,
+    whose most is `most`."""
 
     id: str
     name: str
+    past: PastThe
     most: int
 
 

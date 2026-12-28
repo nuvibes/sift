@@ -22,7 +22,7 @@ from sift.kernel.forgetting import RemovedFile
 from sift.kernel.library_write import Placed, Room, Staged
 from sift.kernel.records import SourceAnswer, SourceLink, Subject
 from sift.kernel.vocabulary import SubjectKind
-from sift.kernel.wire import ProblemKind
+from sift.kernel.wire import PastThe, ProblemKind
 
 
 @runtime_checkable
@@ -74,9 +74,9 @@ class SavedFilterSeam(Protocol):
     """A saved search as the viewer-scoped file constraints it compiles to, or None."""
 
     async def saved_filter(self, viewer: Viewer, saved_id: str) -> AssetFilter | None: ...
-    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
-        """The name of a saved search with more filters than a search may hold, and that most:
-        such a search finds nothing. None for any other."""
+    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, PastThe, int] | None:
+        """The name of a saved search past what a search may hold, which most it is past and that
+        most: such a search finds nothing. None for any other."""
         ...
 
 

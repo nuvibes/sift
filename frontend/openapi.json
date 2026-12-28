@@ -9293,7 +9293,7 @@
         "type": "object"
       },
       "FilterProblem": {
-        "description": "Why a search answers with nothing: a filter whose value nothing could act on, or, for\n`too_many`, the whole search, where `reason` is the sentence to show.",
+        "description": "Why a search answers with nothing: one filter, or for `too_many` all; `reason` is shown.",
         "properties": {
           "field": {
             "title": "Field",
@@ -34570,7 +34570,7 @@
         "type": "object"
       },
       "TooLongFilter": {
-        "description": "A saved filter picked that has more filters than a search may hold, so it finds no file.",
+        "description": "A saved filter picked that is past what a search may hold, so it finds no file: in `past`,\nwhose most is `most`.",
         "properties": {
           "id": {
             "title": "Id",
@@ -34583,11 +34583,20 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "past": {
+            "enum": [
+              "filters",
+              "value"
+            ],
+            "title": "Past",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
+          "past",
           "most"
         ],
         "title": "TooLongFilter",

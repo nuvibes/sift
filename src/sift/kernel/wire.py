@@ -95,10 +95,12 @@ class FacetValue(Wire):
 #: `value`: one filter could not be read. `too_many`: the search carries more filters than it may.
 ProblemKind = Literal["value", "too_many"]
 
+#: Which of the most a search may hold one is past: its filters, or how long one value is.
+PastThe = Literal["filters", "value"]
+
 
 class FilterProblem(Wire):
-    """Why a search answers with nothing: a filter whose value nothing could act on, or, for
-    `too_many`, the whole search, where `reason` is the sentence to show."""
+    """Why a search answers with nothing: one filter, or for `too_many` all; `reason` is shown."""
 
     field: str
     value: str

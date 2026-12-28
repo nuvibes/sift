@@ -372,18 +372,25 @@ async def test_a_picked_collections_files_are_not_listed_again_as_other_files(
     assert (listed["loose"].files, listed["loose"].bytes, listed["loose"].more) == (1, 100, 0)
 
 
-async def test_a_saved_filter_with_too_many_filters_is_named(
+async def test_a_saved_filter_past_what_a_search_holds_is_named(
     library: Library,  # noqa: F811
 ) -> None:
-    """Such a filter finds no file, so its name and the most a search can hold are the reason."""
-    for saved_id, name, terms in (("long", "everywhere", 33), ("short", "beach", 1)):
+    """Such a filter finds no file, so its name and the most it is past are the reason."""
+    for saved_id, name, query in (
+        ("many", "everywhere", "&".join(["tags=beach"] * 33)),
+        ("wordy", "harbor", "tags=" + "a" * 201),
+        ("short", "beach", "tags=beach"),
+    ):
         await library.db.execute(
             "INSERT INTO saved_searches (id, user_id, kind, name, query, created_at)"
             " VALUES (?, ?, 'asset', ?, ?, 0)",
-            (saved_id, library.admin.id, name, "&".join(["tags=beach"] * terms)),
+            (saved_id, library.admin.id, name, query),
         )
     search = _SavedFilters(library.db, library.access)
-    picks = [Chosen(kind="filter", id="long"), Chosen(kind="filter", id="short")]
+    picks = [Chosen(kind="filter", id=one) for one in ("many", "wordy", "short")]
     weight = await weigh(library.access, library.db, search, library.admin, picks)
-    assert [(one.id, one.name, one.most) for one in weight.too_long] == [("long", "everywhere", 32)]
+    assert [(one.id, one.name, one.past, one.most) for one in weight.too_long] == [
+        ("many", "everywhere", "filters", 32),
+        ("wordy", "harbor", "value", 200),
+    ]
     assert weight.files == 1, "the filter that can be read still finds its file"

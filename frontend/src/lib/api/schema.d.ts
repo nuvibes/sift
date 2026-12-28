@@ -16308,8 +16308,7 @@ export interface components {
         };
         /**
          * FilterProblem
-         * @description Why a search answers with nothing: a filter whose value nothing could act on, or, for
-         *     `too_many`, the whole search, where `reason` is the sentence to show.
+         * @description Why a search answers with nothing: one filter, or for `too_many` all; `reason` is shown.
          */
         FilterProblem: {
             /** Field */
@@ -27275,7 +27274,8 @@ export interface components {
         };
         /**
          * TooLongFilter
-         * @description A saved filter picked that has more filters than a search may hold, so it finds no file.
+         * @description A saved filter picked that is past what a search may hold, so it finds no file: in `past`,
+         *     whose most is `most`.
          */
         TooLongFilter: {
             /** Id */
@@ -27284,6 +27284,11 @@ export interface components {
             most: number;
             /** Name */
             name: string;
+            /**
+             * Past
+             * @enum {string}
+             */
+            past: "filters" | "value";
         };
         /**
          * TunnelItem

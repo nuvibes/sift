@@ -28,6 +28,7 @@ from sift.kernel.access import (
 from sift.kernel.content.user_state import resume_minimum_ms
 from sift.kernel.ids import is_id
 from sift.kernel.seams import SemanticSeam, SettingsSeam
+from sift.kernel.wire import PastThe
 from sift.slices.search.filter_facets import (
     CANDIDATE_CEILING,
     CANDIDATE_STEP,
@@ -54,7 +55,7 @@ from sift.slices.search.filter_fields import (
     Query,
     Term,
 )
-from sift.slices.search.filter_parse import over_budget, parse
+from sift.slices.search.filter_parse import over_budget, parse, past_the_most
 
 if TYPE_CHECKING:
     from sift.kernel.access.repository.read_files import WordMatches
@@ -139,6 +140,10 @@ class FilterCompiler:
     def problems(self, raw: Mapping[str, str]) -> tuple[Problem, ...]:
         """What `narrow` says it could not read, for a read that asks `constrain`."""
         return self._problems(parse(raw))
+
+    def past_the_most(self, raw: Mapping[str, str]) -> tuple[PastThe, int] | None:
+        """Which most a request is past, where it is run as nothing for it."""
+        return past_the_most(parse(raw))
 
     def _problems(self, parsed: Query) -> tuple[Problem, ...]:
         return tuple(problems_in(parsed, now=int(self._clock())))

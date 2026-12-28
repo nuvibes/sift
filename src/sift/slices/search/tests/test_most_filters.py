@@ -21,6 +21,7 @@ from sift.slices import search
 from sift.slices.search.filter_fields import Problem
 from sift.slices.search.filters import (
     MAX_TERMS,
+    MAX_VALUE,
     FilterCompiler,
     Query,
     filters_in,
@@ -192,16 +193,21 @@ def test_a_saved_search_past_the_most_is_named_to_its_user_alone(
     client: TestClient, world: World
 ) -> None:
     admin = Viewer(id=sign_in(client, "admin"), role=Role.ADMIN)
-    for name, count in (("Many", MAX_TERMS + 1), ("Few", MAX_TERMS)):
-        kept = {"name": name, "kind": "asset", "query": "tags=" + "|".join(_some(count))}
+    for name, query in (
+        ("Many", "tags=" + "|".join(_some(MAX_TERMS + 1))),
+        ("Few", "tags=" + "|".join(_some(MAX_TERMS))),
+        ("Long", "tags=" + "a" * (MAX_VALUE + 1)),
+    ):
+        kept = {"name": name, "kind": "asset", "query": query}
         assert client.post("/api/search/saved", json=kept).status_code == 204
     ids = {one["name"]: one["id"] for one in client.get("/api/search/saved").json()["items"]}
     service = wiring.part_of_app(cast(FastAPI, client.app), search.SERVICE)
 
-    def asked(viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
+    def asked(viewer: Viewer, saved_id: str) -> tuple[str, str, int] | None:
         return client.portal.call(service.past_the_most, viewer, saved_id)  # type: ignore[union-attr]
 
-    assert asked(admin, ids["Many"]) == ("Many", MAX_TERMS)
+    assert asked(admin, ids["Many"]) == ("Many", "filters", MAX_TERMS)
+    assert asked(admin, ids["Long"]) == ("Long", "value", MAX_VALUE)
     assert asked(admin, ids["Few"]) is None
     # Another user with one past the most of their own is not answered for this one.
     guest = Viewer(id=sign_in(client, "guest"), role=Role.GUEST)

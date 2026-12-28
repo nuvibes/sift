@@ -23,7 +23,7 @@ from sift.kernel.content import songs
 from sift.kernel.content.identity import Asset
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.wire import Wire
+from sift.kernel.wire import PastThe, Wire
 from sift.slices.search.filters import FilterCompiler
 from sift.slices.search.service import ASSET_WALL, SearchService
 from sift.slices.swap import models
@@ -54,7 +54,7 @@ class _NoFilters:
     async def saved_filter(self, viewer: Viewer, saved_id: str) -> AssetFilter | None:
         return None
 
-    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
+    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, PastThe, int] | None:
         return None
 
 
@@ -73,7 +73,7 @@ class _SavedFilters:
                 return await self._compiler.constrain(viewer, QueryParams(kept.query))
         return None
 
-    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, int] | None:
+    async def past_the_most(self, viewer: Viewer, saved_id: str) -> tuple[str, PastThe, int] | None:
         return await self._service.past_the_most(viewer, saved_id)
 
 
