@@ -1049,6 +1049,9 @@ async def test_a_folder_and_its_own_subfolder_count_a_persons_files_once(
     assert await access.filed_totals(actors.admin, both) == {world.person: 1}
     assert await access.filed_totals(actors.guest, both) == {}
     assert await access.filed_totals(actors.admin, [("../../etc", world.person)]) == {}
+    # Two people asked at once, a pair with no folder among them: each is totalled, the pair passed over.
+    several = [("", world.person), *both, (world.top, new_id())]
+    assert await access.filed_totals(actors.admin, several) == {world.person: 1}
 
 
 async def test_a_filed_count_asked_about_nothing_valid_asks_the_database_nothing(
