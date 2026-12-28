@@ -380,6 +380,7 @@ class TheaterService:
                 (identifier, viewer.id, cleaned, layout, _write_shape(shape), now, now),
             )
             await self._write_cells(connection, identifier, kept)
+        cells = await self._shown(viewer, kept)
         return Arrangement(id=identifier, name=cleaned, layout=layout, shape=shape, cells=cells)
 
     async def update(
@@ -416,6 +417,7 @@ class TheaterService:
                 return None
             await connection.execute(_DELETE_CELLS, (arrangement_id,))
             await self._write_cells(connection, arrangement_id, kept)
+        cells = await self._shown(viewer, kept)
         return Arrangement(id=arrangement_id, name=cleaned, layout=layout, shape=shape, cells=cells)
 
     async def delete(self, viewer: Viewer, arrangement_id: str) -> None:
@@ -428,6 +430,13 @@ class TheaterService:
         sources = await self._filters.kept(viewer, [cell.source for cell in cells])
         return tuple(
             replace(cell, source=source) for cell, source in zip(cells, sources, strict=True)
+        )
+
+    async def _shown(self, viewer: Viewer, kept: tuple[Cell, ...]) -> tuple[Cell, ...]:
+        """Stored cells as the list reads them back: the save may have repaired what was sent."""
+        sources = await self._filters.shown(viewer, [cell.source for cell in kept])
+        return tuple(
+            replace(cell, source=source) for cell, source in zip(kept, sources, strict=True)
         )
 
     @staticmethod

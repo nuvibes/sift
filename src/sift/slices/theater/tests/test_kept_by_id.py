@@ -77,6 +77,20 @@ def test_changing_a_wall_keeps_its_cells_by_id_too(client: TestClient) -> None:
     assert _stored_sources(client)[0] == f"tags:{harbour}"
 
 
+def test_the_answer_to_a_save_is_the_wall_as_the_list_reads_it(client: TestClient) -> None:
+    """What was sent may be an old spelling the save repairs, so it is never handed back."""
+    sign_in(client)
+    _tag(client, "Harbour")
+    sent = wall(cells=[cell('tags:"-Harbour" media:video'), cell("tags:Harbour dusk")])
+    saved = client.post(ARRANGEMENTS, json=sent).json()
+    assert saved["cells"][0]["source"] == "-tags:Harbour media:video"
+    assert saved == client.get(ARRANGEMENTS).json()["items"][0]
+
+    changed = client.patch(f"{ARRANGEMENTS}/{saved['id']}", json=sent).json()
+    assert changed == client.get(ARRANGEMENTS).json()["items"][0]
+    assert changed["cells"] == saved["cells"]
+
+
 def test_a_deleted_thing_stays_an_id_and_matches_nothing(client: TestClient) -> None:
     """The id is what the text has to say about a thing that is gone; no name is invented."""
     sign_in(client)
