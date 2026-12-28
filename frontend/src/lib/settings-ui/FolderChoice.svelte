@@ -43,15 +43,17 @@
 	wide
 	besideField
 >
-	<span class="chosen">
-		<bdi>
-			{#if value}<PathText path={value} />{:else}{empty}{/if}
-		</bdi>
-	</span>
-	{#if value && reset}
-		<Button tone="ghost" onclick={() => onchange('')}>{reset}</Button>
-	{/if}
-	<Button tone="secondary" icon="folder" onclick={() => void sheet?.show()}>{COPY.choose}</Button>
+	<div class="choice">
+		{#if value}
+			<span class="chosen"><bdi><PathText path={value} /></bdi></span>
+			{#if reset}
+				<Button tone="ghost" onclick={() => onchange('')}>{reset}</Button>
+			{/if}
+		{:else}
+			<span class="unset">{empty}</span>
+		{/if}
+		<Button tone="secondary" icon="folder" onclick={() => void sheet?.show()}>{COPY.choose}</Button>
+	</div>
 </LabelledRow>
 
 <FolderSheet
@@ -68,6 +70,24 @@
 />
 
 <style>
+	/* A press goes to a line of its own where the words before it leave no room. */
+	.choice {
+		display: flex;
+		flex: 1;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: var(--row-pack, flex-end);
+		gap: var(--space-2);
+		min-inline-size: 0;
+	}
+
+	/* A sentence is read whole, on as many lines as it takes: only a folder is cut. */
+	.unset {
+		min-inline-size: 0;
+		color: var(--sift-ink-2);
+		font: var(--text-body);
+	}
+
 	/* A long folder loses its start, so its own name stays in sight. */
 	.chosen {
 		flex: 1 1 0;

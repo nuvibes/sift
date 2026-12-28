@@ -75,6 +75,37 @@ for (const width of [2286, 420]) {
 	});
 }
 
+for (const [section, key, said] of [
+	['backup', 'backup.folder', "Sift's own folder"],
+	['general', 'general.new_library_folder', 'In the libraries folder']
+]) {
+	test(`with no folder chosen, the ${section} row says where it is, whole`, async ({ page }) => {
+		// The narrowest window that sets a folder: a phone reads these panes.
+		await page.setViewportSize({ width: 768, height: 1000 });
+		const body = await open(page, section);
+		const row = body.locator(`[id="${key}"]`);
+		const words = row.getByText(said, { exact: true });
+		await expect(words).toBeVisible();
+		const { cut, past } = await words.evaluate((one) => {
+			const range = document.createRange();
+			range.selectNodeContents(one);
+			const read = range.getBoundingClientRect();
+			const room = one.closest('.control')!.getBoundingClientRect();
+			const press = one.closest('.control')!.querySelector('button')!.getBoundingClientRect();
+			// The room is the words' own box or any box about them that hides what leaves it.
+			let hides = room;
+			for (let at: Element | null = one; at && !at.matches('.control'); at = at.parentElement)
+				if (getComputedStyle(at).overflowX !== 'visible') hides = at.getBoundingClientRect();
+			return {
+				cut: Math.round(Math.max(read.right - hides.right, hides.left - read.left)),
+				past: Math.round(press.right - room.right)
+			};
+		});
+		expect(cut, 'the sentence is cut').toBeLessThanOrEqual(0);
+		expect(past, 'the press leaves its column').toBeLessThanOrEqual(0);
+	});
+}
+
 test('a row whose one control is a switch is all of it that press on a phone', async ({ page }) => {
 	await page.setViewportSize({ width: 420, height: 1000 });
 	const body = await open(page, 'playback');
